@@ -113,6 +113,9 @@ export enum GkillErrorCodes {
     // 設定画面の中で開いた編集画面を閉じないまま、設定の「適用」「再読込」「ログアウト」を押したとき
     application_config_child_dialog_is_open = "ERR900104",
     // 設定画面に保存していない変更が残ったまま、「再読込」「ログアウト」を押したとき
-    application_config_is_unsaved = "ERR900105"
+    application_config_is_unsaved = "ERR900105",
+    // ボード構造の追加画面で、ボード名が空のとき・同じ名前のボードがもうあるとき
+    mi_board_struct_name_is_blank = "ERR900106",
+    mi_board_struct_already_exists = "ERR900107"
 }
 

@@ -1,6 +1,6 @@
 <template>
     <div class="mi_view_wrap">
-        <v-app-bar :height="app_title_bar_height" class="app_bar" color="primary" app flat>
+        <v-app-bar :height="app_title_bar_height" class="app_bar" color="app-bar" app flat>
             <v-toolbar-title> {{ share_title }} </v-toolbar-title>
         </v-app-bar>
         <v-main class="main">

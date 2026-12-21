@@ -8,7 +8,7 @@
  * - ボードのコンテキストメニューの「編集」（8cafc11c）: emit とハンドラの名前が食い違うと、
  *   メニューは出るのに何も起きない
  * - 時間帯の曜日ボタン（7a324e95）: 選択＝塗りつぶし・未選択＝枠線・aria-pressed
- * - 記録保管場所の追加画面（8cafc11c で直した取り違え）: 「初期化時チェック」のラベルは
+ * - 記録保管場所の追加画面（8cafc11c で直した取り違え）: 「最初からチェックを入れる」のラベルは
  *   CHECK_WHEN_INITED_TITLE（IS_FORCE_HIDE_TITLE だと i18n のキーは実在するので成功したまま）
  * - 設定の「検索条件」ダイアログ（04fdc2aa で3ダイアログを統合）: 適用 emit 3本が設定画面の
  *   対応するハンドラへ繋がり、ハンドラが clone の対応する欄へ書くこと。子ダイアログ5つは一覧2つが
@@ -68,7 +68,7 @@ describe('時間帯の曜日ボタン', () => {
 })
 
 describe('記録保管場所の追加・編集画面', () => {
-    test.each(['add-new-rep-struct-element-view.vue', 'edit-rep-struct-element-view.vue'])('%s の「初期化時チェック」のラベルは CHECK_WHEN_INITED_TITLE', (name) => {
+    test.each(['add-new-rep-struct-element-view.vue', 'edit-rep-struct-element-view.vue'])('%s の「最初からチェックを入れる」のラベルは CHECK_WHEN_INITED_TITLE', (name) => {
         const source = read_view(name)
         const checkbox = source.match(/<v-checkbox v-model="check_when_inited"[^>]*>/)
         expect(checkbox, 'check_when_inited のチェックボックスが無い').not.toBeNull()

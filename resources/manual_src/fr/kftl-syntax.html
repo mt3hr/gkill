@@ -133,7 +133,7 @@ fri
   </div>
 
   <h3 id="kc">Enregistrement numérique : <code>/num</code></h3>
-  <p>Écrivez le titre sur la ligne suivante, puis la valeur numérique sur la ligne d'après. Les décimales sont acceptées.</p>
+  <p>Écrivez le titre sur la ligne suivante, puis la valeur numérique sur la ligne d'après. Les décimales sont acceptées. Les chiffres pleine chasse (<code>６５．５</code>) et la virgule comme séparateur de milliers (<code>1,000</code>) sont aussi acceptés. N'écrivez pas l'unité (<code>kg</code>, par exemple).</p>
   <pre>/num
 Poids
 65.5</pre>
@@ -161,7 +161,7 @@ Travail
 7</pre>
 
   <h3 id="expense">Dépense : <code>/expense</code></h3>
-  <p>Écrivez le nom du magasin sur la ligne suivante, puis enchaînez des paires de lignes article et montant. Chaque paire devient une dépense. L'argent dépensé s'écrit en négatif (par exemple <code>-150</code>). Écrit en positif, il devient un revenu, et l'étiquette de ligne affiche « Revenu » (dans les listes, le titre d'un revenu est précédé de ↑, celui de l'argent dépensé de ↓).</p>
+  <p>Écrivez le nom du magasin sur la ligne suivante, puis enchaînez des paires de lignes article et montant. Chaque paire devient une dépense. L'argent dépensé s'écrit en négatif (par exemple <code>-150</code>). Écrit en positif, il devient un revenu, et l'étiquette de ligne affiche « Revenu » (dans les listes, le titre d'un revenu est précédé de ↑, celui de l'argent dépensé de ↓). Le montant peut aussi contenir des chiffres pleine chasse, des virgules comme séparateurs de milliers et « 円 » ou « ¥ » (par exemple <code>-1,000円</code>).</p>
   <pre>/expense
 Supérette
 Onigiri
@@ -205,7 +205,7 @@ Lecture</pre>
   <p>Écrivez sur la ligne suivante le titre de l'entrée de temps à terminer. L'entrée de temps encore en cours dont le titre est exactement identique est terminée. S'il y en a plusieurs, seule la plus récemment démarrée est terminée. L'heure de fin est l'heure de l'enregistrement (ou celle indiquée avec « ? », le cas échéant).</p>
   <pre>/end
 Lecture</pre>
-  <p>Si aucune entrée de temps à terminer n'est trouvée, « L'entrée de temps cible à terminer n'a pas été trouvée » s'affiche et rien n'est enregistré. Si vous avez défini les critères de recherche de « En cours » dans les paramètres, seules les entrées de temps qui y correspondent sont concernées.</p>
+  <p>Si aucune entrée de temps à terminer n'est trouvée, « L'entrée de temps cible à terminer n'a pas été trouvée » s'affiche avec les titres des entrées en cours (5 au plus), et rien n'est enregistré. Si vous avez défini les critères de recherche de « En cours » dans les paramètres, seules les entrées de temps qui y correspondent sont concernées.</p>
 
   <h3 id="end-if-exist">Terminer une entrée de temps (ne rien faire si elle n'existe pas) : <code>/end?</code></h3>
   <p>Comme « /end », mais sans erreur si aucune entrée de temps à terminer n'est trouvée.</p>

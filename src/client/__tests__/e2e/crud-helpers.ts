@@ -343,7 +343,7 @@ export const MENU = {
   // FAB（＋ボタン）の追加メニュー。*_APP_NAME
   addKC: /^\s*数値記録\s*$/,
   addURLog: /^\s*ブックマーク\s*$/,
-  addTimeIs: /^\s*打刻帳\s*$/, // 「打刻メモ帳」と区別する
+  addTimeIs: /^\s*打刻\s*$/, // 「打刻メモ帳」と区別する
   addMi: /^\s*タスク\s*$/,
   addNlog: /^\s*支出\s*$/,
   addLantana: /^\s*気分\s*$/,
@@ -570,7 +570,7 @@ export async function searchFromSidebar(page: Page): Promise<SidebarSearchResult
 }
 
 /**
- * リポジトリ名（Kmemo / ReKyou / Mi など）で一覧の行を特定し、
+ * カードの右上に出る種類名（メモ / リポスト / タスク など）で一覧の行を特定し、
  * コンテキストメニューを開くのに使える要素を返す。
  *
  * リポストは元の記録と同じ本文で表示されるので、本文だけでは区別できない。
@@ -581,16 +581,16 @@ export async function searchFromSidebar(page: Page): Promise<SidebarSearchResult
  * （この形でリポストを消したつもりが元記録を消していた。）
  *
  * `@contextmenu` は kyou-view.vue の v-row にあり `.kyou_rep_name` はその子なので、
- * リポジトリ名の要素を直接右クリックすれば、必ずその行自身のメニューが開く。
+ * 種類名の要素を直接右クリックすれば、必ずその行自身のメニューが開く。
  *
- * repName は完全一致で渡すこと（"ReKyou" は "MiReKyou" の部分文字列）。
+ * kindName は完全一致で渡すこと（"リポスト" は "リポストタスク" の部分文字列）。
  */
-export async function waitForKyouRowByRepName(page: Page, repName: string, timeout = 30000) {
-  const repNameCell = page.locator('.kyou_rep_name')
-    .filter({ hasText: new RegExp(`^\\s*${repName}\\s*$`) })
+export async function waitForKyouRowByKindName(page: Page, kindName: string, timeout = 30000) {
+  const kindNameCell = page.locator('.kyou_rep_name')
+    .filter({ hasText: new RegExp(`^\\s*${kindName}\\s*$`) })
     .first()
-  await expect(repNameCell, `${repName} の行が見つからない`).toBeVisible({ timeout })
-  return repNameCell
+  await expect(kindNameCell, `${kindName} の行が見つからない`).toBeVisible({ timeout })
+  return kindNameCell
 }
 
 /**

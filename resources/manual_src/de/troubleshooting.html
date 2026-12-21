@@ -192,6 +192,13 @@
     <li>Steht in <code>gkill_error.log</code> des Servers eine Zeile, die mit „sqlite localtime differs“ beginnt, liegt dieses Symptom vor.</li>
   </ul>
 
+  <h2 id="meaning">Wenn bei „Stichwort“ „Bedeutung“ oder „Ähnlich“ fehlt oder im Rechtsklick-Menü „Ähnlichkeitssuche“ nicht erscheint</h2>
+  <p>Solange das Modell für die Bedeutungssuche nicht gesondert installiert ist, zeigt der Bildschirm keinen Zugang zu dieser Suche. Prüfen Sie der Reihe nach:</p>
+  <ul>
+    <li>Installieren Sie das Modell nach den Schritten unter <a href="rykv.html#meaning">Lebenslog-Ansicht</a> und bereiten Sie die Suchdaten vor. Laden Sie den Bildschirm danach neu.</li>
+    <li>Sehen Sie in den <a href="server-config.html">Servereinstellungen</a> des Administrators nach, ob „Bedeutungssuche nicht verwenden“ angehakt ist. Auf demselben Bildschirm nennt „Status der Bedeutungssuche“ den Grund, warum sie nicht verwendbar ist.</li>
+  </ul>
+
   <h2 id="video">Wenn Vorschaubilder von Videos fehlen oder manche Videos sich nicht abspielen lassen</h2>
   <p>Um Vorschaubilder von Videos zu erzeugen und Videos umzuwandeln, die der Browser nicht abspielen kann, braucht der Computer, auf dem gkill läuft, ein weiteres Programm namens <code>ffmpeg</code>. Auch die Vorschaubilder von Fotos vom iPhone und ähnlichen Geräten (HEIC) werden damit erzeugt. Es ist in gkill nicht enthalten. So installieren Sie es:</p>
   <ol>

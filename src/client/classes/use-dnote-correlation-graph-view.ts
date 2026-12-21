@@ -108,9 +108,9 @@ export function useDnoteCorrelationGraphView(options: {
     }
 
     function heatmap_text_color(cell: DnoteCorrelationCell): string {
-        return cell.coefficient !== null && Math.abs(cell.coefficient) >= 0.55
-            ? "rgb(var(--v-theme-on-primary))"
-            : "rgb(var(--v-theme-on-surface))"
+        if (cell.coefficient === null || Math.abs(cell.coefficient) < 0.55) return "rgb(var(--v-theme-on-surface))"
+        // 負の相関の地は error の色。ダークテーマでは明るい赤なので、文字は on-error（暗い色）でないと読めない
+        return cell.coefficient < 0 ? "rgb(var(--v-theme-on-error))" : "rgb(var(--v-theme-on-primary))"
     }
 
     // ── DnD ──

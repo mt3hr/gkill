@@ -1,6 +1,7 @@
 'use strict'
 
 import { i18n } from '@/i18n'
+import { normalize_kftl_number_text, parse_kftl_number } from '../kftl-number-text'
 import { KFTLStatementLine } from '../kftl-statement-line'
 import { KFTLStatementLineConstructorFactory } from '../kftl-statement-line-constructor-factory'
 import type { KFTLStatementLineContext } from '../kftl-statement-line-context'
@@ -14,24 +15,7 @@ export class KFTLKCNumValueStatementLine extends KFTLStatementLine {
     }
 
     get_label_name(_context: KFTLStatementLineContext): string {
-        try {
-            this.parse_num_value()
-            return i18n.global.t("KFTL_KC_NUM_VALUE_TITLE")
-        } catch (_e: unknown) {
-            return i18n.global.t("KFTL_KC_INVALID_NUM_VALUE_TITLE")
-        }
-    }
-    private parse_num_value(): number {
-        try {
-            const num_value = Number.parseFloat(this.get_context().get_this_statement_line_text().trim()).valueOf()
-            if (!num_value) {
-                throw new Error(i18n.global.t("KFTL_KC_INVALID_NUM_VALUE_MESSAGE_TITLE"))
-            }
-            return num_value
-        } catch (_e: unknown) {
-            throw new Error(i18n.global.t("KFTL_KC_INVALID_NUM_VALUE_MESSAGE_TITLE"))
-        }
+        const num_value = parse_kftl_number(normalize_kftl_number_text(this.get_context().get_this_statement_line_text()))
+        return i18n.global.t(num_value === null ? "KFTL_KC_INVALID_NUM_VALUE_TITLE" : "KFTL_KC_NUM_VALUE_TITLE")
     }
 }
-
-

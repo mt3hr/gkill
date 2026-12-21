@@ -4,7 +4,7 @@ import type { URLogViewProps } from '@/pages/views/ur-log-view-props'
 import type { KyouViewEmits } from '@/pages/views/kyou-view-emits'
 import type { ComponentRef } from '@/classes/component-ref'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
-import { openable_urlog_url } from '@/classes/urlog-openable-url'
+import { display_urlog_url, openable_urlog_url } from '@/classes/urlog-openable-url'
 
 export function useURLogView(options: {
     props: URLogViewProps,
@@ -35,6 +35,8 @@ export function useURLogView(options: {
 
     // リンクにしてよい URL（http / https の絶対 URL）。javascript: などは null で、テンプレートは文字だけを出す（ADR-0716）
     const openable_url = computed(() => openable_urlog_url(props.kyou.typed_urlog?.url))
+
+    const display_url = computed(() => display_urlog_url(props.kyou.typed_urlog?.url ?? ""))
 
     // ── Business logic ──
     function base64_to_data_uri(base64: string): string {
@@ -72,6 +74,7 @@ export function useURLogView(options: {
         thumbnail_src,
         has_thumbnail,
         openable_url,
+        display_url,
 
         // Business logic
         show_context_menu,

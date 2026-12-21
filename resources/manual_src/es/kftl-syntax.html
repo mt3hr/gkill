@@ -133,7 +133,7 @@ fri
   </div>
 
   <h3 id="kc">Registro numérico: <code>/num</code></h3>
-  <p>Escriba el título en la línea siguiente y el valor numérico en la que sigue. También se pueden escribir decimales.</p>
+  <p>Escriba el título en la línea siguiente y el valor numérico en la que sigue. También se pueden escribir decimales. También valen los dígitos de ancho completo (<code>６５．５</code>) y la separación de miles con comas (<code>1,000</code>). No escriba la unidad (como <code>kg</code>).</p>
   <pre>/num
 Peso
 65.5</pre>
@@ -161,7 +161,7 @@ Trabajo
 7</pre>
 
   <h3 id="expense">Gasto: <code>/expense</code></h3>
-  <p>Escriba el nombre de la tienda en la línea siguiente y, después, pares de líneas de artículo e importe. Cada par es un gasto. El dinero gastado se escribe en negativo (por ejemplo, <code>-150</code>). Si lo escribe en positivo, se convierte en un ingreso y el rótulo de línea muestra «Ingreso» (en la lista, el título de un ingreso lleva ↑ delante y el del dinero gastado, ↓).</p>
+  <p>Escriba el nombre de la tienda en la línea siguiente y, después, pares de líneas de artículo e importe. Cada par es un gasto. El dinero gastado se escribe en negativo (por ejemplo, <code>-150</code>). Si lo escribe en positivo, se convierte en un ingreso y el rótulo de línea muestra «Ingreso» (en la lista, el título de un ingreso lleva ↑ delante y el del dinero gastado, ↓). El importe también puede llevar dígitos de ancho completo, comas de separación de miles y «円» o «¥» (por ejemplo, <code>-1,000円</code>).</p>
   <pre>/expense
 Tienda de conveniencia
 Bocadillo
@@ -205,7 +205,7 @@ Lectura</pre>
   <p>En la línea siguiente, escriba el título de la entrada de tiempo que quiere terminar. Termina la entrada de tiempo en curso cuyo título coincida exactamente. Si hay varias, solo termina la que se inició más recientemente. La hora de fin es la hora en que se guardó (si escribió una fecha y hora con «?», esa hora).</p>
   <pre>/end
 Lectura</pre>
-  <p>Si no se encuentra la entrada de tiempo que hay que terminar, aparece «No se encontró la entrada de tiempo objetivo a finalizar» y no se guarda nada. Si ha definido las condiciones de búsqueda de «En curso» en los ajustes, solo se tienen en cuenta las entradas de tiempo que cumplan esas condiciones.</p>
+  <p>Si no se encuentra la entrada de tiempo que hay que terminar, aparece «No se encontró la entrada de tiempo objetivo a finalizar» junto con los títulos de las que están en curso (hasta 5), y no se guarda nada. Si ha definido las condiciones de búsqueda de «En curso» en los ajustes, solo se tienen en cuenta las entradas de tiempo que cumplan esas condiciones.</p>
 
   <h3 id="end-if-exist">Terminar una entrada de tiempo (si no existe, no hace nada): <code>/end?</code></h3>
   <p>Igual que «/end», pero no da error aunque no se encuentre la entrada de tiempo que hay que terminar.</p>

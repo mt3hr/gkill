@@ -3,7 +3,7 @@ import { checkGkillServer, checkGkillApiViaVite } from './check-server'
 import { loginAsAdmin } from './helpers'
 import {
   submitKftlText, navigateToRykv, makeUniqueLabel, clickContextMenuItem,
-  clickDialogButton, waitForKyouByText, waitForKyouRowByRepName, searchByKeyword,
+  clickDialogButton, waitForKyouByText, waitForKyouRowByKindName, searchByKeyword,
   MENU,
 } from './crud-helpers'
 
@@ -47,7 +47,7 @@ test.describe('ReKyou (リポスト)', () => {
     // 仮想スクロールで他テストの記録に押し出されるので、この本文で絞る
     await navigateToRykv(page)
     await searchByKeyword(page, label)
-    const rekyouRow = await waitForKyouRowByRepName(page, 'ReKyou')
+    const rekyouRow = await waitForKyouRowByKindName(page, 'リポスト')
 
     // 行の「本文側」を右クリックする。
     // ここが参照先の入れ子部分で、以前はKmemoのメニューが開いていた。

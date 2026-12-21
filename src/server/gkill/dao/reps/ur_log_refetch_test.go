@@ -2,6 +2,7 @@ package reps
 
 import (
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net"
 	"testing"
@@ -17,7 +18,7 @@ func TestURLogRefetch_KeepsPreviousValuesWhenFetchFails(t *testing.T) {
 	overrideFaviconFetchFunc(t, func(string) ([]byte, error) { return nil, fmt.Errorf("fetch failed (test)") })
 
 	urlog := &URLog{URL: "https://example.com/page", Title: "題名", Description: "前の説明", FaviconImage: "icon", ThumbnailImage: "thumbnail"}
-	if err := urlog.RefetchURLogField(fillSkipTestServerConfig(), nil); err != nil {
+	if err := urlog.RefetchURLogField(fillSkipTestServerConfig(), nil); !errors.Is(err, ErrURLogPageNotFetched) {
 		t.Fatalf("RefetchURLogField failed: %v", err)
 	}
 	if urlog.Title != "題名" || urlog.Description != "前の説明" || urlog.FaviconImage != "icon" || urlog.ThumbnailImage != "thumbnail" {
@@ -73,7 +74,7 @@ func TestURLogFavicon_DoesNotSendInternalHostname(t *testing.T) {
 		"http://nas.example.com/", "http://unresolved.example.com/",
 	} {
 		urlog := &URLog{URL: internalURL}
-		if err := urlog.FillURLogField(fillSkipTestServerConfig(), nil); err != nil {
+		if err := urlog.FillURLogField(fillSkipTestServerConfig(), nil); !errors.Is(err, ErrURLogPageNotFetched) {
 			t.Fatalf("FillURLogField(%s) failed: %v", internalURL, err)
 		}
 		if len(requested) != 0 {
@@ -83,7 +84,7 @@ func TestURLogFavicon_DoesNotSendInternalHostname(t *testing.T) {
 	}
 
 	urlog := &URLog{URL: "https://example.com/"}
-	if err := urlog.FillURLogField(fillSkipTestServerConfig(), nil); err != nil {
+	if err := urlog.FillURLogField(fillSkipTestServerConfig(), nil); !errors.Is(err, ErrURLogPageNotFetched) {
 		t.Fatalf("FillURLogField failed: %v", err)
 	}
 	if len(requested) != 1 {

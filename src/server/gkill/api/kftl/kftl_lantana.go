@@ -134,7 +134,7 @@ func newKFTLLantanaMoodStatementLine(lineText string, ctx *KFTLStatementLineCont
 }
 
 func (l *kftlLantanaMoodStatementLine) ApplyThisLineToRequestMap(_ context.Context, _ *KFTLRequestMap) error {
-	n, err := strconv.Atoi(l.lineText)
+	n, err := strconv.Atoi(normalizeKFTLNumberText(l.lineText))
 	if err != nil {
 		return newKFTLInputError("KFTL_LANTANA_INVALID_MOOD_VALUE_MESSAGE_TITLE",
 			fmt.Errorf("invalid lantana mood %q: %w", l.lineText, err))

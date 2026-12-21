@@ -247,6 +247,17 @@ func TestHandleSubmitKFTLText_CreatedRecords(t *testing.T) {
 		}
 	})
 
+	// 名前の打ち間違いか、もう終わっているのかを、エラーだけで見分けられるようにする
+	t.Run("終了する打刻が見つからないとき、実行中の打刻の題名を添える", func(t *testing.T) {
+		if started := submitKFTL(t, tsURL, sessionID, "ーた\nplayingTitleInError", ""); len(started.Errors) > 0 {
+			t.Fatalf("打刻開始でエラー: %+v", started.Errors)
+		}
+		_, res := submitKFTLWithStatus(t, tsURL, sessionID, "ーえ\nnoSuchTimeIsTitle", "")
+		if len(res.Errors) != 1 || !strings.Contains(res.Errors[0].ErrorMessage, "playingTitleInError") {
+			t.Fatalf("errors = %+v, want 実行中の打刻の題名 playingTitleInError を含む1件", res.Errors)
+		}
+	})
+
 	// 同じキーで登録しなかった再送が元の created を replayed:true で返すことは
 	// TestHandleSubmitKFTLText_IdempotencyKey の1つ目のサブテストが固定している（ここには重ねない）。
 

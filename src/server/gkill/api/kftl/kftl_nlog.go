@@ -362,7 +362,7 @@ func (l *kftlNlogAmountStatementLine) ApplyThisLineToRequestMap(_ context.Contex
 	}
 	// 書き込み（nlog_repository_sqlite3_impl.go の insertNlogRow）と同じく整数だけを通す。
 	// Float64 で見ていたころは `1.5` が解析でもピンク表示でも見つからず、確定の時点で行番号の無い 500 になっていた。
-	amount, err := json.Number(l.lineText).Int64()
+	amount, err := json.Number(normalizeKFTLAmountText(l.lineText)).Int64()
 	if err != nil {
 		return newKFTLInputError("KFTL_NLOG_INVALID_AMOUNT_MESSAGE_TITLE",
 			fmt.Errorf("invalid nlog amount %q: %w", l.lineText, err))

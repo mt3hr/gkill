@@ -133,7 +133,7 @@ fri
   </div>
 
   <h3 id="kc">Numerischer Datensatz: <code>/num</code></h3>
-  <p>In die nächste Zeile schreiben Sie den Titel, in die Zeile danach den Zahlenwert. Auch Dezimalzahlen sind möglich.</p>
+  <p>In die nächste Zeile schreiben Sie den Titel, in die Zeile danach den Zahlenwert. Auch Dezimalzahlen sind möglich. Auch vollbreite Ziffern (<code>６５．５</code>) und Kommas als Tausendertrennung (<code>1,000</code>) sind möglich. Die Einheit (z. B. <code>kg</code>) dürfen Sie nicht dazuschreiben.</p>
   <pre>/num
 Gewicht
 65.5</pre>
@@ -161,7 +161,7 @@ Arbeit
 7</pre>
 
   <h3 id="expense">Ausgabe: <code>/expense</code></h3>
-  <p>In die nächste Zeile schreiben Sie den Geschäftsnamen, danach folgen paarweise Zeilen mit Artikelname und Betrag. Jedes Paar wird zu einer Ausgabe. Ausgegebenes Geld schreiben Sie negativ (z. B. <code>-150</code>). Ein positiver Betrag wird zur Einnahme, und in der Zeilenbeschriftung steht „Einnahme“ (in der Liste steht vor dem Titel einer Einnahme ↑, vor dem Titel einer Ausgabe ↓).</p>
+  <p>In die nächste Zeile schreiben Sie den Geschäftsnamen, danach folgen paarweise Zeilen mit Artikelname und Betrag. Jedes Paar wird zu einer Ausgabe. Ausgegebenes Geld schreiben Sie negativ (z. B. <code>-150</code>). Ein positiver Betrag wird zur Einnahme, und in der Zeilenbeschriftung steht „Einnahme“ (in der Liste steht vor dem Titel einer Einnahme ↑, vor dem Titel einer Ausgabe ↓). Beim Betrag sind auch vollbreite Ziffern, Kommas als Tausendertrennung sowie „円“ oder „¥“ erlaubt (z. B. <code>-1,000円</code>).</p>
   <pre>/expense
 Kiosk
 Onigiri
@@ -205,7 +205,7 @@ Lesen</pre>
   <p>In die nächste Zeile schreiben Sie den Titel des zu beendenden Zeiteintrags. Beendet wird ein noch laufender Zeiteintrag mit exakt demselben Titel. Gibt es mehrere, wird nur der zuletzt gestartete beendet. Als Endzeit gilt der Zeitpunkt des Speicherns (oder die mit „?“ angegebene Zeit).</p>
   <pre>/end
 Lesen</pre>
-  <p>Wird kein passender Zeiteintrag gefunden, erscheint „Zu beendender Zeiteintrag wurde nicht gefunden“, und es wird nichts gespeichert. Wenn Sie in den Einstellungen Suchbedingungen für „Laufend“ festgelegt haben, kommen nur Zeiteinträge in Frage, die diese Bedingungen erfüllen.</p>
+  <p>Wird kein passender Zeiteintrag gefunden, erscheinen „Zu beendender Zeiteintrag wurde nicht gefunden“ und die Titel der laufenden Zeiteinträge (höchstens 5), und es wird nichts gespeichert. Wenn Sie in den Einstellungen Suchbedingungen für „Laufend“ festgelegt haben, kommen nur Zeiteinträge in Frage, die diese Bedingungen erfüllen.</p>
 
   <h3 id="end-if-exist">Zeiteintrag beenden (nichts tun, wenn keiner da ist): <code>/end?</code></h3>
   <p>Wie „/end“, aber es gibt keinen Fehler, wenn kein zu beendender Zeiteintrag gefunden wird.</p>

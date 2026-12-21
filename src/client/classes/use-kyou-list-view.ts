@@ -1,3 +1,4 @@
+import { useKyouCountText } from '@/classes/kyou-count'
 import { Kyou } from '@/classes/datas/kyou'
 import { computed, nextTick, onUnmounted, type Ref, ref, toRaw, watch } from 'vue'
 import type { VVirtualScroll } from 'vuetify/components'
@@ -83,6 +84,9 @@ export function useKyouListView(options: {
             update_match_kyous_for_image()
         }
     })
+
+    // ── Computed (件数) ──
+    const kyou_count_text = useKyouCountText(() => props.matched_kyous)
 
     // ── CRUD relay handlers ──
     const crudRelayHandlers = build_kyou_view_relay(emits)
@@ -318,6 +322,7 @@ export function useKyouListView(options: {
 
         // State
         match_kyous_for_image,
+        kyou_count_text,
         is_loading,
         has_loaded,
         is_not_searched,

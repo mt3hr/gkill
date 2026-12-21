@@ -1,12 +1,15 @@
 <template>
-    <NotificationView class="notification_history" v-for="notification in cloned_notification.attached_histories"
-        :key="notification.id" :application_config="application_config" :gkill_api="gkill_api"
-        :notification="notification" :kyou="kyou"
-        :highlight_targets="highlight_targets" 
-         :enable_context_menu="enable_context_menu"
-        :enable_dialog="enable_dialog" v-on="crudRelayHandlers" />
+    <div v-for="(notification, index) in cloned_notification.attached_histories" :key="notification.update_time.getTime()">
+        <NotificationView class="notification_history" :application_config="application_config" :gkill_api="gkill_api"
+            :notification="notification" :kyou="kyou"
+            :highlight_targets="highlight_targets" 
+             :enable_context_menu="enable_context_menu"
+            :enable_dialog="enable_dialog" v-on="crudRelayHandlers" />
+        <v-tooltip v-if="index === 0" activator="parent" :text="i18n.global.t('TOOLTIP_LATEST_HISTORY')" />
+    </div>
 </template>
 <script lang="ts" setup>
+import { i18n } from '@/i18n'
 import NotificationView from './notification-view.vue';
 import type { KyouViewEmits } from './kyou-view-emits'
 import type { NotificationHistoriesViewProps } from './notification-histories-view-props';

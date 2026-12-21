@@ -10,8 +10,8 @@ Vue Router のルートページ、データ操作用 View コンポーネント
 ```
 pages/
 ├── (ルートページ 16 .vue + 2 .ts)  # Vue Router ルートページ
-├── views/                          # View コンポーネント（220 .vue）
-└── dialogs/                        # Dialog コンポーネント（123 .vue）
+├── views/                          # View コンポーネント（221 .vue）
+└── dialogs/                        # Dialog コンポーネント（124 .vue）
 ```
 
 ## 設計パターン
@@ -70,9 +70,9 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `shared-mi-page-props.ts` | — | 共有 Mi Props |
 | `shared-rykv-page-props.ts` | — | 共有 Rykv Props |
 
-## views/ — 全 View コンポーネント一覧（220 .vue）
+## views/ — 全 View コンポーネント一覧（221 .vue）
 
-### データ追加系（23コンポーネント）
+### データ追加系（24コンポーネント）
 
 | コンポーネント | 説明 |
 |--------------|------|
@@ -95,6 +95,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `add-new-device-struct-element-view.vue` | デバイス構造要素追加 |
 | `add-new-folder-view.vue` | フォルダ追加 |
 | `add-new-kftl-template-struct-element-view.vue` | KFTL テンプレート要素追加 |
+| `add-new-mi-board-struct-element-view.vue` | ボード構造要素追加 |
 | `add-new-rep-struct-element-view.vue` | リポジトリ構造要素追加 |
 | `add-new-rep-type-struct-element-view.vue` | リポジトリ型要素追加 |
 | `add-new-tag-struct-element-view.vue` | タグ構造要素追加 |
@@ -261,9 +262,9 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `plugin-html-view.vue` | プラグイン HTML コンテンツ表示 |
 | `plugin-html-context-menu.vue` | プラグイン HTML コンテキストメニュー |
 
-## dialogs/ — 全 Dialog コンポーネント一覧（123 .vue）
+## dialogs/ — 全 Dialog コンポーネント一覧（124 .vue）
 
-### データ追加ダイアログ（22コンポーネント）
+### データ追加ダイアログ（23コンポーネント）
 
 `add-kc-dialog.vue`, `add-lantana-dialog.vue`, `add-mi-dialog.vue`, `add-mi-re-kyou-dialog.vue`, `add-nlog-dialog.vue`, `add-time-is-dialog.vue`, `add-ur-log-dialog.vue`, `add-tag-dialog.vue`, `add-text-dialog.vue`, `add-notification-dialog.vue`, `add-rep-dialog.vue`, `add-ryuu-item-dialog.vue`, `add-dnote-item-dialog.vue`, `add-dnote-list-dialog.vue`, `add-dnote-trend-graph-dialog.vue`, `add-new-device-struct-element-dialog.vue`, `add-new-folder-dialog.vue`, `add-new-kftl-template-struct-element-dialog.vue`, `add-new-rep-struct-element-dialog.vue`, `add-new-rep-type-struct-element-dialog.vue`, `add-new-tag-struct-element-dialog.vue`
 

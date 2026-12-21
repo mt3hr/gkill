@@ -118,4 +118,6 @@ const (
 	FindKyousSimilarKyouNotIndexedWarningMessage = "MSG000104"
 	// FindKyousSimilarKyouNotSearchableWarningMessage は、元の記録に比べられる文や画像が無いので探せなかったことの警告です。
 	FindKyousSimilarKyouNotSearchableWarningMessage = "MSG000105"
+	// URLogPageNotFetchedWarningMessage は、ブックマークは保存したが、ページを取得できず題名・説明・画像を埋められなかったことの警告です。
+	URLogPageNotFetchedWarningMessage = "MSG000106"
 )

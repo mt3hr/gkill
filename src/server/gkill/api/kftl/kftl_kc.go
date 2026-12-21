@@ -180,7 +180,7 @@ func (l *kftlKCNumValueStatementLine) ApplyThisLineToRequestMap(_ context.Contex
 // json.Number.Float64 は strconv.ParseFloat で読むので、NaN・Inf・16進数・先頭の余分な 0（064.2）まで通る。
 // そのまま保存すると、記録を返すときの JSON への変換が失敗し、その記録を含む検索の応答が作れなくなる。
 func parseKFTLKCNumValue(text string) (json.Number, error) {
-	numValue := json.Number(text)
+	numValue := json.Number(normalizeKFTLNumberText(text))
 	if _, err := numValue.Float64(); err != nil {
 		return "", fmt.Errorf("invalid kc num_value %q: %w", text, err)
 	}

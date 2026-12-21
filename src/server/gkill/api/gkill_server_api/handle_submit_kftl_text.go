@@ -232,6 +232,11 @@ func formatKFTLInputErrorMessage(localizer *i18n.Localizer, inputError *kftl.KFT
 	} else if inputError.Cause != nil {
 		detail = inputError.Cause.Error()
 	}
+	if len(inputError.PlayingTitles) > 0 {
+		detail = fmt.Sprintf("%s (%s: %s)", detail,
+			localizer.MustLocalizeMessage(&i18n.Message{ID: "KFTL_PLAYING_TIMEIS_TITLES_TITLE"}),
+			strings.Join(inputError.PlayingTitles, ", "))
+	}
 	header := localizer.MustLocalizeMessage(&i18n.Message{ID: "KFTL_FOUND_INVALID_LINE_MESSAGE"})
 	if inputError.LineNumber > 0 {
 		return fmt.Sprintf("%s (line %d: %q): %s", header, inputError.LineNumber, inputError.LineText, detail)

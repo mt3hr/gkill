@@ -6,7 +6,7 @@
          data-gkill-view-ready は E2E の準備完了待ちが見る。真偽値をそのまま bind すると
          false で属性ごと消えるので、文字列にして渡す -->
     <div class="rykv_view_wrap" ref="rykv_root" :data-gkill-view-ready="is_view_ready ? 'true' : 'false'">
-        <v-app-bar :height="app_title_bar_height.valueOf()" class="app_bar" color="primary" app flat>
+        <v-app-bar :height="app_title_bar_height.valueOf()" class="app_bar" color="app-bar" app flat>
             <v-tooltip :text="i18n.global.t('TOOLTIP_TOGGLE_SIDEBAR')">
                 <template v-slot:activator="{ props }">
                     <v-app-bar-nav-icon v-bind="props" v-if="is_sidebar_available" @click.stop="toggle_drawer"

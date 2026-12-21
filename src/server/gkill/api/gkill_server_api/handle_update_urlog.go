@@ -3,6 +3,7 @@ package gkill_server_api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api"
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/user_config"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
@@ -137,7 +139,16 @@ func (g *GkillServerAPI) HandleUpdateURLog(w http.ResponseWriter, r *http.Reques
 
 		err = request.URLog.RefetchURLogField(currentServerConfig, applicationConfig)
 		if err != nil {
-			slog.Log(r.Context(), gkill_log.Warn, "error at fill urlog field", "error", fmt.Sprintf("%q", err))
+			if errors.Is(err, reps.ErrURLogPageNotFetched) {
+				// 保存はそのまま続ける。取得できなかったことだけを利用者へ伝える（詳しい原因は取得側が debug で残す）
+				response.Messages = append(response.Messages, &message.GkillMessage{
+					MessageCode: message.URLogPageNotFetchedWarningMessage,
+					Level:       message.MessageLevelWarning,
+					Message:     api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "URLOG_PAGE_NOT_FETCHED_MESSAGE"}),
+				})
+			} else {
+				slog.Log(r.Context(), gkill_log.Warn, "error at fill urlog field", "error", fmt.Sprintf("%q", err))
+			}
 		}
 	}
 

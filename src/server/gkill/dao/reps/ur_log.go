@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"image"
 	"image/gif"
@@ -93,6 +94,10 @@ type URLog struct {
 	ThumbnailImage string `json:"thumbnail_image"`
 }
 
+// ErrURLogPageNotFetched は、ページを取得できず、題名・説明・画像を埋められなかったことを表す。
+// 記録そのものは保存してよいので、呼び出し側は注意として利用者に伝える。
+var ErrURLogPageNotFetched = errors.New("page could not be fetched")
+
 // FillURLogField .
 // 0値なURLogの値を埋めます（外向き取得の抑止なし。既存呼び出し元の互換用）
 func (u *URLog) FillURLogField(serverConfig *server_config.ServerConfig, applicationConfig *user_config.ApplicationConfig) error {
@@ -168,32 +173,33 @@ func (u *URLog) FillURLogFieldSkipping(serverConfig *server_config.ServerConfig,
 	if err != nil {
 		err = fmt.Errorf("failed to get body: %w", err)
 		slog.Log(ctx, gkill_log.Debug, "failed to get body", "error", fmt.Sprintf("%q", err))
-	} else {
-		// title
-		if u.Title == "" {
-			err := u.fillTitle(body)
-			if err != nil {
-				err = fmt.Errorf("failed to fill title to urlog.: %w", err)
-				slog.Log(ctx, gkill_log.Debug, "failed to fill title to urlog", "error", fmt.Sprintf("%q", err))
-			}
-		}
+		return fmt.Errorf("%w: %w", ErrURLogPageNotFetched, err)
+	}
 
-		// description
-		if u.Description == "" {
-			err := u.fillDescription(body)
-			if err != nil {
-				err = fmt.Errorf("failed to fill description to urlog.: %w", err)
-				slog.Log(ctx, gkill_log.Debug, "failed to fill description to urlog", "error", fmt.Sprintf("%q", err))
-			}
+	// title
+	if u.Title == "" {
+		err := u.fillTitle(body)
+		if err != nil {
+			err = fmt.Errorf("failed to fill title to urlog.: %w", err)
+			slog.Log(ctx, gkill_log.Debug, "failed to fill title to urlog", "error", fmt.Sprintf("%q", err))
 		}
+	}
 
-		// image
-		if u.ThumbnailImage == "" {
-			err := u.fillImage(body)
-			if err != nil {
-				err = fmt.Errorf("failed to fill image to urlog.: %w", err)
-				slog.Log(ctx, gkill_log.Debug, "failed to fill image to urlog", "error", fmt.Sprintf("%q", err))
-			}
+	// description
+	if u.Description == "" {
+		err := u.fillDescription(body)
+		if err != nil {
+			err = fmt.Errorf("failed to fill description to urlog.: %w", err)
+			slog.Log(ctx, gkill_log.Debug, "failed to fill description to urlog", "error", fmt.Sprintf("%q", err))
+		}
+	}
+
+	// image
+	if u.ThumbnailImage == "" {
+		err := u.fillImage(body)
+		if err != nil {
+			err = fmt.Errorf("failed to fill image to urlog.: %w", err)
+			slog.Log(ctx, gkill_log.Debug, "failed to fill image to urlog", "error", fmt.Sprintf("%q", err))
 		}
 	}
 	return nil

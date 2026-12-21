@@ -127,7 +127,7 @@ export function payload_from_mcp_dto(dto: KyouMCPDTO): KyouCalendarPayload | nul
             title = join_nonblank([p.shop, p.title, p.amount])
             break
         case 'lantana':
-            title = p.mood === undefined ? '' : String(p.mood)
+            title = p.mood === undefined ? '' : `${p.mood}/10`
             break
         case 'idf':
             title = p.file_name ?? ''
@@ -475,7 +475,7 @@ export function build_calendar_items(sources: ReadonlyArray<KyouCalendarSource>,
             group_map.set(group_key, group)
         }
         const title = payload?.title ?? ''
-        // 気分は値（数字）だけだと何の数字か分からないので種類名を前に付ける
+        // 気分は「8/10」だけだと何の値か分からないので種類名を前に付ける
         const label = title === '' ? kind_label : (source.kind === 'lantana' ? `${kind_label} ${title}` : title)
         group.items.push({ kyou, label, time })
     }

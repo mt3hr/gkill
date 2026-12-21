@@ -20,6 +20,7 @@ import type GitCommitLogView from '@/pages/views/git-commit-log-view.vue'
 import type PluginHtmlView from '@/pages/views/plugin-html-view.vue'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
 import { is_kyou_reloading } from '@/classes/kyou-reload'
+import { kyou_card_label } from '@/classes/kyou-kind-name'
 
 export function useKyouView(options: {
     props: KyouViewProps,
@@ -65,6 +66,7 @@ export function useKyouView(options: {
     const update_time = computed(() => is_kyou_loaded.value ? format_time(props.kyou.update_time) : "")
     const create_time = computed(() => is_kyou_loaded.value ? format_time(props.kyou.create_time) : "")
     const rep_name = computed(() => props.kyou.rep_name)
+    const card_label = computed(() => kyou_card_label(props.kyou.data_type, props.kyou.rep_name))
 
     // 参照先を取りに行っている最中(idが空)か、種別データがまだ入っていない間は読み込み中。
     // 種別データはどの型でも必ずAPIを1回呼び出すので、どのKyouにも待ち時間がある
@@ -228,6 +230,7 @@ export function useKyouView(options: {
         update_time,
         create_time,
         rep_name,
+        card_label,
         kyou_class,
         is_kyou_loading,
         show_loading_indicator,

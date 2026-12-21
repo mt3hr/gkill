@@ -87,7 +87,13 @@ describe('sort_mi_board_names_by_config_order', () => {
             .toStrictEqual(['Inbox', 'ボードA', '新ボードB', '新ボードA'])
     })
 
-    test('設定にしか無いボード名は足さない(「すべて」を候補へ混ぜない)', () => {
+    test('ボード構造で足して、まだタスクの無いボードも、設定の位置に出る', () => {
+        const struct = make_root(['Inbox', '新しく足したボード', 'ボードA'])
+        expect(sort_mi_board_names_by_config_order(['ボードA', 'Inbox'], struct))
+            .toStrictEqual(['Inbox', '新しく足したボード', 'ボードA'])
+    })
+
+    test('「すべて」は候補へ混ぜない', () => {
         // append_all_mi_board() が入れる仮想ノード「すべて」はツリー先頭にいる
         const struct = make_root([MI_ALL_BOARD_KEY].concat(['Inbox', 'ボードA']))
         const sorted = sort_mi_board_names_by_config_order(['ボードA', 'Inbox'], struct)
@@ -105,6 +111,7 @@ describe('sort_mi_board_names_by_config_order', () => {
         const struct = make_root(['Inbox', 'ボードA'])
         expect(sort_mi_board_names_by_config_order(['ボードA', 'Inbox', 'ボードA', '新ボード', '新ボード'], struct))
             .toStrictEqual(['Inbox', 'ボードA', '新ボード'])
+        expect(sort_mi_board_names_by_config_order([], make_root(['Inbox', 'Inbox']))).toStrictEqual(['Inbox'])
     })
 
     test('ルートの空文字は結果に出ない', () => {
@@ -117,8 +124,9 @@ describe('sort_mi_board_names_by_config_order', () => {
         expect(sort_mi_board_names_by_config_order(['b', 'a'], make_root([]))).toStrictEqual(['b', 'a'])
     })
 
-    test('空の入力は空のまま', () => {
-        expect(sort_mi_board_names_by_config_order([], make_root(['Inbox']))).toStrictEqual([])
+    test('ボードがまだ1つも使われていなければ、設定のボードを出す（設定も無ければ空）', () => {
+        expect(sort_mi_board_names_by_config_order([], make_root(['Inbox']))).toStrictEqual(['Inbox'])
+        expect(sort_mi_board_names_by_config_order([], null)).toStrictEqual([])
     })
 
     test('入力配列を書き換えない', () => {

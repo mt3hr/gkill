@@ -20,9 +20,11 @@
             </v-list-item>
             <v-list-item @click="show_confirm_rekyou_dialog()">
                 <v-list-item-title>{{ i18n.global.t("REKYOU_TITLE") }}</v-list-item-title>
+                <v-tooltip activator="parent" :text="i18n.global.t('TOOLTIP_REKYOU')" />
             </v-list-item>
             <v-list-item @click="show_add_mi_re_kyou_dialog()">
                 <v-list-item-title>{{ i18n.global.t("ADD_MI_REKYOU_TITLE") }}</v-list-item-title>
+                <v-tooltip activator="parent" :text="i18n.global.t('TOOLTIP_ADD_MI_REKYOU')" />
             </v-list-item>
             <v-list-item @click="show_add_notification_dialog()">
                 <v-list-item-title>{{ i18n.global.t("ADD_NOTIFICATION_TITLE") }}</v-list-item-title>

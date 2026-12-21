@@ -4,7 +4,8 @@
             <span class="git_commit_addition"> + {{ kyou.typed_git_commit_log.addition }} </span>
             <span class="git_commit_deletion"> - {{ kyou.typed_git_commit_log.deletion }} </span>
         </div>
-        <div class="git_commit_log_message">{{ kyou.typed_git_commit_log.commit_message }}</div>
+        <div ref="text_content" class="git_commit_log_message"
+            :class="{ git_commit_log_message_clamped: max_lines !== null }" :style="{ '-webkit-line-clamp': max_lines ?? 'unset' }">{{ kyou.typed_git_commit_log.commit_message }}</div>
         <GitCommitLogContextMenu :application_config="application_config" :gkill_api="gkill_api"
             :highlight_targets="highlight_targets" :kyou="kyou"
             :enable_context_menu="enable_context_menu" :enable_dialog="enable_dialog"
@@ -23,6 +24,8 @@ const emits = defineEmits<KyouViewEmits>()
 
 const {
     context_menu,
+    text_content,
+    max_lines,
     show_context_menu,
     crudRelayHandlers,
 } = useGitCommitLogView({ props, emits })
@@ -32,6 +35,13 @@ defineExpose({ show_context_menu })
 <style lang="css">
 .git_commit_log_message {
     white-space: pre-line;
+}
+
+/* 一覧の行に収まらないときは、収まる最後の行の終わりに続きの記号を出す（use-clamp-text-to-row.ts） */
+.git_commit_log_message_clamped {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
 }
 
 .git_commit_addition {

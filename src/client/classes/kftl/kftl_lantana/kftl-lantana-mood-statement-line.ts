@@ -1,6 +1,7 @@
 'use strict'
 
 import { i18n } from '@/i18n'
+import { normalize_kftl_number_text, parse_kftl_integer } from '../kftl-number-text'
 import { KFTLStatementLine } from '../kftl-statement-line'
 import { KFTLStatementLineConstructorFactory } from '../kftl-statement-line-constructor-factory'
 import type { KFTLStatementLineContext } from '../kftl-statement-line-context'
@@ -14,28 +15,9 @@ export class KFTLLantanaMoodStatementLine extends KFTLStatementLine {
     }
 
     get_label_name(_context: KFTLStatementLineContext): string {
-        try {
-            this.parse_mood()
-            return i18n.global.t("KFTL_LANTANA_MOOD_VALUE_TITLE")
-        } catch (_e: unknown) {
-            return i18n.global.t("KFTL_LANTANA_INVALID_MOOD_VALUE_TITLE")
-        }
-    }
-    private parse_mood(): number {
-        try {
-            const mood = Number.parseInt(this.get_context().get_this_statement_line_text().trim()).valueOf()
-            // 0 は正しい気分値（星なし）。!mood で見ると 0 も読めない扱いになり、サーバ（strconv.Atoi で 0〜10 を通す）と食い違う
-            if (Number.isNaN(mood)) {
-                throw new Error(i18n.global.t("KFTL_LANTANA_INVALID_MOOD_VALUE_MESSAGE_TITLE"))
-            }
-            if (!(0 <= mood && mood <= 10)) {
-                throw new Error(i18n.global.t("KFTL_LANTANA_OUT_OF_RANGE_MOOD_VALUE_MESSAGE_TITLE"))
-            }
-            return mood
-        } catch (_e: unknown) {
-            throw new Error(i18n.global.t("KFTL_LANTANA_INVALID_MOOD_VALUE_MESSAGE_TITLE"))
-        }
+        const mood = parse_kftl_integer(normalize_kftl_number_text(this.get_context().get_this_statement_line_text()))
+        // 0 は正しい気分値（星なし）
+        const is_valid = mood !== null && 0 <= mood && mood <= 10
+        return i18n.global.t(is_valid ? "KFTL_LANTANA_MOOD_VALUE_TITLE" : "KFTL_LANTANA_INVALID_MOOD_VALUE_TITLE")
     }
 }
-
-

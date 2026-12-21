@@ -38,7 +38,7 @@
                 </v-btn>
             </div>
 
-            <v-calendar :width="350" :model-value="date"
+            <v-calendar :day-format="calendar_day_format" :width="350" :model-value="date"
                 @update:model-value="(updated_date: string) => { date = new Date(updated_date) }"
                 ref="kyou_counter_calendar" :events="events" @wheel.prevent.stop="onWheel">
                 <template v-slot:event="{ event }">
@@ -51,6 +51,7 @@
     </v-sheet>
 </template>
 <script lang="ts" setup>
+import { calendar_day_format } from '@/classes/calendar-day-format'
 import { VCalendar } from 'vuetify/components';
 import KyouCalendarView from './kyou-calendar-view.vue'
 import type { GkillError } from '@/classes/api/gkill-error'

@@ -268,7 +268,8 @@ javascript: (function () {
     }
 
     // ── Business logic ──
-    const sleep = (time: number) => new Promise<void>((r) => setTimeout(r, time))
+    // 読み直す前に、何が起きるかの文が目に入るだけの間を置く。長く止めると固まったように見える
+    const wait_for_notice = () => new Promise<void>((r) => setTimeout(r, 300))
 
     async function reload_cloned_application_config(): Promise<void> {
         is_restoring_view_state = true
@@ -394,7 +395,7 @@ javascript: (function () {
         page_reload_message.message = i18n.global.t("DO_RELOAD_TITLE")
         page_reload_message.message_code = GkillMessageCodes.do_reload
         emits('received_messages', [page_reload_message])
-        await sleep(1500)
+        await wait_for_notice()
 
         // 表示（シンプル / 詳細）を切り替えたら、その表示のデフォルトの画面へ移る。今の画面のまま読み直すと、
         // 詳細表示へ切り替えたのに記録ビューに残る（逆も同じ）
@@ -429,7 +430,7 @@ javascript: (function () {
         if (res.messages && res.messages.length !== 0) {
             emits('received_messages', res.messages)
         }
-        await sleep(1500)
+        await wait_for_notice()
 
         await props.gkill_api.clear_browser_datas()
         // 自動ログインのせいでログアウトできなくならないよう、ログアウトしたことを示すフラグを書く（ADR-0715）
@@ -470,7 +471,7 @@ javascript: (function () {
         page_reload_message.message = i18n.global.t("DO_RELOAD_TITLE")
         page_reload_message.message_code = GkillMessageCodes.do_reload
         emits('received_messages', [page_reload_message])
-        await sleep(1500)
+        await wait_for_notice()
 
         location.reload()
     }

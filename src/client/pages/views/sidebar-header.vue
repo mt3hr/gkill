@@ -4,6 +4,9 @@
             <SearchButton @requested_search="emits('requested_search')" @requested_search_with_update_cache="emits('requested_search_with_update_cache')"/>
         </v-col>
         <v-spacer class="pa-0 ma-0 background-white" />
+        <v-col v-if="$slots.default" cols="auto" class="py-0 my-0 px-0 background-white">
+            <slot />
+        </v-col>
         <v-col cols="auto" class="py-0 my-0 background-white">
             <ClearQueryButton @requested_clear_find_query="emits('requested_clear_find_query')" />
         </v-col>

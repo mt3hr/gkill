@@ -332,6 +332,11 @@ describe('payload_from_mcp_dto', () => {
         expect(payload_from_mcp_dto(dto('f1', 'idf', { kind: 'idf', file_name: 'a.jpg', is_image: true }))!.title).toBe('a.jpg')
     })
 
+    it('気分は、いくつ中の値かが分かるように「8/10」と出す', () => {
+        expect(payload_from_mcp_dto(dto('l1', 'lantana', { kind: 'lantana', mood: 8 }))!.title).toBe('8/10')
+        expect(payload_from_mcp_dto(dto('l2', 'lantana', { kind: 'lantana', mood: 0 }))!.title).toBe('0/10')
+    })
+
     it('行の種類ごとに来た同じ ID の DTO は1件にまとめる', () => {
         const payloads = payloads_from_mcp_dtos([
             dto('t1', 'timeis_start', { kind: 'timeis', title: 'T', start_time: '2026-11-15T09:00:00Z' }),

@@ -22,7 +22,7 @@ gkill で使われる独自用語・略称・概念の定義集。コードベ�
 | **Mi** | タスク | タスク管理。ボード名（`BoardName`）でグルーピングし、期限（`LimitTime`）・開始/終了予定・チェック状態（`IsChecked`）を持つ | 未、みー |
 | **Nlog** | 支出 | 支出記録。店名（`Shop`）・タイトル（`Title`）・金額（`Amount`）を記録する | yeNlog（日本円を記録する型） |
 | **URLog** | ブックマーク | URL 記録。URL・タイトル・説明・ファビコン画像・サムネイル画像を保持する | URL + Log |
-| **TimeIs** | 打刻帳 | 時間記録（打刻）。タイトル・開始時刻（`StartTime`）・終了時刻（`EndTime`）で状況を記録する。`EndTime` が null の場合は「実行中」状態 | Time is ??? |
+| **TimeIs** | 打刻 | 時間記録（打刻）。タイトル・開始時刻（`StartTime`）・終了時刻（`EndTime`）で状況を記録する。`EndTime` が null の場合は「実行中」状態 | Time is ??? |
 | **IDFKyou** | ファイル | ファイル参照。対象リポジトリ名・ファイルパスを持ち、画像/動画/音声のフラグを保持する。`IsZip` フラグでZIPファイルかどうかを識別し、ZIPの場合はコンテキストメニューから内容閲覧が可能 | gkill ID allocate to File |
 | **ReKyou** | リポスト | 既存 Kyou の再投稿。`TargetID` で参照先の Kyou を指定する | Re（再）+ Kyou |
 | **MiReKyou** | リポストタスク | 既存 Kyou をタスク化したもの。`TargetID` で参照先の Kyou を指定し、Mi と同じボード名・期限・開始/終了予定・チェック状態を持つ。タイトルは持たず、表示は参照先 Kyou をそのまま描画する | Mi + ReKyou |
@@ -138,7 +138,7 @@ KFTL（Key Fairy Textbase Lifelogger）は、テキストで複数のデータ�
 | **GkillServerAPI** | HTTP API ハンドラ。gorilla/mux で全エンドポイント（108件）を提供する。`gkill_server_api/` パッケージ（handle_*.go 139ファイル）に分割実装 |
 | **TempReps** | KFTL パース時のトランザクション用一時リポジトリ。`CommitTX` で本リポジトリに反映、`DiscardTX` で破棄する |
 | **Rep / 記録保管場所** | データ保存先の SQLite3 ファイル。ユーザ・デバイス・データ型ごとに割り当てられる |
-| **RepType / 記録タイプ** | リポジトリの分類。メモ帳、打刻帳、支出、数値記録、タスク、気分、ブックマーク、リポスト等 |
+| **RepType / 記録タイプ** | リポジトリの分類。メモ、打刻、支出、数値記録、タスク、気分、ブックマーク、リポスト等 |
 | **LatestDataRepositoryAddress** | 各 ID の最新レコードがどのリポジトリに格納されているかを示すキャッシュ。検索時の `OnlyLatestData` フィルタで使用 |
 | **DVNF** | DeVice Name Folder Naming Framework。ファイルのバージョン管理とコピー・移動を行う CLI ユーティリティ。`gkill dvnf copy/get/move` コマンドで呼び出す |
 
@@ -155,7 +155,7 @@ KFTL（Key Fairy Textbase Lifelogger）は、テキストで複数のデータ�
 | **SavedFindQueryConfig** | 検索条件 | 保存済み検索条件クラス（`src/client/classes/datas/config/saved-find-query-config.ts`）。`saved_rykv_find_kyou_querys`（ライフログ用）と `saved_mi_find_kyou_querys`（タスク用）の2つの名前付き検索条件リストを保持する。各アイテムは `{id, title, find_kyou_query}`（Ryuu の関連情報クエリと同形式）。設定画面の「検索条件」ボタン → 「検索条件」ダイアログ（`edit-saved-find-query-dialog.vue`）の「検索ショートカット」セクション → 種別別の一覧管理ダイアログ（`edit-saved-find-query-list-dialog.vue`、1コンポーネント2インスタンス）で登録・更新・削除・並べ替えする。rykv/mi サイドバーの呼び出しFAB（0件時非表示）から選択すると `apply_saved_query()` がサイドバーへ適用する（query_id は列側を維持。ホットリロードONなら自動検索、OFFなら検索ボタンで実行） |
 | **saved_find_query_json_data** | — | `APPLICATION_CONFIG` テーブルの KEY（`SAVED_FIND_QUERY_JSON_DATA`）として使用されるキー名。`DEVICE='ALL'`（デバイス非依存）で保存され、SavedFindQueryConfig の JSON 文字列を VALUE に格納する。`ignoreDeviceNameConfigKey` リストに含まれる |
 | **ServerConfig** | サーバ設定 | サーバ全体の設定。TLS・ポート番号・データディレクトリ・コマンドパス等 |
-| **TagStruct** | タグ構造 | タグの階層構造定義。フォルダでグルーピングし、初期化時チェック・非表示優先等のオプションを持つ。各ノード（フォルダ・葉）は利用者が書く説明（`description`。MCP へ渡す運用メモ）を持てる（ADR-0632。6構造ツリー共通） |
+| **TagStruct** | タグ構造 | タグの階層構造定義。フォルダでグルーピングし、「最初からチェックを入れる」「チェックを外したら、このタグの記録を必ず隠す」等のオプションを持つ。各ノード（フォルダ・葉）は利用者が書く説明（`description`。MCP へ渡す運用メモ）を持てる（ADR-0632。6構造ツリー共通） |
 | **RepStruct** | 記録保管場所構造 | リポジトリの構造定義 |
 | **RepTypeStruct** | 記録分類構造 | リポジトリ型の分類定義（画面の表記は「記録分類構造」。2026-12-03 に「記録タイプ構造」から統一） |
 | **KFTLTemplate** | テンプレート | KFTL 入力のテンプレート定義。テンプレート名と内容を持ち、Wear OS タイルからの入力にも使用される |
@@ -299,7 +299,7 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 | Service Worker | `src/client/serviceWorker.ts` | PWA・キャッシュ・Push通知・Web Share Target |
 | Vuetify 設定 | `src/client/plugins/vuetify.ts` | テーマカラー定義 |
 | i18n 設定 | `src/client/i18n.ts` | 7言語の設定・読み込み |
-| ロケールファイル | `src/locales/*.json` | ja, en, zh, ko, es, fr, de（1220キー/言語） |
+| ロケールファイル | `src/locales/*.json` | ja, en, zh, ko, es, fr, de（1238キー/言語） |
 
 ### その他
 

@@ -133,7 +133,7 @@ fri
   </div>
 
   <h3 id="kc">Numeric record: <code>/num</code></h3>
-  <p>Write the title on the next line and the value on the line after that. Decimals are allowed.</p>
+  <p>Write the title on the next line and the value on the line after that. Decimals are allowed. Full-width digits (<code>６５．５</code>) and thousands separators (<code>1,000</code>) also work. Do not write a unit (such as <code>kg</code>).</p>
   <pre>/num
 Weight
 65.5</pre>
@@ -161,7 +161,7 @@ Work
 7</pre>
 
   <h3 id="expense">Expense: <code>/expense</code></h3>
-  <p>Write the shop name on the next line, then continue with pairs of lines: item name and amount. Each pair becomes one expense. Write money you spent as a negative number (for example <code>-150</code>). A positive number becomes income, and the line label shows “Income” (in the list, ↑ is shown before the title of income and ↓ before the title of money spent).</p>
+  <p>Write the shop name on the next line, then continue with pairs of lines: item name and amount. Each pair becomes one expense. Write money you spent as a negative number (for example <code>-150</code>). A positive number becomes income, and the line label shows “Income” (in the list, ↑ is shown before the title of income and ↓ before the title of money spent). The amount may also contain full-width digits, thousands separators, and “円” or “¥” (for example <code>-1,000円</code>).</p>
   <pre>/expense
 Convenience store
 Rice ball
@@ -205,7 +205,7 @@ Reading</pre>
   <p>On the next line, write the title of the time entry to end. It ends an ongoing time entry whose title matches exactly. If there are several, only the one started most recently is ended. The end time is the time you saved (or, if you wrote a date and time with “?”, that time).</p>
   <pre>/end
 Reading</pre>
-  <p>If no time entry to end is found, “Target time entry to end was not found” appears and nothing is saved. If you have set search conditions for “In Progress” in the settings, only time entries that match those conditions are targeted.</p>
+  <p>If no time entry to end is found, “Target time entry to end was not found” appears and nothing is saved. If you have set search conditions for “In Progress” in the settings, only time entries that match those conditions are targeted. The titles of the time entries in progress (up to 5) are shown with the message, so you can check for a typing mistake.</p>
 
   <h3 id="end-if-exist">End a time entry (do nothing if there is none): <code>/end?</code></h3>
   <p>The same as “/end”, but it is not an error if no time entry to end is found.</p>

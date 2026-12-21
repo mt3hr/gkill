@@ -9,7 +9,7 @@ Vue コンポーネント（`pages/`）から使用されるロジック層。
 
 ```
 classes/
-├── (ルートファイル 421個)        # use-*.ts Composable + ユーティリティ
+├── (ルートファイル 428個)        # use-*.ts Composable + ユーティリティ
 ├── api/                        # GkillAPI クライアント → api/README.md
 ├── datas/                      # データモデル → datas/README.md
 ├── dnote/                      # Dynamic Note システム → dnote/README.md
@@ -90,6 +90,7 @@ Vue 3 の Composable パターン（`use-*.ts`）でコンポーネントのロ�
 | ファイル | 対応ページ |
 |---------|-----------|
 | `use-login-page.ts` / `use-login-view.ts` | ログインページ |
+| `enter-after-login.ts` | ログインで受け取ったセッションを保存し、設定を1回取得してからデフォルト画面へ移る `enter_after_login`。ログイン画面と初回登録画面の共通 |
 | `use-kftl-page.ts` / `use-kftl-view.ts` | KFTL エディタ。`use-kftl-view.ts` はタブのホストも兼ねる（送信対象タブは `do_submit()` の引数で渡す。確認ダイアログを開いている間にタブを切り替えても、別のタブの内容を送らないため）。保存マーカーの自動送信の入口は textarea の `@input` とテンプレート貼り付けの2つで、テンプレートは watch のフラグを使わず直接判定を呼ぶ |
 | `use-kftl-dialog-host.ts` | メモ帳ダイアログの一覧（開いているウィンドウ）。スロット番号は空いている最小のものを払い出す ―― `useFloatingDialog` の保存キーとカスケード量がこれで決まる。上限8枚 |
 | `use-kftl-tabs.ts` | KFTL のタブを持つ**共有シングルトン**ストア。`/mkfl` ではインラインの KFTLView と playing 側のメモ帳ダイアログが同時にマウントされるので、インスタンスごとに配列を持つと片方の古い配列でもう片方のタブが消える。独立した `effectScope(true)` で作る（setup 直下に watch を登録すると最初のコンポーネントの unmount で保存が止まる）。送信中のタブ id の排他（`try_begin_submit` / `end_submit`）もここが持つ ―― 送信中フラグはビューごとなので、ウィンドウをまたいだ二重送信を止められるのはここだけ |
@@ -226,6 +227,9 @@ Vue 3 の Composable パターン（`use-*.ts`）でコンポーネントのロ�
 | `file-base64.ts` | ファイルと base64 の相互変換（`read_file_as_data_url` / `base64_to_blob`）。サーバとのファイルのやりとりは JSON の中の base64 で行う（`gkill_fetch` が JSON 以外の応答を受け付けず、セッションも本文の JSON で渡すため）。ファイルアップロード（`use-upload-file-view.ts`）とスキルの zip の送受信で共用 |
 | `nlog-amount.ts` | 支出の金額欄の値と「支出 / 収入」を、送る金額（符号つきの整数）へ直す `parse_nlog_amount` と、その逆の `split_nlog_amount`。追加画面と編集画面の共通。空・読めない値は `nlog_amount_is_blank`、小数は `nlog_amount_is_not_integer` で止める。符号は種類だけで決まり、欄に負の数を打っても二重に反転しない（ADR-0427） |
 | `kc-num-value.ts` | 数値記録の数値欄の値を、送る数値へ直す `parse_kc_num_value`。追加画面と編集画面の共通。空・読めない値は null |
+| `kyou-kind-name.ts` | 記録の種類の表示名と、カードの右上に出す名前。git・ファイルのフォルダ・プラグインは保管場所の名前のまま出す |
+| `kyou-count.ts` | 一覧の件数の表示。終わった打刻は2行で出るので、行の数と記録の件数が違うときだけ両方を出す |
+| `use-clamp-text-to-row.ts` | 高さが固定の一覧の行に収まる行数を数え、はみ出す本文の最後に続きの記号を出す |
 | `use-notification-service-state.ts` | サーバ設定の通知サービスがオフかどうか。通知を付ける画面が「保存しても届かない」と知らせるのに使う |
 | `cookie-store.d.ts` | Cookie Store API 型定義 |
 

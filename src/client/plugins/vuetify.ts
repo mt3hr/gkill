@@ -25,6 +25,10 @@ const gkill_theme: ThemeDefinition = {
 		success: '#4CAF50',
 		warning: '#FB8C00',
 		highlight: '#8cffbe',
+		'app-bar': '#2672ed',
+		'on-app-bar': '#ffffff',
+		'tag-background': '#d3d3d3',
+		'tag-text': '#0000ff',
 	},
 }
 
@@ -41,11 +45,17 @@ const gkill_dark_theme: ThemeDefinition = {
 		'secondary-darken-1': '#999999',
 		"on-secondary": '#ffffff',
 		'attached-text-background': '#eee',
-		error: '#7a0117',
+		// 入力欄の下の理由などを文字の色として出すので、暗い地で読める明るさにする
+		error: '#ff8a9b',
 		info: '#2672ed',
 		success: '#218025',
 		warning: '#9e5800',
 		highlight: '#60ab80',
+		// 暗い画面で、上のバーとタグだけが明るく浮かないようにする
+		'app-bar': '#1d3b66',
+		'on-app-bar': '#ffffff',
+		'tag-background': '#424a57',
+		'tag-text': '#a8c7ff',
 	},
 }
 

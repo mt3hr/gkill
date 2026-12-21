@@ -6,7 +6,7 @@ import {
   submitKftlText, navigateToRykv, navigateToMi, navigateToPlaying,
   makeUniqueLabel, expectPageToContainText, expectPageNotToContainText,
   clickContextMenuItem, clickDialogButton, waitForKyouByText, waitForAttachedText, openKyouDetailPane,
-  searchByKeyword, searchFromSidebar, waitForKyouRowByRepName,
+  searchByKeyword, searchFromSidebar, waitForKyouRowByKindName,
   MENU, SAVE_BUTTON,
 } from './crud-helpers'
 
@@ -263,7 +263,7 @@ test.describe('GUI Edit Dialog Flows', () => {
     // 「1件」に見える（2026-09-15 のフルランで2回とも失敗した）。re-kyou.spec.ts と同じく本文で絞ってから数える
     await navigateToRykv(page)
     await searchByKeyword(page, label)
-    await waitForKyouRowByRepName(page, 'ReKyou')
+    await waitForKyouRowByKindName(page, 'リポスト')
     await expect
       .poll(async () => await page.locator('#app').getByText(label, { exact: false }).count(), { timeout: 30000 })
       .toBeGreaterThan(1)

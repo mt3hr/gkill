@@ -1,6 +1,7 @@
 'use strict'
 
 import { i18n } from '@/i18n'
+import { normalize_kftl_amount_text, parse_kftl_integer } from '../kftl-number-text'
 import { KFTLStatementLine } from '../kftl-statement-line'
 import type { KFTLStatementLineContext } from '../kftl-statement-line-context'
 import { generate_nlog_block_next_constructor, type KFTLNlogBlock } from './kftl-nlog-block'
@@ -16,34 +17,16 @@ export class KFTLNlogAmountStatementLine extends KFTLStatementLine {
     }
 
     get_label_name(_context: KFTLStatementLineContext): string {
-        try {
-            const line_text = this.get_context().get_this_statement_line_text()
-            if (line_text == "" || line_text == "\n") {
-                return i18n.global.t("KFTL_NLOG_AMOUNT_LABEL_TITLE")
-            }
-            const amount = this.parse_amount()
-            if (0 < amount) {
-                return i18n.global.t("KFTL_NLOG_IN_LABEL_TITLE")
-            } else {
-                return i18n.global.t("KFTL_NLOG_OUT_LABEL_TITLE")
-            }
-        } catch (_e: unknown) {
+        const line_text = this.get_context().get_this_statement_line_text()
+        if (line_text == "" || line_text == "\n") {
+            return i18n.global.t("KFTL_NLOG_AMOUNT_LABEL_TITLE")
+        }
+        // 小数は切り捨てずに「金額が不正」にする（サーバも整数だけを通す）
+        const amount = parse_kftl_integer(normalize_kftl_amount_text(line_text))
+        if (amount === null) {
             return i18n.global.t("KFTL_NLOG_INVALID_AMOUNT_LABEL_TITLE")
         }
-    }
-
-    private parse_amount(): number {
-        try {
-            // 小数を切り捨てないこと。parseInt だと 1.5 がエラーも出ずに 1 になり、
-            // サーバ側パーサ(json.Number)とも食い違う
-            const amount = Number.parseFloat(this.get_context().get_this_statement_line_text().trim())
-            if (Number.isNaN(amount)) {
-                throw new Error(i18n.global.t("KFTL_NLOG_INVALID_AMOUNT_MESSAGE_TITLE"))
-            }
-            return amount
-        } catch (_e: unknown) {
-            throw new Error(i18n.global.t("KFTL_NLOG_INVALID_AMOUNT_MESSAGE_TITLE"))
-        }
+        return i18n.global.t(0 < amount ? "KFTL_NLOG_IN_LABEL_TITLE" : "KFTL_NLOG_OUT_LABEL_TITLE")
     }
 
 }

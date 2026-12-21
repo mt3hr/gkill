@@ -25,3 +25,17 @@ export function openable_urlog_url(url: string | null | undefined): string | nul
     if (!/^https?:\/\//i.test(trimmed)) return null
     return parsed.href
 }
+
+/**
+ * 画面に出す URL。「%E5%A5%...」の並びを元の文字へ戻す（開く先・コピーする値・保存されている値は変えない）。
+ * 空白や、表示の向きを変える文字など、目で見て分からない文字は戻さない。見た目と違う先に見せないため
+ */
+export function display_urlog_url(url: string): string {
+    let decoded: string
+    try {
+        decoded = decodeURI(url)
+    } catch {
+        return url // 「%」の並びが文字として正しくない（日本語の URL でも UTF-8 でないものなど）
+    }
+    return decoded.replace(/[\p{C}\p{Z}]/gu, (character) => url.includes(character) ? character : encodeURIComponent(character))
+}

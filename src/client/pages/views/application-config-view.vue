@@ -1,7 +1,10 @@
 <template>
     <v-card variant="flat">
         <v-overlay v-model="is_loading" class="align-center justify-center" persistent>
-            <v-progress-circular indeterminate color="primary" />
+            <v-card class="pa-4 text-center" role="status">
+                <v-progress-circular indeterminate color="primary" />
+                <div class="pt-2">{{ i18n.global.t("NOW_LOADING_MESSAGE") }}</div>
+            </v-card>
         </v-overlay>
         <v-card-title>
             <v-row class="pa-0 ma-0">
@@ -79,8 +82,15 @@
                 <tbody>
                     <tr>
                         <td>
-                            <v-checkbox v-model="is_checked_use_rykv_period" hide-detail
-                                :label="i18n.global.t('RYKV_DEFAULT_PERIOD_TITLE')" />
+                            <v-checkbox v-model="is_checked_use_rykv_period" hide-detail>
+                                <template v-slot:label>
+                                    <v-tooltip :text="i18n.global.t('TOOLTIP_RYKV_DEFAULT_PERIOD')" max-width="360">
+                                        <template v-slot:activator="{ props }">
+                                            <span v-bind="props">{{ i18n.global.t("RYKV_DEFAULT_PERIOD_TITLE") }}</span>
+                                        </template>
+                                    </v-tooltip>
+                                </template>
+                            </v-checkbox>
                         </td>
                         <td v-show="rykv_default_period !== -1">
                             <v-text-field type="number" min="-1" v-model="rykv_default_period" />
@@ -104,7 +114,11 @@
                     </tr>
                     <tr>
                         <td>
-                            {{ i18n.global.t("DISPLAY_MODE_TITLE") }}
+                            <v-tooltip :text="i18n.global.t('TOOLTIP_DISPLAY_MODE')" max-width="360">
+                                <template v-slot:activator="{ props }">
+                                    <span v-bind="props">{{ i18n.global.t("DISPLAY_MODE_TITLE") }}</span>
+                                </template>
+                            </v-tooltip>
                         </td>
                         <td>
                             <v-row class="pa-0 ma-0">
@@ -118,7 +132,11 @@
                     <!-- シンプル表示のデフォルトの画面は記録ビューで決まっているので、詳細表示のときだけ選ばせる -->
                     <tr v-show="display_mode === 'detail'">
                         <td>
-                            {{ i18n.global.t("DEFAULT_VIEW_TITLE") }}
+                            <v-tooltip :text="i18n.global.t('TOOLTIP_DEFAULT_VIEW')" max-width="360">
+                                <template v-slot:activator="{ props }">
+                                    <span v-bind="props">{{ i18n.global.t("DEFAULT_VIEW_TITLE") }}</span>
+                                </template>
+                            </v-tooltip>
                         </td>
                         <td>
                             <v-row class="pa-0 ma-0">
@@ -156,7 +174,11 @@
 
                     <tr>
                         <td>
-                            {{ i18n.global.t("URLOG_BOOKMARKLET_ADDRESS_TITLE") }}
+                            <v-tooltip :text="i18n.global.t('TOOLTIP_URLOG_BOOKMARKLET')" max-width="360">
+                                <template v-slot:activator="{ props }">
+                                    <span v-bind="props">{{ i18n.global.t("URLOG_BOOKMARKLET_ADDRESS_TITLE") }}</span>
+                                </template>
+                            </v-tooltip>
                         </td>
                         <td>
                             <v-text-field v-model="urlog_bookmarklet" readonly

@@ -519,6 +519,22 @@ func newKFTLTimeIsEndByTitleRequest(requestID string, ctx *KFTLStatementLineCont
 	}
 }
 
+// maxPlayingTitlesInError は、終了する打刻が見つからないエラーに添える題名の数の上限。
+const maxPlayingTitlesInError = 5
+
+// newTimeIsEndTargetNotFoundError は「終了する打刻が見つからない」エラーに、実行中の打刻の題名を添える。
+func newTimeIsEndTargetNotFoundError(playingEntries []reps.TimeIs, cause error) *KFTLInputError {
+	inputErr := newKFTLInputError("KFTL_TIMEIS_END_TARGET_NOT_FOUND_MESSAGE_TITLE", cause)
+	for _, entry := range playingEntries {
+		if len(inputErr.PlayingTitles) == maxPlayingTitlesInError {
+			inputErr.PlayingTitles = append(inputErr.PlayingTitles, "…")
+			break
+		}
+		inputErr.PlayingTitles = append(inputErr.PlayingTitles, entry.Title)
+	}
+	return inputErr
+}
+
 // ValidateContent はタイトル行の無い打刻終了を入力エラーにする。
 // 2026-09-15 まで DoRequest だけが見ていて、`ーえ` 単独は Analyze（ピンク）に出ず送信で初めて 400 になっていた。
 func (r *kftlTimeIsEndByTitleRequest) ValidateContent() error {
@@ -551,7 +567,7 @@ func (r *kftlTimeIsEndByTitleRequest) DoRequest(ctx context.Context) error {
 
 	if target == nil {
 		if r.errorWhenTargetNotExist {
-			return newKFTLInputError("KFTL_TIMEIS_END_TARGET_NOT_FOUND_MESSAGE_TITLE",
+			return newTimeIsEndTargetNotFoundError(playingEntries,
 				fmt.Errorf("no playing timeis with title=%q", r.title))
 		}
 		return nil
@@ -748,7 +764,7 @@ outer:
 
 	if target == nil {
 		if r.errorWhenTargetNotExist {
-			return newKFTLInputError("KFTL_TIMEIS_END_TARGET_NOT_FOUND_MESSAGE_TITLE",
+			return newTimeIsEndTargetNotFoundError(playingEntries,
 				fmt.Errorf("no playing timeis with tags=%v", r.searchTags))
 		}
 		return nil

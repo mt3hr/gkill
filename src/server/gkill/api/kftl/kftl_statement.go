@@ -51,7 +51,10 @@ type KFTLInputError struct {
 	LineText   string
 	// MessageID は利用者向けの多言語メッセージID。空なら Cause の文面を使う。
 	MessageID string
-	Cause     error
+	// PlayingTitles は「終了する打刻が見つからない」ときに添える、実行中の打刻の題名。
+	// 名前の打ち間違いなのか、もう終わっているのかを、この一覧で見分けられる。
+	PlayingTitles []string
+	Cause         error
 }
 
 func (e *KFTLInputError) Error() string {
@@ -115,10 +118,11 @@ func withLine(err error, lineNumber int, lineText string) *KFTLInputError {
 	var inputErr *KFTLInputError
 	if errors.As(err, &inputErr) {
 		return &KFTLInputError{
-			LineNumber: lineNumber,
-			LineText:   lineText,
-			MessageID:  inputErr.MessageID,
-			Cause:      inputErr.Cause,
+			LineNumber:    lineNumber,
+			LineText:      lineText,
+			MessageID:     inputErr.MessageID,
+			PlayingTitles: inputErr.PlayingTitles,
+			Cause:         inputErr.Cause,
 		}
 	}
 	return &KFTLInputError{LineNumber: lineNumber, LineText: lineText, Cause: err}

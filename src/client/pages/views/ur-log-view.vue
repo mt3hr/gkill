@@ -17,9 +17,9 @@
                     </td>
                     <td>
                         <a v-if="kyou.typed_urlog && openable_url" :href="openable_url" target="_blank" rel="noopener noreferrer"
-                            @click="open_urlog_link" class="urlog_url">{{
-                                kyou.typed_urlog.url }}</a>
-                        <span v-else-if="kyou.typed_urlog" class="urlog_url">{{ kyou.typed_urlog.url }}</span>
+                            @click="open_urlog_link" class="urlog_url" :title="kyou.typed_urlog.url">{{
+                                display_url }}</a>
+                        <span v-else-if="kyou.typed_urlog" class="urlog_url" :title="kyou.typed_urlog.url">{{ display_url }}</span>
                     </td>
                 </tr>
             </tbody>
@@ -61,6 +61,7 @@ const {
     thumbnail_src,
     has_thumbnail,
     openable_url,
+    display_url,
     show_context_menu,
     open_urlog_link,
     crudRelayHandlers,
@@ -124,6 +125,8 @@ table {
     min-height: 75px;
     max-height: 75px;
     overflow: hidden;
-    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
 }
 </style>

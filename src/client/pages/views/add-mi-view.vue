@@ -18,7 +18,7 @@
             <tbody>
                 <tr>
                     <td>
-                        <v-select class="select" v-model="mi_board_name" :items="mi_board_names"
+                        <v-select class="select" :label="i18n.global.t('MI_BOARD_NAME_TITLE')" v-model="mi_board_name" :items="mi_board_names"
                             :readonly="is_requested_submit" />
                     </td>
                     <td>
@@ -213,7 +213,7 @@
             <v-col cols="auto" class="pa-0 ma-0">
                 <v-btn dark color="secondary" @click="reset()" :disabled="is_requested_submit">{{
                     i18n.global.t("RESET_TITLE")
-                }}</v-btn>
+                }}<v-tooltip activator="parent" :text="i18n.global.t('TOOLTIP_RESET_ALL')" /></v-btn>
             </v-col>
         </v-row>
         <NewBoardNameDialog v-if="mi" :application_config="application_config" :gkill_api="gkill_api"

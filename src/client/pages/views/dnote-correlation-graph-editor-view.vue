@@ -44,7 +44,7 @@
       </v-col>
       <v-spacer />
       <v-col cols="auto" class="pa-0 ma-0">
-        <v-btn color="secondary" @click="load_query">{{ i18n.global.t('RESET_TITLE') }}</v-btn>
+        <v-btn color="secondary" @click="load_query">{{ i18n.global.t('RESET_TITLE') }}<v-tooltip activator="parent" :text="i18n.global.t('TOOLTIP_RESET_ALL')" /></v-btn>
       </v-col>
     </v-row>
   </v-card>

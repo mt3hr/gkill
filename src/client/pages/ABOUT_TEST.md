@@ -149,7 +149,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/plugin-config.spec.ts` | プラグイン設定の導線（ADR-0714）: 管理者は設定 → サーバ設定 → アカウント管理 → 行の「プラグイン設定」で5枚目のダイアログまで開いて「プラグインはまだありません」が出ること、一般利用者には設定画面に「サーバ設定」ボタンが出ないこと |
 | `src/client/__tests__/e2e/user-content-sandbox.spec.ts` | 取り込んだ HTML ファイルを `/files/` で開くと、中のスクリプトは動くが `document.cookie` と `localStorage` は例外になること（ADR-0711。CSP は `sandbox allow-scripts allow-downloads allow-modals` で `allow-same-origin` 無し）。合成の HTML を `/api/upload_files` で `Files` rep へ上げて開く。拡張子ごとのヘッダの値は Go の `handle_file_serve_test.go` / `handle_zip_cache_file_serve_test.go` が固定する |
 
-### Composable ユニットテスト（89ファイル）
+### Composable ユニットテスト（91ファイル）
 
 | ファイル | テスト内容 |
 |---------|-----------|
@@ -198,6 +198,8 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/manage-plugin-list-dialog.test.ts` | プラグイン一覧ダイアログ（`use-manage-plugin-list-dialog`。ADR-0714）。アカウント管理の行から開くので、一覧も設定画面も開いた行の `target_user_id` を対象にする。エラーはフィードへ出して一覧を埋めず、読み込み表示は必ず消え、閉じたら一覧と対象アカウントを空に戻す（残すと次に別の行から開いた瞬間、前のアカウントのプラグインが並ぶ） |
 | `src/client/__tests__/unit/composables/config-struct-sync.test.ts` | ボードツリー・タグツリーのセッション中の更新。どちらもサーバに独立したデータとして存在せず、一覧APIから起動時に組み立てられる |
 | `src/client/__tests__/unit/composables/confirm-unknown-mi-board.test.ts` | 「新しいボードです」確認処理。ボードはサーバ側に独立したデータとして存在しないので、打ち間違いが警告も出ずに新しいボードになる。デフォルトのボード（未設定なら Inbox）は記録が1件も無くても新しいボードとして聞かないこと |
+| `src/client/__tests__/unit/composables/add-new-mi-board-struct-element-view.test.ts` | ボード構造の「ボード名追加」。名前の前後の空白を取り除いて渡すこと、空の名前と、もうあるボードの名前は理由を出して足さないこと |
+| `src/client/__tests__/unit/composables/register-first-account-view.test.ts` | 初回登録の画面。入力の誤りを直す欄の下に出すこと、登録が終わったら管理者のセッションを捨ててから登録した利用者でログインすること、そのログインに失敗したらユーザ ID を入れたログイン画面を開くこと |
 | `src/client/__tests__/unit/composables/upload-file-view-registered-kyou.test.ts` | ファイルのアップロード画面が、アップロードした記録ごとに `registered_kyou` を出すこと（出さないと一覧に出ず、再読込するまで見えない）。失敗したときは出さないこと |
 | `src/client/__tests__/unit/composables/dashboard-page-reload.test.ts` | useDashboardPage（設定の取得・テーマ・メッセージ・ツリーの更新・ログアウトだけの薄いページ）。設定取得の失敗が永久スピナーにならないこと |
 | `src/client/__tests__/unit/composables/simple-record-view.test.ts` | 記録ビュー（ADR-0423）。条件の組み立て（タグ未選択は絞らない・期間を外す・強制的に隠すタグは隠れたまま・ワードは全部を含む）、設定を読み終えるまで検索しない、後から始めた検索の結果を先に始めた検索が上書きしない、追加した記録の1件だけの挿入（ワードで絞っているときも取り直さず再読込を促す）、削除は in-place、詳細表示は rykv を開くだけ、サイドバーは初期チェックしない |

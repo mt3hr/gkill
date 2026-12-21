@@ -3,7 +3,10 @@
          （use-simple-application-config-view.ts の doc コメント）。ログアウトは置かない -->
     <v-card variant="flat" class="simple_application_config_view">
         <v-overlay v-model="is_loading" class="align-center justify-center" persistent>
-            <v-progress-circular indeterminate color="primary" />
+            <v-card class="pa-4 text-center" role="status">
+                <v-progress-circular indeterminate color="primary" />
+                <div class="pt-2">{{ i18n.global.t("NOW_LOADING_MESSAGE") }}</div>
+            </v-card>
         </v-overlay>
         <v-card-title>
             <v-row class="pa-0 ma-0">

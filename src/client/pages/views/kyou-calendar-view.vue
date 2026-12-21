@@ -29,7 +29,7 @@
         </div>
         <v-progress-linear :active="is_loading" indeterminate color="primary" height="2" />
         <div class="kyou_calendar_body" :style="{ height: `${body_height}px` }" @wheel="onWheel">
-            <v-calendar ref="kyou_calendar" :type="view_type" :model-value="focus_date" :events="events"
+            <v-calendar :day-format="calendar_day_format" ref="kyou_calendar" :type="view_type" :model-value="focus_date" :events="events"
                 :locale="i18n.global.locale" event-overlap-mode="column" :event-height="18"
                 :interval-height="interval_height" :show-month-on-first="true"
                 :event-more-text="i18n.global.t('KYOU_CALENDAR_MORE_EVENTS_TITLE', ['{0}'])"
@@ -104,6 +104,7 @@
     </div>
 </template>
 <script lang="ts" setup>
+import { calendar_day_format } from '@/classes/calendar-day-format'
 import { i18n } from '@/i18n'
 import { VCalendar } from 'vuetify/components'
 import type { KyouCalendarViewProps } from './kyou-calendar-view-props'

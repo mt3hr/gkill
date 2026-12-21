@@ -452,14 +452,20 @@ div.v-sheet.v-picker.v-date-picker > .v-picker__header-wrapper {
   cursor: grab;
   user-select: none;
   touch-action: none;
-  background: rgb(var(--v-theme-primary));
+  background: rgb(var(--v-theme-app-bar));
   color: white;
   height: 40px;
 }
 
+/* 見出しの中のボタン（「×」「?」）は color="primary" なので、primary が見出しの色と違うテーマでは四角く浮いて見える。
+   この中でだけ primary を見出しの色にする。v-btn は自分にテーマのクラスを持つので、見出しではなくボタンに指定する */
+.gkill-floating-dialog__header .v-btn {
+  --v-theme-primary: var(--v-theme-app-bar);
+}
+
 .gkill-floating-dialog__header:active {
   cursor: grabbing;
-  background: rgb(var(--v-theme-primary));
+  background: rgb(var(--v-theme-app-bar));
   height: 40px;
 }
 

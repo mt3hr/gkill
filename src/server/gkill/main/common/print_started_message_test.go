@@ -50,13 +50,14 @@ func (s *startedMessageServerConfigDAO) GetServerConfig(_ context.Context, devic
 	return s.config, nil
 }
 
-// startedMessageAccountDAO はアカウント無し（初回セットアップ URL の段落を出さない）を返すスタブ。
+// startedMessageAccountDAO は渡したアカウントを返すスタブ（無しなら初回セットアップ URL の段落は出ない）。
 type startedMessageAccountDAO struct {
 	account.AccountDAO
+	accounts []*account.Account
 }
 
-func (startedMessageAccountDAO) GetAllAccounts(context.Context) ([]*account.Account, error) {
-	return nil, nil
+func (s startedMessageAccountDAO) GetAllAccounts(context.Context) ([]*account.Account, error) {
+	return s.accounts, nil
 }
 
 // os.Stdout の差し替えは add_tag_test.go の captureStdout を使う。
@@ -164,6 +165,49 @@ func TestPrintStartedMessagePrintsServerURLLineForAndroid(t *testing.T) {
 
 			if !strings.Contains(out, "gkill server started.\n") {
 				t.Fatalf("起動したことを知らせる行が無い。出力:\n%s", out)
+			}
+		})
+	}
+}
+
+// 別の端末から始める人には登録画面へ自動で進む入口が無いので、起動時の表示が唯一の案内になる。
+// admin のパスワードだけを決める画面の URL を出すと、最初のアカウントを作れないまま終わる。
+func TestPrintStartedMessagePrintsRegistrationURLOnFirstRun(t *testing.T) {
+	originalLogger := slog.Default()
+	t.Cleanup(func() { slog.SetDefault(originalLogger) })
+	slog.SetDefault(slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	resetToken := "reset-token"
+	admin := &account.Account{UserID: "admin", IsAdmin: true, PasswordResetToken: &resetToken}
+	member := &account.Account{UserID: "testuser", PasswordResetToken: &resetToken}
+
+	cases := []struct {
+		name     string
+		accounts []*account.Account
+		want     string
+		notWant  string
+	}{
+		{"admin だけなら登録画面の URL", []*account.Account{admin}, "http://localhost:19999/register_first_account?reset_token=reset-token", "/set_new_password"},
+		{"ほかの利用者がいればパスワードを決める画面の URL", []*account.Account{admin, member}, "http://localhost:19999/set_new_password?user_id=testuser&reset_token=reset-token", "/register_first_account"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			g := &gkill_server_api.GkillServerAPI{
+				GkillDAOManager: &dao.GkillDAOManager{
+					ConfigDAOs: &dao.ConfigDAOs{
+						ServerConfigDAO: &startedMessageServerConfigDAO{config: &server_config.ServerConfig{
+							Device: "this-device", EnableThisDevice: true, Address: ":19999",
+						}},
+						AccountDAO: startedMessageAccountDAO{accounts: c.accounts},
+					},
+				},
+			}
+			out := captureStdout(t, g.PrintStartedMessage)
+			if !strings.Contains(out, c.want) {
+				t.Errorf("%q が出ていない。出力:\n%s", c.want, out)
+			}
+			if strings.Contains(out, c.notWant) {
+				t.Errorf("%q が出ている。出力:\n%s", c.notWant, out)
 			}
 		})
 	}

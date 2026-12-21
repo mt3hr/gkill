@@ -33,9 +33,18 @@ const RESERVED_STRUCTS = {
 
 export type ReservedStructName = keyof typeof RESERVED_STRUCTS
 
-/** 読み込み済みのどれかの言語の訳か。日本語は常に読み込まれている */
+/**
+ * 訳語を変える前の名前。訳した名前のまま保存された古い設定を、利用者が付けた名前と取り違えないために残す。
+ * REP_TYPE_NAME_KEYS などの訳語を変えるときは、変える前の7言語ぶんをここへ足す。
+ */
+const PAST_TRANSLATIONS: ReadonlyMap<string, ReadonlyArray<string>> = new Map([
+    ["REP_TYPE_KC", ["数値", "Numeric Value", "数值", "수치", "Valor numérico", "Valeur numérique", "Zahlenwert"]],
+])
+
+/** 読み込み済みのどれかの言語の訳か、以前の訳か。日本語は常に読み込まれている */
 function is_known_translation(name: string, message_key: string): boolean {
-    return i18n.global.availableLocales.some((locale) => i18n.global.t(message_key, 1, { locale }) === name)
+    return PAST_TRANSLATIONS.get(message_key)?.includes(name) === true
+        || i18n.global.availableLocales.some((locale) => i18n.global.t(message_key, 1, { locale }) === name)
 }
 
 function rename_reserved_nodes(struct_name: ReservedStructName, root: unknown, new_name: (reserved: string, message_key: string) => string): void {

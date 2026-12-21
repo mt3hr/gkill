@@ -1,5 +1,5 @@
 <template>
-    <v-app-bar :height="app_title_bar_height.valueOf()" class="app_bar" app color="primary" flat>
+    <v-app-bar :height="app_title_bar_height.valueOf()" class="app_bar" app color="app-bar" flat>
         <v-toolbar-title>{{ i18n.global.t("RESET_PASSWORD_TITLE") }}</v-toolbar-title>
         <v-spacer />
         <span class="gkill_version">{{ i18n.global.t("VERSION_TITLE") }}: {{ gkill_version }}</span>

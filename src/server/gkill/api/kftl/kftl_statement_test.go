@@ -660,7 +660,7 @@ func TestStatement_URLogAppliedToRequestMap(t *testing.T) {
 // 数値は JSON の数値として正しいものだけ。strconv.ParseFloat が読める NaN や 064.2 を通すと、
 // 記録を返すときの JSON への変換が失敗する。
 func TestStatement_KCNumValueMustBeJSONNumber(t *testing.T) {
-	for _, value := range []string{"NaN", "Inf", "-Infinity", "0x10", "064.2", "+5", ".5", "5.", "1e999", "多い", " 1"} {
+	for _, value := range []string{"NaN", "Inf", "-Infinity", "0x10", "064.2", "+5", ".5", "5.", "1e999", "多い", "1,28", "480円"} {
 		t.Run("reject "+value, func(t *testing.T) {
 			inputErrors := helperSubmitExpectingInputErrors(t, "ーか\n体重\n"+value)
 			if inputErrors[0].MessageID != "KFTL_KC_INVALID_NUM_VALUE_MESSAGE_TITLE" {
@@ -674,6 +674,12 @@ func TestStatement_KCNumValueMustBeJSONNumber(t *testing.T) {
 	for _, value := range []string{"64.2", "0", "-3", "0.5", "1e3"} {
 		if got, err := parseKFTLKCNumValue(value); err != nil || got.String() != value {
 			t.Errorf("parseKFTLKCNumValue(%q) = %q, %v", value, got, err)
+		}
+	}
+	// 全角・桁区切り・前後の空白は、数値として読める形にそろえてから読む
+	for value, want := range map[string]string{"６４．２": "64.2", "－３": "-3", "1,280": "1280", "１，２８０": "1280", " 1 ": "1"} {
+		if got, err := parseKFTLKCNumValue(value); err != nil || got.String() != want {
+			t.Errorf("parseKFTLKCNumValue(%q) = %q, %v, want %q", value, got, err, want)
 		}
 	}
 }

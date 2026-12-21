@@ -26,6 +26,9 @@
               <span>{{ title }}</span>
             </v-col>
           </v-row>
+          <p v-if="editing_items.length === 0" class="saved_find_query_empty pa-2">
+            {{ i18n.global.t('SAVED_FIND_QUERY_EMPTY_MESSAGE') }}
+          </p>
           <v-row v-for="(item, index) in editing_items" :key="item.id" class="pa-0 ma-0" align="center">
             <v-col class="pa-1 ma-0">
               <v-text-field v-model="editing_items[index].title" :label="i18n.global.t('SAVED_FIND_QUERY_NAME_LABEL')"

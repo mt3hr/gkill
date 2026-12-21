@@ -192,6 +192,13 @@
     <li>If the server's <code>gkill_error.log</code> has a line starting with “sqlite localtime differs”, this is the symptom.</li>
   </ul>
 
+  <h2 id="meaning">When “Meaning” or “Similar” does not appear under “Keyword”, or “Similarity search” is missing from the right-click menu</h2>
+  <p>Until you install the meaning search model separately, the screen shows no way to start this kind of search. Check the following in order.</p>
+  <ul>
+    <li>Follow the steps in <a href="rykv.html#meaning">Life Log View</a> to install the model and build the search data. When it has finished, reload the screen.</li>
+    <li>In the administrator's <a href="server-config.html">Server Settings</a>, check that “Do not use meaning search” is not selected. “Meaning search status” on the same screen gives the reason it cannot be used.</li>
+  </ul>
+
   <h2 id="video">When video thumbnails do not appear, or some videos do not play</h2>
   <p>To make thumbnails for videos, and to convert videos that a browser cannot play into a form it can, the computer running gkill needs a separate program called <code>ffmpeg</code>. Thumbnails for photos from iPhones and similar devices (HEIC) are made with it too. It does not come with gkill, so install it as follows.</p>
   <ol>

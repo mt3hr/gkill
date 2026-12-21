@@ -238,3 +238,13 @@ describe('show_edit_mi_board_struct_dialog / onDblclickedItem', () => {
         expect(() => view.show_edit_mi_board_struct_dialog('top_x')).not.toThrow()
     })
 })
+
+describe('add_mi_board_struct_element', () => {
+    test('足したボードは最後に並び、適用で渡す設定に入る', async () => {
+        const { view, emitted } = create_view(make_tree())
+        view.add_mi_board_struct_element(make_board('new_board'))
+        await view.apply()
+        const applied = emitted.find(e => e.event === 'requested_apply_mi_board_struct')?.payload as MiBoardStructElementData
+        expect(ids_of(applied)).toStrictEqual(['folder', 'top_x', 'top_target', 'top_y', 'new_board'])
+    })
+})

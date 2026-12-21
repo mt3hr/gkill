@@ -96,7 +96,7 @@ export function resolve_clicked_mi_board_names(
 }
 
 /**
- * サーバから来たボード名一覧を ApplicationConfig の設定順に並べ替える。
+ * ボードの選択欄に出す名前。サーバから来たボード名一覧に設定（ボード構造）のボードを足し、設定順に並べる。
  *
  * get_mi_board_list はマップ反復順で返す(Go 側の doc コメントにも「並び順は保証しません」と
  * 明記されている)ので、そのまま :items に渡すとプルダウンの並びが呼ぶたびに変わる。
@@ -104,8 +104,9 @@ export function resolve_clicked_mi_board_names(
  *
  * - 設定にあるボードが先。設定の children 順
  * - 設定に無いボード(設定の読み込み後に作られたボードなど)は元の順のまま末尾へ
- * - **設定にしか無い名前は足さない**。とくに「すべて」は実在のボードではないので、
- *   実際にその名前のボードがサーバから返ってきたときだけ残る
+ * - 設定にしか無いボード（ボード構造で足して、まだタスクの無いもの）も出す。サーバの一覧は
+ *   タスクから作るので、これが無いと、足したボードをタスクの追加画面で選べない
+ * - 「すべて」は実在のボードではないので、実際にその名前のボードがサーバから返ってきたときだけ残る
  * - 重複は除く
  * - struct が未設定(設定の読み込み前)でもエラーにならない。そのときは入力の順のまま返す
  */
@@ -117,7 +118,8 @@ export function sort_mi_board_names_by_config_order(
     const sorted = new Array<string>()
 
     collect_mi_board_names_in_config_order(struct).forEach(board_name => {
-        if (remaining.delete(board_name)) {
+        const is_from_server = remaining.delete(board_name)
+        if (is_from_server || (board_name !== MI_ALL_BOARD_KEY && !sorted.includes(board_name))) {
             sorted.push(board_name)
         }
     })

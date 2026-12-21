@@ -1,5 +1,6 @@
 'use strict'
 
+import { useKyouCountText } from '@/classes/kyou-count'
 import { useFloatingDialog } from "@/classes/use-floating-dialog"
 import { ref, type Ref, type ComponentPublicInstance, computed, onBeforeUnmount, watch } from 'vue'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
@@ -20,6 +21,7 @@ export function useKyouListViewDialog(options: {
 }) {
     const { props, emits, model_value } = options
     const is_in_column_view = is_in_similar_kyous_column_view()
+    const kyou_count_text = useKyouCountText(() => model_value.value)
 
     // ── State refs ──
     const is_show_dialog: Ref<boolean> = ref(false)
@@ -219,6 +221,7 @@ export function useKyouListViewDialog(options: {
         kyou_list_view,
         view_width,
         view_height,
+        kyou_count_text,
         // State
         is_show_dialog,
         list_query,

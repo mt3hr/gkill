@@ -6,7 +6,7 @@
          false で属性ごと消えるので、文字列にして渡す -->
     <div class="simple_record_view_wrap" ref="simple_record_view_root"
         :data-gkill-view-ready="is_view_ready ? 'true' : 'false'">
-        <v-app-bar :height="app_title_bar_height.valueOf()" class="app_bar" color="primary" app flat>
+        <v-app-bar :height="app_title_bar_height.valueOf()" class="app_bar" color="app-bar" app flat>
             <v-tooltip :text="i18n.global.t('TOOLTIP_TOGGLE_SIDEBAR')">
                 <template v-slot:activator="{ props: tooltip_props }">
                     <v-app-bar-nav-icon v-bind="tooltip_props" @click.stop="toggle_drawer()" :disabled="!inited" />

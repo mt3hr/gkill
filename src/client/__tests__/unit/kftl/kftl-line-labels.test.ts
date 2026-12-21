@@ -62,6 +62,31 @@ describe('直線的な型の行ラベル', () => {
       text: 'ーら\nabc',
       labels: ['KFTL_LANTANA_LABEL_TITLE', 'KFTL_LANTANA_INVALID_MOOD_VALUE_TITLE'],
     },
+    ...(['６０．５', '1,280', '0'].map(value => ({
+      name: `数値記録: ${value} は数値として読む（サーバと同じ）`,
+      text: `ーか\n体重\n${value}`,
+      labels: ['KFTL_KC_LABEL_TITLE', 'KFTL_KC_TITLE_TITLE', 'KFTL_KC_NUM_VALUE_TITLE'],
+    }))),
+    ...(['1,28', '480円', '064', '60.5kg'].map(value => ({
+      name: `数値記録: ${value} は「数値が不正」（サーバも断る）`,
+      text: `ーか\n体重\n${value}`,
+      labels: ['KFTL_KC_LABEL_TITLE', 'KFTL_KC_TITLE_TITLE', 'KFTL_KC_INVALID_NUM_VALUE_TITLE'],
+    }))),
+    ...(['-480円', '－４８０', '-1,280', '-¥480'].map(value => ({
+      name: `支出: ${value} は支出として読む（サーバと同じ）`,
+      text: `ーん\n店\n品名\n${value}`,
+      labels: ['KFTL_NLOG_NLOG_LABEL_TITLE', 'KFTL_NLOG_SHOP_NAME_TITLE', 'KFTL_NLOG_TITLE_TITLE', 'KFTL_NLOG_OUT_LABEL_TITLE'],
+    }))),
+    ...(['1.5', '約480円'].map(value => ({
+      name: `支出: ${value} は「金額が不正」（サーバも断る）`,
+      text: `ーん\n店\n品名\n${value}`,
+      labels: ['KFTL_NLOG_NLOG_LABEL_TITLE', 'KFTL_NLOG_SHOP_NAME_TITLE', 'KFTL_NLOG_TITLE_TITLE', 'KFTL_NLOG_INVALID_AMOUNT_LABEL_TITLE'],
+    }))),
+    {
+      name: '気分: 全角の数字も読む',
+      text: 'ーら\n８',
+      labels: ['KFTL_LANTANA_LABEL_TITLE', 'KFTL_LANTANA_MOOD_VALUE_TITLE'],
+    },
     {
       name: '打刻(完全): 開始→タイトル→開始日時→終了日時',
       text: 'ーち\n会議\n2025-03-15 10:00\n2025-03-15 11:30',

@@ -15,7 +15,7 @@
             </v-row>
             <v-row class="pa-0 ma-0">
                 <v-col cols="12">
-                    <v-text-field id="username" :label="i18n.global.t('USER_ID_TITLE')" v-model="user_id"
+                    <v-text-field id="username" :label="i18n.global.t('USER_ID_TITLE')" v-model="user_id" :error-messages="field_errors.user_id"
                         name="new-username" autocomplete="new-username"
                         :readonly="REGISTER_STATUS.added_account <= register_state" />
                 </v-col>
@@ -23,14 +23,14 @@
             <v-row class="pa-0 ma-0">
                 <v-col cols="12">
                     <v-text-field id="password" :label="i18n.global.t('PASSWORD_TITLE')" :type="'password'"
-                        v-model="password" name="new-password" autocomplete="new-password"
+                        v-model="password" :error-messages="field_errors.password" name="new-password" autocomplete="new-password"
                         :readonly="REGISTER_STATUS.reseted_account_password <= register_state" />
                 </v-col>
             </v-row>
             <v-row class="pa-0 ma-0">
                 <v-col cols="12">
                     <v-text-field :label="i18n.global.t('PASSWORD_RETYPE_TITLE')" :type="'password'"
-                        name="retype-password" autocomplete="retype-password" v-model="password_retype"
+                        name="retype-password" autocomplete="retype-password" v-model="password_retype" :error-messages="field_errors.password_retype"
                         :readonly="REGISTER_STATUS.reseted_account_password <= register_state" />
                 </v-col>
             </v-row>
@@ -38,13 +38,13 @@
                 <v-col cols="12">
                     <v-text-field :label="i18n.global.t('ADMIN_PASSWORD_TITLE')" :type="'password'"
                         :hint="i18n.global.t('ADMIN_PASSWORD_HINT')" persistent-hint
-                        v-model="admin_password" :readonly="REGISTER_STATUS.reseted_admin_password <= register_state" />
+                        v-model="admin_password" :error-messages="field_errors.admin_password" :readonly="REGISTER_STATUS.reseted_admin_password <= register_state" />
                 </v-col>
             </v-row>
             <v-row class="pa-0 ma-0">
                 <v-col cols="12">
                     <v-text-field :label="i18n.global.t('ADMIN_PASSWORD_RETYPE_TITLE')" :type="'password'"
-                        v-model="admin_password_retype"
+                        v-model="admin_password_retype" :error-messages="field_errors.admin_password_retype"
                         :readonly="REGISTER_STATUS.reseted_admin_password <= register_state" />
                 </v-col>
             </v-row>
@@ -90,6 +90,7 @@ const {
     admin_password_retype,
     register_state,
     is_submiting,
+    field_errors,
     can_allow_passwordless_local_login,
     allow_passwordless_local_login,
 

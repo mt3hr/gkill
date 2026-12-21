@@ -10,8 +10,9 @@ import { build_error_message_relay } from '@/classes/kyou-view-relay'
 /**
  * Mi のボード構造の編集。
  *
- * ボードはフォルダ分けも表示名の変更もしない ―― フラットな一覧を並べ替えて、
- * 使わなくなったボードを消すだけ。ボード名は実データ(Mi/MiReKyou のレコード)由来なので
+ * ボードはフォルダ分けも表示名の変更もしない ―― フラットな一覧にボードを足し、並べ替えて、
+ * 使わなくなったボードを消す。足しただけでタスクの無いボードは設定（mi_board_struct）にだけ残り、
+ * タスクの追加・編集のボードの選択欄にも出る（sort_mi_board_names_by_config_order）。ボード名は実データ(Mi/MiReKyou のレコード)由来なので
  * ここでは変更しない。編集できるのはボードの説明（MCP へ渡す運用メモ）だけ。
  */
 export function useEditMiBoardStructView(options: {
@@ -22,6 +23,7 @@ export function useEditMiBoardStructView(options: {
 
     // ── Template refs ──
     const foldable_struct = ref<ComponentRef | null>(null)
+    const add_new_mi_board_struct_element_dialog = ref<ComponentRef | null>(null)
     const edit_mi_board_struct_element_dialog = ref<ComponentRef | null>(null)
     const mi_board_struct_context_menu = ref<ComponentRef | null>(null)
     const confirm_delete_mi_board_struct_dialog = ref<ComponentRef | null>(null)
@@ -101,6 +103,18 @@ export function useEditMiBoardStructView(options: {
         nextTick(() => emits('requested_close_dialog'))
     }
 
+    function show_add_new_mi_board_struct_element_dialog(): void {
+        add_new_mi_board_struct_element_dialog.value?.show()
+    }
+
+    function add_mi_board_struct_element(mi_board_struct_element: MiBoardStructElementData): void {
+        const root = cloned_application_config.value.mi_board_struct
+        if (!root.children) {
+            root.children = []
+        }
+        root.children.push(mi_board_struct_element)
+    }
+
     function show_confirm_delete_mi_board_struct_dialog(id: string): void {
         const target_struct_object = find_mi_board_struct(id)
         if (!target_struct_object) {
@@ -152,6 +166,7 @@ export function useEditMiBoardStructView(options: {
     return {
         // Template refs
         foldable_struct,
+        add_new_mi_board_struct_element_dialog,
         edit_mi_board_struct_element_dialog,
         mi_board_struct_context_menu,
         confirm_delete_mi_board_struct_dialog,
@@ -165,6 +180,8 @@ export function useEditMiBoardStructView(options: {
         show_edit_mi_board_struct_dialog,
         update_mi_board_struct,
         apply,
+        show_add_new_mi_board_struct_element_dialog,
+        add_mi_board_struct_element,
         show_confirm_delete_mi_board_struct_dialog,
         delete_mi_board_struct,
         move_mi_board_struct_up,

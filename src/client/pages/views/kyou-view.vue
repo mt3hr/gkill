@@ -43,8 +43,9 @@
                     {{ format_semantic_locator(semantic_location.locator) }}
                 </v-col>
                 <v-spacer />
-                <v-col v-if="show_rep_name" class="kyou_rep_name pa-0 ma-0" cols="auto">
-                    <span>{{ rep_name }}</span>
+                <!-- 保管場所の名前は、確かめたいときだけ分かればよいのでツールチップへ -->
+                <v-col v-if="show_rep_name" class="kyou_rep_name pa-0 ma-0" cols="auto" :title="rep_name">
+                    <span>{{ card_label }}</span>
                 </v-col>
             </v-row>
         </div>
@@ -199,6 +200,7 @@ const {
     update_time,
     create_time,
     rep_name,
+    card_label,
     kyou_class,
     show_loading_indicator,
     show_reloading_indicator,
@@ -229,6 +231,15 @@ const {
 .kyou_data_type {
     font-size: small;
     color: silver;
+}
+
+/* 緑の地では、淡い灰色の日時が読めない */
+.highlighted_kyou .kyou_related_time,
+.highlighted_kyou .kyou_update_time,
+.highlighted_kyou .kyou_sort_time,
+.highlighted_kyou .kyou_semantic_location,
+.highlighted_kyou .kyou_rep_name {
+    color: rgba(0, 0, 0, 0.87);
 }
 
 /* 日時が出るまでの間も1行ぶんの高さを確保しておく。

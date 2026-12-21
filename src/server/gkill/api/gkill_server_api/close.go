@@ -109,6 +109,8 @@ func (g *GkillServerAPI) printInsecureBindWarning(address string, protocol strin
 // リセットトークンはアカウントを丸ごと取れてしまう秘密なので、
 // ネットワーク越し (307リダイレクト) には同一マシンからのアクセスにしか渡さない。
 // ループバック以外から初回セットアップする場合は、ここに出るURLを使うことになる。
+// 初回起動では、最初のアカウントまで作れる登録画面の URL を出す。admin のパスワードだけを決める画面の
+// URL を出すと、決めたあとにログインできる利用者がいないまま、登録画面へ進む入口も無くなる。
 func (g *GkillServerAPI) printInitialSetupURLs(ctx context.Context, protocol string, port string) {
 	accounts, err := g.GkillDAOManager.ConfigDAOs.AccountDAO.GetAllAccounts(ctx)
 	if err != nil {
@@ -117,8 +119,8 @@ func (g *GkillServerAPI) printInitialSetupURLs(ctx context.Context, protocol str
 	}
 
 	// 初回起動（admin だけがいてパスワード未設定）なら、同じ PC のブラウザでトップを開けば
-	// 登録画面へ進める（utils.go の ifRedirectResetAdminAccountIsNotFound）。下の URL はそれ以外の端末から
-	// admin のパスワードだけを決める入口なので、URL しか見えないと「これを開かないと始められない」と読まれる
+	// 登録画面へ進める（utils.go の ifRedirectResetAdminAccountIsNotFound）。別の端末から開いたときは
+	// リセットトークンを渡さないので登録画面へ進めない。その人が始められるように、登録画面そのものの URL を出す
 	isFirstRun := len(accounts) == 1 && accounts[0].IsAdmin
 
 	now := time.Now()
@@ -131,10 +133,12 @@ func (g *GkillServerAPI) printInitialSetupURLs(ctx context.Context, protocol str
 			os.Stdout.WriteString("----------------------------------------------------------------\n")
 			if isFirstRun {
 				fmt.Fprintf(os.Stdout, "初回の登録は、このPCのブラウザで %s://localhost%s/ を開くと始められます。\n", protocol, port)
-				os.Stdout.WriteString("別の端末から admin のパスワードだけを設定するときは、下記のURLを使ってください。\n")
+				os.Stdout.WriteString("別の端末のブラウザから始めるときは、下記のURLの localhost を、このPCのIPアドレスに変えて開いてください\n")
+				os.Stdout.WriteString("（別の端末からの接続を許しているときだけ開けます）。\n")
+			} else {
+				os.Stdout.WriteString("パスワードが未設定のアカウントがあります。\n")
+				os.Stdout.WriteString("下記のURLからパスワードを設定してください。\n")
 			}
-			os.Stdout.WriteString("パスワードが未設定のアカウントがあります。\n")
-			os.Stdout.WriteString("下記のURLからパスワードを設定してください。\n")
 			os.Stdout.WriteString("期限が切れた場合は `gkill_server reset_password <user_id>` で再発行できます。\n")
 			printedHeader = true
 		}
@@ -142,6 +146,11 @@ func (g *GkillServerAPI) printInitialSetupURLs(ctx context.Context, protocol str
 		if targetAccount.PasswordResetTokenExpiration != nil && now.After(*targetAccount.PasswordResetTokenExpiration) {
 			fmt.Fprintf(os.Stdout, "  %s : リセットトークンの期限切れ (`gkill_server reset_password %s` で再発行)\n",
 				targetAccount.UserID, targetAccount.UserID)
+			continue
+		}
+		if isFirstRun {
+			fmt.Fprintf(os.Stdout, "  初回の登録 : %s://localhost%s/register_first_account?reset_token=%s\n",
+				protocol, port, url.QueryEscape(*targetAccount.PasswordResetToken))
 			continue
 		}
 		fmt.Fprintf(os.Stdout, "  %s : %s://localhost%s/set_new_password?user_id=%s&reset_token=%s\n",

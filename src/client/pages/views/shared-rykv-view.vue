@@ -4,7 +4,7 @@
          読み取り専用であることは、子へ渡す値をリテラルで書くことで表す
          （モードのフラグをこのビューに持ち込まない。shared-mi-view と同じ書き方） -->
     <div class="rykv_view_wrap">
-        <v-app-bar :height="app_title_bar_height.valueOf()" class="app_bar" color="primary" app flat>
+        <v-app-bar :height="app_title_bar_height.valueOf()" class="app_bar" color="app-bar" app flat>
             <v-toolbar-title>
                 <div>{{ share_title }}</div>
             </v-toolbar-title>

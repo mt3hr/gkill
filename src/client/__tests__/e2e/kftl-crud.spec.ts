@@ -67,14 +67,14 @@ test.describe('KFTL CRUD Flows', () => {
     // タスク化した行は元の記録と同じ本文で表示されるので、参照先ブロックの有無で見分ける
     const taskedRow = rows.filter({ has: page.locator('.mirekyou_target') })
     await expect(taskedRow, 'タスク化した行が作られていない').toHaveCount(1)
-    await expect(taskedRow.locator('.kyou_rep_name').first(), 'タスク化した行のリポジトリ名が違う')
-      .toHaveText(/^\s*MiReKyou\s*$/)
+    await expect(taskedRow.locator('.kyou_rep_name').first(), 'タスク化した行の種類名が違う')
+      .toHaveText(/^\s*リポストタスク\s*$/)
     await expect(taskedRow.locator('.mirekyou_target .kyou_rep_name'), 'タスク化した行に参照先のメモが描かれていない')
-      .toHaveText(/^\s*Kmemo\s*$/)
+      .toHaveText(/^\s*メモ\s*$/)
 
     const memoRow = rows.filter({ hasNot: page.locator('.mirekyou_target') })
     await expect(memoRow, '元のメモが作られていない').toHaveCount(1)
-    await expect(memoRow.locator('.kyou_rep_name'), '元のメモのリポジトリ名が違う').toHaveText(/^\s*Kmemo\s*$/)
+    await expect(memoRow.locator('.kyou_rep_name'), '元のメモの種類名が違う').toHaveText(/^\s*メモ\s*$/)
   })
 
   test('submit timeis start via KFTL', async ({ page }) => {

@@ -14,7 +14,7 @@ import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { i18n } from '../../helpers/setup-i18n'
 vi.mock('@/i18n', () => ({ i18n }))
 
-import { restore_reserved_struct_names } from '@/classes/datas/config/reserved-struct-names'
+import { localize_reserved_struct_names, restore_reserved_struct_names } from '@/classes/datas/config/reserved-struct-names'
 import { ApplicationConfig } from '@/classes/datas/config/application-config'
 import { GkillAPI } from '@/classes/api/gkill-api'
 
@@ -174,6 +174,18 @@ describe('「無ければ足す」系はツリー全体を探す', () => {
         } finally {
             i18n.global.locale = 'ja' as never
         }
+    })
+
+    // 「数値」を「数値記録」に変えたように訳そのものを変えると、保存済みの古い訳だけが残る
+    test('以前の訳のまま保存された記録分類の名前も、今の名前に直す', async () => {
+        const config = new ApplicationConfig()
+        const base = { is_dir: false, children: null }
+        config.rep_type_struct.children = [
+            { ...config.rep_type_struct, ...base, id: 'r1', rep_type_name: 'KC', key: 'KC', name: '数値' },
+            { ...config.rep_type_struct, ...base, id: 'r2', rep_type_name: 'Nlog', key: 'Nlog', name: '数値' },
+        ]
+        localize_reserved_struct_names("rep_type_struct", config.rep_type_struct)
+        expect(config.rep_type_struct.children!.map((node) => node.name)).toEqual(['数値記録', '数値'])
     })
 
     test('フォルダの中にある「なし」デバイスを重複生成しない', async () => {

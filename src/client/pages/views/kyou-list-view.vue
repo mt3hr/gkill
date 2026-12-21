@@ -95,7 +95,7 @@
                 <!-- 全件揃うまで件数を出さない。読み込み中は上の LOADING_MESSAGE のままにする。
                      途中の件数を「N件」として見せると最終件数と区別が付かない -->
                 <v-col v-else-if="has_loaded && matched_kyous && matched_kyous.length" cols="auto" class="py-3">
-                    {{ matched_kyous.length }}{{ i18n.global.t("N_COUNT_ITEMS_TITLE") }}
+                    {{ kyou_count_text }}
                 </v-col>
                 <v-spacer />
 
@@ -213,6 +213,9 @@ const {
 
     // Event relay objects
     crudRelayHandlers,
+
+    // 件数の表示
+    kyou_count_text,
 } = useKyouListView({ props, emits })
 
 defineExpose({ scroll_to, scroll_to_kyou, scroll_to_time, set_loading, get_is_loading, get_query_id })

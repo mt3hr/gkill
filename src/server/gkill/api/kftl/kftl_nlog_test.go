@@ -184,7 +184,10 @@ func TestNlogBlock_NegativeIntegerAmountIsAccepted(t *testing.T) {
 
 // `064` や `+5` は整数として読めるが、文字のまま持つと JSON の数値として正しくない。読んだ値で持つ。
 func TestNlogBlock_AmountIsHeldAsJSONNumber(t *testing.T) {
-	for text, want := range map[string]string{"064": "64", "+5": "5", "-0": "0"} {
+	for text, want := range map[string]string{
+		"064": "64", "+5": "5", "-0": "0",
+		"－４８０": "-480", "-480円": "-480", "480 円": "480", "-1,280円": "-1280", "¥480": "480", "-￥480": "-480",
+	} {
 		t.Run(text, func(t *testing.T) {
 			nlogRequests := helperNlogRequests(t, helperApplyToRequestMap(t, "ーん\nカフェ\nコーヒー\n"+text))
 			if len(nlogRequests) != 1 {
@@ -200,7 +203,7 @@ func TestNlogBlock_AmountIsHeldAsJSONNumber(t *testing.T) {
 // 金額は書き込み（insertNlogRow）と同じく整数だけ。小数を解析で通すと、ピンクにもならないまま
 // 確定の時点で行番号の無い 500 になっていた（以前はこのテストが小数を「受け付ける」動作として確かめていた）。
 func TestNlogBlock_DecimalAmountIsInputError(t *testing.T) {
-	for _, amount := range []string{"1.5", "-1.5", "1e3"} {
+	for _, amount := range []string{"1.5", "-1.5", "1e3", "円", "1,28円", "約480円"} {
 		t.Run(amount, func(t *testing.T) {
 			inputErrors := helperSubmitExpectingInputErrors(t, "ーん\nカフェ\nコーヒー\n"+amount)
 			if inputErrors[0].MessageID != "KFTL_NLOG_INVALID_AMOUNT_MESSAGE_TITLE" {

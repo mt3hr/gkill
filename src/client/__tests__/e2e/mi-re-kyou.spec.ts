@@ -5,7 +5,7 @@ import {
   submitKftlText, navigateToRykv, navigateToMi,
   makeUniqueLabel, clickContextMenuItem, clickDialogButton, createAndSelectMiBoard,
   confirmDelete, expectPageToContainText, waitForKyouByText,
-  searchByKeyword, waitForKyouRowByRepName,
+  searchByKeyword, waitForKyouRowByKindName,
   MENU, SAVE_BUTTON,
 } from './crud-helpers'
 
@@ -168,7 +168,7 @@ test.describe('MiReKyou (既存Kyouのタスク化)', () => {
     // タスク化した行は元の記録と同じ本文なので、リポジトリ名で特定する
     await navigateToRykv(page)
     await searchByKeyword(page, label)
-    const taskRow = await waitForKyouRowByRepName(page, 'MiReKyou')
+    const taskRow = await waitForKyouRowByKindName(page, 'リポストタスク')
 
     // 参照先を詰める(compact)のは行高が KYOU_ROW_MAX_HEIGHT 未満のときだけなので、
     // rykv の一覧(180px)では行でも参照先が出る。詰まるのは Mi 画面の行(91px)で、
@@ -182,7 +182,7 @@ test.describe('MiReKyou (既存Kyouのタスク化)', () => {
     const target = kyouDialog.locator('.mirekyou_target')
     await expect(target, 'Kyouダイアログに参照先が出ていない').toBeVisible({ timeout: 15000 })
     // 参照先は元の記録（Kmemo）そのもの
-    await expect(target.locator('.kyou_rep_name').filter({ hasText: /^\s*Kmemo\s*$/ }), '参照先が元の記録になっていない')
+    await expect(target.locator('.kyou_rep_name').filter({ hasText: /^\s*メモ\s*$/ }), '参照先が元の記録になっていない')
       .toHaveCount(1, { timeout: 15000 })
   })
 
@@ -214,10 +214,10 @@ test.describe('MiReKyou (既存Kyouのタスク化)', () => {
     // 行がDOMにはあっても非表示のことがあるため（削除リポストのテストと同じ方針）。
     await navigateToRykv(page)
     await searchByKeyword(page, label)
-    await expect(page.locator('.kyou_rep_name').filter({ hasText: /^\s*MiReKyou\s*$/ }), 'タスク化した行が作られていない')
+    await expect(page.locator('.kyou_rep_name').filter({ hasText: /^\s*リポストタスク\s*$/ }), 'タスク化した行が作られていない')
       .toHaveCount(1, { timeout: 30000 })
 
-    const taskRow = await waitForKyouRowByRepName(page, 'MiReKyou')
+    const taskRow = await waitForKyouRowByKindName(page, 'リポストタスク')
     await taskRow.click({ button: 'right', force: true })
     await clickContextMenuItem(page, MENU.delete)
     // confirmDelete が確認ダイアログの自動クローズまで検証する
@@ -225,10 +225,10 @@ test.describe('MiReKyou (既存Kyouのタスク化)', () => {
 
     await navigateToRykv(page)
     await searchByKeyword(page, label)
-    await expect(page.locator('.kyou_rep_name').filter({ hasText: /^\s*MiReKyou\s*$/ }), 'タスク化した行が消えていない')
+    await expect(page.locator('.kyou_rep_name').filter({ hasText: /^\s*リポストタスク\s*$/ }), 'タスク化した行が消えていない')
       .toHaveCount(0, { timeout: 30000 })
     // タスク化した側だけが消え、元の記録は残る
-    await expect(page.locator('.kyou_rep_name').filter({ hasText: /^\s*Kmemo\s*$/ }), '元の記録まで消えている')
+    await expect(page.locator('.kyou_rep_name').filter({ hasText: /^\s*メモ\s*$/ }), '元の記録まで消えている')
       .toHaveCount(1, { timeout: 30000 })
     await expectPageToContainText(page, label)
   })

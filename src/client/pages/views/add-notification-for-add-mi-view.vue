@@ -38,14 +38,14 @@
                                 <!-- 日時の横のリセットは通知日時だけを戻す -->
                                 <v-btn dark color="secondary" @click="reset_notification_date_time()"
                                     :disabled="is_readonly">{{
-                                        i18n.global.t("RESET_TITLE") }}</v-btn>
+                                        i18n.global.t("RESET_TITLE") }}<v-tooltip activator="parent" :text="i18n.global.t('TOOLTIP_RESET_DATE_TIME')" /></v-btn>
                             </td>
                         </tr>
                     </tbody>
                 </table>
                 <!-- 下のリセットは通知内容と通知日時の両方を戻す -->
                 <v-btn dark color="secondary" @click="reset_notification()" :disabled="is_readonly">{{
-                    i18n.global.t("RESET_TITLE") }}</v-btn>
+                    i18n.global.t("RESET_TITLE") }}<v-tooltip activator="parent" :text="i18n.global.t('TOOLTIP_RESET_ALL')" /></v-btn>
             </v-col>
         </v-row>
     </v-card>

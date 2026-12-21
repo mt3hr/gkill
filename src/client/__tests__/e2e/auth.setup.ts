@@ -65,8 +65,11 @@ async function registerFirstAccountIfNeeded(page: Page, token: string): Promise<
   const registerBtn = page.locator('button').filter({ hasText: /登録|regist/i }).first()
   await expect(registerBtn).toBeVisible()
   await registerBtn.click()
-  // 登録完了で router.replace("/") される (use-register-first-account-view.ts)
-  await page.waitForURL((url) => url.pathname === '/', { timeout: 60000 })
+  // 登録が終わると、登録した利用者でログインして最初の画面へ移る (use-register-first-account-view.ts)
+  await page.waitForURL((url) => url.pathname !== '/register_first_account', { timeout: 60000 })
+  await expect(page, '登録しただけではログインできていない').not.toHaveURL(/\/(\?.*)?$/)
+  // このあとログイン画面からの入り方も確かめるので、入ったままの状態を消しておく
+  await page.context().clearCookies()
 }
 
 setup('register and login', async ({ page }) => {

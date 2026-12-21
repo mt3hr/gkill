@@ -1,10 +1,8 @@
 import { i18n } from '@/i18n'
 import { computed, ref, type Ref } from 'vue'
 import router from '@/router'
-import { GkillError } from '@/classes/api/gkill-error'
 import { useRoute } from 'vue-router'
 import { SetNewPasswordRequest } from '@/classes/api/req_res/set-new-password-request'
-import { GkillErrorCodes } from '@/classes/api/message/gkill_error'
 import { AddAccountRequest } from '@/classes/api/req_res/add-account-request'
 import { Account } from '@/classes/datas/config/account'
 import { LogoutRequest } from '@/classes/api/req_res/logout-request'
@@ -13,6 +11,8 @@ import { GetServerConfigsRequest } from '@/classes/api/req_res/get-server-config
 import { GkillMessage } from '@/classes/api/gkill-message'
 import { GkillMessageCodes } from '@/classes/api/message/gkill_message'
 import { useTheme } from 'vuetify'
+import { clear_explicit_logout_mark } from '@/classes/explicit-logout-mark'
+import { enter_after_login } from '@/classes/enter-after-login'
 import { reset_dialog_history } from '@/classes/use-dialog-history-stack'
 import { UpdateAccountPasswordlessLocalLoginRequest } from '@/classes/api/req_res/update-account-passwordless-local-login-request'
 import { check_register_password, generate_discarded_password, is_loopback_hostname, sha256_hex } from '@/classes/register-first-account-password'
@@ -45,6 +45,8 @@ export function useRegisterFirstAccountView(options: {
     const admin_password_retype: Ref<string> = ref("")
     const register_state = ref(RegisterStatus.none)
     const is_submiting = ref(false)
+    // 欄の下に出すエラー。空なら出さない
+    const field_errors = ref({ user_id: "", password: "", password_retype: "", admin_password: "", admin_password_retype: "" })
 
     // 「同じPCならパスワード不要」のチェック（ADR-0715）。この設定は同じ PC のブラウザからしか使えないので、
     // 別の端末から開いたときは欄を出さない。デフォルトはチェックなし（パスワードを入れて登録する人の動作を変えない）
@@ -64,8 +66,6 @@ export function useRegisterFirstAccountView(options: {
     const app_content_width_px = computed(() => props.app_content_width + 'px')
 
     // ── Business logic ──
-    const sleep = (time: number) => new Promise<void>((r) => setTimeout(r, time))
-
     function is_passwordless(): boolean {
         return can_allow_passwordless_local_login && allow_passwordless_local_login.value
     }
@@ -91,22 +91,49 @@ export function useRegisterFirstAccountView(options: {
         return sha256_hex(admin_password.value)
     }
 
-    // パスワード欄の組を検査し、だめならエラーを出して false を返す
-    function validate_password_pair(input: string, retype: string): boolean {
+    // パスワード欄の組を検査し、だめなら欄の下に出す文を返す
+    function check_password_pair(input: string, retype: string): { password: string, retype: string } {
         const check = check_register_password(input, retype, is_passwordless())
-        if (check === 'ok' || check === 'leave_blank') {
-            return true
-        }
-        const error = new GkillError()
         if (check === 'blank') {
-            error.error_code = GkillErrorCodes.password_is_blank
-            error.error_message = i18n.global.t("REQUEST_INPUT_PASSWORD_MESSAGE")
-        } else {
-            error.error_code = GkillErrorCodes.password_retype_is_blank
-            error.error_message = i18n.global.t("INVALID_RETYPED_PASSWORD_MESSAGE")
+            const request_input = i18n.global.t("REQUEST_INPUT_PASSWORD_MESSAGE")
+            return { password: input === "" ? request_input : "", retype: retype === "" ? request_input : "" }
         }
-        emits('received_errors', [error])
-        return false
+        if (check === 'mismatch') {
+            return { password: "", retype: i18n.global.t("INVALID_RETYPED_PASSWORD_MESSAGE") }
+        }
+        return { password: "", retype: "" }
+    }
+
+    // どの欄を直せばよいか分かるように、エラーはその欄の下に出す。押すたびに作り直すので、直した欄からは消える
+    function update_field_errors(): boolean {
+        const account = check_password_pair(password.value, password_retype.value)
+        const admin = check_password_pair(admin_password.value, admin_password_retype.value)
+        field_errors.value = {
+            user_id: user_id.value === "" ? i18n.global.t("REQUEST_INPUT_USER_ID_MESSAGE") : "",
+            password: account.password,
+            password_retype: account.retype,
+            admin_password: admin.password,
+            admin_password_retype: admin.retype,
+        }
+        return Object.values(field_errors.value).every(field_error => field_error === "")
+    }
+
+    // 登録した利用者でログインする。登録そのものは終わっているので、失敗してもエラーにせず、ログイン画面から入ってもらう
+    async function login_registered_account(): Promise<string> {
+        try {
+            const req = new LoginRequest()
+            req.user_id = user_id.value
+            req.password_sha256 = await password_sha256()
+            const res = await props.gkill_api.login(req)
+            if (res.errors && res.errors.length !== 0) {
+                console.warn('[register] login after registration was refused:', res.errors)
+                return ""
+            }
+            return res.session_id
+        } catch (e: unknown) {
+            console.warn('[register] login after registration failed:', e)
+            return ""
+        }
     }
 
     // 管理者のセッションを残すと、登録しただけの人の端末に管理者の権限が残る。
@@ -128,19 +155,7 @@ export function useRegisterFirstAccountView(options: {
 
     async function try_register_account(): Promise<boolean> {
         is_submiting.value = true
-        // 未入力チェック
-        if (user_id.value === "") {
-            const error = new GkillError()
-            error.error_code = GkillErrorCodes.user_id_is_blank
-            error.error_message = i18n.global.t("REQUEST_INPUT_USER_ID_MESSAGE")
-            const errors = new Array<GkillError>()
-            errors.push(error)
-            emits('received_errors', errors)
-            is_submiting.value = false
-            return false
-        }
-        if (!validate_password_pair(password.value, password_retype.value)
-            || !validate_password_pair(admin_password.value, admin_password_retype.value)) {
+        if (!update_field_errors()) {
             is_submiting.value = false
             return false
         }
@@ -152,7 +167,7 @@ export function useRegisterFirstAccountView(options: {
         // 5.アカウントのパスワードリセットトークンを取得する（管理者権限使用）
         // 6.アカウントのパスワードをリセットする
         // 7.Adminのログインセッションを破棄する
-        // 8.登録完了メッセージを出してログイン画面に遷移する
+        // 8.登録完了メッセージを出し、登録した利用者でログインして最初の画面へ移る
         switch (register_state.value) {
             case RegisterStatus.none: {
                 // 1.Adminのパスワードリセットトークンを受け取る（クエリパラメータ）
@@ -267,7 +282,7 @@ export function useRegisterFirstAccountView(options: {
                 // 7.Adminのログインセッションを破棄する
                 await discard_admin_sessions()
 
-                // 8.登録完了メッセージを出してログイン画面に遷移する
+                // 8.登録完了メッセージを出し、登録した利用者でログインして最初の画面へ移る
                 const message = new GkillMessage()
                 message.message = i18n.global.t("REGISTERED_ACCOUNT_MESSAGE")
                 message.message_code = GkillMessageCodes.added_account
@@ -275,13 +290,22 @@ export function useRegisterFirstAccountView(options: {
                 register_state.value = RegisterStatus.done
             }
              
-            default:
-                await sleep(2500)
+            default: {
+                // ログイン画面と同じく、前の利用者のデータがこのブラウザに残っていれば消してから入る。
+                // 管理者のセッションの破棄はここより前に済んでいる
+                await props.gkill_api.clear_browser_datas()
+                const session_id = await login_registered_account()
+                if (session_id !== "") {
+                    clear_explicit_logout_mark()
+                    await enter_after_login(session_id)
+                    return true
+                }
                 await reset_dialog_history()
                 // ログイン画面は見た目がこの画面とほぼ同じなので、ユーザIDを入れた状態で開く
                 // (空のまま開くと「登録画面に残った」と見分けにくい)
                 router.replace({ path: "/", query: { user_id: user_id.value } })
                 return true
+            }
         }
     }
 
@@ -296,6 +320,7 @@ export function useRegisterFirstAccountView(options: {
         admin_password_retype,
         register_state,
         is_submiting,
+        field_errors,
         can_allow_passwordless_local_login,
         allow_passwordless_local_login,
 

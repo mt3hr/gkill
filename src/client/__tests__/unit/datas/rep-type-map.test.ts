@@ -15,7 +15,7 @@ describe('generate_rep_type_map', () => {
   test('全RepTypeのローカライズ表示名を返す (ja)', () => {
         const map = generate_rep_type_map()
         expect(map.get('Files')).toBe('ファイル')
-        expect(map.get('KC')).toBe('数値')
+        expect(map.get('KC')).toBe('数値記録')
         expect(map.get('Kmemo')).toBe('メモ')
         expect(map.get('Lantana')).toBe('気分')
         expect(map.get('Mi')).toBe('タスク')

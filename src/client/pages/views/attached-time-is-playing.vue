@@ -35,7 +35,7 @@ const {
 </script>
 <style scoped>
 /* 形は ◀[本文]▶ (本文が空ならひし形)。左右の三角は擬似要素のborderで作る。
-   従来は「親全体をlightgrayで塗り、三角の切り欠きをテーマ背景色で上塗りする」
+   従来は「親全体をタグの色で塗り、三角の切り欠きをテーマ背景色で上塗りする」
    作りだったため、切り欠きがダークテーマでは黒く、ハイライト(緑)の上でも
    そこだけ黒く見えていた。親は透過にして本文(.playing_label)だけを塗ることで、
    切り欠きを本当に透明にする。三角の寸法は従来のまま。 */
@@ -46,7 +46,7 @@ const {
     display: inline-flex;
     border: solid transparent 2px;
     border-left: 0px;
-    color: blue;
+    color: rgb(var(--v-theme-tag-text));
     cursor: pointer;
     font-size: small;
     background: transparent;
@@ -63,22 +63,23 @@ const {
 }
 
 .playing .playing_label {
-    background: lightgray;
+    background: rgb(var(--v-theme-tag-background));
 }
 
 .playing::after {
-    border-left: 10px solid lightgray;
+    border-left: 10px solid rgb(var(--v-theme-tag-background));
 }
 
 .playing::before {
-    border-right: 10px solid lightgray;
+    border-right: 10px solid rgb(var(--v-theme-tag-background));
 }
 
 /* 選択時は塗りがハイライト色になり親(緑)と同じ色になって形が見えなくなるので、
    通常時の塗り色で輪郭を描く。ひし形は矩形のborderではなぞれないため、
    レイアウトに影響しないfilterで形に沿って縁取る(サイズ不変) */
 .highlighted_playing {
-    filter: drop-shadow(1px 0 0 lightgray) drop-shadow(-1px 0 0 lightgray) drop-shadow(0 1px 0 lightgray) drop-shadow(0 -1px 0 lightgray);
+    color: #0000ff;
+    filter: drop-shadow(1px 0 0 rgb(var(--v-theme-tag-background))) drop-shadow(-1px 0 0 rgb(var(--v-theme-tag-background))) drop-shadow(0 1px 0 rgb(var(--v-theme-tag-background))) drop-shadow(0 -1px 0 rgb(var(--v-theme-tag-background)));
 }
 
 .highlighted_playing .playing_label {

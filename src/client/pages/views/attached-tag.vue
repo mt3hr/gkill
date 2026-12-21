@@ -33,8 +33,7 @@ const {
 .highlighted_tag {
     border: solid transparent 2px;
     border-left: 0px;
-    color: blue;
-    cursor: pointer;
+    color: rgb(var(--v-theme-tag-text));
     padding: 0 6px 0 2px;
     font-size: small;
     border-radius: 0 1em 1em 0;
@@ -42,15 +41,16 @@ const {
 }
 
 .tag {
-    background: lightgray;
+    background: rgb(var(--v-theme-tag-background));
 }
 
 /* 選択時は塗りがハイライト色になり親(緑)と同じ色になって形が見えなくなるので、
    通常時の塗り色で輪郭を描く。左端はborder-left:0で枠が無いため、
    レイアウトに影響しないfilterで形に沿って縁取る(サイズ不変) */
 .highlighted_tag {
+    color: #0000ff;
     background: rgb(var(--v-theme-highlight));
-    filter: drop-shadow(1px 0 0 lightgray) drop-shadow(-1px 0 0 lightgray) drop-shadow(0 1px 0 lightgray) drop-shadow(0 -1px 0 lightgray);
+    filter: drop-shadow(1px 0 0 rgb(var(--v-theme-tag-background))) drop-shadow(-1px 0 0 rgb(var(--v-theme-tag-background))) drop-shadow(0 1px 0 rgb(var(--v-theme-tag-background))) drop-shadow(0 -1px 0 rgb(var(--v-theme-tag-background)));
 }
 
 /* タグ左端のパンチホール。穴に見せるため、常に背後の色と同じにする。

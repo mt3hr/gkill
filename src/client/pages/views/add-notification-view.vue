@@ -7,8 +7,9 @@
                 </v-col>
                 <v-spacer />
                 <v-col cols="auto" class="pa-0 ma-0">
-                    <v-checkbox v-model="show_kyou" :readonly="is_requested_submit"
-                        :label="i18n.global.t('SHOW_TARGET_KYOU_TITLE')" hide-details color="primary" />
+                    <v-checkbox v-model="show_kyou" :readonly="is_requested_submit" hide-details color="primary">
+                        <template v-slot:label>{{ i18n.global.t('SHOW_TARGET_KYOU_TITLE') }}<v-tooltip activator="parent" :text="i18n.global.t('TOOLTIP_SHOW_TARGET_KYOU')" /></template>
+                    </v-checkbox>
                 </v-col>
             </v-row>
         </v-card-title>
@@ -50,7 +51,7 @@
                             <td class="gkill-field-side-buttons">
                                 <v-btn dark color="secondary" @click="reset_notification_date_time()"
                                     :disabled="is_requested_submit">{{
-                                        i18n.global.t("RESET_TITLE") }}</v-btn>
+                                        i18n.global.t("RESET_TITLE") }}<v-tooltip activator="parent" :text="i18n.global.t('TOOLTIP_RESET_DATE_TIME')" /></v-btn>
                             </td>
                         </tr>
                     </tbody>

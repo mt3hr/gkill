@@ -192,6 +192,13 @@
     <li>Si en el <code>gkill_error.log</code> del servidor hay una línea que empieza por «sqlite localtime differs», se trata de este síntoma.</li>
   </ul>
 
+  <h2 id="meaning">En «Palabra clave» no aparecen «Significado» ni «Similar», o falta «Búsqueda por similitud» en el menú del clic derecho</h2>
+  <p>Mientras no instale aparte el modelo de búsqueda por significado, la pantalla no muestra ninguna entrada para usarla. Compruebe lo siguiente por orden.</p>
+  <ul>
+    <li>Siga los pasos de la <a href="rykv.html#meaning">Vista del registro de vida</a> para instalar el modelo y preparar los datos de búsqueda. Cuando termine, vuelva a cargar la pantalla.</li>
+    <li>En la <a href="server-config.html">configuración del servidor</a> del administrador, mire que no esté marcado «No usar la búsqueda por significado». En la misma pantalla, «Estado de la búsqueda por significado» muestra el motivo por el que no se puede usar.</li>
+  </ul>
+
   <h2 id="video">No aparecen las miniaturas de los vídeos o algunos vídeos no se reproducen</h2>
   <p>Para crear las miniaturas de los vídeos, y para convertir los vídeos que el navegador no puede reproducir, el ordenador donde funciona gkill necesita otro programa llamado <code>ffmpeg</code>. Las miniaturas de las fotos de iPhone y similares (HEIC) también se crean con él. No viene con gkill, así que instálelo de esta manera.</p>
   <ol>

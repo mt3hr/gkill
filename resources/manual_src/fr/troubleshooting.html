@@ -192,6 +192,13 @@
     <li>Si le fichier <code>gkill_error.log</code> du serveur contient une ligne commençant par « sqlite localtime differs », c'est bien ce symptôme.</li>
   </ul>
 
+  <h2 id="meaning">Quand « Sens » ou « Similaire » n'apparaît pas dans « Mot-clé », ou que « Recherche par similarité » manque dans le menu du clic droit</h2>
+  <p>Tant que le modèle de recherche par sens n'est pas installé à part, l'écran n'affiche aucun accès à cette recherche. Vérifiez dans l'ordre ce qui suit.</p>
+  <ul>
+    <li>Suivez les étapes de la <a href="rykv.html#meaning">Vue du journal de vie</a> pour installer le modèle et préparer les données de recherche. Une fois terminé, rechargez l'écran.</li>
+    <li>Dans les <a href="server-config.html">paramètres du serveur</a> de l'administrateur, vérifiez que « Ne pas utiliser la recherche par sens » n'est pas coché. Sur le même écran, « État de la recherche par sens » indique pourquoi elle n'est pas utilisable.</li>
+  </ul>
+
   <h2 id="video">Quand les miniatures des vidéos n'apparaissent pas, ou que des vidéos ne se lisent pas</h2>
   <p>Pour créer les miniatures des vidéos, et pour convertir les vidéos que le navigateur ne sait pas lire, l'ordinateur qui fait tourner gkill a besoin d'un autre programme, <code>ffmpeg</code>. Les miniatures des photos d'iPhone et d'appareils similaires (HEIC) sont aussi créées avec lui. Il n'est pas fourni avec gkill : installez-le comme suit.</p>
   <ol>

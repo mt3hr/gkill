@@ -1,9 +1,13 @@
 <template>
-    <TagView class="tag_history" v-for="tag in cloned_tag.attached_histories" :key="tag.update_time.getTime()"
-        :application_config="application_config" :highlight_targets="highlight_targets" :gkill_api="gkill_api"
-        :tag="tag" :kyou="kyou" :enable_context_menu="enable_context_menu" :enable_dialog="enable_dialog" v-on="crudRelayHandlers" />
+    <div v-for="(tag, index) in cloned_tag.attached_histories" :key="tag.update_time.getTime()">
+        <TagView class="tag_history"
+            :application_config="application_config" :highlight_targets="highlight_targets" :gkill_api="gkill_api"
+            :tag="tag" :kyou="kyou" :enable_context_menu="enable_context_menu" :enable_dialog="enable_dialog" v-on="crudRelayHandlers" />
+        <v-tooltip v-if="index === 0" activator="parent" :text="i18n.global.t('TOOLTIP_LATEST_HISTORY')" />
+    </div>
 </template>
 <script lang="ts" setup>
+import { i18n } from '@/i18n'
 import type { KyouViewEmits } from './kyou-view-emits'
 import type { TagHistoriesViewProps } from './tag-histories-view-props'
 import TagView from './tag-view.vue'

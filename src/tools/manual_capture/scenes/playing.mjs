@@ -1,6 +1,6 @@
 // 実行中の画面の場面。
 // マニュアル: resources/manual_src/{lang}/playing.html
-// サンプルデータには続いている打刻が無いので、撮る前に「＋」→「打刻帳」で2つ始める
+// サンプルデータには続いている打刻が無いので、撮る前に「＋」→「打刻」で2つ始める
 // （撮るたびにサンプルデータをコピーし直すので、サンプルデータそのものは変わらない）。
 
 import { examplesFor } from './examples.mjs'
@@ -64,7 +64,7 @@ async function startedTitles(page, t, titles) {
   }
 }
 
-// 打刻を「＋」→「打刻帳」で始める（終了は空のまま保存する）
+// 打刻を「＋」→「打刻」で始める（終了は空のまま保存する）
 async function startTimeIs(page, t, title) {
   await page.locator(`${FAB} button`).click()
   await page.locator('.v-overlay--active .v-list .v-list-item', { hasText: t('TIMEIS_APP_NAME') }).first().click()

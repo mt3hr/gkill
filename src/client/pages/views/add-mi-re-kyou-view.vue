@@ -16,7 +16,7 @@
             <tbody>
                 <tr>
                     <td>
-                        <v-select class="select" v-model="mi_board_name" :items="mi_board_names"
+                        <v-select class="select" :label="i18n.global.t('MI_BOARD_NAME_TITLE')" v-model="mi_board_name" :items="mi_board_names"
                             :readonly="is_requested_submit" />
                     </td>
                     <td>
@@ -206,11 +206,12 @@
             <v-spacer />
             <v-col cols="auto" class="pa-0 ma-0">
                 <v-btn dark color="secondary" @click="reset()" :disabled="is_requested_submit">{{
-                    i18n.global.t("RESET_TITLE") }}</v-btn>
+                    i18n.global.t("RESET_TITLE") }}<v-tooltip activator="parent" :text="i18n.global.t('TOOLTIP_RESET_ALL')" /></v-btn>
             </v-col>
         </v-row>
-        <v-checkbox v-model="show_kyou" :readonly="is_requested_submit"
-            :label="i18n.global.t('SHOW_TARGET_KYOU_TITLE')" hide-details color="primary" />
+        <v-checkbox v-model="show_kyou" :readonly="is_requested_submit" hide-details color="primary">
+            <template v-slot:label>{{ i18n.global.t('SHOW_TARGET_KYOU_TITLE') }}<v-tooltip activator="parent" :text="i18n.global.t('TOOLTIP_SHOW_TARGET_KYOU')" /></template>
+        </v-checkbox>
         <v-card v-if="show_kyou">
             <KyouView :application_config="application_config" :gkill_api="gkill_api"
                 :is_image_request_to_thumb_size="false" :highlight_targets="[kyou.generate_info_identifier()]"

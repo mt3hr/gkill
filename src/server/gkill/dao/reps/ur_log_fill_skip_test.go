@@ -12,6 +12,7 @@ package reps
 // ur_log_favicon_test.go と同じやり方）。パッケージ変数を書き換えるので t.Parallel() は使わない。
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -130,8 +131,8 @@ func TestURLogFillField_CompatWrapperStillFetchesBoth(t *testing.T) {
 	})
 
 	urlog := &URLog{URL: "https://example.com/page"}
-	if err := urlog.FillURLogField(fillSkipTestServerConfig(), nil); err != nil {
-		t.Fatalf("FillURLogField failed: %v", err)
+	if err := urlog.FillURLogField(fillSkipTestServerConfig(), nil); !errors.Is(err, ErrURLogPageNotFetched) {
+		t.Fatalf("err = %v, want ErrURLogPageNotFetched（取得の失敗は知らせるが、favicon の取得は続ける）", err)
 	}
 
 	if pageBodyCalls != 1 {
@@ -139,5 +140,31 @@ func TestURLogFillField_CompatWrapperStillFetchesBoth(t *testing.T) {
 	}
 	if faviconCalls != 1 {
 		t.Errorf("互換ラッパで favicon の取得が走っていない: calls=%d", faviconCalls)
+	}
+}
+
+// ページを取得できなかったことは、呼び出し側が利用者へ伝えられるように専用のエラーで返す。
+// 記録そのものは保存してよいので、ID などの補完は済んでいる。
+func TestURLogFill_PageNotFetchedIsReported(t *testing.T) {
+	overridePageBodyFetch(t, func(string, time.Duration, string, bool, string) ([]byte, error) {
+		return nil, fmt.Errorf("connection refused")
+	})
+	overrideFaviconFetchFunc(t, func(string) ([]byte, error) { return nil, fmt.Errorf("no favicon") })
+
+	urlog := &URLog{URL: "https://example.com/"}
+	err := urlog.FillURLogField(fillSkipTestServerConfig(), nil)
+	if !errors.Is(err, ErrURLogPageNotFetched) {
+		t.Fatalf("err = %v, want ErrURLogPageNotFetched", err)
+	}
+	if urlog.ID == "" {
+		t.Error("ID が補完されていない（このままでは保存できない）")
+	}
+
+	urlog.Description = "前に取れていた説明"
+	if err := urlog.RefetchURLogField(fillSkipTestServerConfig(), nil); !errors.Is(err, ErrURLogPageNotFetched) {
+		t.Errorf("取り直し: err = %v, want ErrURLogPageNotFetched", err)
+	}
+	if urlog.Description != "前に取れていた説明" {
+		t.Errorf("取り直しに失敗したのに説明が変わった: %q", urlog.Description)
 	}
 }

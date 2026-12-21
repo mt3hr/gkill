@@ -12,12 +12,13 @@
                 :find_kyou_query="query" @requested_search="onRequestSearchFalse"
                 :inited="inited_sidebar_header_for_query_sidebar"
                 @requested_search_with_update_cache="onRequestSearchTrue"
-                @requested_clear_find_query="emits_default_query()" ref="sidebar_header" />
-            <v-avatar v-if="saved_find_querys.length > 0 && !application_config.for_export_kyou" color="primary"
-                class="saved_find_query_fab">
-                <v-menu transition="slide-x-transition">
+                @requested_clear_find_query="emits_default_query()" ref="sidebar_header">
+                <!-- 保存した検索条件。検索・クリアと同じバーに並べる（上に浮かせると各節の「クリア」に重なる） -->
+                <v-menu v-if="saved_find_querys.length > 0 && !application_config.for_export_kyou"
+                    transition="slide-x-transition">
                     <template v-slot:activator="{ props }">
-                        <v-btn color="white" icon="mdi-bookmark-multiple" variant="text" v-bind="props"
+                        <v-btn color="primary" icon="mdi-bookmark-multiple" variant="text" size="small" v-bind="props"
+                            class="saved_find_query_button"
                             :title="i18n.global.t('OPEN_SAVED_FIND_QUERY_LIST_TITLE')" />
                     </template>
                     <v-list>
@@ -26,7 +27,7 @@
                         </v-list-item>
                     </v-list>
                 </v-menu>
-            </v-avatar>
+            </SidebarHeader>
         </v-card>
         <div class="mi_sidebar">
             <!--
@@ -171,16 +172,6 @@ defineExpose({ generate_query, get_default_query })
     border-top: solid 2px #2672ed;
     z-index: 10000;
     border-radius: 0;
-    /* 保存済み検索条件FABをバーの上へはみ出させるため(v-cardのデフォルトはhidden) */
-    overflow: visible;
-}
-
-.saved_find_query_fab {
-    position: absolute;
-    top: -60px;
-    right: 10px;
-    height: 50px;
-    width: 50px;
 }
 
 .sidebar_header {

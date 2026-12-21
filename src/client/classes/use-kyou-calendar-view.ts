@@ -4,6 +4,7 @@ import type { ComponentRef } from '@/classes/component-ref'
 import type { KyouCalendarViewProps } from '@/pages/views/kyou-calendar-view-props'
 import type { KyouCalendarViewEmits } from '@/pages/views/kyou-calendar-view-emits'
 import type { Kyou } from '@/classes/datas/kyou'
+import { kyou_kind_name } from '@/classes/kyou-kind-name'
 import {
     build_calendar_items,
     calendar_range_of,
@@ -160,20 +161,7 @@ export function useKyouCalendarView(options: {
 
     // ── Business logic ──
     function kind_label(kind: KyouCalendarKind, _kind_key: string, source: KyouCalendarSource): string {
-        switch (kind) {
-            case 'timeis': return i18n.global.t('REP_TYPE_TIMEIS')
-            case 'mi': return i18n.global.t('REP_TYPE_MI')
-            case 'mirekyou': return i18n.global.t('REP_TYPE_MIREKYOU')
-            case 'kmemo': return i18n.global.t('REP_TYPE_KMEMO')
-            case 'kc': return i18n.global.t('REP_TYPE_KC')
-            case 'urlog': return i18n.global.t('REP_TYPE_URLOG')
-            case 'nlog': return i18n.global.t('REP_TYPE_NLOG')
-            case 'lantana': return i18n.global.t('REP_TYPE_LANTANA')
-            case 'idf': return i18n.global.t('REP_TYPE_FILES')
-            case 'git_commit_log': return i18n.global.t('KYOU_CALENDAR_KIND_GIT_COMMIT_LOG_TITLE')
-            case 'rekyou': return i18n.global.t('REP_TYPE_REKYOU')
-            case 'plugin': return source.kyou.rep_name
-        }
+        return kyou_kind_name(kind, source.kyou.rep_name)
     }
 
     function refresh_sources(): void {

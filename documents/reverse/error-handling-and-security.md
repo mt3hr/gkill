@@ -575,7 +575,7 @@ Android APK 同梱の gkill_server はデータの保存先（`--gkill_home_dir`
 
 ### 3.6 クライアント側エラーコード（ERR9xxxxx）
 
-サーバの `ERR0xxxxx` とは別系統で、クライアントだけで発生するエラーに `ERR9xxxxx` を割り当てている。定義は `src/client/classes/api/message/gkill_error.ts` の `GkillErrorCodes` enum（`ERR900001`〜`ERR900105` の105件）。サーバには存在しないコードで、`received_errors` イベントに乗ってそのまま画面に出る。
+サーバの `ERR0xxxxx` とは別系統で、クライアントだけで発生するエラーに `ERR9xxxxx` を割り当てている。定義は `src/client/classes/api/message/gkill_error.ts` の `GkillErrorCodes` enum（`ERR900001`〜`ERR900107` の107件）。サーバには存在しないコードで、`received_errors` イベントに乗ってそのまま画面に出る。
 
 | コード | 名前 | 説明 |
 |---|---|---|
@@ -586,6 +586,8 @@ Android APK 同梱の gkill_server はデータの保存先（`--gkill_home_dir`
 | `ERR900103` | semantic_min_score_is_invalid | 設定画面の「意味検索で表示する近さの下限」が数でないか、-1〜1 の範囲に無い。保存せずに止める |
 | `ERR900104` | application_config_child_dialog_is_open | 設定画面の中で開いた編集画面を閉じないまま、設定の「適用」「再読込」「ログアウト」や表示の切り替えを押した。進むと編集中の内容が消えるので止める |
 | `ERR900105` | application_config_is_unsaved | 設定画面に保存していない変更が残ったまま「再読込」「ログアウト」を押した |
+| `ERR900106` | mi_board_struct_name_is_blank | ボード構造の「ボード名追加」で、名前が空のまま追加しようとした |
+| `ERR900107` | mi_board_struct_already_exists | ボード構造の「ボード名追加」で、もうあるボードと同じ名前を追加しようとした |
 | `ERR900093` | （欠番） | 連鎖削除の深さ超過。連鎖削除をサーバへ移した（ADR-0636）ので、今はサーバの `ERR000451` が返る |
 | `ERR900094` | cascade_delete_failed | 連鎖削除が想定外の例外で失敗した |
 | `ERR900095` | failed_delete_tag | タグ削除の確認ダイアログが例外で失敗した |

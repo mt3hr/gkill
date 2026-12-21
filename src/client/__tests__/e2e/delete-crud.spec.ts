@@ -5,7 +5,7 @@ import { loginAsAdmin } from './helpers'
 import {
   submitKftlText, navigateToRykv, navigateToMi,
   makeUniqueLabel, confirmDelete, clickDialogButton,
-  clickContextMenuItem, clickContextMenuItemOn, waitForKyouByText, waitForAttachedTag, waitForAttachedText, openKyouDetailPane, waitForKyouRowByRepName, searchByKeyword,
+  clickContextMenuItem, clickContextMenuItemOn, waitForKyouByText, waitForAttachedTag, waitForAttachedText, openKyouDetailPane, waitForKyouRowByKindName, searchByKeyword,
   expectPageToContainText, expectPageNotToContainText,
   MENU, SAVE_BUTTON,
 } from './crud-helpers'
@@ -166,7 +166,7 @@ test.describe('GUI Delete Flows', () => {
   // リポストは元の記録と同じ本文で表示されるため、本文だけでは元記録と区別できない。
   // 本文で行を選んで削除すると元記録のほうを消してしまい、ターゲットを失った
   // リポストも一覧から消えて件数が 0 になる。
-  // リポジトリ名（ReKyou）と本文の両方で行を特定する。
+  // 種類名（リポスト）と本文の両方で行を特定する。
   test('リポストを作って削除しても元の記録は残る', async ({ page }) => {
     const label = makeUniqueLabel('rekyou_test')
     await submitKftlText(page, label)
@@ -188,22 +188,22 @@ test.describe('GUI Delete Flows', () => {
     // 総数で数えると読み違えるので、リポジトリ名で絞って数える。
     await navigateToRykv(page)
     await searchByKeyword(page, label)
-    await expect(page.locator('.kyou_rep_name').filter({ hasText: /^\s*ReKyou\s*$/ }), 'リポストが作られていない')
+    await expect(page.locator('.kyou_rep_name').filter({ hasText: /^\s*リポスト\s*$/ }), 'リポストが作られていない')
       .toHaveCount(1, { timeout: 30000 })
 
     // リポストだけを削除する
-    // 検索でこの本文だけに絞ってあるので、ReKyou の行はこの1件だけ
+    // 検索でこの本文だけに絞ってあるので、リポストの行はこの1件だけ
     // 行はリポストの中身を読み終える前から見えるので、メニューが出るまで右クリックをやり直す
-    const rekyouRow = await waitForKyouRowByRepName(page, 'ReKyou')
+    const rekyouRow = await waitForKyouRowByKindName(page, 'リポスト')
     await clickContextMenuItemOn(page, rekyouRow, MENU.delete)
     await confirmDelete(page)
 
     // 元の記録（Kmemo）だけが残る
     await navigateToRykv(page)
     await searchByKeyword(page, label)
-    await expect(page.locator('.kyou_rep_name').filter({ hasText: /^\s*ReKyou\s*$/ }), 'リポストが消えていない')
+    await expect(page.locator('.kyou_rep_name').filter({ hasText: /^\s*リポスト\s*$/ }), 'リポストが消えていない')
       .toHaveCount(0, { timeout: 30000 })
-    await expect(page.locator('.kyou_rep_name').filter({ hasText: /^\s*Kmemo\s*$/ }), '元の記録まで消えている')
+    await expect(page.locator('.kyou_rep_name').filter({ hasText: /^\s*メモ\s*$/ }), '元の記録まで消えている')
       .toHaveCount(1, { timeout: 30000 })
   })
 
@@ -222,17 +222,17 @@ test.describe('GUI Delete Flows', () => {
 
     await navigateToRykv(page)
     await searchByKeyword(page, label)
-    await expect(page.locator('.kyou_rep_name').filter({ hasText: /^\s*ReKyou\s*$/ }), 'リポストが作られていない')
+    await expect(page.locator('.kyou_rep_name').filter({ hasText: /^\s*リポスト\s*$/ }), 'リポストが作られていない')
       .toHaveCount(1, { timeout: 30000 })
 
     // 元の記録（Kmemo）を削除する。リポストは新しいので一覧の上に出て、中に元の記録を入れ子で描画する。
     // 入れ子の側のメニューはリポストのものなので、そこを右クリックするとリポストだけが消える。
     // 本文でもリポジトリ名でも、先頭一致は入れ子を読み終えたかどうかで入れ子の側に当たったり当たらなかったりする。
-    // そこで一覧の行（kyou-list-view.vue の .kyou_in_list）のうち、Kmemo を持ち ReKyou を持たない行を選ぶ。
-    // リポストの行は入れ子を読む前は ReKyou だけ、読んだ後は両方を持つので、どちらの時点でも外れる
+    // そこで一覧の行（kyou-list-view.vue の .kyou_in_list）のうち、「メモ」を持ち「リポスト」を持たない行を選ぶ。
+    // リポストの行は入れ子を読む前は「リポスト」だけ、読んだ後は両方を持つので、どちらの時点でも外れる
     const originalRow = page.locator('.kyou_in_list')
-      .filter({ has: page.locator('.kyou_rep_name', { hasText: /^\s*Kmemo\s*$/ }) })
-      .filter({ hasNot: page.locator('.kyou_rep_name', { hasText: /^\s*ReKyou\s*$/ }) })
+      .filter({ has: page.locator('.kyou_rep_name', { hasText: /^\s*メモ\s*$/ }) })
+      .filter({ hasNot: page.locator('.kyou_rep_name', { hasText: /^\s*リポスト\s*$/ }) })
       .first()
     const originalRepName = originalRow.locator('.kyou_rep_name')
     await expect(originalRepName, '元の記録の行が見つからない').toBeVisible({ timeout: 30000 })
@@ -242,9 +242,9 @@ test.describe('GUI Delete Flows', () => {
     // 元の記録もリポストも残らない
     await navigateToRykv(page)
     await searchByKeyword(page, label)
-    await expect(page.locator('.kyou_rep_name').filter({ hasText: /^\s*ReKyou\s*$/ }), 'リポストが残っている（連鎖していない）')
+    await expect(page.locator('.kyou_rep_name').filter({ hasText: /^\s*リポスト\s*$/ }), 'リポストが残っている（連鎖していない）')
       .toHaveCount(0, { timeout: 30000 })
-    await expect(page.locator('.kyou_rep_name').filter({ hasText: /^\s*Kmemo\s*$/ }), '元の記録が消えていない')
+    await expect(page.locator('.kyou_rep_name').filter({ hasText: /^\s*メモ\s*$/ }), '元の記録が消えていない')
       .toHaveCount(0, { timeout: 30000 })
   })
 })

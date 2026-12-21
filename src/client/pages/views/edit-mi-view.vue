@@ -11,8 +11,10 @@
                 </v-col>
                 <v-spacer />
                 <v-col cols="auto" class="pa-0 ma-0">
-                    <v-checkbox v-model="show_kyou" :readonly="is_busy" :label="i18n.global.t('SHOW_TARGET_KYOU_TITLE')" hide-details
-                        color="primary" />
+                    <v-checkbox v-model="show_kyou" :readonly="is_busy" hide-details
+                        color="primary">
+                        <template v-slot:label>{{ i18n.global.t('SHOW_TARGET_KYOU_TITLE') }}<v-tooltip activator="parent" :text="i18n.global.t('TOOLTIP_SHOW_TARGET_KYOU')" /></template>
+                    </v-checkbox>
                 </v-col>
             </v-row>
         </v-card-title>
@@ -76,7 +78,7 @@
                             <td>
                                 <v-btn dark color="secondary" @click="reset_estimate_start_date_time()"
                                     :disabled="is_busy">{{
-                                        i18n.global.t("RESET_TITLE") }}</v-btn>
+                                        i18n.global.t("RESET_TITLE") }}<v-tooltip activator="parent" :text="i18n.global.t('TOOLTIP_RESET_DATE_TIME')" /></v-btn>
                             </td>
                             <td>
                                 <v-btn dark color="primary" @click="now_to_estimate_start_date_time()"
@@ -130,7 +132,7 @@
                             <td>
                                 <v-btn dark color="secondary" @click="reset_estimate_end_date_time()"
                                     :disabled="is_busy">{{
-                                        i18n.global.t("RESET_TITLE") }}</v-btn>
+                                        i18n.global.t("RESET_TITLE") }}<v-tooltip activator="parent" :text="i18n.global.t('TOOLTIP_RESET_DATE_TIME')" /></v-btn>
                             </td>
                             <td>
                                 <v-btn dark color="primary" @click="now_to_estimate_end_date_time()"
@@ -184,7 +186,7 @@
                             <td>
                                 <v-btn dark color="secondary" @click="reset_limit_date_time()"
                                     :disabled="is_busy">{{
-                                        i18n.global.t("RESET_TITLE") }}</v-btn>
+                                        i18n.global.t("RESET_TITLE") }}<v-tooltip activator="parent" :text="i18n.global.t('TOOLTIP_RESET_DATE_TIME')" /></v-btn>
                             </td>
                             <td>
                                 <v-btn dark color="primary" @click="now_to_limit_date_time()"
@@ -208,7 +210,7 @@
             <v-col cols="auto" class="pa-0 ma-0">
                 <v-btn dark color="secondary" @click="reset()" :disabled="is_busy">{{
                     i18n.global.t("RESET_TITLE")
-                }}</v-btn>
+                }}<v-tooltip activator="parent" :text="i18n.global.t('TOOLTIP_RESET_ALL')" /></v-btn>
             </v-col>
         </v-row>
         <v-card v-if="show_kyou">

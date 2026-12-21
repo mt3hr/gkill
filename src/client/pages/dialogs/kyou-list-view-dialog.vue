@@ -41,7 +41,7 @@
                 <v-card variant="text" :ripple="false" :link="false" class="px-2" style="flex: 0 0 auto;">
                     <v-row no-gutters>
                         <v-col v-if="model_value && model_value.length" cols="auto" class="py-3">
-                            {{ model_value.length }}{{ i18n.global.t("N_COUNT_ITEMS_TITLE") }}
+                            {{ kyou_count_text }}
                         </v-col>
                         <v-col v-else-if="empty_message" cols="auto" class="py-3 text-grey">
                             {{ empty_message }}
@@ -78,7 +78,7 @@ defineOptions({ inheritAttrs: false })
 const props = defineProps<KyouListViewDialogProps>()
 const model_value = defineModel<Array<Kyou>>()
 const emits = defineEmits<KyouListViewDialogEmits>()
-const { is_show_dialog, list_query, opened_dialogs, show, hide, crudRelayHandlers, dialogHostHandlers, ui, list_card_ref, kyou_list_view, view_width, view_height } = useKyouListViewDialog({ props, emits, model_value })
+const { is_show_dialog, list_query, opened_dialogs, show, hide, crudRelayHandlers, dialogHostHandlers, ui, list_card_ref, kyou_list_view, view_width, view_height, kyou_count_text } = useKyouListViewDialog({ props, emits, model_value })
 
 defineExpose({ show, hide, kyou_list_view })
 </script>

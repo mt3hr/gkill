@@ -119,7 +119,7 @@ handle_*.go は139ファイル（実装109 + テスト30）で、1ハンドラ1�
 | `gkill_error_test.go` | `EnsureNotEmpty` のテスト |
 | `gkill_message.go` | `GkillMessage` 構造体 — API メッセージレスポンス用 |
 | `error_codes.go` | エラーコード定数（440定数、ERR000001〜ERR000481・欠番41。うち37は存在しないエンドポイントのコードを 2026-09-14 に削除したもの。ADR-0709） |
-| `message_codes.go` | メッセージコード定数（98定数、MSG000001〜MSG000101・欠番7） |
+| `message_codes.go` | メッセージコード定数（99定数、MSG000001〜MSG000101・欠番7） |
 | `http_status.go` | エラーコード → HTTP ステータス対応表（`HTTPStatusOf` / `HTTPStatusForErrors`） |
 | `http_status_test.go` | 全エラーコードが対応表に載っていることのソーススキャンテスト |
 | `message_test.go` | コード形式テスト |
@@ -130,7 +130,7 @@ handle_*.go は139ファイル（実装109 + テスト30）で、1ハンドラ1�
 | `redact.go` | `RedactEnvironmentSpecific` — 応答へ載る自由文からホームのユーザー名・メールアドレスを伏せる（ADR-0707） |
 | `redact_test.go` | 伏せ方の表駆動テスト（形は残す・二重適用しない） |
 
-### `kftl/`（33ファイル）— KFTL パーサ
+### `kftl/`（34ファイル）— KFTL パーサ
 
 詳細は [kftl/README.md](kftl/README.md) を参照。
 

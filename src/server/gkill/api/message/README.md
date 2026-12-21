@@ -20,7 +20,7 @@ gkill API のエラーコードとメッセージコードの定数定義、お�
 | `redact_test.go` | 伏せ方の表駆動テスト（形は残す・二重適用しない・`@example.` は残す） |
 | `gkill_message.go` | `GkillMessage` 構造体 — `MessageCode` + `Message` + `Level`（`info` デフォルト / `warning`）。`GkillMessages`（nil を `[]` で出す） |
 | `error_codes.go` | エラーコード定数（440 定数: `ERR000001` 〜 `ERR000481`、欠番 41。うち 37 は存在しないエンドポイント（`get_gkill_info` / `get_kftl_template` / `update_*_struct` 等）のコードを 2026-09-14 に削除した跡。ADR-0709） |
-| `message_codes.go` | メッセージコード定数（98 定数: `MSG000001` 〜 `MSG000105`、欠番 7） |
+| `message_codes.go` | メッセージコード定数（99 定数: `MSG000001` 〜 `MSG000106`、欠番 7） |
 | `http_status.go` | エラーコード → HTTP ステータス対応表（`errorCodeHTTPStatus`、`HTTPStatusOf` / `HTTPStatusForErrors`） |
 | `http_status_test.go` | 全エラーコードが対応表に載っていることを `error_codes.go` のソーススキャンで確かめるテスト |
 | `message_test.go` | コード形式・空文字チェックのテスト |
@@ -134,6 +134,7 @@ type GkillMessage struct {
 | `MSG000103` | 似た記録を探す起点の記録が見つからない（無い・消した・ほかの利用者の記録・ID が空。どれかは伝えない）。0 件。Level は warning（ADR-0126） |
 | `MSG000104` | 起点の記録の、意味検索用のデータがまだ無い。0 件。Level は warning（ADR-0126） |
 | `MSG000105` | 起点の記録に、比べられる文も画像も無い（気分値など）。0 件。Level は warning（ADR-0126） |
+| `MSG000106` | ブックマークは保存したが、ページを取得できず、題名や説明を入れられなかった。Level は warning |
 
 `MSG000088`（プラグイン検索失敗）と `MSG000090`（rep 読み込み失敗）は `Level: warning` で返す。成功はしたが対処が要る通知で、Web は閉じるまで残す（info は 2.5 秒で消える）。
 
