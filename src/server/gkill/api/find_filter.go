@@ -660,15 +660,15 @@ func (f *FindFilter) updateCache(ctx context.Context, findCtx *FindKyouContext) 
 // documents/adr/0103-tag-filter-threshold-32.md
 //
 // tag rep のワード検索は `LOWER(TAG) = LOWER(?) OR LOWER(ID) = LOWER(?)` を出す。
-// 列に関数がかかるので索引が使われず、**全行に LOWER() を適用**したうえで、
-// それをクエリのタグ名の数だけ繰り返す ―― つまり O(行数 × 名前の数)。
-// 一方「全部取ってGoで比較」は名前の数によらず O(行数) だが、
-// reps.Tag(240バイト + 文字列10本)を行数ぶんメモリ上に作るコストが毎回かかる。
+// キャッシュのタグ表には同じ式の索引があるので、名前1つにつき索引を2回引くだけで済む
+// （2026-12-21 まで索引が無く、名前の数だけ全行に LOWER() をかけていた）。
+// 一方「全部取ってGoで比較」は名前の数によらず、reps.Tag(240バイト + 文字列10本)を
+// 行数ぶんメモリ上に作るコストが毎回かかる。今は名前 100 個まで SQL 側のほうが安い
+// （dao/reps/tag_find_bench_test.go）。
 //
-// どちらが安いかは名前の個数で逆転する(dao/reps/tag_find_bench_test.go の実測)。
-// 2万タグで交差点はおよそ30。SQL側もGo側も行数に比例するので、
-// 交差する「名前の個数」は行数によらずほぼ一定。
-// メモリ確保の少ないSQL側を優先したいので、しきい値は交差点よりやや上にする。
+// それでもしきい値を 32 のままにしているのは、2経路の大小無視の範囲が違うため。
+// SQL の LOWER() は ASCII だけ、Go の strings.EqualFold は Unicode まで畳むので、
+// 全角の英字などの大小違いは経路で結果が変わる。しきい値を動かすと結果が変わりうる（ADR-0103 の追記）。
 // 全タグスキャンを「タグ無し」検索のときだけ行う理由:
 // documents/adr/0104-related-tag-ids-only-for-no-tags.md
 const maxTagNamesForSQLFilter = 32

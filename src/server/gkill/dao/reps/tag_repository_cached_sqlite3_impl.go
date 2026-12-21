@@ -120,6 +120,22 @@ CREATE TABLE IF NOT EXISTS ` + sqlite3impl.QuoteIdent(dbName) + ` (
 		return nil, err
 	}
 
+	// タグ名で引く GetTagsByTagName は `LOWER(TAG) = LOWER(?) OR LOWER(ID) = LOWER(?)` を出す
+	// （GenerateFindSQLCommon の完全一致・大小無視）。列に関数がかかるので普通の索引は使えず、
+	// 名前1つにつき全行へ LOWER() をかけていた。同じ式の索引を張れば、SQL を変えずに索引で引ける。
+	// 式は SQL 側とそろえること（式が少しでも違うと、エラーも出ずに全行を調べる形に戻る）。
+	// 理由とベンチは documents/adr/0103-tag-filter-threshold-32.md の追記
+	for _, lowerIndex := range []struct{ name, column string }{
+		{"INDEX_" + dbName + "_LOWER_TAG", "TAG"},
+		{"INDEX_" + dbName + "_LOWER_ID", "ID"},
+	} {
+		indexSQL := `CREATE INDEX IF NOT EXISTS ` + sqlite3impl.QuoteIdent(lowerIndex.name) + ` ON ` + sqlite3impl.QuoteIdent(dbName) + `(LOWER(` + lowerIndex.column + `));`
+		gkill_log.LogIndexSQL(ctx, indexSQL)
+		if _, err := cacheDB.ExecContext(ctx, indexSQL); err != nil {
+			return nil, fmt.Errorf("error at create %s index to %s: %w", lowerIndex.name, dbName, err)
+		}
+	}
+
 	getTagsByTargetIDSQL := `
 SELECT 
   IS_DELETED,
@@ -522,11 +538,9 @@ WHERE
 	return &latestTag, nil
 }
 
-func (t *tagRepositoryCachedSQLite3Impl) GetTagsByTagName(ctx context.Context, tagname string) ([]Tag, error) {
-	t.m.RLock()
-	defer t.m.RUnlock()
-	var err error
-
+// tagsByTagNameSQL は GetTagsByTagName の SQL と引数を組み立てる。
+// tag_lower_index_test.go が、この SQL が LOWER(TAG)・LOWER(ID) の式の索引で引かれることを EXPLAIN で確かめる。
+func tagsByTagNameSQL(dbName string, tagname string) (string, []any, error) {
 	sql := `
 SELECT 
   IS_DELETED,
@@ -544,7 +558,7 @@ SELECT
   UPDATE_USER,
   REP_NAME,
   ? AS DATA_TYPE
-FROM ` + sqlite3impl.QuoteIdent(t.dbName) + `
+FROM ` + sqlite3impl.QuoteIdent(dbName) + `
 WHERE
 `
 
@@ -559,8 +573,8 @@ WHERE
 		dataType,
 	}
 
-	tableName := sqlite3impl.QuoteIdent(t.dbName)
-	tableNameAlias := sqlite3impl.QuoteIdent(t.dbName)
+	tableName := sqlite3impl.QuoteIdent(dbName)
+	tableNameAlias := sqlite3impl.QuoteIdent(dbName)
 	whereCounter := 0
 	// 編集前のタグ名でヒットしないよう、IDごとの最新版のみを対象にする
 	onlyLatestData := true
@@ -572,10 +586,21 @@ WHERE
 	ignoreCase := true
 	commonWhereSQL, err := sqlite3impl.GenerateFindSQLCommon(query, tableName, tableNameAlias, &whereCounter, onlyLatestData, relatedTimeColumnName, findWordTargetColumns, findWordUseLike, ignoreFindWord, appendOrderBy, ignoreCase, &queryArgs)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 
 	sql += commonWhereSQL
+	return sql, queryArgs, nil
+}
+
+func (t *tagRepositoryCachedSQLite3Impl) GetTagsByTagName(ctx context.Context, tagname string) ([]Tag, error) {
+	t.m.RLock()
+	defer t.m.RUnlock()
+
+	sql, queryArgs, err := tagsByTagNameSQL(t.dbName, tagname)
+	if err != nil {
+		return nil, err
+	}
 
 	gkill_log.LogSQL(ctx, sql)
 	stmt, err := t.cachedDB.PrepareContext(ctx, sql)

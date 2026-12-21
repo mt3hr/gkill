@@ -58,10 +58,39 @@ tag rep のワード検索は `findWordUseLike=false` / `ignoreCase=true` なの
 
 判断は `allocs/op` と `B/op` で行っている。`ns/op` はこのマシンで倍近くぶれる。
 
+## 追記（2026-12-21）
+
+キャッシュのタグ表に、SQL と同じ式の索引 `LOWER(TAG)`・`LOWER(ID)` を張った（`tag_repository_cached_sqlite3_impl.go`）。
+SQL は変えていないので結果も変わらず、実行計画は全行の走査から2つの索引の MULTI-INDEX OR になった
+（`tag_lower_index_test.go` が実行計画と、索引の有無で結果が同じことを確かめる）。
+
+上の Context の「列に関数がかかるため索引が使われず、全行に LOWER() を適用」は、この追記より前の状態の説明になる。
+取り直した表（2万タグ、`tag_find_bench_test.go` のベンチ）:
+
+| タグ名の数 | SQLで絞る（式の索引あり） | 全部取ってGoで比較 |
+|---|---|---|
+| 1 | 0.14ms / 88確保 | 77.1ms / 580,073確保 |
+| 10 | 0.30ms / 421確保 | 92.2ms / 580,075確保 |
+| 30 | 0.72ms / 1,145確保 | 111.0ms / 580,073確保 |
+| 100 | 2.3ms / 3,672確保 | 198.9ms / 580,072確保 |
+
+キャッシュ rep が無い構成（`--cache_in_memory=false`）は変わらない。rep の DB ファイル（利用者のデータ）には索引を足していない。
+
+確保の回数は変わらない（もともと時間の大半は SQLite が全行に LOWER() をかける処理で、Go の確保ではなかった）。
+時間の差は2桁あり、実行計画の変化（全行の走査 → 索引）で説明できるので、ここでは ns/op も判断に使った。
+もう交差点は無く、確保でも時間でも SQL 側が名前 100 個まで安い。
+
+**境目の 32 は据え置いた。** SQL 側は SQLite の `LOWER()`（ASCII だけを小文字にする）で比べ、
+Go 側は `strings.EqualFold`（Unicode の大小も無視する）で比べるので、全角の英字やギリシャ文字などの大小違いは、
+今も経路によって結果が違う（上の Rejected alternatives の「比較の規則を SQL と Go で別にする」に当たる状態が、
+Unicode の範囲で残っている）。境目を動かすと、この食い違いが出るタグの個数の範囲が変わり、結果が変わりうる。
+動かすなら、先に2経路の比べ方をそろえる。
+
 ## Related tests
 
 - `src/server/gkill/api/find_filter_test.go`（2経路の結果一致を固定）
 - `src/server/gkill/dao/reps/tag_find_bench_test.go`（実測表）
+- `src/server/gkill/dao/reps/tag_lower_index_test.go`（式の索引の実行計画と、索引の有無で結果が同じこと）
 - `src/server/gkill/api/gkill_server_api/get_kyous_tag_filter_test.go`
 - `src/server/gkill/api/find_filter_tags_test.go`
 - `src/server/gkill/api/find_filter_timeis_test.go`（TimeIs 側も同じ2経路・同じ閾値で対称化されている）
