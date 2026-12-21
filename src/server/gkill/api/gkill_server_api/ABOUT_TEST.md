@@ -31,6 +31,8 @@ Go `testing` パッケージ
 | `close_bind_address_test.go` | `isLoopbackOnlyBindAddress` の待受アドレス判定（ホスト部が空・`0.0.0.0`・`[::]`・LAN は全インターフェース扱い、`127.0.0.0/8`・`[::1]`・`localhost` はループバック）と、`server_config.DefaultListenAddress` / `DefaultIsLocalOnlyAccess` がループバック限定であること（ADR-0708） |
 | `handle_get_idf_kyou_by_relative_path_test.go` | Markdown 相対リンクの IDFKyou 解決ハンドラ（同一 Rep 内解決、パストラバーサル防止） |
 | `handle_zip_cache_file_serve_test.go` | `/zip_cache/` の利用者分離（他人のキャッシュを読めないこと、ユーザーごとに分かれていない旧レイアウトを配信しないこと、`../` / `..%2F` で抜けられないこと、セッション無し・不正セッションの拒否）と、利用者ファイル配信のセキュリティヘッダ（後述）、ZIP展開物一覧の種別フラグ（`TestBuildZipEntriesMediaFlags`、後述） |
+| `handle_browse_zip_contents_replaced_test.go` | 同じ名前のまま ZIP を差し替えると、新しい中身と新しい URL が返ること（展開先の名前がパスだけで決まっていたときは、古い中身が出続けた）。キャッシュの管理ファイルを `/zip_cache/` から配信しないこと（ADR-0232） |
+| `unused_cache_schedule_test.go` | 使われなくなったキャッシュの定期的な整理（ADR-0232）。記録先を読み込んでいない利用者のサムネイルには触らないこと・30日目に消えること・サーバの停止と一緒に終わること・画面からキャッシュを消した後に前の日付を引き継がないこと・切り離された rep があるときに意味検索のデータを消さないこと |
 | `handle_reset_password_test.go` | パスワードリセットのセッション検証（後述） |
 | `handle_set_new_password_test.go` | リセットトークンの期限切れを汎用の失敗と区別して返すこと（後述） |
 | `handle_update_account_status_test.go` | ログイン中のアカウント自身を無効化させないこと（後述） |

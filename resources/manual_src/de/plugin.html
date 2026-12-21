@@ -225,6 +225,7 @@ gkill_server plugin uninstall 〈Benutzer-ID〉 gkill_plugin_chatgpt</pre>
   <p>Wenn Sie gkill danach starten und suchen, wird aus den Quellen neu gelesen.</p>
   <p>Möchten Sie das Neueinlesen vorab erledigen, führen Sie anschließend den folgenden Befehl aus. Er wartet, bis der Import für jedes Plugin abgeschlossen ist; beim ersten Mal kann das einige Minuten dauern. Geben Sie statt <code>all</code> den Ordnernamen eines Plugins an, wird nur dieses Plugin neu eingelesen. Der Befehl funktioniert auch, wenn gkill nicht läuft.</p>
   <pre>gkill_server generate_plugin_cache all 〈Benutzer-ID〉</pre>
+  <p>Was für ein entferntes Plugin gespeichert wurde, wird nach 30 Tagen automatisch gelöscht. Aufbewahrte Quellprotokolle (<code>source_archive</code>) werden nicht gelöscht.</p>
 
   <h2>Wenn etwas nicht richtig angezeigt wird</h2>
   <table>

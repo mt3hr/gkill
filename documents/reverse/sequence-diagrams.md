@@ -665,8 +665,8 @@ sequenceDiagram
     API->>API: getAccountFromSessionID(session_id)
     API->>IDFRep: GetIDFKyou(idf_kyou_id)
     IDFRep-->>API: IDFKyou（ファイルパス取得）
-    API->>API: SHA1ハッシュ計算
-    API->>FS: キャッシュ確認<br>$HOME/gkill/caches/zip_cache/{user_id}/{rep_name}/{sha1}/
+    API->>API: キーの計算<br>（絶対パスのSHA1・サイズ・更新時刻）
+    API->>FS: キャッシュ確認<br>$HOME/gkill/caches/zip_cache/{user_id}/{rep_name}/{key}/
 
     alt キャッシュ未存在
         API->>FS: 一時ディレクトリに展開
@@ -684,7 +684,7 @@ sequenceDiagram
     UI-->>User: browse-zip-contents-dialog表示<br>（階層ナビゲーション・画像プレビュー・ページ送り・ファイルリンク）
 
     User->>UI: ZIP内のファイルをクリック
-    UI->>API: GET /zip_cache/{rep_name}/{sha1}/{path}<br>（セッション認証付き）
+    UI->>API: GET /zip_cache/{rep_name}/{key}/{path}<br>（セッション認証付き）
     API->>FS: ファイル読み取り
     FS-->>API: ファイルデータ
     API-->>UI: ファイルデータ
@@ -694,7 +694,7 @@ sequenceDiagram
 ### 補足
 
 - **MSG000080**: ZIP内容の閲覧成功時に返されるメッセージコード
-- **キャッシュ**: 展開済みZIPは利用者ID・リポジトリ名・ZIPの絶対パスのSHA1をキーに `$HOME/gkill/caches/zip_cache/{user_id}/{rep_name}/{sha1}/` へ保存される。同一ZIPファイルの再アクセス時は展開をスキップしてキャッシュから直接返却する
+- **キャッシュ**: 展開済みZIPは利用者ID・リポジトリ名・ZIPの絶対パスのSHA1・サイズ・更新時刻をキーに `$HOME/gkill/caches/zip_cache/{user_id}/{rep_name}/{key}/` へ保存される。ZIPを差し替えるとキーが変わり、新しい内容が展開される。同一ZIPファイルの再アクセス時は展開をスキップしてキャッシュから直接返却する
 - **利用者の分離**: `/zip_cache/` の配信はセッションから引いた利用者のディレクトリを起点に固定される。URLには利用者IDが現れないため、他人のキャッシュを指名できない
 - **Service Worker**: `/zip_cache/.*` は Service Worker の denylist に追加されており、キャッシュされない
 

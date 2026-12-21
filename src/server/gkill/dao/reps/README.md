@@ -289,6 +289,7 @@ SQLite3 をバックエンドとし、4層のアーキテクチャで構成さ�
 | ファイル | 説明 |
 |---------|------|
 | `local_rep_cache_path.go` | ローカルキャッシュ実装のキャッシュ DB パス解決。パス要素として使える値かを検証してからパスを組み立てる |
+| `unused_derived_cache.go` | サムネイル・互換動画・ZIP のキャッシュのうち、元のファイルが無くなったものを見分ける。ZIP の展開先の名前（`ZipCacheFolderName`）もここで決める（ADR-0232） |
 | `local_rep_cache_copy.go` | 元 DB ファイルをローカルキャッシュへコピーし直す必要があるかの判定（mtime + サイズ） |
 | `db_file_change_detector.go` | rep の実 DB ファイルが前回のキャッシュ再構築から変わったかの検知（フルリビルドの抑止） |
 | `update_cache_stat.go` | `UpdateCache` の rep 単位の所要時間の集計と遅い rep のログ出し |

@@ -57,6 +57,7 @@ SQLite3 を持たず、ローカルの git リポジトリや GPX ファイル�
 | `git_commit_log_cached_period_index_test.go` | git の永続キャッシュ（`NewGitRepCachedSQLite3ImplPersistent`）がディスクに保存しない実装と同じ索引を持ち、期間＋語の検索が `RELATED_TIME_UNIX` の単独索引を使うこと |
 | `db_file_change_detector_test.go` | DBファイル変更検出（キャッシュ無効化トリガ） |
 | `derived_cache_path_test.go` | 派生キャッシュ（サムネ/動画/ZIP）のユーザ別パス解決 |
+| `unused_derived_cache_test.go` | サムネイル・互換動画・ZIP のうち、元のファイルが無くなったものだけを30日後に消すこと（[ADR-0232](../../../../../documents/adr/0232-remove-unused-caches-after-30-days.md)）。削除・移動・サイズの変更、失敗と変換不要のマーク、同じ名前のフォルダの rep の共有、利用者の分離。記録先が見えない・空に見える・索引を読めない・切り離された rep・リンク先が無いときは何も消さないこと。キャッシュを作る側の名前と、見分ける側の形が合っていること |
 | `idf_thumb_batch_test.go` | サムネイル一括生成が、生成済みを作り直さず・索引にあって実体の無い行で失敗せず・ファイルが差し替わったら別名で作り直すこと（[ADR-0212](../../../../../documents/adr/0212-derived-cache-scan-lists-directories.md)） |
 | `idf_generate_cache_nested_pool_test.go` | 派生キャッシュの一括生成が `threads.Go` を入れ子にしていないことの回帰テスト（`git_commit_log_cached_nested_pool_test.go` と同種） |
 | `idf_video_probe_test.go` | 互換動画へ変換するかどうかの判定表。ffprobe を実行せずテーブル駆動で回す（[ADR-0213](../../../../../documents/adr/0213-transcode-only-what-the-browser-cannot-play.md)） |

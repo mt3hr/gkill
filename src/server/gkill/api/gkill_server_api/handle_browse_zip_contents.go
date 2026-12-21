@@ -3,7 +3,6 @@ package gkill_server_api
 import (
 	"archive/zip"
 	"context"
-	"crypto/sha1"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -20,15 +19,12 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/unused_cache"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 	"github.com/nicksnyder/go-i18n/v2/i18n"
 	"golang.org/x/text/encoding/japanese"
 	"golang.org/x/text/transform"
-)
-
-const (
-	zipCacheSubDir = "zip_cache"
 )
 
 var (
@@ -43,8 +39,9 @@ var (
 //
 // wrapNoAuth登録ですが、ハンドラ内でSessionIDからアカウントを解決するので未認証では使えません。
 // TargetIDのIDFKyouがZIP (IsZip) でなければエラーになります。
-// 展開先は caches/zip_cache/{userID}/{repName}/{sha1(ZIPの絶対パス)} で、
+// 展開先は caches/zip_cache/{userID}/{repName}/{sha1(ZIPの絶対パス)}_{大きさ}_{更新時刻} で、
 // 同一ディレクトリへの同時展開はmutexで1回に抑えられ、既に存在すれば再展開しません。
+// 大きさと更新時刻が入っているので、同じ名前のままZIPを差し替えると別の展開先になります（reps.ZipCacheFolderName）。
 // 返すエントリのFileURLは HandleZipCacheFileServe が配信する /zip_cache/... のパスです。
 func (g *GkillServerAPI) HandleBrowseZipContents(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
@@ -167,12 +164,13 @@ func (g *GkillServerAPI) HandleBrowseZipContents(w http.ResponseWriter, r *http.
 	// 配信はセッションから引いたユーザのディレクトリを起点に固定するので、
 	// URLに他人のパスを書いても届かない。ここで同じ構成にしておく必要がある。
 	repName := idfKyou.RepName
-	hash := fmt.Sprintf("%x", sha1.Sum([]byte(zipFilePath)))
-	cacheRootDir := os.ExpandEnv(filepath.Join(gkill_options.CacheDir, zipCacheSubDir, userID, repName))
+	cacheRootDir := os.ExpandEnv(filepath.Join(gkill_options.CacheDir, reps.ZipCacheDirName, userID, repName))
+	hash, extractErr := reps.ZipCacheFolderName(zipFilePath)
 	cacheDir := filepath.Join(cacheRootDir, hash)
-
-	// singleflight的に一度だけ展開
-	extractErr := extractZipOnce(zipFilePath, cacheDir)
+	if extractErr == nil {
+		// singleflight的に一度だけ展開
+		extractErr = extractZipOnce(zipFilePath, cacheDir)
+	}
 	if extractErr != nil {
 		err = fmt.Errorf("error at extract zip file %s: %w", zipFilePath, extractErr)
 		slog.Log(r.Context(), gkill_log.Debug, "error at extract zip file", "error", fmt.Sprintf("%q", err))
@@ -456,18 +454,23 @@ func (g *GkillServerAPI) HandleZipCacheFileServe(w http.ResponseWriter, r *http.
 	// (rep名の比較で済ませないのは、rep名が利用者間で重複しうるため。
 	//  ハッシュはrepに紐づいていないので、rep名だけ合っていれば通ってしまう)
 	// http.Dir は path.Clean("/"+name) でルート化してからjoinするので ".." では抜けられない。
-	cacheRootDir := os.ExpandEnv(filepath.Join(gkill_options.CacheDir, zipCacheSubDir, account.UserID))
+	cacheRootDir := os.ExpandEnv(filepath.Join(gkill_options.CacheDir, reps.ZipCacheDirName, account.UserID))
 	http.StripPrefix("/zip_cache/", http.FileServer(noDirFS{http.Dir(cacheRootDir)})).ServeHTTP(w, r)
 }
 
 // noDirFS はディレクトリへのアクセスを拒否する http.FileSystem ラッパー。
 // ディレクトリが要求された場合は os.ErrNotExist を返し、
 // http.FileServer が 404 を返すようにする。
+// キャッシュの整理が作るもの（未使用になった日の記録・消している途中のフォルダ）も、無いものとして扱う。
 type noDirFS struct {
 	base http.FileSystem
 }
 
 func (n noDirFS) Open(name string) (http.File, error) {
+	// name は /{repName}/{展開先}/... の形
+	if parts := strings.Split(strings.Trim(name, "/"), "/"); len(parts) >= 2 && unused_cache.IsOwnName(parts[1]) {
+		return nil, os.ErrNotExist
+	}
 	f, err := n.base.Open(name)
 	if err != nil {
 		return nil, err

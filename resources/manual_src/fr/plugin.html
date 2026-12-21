@@ -225,6 +225,7 @@ gkill_server plugin uninstall 〈identifiant utilisateur〉 gkill_plugin_chatgpt
   <p>Au prochain lancement de gkill, la recherche relit les données depuis la source.</p>
   <p>Pour faire cette relecture à l'avance, exécutez ensuite la commande suivante. Elle attend la fin de l'import pour chaque extension : la première fois, cela peut prendre quelques minutes. En écrivant le nom du dossier d'une extension à la place de <code>all</code>, seule cette extension est relue. La commande fonctionne même si gkill n'est pas lancé.</p>
   <pre>gkill_server generate_plugin_cache all 〈identifiant utilisateur〉</pre>
+  <p>Les données enregistrées pour un plugin que vous avez retiré sont supprimées automatiquement au bout de 30 jours. Les journaux source conservés (<code>source_archive</code>) ne sont pas supprimés.</p>
 
   <h2>Quand l'affichage n'est pas correct</h2>
   <table>

@@ -21,6 +21,7 @@ dao/
 ├── server_config/               # サーバ設定
 ├── share_kyou_info/             # Kyou 共有情報
 ├── skills/                      # AI 向けスキル（SKILL.md と付属ファイル）のファイルストア。rep ではない
+├── unused_cache/                # 使われなくなったキャッシュを30日後に消す共通処理（ADR-0232）
 ├── sqlite3impl/                 # SQLite3 ユーティリティ
 └── user_config/                 # ユーザ設定（アプリ設定、リポジトリ）
 ```
@@ -80,6 +81,8 @@ MCP も画面も HTTP API 経由で使う（[ADR-0634](../../../../documents/adr
 | `plugin_manager.go` | プラグインバイナリの検出・起動管理。userID をパス要素として使用する前に検証する |
 | `plugin_manager_rep_names_test.go` | `PluginManager.GetPluginByRepName` が manifest の `rep_name` でも `get_rep_name` で申告した `rep_names` でも引けることのテスト |
 | `rep_file_glob.go` | リポジトリ定義のファイルパターンを、不要なツリースキャンを避けて展開する |
+| `unused_cache_remover.go` | 使われなくなったキャッシュの整理（利用者1人ぶん）。記録先の設定とプラグインのフォルダを見て、参照元が残っているかを答える（ADR-0232） |
+| `unused_cache_remover_test.go` | 上のテスト。確かめられないときに何も消さないこと、所有者が分からないときに断ること |
 | `rep_file_glob_test.go` | パターン展開の互換性とルートスキャン防止のテスト |
 
 ## サブディレクトリ一覧
@@ -171,7 +174,7 @@ MCP も画面も HTTP API 経由で使う（[ADR-0634](../../../../documents/adr
 | `repository_dao.go` | `RepositoryDAO` インタフェース |
 | `repository_dao_sqlite3_impl.go` | SQLite3 実装 |
 
-### `reps/`（147ファイル。テストを含めると233）— メインリポジトリ
+### `reps/`（148ファイル。テストを含めると235）— メインリポジトリ
 
 全 Kyou データ型のリポジトリ。詳細は [reps/README.md](reps/README.md) を参照。
 

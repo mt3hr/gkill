@@ -18,14 +18,15 @@ $HOME/gkill/
 ├── caches/                          # キャッシュファイル
 │   ├── thumb_cache/{user_id}/{rep_name}/ # サムネイル画像キャッシュ（利用者＋リポジトリ単位）
 │   ├── video_cache/{user_id}/{rep_name}/ # 互換動画キャッシュ（利用者＋リポジトリ単位）
-│   ├── zip_cache/{user_id}/{rep_name}/{sha1}/ # ZIP展開キャッシュ（利用者＋リポジトリ＋ハッシュ単位）
+│   ├── zip_cache/{user_id}/{rep_name}/{sha1}_{size}_{mtime}/ # ZIP展開キャッシュ（利用者＋リポジトリ＋ZIPのパス・サイズ・更新時刻の単位）
 │   ├── local_rep_cache/            # ローカルリポジトリキャッシュDB
 │   ├── git_commit_log_cache/       # Gitコミットログキャッシュ DB
 │   ├── plugin_cache/{userID}/{pluginName}/ # プラグインのキャッシュDB（ユーザー＋プラグイン単位）
 │   ├── semantic_cache/{user_id}/   # 意味検索用のデータ（vectors.bin = 文・文書、image_vectors.bin = 画像・動画・録音、files.bin = ファイルを調べた結果。generate_semantic_cache が作る。ADR-0118）
 │   ├── word_search_fts/{user_id}/  # ワード検索の索引（KMEMO.db など種類ごと。サーバ設定で索引をディスクに置くときだけ。起動のたびに作り直す。ADR-0231）
 │   ├── temp_cache/                 # 一時キャッシュDB（非メモリモード時のみ）
-│   └── latest_data_repository_address_cache/ # 最新データリポジトリアドレスキャッシュDB（非メモリモード時のみ）
+│   ├── latest_data_repository_address_cache/ # 最新データリポジトリアドレスキャッシュDB（非メモリモード時のみ）
+│   └── unused_cache.lock           # 使われなくなったキャッシュの整理を同時に1つだけにするロック（中身は無い。各キャッシュのフォルダの .gkill_unused_cache は、未使用になった日の記録。ADR-0232）
 ├── logs/                            # ログファイル（JSON形式）
 │   ├── gkill_error.log
 │   ├── gkill_warn.log
@@ -755,9 +756,9 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
 
 `/api/browse_zip_contents`リクエスト時、以下の手順でアトミックにZIPを展開する：
 
-1. 一時ディレクトリ（`caches/zip_cache/{user_id}/{rep_name}/{sha1}_tmp_{uuid}/`）に展開
-2. 展開完了後、`{sha1}_tmp_{uuid}` → `{sha1}` にアトミックリネーム
-3. リネーム済みディレクトリが存在する場合は展開をスキップ（べき等）
+1. 一時ディレクトリ（`caches/zip_cache/{user_id}/{rep_name}/{キー}.tmp/`。キーは ZIP の絶対パスの SHA1・サイズ・更新時刻）に展開
+2. 展開完了後、`{キー}.tmp` → `{キー}` にアトミックリネーム
+3. リネーム済みディレクトリが存在する場合は展開をスキップ（何度実行しても同じ結果になる）
 
 この方式により、複数の同時リクエストがあっても競合状態を回避する（singleflightでさらに同時展開を抑制）。
 
@@ -773,6 +774,26 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
 - **画面のリロード（再読込）ボタン長押し**: `POST /api/reload_repositories` に `clear_thumb_cache` / `clear_video_cache` / `clear_zip_cache` フラグを立てて送信し、**ログイン中ユーザーのリポジトリ分のみ** サムネ・動画・ZIPキャッシュを削除してからリポジトリを再構築する（クリックはこれらフラグを立てず、キャッシュ削除は行わない）。
 
 消したキャッシュは次回アクセス時に遅延再生成される。**意味検索のデータだけは自動では作られない** —— `generate_semantic_cache` で作り直す（数万件なら PC で1時間前後かかる）。
+
+#### 使われなくなったキャッシュの自動削除
+
+元のファイルが消えた・動いた・差し替わったキャッシュは、30日たつと自動で消える（[ADR-0232](../adr/0232-remove-unused-caches-after-30-days.md)）。上の「キャッシュ削除」と違い、使っているキャッシュは消さない。
+
+| 対象 | 使われなくなったとみなすとき |
+|---|---|
+| `thumb_cache` / `video_cache`（失敗と変換不要のマーク、途中で止まった一時ファイルを含む） | 同じ名前とサイズの元のファイルが、記録先のどこにも無い |
+| `zip_cache` | 元の ZIP が無い、または差し替わった |
+| `plugin_cache` | プラグインを外した、またはフォルダの名前を変えた（`plugins/{user_id}/` にそのフォルダか `manifest.json` が無い） |
+| `local_rep_cache` | 元の DB が無くなった、または記録先の設定から外した（`--cache_reps_local` を外しただけでは消えない） |
+| `semantic_cache` | どの記録の文でもなくなった（`generate_semantic_cache` が整理する。§9.5） |
+
+- **初めて未使用と分かった日は記録するだけで、消さない。** その日から30日以上たった後の確認でも未使用なら消す。元のファイルが戻れば日付も消える
+- **確かめられないときは何もしない。** 外付けドライブや NAS が見えない、フォルダや索引を読めない、読み込めていない記録先があるときは、日付も付けない。ログには「判定できない」件数が出る
+- 元のファイル・記録の DB・設定・`plugins/` 以下（取り込み元の保管 `source_archive/` を含む）は対象にならない
+- **いつ動くか**: サーバの起動から10分後と、その後24時間ごと。サムネイル・動画・ZIP は、起動してから一度でも使われた（または `--pre_load_users` で読み込んだ）利用者の分だけ。`generate_thumb_cache` / `generate_video_cache` が終わった後にも、その種類を整理する
+- **手動で動かす**: `gkill_server remove_unused_cache <thumb|video|zip|plugin|local_rep|all> <all|user_id...> [--dry_run]`。サーバは動いたままでよい。`--dry_run` は件数を数えるだけで、日付も書かない
+- 結果は `gkill_info.log` の `unused cache checked`（種類・件数・消した容量）に残る。ファイル名は出さない
+- 使われていない日の記録は、各キャッシュのフォルダの中の `.gkill_unused_cache`。消してもよい（猶予が最初からになる）
 
 ---
 
@@ -835,6 +856,7 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
 | `gkill_server optimize ユーザーID` | データベース最適化（VACUUM） |
 | `gkill_server update_cache ユーザーID...` | HTTP API経由でキャッシュ更新（対象ユーザーIDの文字列配列。認証情報の指定は不要。管理者名義の短命セッションをローカルDBへ自己発行して使う） |
 | `gkill_server clear_cache <thumb\|video\|zip\|plugin\|semantic\|all> <all\|user_id...>` | ディスク上の派生キャッシュを削除。対象は必須で、`all`で全体、user_id指定で該当ユーザーのリポジトリ分のみ |
+| `gkill_server remove_unused_cache <thumb\|video\|zip\|plugin\|local_rep\|all> <all\|user_id...> [--dry_run]` | 元のデータが無くなって30日たったキャッシュだけを消す。サーバが1日に1回する整理を、今すぐ行う（`main/common/remove_unused_cache.go`）。詳細は §9.4 の「使われなくなったキャッシュの自動削除」 |
 | `gkill_server generate_plugin_cache <plugin_name\|all> ユーザーID...` | プラグインのキャッシュ（`caches/plugin_cache/`）を同期構築する。稼働中サーバは不要で、各プラグインバイナリを `--gkill-build-cache` 付きで単独起動して終わるまで待つ（逐次・タイムアウト無し）。`plugin_name` は manifest.json の `name`（＝フォルダ名）。同期スクリプトでは新しいデータを置いた直後・`update_cache` の前に置く |
 | `gkill_server generate_semantic_cache <all\|ユーザーID...> [--rules_file <path>] [--max_minutes <分>] [--kinds <種類,...>] [--retry_failed] [--rebuild_concepts]` | 意味検索用のデータ（`caches/semantic_cache/`）を作る（稼働中サーバの HTTP クライアント。`main/common/generate_semantic_cache.go`）。詳細は §9.5 |
 | `gkill_server add_tag ユーザーID... --rules_file <path>` | 検索条件 JSON に一致する記録へタグを付ける（稼働中サーバの HTTP クライアント。`main/common/add_tag.go`） |

@@ -225,6 +225,7 @@ gkill_server plugin uninstall 〈用户ID〉 gkill_plugin_chatgpt</pre>
   <p>下次启动 gkill 并搜索时，会从导入来源重新读取。</p>
   <p>想预先完成重新读取时，接着执行以下命令。它会等待每个插件的导入完成，所以第一次可能需要几分钟。把 <code>all</code> 换成插件的文件夹名，就只重新读取该插件。即使 gkill 没有启动也可以执行。</p>
   <pre>gkill_server generate_plugin_cache all 〈用户ID〉</pre>
+  <p>已移除插件所保存的内容会在 30 天后自动删除。保管的导入来源日志（<code>source_archive</code>）不会被删除。</p>
 
   <h2>显示不正常时</h2>
   <table>

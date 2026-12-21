@@ -328,6 +328,8 @@ gkill 本体は起動時に環境変数 `GKILL_HOME` を設定し（`common.Init
 パス要素として使える値かの検証は `sdk.IsSafePathElement`）。
 
 キャッシュは `clear_cache plugin <all|user_id...>` で削除できる（`clear_cache all` にも含まれる）。
+外した（またはフォルダの名前を変えた）プラグインのキャッシュのフォルダは、30日たつと本体が自動で消す（[ADR-0232](../adr/0232-remove-unused-caches-after-30-days.md)）。
+見るのは `plugins/{userID}/{pluginName}/manifest.json` があるかだけで、`cache.db` の中の行と、`plugins/` 以下の `source_archive/`・`config.json` には触らない。
 `generate_plugin_cache <plugin_name|all> <user_id...>` で稼働中サーバ無しに同期構築できる（4章「単独モード」）。
 
 ### テーブル構成

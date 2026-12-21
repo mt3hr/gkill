@@ -51,6 +51,21 @@ func isSingleSafePathElement(element string) bool {
 // まだプラグインの発見は行わない。
 // userID がパス要素として不正な場合はプラグイン無しとして扱う(pluginsDirを空にする)。
 func newPluginManager(userID string) *PluginManager {
+	pluginsDir := pluginsDirOfUser(userID)
+	if pluginsDir == "" {
+		slog.Log(context.Background(), gkill_log.Warn, "invalid user id for plugin dir, plugins disabled", "user_id", fmt.Sprintf("%q", userID))
+	}
+	return &PluginManager{
+		userID:     userID,
+		pluginsDir: pluginsDir,
+	}
+}
+
+// pluginsDirOfUser は $GKILL_HOME/plugins/{userID} を返す。userID がパスの1要素として使えなければ空を返す。
+func pluginsDirOfUser(userID string) string {
+	if !isSingleSafePathElement(userID) {
+		return ""
+	}
 	// GKILL_HOME は InitGkillOptions() で設定される確定済みパスを使う。
 	// gkill_options.GkillHomeDir は "$HOME/gkill" のような未展開文字列のため、
 	// Windowsで$HOMEが未設定だと空になることがある。
@@ -58,16 +73,7 @@ func newPluginManager(userID string) *PluginManager {
 	if pluginsBaseDir == "" || pluginsBaseDir == "$GKILL_HOME" {
 		pluginsBaseDir = filepath.Clean(os.ExpandEnv(gkill_options.GkillHomeDir))
 	}
-	pluginsDir := ""
-	if isSingleSafePathElement(userID) {
-		pluginsDir = filepath.Join(pluginsBaseDir, "plugins", userID)
-	} else {
-		slog.Log(context.Background(), gkill_log.Warn, "invalid user id for plugin dir, plugins disabled", "user_id", fmt.Sprintf("%q", userID))
-	}
-	return &PluginManager{
-		userID:     userID,
-		pluginsDir: pluginsDir,
-	}
+	return filepath.Join(pluginsBaseDir, "plugins", userID)
 }
 
 // DiscoverPlugins は pluginsDir 以下をスキャンしてプラグインを発見・登録する。

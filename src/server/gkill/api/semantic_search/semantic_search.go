@@ -937,7 +937,14 @@ func AddVectors(userID string, modelVersion string, vectors map[string][]float32
 }
 
 // RemoveUnused は、どの記録のものでもなくなって長く経ったベクトルと、無くなったファイルの分を消し、消したベクトルの数を返す。
+//
+// 読み込めていない rep が1つでもあれば、何も消さず、「使われていない」日付も付けない。
+// 切り離された rep（ADR-0216）の記録は一覧に出ないので、無くなったものと見分けられない。
 func RemoveUnused(ctx context.Context, userID string, repositories *reps.GkillRepositories) (int, error) {
+	if failures := repositories.LoadFailures(); len(failures) != 0 {
+		slog.Log(ctx, gkill_log.Info, "removing unused semantic cache is skipped because some repositories are not loaded", "count", len(failures))
+		return 0, nil
+	}
 	texts, err := readAllTexts(ctx, repositories, nil)
 	if err != nil {
 		return 0, err

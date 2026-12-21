@@ -68,7 +68,7 @@ func NewVideoFileServer(userID string, dir string, base http.Handler) http.Handl
 		rootDir:   dir,
 		cacheDir:  cacheDir,
 		base:      base,
-		maxHeight: 720,
+		maxHeight: compatVideoMaxHeight,
 		crf:       23,
 		preset:    "veryfast",
 	}
@@ -205,6 +205,9 @@ func (v *IDFVideoFileServer) ensureServePath(ctx context.Context, rel string, ab
 
 // compatFailedMarkerSuffix は互換動画の生成に失敗したマークのファイル名につくサフィックス。
 const compatFailedMarkerSuffix = ".failed"
+
+// compatVideoMaxHeight は互換動画の高さの上限です。キャッシュのファイル名にも入ります。
+const compatVideoMaxHeight = 720
 
 // noCompatMarkerSuffix は「原本のまま配信してよい」と判定したマークのファイル名につくサフィックス。
 // マークは互換キャッシュと同じディレクトリに、互換キャッシュの名前 + このサフィックスで置く（中身は空）。

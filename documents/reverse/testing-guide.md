@@ -12,14 +12,14 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
-| Go バックエンド | 2003 | 315 | Go `testing` |
+| Go バックエンド | 2051 | 321 | Go `testing` |
 | フロントエンド ユニット | 2645 | 234 | Vitest |
 | フロントエンド E2E | 285 | 56（+auth.setup.ts） | Playwright |
 | MCP サーバ | 1222 | 50 | Go `testing` |
 | ツール | 293 | 10 | Vitest |
 | Android | 57 | 4 | JUnit 4 |
 | Wear OS | 248 | 20 | JUnit 4 + MockK |
-| **合計** | **6,753** | **689** | （テスト由来の件数） |
+| **合計** | **6,801** | **695** | （テスト由来の件数） |
 
 数え直すコマンド:
 
@@ -226,7 +226,7 @@ src/server/gkill/
 │   ├── req_res/                       ← 通信データの形式（JSONタグ名 / omitempty）と応答型の Errors / Messages の型（ソーススキャン）
 │   ├── find_kyou_rep_name_filter_test.go ← rep名での結果側の絞り込み
 │   ├── select_match_reps_cache_test.go   ← 検索対象repの選定（キャッシュを取り除かないこと）
-│   └── gkill_server_api/              ← ハンドラ層（73ファイル）
+│   └── gkill_server_api/              ← ハンドラ層（75ファイル）
 │       ├── gkill_server_api_test.go              ← 統合テスト（全エンドポイント）
 │       ├── gkill_server_api_rate_limit_test.go   ← ログインレート制限
 │       ├── response_status_guard_test.go         ← 全ハンドラが writeErrorStatus を呼ぶこと（ソーススキャン）
@@ -237,6 +237,8 @@ src/server/gkill/
 │       ├── handle_get_idf_kyou_by_relative_path_test.go ← 相対パス解決
 │       ├── handle_get_shared_kyous_test.go       ← 共有Kyou取得
 │       ├── handle_zip_cache_file_serve_test.go   ← ZIPキャッシュの利用者分離
+│       ├── handle_browse_zip_contents_replaced_test.go ← ZIP を差し替えると新しい中身が出ること
+│       ├── unused_cache_schedule_test.go         ← 使われなくなったキャッシュの定期的な整理
 │       ├── utils_ssrf_test.go                    ← SSRF対策
 │       ├── get_device_cache_test.go              ← デバイス一覧キャッシュ
 │       ├── handle_reset_password_test.go         ← パスワードリセット
@@ -255,6 +257,8 @@ src/server/gkill/
 │   └── sdk/                           ← プラグインSDK（14ファイル: sdk / config / source / cache_path / build_cache / match_words / find_query / timezone / plugin_log / chatview(2) / configview(3)）
 ├── dao/
 │   ├── gkill_dao_manager_test.go      ← DAO マネージャ
+│   ├── unused_cache_remover_test.go   ← 使われなくなったキャッシュの整理（設定・プラグインの確認）
+│   ├── unused_cache/                  ← 30日の猶予の規則・日付の記録・削除・ロック
 │   ├── account/                       ← アカウント CRUD、Argon2id、スキーマ移行（3ファイル）
 │   ├── account_state/                 ← セッション・アップロード履歴
 │   ├── server_config/                 ← サーバ設定
@@ -264,7 +268,7 @@ src/server/gkill/
 │   ├── hide_files/                    ← ファイル非表示
 │   ├── skills/                        ← スキルのファイルストア（store_test.go。スキル名・パスの規則、SKILL.md の frontmatter、revision の衝突、利用者間の分離、zip の展開・置き換えと失敗時の巻き戻し、浅い zip と md 単体の取り込み。ADR-0634 / ADR-0640）
 │   ├── sqlite3impl/                   ← SQLite3 ユーティリティ
-│   └── reps/                          ← リポジトリ実装（86ファイル。idf_external_tools_test.go, idf_ffmpeg_input_formats_test.go, audit_fields_all_layers_test.go, sql_column_order_scan_test.go, table_name_quote_test.go, idf_thumb_vips_test.go, repositories_get_kyou_histories_cache_test.go, git_commit_log_cached_miss_test.go, plugin_repository_impl_test.go, plugin_git_commit_log_adapter_test.go, git_commit_log_cached_unique_test.go, ur_log_fill_skip_test.go 等）
+│   └── reps/                          ← リポジトリ実装（87ファイル。idf_external_tools_test.go, idf_ffmpeg_input_formats_test.go, audit_fields_all_layers_test.go, sql_column_order_scan_test.go, table_name_quote_test.go, idf_thumb_vips_test.go, repositories_get_kyou_histories_cache_test.go, git_commit_log_cached_miss_test.go, plugin_repository_impl_test.go, plugin_git_commit_log_adapter_test.go, git_commit_log_cached_unique_test.go, ur_log_fill_skip_test.go 等）
 │       ├── *_repository_sqlite3_impl_test.go  ← 13データ型
 │       ├── cached_and_temp_test.go    ← キャッシュ層・一時層
 │       └── cache/                     ← キャッシュ更新
@@ -275,7 +279,7 @@ src/server/gkill/
 ├── dvnf/                              ← DVNF ファイル管理（3ファイル。copyFile の実ファイル操作を含む）
 ├── external_tools/external_tools_test.go ← ffmpeg を入れる・探す（モックの https の配布サーバ。ADR-1006。意味検索のモデルは semantic_model_test.go）
 ├── semantic/model_test.go             ← 意味検索のモデルの計算（PyTorch の出力と一致すること。保存は api/semantic_search/vector_store_test.go。ADR-0118）
-└── main/                              ← CLI・エントリポイント（31ファイル）
+└── main/                              ← CLI・エントリポイント（32ファイル）
     ├── common/print_started_message_test.go ← 起動行 `Access your record space at : <URL>` が1行だけ・実際の待受と同じプロトコルで出ること（Android が標準出力から読み取る。食い違っても Go 側にエラーは出ない）
     └── common/skills_dir_test.go      ← SkillsDir が --gkill_home_dir / GKILL_HOME から派生すること（付け替えの1行を消しても build も vet も通る）
 ```

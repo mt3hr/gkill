@@ -21,7 +21,7 @@ func TestServerCmdRegistersSubcommands(t *testing.T) {
 	want := []string{
 		"idf", "dvnf", "version",
 		"generate_thumb_cache", "generate_video_cache", "optimize",
-		"update_cache", "clear_cache", "generate_plugin_cache", "generate_semantic_cache",
+		"update_cache", "clear_cache", "remove_unused_cache", "generate_plugin_cache", "generate_semantic_cache",
 		"reset_password", "add_tag", "migrate", "install_tools", "mcp",
 		"setup", "plugin", "autostart", "ai_clients",
 	}

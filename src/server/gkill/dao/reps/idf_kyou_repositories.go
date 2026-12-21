@@ -758,6 +758,7 @@ func (i IDFKyouRepositories) GenerateThumbCache(ctx context.Context) error {
 }
 
 func (i IDFKyouRepositories) ClearThumbCache(userID string) error {
+	defer lockForClearCache()()
 	unwrapedReps, err := i.UnWrapTyped()
 	if err != nil {
 		err = fmt.Errorf("error at clear thumb cache at idf kyou repositories: %w", err)
@@ -798,6 +799,7 @@ func (i IDFKyouRepositories) GenerateVideoCache(ctx context.Context) error {
 }
 
 func (i IDFKyouRepositories) ClearVideoCache(userID string) error {
+	defer lockForClearCache()()
 	unwrapedReps, err := i.UnWrapTyped()
 	if err != nil {
 		err = fmt.Errorf("error at clear video cache at idf kyou repositories: %w", err)
@@ -814,6 +816,7 @@ func (i IDFKyouRepositories) ClearVideoCache(userID string) error {
 }
 
 func (i IDFKyouRepositories) ClearZipCache(userID string) error {
+	defer lockForClearCache()()
 	unwrapedReps, err := i.UnWrapTyped()
 	if err != nil {
 		err = fmt.Errorf("error at clear zip cache at idf kyou repositories: %w", err)

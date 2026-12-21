@@ -67,6 +67,7 @@ go-astilectron を使用して Electron ライクなデスクトップウィン�
 | `optimize` | データベース最適化 |
 | `update_cache` | キャッシュ更新 |
 | `clear_cache` | ディスク上の派生キャッシュ削除 |
+| `remove_unused_cache` | 元のデータが無くなって30日たったキャッシュだけを削除 |
 | `generate_plugin_cache` | プラグインのキャッシュを稼働中サーバ無しで同期構築（`common/generate_plugin_cache.go`。プラグインバイナリを `--gkill-build-cache` で単独起動） |
 | `generate_semantic_cache` | 意味検索用のデータを作る（`common/generate_semantic_cache.go`。稼働中サーバの HTTP クライアントで、計算はこのプロセス。ADR-0118） |
 | `reset_password` | パスワードを無効化してリセットURLを再発行（`common/password_admin.go`） |

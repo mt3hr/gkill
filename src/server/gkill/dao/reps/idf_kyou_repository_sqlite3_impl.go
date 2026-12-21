@@ -2763,17 +2763,17 @@ func (i *idfKyouRepositorySQLite3Impl) GenerateVideoCache(ctx context.Context) e
 // (derivedCacheDirForUser を参照)。
 
 func (i *idfKyouRepositorySQLite3Impl) ClearThumbCache(userID string) error {
-	os.RemoveAll(derivedCacheDirForUser("thumb_cache", userID, i.contentDir))
+	os.RemoveAll(derivedCacheDirForUser(ThumbCacheDirName, userID, i.contentDir))
 	return nil
 }
 
 func (i *idfKyouRepositorySQLite3Impl) ClearVideoCache(userID string) error {
-	os.RemoveAll(derivedCacheDirForUser("video_cache", userID, i.contentDir))
+	os.RemoveAll(derivedCacheDirForUser(VideoCacheDirName, userID, i.contentDir))
 	return nil
 }
 
 func (i *idfKyouRepositorySQLite3Impl) ClearZipCache(userID string) error {
-	os.RemoveAll(derivedCacheDirForUser("zip_cache", userID, i.contentDir))
+	os.RemoveAll(derivedCacheDirForUser(ZipCacheDirName, userID, i.contentDir))
 	return nil
 }
 

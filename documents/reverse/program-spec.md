@@ -223,7 +223,7 @@ graph LR
 
 ### GkillServerAPI
 
-`gkill/api/gkill_server_api/`パッケージ（handle_*.go 136ファイル、1ハンドラ1ファイル）がAPIの中心です。旧`gkill/api/gkill_server_api.go`（約3,500行）から分割・移動されました。
+`gkill/api/gkill_server_api/`パッケージ（handle_*.go 137ファイル、1ハンドラ1ファイル）がAPIの中心です。旧`gkill/api/gkill_server_api.go`（約3,500行）から分割・移動されました。
 
 #### 主な責務
 
@@ -658,6 +658,7 @@ Vuetifyで2つのテーマを定義しています。
 | `optimize` | リポジトリ最適化 |
 | `update_cache` | キャッシュ更新（稼働中サーバーにHTTPリクエスト。認証情報の指定は不要で、管理者名義の短命セッションをローカルDBへ自己発行して使う） |
 | `clear_cache` | ディスク上の派生キャッシュ削除（`<thumb\|video\|zip\|plugin\|semantic\|all> <all\|user_id...>`。`all`で全体、user_id指定で該当ユーザー分のみ） |
+| `remove_unused_cache` | 元のデータが無くなって30日たったキャッシュだけを消す（`<thumb\|video\|zip\|plugin\|local_rep\|all> <all\|user_id...>`。`--dry_run` は件数だけ）。サーバも1日に1回同じ整理をする（`api/gkill_server_api/unused_cache_schedule.go`）。`main/common/remove_unused_cache.go`。[ADR-0232](../adr/0232-remove-unused-caches-after-30-days.md) |
 | `generate_plugin_cache` | プラグインのキャッシュを稼働中サーバ無しで同期構築（`<plugin_name\|all> <user_id...>`。各プラグインバイナリを `--gkill-build-cache` で単独起動して終わるまで待つ。stdout の結果行 `built` / `no_cache` 以外は失敗。`main/common/generate_plugin_cache.go`） |
 | `generate_semantic_cache` | 意味検索用のデータ（記録の文・ファイルの中・画像と動画と録音のベクトル）を作る（`<all\|user_id...>`。`--rules_file` で対象を絞り、`--kinds` で種類を選び、`--max_minutes` で時間を区切る）。稼働中サーバの HTTP クライアントで、計算はこのプロセス、書くのはサーバ。途中で止めても次は続きから。モデル（`install_tools semantic` で入れる）が `$GKILL_HOME/tools/semantic/` に無ければ失敗する（`main/common/generate_semantic_cache.go`。[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)） |
 | `add_tag` | 検索条件 JSON（FindKyouQuery）に一致する Kyou へタグを付与（`<user_id...> --rules_file <path>`。稼働中サーバの HTTP クライアント。`main/common/add_tag.go`） |

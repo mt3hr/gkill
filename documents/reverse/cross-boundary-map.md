@@ -505,7 +505,7 @@ KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UU
 - 個別のプラグインは `--gkill-print-manifest` / `--gkill-print-config` を自分で見る（SDK の外）。setup は `--plugin_archive_sources` を渡されたとき、`--gkill-print-config` の出力に `archive_sources` があるプラグインにだけ書く（setup_plugin_archive.go。ADR-0324）。
 - 環境変数: `GKILL_HOME`（キャッシュの保存先を決める。cache_path.go）、`GKILL_LOG_LEVEL`・`GKILL_LOG_ROTATE_MAX_BYTES`・`GKILL_LOG_ROTATE_KEEP`（ログ）。
 - ファイル: `$GKILL_HOME/plugins/<利用者>/<プラグイン>/manifest.json`（項目は plugin_manifest.go）と `config.json`、
-  `$GKILL_HOME/caches/plugin_cache/<利用者>/<プラグイン>/cache.db`（本体の `clear_cache` も同じ場所を組む）。
+  `$GKILL_HOME/caches/plugin_cache/<利用者>/<プラグイン>/cache.db`（本体の `clear_cache` と、使われなくなったキャッシュの整理（`dao/unused_cache_remover.go`）も同じ場所を組む）。
 
 ## 9. iframe と postMessage
 

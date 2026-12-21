@@ -302,6 +302,7 @@ func (g *GkillServerAPI) Serve(ctx context.Context) error {
 		defer cancel()
 		g.server.Shutdown(shutdownCtx)
 	}()
+	go g.runUnusedCacheSchedule(serveCtx, unusedCacheFirstDelay, unusedCacheInterval)
 
 	if serverConfig.EnableTLS && !gkill_options.DisableTLSForce {
 		certFileName, pemFileName, err := g.getTLSFileNames(device)

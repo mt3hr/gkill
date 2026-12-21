@@ -480,7 +480,7 @@ flowchart TD
     Auth --> Find[findIDFKyouByID → GetIDFKyou]
     Find --> IsZip{IsZip == true<br/>かつ ContentPath あり?}
     IsZip -->|No| Err[エラー応答]
-    IsZip -->|Yes| Hash[cacheDir =<br/>zip_cache/user/rep/sha1 of path]
+    IsZip -->|Yes| Hash[cacheDir =<br/>zip_cache/user/rep/パスの sha1・サイズ・更新時刻]
     Hash --> Exists{展開済みキャッシュ<br/>あり?}
     Exists -->|Yes| Build
     Exists -->|No| Lock[zipExtractGroup で排他<br/>singleflight]

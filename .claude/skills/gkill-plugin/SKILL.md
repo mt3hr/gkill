@@ -288,6 +288,8 @@ description: "gkill プラグイン（src/plugins/ の独立バイナリ・plugi
 
 **ログを読むプラグイン（claudecode・codex・antigravity・vrchat）は、構築の先頭で `sdk.PrepareSources` を呼び、取り込み元のログを `<プラグインのフォルダ>/source_archive/` へコピーする。コピーは元が消えたものだけを `src.Files` で受け取り、スキャンは `src.ShouldSkipDir` で保管先をたどらない。**コピーを元と一緒に読むと同じ会話が2つになり、片方を消すと記録ごと消える作りのプラグインがある（Codex は同じスレッドの2か所を大きいほうだけ読む `pickLargestPerThread` に直した）。コピー先は元の絶対パスをそのまま階層にする（祖先の UUID フォルダから会話 ID を取る Antigravity がコピーからも同じ ID を取れる）。コピーのしかたは `ArchiveRule`: 追記だけのログは `ArchiveAppendOnly`（コピーを縮めない）、行が消える索引（Codex の `session_index.jsonl`・Antigravity の `conversation_summaries.db`）は `ArchiveMerge`（行をコピーへ追加・統合し、元があってもコピーを読ませる。**コピーを先に、元を後に読む**。`InArchive` で並べ替える）。設定は config.json の `archive_sources`: 新しいひな形はオン・**キーの無い既存の config.json はオフ**・**オフでもコピー済みの分は読む**。結果は `cache_meta` の `archive_files` / `archive_substituted` / `archive_error`（`ArchiveReport.MetaValues`）に残し、設定画面は `configview.ArchiveSourcesField` / `ArchiveRows` / `ArchiveErrorNotice` で出す。キャッシュ（`caches/plugin_cache/`）とは別の場所なので `clear_cache` では消えず、`plugin uninstall` も `source_archive/` だけは残す（[gkill-cli-ops](../gkill-cli-ops/SKILL.md)）。新しくログを読むプラグインを足すときも同じ形にする（インストーラーのチェックはソースの `sdk.ConfigKeyArchiveSources` で対応を判定する）。[ADR-0324](../../../documents/adr/0324-plugins-keep-source-logs-in-plugin-folder.md)
 
+**プラグインを外すと、`caches/plugin_cache/{利用者}/{プラグイン}/` は30日後に本体が丸ごと消す。** 見分けるのは `plugins/{利用者}/{プラグイン}/manifest.json` があるかだけで、起動の失敗や取り込み元が無いことは理由にしない（[ADR-0232](../../../documents/adr/0232-remove-unused-caches-after-30-days.md)）。作り直せないもの（取り込み元の保管・設定）をキャッシュのフォルダに置かないこと。
+
 **testdata・テストの固定値は合成値で書く。** 座標は `351234000`（E7）や `35.1234`、端末 ID は `1000000001`、歩数は `10000`、書き出し名は `takeout-20240101T000000Z`、時刻は秒 00。実データの書き出しから切り出した値を置かない（書く瞬間とコミットの検査が座標・端末 ID・時刻付きの名前を止める。線引きは gkill-docs「実データ由来の値の線引き」）。
 
 ## 関連スキル

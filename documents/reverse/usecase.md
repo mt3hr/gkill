@@ -288,7 +288,7 @@ Kmemo, KC, Lantana, Mi, Nlog, TimeIs, URLog + Tag, Text
 | UC-1115 | プラグイン設定画面の HTML を取得する | `GetPluginConfigHTML`（**管理者専用**。アカウント管理の「プラグイン設定」→ プラグイン一覧ダイアログから開く。ADR-0714） |
 | UC-1116 | プラグイン設定を保存する | `PostPluginConfig`（**管理者専用**。設定ダイアログの iframe から postMessage で親に依頼して保存。`config.json` を直接編集する経路も残っている） |
 | UC-1117 | Kyou の内容 / ID をクリップボードにコピーする | なし（クライアント完結。`classes/kyou-content-text.ts`） |
-| UC-1118 | ディスク上の派生キャッシュを削除する | なし（CLI `clear_cache <thumb\|video\|zip\|plugin\|all> <all\|user_id...>`） |
+| UC-1118 | ディスク上の派生キャッシュを削除する | なし（CLI `clear_cache <thumb\|video\|zip\|plugin\|semantic\|all> <all\|user_id...>`）。元のデータが無くなって30日たった分は、サーバが1日に1回自動で消す（今すぐ行うのは CLI `remove_unused_cache`。ADR-0232） |
 | UC-1119 | 起動時に指定ユーザのリポジトリを先読みする | なし（CLI フラグ `--pre_load_users`） |
 | UC-1120 | 待ち受けアドレスを起動時だけ上書きする | なし（CLI フラグ `--address`。設定DBの `ADDRESS` は書き換えないため、設定画面の表示と実際の待ち受け先がずれる） |
 | UC-1121 | サーバ機上でパスワードを無効化してリセットURLを再発行する | なし（CLI `reset_password <user_id...>`。`account.db` を直接開く。パスワードは Argon2id で保存され復元できないため、管理者がパスワードを忘れたときやリセットトークンが期限切れになったときの唯一の復帰経路） |

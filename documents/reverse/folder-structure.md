@@ -147,7 +147,7 @@ src/server/
     │   ├── gkill_plugin/           # プラグインプロトコル型
     │   │   ├── plugin_manifest.go  # PluginManifest（10フィールド）
     │   │   └── plugin_protocol.go  # PluginRequest / PluginResponse / PluginKyou
-    │   └── gkill_server_api/       # HTTPハンドラ層（214ファイル）
+    │   └── gkill_server_api/       # HTTPハンドラ層（217ファイル）
     │       ├── serve.go            # HTTPサーバー起動・停止
     │       ├── close.go            # サーバー終了処理
     │       ├── gkill_server_api_address.go  # ルート表（107エンドポイント: 106 POST + 1 GET。パス・メソッド・認証区分・ハンドラの定義元）
@@ -158,7 +158,7 @@ src/server/
     │       ├── utils.go            # ユーティリティ関数
     │       ├── web_push.go         # WebPush通知
     │       ├── gkill_server_api_access_log.go  # アクセスログミドルウェア
-    │       └── handle_*.go         # 個別ハンドラ（1ファイル1ハンドラ、136ファイル）
+    │       └── handle_*.go         # 個別ハンドラ（1ファイル1ハンドラ、137ファイル）
     ├── plugin/                     # プラグイン作者向けSDK
     │   └── sdk/                    # sdk.Run / sdk.Handler / sdk.EnsureConfig
     │       ├── chatview/           # AI チャット系プラグインの本文 HTML（chatview.Message → HTML。head・チップ・折りたたみを1か所に。ADR-0315）
@@ -185,6 +185,7 @@ src/server/
     │   │   ├── zip.go              # zip 取り込み（Thumbs.db 等 OS の管理ファイルは取り込まず ignored として返す）
     │   │   ├── errors.go           # 保存層の判定用のエラー（ハンドラが errors.Is でエラーコードへ変換する）
     │   │   └── store_test.go
+    │   ├── unused_cache/           # 使われなくなったキャッシュを30日後に消す共通処理（日付の記録・削除・ロック。ADR-0232）。何が使用中かは unused_cache_remover.go と reps/unused_derived_cache.go が答える
     │   ├── sqlite3impl/            # SQLite3 接続と SQL 組み立ての共通ユーティリティ（sqlite3impl_util.go）と、SQLite の 'localtime' と Go の time.Local が一致するかの検査（localtime_check.go）
     │   ├── account/                # アカウントDAO
     │   ├── account_state/          # ログインセッション・アップロード履歴DAO
@@ -214,6 +215,7 @@ src/server/
         ├── common/                 # 共通初期化・CLIコマンド
         │   ├── common.go           # 初期化フロー、サブコマンド定義
         │   ├── add_tag.go          # add_tag サブコマンド（稼働中サーバの HTTP クライアント）
+        │   ├── remove_unused_cache.go # remove_unused_cache サブコマンド（使われなくなったキャッシュの整理を今すぐ行う）
         │   ├── generate_plugin_cache.go # generate_plugin_cache サブコマンド（プラグインを単独起動して同期構築）
         │   ├── generate_semantic_cache.go # generate_semantic_cache サブコマンド（意味検索用のデータを計算してサーバへ送る）
         │   ├── generate_semantic_files.go # 同上のうち、ファイルの中・画像・動画・録音の分（作る順と中断・再開）

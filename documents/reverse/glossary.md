@@ -38,7 +38,7 @@ gkill で使われる独自用語・略称・概念の定義集。コードベ�
 | **PluginManager** | ユーザごとにプラグインディレクトリをスキャンし、`manifest.json` を持つものを `PluginRepository` として登録する（`src/server/gkill/dao/plugin_manager.go`） |
 | **PluginManifest** | プラグインのメタデータ（`protocol_version`, `name`, `version`, `description`, `data_type`, `rep_name`, `executable`, `min_gkill_version`, `provides`, `emits_kyou` の10フィールド）。`name` はディレクトリ名と一致させる。同梱プラグイン11本（antigravity / archived_git_commit_log / chatgpt / claudeai / claudecode / codex / fitbit / gemini / google_locationhistory / healthconnect / vrchat）はバイナリに `//go:embed` しており `--gkill-print-manifest` で出力できる（`--gkill-print-config` でデフォルトの `config.json` も出せる）。`gkill_example` は埋め込みもフラグも持たない |
 | **プラグインディレクトリ** | `$GKILL_HOME/plugins/{userID}/{pluginName}/` — manifest.json・実行ファイル・`config.json` を格納するディレクトリ |
-| **plugin_cache** | プラグインの SQLite3 キャッシュの保存先。`$GKILL_HOME/caches/plugin_cache/{userID}/{pluginName}/cache.db`。プラグインディレクトリではなく gkill のキャッシュディレクトリ配下にあるため `clear_cache plugin` で削除でき、`generate_plugin_cache` で稼働中サーバ無しに同期構築できる（プラグインを `--gkill-build-cache` で単独起動） |
+| **plugin_cache** | プラグインの SQLite3 キャッシュの保存先。`$GKILL_HOME/caches/plugin_cache/{userID}/{pluginName}/cache.db`。プラグインディレクトリではなく gkill のキャッシュディレクトリ配下にあるため `clear_cache plugin` で削除でき、`generate_plugin_cache` で稼働中サーバ無しに同期構築できる（プラグインを `--gkill-build-cache` で単独起動）。外したプラグインの分は30日後に自動で消える（ADR-0232） |
 | **source_dirs** | プラグインの `config.json` で取り込み元フォルダを指定するキー。グロブ・`~`・環境変数を展開し、検索のたびに読み直される |
 
 ### メタデータ型
@@ -135,7 +135,7 @@ KFTL（Key Fairy Textbase Lifelogger）は、テキストで複数のデータ�
 | **Repository 4層パターン** | 各データ型のデータアクセスを4層で実装するパターン: (1) `*_repository.go`（インタフェース定義） → (2) `*_repository_sqlite3_impl.go`（SQLite3 直接アクセス） → (3) `*_repository_cached_sqlite3_impl.go`（キャッシュ付きラッパー） → (4) `*_repository_temp_sqlite3_impl.go`（トランザクション用一時リポジトリ） |
 | **GkillRepositories** | ユーザ別の全リポジトリ集約構造体。読み取り用（`XxxReps` = 複数リポジトリの集約）と書き込み用（`WriteXxxRep` = 単一リポジトリ）を保持する |
 | **GkillDAOManager** | 全 DAO の中央管理。`GetRepositories()` でユーザ別リポジトリを取得し、`GetTempReps()` でトランザクション用一時リポジトリを管理する |
-| **GkillServerAPI** | HTTP API ハンドラ。gorilla/mux で全エンドポイント（107件）を提供する。`gkill_server_api/` パッケージ（handle_*.go 136ファイル）に分割実装 |
+| **GkillServerAPI** | HTTP API ハンドラ。gorilla/mux で全エンドポイント（107件）を提供する。`gkill_server_api/` パッケージ（handle_*.go 137ファイル）に分割実装 |
 | **TempReps** | KFTL パース時のトランザクション用一時リポジトリ。`CommitTX` で本リポジトリに反映、`DiscardTX` で破棄する |
 | **Rep / 記録保管場所** | データ保存先の SQLite3 ファイル。ユーザ・デバイス・データ型ごとに割り当てられる |
 | **RepType / 記録タイプ** | リポジトリの分類。メモ帳、打刻帳、支出、数値記録、タスク、気分、ブックマーク、リポスト等 |
@@ -219,7 +219,7 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 | **意味検索** | キーワード欄の「意味」（`FindQuery.SemanticText`）。言葉が一致しなくても、意味の近い記録を探す。文を数の並び（ベクトル）に変えるモデルを端末の中で動かし、ほかの条件で残った記録を、近さが下限以上のものへ絞る（下限は設定画面で変えられる。[ADR-0120](../adr/0120-semantic-search-threshold-and-visibility.md)）。モデルは `$GKILL_HOME/tools/semantic/`（`install_tools semantic` で入れる）、ベクトルは `$GKILL_HOME/caches/semantic_cache/{user_id}/` に置き、`generate_semantic_cache` だけが作る（[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)） |
 | **似た記録（類似検索）** | 1つの記録を起点に、内容の近い記録を探す（`FindQuery.SimilarKyouID`）。キーワード欄の「類似」、記録の右クリックの「類似検索」（ライフログビューでは右端の新しい列、ほかの画面ではダイアログで開く）、関連情報の「内容が似ている」の3か所で使う。作成済みのベクトルどうしを比べるので、モデルを読み込まない。文は文と、画像は画像とだけ比べる（[ADR-0126](../adr/0126-similar-records-are-a-search-condition.md)） |
 | **サムネイルキャッシュ / 互換動画キャッシュ** | IDFリポジトリ配下の画像・動画から作る派生ファイル。`$HOME/gkill/caches/{thumb,video}_cache/{user_id}/{rep_name}/` に `{sha1(相対パス)}_{ファイルサイズ}_{W}x{H}.jpg`（縦横比を保つ `thumb_mode=fit` のときは `_fit.jpg` で終わる。動画は `_compat_720p.mp4`）の名前で保存される。専用の配信ルートは無く、`/files/{rep_name}/...?thumb=` 経由でのみ生成・配信される。rep名は利用者間で一意でないため、利用者IDを1階層挟んで混ざらないようにしている |
-| **ZIPキャッシュ** | IDFKyouのZIPファイルを展開したキャッシュ。`$HOME/gkill/caches/zip_cache/{user_id}/{rep_name}/{sha1}/` に保存される。利用者ID・リポジトリ名・**ZIPファイルの絶対パス文字列**のSHA1をキーとし、同一ファイルの再展開を回避する。配信時は利用者のディレクトリを起点に固定するので、他人のキャッシュは読めない |
+| **ZIPキャッシュ** | IDFKyouのZIPファイルを展開したキャッシュ。`$HOME/gkill/caches/zip_cache/{user_id}/{rep_name}/{sha1}_{サイズ}_{更新時刻}/` に保存される。利用者ID・リポジトリ名・**ZIPファイルの絶対パス**のSHA1・サイズ・更新時刻をキーとし、同一ファイルの再展開を回避する（差し替えると別のキーになる）。配信時は利用者のディレクトリを起点に固定するので、他人のキャッシュは読めない |
 | **ZipEntry** | ZIP内のファイルエントリ情報。ファイル名・サイズ・パス等を含む。`/api/browse_zip_contents` のレスポンスとして返却される |
 | **OnlyLatestData** | 検索フィルタ。同一 ID のレコードのうち `UpdateTime` が最新のもののみを返す。Kyou 本体だけでなく**付随するタグ・テキストにも同じ規則が適用される**ため、タグ名を書き換えたあとに旧タグ名で検索してもヒットしない（`find_filter.go` 各所と `find_kyou_context.go` の `isLatestData`） |
 | **連鎖削除 (cascade delete)** | Kyou を削除したとき、付随する Tag / Text / Notification と、その Kyou を `TargetID` で参照している ReKyou / MiReKyou を幅優先でたどって一緒に論理削除する処理。サーバの1実装（`/api/delete_kyou_cascade` → `usecase.DeleteKyouCascade`）で、画面（`src/client/classes/cascade-delete-kyou.ts`）と MCP の `gkill_delete_kyou`（デフォルトで連鎖）が使う（ADR-0636）。探索（read）と削除（write）を完全に分け、Kyou 自身は**最後**に追加する。全件を1つの tx に追加し CommitTx で確定するので、全部消えるか何も消えないかのどちらか（ADR-0410）。深さ上限32（超過時 `ERR000451`）、応答の `deleted` に消した全件が返る |
@@ -253,7 +253,7 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 | 概念 | ファイルパス | 説明 |
 |------|-----------|------|
 | APIエンドポイント定義 | `src/server/gkill/api/gkill_server_api/gkill_server_api_address.go` | 全107エンドポイントのパス・メソッド・認証区分・ハンドラを1行1ルートで持つルート表（106 POST + 1 GET）。`serve.go` とテストハーネスがそのまま登録する定義元 |
-| APIハンドラ（個別） | `src/server/gkill/api/gkill_server_api/handle_*.go` | 個別エンドポイントのハンドラ（handle_*.go 136ファイル、実装108 + テスト28） |
+| APIハンドラ（個別） | `src/server/gkill/api/gkill_server_api/handle_*.go` | 個別エンドポイントのハンドラ（handle_*.go 137ファイル、実装108 + テスト28） |
 | アクセスログミドルウェア | `src/server/gkill/api/gkill_server_api/gkill_server_api_access_log.go` | gorilla/mux ミドルウェア。全HTTPリクエストのアクセスログを `ACCESS` レベルで記録 |
 | リクエスト/レスポンス型 | `src/server/gkill/api/req_res/` | 全エンドポイントの入出力構造体（222ファイル） |
 | エラーコード定義 | `src/server/gkill/api/message/error_codes.go` | ERR000001〜ERR000480 の定数定義（計439件。欠番41、うち37は存在しないエンドポイントのコードを削除した跡） |

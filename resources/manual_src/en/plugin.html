@@ -225,6 +225,7 @@ gkill_server plugin uninstall 〈user ID〉 gkill_plugin_chatgpt</pre>
   <p>The next time you start gkill and search, it is read again from the source.</p>
   <p>To finish reading it again in advance, then run the following command. It waits until each plugin finishes importing, so the first time may take a few minutes. Write a plugin's folder name instead of <code>all</code> to read only that plugin again. It can be run even when gkill is not running.</p>
   <pre>gkill_server generate_plugin_cache all 〈user ID〉</pre>
+  <p>What was saved for a plugin you removed is deleted automatically after 30 days. Kept source logs (<code>source_archive</code>) are not deleted.</p>
 
   <h2>When things are not shown properly</h2>
   <table>

@@ -225,6 +225,7 @@ gkill_server plugin uninstall 〈ユーザID〉 gkill_plugin_chatgpt</pre>
   <p>次にgkillを起動して検索すると、取り込み元から読み直されます。</p>
   <p>読み直しをあらかじめ済ませておきたいときは、続けて次のコマンドを実行します。プラグインごとに取り込みが終わるまで待つので、初回は数分かかることがあります。<code>all</code> の代わりにプラグインのフォルダ名を書くと、そのプラグインだけを読み直します。gkillが起動していなくても実行できます。</p>
   <pre>gkill_server generate_plugin_cache all 〈ユーザID〉</pre>
+  <p>外したプラグインの分は、30日たつと自動で消えます。取り込み元の保管（<code>source_archive</code>）は消えません。</p>
 
   <h2>うまく表示されないとき</h2>
   <table>

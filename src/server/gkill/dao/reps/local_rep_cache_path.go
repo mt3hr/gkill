@@ -65,6 +65,9 @@ func UserCacheDir(cacheName string, userID string) (string, error) {
 	return filepath.Join(os.ExpandEnv(gkill_options.CacheDir), cacheName, safeUserID), nil
 }
 
+// LocalRepCacheDirName は、--cache_reps_local が作る、元DBファイルのコピーの保存先です。
+const LocalRepCacheDirName = "local_rep_cache"
+
 // localRepCacheDBFileName は元DBファイルに対応するローカルキャッシュDBのパスを返す。
 //
 // 複数のユーザが同じファイルをリポジトリとして共有していることがある
@@ -88,7 +91,7 @@ func localRepCacheDBFileName(userID string, originalDBFileName string) (string, 
 	// CodeQL の path-injection はこの形しか値サニタイザとして認識しない。
 	// originalDBFileName 側の同じ処理は実際にアラートを消せている。
 	safeUserID := strings.ReplaceAll(userID, "..", "")
-	rootDir := filepath.Join(os.ExpandEnv(gkill_options.CacheDir), "local_rep_cache", safeUserID)
+	rootDir := filepath.Join(os.ExpandEnv(gkill_options.CacheDir), LocalRepCacheDirName, safeUserID)
 
 	// ":" 除去はWindowsのドライブレター対策（元からの動作）。
 	rel := strings.ReplaceAll(originalDBFileName, ":", "")

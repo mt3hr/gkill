@@ -26,6 +26,8 @@ Go `testing` パッケージ（インメモリ SQLite3 使用）
 | `gkill_dao_manager_load_idf_rep_only_test.go` | `LoadIDFRepOnly` が true のとき IDF の rep だけが読み込まれ、それ以外の rep 定義はパターンの展開もディレクトリ作成もされないこと。**判定を `os.MkdirAll` より後ろへ戻すと、読み込まない rep のパターン展開のためのスキャンがすべて無駄に走る**。構築の最後の UpdateCache（自動 IDF の全フォルダスキャンとメモリ上のキャッシュの作り直し）も走らせないこと（ADR-0228。対照として通常の構築ではスキャンすることも見る） |
 | `gkill_notificater_test.go` | 通知を配信したあとのバージョン（`notifiedVersion`）が作成の欄を元のまま持ち、更新の欄に「アプリ gkill_notificator・このサーバの利用者と端末・配信した時刻」を記録すること。以前は更新者の欄にアプリ名を入れ、更新アプリ・更新端末を前のバージョンのまま残していた。あわせて `GkillNotificator.Close` が1時間ごとの定期更新の goroutine を止め、設定 DAO から抜けるまで待ってから返ること（閉じたあとの `UpdateNotificationTargets` も DAO を触らない）。**待たずに返ると、`GkillDAOManager.Close` が設定 DAO を nil にしたあとで定期更新が参照し、goroutine 内の nil ポインタ参照でプロセスごと異常終了する**（`GetRepositories` が通知を作るので、rep を組み立てて閉じるテストのどれでも CI でまれに起きていた） |
 | `rep_file_glob_test.go` | REPOSITORY の `FILE` パターンの展開が go-zglob と同じ集合を返すこと（`*` が `/` をまたがない・`?` と `[` はリテラル・`*` も `{` も無いパターンは go-zglob へ渡さず名前そのものとして扱う・無効にした定義の一致判定も同じ判定を使う・`**` は go-zglob へフォールバック・区切りの二連・ファイルシステムのルートをスキャンしない）。**ずれると rep がエラーも出ないまま増減する**（[ADR-0211](../../../../documents/adr/0211-expand-rep-patterns-without-walking.md)） |
+| `unused_cache_remover_test.go` | 使われなくなったキャッシュの整理のうち、設定とプラグインのフォルダを見る部分（[ADR-0232](../../../../documents/adr/0232-remove-unused-caches-after-30-days.md)）。外したプラグインの分だけが消えて `plugins/` 以下が変わらないこと、rep のローカルコピーと設定の対応（無効・パターン・別の利用者・見えない元のフォルダ）、所有者が分からないときに断ること、同時に2つ動かないこと |
+| `unused_cache/unused_cache_test.go` | 30日の猶予の規則そのもの。日付の記録・期限・復帰・再起動をまたぐこと・`dry_run` が何も書かないこと・確かめられないときに何も変えないこと・管理ファイルの破損・リンクとジャンクションをたどらないこと・途中で止まった削除の続き・作る処理や `clear_cache` との同時実行 |
 
 ### アカウント / セッション
 

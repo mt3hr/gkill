@@ -255,8 +255,8 @@ flowchart TD
 flowchart TD
     Start([ZIP内容閲覧リクエスト]) --> Auth[セッション認証]
     Auth --> GetIDFKyou[IDFKyou取得<br>ファイルパス特定]
-    GetIDFKyou --> CalcHash["ZIPファイルパス文字列のSHA1ハッシュ計算<br>sha1.Sum([]byte(zipFilePath))"]
-    CalcHash --> CacheCheck{"zip_cache/(user_id)/(rep_name)/(sha1)/<br>が存在する?"}
+    GetIDFKyou --> CalcHash["キーの計算（reps.ZipCacheFolderName）<br>絶対パスのSHA1・サイズ・更新時刻"]
+    CalcHash --> CacheCheck{"zip_cache/(user_id)/(rep_name)/(キー)/<br>が存在する?"}
 
     CacheCheck -->|Yes| BuildEntries[ZipEntryリスト生成<br>キャッシュから]
     CacheCheck -->|No| ExtractToTemp[一時ディレクトリに展開開始]
@@ -274,7 +274,7 @@ flowchart TD
     DecodeFilename --> WriteFile[ファイルを一時ディレクトリに書き込み]
     WriteFile --> LoopEntries
 
-    LoopEntries -->|No| AtomicRename["一時ディレクトリ→<br>zip_cache/(user_id)/(rep_name)/(sha1)/ にリネーム<br>（アトミック展開）"]
+    LoopEntries -->|No| AtomicRename["一時ディレクトリ→<br>zip_cache/(user_id)/(rep_name)/(キー)/ にリネーム<br>（アトミック展開）"]
     AtomicRename --> BuildEntries
 
     BuildEntries --> ReturnEntries([ZipEntryリスト返却<br>MSG000080])

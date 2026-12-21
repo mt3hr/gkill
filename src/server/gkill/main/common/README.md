@@ -125,6 +125,7 @@ cobra のルートコマンドに登録されるサブコマンド群を定義�
 - `optimize` — データベース最適化
 - `update_cache` — キャッシュ手動更新
 - `clear_cache` — ディスク上の派生キャッシュ削除
+- `remove_unused_cache` — 元のデータが無くなって30日たったキャッシュだけを削除（ADR-0232）
 - `setup` / `autostart` / `plugin` — Windows インストーラーが呼ぶ（ADR-1004。`gkill_server` にだけ登録）。`setup` はファイルをコピーしたあとの手順（止める → 移行 → タスクの登録 → 同梱プラグイン → 起動 → 待つ → アカウント）をこの順で行い、アカウントは起動中のサーバの既存 API で作る。`autostart` は意味検索用のデータを毎日作るタスクも扱い、`stop` と `unregister` は両方のタスクに働く（ADR-1007）
 - `generate_plugin_cache` — プラグインのキャッシュを稼働中サーバ無しで同期構築（定義は `generate_plugin_cache.go`。各プラグインバイナリを `--gkill-build-cache` で単独起動し、stdout の結果行 `built` / `no_cache` で成否を判定）
 - `generate_semantic_cache` — 意味検索用のデータを作る（定義は `generate_semantic_cache.go`。稼働中サーバの HTTP クライアント。ルールの検証は `add_tag` と共有する。ADR-0118）

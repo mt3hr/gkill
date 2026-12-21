@@ -20,6 +20,7 @@ func TestSubcommandsUseRunE(t *testing.T) {
 		"generate_thumb_cache":    GenerateThumbCacheCmd,
 		"generate_video_cache":    GenerateVideoCacheCmd,
 		"clear_cache":             ClearCacheCmd,
+		"remove_unused_cache":     RemoveUnusedCacheCmd,
 		"generate_plugin_cache":   GeneratePluginCacheCmd,
 		"generate_semantic_cache": GenerateSemanticCacheCmd,
 		"optimize":                OptimizeCmd,

@@ -27,9 +27,11 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/gkill_server_api"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
+	"github.com/mt3hr/gkill/src/server/gkill/dao"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/hide_files"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/unused_cache"
 	dvnf_cmd "github.com/mt3hr/gkill/src/server/gkill/dvnf/cmd"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
@@ -211,6 +213,7 @@ var (
 			// all を明示指定した場合: ディスク上の派生キャッシュを全ユーザー分まとめて削除する
 			if slices.Contains(targets, "all") {
 				cacheRootDir := os.ExpandEnv(gkill_options.CacheDir)
+				defer unused_cache.LockForClear(cacheRootDir)()
 				var errs []error
 				clearCacheDir := func(name string) {
 					target := filepath.Join(cacheRootDir, name)
@@ -647,6 +650,7 @@ func GenerateThumbCache(ctx context.Context, userID string) error {
 		err = fmt.Errorf("error at generate thumb cache: %w", err)
 		return err
 	}
+	removeUnusedCacheAfterGenerate(ctx, userID, dao.UnusedCacheThumb)
 	return nil
 }
 
@@ -667,13 +671,14 @@ func GenerateVideoCache(ctx context.Context, userID string) error {
 		err = fmt.Errorf("error at generate video cache: %w", err)
 		return err
 	}
+	removeUnusedCacheAfterGenerate(ctx, userID, dao.UnusedCacheVideo)
 	return nil
 }
 
 // pluginCacheDirName はプラグインが作るキャッシュの保存先。
 // gkill_options.CacheDir 配下にユーザーごとのディレクトリを作る。
-// プラグイン側(src/plugins/*/cache_path.go)も同じ場所を見ている。
-const pluginCacheDirName = "plugin_cache"
+// プラグイン側(plugin/sdk/cache_path.go)も同じ場所を見ている。
+const pluginCacheDirName = dao.PluginCacheDirName
 
 // ClearPluginCache は指定ユーザーのプラグインキャッシュディレクトリを削除する。
 // プラグインは次回起動時にキャッシュを作り直す。
@@ -685,6 +690,7 @@ func ClearPluginCache(userID string) error {
 	// CodeQL の path-injection はこの形しか値サニタイザとして認識しない。
 	safeUserID := strings.ReplaceAll(userID, "..", "")
 	target := filepath.Join(os.ExpandEnv(gkill_options.CacheDir), pluginCacheDirName, safeUserID)
+	defer unused_cache.LockForClear(os.ExpandEnv(gkill_options.CacheDir))()
 	if err := os.RemoveAll(target); err != nil {
 		return fmt.Errorf("error at clear plugin cache %s: %w", target, err)
 	}

@@ -201,6 +201,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0229](0229-latest-data-address-refresh-skips-by-write-generation.md) | 最新版アドレス表の読み直しは、表への書き込みの世代が変わったときだけ行う（メモリ上のキャッシュ DB のときだけ） | Accepted |
 | [0230](0230-cut-search-memory-by-interning-and-in-place-maps.md) | 検索の行の読み出しで同じ値の文字列を1つにまとめ、後処理は入力の map をその場で書き換える | Accepted |
 | [0231](0231-word-search-fts5-candidates-by-rowid.md) | ワード検索の候補をキャッシュ表の rowid で結んだ FTS5 の索引で絞る | Accepted |
+| [0232](0232-remove-unused-caches-after-30-days.md) | 元データが無くなったキャッシュを、30日の猶予を置いて自動で消す | Accepted |
 | [0301](0301-plugin-cancel-vs-kill.md) | プラグインの打ち切りは「待つのをやめる」と「プロセスを強制終了する」を分け、期限はスロットを取ってから計り始める | Accepted |
 | [0302](0302-plugin-provides-typed-index.md) | プラグインは provides で型別/付随データを提供でき、アダプタの読み取りは索引から即答する | Accepted |
 | [0303](0303-plugin-cache-use-crc32-and-size.md) | Google Takeout は ZIP のまま読み、差分判定は (CRC32, Size)、世代は「フォルダ + 書き出し時刻」 | Accepted |
