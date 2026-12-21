@@ -380,8 +380,10 @@ func TestGenerateFindSQLCommon_IgnoreCase(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if !strings.Contains(sql, "LOWER") {
-		t.Errorf("expected LOWER in sql for case-insensitive search, got %q", sql)
+	// 大小を区別しないのは SQLite の LIKE そのもの（ASCII）。LOWER は付けない（ADR-0129）。
+	// LOWER を付けた形と同じ行に一致することは like_without_lower_test.go が確かめる
+	if !strings.Contains(sql, "TITLE LIKE ? ESCAPE") || strings.Contains(sql, "LOWER(") {
+		t.Errorf("expected plain LIKE without LOWER for case-insensitive search, got %q", sql)
 	}
 }
 
@@ -570,7 +572,7 @@ func TestGenerateFindSQLCommon_NoFindWordTargetColumnsMatchesIDOnly(t *testing.T
 		if err != nil {
 			t.Fatalf("unexpected error (ignoreFindWord=%v): %v", ignoreFindWord, err)
 		}
-		if !strings.Contains(sql, "(ID) LIKE") {
+		if !strings.Contains(sql, " ID LIKE ?") {
 			t.Errorf("検索対象列が無いときはID列だけを対象にするはず (ignoreFindWord=%v), got %q", ignoreFindWord, sql)
 		}
 		if len(queryArgs) != 1 || queryArgs[0] != "hello-world%" {
@@ -1080,7 +1082,7 @@ func TestGenerateFindSQLCommon_ShortWordDoesNotMatchID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if strings.Contains(sql, "(ID) LIKE") {
+	if strings.Contains(sql, " ID LIKE ?") {
 		t.Errorf("7文字未満の語で ID 列を見てはいけない, got %q", sql)
 	}
 	if len(queryArgs) != 2 {
@@ -1165,7 +1167,7 @@ func TestGenerateFindSQLCommon_IDPrefixMatchWordLengthBoundary(t *testing.T) {
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
-			if got := strings.Contains(sql, "(ID) LIKE"); got != c.wantIDSQL {
+			if got := strings.Contains(sql, " ID LIKE ?"); got != c.wantIDSQL {
 				t.Errorf("ID の LIKE の有無 = %v, want %v (sql=%q)", got, c.wantIDSQL, sql)
 			}
 			if len(queryArgs) != c.wantArgs {
@@ -1217,7 +1219,7 @@ func TestGenerateFindSQLCommon_NotWordsDoNotLookAtID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if strings.Contains(sql, "(ID) NOT LIKE") {
+	if strings.Contains(sql, "IFNULL(ID,") {
 		t.Errorf("除外語は ID 列を見てはいけない, got %q", sql)
 	}
 
@@ -1258,7 +1260,7 @@ func TestGenerateFindSQLCommon_WordsSkipIDMatch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if strings.Contains(sql, "(ID) LIKE") {
+	if strings.Contains(sql, " ID LIKE ?") {
 		t.Errorf("WordsSkipIDMatch のときは ID 列を見てはいけない, got %q", sql)
 	}
 	if len(queryArgs) != 2 {

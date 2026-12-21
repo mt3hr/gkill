@@ -253,7 +253,13 @@ func GenerateFindSQLCommon(query *find.FindQuery, tableName string, tableNameAli
 	// ID列挙とワード条件で膨らむぶんを概算で先に確保しておく
 	sqlBuilder.Grow(256 + len(query.IDs)*5 + len(findWordTargetColumns)*(len(query.Words)+len(query.NotWords))*96)
 
-	// CASE無視（大文字小文字無視）の場合はLOWERをいれる
+	// CASE無視（大文字小文字無視）の場合は完全一致（=・<>）にだけ LOWER をいれる。
+	//
+	// LIKE には LOWER を付けない。SQLite の LIKE はもともと ASCII の大文字と小文字を区別せず
+	// （PRAGMA case_sensitive_like はどこでも設定していない）、LOWER() も ASCII だけを小文字にする
+	// （modernc の SQLite に ICU は入っていない）ので、`LOWER(列) LIKE LOWER(?)` と `列 LIKE ?` は
+	// 全角・アクセント付きの文字・数値の列・NULL を含めて同じ行に一致する（like_without_lower_test.go）。
+	// LOWER を付けると、行ごとに列の文字列をコピーして小文字にするぶんだけ遅かった（ADR-0129）。
 	lower := ""
 	if ignoreCase {
 		lower = "LOWER"
@@ -319,7 +325,7 @@ func GenerateFindSQLCommon(query *find.FindQuery, tableName string, tableNameAli
 					sqlBuilder.WriteString(" OR ")
 				}
 				if findWordUseLike {
-					fmt.Fprintf(sqlBuilder, "%s(%s) LIKE %s(?) ESCAPE '\\'", lower, findWordTargetColumnName, lower)
+					fmt.Fprintf(sqlBuilder, "%s LIKE ? ESCAPE '\\'", findWordTargetColumnName)
 					*queryArgs = append(*queryArgs, "%"+EscapeLikePattern(word)+"%")
 				} else {
 					fmt.Fprintf(sqlBuilder, "%s(%s) = %s(?)", lower, findWordTargetColumnName, lower)
@@ -331,7 +337,7 @@ func GenerateFindSQLCommon(query *find.FindQuery, tableName string, tableNameAli
 					sqlBuilder.WriteString(" OR ")
 				}
 				if findWordUseLike {
-					fmt.Fprintf(sqlBuilder, "%s(%s) LIKE %s(?) ESCAPE '\\'", lower, "ID", lower)
+					sqlBuilder.WriteString("ID LIKE ? ESCAPE '\\'")
 					*queryArgs = append(*queryArgs, EscapeLikePattern(word)+"%")
 				} else {
 					fmt.Fprintf(sqlBuilder, "%s(%s) = %s(?)", lower, "ID", lower)
@@ -351,7 +357,7 @@ func GenerateFindSQLCommon(query *find.FindQuery, tableName string, tableNameAli
 					sqlBuilder.WriteString(" AND ")
 				}
 				if findWordUseLike {
-					fmt.Fprintf(sqlBuilder, "%s(IFNULL(%s,'')) NOT LIKE %s(?) ESCAPE '\\'", lower, findWordTargetColumnName, lower)
+					fmt.Fprintf(sqlBuilder, "IFNULL(%s,'') NOT LIKE ? ESCAPE '\\'", findWordTargetColumnName)
 					*queryArgs = append(*queryArgs, "%"+EscapeLikePattern(notWord)+"%")
 				} else {
 					fmt.Fprintf(sqlBuilder, "%s(IFNULL(%s,'')) <> %s(?)", lower, findWordTargetColumnName, lower)

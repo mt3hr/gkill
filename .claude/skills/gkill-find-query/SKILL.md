@@ -47,6 +47,7 @@ description: "検索条件 FindQuery の null の判定の決まりとワード�
 - 型別の対象列: kmemo=CONTENT / urlog=URL,TITLE,DESCRIPTION / nlog=TITLE,SHOP,**AMOUNT** / timeis=TITLE / kc=TITLE,**NUM_VALUE** / mi=TITLE,**BOARD_NAME** / lantana=**MOOD**（気分値を文字列として。テキスト列が無いからといって0件にしたり、全件をそのまま通したりしない）/ idf=ファイル名＋rep内相対パス＋`.md/.txt` 本文 / git=コミットメッセージ / rekyou・mirekyou=参照先の判定に任せる。数値列は SQLite の暗黙変換で文字列として LIKE する（CAST 不要）
 - **肯定語は「対象列に含む OR ID が語で始まる」（ID は前方一致だけ、しかも語が7文字以上のときだけ）。除外語は「対象列に含まない」で ID は見ない。** 語長のしきい値は `find_word.MinIDPrefixMatchLength` の1か所で、SQL も `find_word.IsIDPrefixMatchWord` で判定する（別々に書くと rep 種別で結果が食い違う）。前方一致でも短い語は先頭に当たり、気分の `8` で git のコミットが出ていた（[ADR-0114](../../../documents/adr/0114-word-filter-id-prefix-needs-seven-chars.md)）。完全一致（`ID = ?`）は長さを問わない。 部分一致だったころは `1` / `a` / `cafe` のような 16進数の文字だけの短い語が UUID に偶然含まれ、無関係な記録が「ランダムに」出て、`-1` が無関係な記録を消していた（1文字なら 約86% の UUID が当たる）。除外語を肯定語として再検索する内部クエリは `FindQuery.WordsSkipIDMatch`（JSON に出ない）を立て、Go 側は id に空文字を渡す
 - **除外語は付随テキスト経由の一致にも適用する**（`find_filter.go` の `findKyous`）。語なし・除外語だけなら「絞り込まない全体から除外語のヒット（本体・付随テキスト・ReKyou の参照先）を引く」、語ありなら SQL の NOT LIKE に加えて付随テキストで一致して加わった記録の本体側を再検査し、付随テキストに除外語がある記録も除外する。語ありまで引き算に統一しないのは `foo -の` のような頻出除外語で除外集合が巨大になるため
+- **SQL の `LIKE` に `LOWER()` を付けない**（完全一致の `=`・`<>` にだけ付ける）。SQLite の `LIKE` も `LOWER()` も ASCII だけを大小同一視するので結果は同じで、付けると行ごとに本文をコピーするぶん遅い。`PRAGMA case_sensitive_like` を設定しない・ICU 入りの SQLite に替えない（前提が崩れる。`dao/sqlite3impl/like_without_lower_test.go` が検査。[ADR-0129](../../../documents/adr/0129-word-search-like-without-lower.md)）
 - 空文字・空白だけの語は Kyou 検索の入口 `FindFilter.FindKyous` が `WithNormalizedWords` で取り除く（`[""]` は LIKE '%%' で全件、除外語なら0件になる）。rep の直接呼び出しやプラグイン SDK は入口を通らないので、SDK の `Query.MatchText` は自前でも取り除く
 - プラグイン本体 rep はプラグインが唯一の判定者（gkill は本文を持たず再判定しない。[gkill-plugin](../gkill-plugin/SKILL.md)）。型別アダプタ経由（`rep_types` 指定・ForMi）は上の型別の列で判定するので、プラグインが独自に足した検索対象（fitbit の "Fitbit" 等）はそこでは当たらない
 
@@ -70,3 +71,4 @@ description: "検索条件 FindQuery の null の判定の決まりとワード�
 - [ADR-0121 記録の並び順は検索条件に持つ](../../../documents/adr/0121-kyou-sort-type-in-find-query.md)
 - [ADR-0118 意味検索は gkill の中で計算し、ベクトルは文ごとに持つ](../../../documents/adr/0118-semantic-search-runs-in-process.md)
 - [ADR-0119 画面が作った検索条件は、サーバが読むときに語へ分ける](../../../documents/adr/0119-split-keywords-when-reading-client-query.md)
+- [ADR-0129 ワード検索の LIKE に LOWER() を付けない](../../../documents/adr/0129-word-search-like-without-lower.md)

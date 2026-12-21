@@ -68,6 +68,10 @@ GC の後の HeapAlloc の差（検索結果を持っているあいだのメモ
 GC を実行してから測るので、ns/op と違って実行のたびにほぼ同じ値になる。
 allocs/op・B/op が変わらず、持っているあいだのメモリだけが減る変更（同じ値の文字列を1つにまとめるなど）は、これで判断する（→ ADR-0230）。
 
+計算が SQLite の中で起きる変更（SQL の式を変えるなど）は、allocs/op にも retained-B にも出ない。
+これは、変更前と変更後の SQL を**同じプロセスで交互に**流し、それぞれの合計時間の比で判断してよい
+（ベンチでは `b.ReportMetric` で比を出す）。マシンのぶれは両方に同じようにかかるので、別々に測った ns/op よりずっと安定する（→ ADR-0129）。
+
 ## Related tests
 
 - `src/server/gkill/api/find_filter_pipeline_bench_test.go`

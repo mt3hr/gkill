@@ -65,6 +65,7 @@ Go `testing` パッケージ（インメモリ SQLite3 使用）
 | ファイル | テスト内容 |
 |---------|-----------|
 | `sqlite3impl/sqlite3impl_util_test.go` | 検索SQLの組み立て。LIKE のエスケープ、列をまたぐAND、検索対象列を持たないリポジトリ、曜日フィルタの nil ガード。ID の一致判定は肯定語の前方一致だけで、**7文字未満の語には ID の `LIKE` を付けない**（`TestGenerateFindSQLCommon_ShortWordDoesNotMatchID`。気分の `8` で git のコミットが出ていた件の再発防止。見る列が無い内部クエリでも短い語は何にも一致せず、完全一致の経路は語の長さを問わず ID を見る）。語長の境界は `TestGenerateFindSQLCommon_IDPrefixMatchWordLengthBoundary` が確かめる（6文字は ID を見ずバインド値は対象列の数だけ、7文字ちょうどで ID の `LIKE` が出る。`%` のエスケープで LIKE パターンが伸びても語そのものの長さで数える。Go 側の `find_word.MinIDPrefixMatchLength` と対。[ADR-0114](../../../../documents/adr/0114-word-filter-id-prefix-needs-seven-chars.md)）。除外語は ID を見ず、`WordsSkipIDMatch` なら肯定語でも見ない |
+| `sqlite3impl/like_without_lower_test.go` | ワード検索の LIKE から LOWER() を外しても一致する行が変わらないこと（全角・アクセント・合字・ギリシャ文字・ワイルドカード・数値・NULL の総当たり）、LOWER は完全一致にだけ付くこと、`case_sensitive_like` を使っていないこと。交互に流した時間の比のベンチ（ADR-0129） |
 | `sqlite3impl/index_usage_test.go` | 主要クエリがインデックスを使うこと（EXPLAIN QUERY PLAN で確認） |
 | `sqlite3impl/unixepoch_index_test.go` | 時刻比較を `unixepoch()` に統一してもインデックスが使われること |
 | `sqlite3impl/sqlite_connection_test.go` | SQLite3 接続の設定（PRAGMA 等） |
