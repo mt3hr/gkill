@@ -45,6 +45,20 @@ updates:
         patterns:
           - "*"
 
+  # Android アプリと Wear OS アプリ。Gradle のプロジェクトは2つに分かれているが、
+  # Kotlin や Android Gradle プラグインのバージョンをそろえたいので1本のPRにまとめる。
+  - package-ecosystem: gradle
+    directories:
+      - /src/android
+      - /src/wear_os
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      gradle-all:
+        patterns:
+          - "*"
+
   # ワークフローで使うActions。現状すでに全部最新メジャーなのでmonthlyで十分。
   #
   # codeql-action の init と analyze はバージョンがそろっていないと、analyze が

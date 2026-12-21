@@ -24,7 +24,7 @@
           :application_config="application_config" :gkill_api="gkill_api"
           :is_hosted_in_dialog="true /* 呼び出し元のページが自前のFABを持っているので、内包する実行中ビューのFABは出さない */"
           v-on="crudRelayHandlers"
-          @saved_kyou_by_kftl="(last_added_request_time: Date) => emits('saved_kyou_by_kftl', last_added_request_time)" />
+          @saved_kyou_by_kftl="(last_added_request_time: Date, tag_names: Array<string>) => emits('saved_kyou_by_kftl', last_added_request_time, tag_names)" />
         <HelpDialog screen_name="mkfl" ref="help_dialog" />
       </div>
     </div>

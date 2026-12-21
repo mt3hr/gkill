@@ -21,6 +21,7 @@ import AggregateAverageTimeIsStartTime from '@/classes/dnote/dnote-aggregate-tar
 import AggregateAverageTimeIsEndTime from '@/classes/dnote/dnote-aggregate-target/aggregate-average-timeis-end-time'
 import AggregateAverageKCNumValue from '@/classes/dnote/dnote-aggregate-target/aggregate-average-kc-num-value'
 import AggregateMaxKCNumValue from '@/classes/dnote/dnote-aggregate-target/aggregate-max-kc-num-value'
+import AggregateMinKCNumValue from '@/classes/dnote/dnote-aggregate-target/aggregate-min-kc-num-value'
 import AggregateSumTimeIsTime from '@/classes/dnote/dnote-aggregate-target/aggregate-sum-timeis-time'
 import AggregateAverageTimeIsTime from '@/classes/dnote/dnote-aggregate-target/aggregate-average-timeis-time'
 import format_aggregated_number from '@/classes/dnote/dnote-aggregate-target/format-aggregated-number'
@@ -350,6 +351,30 @@ describe('KC の集計結果は丸めて返す', () => {
     let val = await target.append_aggregate_element_value(null, asKyou(makeKyouWithKc('心拍数(最大)', 151)), emptyQuery)
     val = await target.append_aggregate_element_value(val, asKyou(makeKyouWithKc('心拍数(最大)', 199)), emptyQuery)
     expect(await target.result_to_string(val)).toBe('199')
+  })
+})
+
+describe('数値記録の最小値・最大値は、最初の記録の値から始める', () => {
+  const run = async (target: AggregateMaxKCNumValue | AggregateMinKCNumValue, kyous: Array<unknown>) => {
+    let val: unknown = null
+    for (const kyou of kyous) {
+      val = await target.append_aggregate_element_value(val, asKyou(kyou as never), emptyQuery)
+    }
+    return val
+  }
+
+  test('正の値だけの最小値が 0 にならない', async () => {
+    expect(await run(new AggregateMinKCNumValue(), [makeKyouWithKc('体重', 62), makeKyouWithKc('体重', 60), makeKyouWithKc('体重', 61)])).toBe(60)
+  })
+
+  test('負の値だけの最大値が 0 にならない', async () => {
+    expect(await run(new AggregateMaxKCNumValue(), [makeKyouWithKc('気温', -3), makeKyouWithKc('気温', -1), makeKyouWithKc('気温', -2)])).toBe(-1)
+  })
+
+  test('数値記録以外が混ざっても、それまでの値を 0 に戻さない', async () => {
+    const kyous = [makeKyouWithKc('体重', 60), makeKyouWithLantana(5)]
+    expect(await run(new AggregateMinKCNumValue(), kyous)).toBe(60)
+    expect(await run(new AggregateMaxKCNumValue(), kyous)).toBe(60)
   })
 })
 

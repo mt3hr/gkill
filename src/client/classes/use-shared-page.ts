@@ -65,6 +65,7 @@ export function useSharedPage() {
             gkill_api_for_shared_kyou.urlogs = res.urlogs
             gkill_api_for_shared_kyou.idf_kyous = res.idf_kyous
             gkill_api_for_shared_kyou.rekyous = res.rekyous
+            gkill_api_for_shared_kyou.mirekyous = res.mirekyous
             gkill_api_for_shared_kyou.git_commit_logs = res.git_commit_logs
             gkill_api_for_shared_kyou.gps_logs = res.gps_logs
             gkill_api_for_shared_kyou.attached_tags = res.attached_tags

@@ -6,7 +6,7 @@ import type DnotePredicate from "./dnote-predicate";
 import load_kyous from "./kyou-loader";
 import type DnoteTrendPoint from "./dnote-trend/dnote-trend-point";
 import type { DnoteTrendGranularity } from "./dnote-trend/dnote-trend-types";
-import aggregated_value_to_number from "./dnote-trend/aggregated-value-to-number";
+import aggregated_value_to_number, { has_aggregated_value } from "./dnote-trend/aggregated-value-to-number";
 import { is_time_of_day_totals, time_of_day_deviations } from "./dnote-trend/time-of-day-deviation";
 import type { DnoteTimeIsSpanPolicy } from "./dnote-correlation";
 
@@ -107,6 +107,7 @@ export class DnoteTrendAggregator {
                 bucket_key: bucket_start.format('YYYY-MM-DD'),
                 label: bucket_label(bucket_start, this.granularity),
                 value: 0,
+                has_value: false,
                 value_string: "",
                 match_kyous: new Array<Kyou>(),
             }
@@ -179,6 +180,7 @@ export class DnoteTrendAggregator {
                 continue
             }
             bucket.point.value = aggregated_value_to_number(bucket.aggregated_value)
+            bucket.point.has_value = has_aggregated_value(bucket.aggregated_value)
             bucket.point.value_string = await this.dnote_aggregate_target.result_to_string(bucket.aggregated_value)
         }
 
@@ -190,6 +192,7 @@ export class DnoteTrendAggregator {
             const deviations = time_of_day_deviations(bucket_list.map(bucket => is_time_of_day_totals(bucket.aggregated_value) ? bucket.aggregated_value : null))
             for (let i = 0; i < bucket_list.length; i++) {
                 bucket_list[i].point.value = deviations[i] ?? 0
+                bucket_list[i].point.has_value = deviations[i] !== null
             }
         }
         return points

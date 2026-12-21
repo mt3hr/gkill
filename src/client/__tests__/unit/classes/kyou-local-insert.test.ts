@@ -16,6 +16,7 @@ import {
     decide_local_insert,
     does_kyou_match_query,
     find_insert_index,
+    insert_kyou_rows_sorted,
     insert_kyou_sorted,
 } from '@/classes/kyou-local-insert'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
@@ -152,7 +153,7 @@ describe('can_decide_kyou_locally', () => {
 })
 
 // サーバが返す TimeIs の行（time_is_repository_sqlite3_impl.go）: 開始の行は必ず出て、
-// 終了の行は include_end_timeis かつ終了時刻があるときだけ出る。1行で済むときは差し込める（ADR-0424）
+// 終了の行は include_end_timeis かつ終了時刻があるときだけ出る。終了の行は型付きデータの終了時刻から組み立てる（ADR-0424）
 describe('can_decide_kyou_locally - 打刻（TimeIs）', () => {
     function make_timeis(end_time: Date | null | undefined, data_type = 'timeis_start'): Kyou {
         const kyou = make_kyou({ data_type: data_type })
@@ -172,9 +173,38 @@ describe('can_decide_kyou_locally - 打刻（TimeIs）', () => {
         expect(can_decide_kyou_locally(make_timeis(null), query).ok).toBe(true)
     })
 
-    it('終了の行を出す列で終了時刻がある打刻は2行になるので判定できない', () => {
+    it('終了の行を出す列で終了時刻がある打刻は、開始と終了の2行を差し込む', () => {
+        const end_time = new Date('2026-08-01T01:00:00.000Z')
         const query = make_query({ include_end_timeis: true })
-        expect(can_decide_kyou_locally(make_timeis(new Date('2026-08-01T01:00:00.000Z')), query).ok).toBe(false)
+        const decision = decide_local_insert(make_timeis(end_time), query)
+        expect(decision.kind).toBe('insert')
+        if (decision.kind !== 'insert') return
+        expect(decision.rows.map(row => row.data_type)).toEqual(['timeis_start', 'timeis_end'])
+        expect(decision.rows[1].related_time).toEqual(end_time)
+
+        // 新しい順の列で、間にほかの記録が入り、2行に分かれる
+        const list = [
+            make_kyou({ id: 'new', related_time: new Date('2026-08-01T02:00:00.000Z') }),
+            make_kyou({ id: 'middle', related_time: new Date('2026-08-01T00:30:00.000Z') }),
+        ]
+        expect(insert_kyou_rows_sorted(list, decision.rows, query)).toBe(true)
+        expect(list.map(row => `${row.id}/${row.data_type}`)).toEqual(['new/kmemo', 'kyou-1/timeis_end', 'middle/kmemo', 'kyou-1/timeis_start'])
+        // 同じ追加が2回届いても増えない
+        expect(insert_kyou_rows_sorted(list, decision.rows, query)).toBe(false)
+        expect(list).toHaveLength(4)
+    })
+
+    it('期間の条件は行ごとに見る。終了だけが期間に入っていれば、終了の行だけを差し込む', () => {
+        const query = make_query({
+            include_end_timeis: true,
+            calendar_start_time: new Date('2026-08-01T00:30:00.000Z'),
+            calendar_end_time: new Date('2026-08-01T23:00:00.000Z'),
+        })
+        const decision = decide_local_insert(make_timeis(new Date('2026-08-01T01:00:00.000Z')), query)
+        expect(decision.kind).toBe('insert')
+        if (decision.kind !== 'insert') return
+        expect(decision.rows.map(row => row.data_type)).toEqual(['timeis_end'])
+        expect(decide_local_insert(make_timeis(new Date('2026-08-01T00:10:00.000Z')), query).kind).toBe('skip')
     })
 
     it('型付きデータを読めていなければ終了時刻の有無が分からないので判定できない', () => {

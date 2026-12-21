@@ -571,4 +571,6 @@ const (
 	SemanticOperationError = "ERR000479"
 	// RelatedKyouTargetNotFoundError は、関連する記録を探す元の記録が見つからないときのものです。404 です。
 	RelatedKyouTargetNotFoundError = "ERR000480"
+	// OpenCommandFailedError は「フォルダを開く」「ファイルを開く」のコマンドを起動できなかったとき（サーバ設定のコマンドを直せば直る）
+	OpenCommandFailedError = "ERR000481"
 )

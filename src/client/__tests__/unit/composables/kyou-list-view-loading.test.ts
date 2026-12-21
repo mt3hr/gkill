@@ -27,13 +27,13 @@ import type { KyouListViewEmits } from '@/pages/views/kyou-list-view-emits'
 
 const noop_emits = (() => { }) as unknown as KyouListViewEmits
 
-function createProps(): KyouListViewProps {
+function createProps(rykv_hot_reload = true): KyouListViewProps {
   const query = new FindKyouQuery()
   query.query_id = 'col-a'
   return {
     query,
     matched_kyous: [],
-    application_config: { rykv_image_list_column_number: 3 },
+    application_config: { rykv_image_list_column_number: 3, rykv_hot_reload: rykv_hot_reload },
     kyou_height: 180,
     width: 400,
     show_footer: true,
@@ -67,5 +67,17 @@ describe('useKyouListView loading state', () => {
 
     view.set_loading(false)
     expect(view.has_loaded.value).toBe(true)
+  })
+
+  test('ホットリロードがオフでまだ検索していない列だけ「未取得」にする。検索を始めたら「取得中」になる', () => {
+    const view = useKyouListView({ props: createProps(false), emits: noop_emits })
+    expect(view.is_not_searched.value).toBe(true)
+    view.set_loading(true)
+    expect(view.is_not_searched.value).toBe(false)
+    view.set_loading(false)
+    expect(view.is_not_searched.value).toBe(false)
+
+    // オンのときは開いたら検索が始まるので、始まる直前も「取得中」のまま
+    expect(useKyouListView({ props: createProps(true), emits: noop_emits }).is_not_searched.value).toBe(false)
   })
 })

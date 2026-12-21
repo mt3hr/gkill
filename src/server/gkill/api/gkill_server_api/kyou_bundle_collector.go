@@ -33,7 +33,7 @@ type kyouBundleOptions struct {
 	// FindQuery は収集の起点。**中身は書き換えない**（値コピーして使う）
 	FindQuery *find.FindQuery
 
-	// ViewType が "mi" のときは Mi 以外の型別データを引かない
+	// ViewType が "mi" のときは、タスク（Mi と MiReKyou）以外の型別データを引かない
 	ViewType string
 
 	// TasksOnly が true のときは、タスク（Mi と MiReKyou）の行だけを残し、ほかの型別データを引かない。
@@ -193,7 +193,8 @@ func (g *GkillServerAPI) collectKyouBundle(ctx context.Context, opts *kyouBundle
 		bundle.GPSLogs = gpsLogs
 	}
 
-	if opts.TasksOnly {
+	// タスクの一覧には Mi だけでなく MiReKyou の行も出る。片方だけ引くと、その行が空のまま表示される
+	if opts.TasksOnly || opts.ViewType == "mi" {
 		mirekyous, err := repositories.MiReKyouReps.FindMiReKyou(ctx, findQueryForKyouInstances)
 		if err != nil {
 			err = fmt.Errorf("error at find Kyous user id = %s device = %s: %w", userID, device, err)
@@ -201,7 +202,7 @@ func (g *GkillServerAPI) collectKyouBundle(ctx context.Context, opts *kyouBundle
 				"FAILED_GET_KYOU_MESSAGE", "error at find Kyous user id", err)
 		}
 		bundle.MiReKyous = keepByIDs(mirekyous, findQueryForKyouInstances.IDs, func(mirekyou reps.MiReKyou) string { return mirekyou.ID })
-	} else if opts.ViewType != "mi" {
+	} else {
 		if gkillErr := g.collectTypedDatas(ctx, opts, repositories, findQueryForKyouInstances, bundle); gkillErr != nil {
 			return nil, gkillErr
 		}

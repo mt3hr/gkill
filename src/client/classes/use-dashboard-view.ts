@@ -19,7 +19,7 @@ import { build_kyou_dialog_host_handlers } from '@/classes/kyou-view-relay'
 import { new_reload_batch, refresh_kyou, refresh_kyou_in_list } from '@/classes/kyou-reload'
 import type { KyouChange } from '@/classes/kyou-change-bus'
 import { useKyouChangeSubscriber } from '@/classes/use-kyou-change-subscriber'
-import { can_decide_query_locally, decide_local_insert, insert_kyou_sorted } from '@/classes/kyou-local-insert'
+import { can_decide_query_locally, decide_local_insert, insert_kyou_rows_sorted } from '@/classes/kyou-local-insert'
 import { hydrate } from '@/classes/api/hydrate'
 import { take_reload_needed_messages } from '@/classes/reload-needed-notice'
 import type { Tag } from '@/classes/datas/tag'
@@ -406,7 +406,7 @@ export function useDashboardView(options: {
      * （query_id で列を取り直す・列ごとに in-place で挿入する）、
      * 列を持たないダッシュボードには合わない。
      * **判定と整列の規則は共有していて**（`can_decide_query_locally` /
-     * `decide_local_insert` / `insert_kyou_sorted` の3つを同じように呼ぶ）、
+     * `decide_local_insert` / `insert_kyou_rows_sorted` の3つを同じように呼ぶ）、
      * 違うのは挿入先が2つ（Mi リストと Dnote の記録）ある点だけ。
      */
     async function insert_registered_kyou(raw: unknown, requested_at_arg?: number): Promise<void> {
@@ -448,11 +448,7 @@ export function useDashboardView(options: {
         }
         // ダッシュボードは他所も copy-on-write でリアクティブな更新を使っていないので合わせる
         const next_list = mi_kyous.value.concat()
-        let is_mutated = false
-        for (const row of decision.rows) {
-            is_mutated = insert_kyou_sorted(next_list, row, query) || is_mutated
-        }
-        if (is_mutated) {
+        if (insert_kyou_rows_sorted(next_list, decision.rows, query)) {
             mi_kyous.value = next_list
         }
         return true
@@ -484,11 +480,7 @@ export function useDashboardView(options: {
             return true
         }
         const next_list = dnote_kyous.value.concat()
-        let is_mutated = false
-        for (const row of decision.rows) {
-            is_mutated = insert_kyou_sorted(next_list, row, query) || is_mutated
-        }
-        if (is_mutated) {
+        if (insert_kyou_rows_sorted(next_list, decision.rows, query)) {
             dnote_kyous.value = next_list
             // KFTL で複数行を一度に保存すると連続で来るので、集計し直しはまとめる
             reaggregate_dnote_debounce.schedule()
@@ -550,8 +542,8 @@ export function useDashboardView(options: {
 
     // KFTL/MKFL ダイアログはタグを registered_tag で emit しないので、保存完了で両方取り直す。
     // 取り直しはページの useConfigStructSync が持っているので上げるだけ
-    function onSavedKyouByKftl(last_added_request_time: Date): void {
-        emits('saved_kyou_by_kftl', last_added_request_time)
+    function onSavedKyouByKftl(last_added_request_time: Date, tag_names: Array<string>): void {
+        emits('saved_kyou_by_kftl', last_added_request_time, tag_names)
     }
 
     // ── Navigation ──

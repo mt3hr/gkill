@@ -81,7 +81,10 @@
             <v-row no-gutters>
                 <!-- 読み込み中は件数を出さない。列を空にしてから引くので普通は空だが、
                      行が残っている状態で読み込み中になっても途中の件数を見せない -->
-                <v-col v-if="!has_loaded" cols="auto"
+                <v-col v-if="is_not_searched" cols="auto" class="py-3 text-grey">
+                    {{ i18n.global.t('NOT_SEARCHED_YET_MESSAGE') }}
+                </v-col>
+                <v-col v-else-if="!has_loaded" cols="auto"
                     class="py-3 text-grey">
                     {{ i18n.global.t('LOADING_MESSAGE') }}
                 </v-col>
@@ -177,6 +180,7 @@ const {
     match_kyous_for_image,
     is_loading,
     has_loaded,
+    is_not_searched,
 
     // Computed
     kyou_height_px,

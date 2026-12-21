@@ -78,8 +78,8 @@ $HOME/gkill/
 | URLogTimeout | 1分 | URLog取得時のタイムアウト |
 | URLogUserAgent | Chromeユーザーエージェント | URLog取得時のUA |
 | UploadSizeLimitMonth | `-1` | 月間アップロード制限の予約欄。**現在はどこからも判定に使われていない**（アップロード履歴も記録していない）。1回の送信の上限は 1GB（`auth_middleware.go` の `maxUploadBodyBytes`）で、それより大きいファイルは rep のディレクトリへ直接置いてキャッシュ更新で取り込む |
-| OpenDirectoryCommand | `explorer /select,$filename` | ディレクトリを開くコマンド（Windows） |
-| OpenFileCommand | `rundll32 url.dll,FileProtocolHandler $filename` | ファイルを開くコマンド（Windows） |
+| OpenDirectoryCommand | `explorer /select,$filename` | フォルダを開くコマンド。初期値は OS ごとに違う（左は Windows。macOS は `open -R $filename`、Linux は `xdg-open $dirname`）。Windows 以外で Windows の初期値のまま残っているときは、その OS の初期値を使う（`open_command.go`） |
+| OpenFileCommand | `rundll32 url.dll,FileProtocolHandler $filename` | ファイルを開くコマンド。初期値は OS ごとに違う（左は Windows。macOS は `open $filename`、Linux は `xdg-open $filename`） |
 | IsFTSCacheInMemory | `true` | ワード検索の索引（FTS5）をメモリに置く。`false` ならキャッシュの保存先の `word_search_fts/` に置く（メモリは減るが、少し遅い）。変更はサーバの再起動後に反映。`--cache_in_memory=false` では索引を使わない（[ADR-0231](../adr/0231-word-search-fts5-candidates-by-rowid.md)） |
 
 デフォルトの2値（Address / IsLocalOnlyAccess）の定義元は `src/server/gkill/dao/server_config/server_config.go` の

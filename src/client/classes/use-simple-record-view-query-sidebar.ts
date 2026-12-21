@@ -106,6 +106,15 @@ export function useSimpleRecordViewQuerySidebar(options: {
         emit_search()
     }
 
+    /** その場で作られたタグを選んだ状態にする（検索はしない）。ツリーへの反映は、下の tag_struct の watch が行う */
+    function add_checked_tags(tag_names: ReadonlyArray<string>): void {
+        // 何も選んでいないのは「タグで絞らない」の意味なので、そのままにする
+        if (checked_tags.value.length === 0) {
+            return
+        }
+        checked_tags.value = checked_tags.value.concat(tag_names.filter(tag_name => !checked_tags.value.includes(tag_name)))
+    }
+
     // ── Watchers ──
     // タグを足すとページがタグツリーを差し替える。選んでいるものは保ったまま描き直す（検索はしない）
     watch(() => props.application_config.tag_struct, () => rebuild_structs())
@@ -231,5 +240,6 @@ export function useSimpleRecordViewQuerySidebar(options: {
 
         // Exposed methods
         current_condition,
+        add_checked_tags,
     }
 }

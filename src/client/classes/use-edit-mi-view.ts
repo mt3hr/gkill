@@ -115,6 +115,7 @@ export function useEditMiView(options: {
     function update_board_name(board_name: string): void {
         mi_board_names_source.value.push(board_name)
         mi_board_name.value = board_name
+        confirm_unknown_mi_board.note_created_mi_board(board_name)
     }
 
     function show_new_board_name_dialog(): void {

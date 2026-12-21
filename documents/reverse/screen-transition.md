@@ -187,8 +187,8 @@ stateDiagram-v2
     KyouCtx --> AddNotification: 通知追加選択
     KyouCtx --> CopyContent: 内容コピー選択
     KyouCtx --> CopyId: IDコピー選択
-    KyouCtx --> OpenFolder: フォルダを開く(session_is_local)
-    KyouCtx --> OpenFile: ファイルを開く(session_is_local)
+    KyouCtx --> OpenFolder: フォルダを開く(ファイルとコミット, session_is_local)
+    KyouCtx --> OpenFile: ファイルを開く(ファイルのみ, session_is_local)
 
     TagCtx --> EditTag: 編集選択
     TagCtx --> DeleteTag: 削除選択

@@ -52,7 +52,7 @@
              打刻追加だけは sub_view_focus_relay も受ける（ダイアログの中で
              フォーカスが動いたときに列も切り替える。rykv には無い mi 側だけの処理） -->
         <template
-            v-slot:dialogs="{ crud_relay, all_columns_request_relay, sub_view_focus_relay, querys, focused_column_index }">
+            v-slot:dialogs="{ note_saved_tag_names, crud_relay, all_columns_request_relay, sub_view_focus_relay, querys, focused_column_index }">
             <AddKCDialog :application_config="application_config" :gkill_api="gkill_api" :highlight_targets="[]"
                 :kyou="new Kyou()" :enable_context_menu="true"
                 :enable_dialog="true"
@@ -88,14 +88,20 @@
                 :enable_context_menu="true" :enable_dialog="true"
                 :app_content_width="app_content_width"
                 v-on="{ ...crud_relay, ...all_columns_request_relay }"
-                @saved_kyou_by_kftl="(last_added_request_time: Date) => emits('saved_kyou_by_kftl', last_added_request_time)"
+                @saved_kyou_by_kftl="(last_added_request_time: Date, tag_names: Array<string>) => {
+                    note_saved_tag_names(tag_names)
+                    emits('saved_kyou_by_kftl', last_added_request_time, tag_names)
+                }"
                 ref="kftl_dialog" />
             <mkflDialog :application_config="application_config" :gkill_api="gkill_api" :highlight_targets="[]"
                 :kyou="new Kyou()" :app_content_height="app_content_height"
                 :enable_context_menu="true" :enable_dialog="true"
                 :app_content_width="app_content_width"
                 v-on="{ ...crud_relay, ...all_columns_request_relay }"
-                @saved_kyou_by_kftl="(last_added_request_time: Date) => emits('saved_kyou_by_kftl', last_added_request_time)"
+                @saved_kyou_by_kftl="(last_added_request_time: Date, tag_names: Array<string>) => {
+                    note_saved_tag_names(tag_names)
+                    emits('saved_kyou_by_kftl', last_added_request_time, tag_names)
+                }"
                 ref="mkfl_dialog" />
             <UploadFileDialog :app_content_height="app_content_height" :app_content_width="app_content_width"
                 :application_config="application_config" :gkill_api="gkill_api"
@@ -121,7 +127,7 @@
         <!-- ポート(rudbeckia)の中ではFABを出さない。.position-fixed は position: fixed なので
              ダイアログを抜けて画面右下に残り、ポート自身のFABと重なる。
              記録の追加はポートのFABから行う（同じダイアログを開く） -->
-        <template v-slot:fab>
+        <template v-slot:fab="{ focused_board_name }">
             <v-avatar v-if="!is_hosted_in_dialog" :style="floating_action_button_style()" color="primary"
                 class="position-fixed">
                 <v-menu transition="slide-x-transition">
@@ -145,7 +151,7 @@
                         <v-list-item @click="show_timeis_dialog()">
                             <v-list-item-title>{{ i18n.global.t("TIMEIS_APP_NAME") }}</v-list-item-title>
                         </v-list-item>
-                        <v-list-item @click="show_mi_dialog()">
+                        <v-list-item @click="show_mi_dialog(focused_board_name)">
                             <v-list-item-title>{{ i18n.global.t("MI_APP_NAME") }}</v-list-item-title>
                         </v-list-item>
                         <v-list-item @click="show_nlog_dialog()">

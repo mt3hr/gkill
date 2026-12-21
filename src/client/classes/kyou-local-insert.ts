@@ -120,9 +120,9 @@ export function can_decide_query_locally(query: FindKyouQuery): LocalDecidabilit
 /**
  * そのKyouが何行で出るかをクライアントで決められるか。
  *
- * 非mi列では、Mi/MiReKyouはどの種類の行で出るかが列の条件で変わり、TimeIsは include_end_timeis 次第で2行になりうる。
+ * 非mi列では、Mi/MiReKyouはどの種類の行で出るかが列の条件で変わり、TimeIsは include_end_timeis 次第で2行になる。
  * Mi/MiReKyouは型付きデータ(typed_mi / typed_mirekyou)が読めていれば、サーバと同じ規則で代表の1行を選べる
- * (`pick_mi_row_for_non_mi_column`)。TimeIsは1行で済むときだけ判定できる。
+ * (`pick_mi_row_for_non_mi_column`)。TimeIsも、読めていれば開始と終了の2行を組み立てられる(`build_timeis_rows`)。
  * for_mi列に載るのはMi/MiReKyouだけなので、そちらは常に1行。
  */
 export function can_decide_kyou_locally(kyou: Kyou, query: FindKyouQuery): LocalDecidability {
@@ -145,27 +145,35 @@ export function can_decide_kyou_locally(kyou: Kyou, query: FindKyouQuery): Local
 }
 
 /**
- * TimeIs が1行で出るか。
+ * TimeIs が何行で出るかを決められるか。
  *
- * サーバは開始の行（`timeis_start`、表示時刻は開始時刻）を必ず出し、終了の行（`timeis_end`）は
+ * サーバは開始の行（`timeis_start`、表示時刻は開始時刻）を必ず出し、終了の行（`timeis_end`、表示時刻は終了時刻）は
  * 列が include_end_timeis で、かつ終了時刻があるときだけ出す
  * (time_is_repository_*_impl.go の FindKyous の `sqlWhereFilterEndTimeIs`)。
- * `/api/get_kyou` が返すのは開始の行なので、1行で済むときはそれをそのまま挿入できる。
- * 「ーた」で打刻を始めたときや、終了時刻を空けて追加したときがこれにあたる。
+ * `/api/get_kyou` が返すのは開始の行なので、終了の行は型付きデータの終了時刻から組み立てる
+ * (`build_timeis_rows`)。
  */
 function can_decide_timeis_locally(kyou: Kyou, query: FindKyouQuery): LocalDecidability {
     if (kyou.data_type !== 'timeis_start') {
         return { ok: false, reason: 'timeis_multi_projection' }
     }
-    if (!query.include_end_timeis) {
-        return { ok: true }
-    }
-    // 型付きデータが読めていなければ終了時刻の有無が分からない
-    const timeis = kyou.typed_timeis
-    if (!timeis || timeis.end_time !== null) {
+    // 終了の行も出す列では、型付きデータが読めていないと終了時刻の有無が分からない
+    if (query.include_end_timeis && !kyou.typed_timeis) {
         return { ok: false, reason: 'timeis_multi_projection' }
     }
     return { ok: true }
+}
+
+/** その列に出る打刻の行。開始の行と、（終了の行も出す列で、終了時刻があれば）終了の行 */
+function build_timeis_rows(kyou: Kyou, query: FindKyouQuery): Array<Kyou> {
+    const end_time = kyou.typed_timeis?.end_time ?? null
+    if (!query.include_end_timeis || end_time === null) {
+        return [kyou]
+    }
+    const end_row = kyou.clone()
+    end_row.data_type = 'timeis_end'
+    end_row.related_time = end_time
+    return [kyou, end_row]
 }
 
 // ── Mi projection ──
@@ -597,17 +605,26 @@ export function find_insert_index(list: Array<Kyou>, kyou: Kyou, query: FindKyou
     return low
 }
 
+/** 1件が1行だけのとき用。動きは `insert_kyou_rows_sorted` と同じ */
+export function insert_kyou_sorted(list: Array<Kyou>, kyou: Kyou, query: FindKyouQuery): boolean {
+    return insert_kyou_rows_sorted(list, [kyou], query)
+}
+
 /**
- * 並び順を保ってリストへ挿入する。挿入したら true。
+ * 1件の記録の行（打刻は開始と終了の2行になりうる）を、並び順を保ってリストへ挿入する。挿入したら true。
  * 同じidが既にあれば何もせず false を返す
  * (同じ registered_kyou の2回発火や、await中に再検索が完了していた場合の対策になる)。
- * 挿入するのは1件につき1行(非mi列のMiも代表の1行。`pick_mi_row_for_non_mi_column`)なので、idで見てよい。
+ * **`rows` は `decide_local_insert` が返したものをまとめて渡すこと。** 1行ずつ別々に挿入すると、
+ * 2行目が「同じidがある」と判定されて挿入されない。
  *
  * **in-placeで splice すること。** copy-on-write にすると
  * `focused_kyous_list`(= match_kyous_list[focused_column_index] へのエイリアス)と縁が切れ、
  * 件数カレンダーやDnoteが更新されなくなる。数十万要素の配列コピーも避けられる。
  */
-export function insert_kyou_sorted(list: Array<Kyou>, kyou: Kyou, query: FindKyouQuery): boolean {
+export function insert_kyou_rows_sorted(list: Array<Kyou>, rows: ReadonlyArray<Kyou>, query: FindKyouQuery): boolean {
+    if (rows.length === 0) {
+        return false
+    }
     // 重複チェックは**線形のまま**にすること。
     // find_insert_index の近傍だけ見る形に狭めると、種類の変わったmi行が
     // リスト内のコピーと違う位置に来るケースを取りこぼし、エラーも出ずに行が重複する。
@@ -618,13 +635,15 @@ export function insert_kyou_sorted(list: Array<Kyou>, kyou: Kyou, query: FindKyo
     // 読み取りだけならtoRaw越しでも結果は同じ。
     const raw_list = toRaw(list)
     for (let i = 0; i < raw_list.length; i++) {
-        if (raw_list[i].id === kyou.id) {
+        if (raw_list[i].id === rows[0].id) {
             return false
         }
     }
     // ★splice は必ずリアクティブな list に対して行うこと。
     //   toRaw した配列へ挿入すると変更が誰にも通知されない。
-    list.splice(find_insert_index(raw_list, kyou, query), 0, kyou)
+    for (const row of rows) {
+        list.splice(find_insert_index(raw_list, row, query), 0, row)
+    }
     return true
 }
 
@@ -663,6 +682,10 @@ export function decide_local_insert(kyou: Kyou, query: FindKyouQuery): LocalInse
             return { kind: 'skip' }
         }
         return { kind: 'insert', rows: [row] }
+    } else if (kyou.data_type.startsWith('timeis')) {
+        // 開始の行と終了の行は、それぞれの表示時刻でカレンダー・時間帯にかける（片方だけ残ることがある）
+        const rows = build_timeis_rows(kyou, query).filter(row => does_kyou_match_query(row, query))
+        return rows.length === 0 ? { kind: 'skip' } : { kind: 'insert', rows: rows }
     }
     if (!does_kyou_match_query(kyou, query)) {
         return { kind: 'skip' }

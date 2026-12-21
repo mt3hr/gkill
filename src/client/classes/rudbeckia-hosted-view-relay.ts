@@ -55,7 +55,7 @@ export interface RudbeckiaHostedViewRelayArgs {
     deleted_notification: [Notification]
     requested_show_application_config_dialog: []
     requested_reload_application_config: []
-    saved_kyou_by_kftl: [Date]
+    saved_kyou_by_kftl: [Date, Array<string>]
 }
 
 // 名前の配列とインターフェースがずれたらコンパイルエラーになる

@@ -7,6 +7,7 @@ import { SetNewPasswordRequest } from '@/classes/api/req_res/set-new-password-re
 import { GkillErrorCodes } from '@/classes/api/message/gkill_error'
 import { AddAccountRequest } from '@/classes/api/req_res/add-account-request'
 import { Account } from '@/classes/datas/config/account'
+import { LogoutRequest } from '@/classes/api/req_res/logout-request'
 import { LoginRequest } from '@/classes/api/req_res/login-request'
 import { GetServerConfigsRequest } from '@/classes/api/req_res/get-server-configs-request'
 import { GkillMessage } from '@/classes/api/gkill-message'
@@ -54,6 +55,9 @@ export function useRegisterFirstAccountView(options: {
     // 一度作ったら同じものを使い続ける（管理者のパスワードは後のステップのログインにも使う）
     let discarded_password = ""
     let discarded_admin_password = ""
+
+    // 登録の途中で作った管理者のセッション。登録が終わったら全部破棄する
+    const admin_session_ids = new Array<string>()
 
     // ── Computed ──
     const app_content_height_px = computed(() => props.app_content_height + 'px')
@@ -103,6 +107,23 @@ export function useRegisterFirstAccountView(options: {
         }
         emits('received_errors', [error])
         return false
+    }
+
+    // 管理者のセッションを残すと、登録しただけの人の端末に管理者の権限が残る。
+    // 登録そのものは終わっているので、破棄に失敗しても登録は成功のまま進める
+    async function discard_admin_sessions(): Promise<void> {
+        for (const session_id of admin_session_ids.splice(0)) {
+            const req = new LogoutRequest()
+            req.session_id = session_id
+            try {
+                const res = await props.gkill_api.logout(req)
+                if (res.errors && res.errors.length !== 0) {
+                    emits('received_errors', res.errors)
+                }
+            } catch (e: unknown) {
+                console.error('failed to discard admin session', e)
+            }
+        }
     }
 
     async function try_register_account(): Promise<boolean> {
@@ -164,6 +185,8 @@ export function useRegisterFirstAccountView(options: {
                     return false
                 }
 
+                admin_session_ids.push(login_admin_account_res.session_id)
+
                 const add_account_req = new AddAccountRequest()
                 add_account_req.session_id = login_admin_account_res.session_id
                 add_account_req.do_initialize = true
@@ -194,6 +217,8 @@ export function useRegisterFirstAccountView(options: {
                     is_submiting.value = false
                     return false
                 }
+
+                admin_session_ids.push(login_admin_account_res.session_id)
 
                 const get_server_configs_req = new GetServerConfigsRequest()
                 get_server_configs_req.session_id = login_admin_account_res.session_id
@@ -239,6 +264,10 @@ export function useRegisterFirstAccountView(options: {
             }
              
             case RegisterStatus.reseted_account_password: {
+                // 7.Adminのログインセッションを破棄する
+                await discard_admin_sessions()
+
+                // 8.登録完了メッセージを出してログイン画面に遷移する
                 const message = new GkillMessage()
                 message.message = i18n.global.t("REGISTERED_ACCOUNT_MESSAGE")
                 message.message_code = GkillMessageCodes.added_account

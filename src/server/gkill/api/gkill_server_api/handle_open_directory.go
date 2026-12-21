@@ -14,6 +14,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api"
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 	"github.com/nicksnyder/go-i18n/v2/i18n"
 )
@@ -137,7 +138,7 @@ func (g *GkillServerAPI) HandleOpenDirectory(w http.ResponseWriter, r *http.Requ
 	}
 	dirname := filepath.Dir(filename)
 
-	cmd := os.Expand(serverConfig.OpenDirectoryCommand, func(str string) string {
+	cmd := os.Expand(server_config.ResolveOpenCommand(serverConfig.OpenDirectoryCommand), func(str string) string {
 		if str == "filename" {
 			return filename
 		}
@@ -152,10 +153,10 @@ func (g *GkillServerAPI) HandleOpenDirectory(w http.ResponseWriter, r *http.Requ
 	err = exec.Command(cmd, args...).Start()
 	if err != nil {
 		err = fmt.Errorf("error at open file. device = %s: %w", device, err)
-		slog.Log(r.Context(), gkill_log.Debug, "error at open file. device", "error", fmt.Sprintf("%q", err))
+		slog.Log(r.Context(), gkill_log.Warn, "error at start open command", "error", fmt.Sprintf("%q", err))
 		gkillError := &message.GkillError{
-			ErrorCode:    message.GetServerConfigError,
-			ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_OPEN_FOLDER_MESSAGE"}),
+			ErrorCode:    message.OpenCommandFailedError,
+			ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_OPEN_FOLDER_COMMAND_MESSAGE"}),
 			Cause:        err,
 		}
 		response.Errors = append(response.Errors, gkillError)

@@ -239,6 +239,8 @@ export function useEditLantanaView(options: {
 
     function reset(): void {
         mood.value = cloned_kyou.value.typed_lantana ? cloned_kyou.value.typed_lantana.mood : 0
+        // 花を押した結果は花の部品の中にだけあり、mood は変わっていない。同じ値を入れ直しても表示は戻らないので、直接戻す
+        edit_lantana_flowers.value?.set_mood(mood.value)
         related_date_typed.value = moment(cloned_kyou.value.related_time).toDate()
         related_time_string.value = moment(cloned_kyou.value.related_time).format("HH:mm:ss")
         kyou_tags_view.value?.reset()

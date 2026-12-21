@@ -58,7 +58,7 @@
                 <v-col cols="auto pa-0 ma-0" v-if="!editable">
                     <v-tooltip :text="i18n.global.t('TOOLTIP_DOWNLOAD')">
                         <template v-slot:activator="{ props }">
-                            <v-btn v-bind="props" :disabled="!loaded_kyous" icon="mdi-download-circle-outline"
+                            <v-btn v-bind="props" :disabled="!loaded_kyous || loaded_kyous.length === 0" icon="mdi-download-circle-outline"
                                 @click="download_kyous_json" />
                         </template>
                     </v-tooltip>

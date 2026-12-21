@@ -178,6 +178,18 @@ export function useRegisteredTagColumnFilter(options: RegisteredTagColumnFilterO
     }
 
     /**
+     * メモ帳の保存完了（`saved_kyou_by_kftl`）用。メモ帳はタグを `registered_tag` で出さず、名前だけを渡す。
+     * `onRegisteredTag` と同じく、親へ emit する**前**に同期で呼ぶこと。
+     *
+     * @returns 未知タグとして受け付けた名前（＝発生元が変更通知を publish するもの）
+     */
+    function onSavedTagNames(tag_names: ReadonlyArray<string>): Array<string> {
+        const new_tag_names = Array.from(new Set(tag_names)).filter(tag_name => tag_name !== '' && !is_known_tag_name(tag_name))
+        new_tag_names.forEach(note_new_tag_name)
+        return new_tag_names
+    }
+
+    /**
      * 他画面からの通知用。**既知判定をやり直さない入口。**
      *
      * 受け取る側が判定し直すと必ず取りこぼす ―― ウィンドウA/Bは同じ application_config を共有していて、
@@ -193,6 +205,7 @@ export function useRegisteredTagColumnFilter(options: RegisteredTagColumnFilterO
 
     return {
         onRegisteredTag,
+        onSavedTagNames,
         apply_new_tag_names,
     }
 }

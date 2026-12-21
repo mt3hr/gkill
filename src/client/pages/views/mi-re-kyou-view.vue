@@ -11,7 +11,7 @@
         <div class="mirekyou_head">
             <!-- デフォルトのdensityだと56pxあり、ボード名と日時と合わせると行に収まらない -->
             <v-checkbox class="mirekyou_check" v-model="is_checked_mi" hide-details density="compact"
-                @click="clicked_mi_check()" :readonly="is_requested_submit" />
+                @click="clicked_mi_check()" :readonly="is_requested_submit || is_readonly_mi_check" />
             <!-- 既存の記録をタスクにしたものであることをMiと区別できるようにする -->
             <v-icon class="mirekyou_mark" size="16">mdi-subdirectory-arrow-right</v-icon>
             <div class="py-1 mi_title mirekyou_summary" :class="{ mi_title_checked: is_checked_mi }" :title="target_summary">{{ target_summary }}</div>

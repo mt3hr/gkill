@@ -158,3 +158,21 @@ func TestExportFileNameBase(t *testing.T) {
 		})
 	}
 }
+
+// TestRenderExportHTML_TitlePlaceholderInContentIsKept は、記録の本文に表題の差し込み位置と同じ文字列があっても
+// 本文が表題に置き換わらないことを確認する。
+func TestRenderExportHTML_TitlePlaceholderInContentIsKept(t *testing.T) {
+	payload := minimalExportPayload("表題")
+	payload.Kmemos = []reps.Kmemo{{ID: "k1", Content: "ひな形の " + exportTitlePlaceholder + " について"}}
+
+	rendered, err := renderExportHTML([]byte(testExportTemplate), payload, nil)
+	if err != nil {
+		t.Fatalf("renderExportHTML failed: %v", err)
+	}
+	if !strings.Contains(rendered, "<title>表題</title>") {
+		t.Error("表題が差し込まれていない")
+	}
+	if !strings.Contains(rendered, "ひな形の "+exportTitlePlaceholder+" について") {
+		t.Error("本文の文字列が表題に置き換わっている")
+	}
+}

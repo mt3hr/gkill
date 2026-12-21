@@ -8,16 +8,13 @@ export default class AggregateMinKCNumValue implements DnoteAggregateTarget {
         return new AggregateMinKCNumValue()
     }
     async append_aggregate_element_value(aggregated_value_kc_num_value: unknown, kyou: Kyou, _find_kyou_query: FindKyouQuery): Promise<unknown> {
-        const typed_aggregated_value_max_kc_num_value = aggregated_value_kc_num_value === null ? 0 : aggregated_value_kc_num_value as number
-        let max_num_value = 0
-        if (kyou.typed_kc) {
-            if (typed_aggregated_value_max_kc_num_value > kyou.typed_kc.num_value) {
-                max_num_value = kyou.typed_kc.num_value
-            } else {
-                max_num_value = typed_aggregated_value_max_kc_num_value
-            }
+        // null は「まだ数値記録が1件も無い」。0 とみなすと、0 が最小値として残ってしまう
+        const current = aggregated_value_kc_num_value as number | null
+        if (!kyou.typed_kc) {
+            return current
         }
-        return max_num_value
+        const num_value = kyou.typed_kc.num_value.valueOf()
+        return current === null || num_value < current ? num_value : current
     }
     async result_to_string(kc_num_value: unknown): Promise<string> {
         return format_aggregated_number((kc_num_value === null ? 0 : kc_num_value) as number)

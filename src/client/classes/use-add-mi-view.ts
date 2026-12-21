@@ -62,7 +62,9 @@ export function useAddMiView(options: {
     const mi_board_names = computed(() => sort_mi_board_names_by_config_order(mi_board_names_source.value, props.application_config.mi_board_struct))
 
     const mi_title: Ref<string> = ref(mi.value ? mi.value.title : "")
-    const mi_board_name: Ref<string> = ref(resolve_default_mi_board_name(props.application_config))
+    // タスク画面で見ている列のボードがあればそれを、無ければデフォルトのボードを最初に選んでおく
+    const initial_board_name = (): string => props.initial_board_name || resolve_default_mi_board_name(props.application_config)
+    const mi_board_name: Ref<string> = ref(initial_board_name())
     const mi_estimate_start_date_typed: Ref<Date | null> = ref(mi.value && mi.value.estimate_start_time ? moment(mi.value.estimate_start_time).toDate() : null)
     const mi_estimate_start_date_string: Ref<string> = computed(() => mi_estimate_start_date_typed.value ? moment(mi_estimate_start_date_typed.value).format("YYYY-MM-DD") : "")
     const mi_estimate_start_time_string: Ref<string> = ref(mi.value && mi.value.estimate_start_time ? moment(mi.value.estimate_start_time).format("HH:mm:ss") : "")
@@ -116,6 +118,7 @@ export function useAddMiView(options: {
     function update_board_name(board_name: string): void {
         mi_board_names_source.value.push(board_name)
         mi_board_name.value = board_name
+        confirm_unknown_mi_board.note_created_mi_board(board_name)
     }
 
     function show_new_board_name_dialog(): void {
@@ -139,7 +142,7 @@ export function useAddMiView(options: {
 
     function reset(): void {
         mi_title.value = mi.value.title
-        mi_board_name.value = resolve_default_mi_board_name(props.application_config)
+        mi_board_name.value = initial_board_name()
         mi_estimate_start_date_typed.value = mi.value && mi.value.estimate_start_time ? moment(mi.value.estimate_start_time).toDate() : null
         mi_estimate_start_time_string.value = mi.value && mi.value.estimate_start_time ? moment(mi.value.estimate_start_time).format("HH:mm:ss") : ""
         mi_estimate_end_date_typed.value = mi.value && mi.value.estimate_end_time ? moment(mi.value.estimate_end_time).toDate() : null

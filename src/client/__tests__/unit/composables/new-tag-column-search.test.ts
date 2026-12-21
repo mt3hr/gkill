@@ -85,6 +85,7 @@ interface ColumnViewUnderTest {
   focused_query: { value: FindKyouQuery }
   focused_column_index: { value: number }
   crudRelayHandlers: { registered_tag: (tag: Tag) => void }
+  note_saved_tag_names: (tag_names: Array<string>) => void
 }
 
 interface ViewCase {
@@ -149,6 +150,19 @@ describe.each(view_cases)('$name 新規タグの列条件への反映', ({ creat
 
     expect(view.querys.value[0].tags).toEqual(['no tags', '新タグ'])
     // 目当ての記録は、このあと届く registered_kyou を使ってその場で差し込まれる
+    expect(pending_get_kyous.length, '条件を足しただけで列を再検索している').toBe(0)
+  })
+
+  test('メモ帳の保存で付いた未知タグも、その列の tags へ足す。既知タグと重複は足さない', async () => {
+    const { pending_get_kyous, view } = create(emits_spy)
+    setupColumns(view, [make_tag_filtered_query('col-a', ['no tags'])], [[]])
+
+    // メモ帳はタグを registered_tag で出さず、名前だけを渡す
+    view.note_saved_tag_names(['新タグ', '既知タグ', '新タグ', ''])
+    await nextTick()
+    await flushAsync()
+
+    expect(view.querys.value[0].tags).toEqual(['no tags', '新タグ'])
     expect(pending_get_kyous.length, '条件を足しただけで列を再検索している').toBe(0)
   })
 

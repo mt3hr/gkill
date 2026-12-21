@@ -258,6 +258,30 @@ describe('useSaveClipboardToFileDialog', () => {
     unmount()
   })
 
+  test('保存が終わる前にもう一度押しても、同じ内容を2件保存しない', async () => {
+    const props = createBaseProps()
+    let answer: (v: unknown) => void = () => { }
+    props.gkill_api.upload_files.mockReturnValue(new Promise((r) => { answer = r }))
+    const { result, unmount } = withSetup(() =>
+      useSaveClipboardToFileDialog({ props: props as never, emits: vi.fn() as never }),
+    )
+    result.clipboard_blob.value = new Blob(['hello'], { type: 'text/plain' })
+    result.filename.value = 'test.txt'
+    result.target_rep_names.value = ['my-rep']
+    result.target_rep_name.value = 'my-rep'
+
+    const first = result.save_or_confirm()
+    expect(result.is_saving.value).toBe(true)
+    await result.save_or_confirm()
+    await vi.waitFor(() => expect(props.gkill_api.upload_files).toHaveBeenCalled())
+    answer({ uploaded_kyous: [], messages: [], errors: [] })
+    await first
+
+    expect(props.gkill_api.upload_files).toHaveBeenCalledTimes(1)
+    expect(result.is_saving.value).toBe(false)
+    unmount()
+  })
+
   test('save_or_confirm() emits received_errors when upload_files returns errors', async () => {
     const props = createBaseProps()
     props.gkill_api.upload_files.mockResolvedValue({

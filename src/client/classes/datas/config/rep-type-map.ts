@@ -1,16 +1,22 @@
 import { i18n } from "@/i18n"
 
+/** 記録分類の内部の値 → 訳語のキー */
+export const REP_TYPE_NAME_KEYS: ReadonlyMap<string, string> = new Map([
+    ["Files", "REP_TYPE_FILES"],
+    ["Kmemo", "REP_TYPE_KMEMO"],
+    ["KC", "REP_TYPE_KC"],
+    ["URLog", "REP_TYPE_URLOG"],
+    ["Nlog", "REP_TYPE_NLOG"],
+    ["TimeIs", "REP_TYPE_TIMEIS"],
+    ["Mi", "REP_TYPE_MI"],
+    ["Lantana", "REP_TYPE_LANTANA"],
+    ["ReKyou", "REP_TYPE_REKYOU"],
+    ["MiReKyou", "REP_TYPE_MIREKYOU"],
+])
+
+/** 記録分類の内部の値 → 今の言語の名前 */
 export function generate_rep_type_map(): Map<string, string> {
     const map = new Map<string, string>()
-    map.set("Files", i18n.global.t("REP_TYPE_FILES"))
-    map.set("Kmemo", i18n.global.t("REP_TYPE_KMEMO"))
-    map.set("KC", i18n.global.t("REP_TYPE_KC"))
-    map.set("URLog", i18n.global.t("REP_TYPE_URLOG"))
-    map.set("Nlog", i18n.global.t("REP_TYPE_NLOG"))
-    map.set("TimeIs", i18n.global.t("REP_TYPE_TIMEIS"))
-    map.set("Mi", i18n.global.t("REP_TYPE_MI"))
-    map.set("Lantana", i18n.global.t("REP_TYPE_LANTANA"))
-    map.set("ReKyou", i18n.global.t("REP_TYPE_REKYOU"))
-    map.set("MiReKyou", i18n.global.t("REP_TYPE_MIREKYOU"))
+    REP_TYPE_NAME_KEYS.forEach((message_key, rep_type) => map.set(rep_type, i18n.global.t(message_key)))
     return map
 }

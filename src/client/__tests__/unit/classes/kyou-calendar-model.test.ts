@@ -210,6 +210,14 @@ describe('build_calendar_items: Mi', () => {
         const items = build([make_kyou('m1', 'mi_start', at(15, 13))],
             [payload('m1', 'mi', { start_time: at(15, 13) })], 'day', day15)
         expect(items.events[0].end.getTime() - items.events[0].start.getTime()).toBe(MI_SINGLE_EDGE_DURATION_MS)
+        expect(items.events[0].single_edge).toBe('start')
+    })
+
+    it('片方だけの予定には、どちらが決まっているかのマークを付ける（両方あれば付けない）', () => {
+        const edge_of = (value: Partial<KyouCalendarPayload>) =>
+            build([make_kyou('m1', 'mi_start', at(15, 13))], [payload('m1', 'mi', value)], 'day', day15).events[0].single_edge
+        expect(edge_of({ end_time: at(15, 15) })).toBe('end')
+        expect(edge_of({ start_time: at(15, 13), end_time: at(15, 15) })).toBeNull()
     })
 
     it('予定も期限も無いタスクは作成日の終日欄に置く（代表の行の時刻ではなく作成日時を使う）', () => {

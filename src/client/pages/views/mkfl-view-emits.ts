@@ -14,5 +14,5 @@ import type { KyouViewEmits } from "./kyou-view-emits"
  */
 export interface MKFLViewEmits extends KyouViewEmits {
     // KFTLで保存したときの時刻。実行中の一覧を更新するために使う
-    (e: 'saved_kyou_by_kftl', last_added_request_time: Date): void
+    (e: 'saved_kyou_by_kftl', last_added_request_time: Date, tag_names: Array<string>): void
 }

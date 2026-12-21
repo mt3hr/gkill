@@ -3,10 +3,10 @@
         <kftlView :app_content_height="app_content_height.valueOf() / 2" :app_content_width="app_content_width"
             :application_config="application_config" :gkill_api="gkill_api"
             v-on="kftlRelayHandlers"
-            @saved_kyou_by_kftl="(last_added_request_time: Date) => {
+            @saved_kyou_by_kftl="(last_added_request_time: Date, tag_names: Array<string>) => {
                 playing_timeis_view?.set_last_added_request_time(new Date(Math.max(last_added_request_time.getTime(), Date.now())))
                 reload_playing_timeis_view()
-                emits('saved_kyou_by_kftl', last_added_request_time)
+                emits('saved_kyou_by_kftl', last_added_request_time, tag_names)
             }" ref="kftl_view" />
         <PlayingTimeIsView :application_config="application_config" :gkill_api="gkill_api"
             :app_content_height="(app_content_height.valueOf() / 2) + 4" :app_content_width="app_content_width"

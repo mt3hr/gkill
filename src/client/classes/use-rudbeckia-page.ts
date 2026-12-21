@@ -1,5 +1,6 @@
 import router from '@/router'
 import { computed, onMounted, onUnmounted, ref, type Ref } from 'vue'
+import { tag_exists_in_tag_struct } from '@/classes/tag-struct'
 import { ApplicationConfig } from '@/classes/datas/config/application-config'
 import { GkillAPI } from '@/classes/api/gkill-api'
 import { GetApplicationConfigRequest } from '@/classes/api/req_res/get-application-config-request'
@@ -96,6 +97,19 @@ export function useRudbeckiaPage() {
 
     function publish_kyou_change(change: KyouChange): void {
         kyou_change_bus.publish(RUDBECKIA_PAGE_ORIGIN_ID, change, new_reload_batch())
+    }
+
+    /**
+     * その場で作られたタグを、開いている列の条件へ足してもらう。**タグツリーを取り直す前に、同期で呼ぶこと**
+     * （取り直したあとでは、ついさっき作られたことが分からない）。
+     * ホストした画面から届いたものは、その画面がもう配っていることがある。受け手は同じ名前を二重に足さないので、そのまま配る
+     */
+    function publish_new_tag_names(tag_names: ReadonlyArray<string>): void {
+        for (const tag_name of new Set(tag_names)) {
+            if (tag_name !== '' && !tag_exists_in_tag_struct(tag_name, application_config.value.tag_struct)) {
+                publish_kyou_change({ kind: 'registered_tag', tag_name: tag_name })
+            }
+        }
     }
 
     // ── Computed ──
@@ -243,12 +257,16 @@ export function useRudbeckiaPage() {
             check_mi_board_update(kyou)
             publish_kyou_change({ kind: 'registered', kyou: kyou })
         },
-        'registered_tag': (tag: Tag) => check_tag_update(tag),
+        'registered_tag': (tag: Tag) => {
+            publish_new_tag_names([tag.tag])
+            void check_tag_update(tag)
+        },
         'updated_tag': (tag: Tag) => check_tag_update(tag),
     })
 
     // KFTL/MKFL はタグを registered_tag で emit しないので、保存完了で両方取り直す
-    function onSavedKyouByKftl(): void {
+    function onSavedKyouByKftl(_last_added_request_time: Date, tag_names: Array<string>): void {
+        publish_new_tag_names(tag_names)
         resync_structs()
     }
 

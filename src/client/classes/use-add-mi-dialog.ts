@@ -24,7 +24,10 @@ export function useAddMiDialog(options: {
         centerMode: "always",
         onEscape: () => hide(),
     })
-    async function show(): Promise<void> {
+    const initial_board_name: Ref<string> = ref('')
+    /** board_name は最初に選んでおくボード名。省略するとデフォルトのボード */
+    async function show(board_name = ''): Promise<void> {
+        initial_board_name.value = board_name
         is_show_dialog.value = true
     }
     async function hide(): Promise<void> {
@@ -33,6 +36,7 @@ export function useAddMiDialog(options: {
 
     return {
         crudRelayHandlers,
+        initial_board_name,
         is_show_dialog,
         ui,
         show,

@@ -697,6 +697,44 @@ func TestHandleGetSharedKyous_MiViewDoesNotReturnOtherTypedDatas(t *testing.T) {
 	}
 }
 
+// TestHandleGetSharedKyous_ReturnsMiReKyou は、「タスクにする」で作った記録の中身
+// （ボード名・日時）が、どちらの画面の共有でも返ることを確認する。
+// 行（Kyous）だけ返して中身を返さないと、共有ページにはその行が空のまま表示される。
+func TestHandleGetSharedKyous_ReturnsMiReKyou(t *testing.T) {
+	for _, viewType := range []string{"rykv", "mi"} {
+		t.Run(viewType, func(t *testing.T) {
+			tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
+			defer cleanup()
+			sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", regressionTestPasswordHash)
+			device, err := gkillAPI.GetDevice()
+			if err != nil {
+				t.Fatalf("GetDevice failed: %v", err)
+			}
+
+			kmemoID := addTestKmemo(t, tsURL, sessionID, "sansyousaki の記録")
+			mirekyouID := addTestMiReKyou(t, tsURL, sessionID, kmemoID, "TestBoard")
+
+			shareInfo := addSharedKyouListWith(t, tsURL, sessionID, device, `{"for_mi":true,"include_create_mi":true}`,
+				func(info *req_res.ShareKyouListInfo) { info.ViewType = viewType })
+
+			getResp := getSharedKyous(t, tsURL, shareInfo.ShareID)
+			if len(getResp.Errors) > 0 {
+				t.Fatalf("get shared kyous errors: %+v", getResp.Errors)
+			}
+			if !slices.ContainsFunc(getResp.Kyous, func(kyou reps.Kyou) bool { return kyou.ID == mirekyouID }) {
+				t.Fatal("リポストタスクの行が共有に入っていない（テストの前提）")
+			}
+			if len(getResp.MiReKyous) != 1 || getResp.MiReKyous[0].ID != mirekyouID || getResp.MiReKyous[0].BoardName != "TestBoard" {
+				t.Errorf("MiReKyous = %+v, want 作ったリポストタスク1件", getResp.MiReKyous)
+			}
+			// 参照先は条件に合っていないので、中身を渡さない
+			if len(getResp.Kmemos) != 0 {
+				t.Errorf("共有の条件に合わない参照先の本文が %d 件返っている", len(getResp.Kmemos))
+			}
+		})
+	}
+}
+
 // TestHandleGetSharedKyous_AttachedTimeIssAreNotDuplicated は、実行中だった打刻が
 // 重複して返らないことを確認する。
 //

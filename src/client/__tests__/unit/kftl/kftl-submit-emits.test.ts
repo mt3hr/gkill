@@ -369,6 +369,20 @@ describe('KFTL送信後のイベント', () => {
         expect(emitted(emits, 'saved_kyou_by_kftl').length).toBe(1)
     })
 
+    test('付けたタグの名前を saved_kyou_by_kftl で渡す（受けた画面が、新しいタグを列の条件へ足す）', async () => {
+        const log: CallLog = { calls: [] }
+        const { view, emits } = mount_view(make_api(log))
+
+        await submit_text(view, '。新タグ\nメモ')
+
+        const saved = emitted(emits, 'saved_kyou_by_kftl')
+        expect(saved.length).toBe(1)
+        expect(saved[0][1]).toEqual(['新タグ'])
+        // 記録より先に届くこと。後だと、差し込みの判定が古い条件で行われて一覧に出ない
+        const names = (emits as unknown as { mock: { calls: Array<[string]> } }).mock.calls.map(call => call[0])
+        expect(names.indexOf('saved_kyou_by_kftl')).toBeLessThan(names.indexOf('registered_kyou'))
+    })
+
     // ボード・タグツリーの取り直しはこの合図で走る。再取得（get_kyou）の完了を待ってから出すと、
     // 保存直後に別の画面へ移ったとき新しいタグがツリーに無いまま一覧が絞られ、記録が見えない
     test('saved_kyou_by_kftl は再取得（get_kyou）より前に、応答の関連時刻で上がる', async () => {

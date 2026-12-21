@@ -45,6 +45,32 @@ func (rl *loginRateLimiter) allow(ip string) bool {
 	return true
 }
 
+// refund は直前に数えた1回を取り消す。ログインに成功したときに呼び、正しいログインを失敗と同じ回数に入れない。
+// 取り消すのは自分が使った1回だけなので、正しいパスワードを1つ知っていても、ほかの利用者への総当たりの回数は増えない。
+func (rl *loginRateLimiter) refund(key string) {
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+	attempts := rl.attempts[key]
+	if len(attempts) <= 1 {
+		delete(rl.attempts, key)
+		return
+	}
+	rl.attempts[key] = attempts[:len(attempts)-1]
+}
+
+// loginRateLimitKey はログインの回数制限で数える単位を返す。
+//
+// 中継されたログイン（HTTP の MCP のログイン画面・リバースプロキシ）は、中継する側のアドレスごとに別の枠で数える。
+// 直接のログインと同じ枠にすると、外からの間違いで、同じ PC の本人までログインできなくなる。
+// 転送ヘッダの値は送る側が好きに書けるので、枠の名前には使わない（値を変えるだけで制限を避けられてしまう）。
+func loginRateLimitKey(r *http.Request) string {
+	ip := extractIP(r.RemoteAddr)
+	if hasForwardingHeader(r) {
+		return "forwarded:" + ip
+	}
+	return ip
+}
+
 func extractIP(remoteAddr string) string {
 	spl := strings.Split(remoteAddr, ":")
 	if len(spl) > 1 {

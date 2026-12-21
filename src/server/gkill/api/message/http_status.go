@@ -345,6 +345,7 @@ var errorCodeHTTPStatus = map[string]int{
 	GetApplicationConfigError:                                        http.StatusInternalServerError, // ERR000142
 	InvalidGetServerConfigResponseDataError:                          http.StatusInternalServerError, // ERR000143
 	GetServerConfigError:                                             http.StatusInternalServerError, // ERR000145
+	OpenCommandFailedError:                                           http.StatusInternalServerError, // ERR000481
 	InvalidUploadFilesResponseDataError:                              http.StatusInternalServerError, // ERR000146
 	InvalidUploadGPSLogFilesResponseDataError:                        http.StatusInternalServerError, // ERR000148
 	InvalidStatusGetRepNameError:                                     http.StatusInternalServerError, // ERR000150

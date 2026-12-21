@@ -174,8 +174,14 @@ export function useIDFKyouView(options: {
         if (!anchor) return
         // 修飾キー付きクリックはブラウザデフォルトの動作 (新規タブで開く等) に任せる
         if (e.ctrlKey || e.metaKey || e.shiftKey) return
-        // ダブルクリック1回目のクリックで新規タブが開かないよう、シングルクリックの遷移は無効化する
+        // ブラウザの遷移は止め、開くときは open_md_link で開く
         e.preventDefault()
+        // 一覧の行では1回のクリックが「行を選ぶ」なので開かない（ダブルクリックで開く）。
+        // Enter キーで押したとき（detail が 0）は、行でも開く
+        if (props.is_image_request_to_thumb_size && e.detail !== 0) return
+        // ダブルクリックの2回目。1回目で開いている
+        if (e.detail > 1) return
+        void open_md_link(anchor)
     }
 
     async function onMarkdownContentDblclick(e: MouseEvent): Promise<void> {
@@ -184,7 +190,12 @@ export function useIDFKyouView(options: {
         e.preventDefault()
         // 親KyouViewのダブルクリック (現在のKyouのダイアログ表示) を抑止する
         e.stopPropagation()
+        // 詳細画面では1回目のクリックで開いている
+        if (!props.is_image_request_to_thumb_size) return
+        await open_md_link(anchor)
+    }
 
+    async function open_md_link(anchor: HTMLAnchorElement): Promise<void> {
         const fallback_url = anchor.getAttribute('href')
         const open_fallback = () => {
             if (fallback_url) {

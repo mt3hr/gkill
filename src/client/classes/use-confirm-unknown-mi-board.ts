@@ -42,7 +42,15 @@ export function useConfirmUnknownMiBoard(options: {
     // ── State refs ──
     const unknown_mi_boards: Ref<Array<string>> = ref([])
 
+    // 「＋」の画面で作った名前。新しいボードを作ると分かって入れた名前なので、保存のときにもう一度聞かない
+    const created_board_names = new Set<string>()
+
     // ── Business logic ──
+    /** 「＋」の画面で作ったボード名を覚える */
+    function note_created_mi_board(board_name: string): void {
+        created_board_names.add(board_name)
+    }
+
     /** 渡されたボード名のうち、ボードツリーに無いものを重複なく返す */
     function collect_unknown_mi_boards(candidates: Array<string>): Array<string> {
         const struct = application_config().mi_board_struct
@@ -64,6 +72,11 @@ export function useConfirmUnknownMiBoard(options: {
                 continue
             }
             if (board_exists_in_mi_board_struct(candidate, struct)) {
+                continue
+            }
+            if (created_board_names.has(candidate)) {
+                // 次にこのボードへ入れるときも聞かないように、確認を通したときと同じくツリーへ足しておく
+                append_mi_board_to_struct(candidate, struct)
                 continue
             }
             unknown.push(candidate)
@@ -102,6 +115,7 @@ export function useConfirmUnknownMiBoard(options: {
         unknown_mi_boards,
 
         // Business logic
+        note_created_mi_board,
         collect_unknown_mi_boards,
         open_confirm,
         close_confirm,

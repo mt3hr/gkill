@@ -255,6 +255,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0425](0425-reconcile-saved-column-tags-with-snapshot.md) | 保存済みの列の条件へ、保存した後に増えたタグを足す — 保存時のタグ一覧を隣のキーに持つ | Accepted |
 | [0426](0426-gps-heatmap-visits-and-records.md) | 地図のヒートマップはクライアントだけで数えて描く — 訪問は5分以上の滞在、記録は前後15分以内の位置、期間は検索条件 | Accepted |
 | [0427](0427-expense-or-income-toggle.md) | 支出の画面では「支出 / 収入」を選び、金額の符号はその選択だけで決める。保存形式とメモ帳・MCP は変えない | Accepted |
+| [0428](0428-single-click-opens-markdown-links.md) | 詳細画面の Markdown のリンクは1クリックで開き、一覧の行ではダブルクリックのままにする | Accepted |
 | [0501](0501-save-marker-beforeinput-input-pair.md) | KFTL保存マーカーの判定は beforeinput→input の対で行う | Accepted |
 | [0502](0502-kftl-errors-are-per-line.md) | メモ帳（KFTL）の失敗は行ごとに返し、入力ミスとサーバ障害を分ける | Accepted |
 | [0503](0503-kftl-prefix-misuse-is-an-input-error.md) | 引数の無い／引数を同じ行に書いたメモ帳のプレフィックスは、ゼロ値を書かずに行別エラーにする | Accepted |

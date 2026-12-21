@@ -134,6 +134,7 @@ func (g *GkillServerAPI) HandleGetSharedKyous(w http.ResponseWriter, r *http.Req
 	response.URLogs = bundle.URLogs
 	response.IDFKyous = bundle.IDFKyous
 	response.ReKyous = bundle.ReKyous
+	response.MiReKyous = bundle.MiReKyous
 	response.GitCommitLogs = bundle.GitCommitLogs
 	response.GPSLogs = bundle.GPSLogs
 	response.AttachedTags = bundle.AttachedTags

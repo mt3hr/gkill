@@ -133,9 +133,10 @@ const {
 
     // Exposed methods
     current_condition,
+    add_checked_tags,
 } = useSimpleRecordViewQuerySidebar({ props, emits })
 
-defineExpose({ current_condition })
+defineExpose({ current_condition, add_checked_tags })
 </script>
 <style lang="css" scoped>
 .simple_record_view_query_sidebar {

@@ -374,6 +374,33 @@ describe('useSimpleRecordView', () => {
         expect(emitted.some(e => e.event === 'registered_kyou')).toBe(true)
     })
 
+    test('タグで絞っているときに新しいタグを作ると、条件へ足す（registered_tag とメモ帳の保存の両方）。再検索はしない', async () => {
+        const { view, api, emitted } = mount_view()
+        await flush()
+        view.onRequestedSearch(cond({ tags: ['TagA'] }), false)
+        await flush()
+        api.get_kyous.mockClear()
+
+        const tag = { tag: '新タグ1' } as unknown as Parameters<typeof view.simpleRecordViewHandlers.registered_tag>[0]
+        view.simpleRecordViewHandlers.registered_tag(tag)
+        view.onSavedKyouByKftl(new Date('2024-01-01T00:00:00Z'), ['新タグ2', 'TagB'])
+
+        // TagB は前からあるタグ。利用者が外しているので足さない
+        expect(view.querys.value[0].tags).toEqual(['TagA', '新タグ1', '新タグ2'])
+        expect(api.get_kyous).not.toHaveBeenCalled()
+        expect(emitted.filter(e => e.event === 'saved_kyou_by_kftl')[0].args[1]).toEqual(['新タグ2', 'TagB'])
+    })
+
+    test('タグで絞っていなければ、新しいタグを作っても絞らないまま', async () => {
+        const { view } = mount_view()
+        await flush()
+        view.onSavedKyouByKftl(new Date('2024-01-01T00:00:00Z'), ['新タグ'])
+        expect(view.querys.value[0].tags).toBeNull()
+        view.onRequestedSearch(cond({ tags: [] }), false)
+        await flush()
+        expect(view.querys.value[0].tags).toBeNull()
+    })
+
     test('絞っていないときに記録を足すと、再検索せずに一覧へ差し込む（通知は出さない）', async () => {
         const { view, api, emitted } = mount_view()
         await flush()

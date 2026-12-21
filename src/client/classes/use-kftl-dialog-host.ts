@@ -111,7 +111,7 @@ export function useKftlDialogHost(options: {
         'registered_kyou': (kyou: Kyou) => emits('registered_kyou', kyou),
         'updated_kyou': (kyou: Kyou) => emits('updated_kyou', kyou),
         'requested_reload_list': () => emits('requested_reload_list'),
-        'saved_kyou_by_kftl': (last_added_request_time: Date) => emits('saved_kyou_by_kftl', last_added_request_time),
+        'saved_kyou_by_kftl': (last_added_request_time: Date, tag_names: Array<string>) => emits('saved_kyou_by_kftl', last_added_request_time, tag_names),
     }
 
     // ── Return ──

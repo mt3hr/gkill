@@ -67,6 +67,8 @@ export function useSaveClipboardToFileDialog(options: {
     // ── State ──
     const is_show_dialog = ref(false)
     const is_loading = ref(false)
+    // 保存している間は次の保存を始めない。続けて押したり Enter を押したりすると、同じ内容が2件保存される
+    const is_saving = ref(false)
     const clipboard_blob: Ref<Blob | null> = ref(null)
     const selected_mime_type = ref('')
     const filename = ref('')
@@ -290,7 +292,9 @@ export function useSaveClipboardToFileDialog(options: {
     }
 
     async function do_save(): Promise<void> {
-        if (!clipboard_blob.value) return
+        // 保存中に別の内容が貼り付けられることがあるので、保存するものを最初に決めておく
+        const saving_blob = clipboard_blob.value
+        if (!saving_blob) return
         // リポジトリが未ロード、または選択値が無効なら最初の候補に切り替える
         if (!target_rep_name.value || !target_rep_names.value.includes(target_rep_name.value)) {
             target_rep_name.value = target_rep_names.value[0] ?? ''
@@ -299,7 +303,7 @@ export function useSaveClipboardToFileDialog(options: {
 
         const filedata = new FileData()
         filedata.file_name = filename.value
-        filedata.data_base64 = await blob_to_base64(clipboard_blob.value)
+        filedata.data_base64 = await blob_to_base64(saving_blob)
         filedata.last_modified = new Date()
 
         localStorage.setItem(CLIPBOARD_LAST_REP_KEY, target_rep_name.value)
@@ -318,7 +322,7 @@ export function useSaveClipboardToFileDialog(options: {
             emits('received_messages', res.messages)
         }
 
-        last_saved_hash.value = await compute_blob_hash(clipboard_blob.value)
+        last_saved_hash.value = await compute_blob_hash(saving_blob)
         show_already_saved_confirm.value = false
         show_saved_snackbar.value = true
 
@@ -334,12 +338,26 @@ export function useSaveClipboardToFileDialog(options: {
         if (uploaded_kyous.length === 0) {
             emits('requested_reload_list')
         }
-        // Keep dialog open for continuous saving; restore focus to save button
+    }
+
+    async function run_save(save: () => Promise<void>): Promise<void> {
+        if (is_saving.value) return
+        is_saving.value = true
+        try {
+            await save()
+        } finally {
+            is_saving.value = false
+        }
+        // 続けて保存できるように、開いたまま保存ボタンへフォーカスを戻す（保存中はボタンが無効でフォーカスできない）
         await nextTick()
         ;(save_btn.value?.$el as HTMLElement | undefined)?.focus()
     }
 
     async function save_or_confirm(): Promise<void> {
+        await run_save(save_or_confirm_body)
+    }
+
+    async function save_or_confirm_body(): Promise<void> {
         if (!clipboard_blob.value) return
         if (last_saved_hash.value) {
             const hash = await compute_blob_hash(clipboard_blob.value)
@@ -352,9 +370,11 @@ export function useSaveClipboardToFileDialog(options: {
     }
 
     async function force_save(): Promise<void> {
-        last_saved_hash.value = ''
-        show_already_saved_confirm.value = false
-        await do_save()
+        await run_save(async () => {
+            last_saved_hash.value = ''
+            show_already_saved_confirm.value = false
+            await do_save()
+        })
     }
 
     // ── Dialog control ──
@@ -426,6 +446,7 @@ export function useSaveClipboardToFileDialog(options: {
         ui,
         is_show_dialog,
         is_loading,
+        is_saving,
         clipboard_blob,
         selected_mime_type,
         filename,

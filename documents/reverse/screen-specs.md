@@ -1057,7 +1057,7 @@ CRUDリレーイベント（ビュー層 18件）:
 | 通知追加 | `ADD_NOTIFICATION_TITLE` | 付帯通知を追加 |
 | 内容コピー | `COPY_CONTENT_TITLE` | Kyou の内容をクリップボードへコピー（`classes/kyou-content-text.ts`） |
 | IDコピー | `COPY_ID_TITLE` | Kyou の ID をクリップボードへコピー |
-| フォルダを開く / ファイルを開く | — | `application_config.session_is_local` が true のときのみ表示 |
+| フォルダを開く / ファイルを開く | — | ファイルの記録だけ（git のコミットは「フォルダを開く」だけ）。`application_config.session_is_local` が true のときのみ表示 |
 
 | コンテキストメニュー | 対象 |
 |---|---|

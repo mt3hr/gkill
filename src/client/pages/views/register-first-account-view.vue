@@ -115,7 +115,10 @@ const {
     min-width: v-bind(app_content_width_px);
     display: flex;
     justify-content: center;
-    align-items: center;
+    /* 高さが足りないときはスクロールさせる。safe が無いと、中央に寄せたぶん上がはみ出して見えなくなる */
+    align-items: safe center;
+    overflow-x: hidden;
+    overflow-y: auto;
 }
 
 .welcome {

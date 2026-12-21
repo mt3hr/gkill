@@ -118,7 +118,7 @@ Web検索は既存の警告メッセージ、MCP検索は `warnings` で欠落�
 ### ログインレートリミット（`gkill_server_api_rate_limit.go`）
 
 IP アドレス単位で 15 分間に 10 回までのログイン試行を許可。超過時はエラーを返す。
-レートリミッタはログイン用（`loginRateLimiter`）とパスワードリセット用（`passwordResetRateLimiter`）の2本を持つ。後者は `handle_set_new_password.go` から使う。
+レートリミッタはログイン用（`loginRateLimiter`）とパスワードリセット用（`passwordResetRateLimiter`）の2本を持つ。ログインに成功した分は数えず、転送ヘッダの付いたログインは直接のログインと別の枠で数える（`refund`・`loginRateLimitKey`）。後者は `handle_set_new_password.go` から使う。
 
 ### プラグイン本文HTMLキャッシュ（`plugin_content_html_cache.go`）
 

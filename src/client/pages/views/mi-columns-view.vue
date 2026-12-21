@@ -149,7 +149,7 @@
                  **sub_view_focus_relay も渡す** —— mi の打刻追加ダイアログだけが
                  ダイアログの中のフォーカス移動を emit する（rykv の同じダイアログは上げない）。
                  出力したファイルの外側のビューはこのスロットへ何も入れない -->
-            <slot name="dialogs" :crud_relay="crudRelayHandlers"
+            <slot name="dialogs" :crud_relay="crudRelayHandlers" :note_saved_tag_names="note_saved_tag_names"
                 :all_columns_request_relay="allColumnsRequestHandlers"
                 :sub_view_focus_relay="subViewFocusHandlers" :querys="querys"
                 :focused_column_index="focused_column_index" />
@@ -160,7 +160,7 @@
                 :enable_context_menu="enable_context_menu" :enable_dialog="true"
                 @closed="(id: string) => close_rykv_dialog(id)"
                 v-on="{ ...crudRelayHandlers, ...allColumnsRequestHandlers, ...subViewFocusHandlers, ...rykvDialogRelayHandlers }" />
-            <slot name="fab" />
+            <slot name="fab" :focused_board_name="querys[focused_column_index]?.mi_board_name ?? null" />
         </v-main>
     </div>
 </template>
@@ -235,6 +235,7 @@ const {
     // Event relay objects
     crudRelayHandlers,
     allColumnsRequestHandlers,
+    note_saved_tag_names,
     rykvDialogRelayHandlers,
     subViewFocusHandlers,
     onColumnRequestedReloadList,

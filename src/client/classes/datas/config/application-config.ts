@@ -7,6 +7,7 @@ import { RepStructElementData } from './rep-struct-element-data'
 import { DeviceStructElementData } from './device-struct-element-data'
 import { RepTypeStructElementData } from './rep-type-struct-element-data'
 import { generate_rep_type_map } from './rep-type-map'
+import { localize_reserved_struct_names } from './reserved-struct-names'
 import { KFTLTemplateElementData } from '../kftl-template-element-data'
 import { GkillAPI } from '@/classes/api/gkill-api'
 import { GetAllRepNamesRequest } from '@/classes/api/req_res/get-all-rep-names-request'
@@ -355,6 +356,7 @@ export class ApplicationConfig {
 
     async append_no_devices(): Promise<Array<GkillError>> {
         // 直下だけでなくツリー全体を探す。フォルダへ移動されていても重複生成しない
+        localize_reserved_struct_names('device_struct', this.device_struct)
         const exist = has_struct_node(this.device_struct, node => (node as DeviceStructElementData).device_name === "なし")
 
         if (!exist) {
@@ -430,20 +432,8 @@ export class ApplicationConfig {
 
         const rep_type_map = generate_rep_type_map()
 
-        // 未カスタマイズ(name === rep_type_name)の既存エントリをローカライズ名に置き換える
-        let localize_default_name_walk = (_rep_type: RepTypeStructElementData): void => { }
-        localize_default_name_walk = (rep_type: RepTypeStructElementData): void => {
-            const localized_name = rep_type_map.get(rep_type.rep_type_name)
-            if (localized_name && rep_type.name === rep_type.rep_type_name) {
-                rep_type.name = localized_name
-            }
-            rep_type.children?.forEach(child_rep => {
-                if (child_rep) {
-                    localize_default_name_walk(child_rep)
-                }
-            })
-        }
-        localize_default_name_walk(this.rep_type_struct)
+        // 既存エントリの名前を今の言語にする（利用者が付けた名前は変えない）
+        localize_reserved_struct_names('rep_type_struct', this.rep_type_struct)
 
         const not_found = new Set<string>()
         res.rep_names.forEach(rep_name => {
@@ -492,19 +482,9 @@ export class ApplicationConfig {
         // key / tag_name はロケール非依存の判定用の特別な値（Go 側 find_filter.go の NoTags と同値）。
         // ツリーがクリックで emit するのは key なので、表示名(name)だけを訳語にする（append_all_mi_board と同じ形）
         const no_tags_name = i18n.global.t('NO_TAGS_NAME')
-        // 直下だけでなくツリー全体を探す。フォルダへ移動されていても重複生成しない。
-        // 設定画面で保存したツリーには、表示名が判定用の特別な値のまま（"no tags"）残っている。
-        // 利用者がリネームしていないものだけ訳語へ置き換える
-        const exist = has_struct_node(this.tag_struct, node => {
-            const tag_node = node as TagStructElementData
-            if (tag_node.tag_name !== "no tags") {
-                return false
-            }
-            if (tag_node.name === "no tags") {
-                tag_node.name = no_tags_name
-            }
-            return true
-        })
+        // 直下だけでなくツリー全体を探す。フォルダへ移動されていても重複生成しない
+        localize_reserved_struct_names('tag_struct', this.tag_struct)
+        const exist = has_struct_node(this.tag_struct, node => (node as TagStructElementData).tag_name === "no tags")
 
         if (!exist) {
             const tag_struct = new TagStructElementData()
@@ -524,6 +504,7 @@ export class ApplicationConfig {
     async append_all_mi_board(): Promise<Array<GkillError>> {
         // 直下だけでなくツリー全体を探す。
         // 「すべて」をフォルダへ入れると、直下だけ見ていた頃はルートに再生成されて2個になっていた
+        localize_reserved_struct_names('mi_board_struct', this.mi_board_struct)
         const exist = has_struct_node(this.mi_board_struct, node => (node as MiBoardStructElementData).board_name === MI_ALL_BOARD_KEY)
 
         if (!exist) {

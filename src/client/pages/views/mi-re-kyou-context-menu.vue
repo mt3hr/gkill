@@ -40,12 +40,6 @@
             <v-list-item @click="copy_id()">
                 <v-list-item-title>{{ i18n.global.t("COPY_ID_TITLE") }}</v-list-item-title>
             </v-list-item>
-            <v-list-item v-if="application_config.session_is_local" @click="open_folder()">
-                <v-list-item-title>{{ i18n.global.t("OPEN_FOLDER_TITLE") }}</v-list-item-title>
-            </v-list-item>
-            <v-list-item v-if="application_config.session_is_local" @click="open_file()">
-                <v-list-item-title>{{ i18n.global.t("OPEN_FILE_TITLE") }}</v-list-item-title>
-            </v-list-item>
             <v-list-item @click="show_confirm_delete_kyou_dialog()">
                 <v-list-item-title>{{ i18n.global.t("DELETE_TITLE") }}</v-list-item-title>
             </v-list-item>
@@ -80,8 +74,6 @@ const {
     show_add_notification_dialog,
     show_confirm_delete_kyou_dialog,
     show_kyou_histories_dialog,
-    open_folder,
-    open_file,
     add_tag_from_history,
 } = useMiReKyouContextMenu({ props, emits })
 

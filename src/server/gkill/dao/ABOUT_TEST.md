@@ -44,6 +44,7 @@ Go `testing` パッケージ（インメモリ SQLite3 使用）
 | ファイル | テスト内容 |
 |---------|-----------|
 | `server_config/server_config_dao_sqlite3_impl_test.go` | サーバ設定（アドレス、TLS、デバイス名）。`GetDefaultServerConfig` と行が無い端末の `GetServerConfig` がデフォルトの定数（`DefaultListenAddress` = `127.0.0.1:9999`、`DefaultIsLocalOnlyAccess` = true）を返すこと。バージョンの行を「読んだら無かった」直後に別の接続が同じ行を書いても開けること（INSERT の直前に同じ行を書くトリガーで割り込みを毎回確実に起こす）、setup の起動待ちが使う読み取り専用の関数 `OpenServerConfigDAOReadOnly` がファイルを作らず何も書かないこと（[ADR-0225](../../../../documents/adr/0225-schema-version-row-tolerates-concurrent-open.md)）。`AddServerConfig` が全項目を1つのトランザクションで書いて確定し、接続を返すこと（途中で失敗したら1行も残さない。失敗は6行目の INSERT を止めるトリガーで起こす） |
+| `server_config/open_command_test.go` | 「フォルダを開く」「ファイルを開く」のコマンドの初期値が OS ごとに決まること、Windows 以外で Windows の初期値のまま残っているときはその OS の初期値を使うこと |
 | `user_config/application_config_dao_sqlite3_impl_test.go` | アプリケーション設定 |
 | `user_config/repository_dao_sqlite3_impl_test.go` | リポジトリ定義 |
 

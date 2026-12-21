@@ -13,6 +13,7 @@ import type { Lantana } from '@/classes/datas/lantana'
 import type { URLog } from '@/classes/datas/ur-log'
 import type { IDFKyou } from '@/classes/datas/idf-kyou'
 import type { ReKyou } from '@/classes/datas/re-kyou'
+import type { MiReKyou } from '@/classes/datas/mi-re-kyou'
 import type { GitCommitLog } from '@/classes/datas/git-commit-log'
 import type { GPSLog } from '@/classes/datas/gps-log'
 
@@ -29,6 +30,7 @@ export class GetSharedKyousResponse extends GkillAPIResponse {
     urlogs: Array<URLog>
     idf_kyous: Array<IDFKyou>
     rekyous: Array<ReKyou>
+    mirekyous: Array<MiReKyou>
     git_commit_logs: Array<GitCommitLog>
     gps_logs: Array<GPSLog>
     attached_tags: Array<Tag>
@@ -50,6 +52,7 @@ export class GetSharedKyousResponse extends GkillAPIResponse {
         this.urlogs = new Array<URLog>()
         this.idf_kyous = new Array<IDFKyou>()
         this.rekyous = new Array<ReKyou>()
+        this.mirekyous = new Array<MiReKyou>()
         this.git_commit_logs = new Array<GitCommitLog>()
         this.gps_logs = new Array<GPSLog>()
         this.attached_tags = new Array<Tag>()

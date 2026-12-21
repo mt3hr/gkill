@@ -71,6 +71,9 @@ test.describe('MKFL Dialog', () => {
     await expect(end_dialog, '終了ダイアログが閉じない').toHaveCount(0, { timeout: 15000 })
     await expect(mkfl.getByText(label), '終了した打刻が実行中の一覧に残っている').toHaveCount(0, { timeout: 30000 })
     await expect(mkfl, '打刻を終了したら打刻メモ帳ダイアログまで閉じた').toHaveCount(1)
+    // 後ろの一覧の行も、再読込しなくても「実行中」でなくなる
+    const row = page.locator('.v-main .kyou_view_root').filter({ hasText: label }).first()
+    await expect(row, '打刻メモ帳で終了しても、一覧の行が「実行中」のまま').not.toContainText('実行中', { timeout: 30000 })
     // 履歴にも打刻メモ帳の1件だけが残っている（ブラウザバックで打刻メモ帳が閉じられる）
     expect(await page.evaluate(() => (history.state as Record<string, unknown> | null)?.__gkillDlgDepth)).toBe(1)
   })

@@ -42,7 +42,7 @@
             :width="sidebar_width">
             <SimpleRecordViewQuerySidebar v-if="inited" :application_config="application_config"
                 :gkill_api="gkill_api" :app_content_height="app_content_height"
-                @requested_search="onRequestedSearch"
+                @requested_search="onRequestedSearch" ref="query_sidebar"
                 @received_errors="(errors: GkillError[]) => emits('received_errors', errors)"
                 @received_messages="(messages: GkillMessage[]) => emits('received_messages', messages)" />
         </v-navigation-drawer>
@@ -212,6 +212,7 @@ const emits = defineEmits<SimpleRecordViewEmits>()
 const {
     // Template refs
     simple_record_view_root,
+    query_sidebar,
     kyou_list_view,
     add_mi_dialog,
     add_nlog_dialog,

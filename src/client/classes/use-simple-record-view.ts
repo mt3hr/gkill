@@ -3,6 +3,7 @@
 'use strict'
 
 import { computed, nextTick, onUnmounted, ref, watch, type Ref } from 'vue'
+import { tag_exists_in_tag_struct } from '@/classes/tag-struct'
 import type { Kyou } from '@/classes/datas/kyou'
 import type { Tag } from '@/classes/datas/tag'
 // 中継ハンドラ一式が扱うのは gkill のデータクラス。import し忘れると DOM のグローバルを指す
@@ -54,6 +55,7 @@ export function useSimpleRecordView(options: {
     const { props, emits } = options
 
     // ── Template refs ──
+    const query_sidebar = ref<ComponentRef | null>(null)
     const simple_record_view_root = ref<HTMLElement | null>(null)
     const kyou_list_view = ref<ComponentRef | null>(null)
     const add_mi_dialog = ref<ComponentRef | null>(null)
@@ -169,6 +171,32 @@ export function useSimpleRecordView(options: {
     function onRequestedSearch(next_condition: SimpleRecordViewCondition, update_cache: boolean): void {
         condition.value = next_condition
         void search(update_cache)
+    }
+
+    /**
+     * その場で作られたタグを、いまのタグの条件へ足す（rykv / mi の use-registered-tag-column-filter.ts と同じ理由）。
+     * 足さないと、「タグ」で絞っているときに、新しいタグを付けて追加した記録が一覧に出ない。
+     * **親へ emit する前に、同期で呼ぶこと**（親がタグツリーへ足したあとでは、新しいタグだったことが分からない）
+     */
+    function add_new_tag_names(tag_names: ReadonlyArray<string>): void {
+        const new_tag_names = Array.from(new Set(tag_names)).filter(tag_name =>
+            tag_name !== '' && !tag_exists_in_tag_struct(tag_name, props.application_config.tag_struct) && !condition.value.tags.includes(tag_name))
+        if (new_tag_names.length === 0) {
+            return
+        }
+        query_sidebar.value?.add_checked_tags(new_tag_names)
+        // 何も選んでいないのは「タグで絞らない」の意味。足すと、次の検索からそのタグだけに絞られる
+        if (condition.value.tags.length === 0) {
+            return
+        }
+        condition.value = { ...condition.value, tags: condition.value.tags.concat(new_tag_names) }
+        // tags が null（絞っていない）なら足さない。追加した記録は元から一覧に出る
+        const tags = querys.value[0].tags
+        if (tags !== null) {
+            const next_query = querys.value[0].clone()
+            next_query.tags = tags.concat(new_tag_names)
+            querys.value[0] = next_query
+        }
     }
 
     // 追加した記録をその場で挿入できなかったとき、再読込を促す。**再検索しない**（ADR-0424）
@@ -334,7 +362,10 @@ export function useSimpleRecordView(options: {
             onRegisteredKyou(kyou)
             emits('registered_kyou', kyou)
         },
-        'registered_tag': (tag: Tag) => emits('registered_tag', tag),
+        'registered_tag': (tag: Tag) => {
+            add_new_tag_names([tag.tag])
+            emits('registered_tag', tag)
+        },
         'updated_tag': (tag: Tag) => emits('updated_tag', tag),
         'deleted_tag': (tag: Tag) => emits('deleted_tag', tag),
         'registered_text': (text: Text) => emits('registered_text', text),
@@ -347,8 +378,9 @@ export function useSimpleRecordView(options: {
 
     // KFTL/MKFL ダイアログはタグを registered_tag で emit しないので、保存完了で両方取り直す。
     // 取り直しはページの useConfigStructSync が持っているので上げるだけ
-    function onSavedKyouByKftl(last_added_request_time: Date): void {
-        emits('saved_kyou_by_kftl', last_added_request_time)
+    function onSavedKyouByKftl(last_added_request_time: Date, tag_names: Array<string>): void {
+        add_new_tag_names(tag_names)
+        emits('saved_kyou_by_kftl', last_added_request_time, tag_names)
     }
 
     // ── Watchers ──
@@ -380,6 +412,7 @@ export function useSimpleRecordView(options: {
     // ── Return ──
     return {
         // Template refs
+        query_sidebar,
         simple_record_view_root,
         kyou_list_view,
         add_mi_dialog,

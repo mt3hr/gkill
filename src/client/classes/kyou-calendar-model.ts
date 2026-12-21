@@ -342,6 +342,8 @@ export interface KyouCalendarEvent {
     is_limit: boolean
     /** 実行中の TimeIs（終わりを今の時刻まで伸ばしている） */
     is_running: boolean
+    /** 予定の開始か終了の片方だけが決まっているタスク。もう片方は描くために補った時刻なので、時刻として見せない */
+    single_edge: 'start' | 'end' | null
 }
 
 export interface KyouCalendarPointItem {
@@ -523,6 +525,7 @@ function push_timeis_event(events: Array<KyouCalendarEvent>, source: KyouCalenda
         kind: source.kind,
         is_limit: false,
         is_running,
+        single_edge: null,
     })
 }
 
@@ -550,6 +553,7 @@ function push_mi_events(events: Array<KyouCalendarEvent>, source: KyouCalendarSo
             kind: source.kind,
             is_limit: false,
             is_running: false,
+            single_edge: s === null ? 'end' : (e === null ? 'start' : null),
         })
     }
     if (payload.limit_time) {
@@ -566,6 +570,7 @@ function push_mi_events(events: Array<KyouCalendarEvent>, source: KyouCalendarSo
                 kind: source.kind,
                 is_limit: true,
                 is_running: false,
+                single_edge: null,
             })
         }
     }
@@ -585,6 +590,7 @@ function push_mi_events(events: Array<KyouCalendarEvent>, source: KyouCalendarSo
                 kind: source.kind,
                 is_limit: false,
                 is_running: false,
+                single_edge: null,
             })
         }
     }

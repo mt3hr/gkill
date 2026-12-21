@@ -1,7 +1,5 @@
 import { ref, type Ref } from 'vue'
 import { useContextMenuPosition } from '@/classes/use-context-menu-position'
-import { OpenDirectoryRequest } from '@/classes/api/req_res/open-directory-request'
-import { OpenFileRequest } from '@/classes/api/req_res/open-file-request'
 import { GkillMessageCodes } from '@/classes/api/message/gkill_message'
 import { copy_text } from '@/classes/copy-text'
 import { copy_kyou_content } from '@/classes/kyou-content-text'
@@ -74,30 +72,6 @@ export function useMiReKyouContextMenu(options: {
         emits('requested_open_rykv_dialog', 'kyou_histories', props.kyou)
     }
 
-    async function open_folder(): Promise<void> {
-        const req = new OpenDirectoryRequest()
-        req.target_id = props.kyou.id
-        const res = await props.gkill_api.open_directory(req)
-        if (res.errors && res.errors.length > 0) {
-            emits('received_errors', res.errors)
-        }
-        if (res.messages && res.messages.length > 0) {
-            emits('received_messages', res.messages)
-        }
-    }
-
-    async function open_file(): Promise<void> {
-        const req = new OpenFileRequest()
-        req.target_id = props.kyou.id
-        const res = await props.gkill_api.open_file(req)
-        if (res.errors && res.errors.length > 0) {
-            emits('received_errors', res.errors)
-        }
-        if (res.messages && res.messages.length > 0) {
-            emits('received_messages', res.messages)
-        }
-    }
-
     // タグ履歴からの付与はそのままサーバ更新に繋がる。連打で同じタグが重なるのを防ぐ
     async function add_tag_from_history(tag_value: string): Promise<void> {
         if (is_requested_submit.value) {
@@ -144,8 +118,6 @@ export function useMiReKyouContextMenu(options: {
         show_add_notification_dialog,
         show_confirm_delete_kyou_dialog,
         show_kyou_histories_dialog,
-        open_folder,
-        open_file,
         add_tag_from_history,
     }
 }

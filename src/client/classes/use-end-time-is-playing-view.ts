@@ -2,7 +2,8 @@ import { i18n } from '@/i18n'
 import { computed, type Ref, ref, watch } from 'vue'
 import type { EndTimeIsPlayingViewProps } from '@/pages/views/end-time-is-playing-view-props'
 import type { KyouViewEmits } from '@/pages/views/kyou-view-emits'
-import type { Kyou } from '@/classes/datas/kyou'
+import { Kyou } from '@/classes/datas/kyou'
+import { hydrate } from '@/classes/api/hydrate'
 import moment from 'moment'
 import { GkillError } from '@/classes/api/gkill-error'
 import { UpdateTimeisRequest } from '@/classes/api/req_res/update-timeis-request'
@@ -162,7 +163,11 @@ export function useEndTimeIsPlayingView(options: {
             if (res.messages && res.messages.length !== 0) {
                 emits('received_messages', res.messages)
             }
-            emits("updated_kyou", res.updated_kyou!)
+            // 応答の記録は hydrate を通っていないただの JSON。そのまま渡すと、受けた画面の取り直し（refresh_kyou）が
+            // clone() を呼べずに失敗し、一覧の行が「実行中」のまま残る
+            if (res.updated_kyou) {
+                emits("updated_kyou", hydrate(new Kyou(), res.updated_kyou))
+            }
             emits('requested_reload_kyou', props.kyou)
             emits('requested_close_dialog')
             return

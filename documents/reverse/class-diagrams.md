@@ -881,6 +881,7 @@ classDiagram
         +string bucket_key
         +string label
         +number value
+        +boolean has_value
         +string value_string
         +Array~Kyou~ match_kyous
     }

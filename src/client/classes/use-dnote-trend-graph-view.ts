@@ -1,3 +1,4 @@
+import { i18n } from '@/i18n'
 import { computed, nextTick, type Ref, ref } from 'vue'
 import type { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import type { Kyou } from '@/classes/datas/kyou'
@@ -32,12 +33,51 @@ export function useDnoteTrendGraphView(options: {
     // ── Computed ──
     const sparkline_type = computed(() => model_value.value?.chart_type === 'bar' ? 'bar' : 'trend')
 
-    const sparkline_values = computed(() => trend_points.value.map((point) => point.value))
+    // 件数・合計系は0起点、平均系はオートスケール
+    const is_zero_based = computed(() => is_zero_based_aggregate_type(model_value.value?.aggregate_target.to_json().type))
+
+    /**
+     * 描く点。件数・合計は、記録の無い期間も 0 として描く。
+     * 平均・最大・最小・時刻は、記録の無い期間を 0 にすると値が急に落ちたように見えるので、両端の値の無い期間を描かない
+     * （途中の値の無い期間は sparkline_values で前後の値をつなぐ）
+     */
+    const drawn_points = computed(() => {
+        const points = trend_points.value
+        if (is_zero_based.value) {
+            return points
+        }
+        const first = points.findIndex((point) => point.has_value)
+        if (first === -1) {
+            return []
+        }
+        return points.slice(first, points.findLastIndex((point) => point.has_value) + 1)
+    })
+
+    const sparkline_values = computed(() => {
+        const points = drawn_points.value
+        // 棒グラフは 0 から描くので、値の無い期間は 0 のままで棒が出ない
+        if (is_zero_based.value || sparkline_type.value === 'bar') {
+            return points.map((point) => point.value)
+        }
+        // 折れ線は、値の無い期間を前後の値を結ぶ直線の上に置く（詰めて並べると、間の日数が分からなくなる）
+        const values = points.map((point) => point.value)
+        let previous = 0
+        for (let i = 1; i < points.length; i++) {
+            if (!points[i].has_value) {
+                continue
+            }
+            for (let j = previous + 1; j < i; j++) {
+                values[j] = values[previous] + (values[i] - values[previous]) * (j - previous) / (i - previous)
+            }
+            previous = i
+        }
+        return values
+    })
 
     // ラベルは間引き表示（先頭・末尾は必ず表示。末尾直前は重なるため省略）
     // VSparklineはfalsyなラベルを値にフォールバックするため、非表示位置は空白文字にする
     const sparkline_labels = computed(() => {
-        const points = trend_points.value
+        const points = drawn_points.value
         // 1点のみの場合、VSparklineは点を複製して2点にするため2つ目のラベルを埋める
         if (points.length === 1) {
             return [points[0].label, " "]
@@ -49,9 +89,6 @@ export function useDnoteTrendGraphView(options: {
             return " "
         })
     })
-
-    // 件数・合計系は0起点、平均系はオートスケール
-    const is_zero_based = computed(() => is_zero_based_aggregate_type(model_value.value?.aggregate_target.to_json().type))
 
     // 0起点でも、出費のように値が負になりうる系列では0を下限にすると
     // VSparkline内部のスケールが反転・発散して描画座標が領域外に出てしまう。
@@ -73,9 +110,11 @@ export function useDnoteTrendGraphView(options: {
     const sparkline_tooltip = computed(() => ({
         titleFormat: (item: { index: number, value: number }) => {
             // VSparklineは1点のとき点を複製するため、indexが範囲外になり得る。クランプして必ず表示する
-            const point = trend_points.value[Math.min(item.index, trend_points.value.length - 1)]
+            const point = drawn_points.value[Math.min(item.index, drawn_points.value.length - 1)]
             if (!point) return ""
-            const value_string = to_single_line(point.value_string !== "" ? point.value_string : point.value.toString())
+            const value_string = !point.has_value && !is_zero_based.value
+                ? i18n.global.t('NO_RESULTS_MESSAGE')
+                : to_single_line(point.value_string !== "" ? point.value_string : point.value.toString())
             let label = point.label
             // 日単位のときは曜日も表示する
             if (model_value.value?.granularity === 'day') {
@@ -86,7 +125,7 @@ export function useDnoteTrendGraphView(options: {
         },
     }))
 
-    const is_all_empty = computed(() => trend_points.value.length === 0 || trend_points.value.every((point) => point.match_kyous.length === 0))
+    const is_all_empty = computed(() => drawn_points.value.length === 0 || drawn_points.value.every((point) => point.match_kyous.length === 0))
 
     // ── Business logic ──
     async function load_trend_graph(

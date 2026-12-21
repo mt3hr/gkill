@@ -91,6 +91,7 @@ datas/
 | `rep-struct-element-data.ts` | リポジトリ構造要素 |
 | `rep-type-struct-element-data.ts` | リポジトリ型構造要素 |
 | `rep-type-map.ts` | リポジトリ型マッピング |
+| `reserved-struct-names.ts` | 最初から用意されたノード（「タグなし」・記録分類など）の表示名を今の言語にする・保存の前に内部の値へ戻す |
 | `tag-struct-element-data.ts` | タグ構造要素 |
 
 ## 開発ガイドライン

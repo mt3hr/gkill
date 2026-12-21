@@ -157,8 +157,10 @@ func renderExportHTML(template []byte, payload *exportedKyouPayload, localeMessa
 		elements += `<script type="application/json" id="gkill-export-i18n">` + string(encodedLocale) + `</script>`
 	}
 
-	rendered = strings.Replace(rendered, exportDataMarker, elements, 1)
+	// **表題を先に差し込む。** 逆にすると、記録の本文に表題の差し込み位置と同じ文字列があったとき、
+	// 本文のほうまで表題に置き換わる（表題は HTML エスケープするので、データの差し込み位置の文字列にはならない）
 	rendered = strings.ReplaceAll(rendered, exportTitlePlaceholder, html.EscapeString(payload.Title))
+	rendered = strings.Replace(rendered, exportDataMarker, elements, 1)
 	return rendered, nil
 }
 

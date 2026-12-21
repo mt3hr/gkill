@@ -473,8 +473,8 @@ Append-Only DAO なので「削除」も INSERT で、`is_deleted` を立てた�
 |---|---|
 | `/api/upload_files` | ファイルアップロード |
 | `/api/upload_gpslog_files` | GPSログファイルアップロード |
-| `/api/open_directory` | ディレクトリを開く（OS コマンド実行） |
-| `/api/open_file` | ファイルを開く（OS コマンド実行） |
+| `/api/open_directory` | ディレクトリを開く（OS コマンド実行。コマンドを起動できないときは `ERR000481`） |
+| `/api/open_file` | ファイルを開く（OS コマンド実行。コマンドを起動できないときは `ERR000481`） |
 | `/api/browse_zip_contents` | ZIPファイル内容閲覧。IDFKyouのZIPファイルを `$HOME/gkill/caches/zip_cache/{user_id}/{rep_name}/{sha1}_{size}_{mtime}/`（ZIPの絶対パスのSHA1・サイズ・更新時刻）に展開し、ZipEntry リスト（パス・サイズ・種別フラグ `is_image`/`is_text`/`is_video`/`is_audio`/`is_pdf`・配信URL）を返却する。種別フラグはクライアントの開き方（プレビュー・再生・新タブ・ダウンロード）の分岐に使う。セッション認証必須。パストラバーサル防止、Shift_JISファイル名デコード、アトミック展開に対応 |
 | `/api/get_idf_kyou_by_relative_path` | IDFKyou相対パス解決。基準IDFKyou（`target_id`）のファイルからの相対パス（`relative_path`）を同一Rep内で解決し、対象ファイルのIDFKyou IDを返却する（Markdown内相対リンクのKyouDialog表示用）。見つからない場合は `kyou_id` 空文字。セッション認証必須。パストラバーサル防止対応 |
 
@@ -500,7 +500,7 @@ Append-Only DAO なので「削除」も INSERT で、`is_deleted` を立てた�
 | `/api/add_share_kyou_list_info` | 共有設定追加 |
 | `/api/update_share_kyou_list_info` | 共有設定更新 |
 | `/api/delete_share_kyou_list_infos` | 共有設定削除 |
-| `/api/get_shared_kyous` | 共有レコード取得（認証不要） |
+| `/api/get_shared_kyous` | 共有レコード取得（認証不要）。リポストタスク（`mirekyous`）の参照先は、それ自体が共有の条件に合うときだけ渡す |
 
 ## 出力（1件）
 

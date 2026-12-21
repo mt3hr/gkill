@@ -34,6 +34,9 @@ type GetSharedKyousResponse struct {
 
 	ReKyous []reps.ReKyou `json:"rekyous"`
 
+	// 参照先の記録は、それ自体が共有の条件に合うときだけ Kyous に入る（合わない記録の中身は渡さない）
+	MiReKyous []reps.MiReKyou `json:"mirekyous"`
+
 	GitCommitLogs []reps.GitCommitLog `json:"git_commit_logs"`
 
 	GPSLogs []reps.GPSLog `json:"gps_logs"`

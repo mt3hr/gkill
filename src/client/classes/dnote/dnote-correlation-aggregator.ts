@@ -41,8 +41,9 @@ export function build_correlation_cell(row_metric_id: string, column_metric_id: 
         const column_point = column_series[column_index]
         // 記録が存在しないバケットの0は観測値ではないため、相関へ混ぜない。
         // 指標が missing_as_zero を選んでいるときだけ、過去のバケットに限って 0 の観測として扱う
-        if (row_point.match_kyous.length === 0 && !(row_missing_as_zero && row_point.bucket_key <= today_bucket_key)) continue
-        if (column_point.match_kyous.length === 0 && !(column_missing_as_zero && column_point.bucket_key <= today_bucket_key)) continue
+        // （記録はあっても値が無いことがある。数値の無い記録だけの日の平均など）
+        if (!row_point.has_value && !(row_missing_as_zero && row_point.bucket_key <= today_bucket_key)) continue
+        if (!column_point.has_value && !(column_missing_as_zero && column_point.bucket_key <= today_bucket_key)) continue
         if (!Number.isFinite(row_point.value) || !Number.isFinite(column_point.value)) continue
         points.push({
             row_bucket_key: row_point.bucket_key,

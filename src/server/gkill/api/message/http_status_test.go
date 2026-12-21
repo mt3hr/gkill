@@ -71,7 +71,7 @@ func TestErrorCodeHTTPStatus_Distribution(t *testing.T) {
 		http.StatusConflict:              23,
 		http.StatusRequestEntityTooLarge: 1,
 		http.StatusTooManyRequests:       1,
-		http.StatusInternalServerError:   261,
+		http.StatusInternalServerError:   262,
 	}
 
 	got := map[int]int{}

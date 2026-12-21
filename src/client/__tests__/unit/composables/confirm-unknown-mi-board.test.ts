@@ -166,3 +166,13 @@ describe('remember_confirmed_mi_boards', () => {
         expect(mi_board_struct.children?.[2].board_name).toBe('ボードA')
     })
 })
+
+describe('note_created_mi_board', () => {
+    test('「＋」の画面で作った名前は、保存のときに聞かない。ほかの未知の名前は聞く', () => {
+        const { view, mi_board_struct } = create_view()
+        view.note_created_mi_board('ボードA')
+
+        expect(view.collect_unknown_mi_boards(['ボードA', 'ボードB'])).toEqual(['ボードB'])
+        expect(mi_board_struct.children?.some((node) => node.board_name === 'ボードA'), '次に使うときにまた聞かれる').toBe(true)
+    })
+})

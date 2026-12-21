@@ -6,7 +6,7 @@ import {
   submitKftlText, navigateToRykv, navigateToMi, navigateToPlaying,
   makeUniqueLabel, expectPageToContainText, expectPageNotToContainText,
   clickContextMenuItem, clickDialogButton, waitForKyouByText, waitForAttachedText, openKyouDetailPane,
-  searchByKeyword, waitForKyouRowByRepName,
+  searchByKeyword, searchFromSidebar, waitForKyouRowByRepName,
   MENU, SAVE_BUTTON,
 } from './crud-helpers'
 
@@ -98,8 +98,13 @@ test.describe('GUI Edit Dialog Flows', () => {
       await replaceDialogFieldValue(dialog, originalLabel, editedLabel)
       await clickDialogButton(page, SAVE_BUTTON)
 
+      // 一覧は見えている行だけを描く。並行して動くほかのテストの記録に押し出されるので、キーワードで絞ってから見る
       await testCase.navigate(page)
+      await searchByKeyword(page, editedLabel)
+      await searchFromSidebar(page)
       await expectPageToContainText(page, editedLabel)
+      await searchByKeyword(page, originalLabel)
+      await searchFromSidebar(page)
       await expectPageNotToContainText(page, originalLabel)
     })
   }

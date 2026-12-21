@@ -13,5 +13,5 @@ export interface KFTLViewEmits {
     (e: 'updated_kyou', kyou: Kyou): void
     // 作ったKyouを1件も取り直せなかったときのフォールバック
     (e: 'requested_reload_list'): void
-    (e: 'saved_kyou_by_kftl', last_added_request_time: Date): void
+    (e: 'saved_kyou_by_kftl', last_added_request_time: Date, tag_names: Array<string>): void
 }

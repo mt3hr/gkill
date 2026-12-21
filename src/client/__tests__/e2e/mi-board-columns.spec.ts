@@ -5,7 +5,7 @@ import { loginAsAdmin } from './helpers'
 import {
   navigateToMi, makeUniqueLabel, searchByKeyword,
   clickSidebarSearchButton, clickFabButton, clickContextMenuItem,
-  clickDialogButton, createAndSelectMiBoard, dismissFloatingDialogs,
+  createAndSelectMiBoard, dismissFloatingDialogs,
   MENU, SAVE_BUTTON,
 } from './crud-helpers'
 
@@ -31,8 +31,8 @@ const DIALOG = '.gkill-floating-dialog, .v-dialog'
  * mi画面の追加ダイアログから、新しいボードのタスクを作る。
  *
  * KFTL等で作った直後のボードは、サーバのボード一覧(get_mi_board_list)に反映されるまで
- * ボードツリーに出ない。このテストは「新しいボードです」確認の確定でクライアント側の
- * ボードツリーへ即時追加される経路(remember_confirmed_mi_boards →
+ * ボードツリーに出ない。このテストは「＋」で作ったボードがクライアント側の
+ * ボードツリーへ即時追加される経路(note_created_mi_board →
  * append_mi_board_to_struct)を使う。ページをリロードすると即時追加分は
  * サーバ一覧からの再構築で消えるので、テストはリロードせず1セッションで完結させる。
  */
@@ -49,11 +49,11 @@ async function addMiTaskWithNewBoard(page: Page, title: string, boardName: strin
 
   await createAndSelectMiBoard(page, dialog, boardName)
 
-  // 保存すると「新しいボードです」確認が出る。確定で保存され、ボードツリーにも即時追加される
+  // 「＋」で作った名前なので、保存で「新しいボードです」とは聞かれない。聞かれると、ここでは答えないので保存されずに失敗する
+  // （clickDialogButton は確認に自動で答えてしまうので使わない）
+  const commit = page.waitForResponse((res) => res.url().includes('/api/commit_tx'), { timeout: 30000 })
   await dialog.locator('button').filter({ hasText: SAVE_BUTTON }).first().click()
-  const confirmDialog = page.locator(DIALOG).filter({ hasText: '新しいボードです' }).first()
-  await expect(confirmDialog, '「新しいボードです」確認ダイアログが開かない').toBeVisible({ timeout: 15000 })
-  await clickDialogButton(page, SAVE_BUTTON)
+  expect((await commit).ok(), 'タスクが保存されない').toBe(true)
 
   // 開いたままの追加ダイアログが後続のクリックを奪わないよう閉じておく
   await dismissFloatingDialogs(page)

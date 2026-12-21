@@ -40,9 +40,6 @@
             <v-list-item v-if="application_config.session_is_local" @click="open_folder()">
                 <v-list-item-title>{{ i18n.global.t("OPEN_FOLDER_TITLE") }}</v-list-item-title>
             </v-list-item>
-            <v-list-item v-if="application_config.session_is_local" @click="open_file()">
-                <v-list-item-title>{{ i18n.global.t("OPEN_FILE_TITLE") }}</v-list-item-title>
-            </v-list-item>
         </v-list>
     </v-menu>
 </template>
@@ -73,7 +70,6 @@ const {
     show_confirm_rekyou_dialog,
     show_add_mi_re_kyou_dialog,
     open_folder,
-    open_file,
     add_tag_from_history,
 } = useGitCommitLogContextMenu({ props, emits })
 

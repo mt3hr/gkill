@@ -14,6 +14,7 @@ import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { i18n } from '../../helpers/setup-i18n'
 vi.mock('@/i18n', () => ({ i18n }))
 
+import { restore_reserved_struct_names } from '@/classes/datas/config/reserved-struct-names'
 import { ApplicationConfig } from '@/classes/datas/config/application-config'
 import { GkillAPI } from '@/classes/api/gkill-api'
 
@@ -144,6 +145,35 @@ describe('「無ければ足す」系はツリー全体を探す', () => {
         ]
         await renamed.append_no_tags()
         expect(renamed.tag_struct.children![0].name).toBe('未分類')
+    })
+
+    // 日本語で保存した名前は、英語で開くと英語になる。利用者が付けた名前はどの言語でも変えない
+    test('前の言語の訳のまま保存された名前を、今の言語に直す', async () => {
+        i18n.global.setLocaleMessage('en', { NO_TAGS_NAME: 'No tags', NO_DEVICE_NAME: 'None', ALL_MI_BOARD_NAME: 'All' } as never)
+        i18n.global.locale = 'en' as never
+        try {
+            const config = new ApplicationConfig()
+            const base = { is_dir: false, children: null }
+            config.tag_struct.children = [
+                { ...config.tag_struct, ...base, id: 't1', tag_name: 'no tags', key: 'no tags', name: 'タグなし' },
+                { ...config.tag_struct, ...base, id: 't2', tag_name: 'TagA', key: 'TagA', name: 'タグなし' },
+            ]
+            config.device_struct.children = [{ ...config.device_struct, ...base, id: 'd1', device_name: 'なし', key: 'なし', name: 'なし' }]
+            config.mi_board_struct.children = [{ ...config.mi_board_struct, ...base, id: 'b1', board_name: 'すべて', key: 'すべて', name: 'すべて' }]
+            await config.append_no_tags()
+            await config.append_no_devices()
+            await config.append_all_mi_board()
+            expect(config.tag_struct.children!.map((node) => node.name)).toEqual(['No tags', 'タグなし'])
+            expect(config.device_struct.children![0].name).toBe('None')
+            expect(config.mi_board_struct.children![0].name).toBe('All')
+
+            // 保存するときは言語によらない値へ戻す
+            restore_reserved_struct_names(config)
+            expect(config.tag_struct.children!.map((node) => node.name)).toEqual(['no tags', 'タグなし'])
+            expect(config.mi_board_struct.children![0].name).toBe('すべて')
+        } finally {
+            i18n.global.locale = 'ja' as never
+        }
     })
 
     test('フォルダの中にある「なし」デバイスを重複生成しない', async () => {

@@ -5,7 +5,7 @@ import type { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import { Kyou } from '@/classes/datas/kyou'
 import { hydrate } from '@/classes/api/hydrate'
 import { new_reload_batch, refresh_kyou } from '@/classes/kyou-reload'
-import { can_decide_query_locally, decide_local_insert, insert_kyou_sorted } from '@/classes/kyou-local-insert'
+import { can_decide_query_locally, decide_local_insert, insert_kyou_rows_sorted } from '@/classes/kyou-local-insert'
 
 /**
  * 追加されたKyouを、列を再検索せずに挿入する。
@@ -80,11 +80,7 @@ export function useRegisteredKyouLocalInsert(options: RegisteredKyouLocalInsertO
         if (decision.kind === 'skip') {
             return true
         }
-        let is_mutated = false
-        for (const row of decision.rows) {
-            is_mutated = insert_kyou_sorted(current_list, row, current_query) || is_mutated
-        }
-        if (is_mutated) {
+        if (insert_kyou_rows_sorted(current_list, decision.rows, current_query)) {
             options.onColumnMutated?.(query_id)
         }
         return true

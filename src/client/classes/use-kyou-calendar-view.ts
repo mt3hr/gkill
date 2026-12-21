@@ -281,6 +281,12 @@ export function useKyouCalendarView(options: {
         if (!e.timed) {
             return e.name
         }
+        if (e.single_edge === 'start') {
+            return i18n.global.t('CALENDAR_MI_START_ONLY_TOOLTIP', { time: hm(e.start), title: e.name })
+        }
+        if (e.single_edge === 'end') {
+            return i18n.global.t('CALENDAR_MI_END_ONLY_TOOLTIP', { time: hm(e.end), title: e.name })
+        }
         if (e.start.getTime() === e.end.getTime()) {
             return `${hm(e.start)} ${e.name}`
         }

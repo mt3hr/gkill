@@ -2,7 +2,7 @@
 
 ## 概要
 
-Go バックエンドのテスト。2082テスト関数、330テストファイル、45パッケージで構成される。API ハンドラ統合テスト、DAO 層テスト、プラグインのサブプロセス管理テスト、プラグインSDKテスト、KFTL パーサテスト、CLI テストを網羅する。
+Go バックエンドのテスト。2087テスト関数、331テストファイル、45パッケージで構成される。API ハンドラ統合テスト、DAO 層テスト、プラグインのサブプロセス管理テスト、プラグインSDKテスト、KFTL パーサテスト、CLI テストを網羅する。
 
 ## テストフレームワーク
 
@@ -68,7 +68,7 @@ src/server/gkill/
 | ユースケース | 3 | write-through のキャッシュ反映、キャッシュ実装の INSERT 列と引数の対応、規約のソーススキャン（下記） |
 | DAO 管理 | 13 | 使われなくなったキャッシュの整理（ADR-0232）、通知配信が配信済みのバージョンに書く更新の欄、通知の定期更新を閉じるとき goroutine が抜けるまで待つこと、GkillDAOManager ライフサイクル、rep を閉じるとき・構築に失敗したときにファイル監視を登録したとおりに外すこと（キャッシュON の MiReKyou を含む）、破損した索引DBを持つrepの扱い（切り離し、書き込み先のfail-closed、`IsEnable`が変わらないこと、失敗時のClose、rep名予測、個別/集約Errorログ、正常時の集約ログ抑止）、Git rep のディレクトリ限定 glob（非リポジトリの混入で全体を失敗させない）、IDF rep だけの読み込み経路（ADR-0307）、読むだけのディレクトリ rep に ID 表を作らないこと（ADR-0223）、manifest の data_type と provides の食い違いの警告（ADR-0317）、リポジトリ定義のパターン展開（rep_file_glob）、`-`・空白・`.`・日本語を含む利用者 ID でもキャッシュ ON の構築・検索・ボード名一覧が通ること、ホームと利用者 ID に `#`・`%41` が入っていても設定 DB・rep の DB をちょうどそのパスに作って開くこと |
 | アカウント | 5 | アカウント CRUD、セッション、アップロード履歴 |
-| 設定 | 3 | サーバ設定、アプリ設定、リポジトリ定義 |
+| 設定 | 4 | サーバ設定、「フォルダを開く」「ファイルを開く」のコマンドの初期値、アプリ設定、リポジトリ定義 |
 | 共有・通知 | 4 | 共有情報 CRUD、通知ターゲット、Web Push の送り先の検査（https の公開されたホストだけ。ADR-0716） |
 | スキル | 1 | 利用者が AI 向けに書くスキルのファイルストア `skills.Store`（rep ではない普通のフォルダ。ADR-0634）。名前の検証、パスの正規化、`joinWithin` で決めたフォルダの外へ出ないこと、zip の取り込みと dry_run の計画、削除 |
 | データの移行 | 2 | `migrate` の手順と起動時の確認（`dao/migration`。ADR-0224）。バージョンを飛ばさない並び、未移行・ダウングレードの拒否、バックアップを取ってから移行すること、何度実行しても同じ結果になること、`--dry_run` |
@@ -82,7 +82,7 @@ src/server/gkill/
 | CLI/Main | 34 | pprof の待受をループバックに限ること（ADR-0716）、共有ロジック（`clear_cache` の各モード・サブコマンド登録・`migrate` サブコマンドと起動時の確認を含む）、書き込み先がホームの外にあるときの注意とホームの中かどうかの判定（ADR-0233）、Windows インストーラーが呼ぶ `setup`（手順の順序と、何度実行しても同じ結果になること）・`plugin`（利用者の設定と保管したログを残す）・`setup --plugin_language`（言語は無いときだけ書く。ADR-0323）・`setup --plugin_archive_sources`（対応するプラグインにだけ書く。ADR-0324）・`autostart`（ログオン時と、意味検索用のデータを毎日作るタスクの XML・両方を止める順序。ADR-1007）とウィンドウなしの起動用 exe、オプション、ログ（子プロセスへ引き継ぐ環境変数と panic しない `InitNamedWith`、ログレベルの規約のソーススキャンを含む）、スレッド、エントリポイント（登録するサブコマンドの集合。`mcp` / `idf` は gkill_server だけ）、パスワード管理、add_tag バッチ（ルール JSON の検証・HTTP投稿と応答判定を含む）、generate_plugin_cache（テスト用プラグインをテストバイナリ自身で起動し、結果行の分類・stdin nil・利用者確認の順序・引数不足で usage だけを返すことを固定）、`install_tools` の引数とホームの決まり方（ADR-1006）、Android のタイムゾーン適用（展開済み絶対パスを渡すこと・packed tzdata の候補順・SQLite と Go の壁時計が食い違ったときの Error 1行）、MCP サブコマンドのつなぎ込み（OAuth 状態ファイルの保存先を含む）、stdio の MCP の自己発行セッション（ADR-0638）、AI アプリへの MCP 登録 `ai_clients`（gkill が書いたままの設定項目だけ消す・AI アプリが起動した gkill を止める。ADR-1005） |
 | プラグイン SDK | 20 | `Run()` の stdio ループ（22本）+ `--gkill-build-cache` の単独モードと同梱プラグインのつなぎ込みのスキャン（5本）+ `EnsureConfig`（4本）+ ZIPスキャン（18本）+ 取り込み元のログの保管（9本。ADR-0324）+ 見つからない取り込み元が消えたのか確かめられないのかの判定（10本。ADR-0325）+ キャッシュDBパス（5本）+ ワード判定 `Query.MatchText`（3本）+ 検索条件の全体 `find_query` の受け取りと `MatchID` / `IDMatcher` / `MatchRep`（5本）+ Android で `time.Local` を端末のゾーンへ直すこと（2本。ADR-0319）+ gkill_log へのログ（8本。`LogDebug` がファイルだけへ出ること・`closeLogging` が何度呼んでも安全なことを含む）+ `chatview/` の本文 HTML（15本。head の決まりと postMessage キー集合・エスケープ・チップ・作業の経過・コードフェンス）+ `configview/` の設定画面 HTML（25本。head の決まりと CSS 変数の定義・postMessage キー集合・エスケープ・進捗の出し分け・フォームと保存スクリプト・Prose 記法） |
 
-**合計 330 ファイル**（上表の合計。`node src/tools/verify_docs.mjs --list` が出す `goTestFiles` と一致する。
+**合計 331 ファイル**（上表の合計。`node src/tools/verify_docs.mjs --list` が出す `goTestFiles` と一致する。
 ずれたら `checkCounts` がエラーにする）。
 
 ## 規約のソーススキャン（`usecase/source_conventions_scan_test.go`）

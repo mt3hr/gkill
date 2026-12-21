@@ -26,3 +26,11 @@ export default function aggregated_value_to_number(value: unknown): number {
     }
     return 0
 }
+
+/** 累積値に、数値として読める値が入っているか。平均は1件も数えていなければ値が無い */
+export function has_aggregated_value(value: unknown): boolean {
+    if (typeof value === "number") {
+        return Number.isFinite(value)
+    }
+    return typeof value === "object" && value !== null && "total_count" in value && value.total_count !== 0
+}

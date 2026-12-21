@@ -189,7 +189,7 @@
                  保存した記録は列へ挿入する（再検索しない）ので、ダイアログの emit は
                  列の中継ハンドラへ渡っていなければならない。
                  出力したファイルの外側のビューはこのスロットへ何も入れない -->
-            <slot name="dialogs" :crud_relay="crudRelayHandlers"
+            <slot name="dialogs" :crud_relay="crudRelayHandlers" :note_saved_tag_names="note_saved_tag_names"
                 :all_columns_request_relay="allColumnsRequestHandlers" :rykv_dialog_relay="rykvDialogRelayHandlers" :querys="querys"
                 :focused_column_index="focused_column_index" />
             <!-- 詳細（ダブルクリックで開く KyouDialog）は**出力 HTML でも使える**。
@@ -301,6 +301,7 @@ const {
     // Event relay objects
     crudRelayHandlers,
     allColumnsRequestHandlers,
+    note_saved_tag_names,
     subViewFocusHandlers,
     rykvDialogRelayHandlers,
 } = useRykvColumns({ props, emits })

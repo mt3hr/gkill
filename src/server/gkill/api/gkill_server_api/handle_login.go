@@ -89,12 +89,12 @@ func (g *GkillServerAPI) HandleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ip := extractIP(r.RemoteAddr)
-	if !g.loginRateLimiter.allow(ip) {
+	rateLimitKey := loginRateLimitKey(r)
+	if !g.loginRateLimiter.allow(rateLimitKey) {
 		// 総当たりの検知に要る。ここだけ1行も出ていなかったので、
 		// レート制限が働いた事実がログのどこにも残っていなかった。
 		slog.Log(r.Context(), gkill_log.Warn, "login rate limited",
-			"remote_addr", fmt.Sprintf("%q", ip),
+			"remote_addr", fmt.Sprintf("%q", rateLimitKey),
 			"user_id", fmt.Sprintf("%q", request.UserID))
 		gkillError := &message.GkillError{
 			ErrorCode:    message.LoginRateLimitError,
@@ -197,6 +197,7 @@ func (g *GkillServerAPI) HandleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	g.loginRateLimiter.refund(rateLimitKey)
 	response.SessionID = sessionID
 	response.Messages = append(response.Messages, &message.GkillMessage{
 		MessageCode: message.LoginSuccessMessage,

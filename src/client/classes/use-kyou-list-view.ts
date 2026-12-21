@@ -34,6 +34,11 @@ export function useKyouListView(options: {
     const kyou_height_px = computed(() => props.kyou_height ? props.kyou_height.toString().concat("px") : "0px")
     const footer_height = computed(() => props.show_footer ? 48 : 0)
     const footer_class = computed(() => props.is_focused_list ? 'focused_list' : '')
+    /**
+     * まだ1度も検索していないか。ホットリロードがオフの列は、開いただけでは検索しない
+     * （オンのときの「検索が始まる直前」と区別するために、設定も見る）
+     */
+    const is_not_searched = computed(() => !has_loaded.value && !is_loading.value && !props.application_config.rykv_hot_reload)
     const sort_button_display = computed(() => sort_button_displays[effective_kyou_sort_type(props.query)])
     // 作成日時・更新日時で並べているときは、その日時を行にも出す（関連日時だけだと、並びの理由が分からない）
     const sort_time_type = computed<'create_time' | 'update_time' | null>(() => {
@@ -315,6 +320,7 @@ export function useKyouListView(options: {
         match_kyous_for_image,
         is_loading,
         has_loaded,
+        is_not_searched,
 
         // Computed
         kyou_height_px,

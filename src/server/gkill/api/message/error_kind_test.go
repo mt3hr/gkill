@@ -103,7 +103,7 @@ func TestErrorKinds_Distribution(t *testing.T) {
 		ErrorKindTooLarge:   1,
 		ErrorKindRateLimit:  1,
 		ErrorKindConfig:     3,
-		ErrorKindServer:     258,
+		ErrorKindServer:     259,
 	}
 	for kind, wantCount := range want {
 		if got[kind] != wantCount {

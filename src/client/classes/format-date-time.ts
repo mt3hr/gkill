@@ -20,6 +20,13 @@ export function format_time(time: Date) {
     return year + '/' + month + '/' + date + '(' + day_of_week + ')' + ' ' + hour + ':' + minute + ':' + second
 }
 
+/** 一覧の行など、幅の狭い場所用の短い日時（"12/22(火) 20:00"）。今年でなければ年も付ける。秒は出さない */
+export function format_short_time(time: Date): string {
+    const pad2 = (n: number): string => ('0' + n).slice(-2)
+    const year = time.getFullYear() === new Date(Date.now()).getFullYear() ? '' : time.getFullYear() + '/'
+    return `${year}${pad2(time.getMonth() + 1)}/${pad2(time.getDate())}(${format_day_of_week(time)}) ${pad2(time.getHours())}:${pad2(time.getMinutes())}`
+}
+
 export function format_number(n: number): string {
     const locale = (i18n.global.locale as unknown as { value: string }).value || i18n.global.locale || 'ja'
     return new Intl.NumberFormat(locale).format(n)

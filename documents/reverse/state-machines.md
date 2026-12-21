@@ -149,7 +149,7 @@ stateDiagram-v2
 
     note right of レート制限中
         gkill_server_api_rate_limit.go
-        IP単位 / 15分 / 10回
+        IP単位 / 15分 / 10回（成功した分は数えない）
         インメモリのスライディングウィンドウ
         /api/set_new_password にも
         同条件の別カウンタがある

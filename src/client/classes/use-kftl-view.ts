@@ -834,7 +834,9 @@ export function useKftlView(options: {
             emits('received_messages', [message])
             // 「、、」でずれた関連時刻を実行中画面へ渡す。ボード・タグツリーの取り直しもこの通知で実行されるので、
             // 再取得（下）を待たずに出す。値は応答の created[].related_time から取る
-            emits('saved_kyou_by_kftl', last_added_request_time_of(saved_records))
+            // 付けたタグの名前も渡す。新しいタグなら、受けた画面が列の条件へ足す
+            // （足さないと、このあと registered_kyou で届く記録がタグの条件に合わず、一覧に出ない）
+            emits('saved_kyou_by_kftl', last_added_request_time_of(saved_records), parsed.tags ?? [])
             // 付けたタグを記録ごとにタグ履歴（追加画面のタグ欄の候補）へ積む。追加画面と同じく
             // 保存が確定してから（積んでから失敗すると履歴だけが動く）。組は記録の登録順なので、
             // 最後に書いた記録のまとまりが履歴の先頭になる

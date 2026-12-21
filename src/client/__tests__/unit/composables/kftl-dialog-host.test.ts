@@ -164,9 +164,9 @@ describe('useKftlDialogHost', () => {
 
         host.dialogRelayHandlers.requested_reload_list()
         const saved_at = new Date(0)
-        host.dialogRelayHandlers.saved_kyou_by_kftl(saved_at)
+        host.dialogRelayHandlers.saved_kyou_by_kftl(saved_at, ['タグ1'])
 
         expect(emits).toHaveBeenCalledWith('requested_reload_list')
-        expect(emits).toHaveBeenCalledWith('saved_kyou_by_kftl', saved_at)
+        expect(emits).toHaveBeenCalledWith('saved_kyou_by_kftl', saved_at, ['タグ1'])
     })
 })

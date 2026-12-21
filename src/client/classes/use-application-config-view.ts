@@ -53,7 +53,8 @@ export function useApplicationConfigView(options: {
     const manage_skill_list_dialog = ref<ComponentRef | null>(null)
 
     // ── State refs ──
-    const pages = ref([
+    // 言語を変えたときに名前も変わるよう computed にする
+    const pages = computed(() => [
         { app_name: i18n.global.t('RYKV_APP_NAME'), page_name: 'rykv' },
         { app_name: i18n.global.t('MI_APP_NAME'), page_name: 'mi' },
         { app_name: i18n.global.t('KFTL_APP_NAME'), page_name: 'kftl' },

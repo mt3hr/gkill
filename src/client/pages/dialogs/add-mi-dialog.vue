@@ -19,6 +19,7 @@
         <v-card variant="flat" class="pa-2">
 
         <AddMiView :application_config="application_config" :gkill_api="gkill_api"
+          :initial_board_name="initial_board_name"
           @requested_close_dialog="hide()" v-on="crudRelayHandlers" />
         </v-card>
 </div>
@@ -34,7 +35,7 @@ import { useAddMiDialog } from '@/classes/use-add-mi-dialog'
 
 const props = defineProps<AddMiDialogProps>()
 const emits = defineEmits<KyouViewEmits>()
-const { crudRelayHandlers, is_show_dialog, ui, show, hide } = useAddMiDialog({ props, emits })
+const { crudRelayHandlers, initial_board_name, is_show_dialog, ui, show, hide } = useAddMiDialog({ props, emits })
 defineExpose({ show, hide })
 </script>
 

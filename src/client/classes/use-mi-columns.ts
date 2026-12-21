@@ -495,7 +495,7 @@ export function useMiColumns(options: {
     // デフォルトクエリは「絞らない」を tags の具体的な一覧にして保存するので、
     // タグが1つも無い時期に作られた列は tags = ["no tags"] で凍り、
     // **タグを付けて追加した記録が追加直後に一覧から消える**（エラーも警告も出ない）
-    const { onRegisteredTag: note_registered_tag, apply_new_tag_names } = useRegisteredTagColumnFilter({
+    const { onRegisteredTag: note_registered_tag, onSavedTagNames, apply_new_tag_names } = useRegisteredTagColumnFilter({
         querys: querys,
         querys_backup: querys_backup,
         is_known_tag_name: (tag_name: string) => tag_exists_in_tag_struct(tag_name, props.application_config.tag_struct),
@@ -1233,6 +1233,13 @@ export function useMiColumns(options: {
         'received_messages': (messages: Array<GkillMessage>) => emits('received_messages', messages),
     }
 
+    /** メモ帳の保存で付いたタグ。ラッパは `saved_kyou_by_kftl` を親へ emit する前に呼ぶこと（registered_tag と同じ理由） */
+    function note_saved_tag_names(tag_names: Array<string>): void {
+        for (const tag_name of onSavedTagNames(tag_names)) {
+            publish_kyou_change({ kind: 'registered_tag', tag_name: tag_name }, new_reload_batch())
+        }
+    }
+
     const allColumnsRequestHandlers = {
         'requested_reload_kyou': (kyou: Kyou) => {
             const requested_at = new_reload_batch()
@@ -1340,6 +1347,7 @@ export function useMiColumns(options: {
         // Event relay objects
         crudRelayHandlers,
         allColumnsRequestHandlers,
+        note_saved_tag_names,
         subViewFocusHandlers,
         onColumnRequestedReloadList,
         rykvDialogRelayHandlers,

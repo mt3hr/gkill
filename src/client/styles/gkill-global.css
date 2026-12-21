@@ -424,6 +424,10 @@ div.v-sheet.v-picker.v-date-picker > .v-picker__header-wrapper {
 .gkill-floating-dialog {
   border-radius: 12px;
   max-width: 85vw;
+  /* 画面の高さに収め、入り切らない分は本文(__body)をスクロールさせる。8px は位置の余白（use-floating-dialog.ts の margin）。
+     これが無いと、高さの低い画面で見出しの分だけ下へはみ出し、一番下のボタンが押せない */
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
   box-shadow: 0 0 8px silver;
   display: flex;
   flex-direction: column;
@@ -440,6 +444,7 @@ div.v-sheet.v-picker.v-date-picker > .v-picker__header-wrapper {
 }
 
 .gkill-floating-dialog__header {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -490,6 +495,7 @@ div.v-sheet.v-picker.v-date-picker > .v-picker__header-wrapper {
   width: min(500px, 85vw);
   max-width: 85vw;
   max-height: 92vh;
+  min-height: 0;
   overflow: auto;
   overflow-x: hidden;
   background-color: rgba(var(--v-theme-background));
@@ -504,7 +510,13 @@ div.v-sheet.v-picker.v-date-picker > .v-picker__header-wrapper {
   flex: 1 1 auto;
 }
 
-/* 上の規則は「ダイアログの中身はカード1枚」を前提にした子孫セレクタ。
+/* 追加・編集画面の下に出す対象の記録。縮めてよいままだと、高さが足りないときにここだけが高さ0になって見えなくなる。
+   縮めずに置いて、外側のカードごとスクロールさせる */
+.gkill-floating-dialog__body .v-card > .v-card:has(> .kyou_view_root) {
+  flex-shrink: 0;
+}
+
+/* 上の .v-card の規則は「ダイアログの中身はカード1枚」を前提にした子孫セレクタ。
    Kyou の一覧や1件を載せるダイアログでは、各 Kyou の v-card
    （kmemo-view.vue などが型ごとに描くカード）まで影響して
    **行ごとに独立したスクロール領域**にしてしまい、画面で見たときと形が変わる。

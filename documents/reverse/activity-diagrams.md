@@ -289,7 +289,7 @@ flowchart TD
 ```mermaid
 flowchart TD
     Start([ログインリクエスト受信]) --> DecodeReq[JSONリクエストデコード]
-    DecodeReq --> RateLimit{レート制限チェック<br>IP単位15分間10回}
+    DecodeReq --> RateLimit{レート制限チェック<br>IP単位15分間10回<br>成功した分は数えない}
     RateLimit -->|超過| ErrorRate([ERR000374<br>レート制限エラー])
     RateLimit -->|OK| GetAccount[AccountDAO.GetAccount<br>user_idで検索]
 

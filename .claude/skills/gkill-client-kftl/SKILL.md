@@ -29,7 +29,7 @@ ADR-0503 の「`/mood` 単独で気分0を書かない」は Go だけに入り�
 - **送信は `do_submit` で「送信対象タブの本文を `parse_kftl_text` → `invalid_lines` があれば止める → `tags` / `mi_board_names` で
   未登録のタグ・未登録のボード名の確認 → `submit_kftl_text`（`idempotency_key` は送信ごとに新しい UUID）→ `created[]` を
   `fetch_committed_kyou` で取得し直して `registered_kyou` / `updated_kyou`」。** 表示用の `invalid_line_numbers` で送信の可否を決めない
-  （アクティブタブのもので、しかも遅れて届く）。**`saved_kyou_by_kftl` は `created[].related_time` の最大値で、取得のやり直し（`get_kyou`）の前に出す**
+  （アクティブタブのもので、しかも遅れて届く）。**`saved_kyou_by_kftl` は `created[].related_time` の最大値と、書いたタグの名前（2つ目の引数。画面が、新しいタグを列の条件へ足すのに使う）で、取得のやり直し（`get_kyou`）の前に出す**
   —— ボード・タグツリーの取り直しがこの通知をきっかけに始まるので、取得のやり直しの後ろへ回すと保存直後に一覧へ移ったとき新しいタグが
   ツリーに無いまま絞られ、記録が見えない（`kftl-submit-emits.test.ts`「再取得（get_kyou）より前に」が確かめる）
 - **保存が成功したあと、`parse_kftl_text` の応答 `tag_groups`（記録ごとのタグの組。タグの無い記録は入れず、繰り返しの複製は1つにまとめる）を

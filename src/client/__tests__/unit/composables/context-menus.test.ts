@@ -172,13 +172,15 @@ describe('useKmemoContextMenu', () => {
     expect(props.gkill_api.push_tag_to_history).toHaveBeenCalledWith('テスト')
   })
 
-  test('open_folder() calls gkill_api.open_directory', async () => {
-    await menu.open_folder()
-    expect(props.gkill_api.open_directory).toHaveBeenCalled()
-  })
+  // メモなどはデータベースの中にあり、開いても記録そのものは見られない。開く項目はファイルの記録だけが持つ
+  test('ファイルの記録だけが「フォルダを開く」「ファイルを開く」を持つ', async () => {
+    expect('open_folder' in menu).toBe(false)
+    expect('open_file' in menu).toBe(false)
 
-  test('open_file() calls gkill_api.open_file', async () => {
-    await menu.open_file()
+    const idf_menu = useIDFKyouContextMenu({ props: props as never, emits: emits as never })
+    await idf_menu.open_folder()
+    expect(props.gkill_api.open_directory).toHaveBeenCalled()
+    await idf_menu.open_file()
     expect(props.gkill_api.open_file).toHaveBeenCalled()
   })
 
@@ -209,8 +211,6 @@ describe('useKmemoContextMenu', () => {
     expect(typeof menu.show_confirm_delete_kyou_dialog).toBe('function')
     expect(typeof menu.show_confirm_rekyou_dialog).toBe('function')
     expect(typeof menu.show_kyou_histories_dialog).toBe('function')
-    expect(typeof menu.open_folder).toBe('function')
-    expect(typeof menu.open_file).toBe('function')
     expect(typeof menu.add_tag_from_history).toBe('function')
   })
 })

@@ -1,5 +1,6 @@
 
 
+import { restore_reserved_struct_names } from '@/classes/datas/config/reserved-struct-names'
 import { ApplicationConfig } from "../datas/config/application-config"
 import { ServerConfig } from "../datas/config/server-config"
 import { FOLDABLE_STRUCT_ROOT_KEY } from "@/pages/views/foldable-struct-model"
@@ -2057,12 +2058,15 @@ export class GkillAPI {
 
         async update_application_config(req: UpdateApplicationConfigRequest): Promise<UpdateApplicationConfigResponse> {
                 this.set_use_dark_theme(req.application_config.use_dark_theme)
+                // 用意されたノードの表示名（「タグなし」など）を、言語によらない値へ戻して保存する。画面のツリーは変えない
+                const body = JSON.parse(JSON.stringify(req))
+                restore_reserved_struct_names(body.application_config)
                 const res = await this.gkill_fetch(this.update_application_config_address, {
                         'method': this.update_application_config_method,
                         headers: {
                                 'Content-Type': 'application/json'
                         },
-                        body: JSON.stringify(req),
+                        body: JSON.stringify(body),
                         signal: req.abort_controller?.signal,
                 })
                 const json = await res.json()
@@ -2326,6 +2330,7 @@ export class GkillAPI {
                 response.urlogs = await hydrate_list(json.urlogs, () => new URLog())
                 response.idf_kyous = await hydrate_list(json.idf_kyous, () => new IDFKyou())
                 response.rekyous = await hydrate_list(json.rekyous, () => new ReKyou())
+                response.mirekyous = await hydrate_list(json.mirekyous, () => new MiReKyou())
                 response.git_commit_logs = await hydrate_list(json.git_commit_logs, () => new GitCommitLog())
                 response.gps_logs = await hydrate_list(json.gps_logs, () => new GPSLog())
                 response.attached_tags = await hydrate_list(json.attached_tags, () => new Tag())

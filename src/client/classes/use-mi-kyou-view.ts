@@ -9,6 +9,7 @@ import type { KyouViewEmits } from '@/pages/views/kyou-view-emits'
 import delete_gkill_kyou_cache from '@/classes/delete-gkill-cache'
 import type { ComponentRef } from '@/classes/component-ref'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
+import { format_short_time } from '@/classes/format-date-time'
 import { useDeviceKind } from '@/classes/use-device-kind'
 
 export function useMiKyouView(options: {
@@ -24,6 +25,23 @@ export function useMiKyouView(options: {
     // タブレット・スマートフォンでは長押しでcontextmenuイベントを発火させるため。
     const { is_pc } = useDeviceKind()
     const effective_draggable = computed(() => is_pc.value && (props.draggable ?? false))
+
+    // ── Computed ──
+    /** 一覧の行に出す、日時をまとめた1行。幅が足りないと後ろから切れるので、見落とすと困る期限を先にする */
+    const time_line = computed(() => {
+        const mi = props.kyou.typed_mi
+        if (!mi) {
+            return ''
+        }
+        const parts: Array<[string, Date | null | undefined]> = [
+            ['MI_ROW_LIMIT_LABEL', mi.limit_time],
+            ['MI_ROW_START_LABEL', mi.estimate_start_time],
+            ['MI_ROW_END_LABEL', mi.estimate_end_time],
+        ]
+        return parts
+            .flatMap(([label_key, time]) => time ? [`${i18n.global.t(label_key)} ${format_short_time(time)}`] : [])
+            .join('　')
+    })
 
     // ── State refs ──
     const is_requested_submit = ref(false)
@@ -138,6 +156,7 @@ export function useMiKyouView(options: {
         is_requested_submit,
         is_checked_mi,
         effective_draggable,
+        time_line,
 
         // Business logic
         show_context_menu,

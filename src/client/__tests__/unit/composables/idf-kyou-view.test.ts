@@ -217,8 +217,10 @@ describe('useIDFKyouView Markdown相対リンク → KyouDialog', () => {
         } as unknown as MouseEvent
     }
 
+    // デフォルトは一覧の行（ダブルクリックで開く）。詳細画面のテストは is_image_request_to_thumb_size を false にする
     function createPropsWithAPI(api: unknown, enable_dialog = true, enable_md_link_dialog?: boolean): IDFKyouProps {
         const props = createProps('note.md', '/files/rep1/note.md')
+        ;(props as unknown as { is_image_request_to_thumb_size: boolean }).is_image_request_to_thumb_size = true
         // デフォルトの関数を残したまま、テストが見たい API だけを差し替える
         ;(props as unknown as { gkill_api: unknown }).gkill_api = { ...default_api_stub(), ...(api as object) }
         ;(props as unknown as { enable_dialog: boolean }).enable_dialog = enable_dialog
@@ -226,14 +228,47 @@ describe('useIDFKyouView Markdown相対リンク → KyouDialog', () => {
         return props
     }
 
-    it('シングルクリックは遷移を無効化する (誤って新規タブが開かないように)', () => {
+    it('一覧の行では、1回のクリックで開かない（ブラウザの遷移も止める）', () => {
         const anchor = createMdLinkAnchor('index.md', '/files/rep1/index.md')
-        const props = createPropsWithAPI({})
+        const open_mock = vi.fn()
+        vi.stubGlobal('open', open_mock)
+        const props = createPropsWithAPI({}, false)
         const { onMarkdownContentClick } = useIDFKyouView({ props, emits: noop_emits })
 
-        const e = createMouseEvent(anchor)
+        const e = createMouseEvent(anchor, { detail: 1 })
         onMarkdownContentClick(e)
         expect(e.preventDefault).toHaveBeenCalled()
+        expect(open_mock).not.toHaveBeenCalled()
+    })
+
+    it('Enter キーで押したときは、一覧の行でも開く', () => {
+        const anchor = createMdLinkAnchor('index.md', '/files/rep1/index.md')
+        const open_mock = vi.fn()
+        vi.stubGlobal('open', open_mock)
+        const props = createPropsWithAPI({}, false)
+        const { onMarkdownContentClick } = useIDFKyouView({ props, emits: noop_emits })
+
+        onMarkdownContentClick(createMouseEvent(anchor, { detail: 0 }))
+        expect(open_mock).toHaveBeenCalledTimes(1)
+    })
+
+    it('詳細画面では1回のクリックで開く。ダブルクリックしても2つ開かない', async () => {
+        const anchor = createMdLinkAnchor('index.md', '/files/rep1/index.md')
+        const open_mock = vi.fn()
+        vi.stubGlobal('open', open_mock)
+        const props = createPropsWithAPI({}, false)
+        ;(props as unknown as { is_image_request_to_thumb_size: boolean }).is_image_request_to_thumb_size = false
+        const { onMarkdownContentClick, onMarkdownContentDblclick } = useIDFKyouView({ props, emits: noop_emits })
+
+        // ブラウザが1回のダブルクリックで出すイベントの並び
+        onMarkdownContentClick(createMouseEvent(anchor, { detail: 1 }))
+        onMarkdownContentClick(createMouseEvent(anchor, { detail: 2 }))
+        const dblclick = createMouseEvent(anchor, { detail: 2 })
+        await onMarkdownContentDblclick(dblclick)
+
+        expect(open_mock).toHaveBeenCalledTimes(1)
+        // いま見ている記録のダイアログも開かせない
+        expect(dblclick.stopPropagation).toHaveBeenCalled()
     })
 
     it('修飾キー付きシングルクリックはブラウザデフォルトの動作に任せる', () => {

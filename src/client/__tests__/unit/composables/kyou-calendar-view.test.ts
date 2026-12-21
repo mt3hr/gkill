@@ -75,6 +75,19 @@ describe('useKyouCalendarView', () => {
         document.body.innerHTML = ''
     })
 
+    it('開始か終了の片方だけのタスクの吹き出しには、補った時刻を出さない', () => {
+        const { app, api } = mount({ kyous: [], is_active: false })
+        const event = { key: 'k', name: 'タスク', kyou: {}, timed: true, start: new Date(2026, 10, 15, 20, 0, 0), end: new Date(2026, 10, 15, 20, 30, 0) }
+        const start_only = api.event_tooltip({ ...event, single_edge: 'start' })
+        expect(start_only).toContain('20:00')
+        expect(start_only).not.toContain('20:30')
+        const end_only = api.event_tooltip({ ...event, single_edge: 'end' })
+        expect(end_only).toContain('20:30')
+        expect(end_only).not.toContain('20:00')
+        expect(api.event_tooltip({ ...event, single_edge: null })).toContain('20:00 - 20:30')
+        app.unmount()
+    })
+
     it('表示範囲ぶんを1回でまとめて取得し、行の種類ごとの重複は ID でまとめてから渡す', async () => {
         const kyous = [
             make_kyou('t1', 'timeis_start', new Date(2026, 10, 15, 9, 0, 0)),

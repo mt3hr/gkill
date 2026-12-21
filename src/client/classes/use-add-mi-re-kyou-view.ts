@@ -307,7 +307,10 @@ export function useAddMiReKyouView(options: {
         show_limit_time_menu: schedule.show_limit_time_menu,
 
         // Business logic / template handlers
-        update_board_name: schedule.update_board_name,
+        update_board_name: (board_name: string): void => {
+            schedule.update_board_name(board_name)
+            confirm_unknown_mi_board.note_created_mi_board(board_name)
+        },
         show_new_board_name_dialog: schedule.show_new_board_name_dialog,
         now_to_estimate_start_date_time: schedule.now_to_estimate_start_date_time,
         now_to_estimate_end_date_time: schedule.now_to_estimate_end_date_time,

@@ -73,8 +73,9 @@ export function useMiView(options: {
         add_timeis_dialog.value?.show()
     }
 
-    function show_mi_dialog(): void {
-        add_mi_dialog.value?.show()
+    /** board_name は見ている列のボード名（「すべて」の列では null） */
+    function show_mi_dialog(board_name: string | null): void {
+        add_mi_dialog.value?.show(board_name ?? '')
     }
 
     function show_nlog_dialog(): void {

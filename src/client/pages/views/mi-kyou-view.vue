@@ -2,14 +2,18 @@
     <v-card elevation="0" @contextmenu.prevent="show_context_menu" :width="width" :height="height" :draggable="effective_draggable"
         @dragstart="(e: DragEvent) => onDragStart(e)">
         <div v-if="kyou.typed_mi" class="mi_head">
+            <!-- 高さの低い行（ボードの列）では、下の日時の行が収まるようにチェックボックスを詰める -->
             <v-checkbox class="mi_check" v-model="is_checked_mi" hide-details @click="clicked_mi_check()"
-                :readonly="is_requested_submit" />
+                :density="is_row_height(height) ? 'compact' : 'default'"
+                :readonly="is_requested_submit || is_readonly_mi_check" />
             <div class="py-1 mi_title" :class="{ mi_title_checked: is_checked_mi, mi_title_in_list: is_fixed_height(height) }" :title="kyou.typed_mi.title">{{ kyou.typed_mi.title }}</div>
             <v-card-title class="mi_board">
                 <div class="py-1 mi_board_name">{{ kyou.typed_mi.board_name }}</div>
             </v-card-title>
         </div>
-        <div :style="{ 'padding-top': '30px' }">
+        <!-- 一覧の行は高さが固定なので、日時を1行にまとめる。長くて切れたぶんは title で読める -->
+        <div v-if="is_fixed_height(height)" class="mi_times_in_list" :title="time_line">{{ time_line }}</div>
+        <div v-else>
             <div v-if="kyou.typed_mi && kyou.typed_mi.estimate_start_time">
                 <span>{{ i18n.global.t("MI_START_DATE_TIME_TITLE") }}：</span>
                 <span>{{ format_time(kyou.typed_mi.estimate_start_time) }}</span>
@@ -37,7 +41,7 @@ import type { MiKyouViewProps } from './mi-kyou-view-props'
 import type { KyouViewEmits } from './kyou-view-emits'
 import { format_time } from '@/classes/format-date-time'
 import { useMiKyouView } from '@/classes/use-mi-kyou-view'
-import { is_fixed_height } from '@/classes/kyou-row-height'
+import { is_fixed_height, is_row_height } from '@/classes/kyou-row-height'
 
 const props = defineProps<MiKyouViewProps>()
 const emits = defineEmits<KyouViewEmits>()
@@ -48,6 +52,7 @@ const {
     is_requested_submit,
     is_checked_mi,
     effective_draggable,
+    time_line,
     show_context_menu,
     clicked_mi_check,
     onDragStart,
@@ -82,6 +87,12 @@ defineExpose({ show_context_menu })
 }
 
 .mi_title_in_list {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mi_times_in_list {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

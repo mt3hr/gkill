@@ -710,8 +710,6 @@ GitCommitLogContextMenu と同じ項目を持つ。**「プラグイン設定」
 | 通知を追加 | 常時 |
 | 内容コピー | 常時 |
 | IDをコピー | 常時 |
-| フォルダを開く | `session_is_local` 時のみ |
-| ファイルを開く | `session_is_local` 時のみ |
 
 ### 実装ファイル
 

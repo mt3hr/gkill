@@ -119,7 +119,7 @@ func TestHandleGetSharedKyous_TimeOnlyReturnsOnlyTaskTimes(t *testing.T) {
 				}
 				for typeName, count := range map[string]int{
 					"Kmemos": len(getResp.Kmemos), "Nlogs": len(getResp.Nlogs), "TimeIss": len(getResp.TimeIss),
-					"ReKyous": len(getResp.ReKyous), "GPSLogs": len(getResp.GPSLogs),
+					"ReKyous": len(getResp.ReKyous), "MiReKyous": len(getResp.MiReKyous), "GPSLogs": len(getResp.GPSLogs),
 					"AttachedTags": len(getResp.AttachedTags), "AttachedTexts": len(getResp.AttachedTexts),
 					"AttachedTimeIss": len(getResp.AttachedTimeIss), "AttachedTimeIsKyous": len(getResp.AttachedTimeIsKyous),
 				} {

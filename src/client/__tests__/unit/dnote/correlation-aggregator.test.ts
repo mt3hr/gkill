@@ -26,6 +26,7 @@ function point(index: number, value: number, observed = true): DnoteTrendPoint {
     bucket_key: `2026-08-${String(index + 1).padStart(2, "0")}`,
     label: `8/${index + 1}`,
     value,
+    has_value: observed,
     value_string: value.toString(),
     match_kyous: observed ? [{} as never] : [],
   }

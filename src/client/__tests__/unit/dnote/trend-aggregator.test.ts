@@ -407,6 +407,26 @@ describe('時刻平均の 0 時またぎ', () => {
   })
 })
 
+describe('has_value は「0 だった」と「記録が無い」を区別する', () => {
+  test('平均は、記録の無い日の has_value が false になる', async () => {
+    const aggregator = new DnoteTrendAggregator(new DataTypePrefixPredicate('timeis'), new AggregateAverageTimeIsStartTime(), 'day')
+    const kyous = [new Date(2026, 6, 1, 7, 0), new Date(2026, 6, 3, 9, 0)].map((start) => {
+      const obj = makeKyouWithTimeis()
+      obj.related_time = start
+      obj.typed_timeis = makeTimeis({ start_time: start, end_time: new Date(start.getTime() + 60 * 60 * 1000) }) as never
+      obj.clone = () => ({ ...obj })
+      return obj as never
+    })
+    const query = {
+      calendar_start_time: new Date(2026, 6, 1, 0, 0),
+      calendar_end_time: new Date(2026, 6, 3, 23, 59, 59),
+      clone(): unknown { return { ...this } },
+    } as never
+    const points = await aggregator.aggregate_trend(controller, kyous, query, true)
+    expect(points.map(p => p.has_value)).toEqual([true, false, true])
+  })
+})
+
 describe('aggregated_value_to_number', () => {
   test('null and undefined map to 0', () => {
     expect(aggregated_value_to_number(null)).toBe(0)

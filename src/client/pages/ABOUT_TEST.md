@@ -2,7 +2,7 @@
 
 ## 概要
 
-ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、56 specファイル288テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
+ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、57 specファイル292テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
 
 ## E2E の書き方の規約
 
@@ -75,7 +75,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 
 ## テストファイル一覧
 
-### E2E テスト（56 specファイル, 288テスト宣言）
+### E2E テスト（57 specファイル, 292テスト宣言）
 
 #### ページ表示・ナビゲーション系（16ファイル）
 
@@ -130,6 +130,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/edit-readonly-loading.spec.ts` | Edit系ダイアログの Loading 中 readonly 化とロード完了後の編集可能復帰（API の応答をわざと遅らせて検証） |
 | `src/client/__tests__/e2e/re-kyou.spec.ts` | ReKyou（リポスト）の行を右クリックしたとき、入れ子の参照先ではなくリポスト自身のコンテキストメニューが出ること |
 | `src/client/__tests__/e2e/context-menu-viewport.spec.ts` | コンテキストメニューの外接矩形がビューポートに収まること（縦に狭い画面で上向きに反転する経路）。「メニューが出た」だけでは自前クランプ時代でも通るので矩形を測る |
+| `src/client/__tests__/e2e/low-height.spec.ts` | 高さの低い画面で、ダイアログが画面に収まって一番下のボタンまで届くこと、最初のアカウントの登録画面をスクロールできること |
 | `src/client/__tests__/e2e/rykv-columns.spec.ts` | rykv の複数列×検索: 別列で検索した結果が検索した列だけに反映される、列リロード・列削除で他列の絞り込みが変わらない、並び順アイコンで切り替わり開き直しても残る |
 | `src/client/__tests__/e2e/mi-board-columns.spec.ts` | mi のボード列×検索: 各ボードの列に自ボードのタスクだけが出る、ボードクリック後に別列で検索してもボード名表示と検索条件が別の列の内容に変わらない |
 | `src/client/__tests__/e2e/saved-find-query.spec.ts` | 保存済み検索条件: 設定画面で登録→設定適用→ライフログビューのサイドバーFABから呼び出してサイドバーへ反映、タスク側は未登録なのでFAB非表示 |
@@ -148,7 +149,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/plugin-config.spec.ts` | プラグイン設定の導線（ADR-0714）: 管理者は設定 → サーバ設定 → アカウント管理 → 行の「プラグイン設定」で5枚目のダイアログまで開いて「プラグインはまだありません」が出ること、一般利用者には設定画面に「サーバ設定」ボタンが出ないこと |
 | `src/client/__tests__/e2e/user-content-sandbox.spec.ts` | 取り込んだ HTML ファイルを `/files/` で開くと、中のスクリプトは動くが `document.cookie` と `localStorage` は例外になること（ADR-0711。CSP は `sandbox allow-scripts allow-downloads allow-modals` で `allow-same-origin` 無し）。合成の HTML を `/api/upload_files` で `Files` rep へ上げて開く。拡張子ごとのヘッダの値は Go の `handle_file_serve_test.go` / `handle_zip_cache_file_serve_test.go` が固定する |
 
-### Composable ユニットテスト（88ファイル）
+### Composable ユニットテスト（89ファイル）
 
 | ファイル | テスト内容 |
 |---------|-----------|
@@ -161,6 +162,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/page-composables.test.ts` | ページレベル Composable |
 | `src/client/__tests__/unit/composables/query-composables.test.ts` | クエリ操作 Composable パターン。「時間帯」の時刻欄は × が `""` を入れることで未指定（`null`）へ戻る（`null` を入れると `=== ""` 判定に当たらない。ADR-0419） |
 | `src/client/__tests__/unit/composables/save-clipboard-to-file-dialog.test.ts` | クリップボード保存ダイアログ Composable（初期状態、MIME判定、ファイルサイズ表示、load_clipboard エラーパス、save_or_confirm、useScopedCtrlVForClipboard キー処理） |
+| `src/client/__tests__/unit/composables/lantana-reset.test.ts` | 気分の追加・編集画面の「リセット」が、押した花を元に戻すこと |
 | `src/client/__tests__/unit/composables/struct-element-description.test.ts` | 設定ツリー6種類（タグ / 記録保管場所 / 記録種別 / プロファイル / ボード / メモ帳テンプレート）の要素追加・編集 Composable。同じテストを表の各行で実行し、`apply()` が「説明」を設定し直すこと、ボードの要素編集が説明以外の欄（key / name / children / is_dir / check_when_inited）を保つこと、ボードの編集ダイアログはルート行では開かないこと |
 | `src/client/__tests__/unit/composables/edit-mi-board-struct-element-dialog.test.ts` | ボードの要素編集ダイアログ Composable。`show(struct)` が編集対象を設定して開き、`hide()` と Escape が履歴を戻す閉じ方（`close_dialog_via_history`）を使うこと |
 | `src/client/__tests__/unit/composables/idf-kyou-view.test.ts` | IDFKyou ビュー Composable（Markdown リッチ表示、拡張子判定、相対リンクの対象記録解決、動画の preload: 詳細ペイン・ダイアログは `metadata` で再生前から全体の長さを出し、一覧は `none` のまま。描画した `<video>` の属性まで見る）。テキストと Markdown の全文表示（一覧の行は2,000文字まで、100万文字を超えるファイルは「全文を表示」を押すまで先頭だけ） |

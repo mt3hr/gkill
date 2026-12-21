@@ -1,6 +1,8 @@
 package gkill_server_api
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 )
@@ -53,6 +55,48 @@ func TestRateLimiter_WindowExpiry(t *testing.T) {
 	// Should be allowed because old attempts are outside the window
 	if !rl.allow(ip) {
 		t.Fatal("should be allowed after window expiry")
+	}
+}
+
+// ログインに成功した分は数えないこと、取り消すのが1回だけであることを確かめる。
+func TestRateLimiter_RefundReturnsOnlyOneAttempt(t *testing.T) {
+	rl := newLoginRateLimiter()
+	for range 9 {
+		rl.allow("10.0.0.1")
+	}
+	// 失敗9回のあとに成功を何度繰り返しても、残りの1回は使い切られない
+	for i := range 20 {
+		if !rl.allow("10.0.0.1") {
+			t.Fatalf("成功 %d 回目が回数制限で止まった", i+1)
+		}
+		rl.refund("10.0.0.1")
+	}
+	if !rl.allow("10.0.0.1") {
+		t.Fatal("失敗10回目が止まった")
+	}
+	if rl.allow("10.0.0.1") {
+		t.Fatal("成功で失敗の回数まで消えている")
+	}
+}
+
+// 中継されたログインが、同じアドレスからの直接のログインと別に数えられること、
+// 転送ヘッダの値を変えても枠が増えないことを確かめる。
+func TestLoginRateLimitKey_SeparatesForwardedRequests(t *testing.T) {
+	newRequest := func(forwardedFor string) *http.Request {
+		r := httptest.NewRequest(http.MethodPost, "/api/login", nil)
+		r.RemoteAddr = "127.0.0.1:50000"
+		if forwardedFor != "" {
+			r.Header.Set("X-Forwarded-For", forwardedFor)
+		}
+		return r
+	}
+	direct := loginRateLimitKey(newRequest(""))
+	forwarded := loginRateLimitKey(newRequest("192.0.2.10"))
+	if direct == forwarded {
+		t.Error("中継されたログインが、直接のログインと同じ枠になっている")
+	}
+	if other := loginRateLimitKey(newRequest("192.0.2.11")); other != forwarded {
+		t.Error("転送ヘッダの値で枠が分かれている（値を変えるだけで制限を避けられる）")
 	}
 }
 

@@ -26,7 +26,7 @@ export interface RudbeckiaPageDialogHostEmits {
     (e: 'deleted_notification', deleted_notification: Notification): void
     (e: 'requested_show_application_config_dialog'): void
     (e: 'requested_reload_application_config'): void
-    (e: 'saved_kyou_by_kftl', last_added_request_time: Date): void
+    (e: 'saved_kyou_by_kftl', last_added_request_time: Date, tag_names: Array<string>): void
     (e: 'requested_open_page', kind: RudbeckiaPageKind): void
     (e: 'requested_navigate_page', page_name: string): void
 }

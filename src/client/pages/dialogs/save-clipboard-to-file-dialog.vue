@@ -79,7 +79,7 @@
           <v-alert v-if="show_already_saved_confirm" type="warning" variant="tonal" class="ma-2" density="compact">
             {{ i18n.global.t('CLIPBOARD_ALREADY_SAVED_CONFIRM_MESSAGE') }}
             <div class="mt-1">
-              <v-btn size="small" color="warning" variant="tonal" @click="force_save">
+              <v-btn size="small" color="warning" variant="tonal" :disabled="is_saving" @click="force_save">
                 {{ i18n.global.t('CLIPBOARD_ALREADY_SAVED_SAVE_AGAIN_TITLE') }}
               </v-btn>
             </div>
@@ -88,7 +88,7 @@
           <!-- Actions -->
           <v-card-actions class="pt-0 flex-row-reverse gkill-dialog-actions">
             <v-btn ref="save_btn" color="primary" variant="flat"
-              :disabled="!clipboard_blob || is_loading"
+              :disabled="!clipboard_blob || is_loading || is_saving"
               @click="save_or_confirm" @keydown.enter.prevent="save_or_confirm">
               {{ i18n.global.t('SAVE_TITLE') }}
             </v-btn>
@@ -120,7 +120,7 @@ import { useSaveClipboardToFileDialog } from '@/classes/use-save-clipboard-to-fi
 
 const props = defineProps<SaveClipboardToFileDialogProps>()
 const emits = defineEmits<KyouViewEmits>()
-const { is_show_dialog, is_loading, clipboard_blob, filename, preview_url, text_preview, error_message_key, target_rep_names, target_rep_name, conflict_behavior, show_filename_editor, show_already_saved_confirm, show_saved_snackbar, save_btn, set_dialog_el, is_image_type, is_text_type, type_display_name, file_size_display, save_or_confirm, force_save, show, hide, ui } = useSaveClipboardToFileDialog({ props, emits })
+const { is_show_dialog, is_loading, is_saving, clipboard_blob, filename, preview_url, text_preview, error_message_key, target_rep_names, target_rep_name, conflict_behavior, show_filename_editor, show_already_saved_confirm, show_saved_snackbar, save_btn, set_dialog_el, is_image_type, is_text_type, type_display_name, file_size_display, save_or_confirm, force_save, show, hide, ui } = useSaveClipboardToFileDialog({ props, emits })
 defineExpose({ show, hide })
 </script>
 

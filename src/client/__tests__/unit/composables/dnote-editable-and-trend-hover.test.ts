@@ -25,6 +25,11 @@ vi.mock('@/pages/dialogs/confirm-delete-dnote-trend-graph-dialog.vue', () => ({
 
 import DnoteTrendGraphView from '@/pages/views/dnote-trend-graph-view.vue'
 import DnoteTrendGraphQuery from '@/pages/views/dnote-trend-graph-query'
+import { ref } from 'vue'
+import type DnoteAggregateTarget from '@/classes/dnote/dnote-aggregate-target'
+import AggregateAverageLantanaMood from '@/classes/dnote/dnote-aggregate-target/aggregate-average-lantana-mood'
+import AggregateCountKyou from '@/classes/dnote/dnote-aggregate-target/aggregate-count-kyou'
+import { useDnoteTrendGraphView } from '@/classes/use-dnote-trend-graph-view'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import { useDnoteView } from '@/classes/use-dnote-view'
 import { useEditDnoteDialog } from '@/classes/use-edit-dnote-dialog'
@@ -63,6 +68,37 @@ describe('推移グラフは点が0個のとき v-sparkline を描かない', ()
         await exposed.reset()
         await wrapper.vm.$nextTick()
         expect(wrapper.find('v-sparkline').exists(), 'リセットで点が空になったのに v-sparkline が残っている').toBe(false)
+    })
+})
+
+// 記録の無い日を 0 として描くと、平均や最小値の折れ線が毎回 0 まで落ちる。件数・合計は 0 のまま描く
+describe('推移グラフは、記録の無い期間を集計の種類に合わせて描く', () => {
+    function values_of(aggregate_target: DnoteAggregateTarget, chart_type: 'line' | 'bar', values: Array<number | null>): Array<number> {
+        const query = new DnoteTrendGraphQuery()
+        query.aggregate_target = aggregate_target
+        query.chart_type = chart_type
+        const view = useDnoteTrendGraphView({
+            props: { gkill_api: {}, application_config: {}, editable: false } as never,
+            emits: vi.fn() as never,
+            model_value: ref(query) as never,
+        })
+        view.trend_points.value = values.map((value, index) => ({
+            bucket_key: `2026-01-0${index + 1}`, label: `1/${index + 1}`, value: value ?? 0, has_value: value !== null, value_string: '', match_kyous: [],
+        }))
+        return view.sparkline_values.value
+    }
+
+    it('平均の折れ線は、間の日を前後の値でつなぎ、両端の無い日を描かない', () => {
+        expect(values_of(new AggregateAverageLantanaMood(), 'line', [null, 4, null, null, 10, null])).toEqual([4, 6, 8, 10])
+    })
+    it('平均の棒グラフは、間の日に棒を出さない', () => {
+        expect(values_of(new AggregateAverageLantanaMood(), 'bar', [null, 4, null, 10])).toEqual([4, 0, 10])
+    })
+    it('件数は 0 のまま描く', () => {
+        expect(values_of(new AggregateCountKyou(), 'line', [null, 4, null, 10, null])).toEqual([0, 4, 0, 10, 0])
+    })
+    it('値が1つも無ければ何も描かない', () => {
+        expect(values_of(new AggregateAverageLantanaMood(), 'line', [null, null])).toEqual([])
     })
 })
 

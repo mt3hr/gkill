@@ -4,7 +4,7 @@ import { checkGkillServer, checkGkillApiViaVite } from './check-server'
 import { loginAsAdmin } from './helpers'
 import {
   submitKftlText, navigateToRykv, makeUniqueLabel,
-  clickContextMenuItem, clickDialogButton, confirmDelete,
+  clickContextMenuItem, clickContextMenuItemOn, clickDialogButton, confirmDelete,
   expectPageToContainText, waitForKyouByText, waitForAttachedNotification, pickNotificationTime,
   openKyouDetailPane,
   MENU, SAVE_BUTTON,
@@ -83,8 +83,7 @@ test.describe('Notification CRUD Flows', () => {
     let pane = await openKyouDetailPane(page, await waitForKyouByText(page, label))
 
     const notificationElement = await waitForAttachedNotification(pane, original)
-    await notificationElement.click({ button: 'right', force: true })
-    await clickContextMenuItem(page, MENU.editNotification)
+    await clickContextMenuItemOn(page, notificationElement, MENU.editNotification)
     await fillDialogText(page, edited)
     await clickDialogButton(page, SAVE_BUTTON)
 
@@ -103,8 +102,7 @@ test.describe('Notification CRUD Flows', () => {
     let pane = await openKyouDetailPane(page, await waitForKyouByText(page, label))
 
     const notificationElement = await waitForAttachedNotification(pane, notification)
-    await notificationElement.click({ button: 'right', force: true })
-    await clickContextMenuItem(page, MENU.deleteNotification)
+    await clickContextMenuItemOn(page, notificationElement, MENU.deleteNotification)
     await confirmDelete(page)
 
     await navigateToRykv(page)

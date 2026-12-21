@@ -87,10 +87,18 @@ describe('ログアウトの経路はすべてフラグを書く', () => {
   }
   walk(join(clientRoot, 'classes'))
   walk(join(clientRoot, 'pages'))
-  const callers = files.filter((file) => /\.logout\(/.test(readFileSync(file, 'utf-8')))
+  // 初回登録の画面は、登録に使った管理者のセッションを破棄するために logout を呼ぶ。利用者がログアウトしたわけではなく、
+  // フラグを書くと、登録したばかりの利用者が自動ログインの対象から外れる
+  const REGISTER_VIEW = 'use-register-first-account-view.ts'
+  const callers = files.filter((file) => /\.logout\(/.test(readFileSync(file, 'utf-8')) && !file.endsWith(REGISTER_VIEW))
 
   test('ログアウトを呼ぶ経路が見つかる（スキャンの起点がずれていない）', () => {
     expect(callers.length).toBeGreaterThanOrEqual(3)
+  })
+  test('初回登録の画面は、管理者のセッションを破棄するがフラグは書かない', () => {
+    const text = readFileSync(join(clientRoot, 'classes', REGISTER_VIEW), 'utf-8')
+    expect(text).toContain('gkill_api.logout(')
+    expect(text).not.toContain('mark_explicit_logout')
   })
   test.each(callers.map((file) => [file.slice(clientRoot.length + 1)]))('%s', (file) => {
     const text = readFileSync(join(clientRoot, file), 'utf-8')
