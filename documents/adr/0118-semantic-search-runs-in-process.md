@@ -115,10 +115,25 @@
 
 テストに入れた小さなモデル（`src/server/gkill/semantic/testdata/tiny`）は、同じ形で乱数の重みを持つ。PyTorch の出力を `expected.json` に固定してあり、Go の計算がずれると失敗する。
 
+## 追記（2026-12-21）
+
+付随テキストは検索のたびに全部読む（上の Consequences）が、その文ごとのキー（sha256 の先頭）を、**文そのもの**をキーにした map
+（`userState.attachedKeys`）で覚えて使い回すようにした。計算し直すと、1件ごとに文のコピーとハッシュの計算がかかっていた
+（付随テキスト 1000 件で確保 1000 回・約 450KB が 0 回になった。`attached_key_cache_test.go` のベンチの値）。
+
+- 付随テキストの行の ID と更新時刻で覚える形は採らない。キャッシュの更新時刻は秒単位なので、同じ秒に2回直すと古いキーを使う。
+  文そのものをキーにすれば、文が変われば必ず別のキーになる。
+- 覚えた文が今の付随テキストの数の倍（＋64）を超えたら全部忘れる。直された・消された文がたまり続けないようにするため。
+  忘れても次の検索で計算し直すだけで、結果は変わらない。
+- 類似度の計算（`vectorStore.similarity`）の境界検査を外す書き換えは見送った。Go 1.26 では `query = query[:len(values)]` を入れても
+  `semantic.Dot` の形にしても `query[j]` の検査が残り（`-gcflags='-d=ssa/check_bce/debug=1'` で確かめた）、外せる書き方は
+  2つの合計を交互に足す今の形を崩すので、足す順が変わって近さの順が今と一致しなくなる。
+
 ## Related tests
 
 - `src/server/gkill/semantic/model_test.go` — 分割と計算が PyTorch と一致すること、破損した重みのファイルを受け付けないこと
 - `src/server/gkill/api/semantic_search/vector_store_test.go` — 書いて読み直せること、バージョンが違うもの・途中で切れたもの・別のプロセスが消したものの扱い、使われなくなったベクトルの後始末
+- `src/server/gkill/api/semantic_search/attached_key_cache_test.go` — 付随テキストの文のキーを覚える処理（計算し直した値と同じ・覚えた値を使う・忘れる条件）
 - `src/server/gkill/api/gkill_server_api/semantic_search_test.go` — 期間・タグ・付随テキスト・リポストとの組み合わせ、近さの下限、未作成の件数、モデルが無いときの警告、共有での拒否
 - `src/server/gkill/main/common/generate_semantic_cache_test.go` — 続きから作ること、時間切れ・中止・失敗でもそこまでの分を送ること
 - `src/client/__tests__/unit/composables/query-composables.test.ts` — And / Or / 意味 の切り替えと、モデルが無いときの読み替え（列は `rykv-view-initial-load.test.ts`・`mi-view-initial-load.test.ts`、保存した条件は `rykv-sidebar-saved-query-apply.test.ts`・`mi-sidebar-saved-query-apply.test.ts`）

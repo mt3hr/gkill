@@ -1013,6 +1013,11 @@ type userState struct {
 	// audioIDs は録音の記録、knownFileIDs は録音かどうかを調べ終えた記録
 	audioIDs     map[string]struct{}
 	knownFileIDs map[string]struct{}
+	// attachedKeys は付随テキストの文 → その文のキー（sha256 の先頭）。検索のたびに全部の付随テキストを読むので、
+	// 同じ文のハッシュを計算し直さない。キーにするのは文そのもので、行の ID と更新時刻ではない
+	// （キャッシュの更新時刻は秒単位なので、同じ秒に2回直すと古いキーを使ってしまう）。
+	// 付随テキストを付いている先の記録の更新時刻で覚えてはいけない理由は readAttachedTexts のコメント
+	attachedKeys map[string]textKey
 }
 
 type cachedText struct {
@@ -1131,6 +1136,27 @@ func (s *userState) hasImageUnits(modelVersion string, candidates map[string]can
 	return false, nil
 }
 
+// attachedKeyLocked は付随テキストの文のキーを返す。前に計算した文なら覚えた値を使う。s.mu を持って呼ぶ。
+func (s *userState) attachedKeyLocked(text string) textKey {
+	if key, exist := s.attachedKeys[text]; exist {
+		return key
+	}
+	if s.attachedKeys == nil {
+		s.attachedKeys = map[string]textKey{}
+	}
+	key := keyOfText(text)
+	s.attachedKeys[text] = key
+	return key
+}
+
+// forgetUnusedAttachedKeysLocked は、覚えた文が今の付随テキストの数の倍を超えたら全部忘れる。
+// 直された・消された付随テキストの文がたまり続けないようにする。忘れても次の検索で計算し直すだけで、結果は変わらない。
+func (s *userState) forgetUnusedAttachedKeysLocked(currentCount int) {
+	if len(s.attachedKeys) > 2*currentCount+64 {
+		s.attachedKeys = nil
+	}
+}
+
 // resolveTexts は、候補の記録の文を s.texts にそろえ、記録から文をたどるための対応を返す。
 func (s *userState) resolveTexts(ctx context.Context, repositories *reps.GkillRepositories, candidates map[string]candidate) (textSources, error) {
 	sources := textSources{repostTargets: map[string]string{}, attached: map[string][]textKey{}}
@@ -1209,11 +1235,14 @@ func (s *userState) resolveTexts(ctx context.Context, repositories *reps.GkillRe
 	if err != nil {
 		return textSources{}, err
 	}
+	s.mu.Lock()
 	for _, text := range attachedTexts {
 		if _, exist := candidates[text.ID]; exist {
-			sources.attached[text.ID] = append(sources.attached[text.ID], keyOfText(text.Text))
+			sources.attached[text.ID] = append(sources.attached[text.ID], s.attachedKeyLocked(text.Text))
 		}
 	}
+	s.forgetUnusedAttachedKeysLocked(len(attachedTexts))
+	s.mu.Unlock()
 
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -176,6 +176,9 @@ func (s *vectorStore) similarity(query []float32, key textKey) (float32, bool) {
 	}
 	record := s.record(i)
 	values := record[recordValuesOffset:s.crcOffset()]
+	// 境界検査を外す書き換え（query = query[:len(values)]・semantic.Dot の形）は、Go 1.26 では query[j] の検査が
+	// 残って効果が無かった（-gcflags='-d=ssa/check_bce/debug=1' で確かめた）。外せるのは2つの合計を交互に足す形を
+	// 崩す書き方だけで、足す順が変わると合計がわずかに変わり、近さの順が今と一致しなくなるので入れない
 	var sum0, sum1 float32
 	j := 0
 	for ; j+2 <= len(values); j += 2 {

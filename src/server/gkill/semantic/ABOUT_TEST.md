@@ -16,6 +16,7 @@ Go `testing` パッケージ。本物のモデル（数百 MB）は使わず、`
 |---------|-----------|
 | `model_test.go` | 下の表 |
 | `../api/semantic_search/vector_store_test.go` | データのファイル `vectors.bin`。追記して開き直せること、途中で切れた・先頭の識別用の文字列が違う・モデルのバージョンが違うファイルから作り直せること、30 日使わなかった分だけを片付けること |
+| `../api/semantic_search/attached_key_cache_test.go` | 付随テキストの文のキーを文そのもので覚える `userState.attachedKeys`。計算し直した値と同じこと、中身が同じなら別の文字列でも覚えた値を使うこと、覚えた文が多すぎたら忘れること（ADR-0118 の追記） |
 | `../api/semantic_search/select_matches_test.go` | 文と画像を一緒に探したときの並べ方。対象の中の順位で合わせ、1つの対象で上位が埋まらないこと |
 | `../api/semantic_search/semantic_scale_bench_test.go` | 1千・1万・10万件の合成ベクトルで、読み込み・検索・追加の時間とメモリを測るベンチ（`go test -bench Scale`） |
 | `../api/gkill_server_api/semantic_files_test.go` | ファイルの中・画像・多様性・関わりのある記録・意味検索の状態の API。隠した記録が返らないこと |
