@@ -26,6 +26,7 @@ func NewRepositoryDAOSQLite3Impl(ctx context.Context, filename string) (Reposito
 		err = fmt.Errorf("error at open database %s: %w", filename, err)
 		return nil, err
 	}
+	sqlite3impl.KeepConfigDBConnections(db)
 	if gkill_options.Optimize {
 		err = sqlite3impl.DeleteAllIndex(db)
 		if err != nil {

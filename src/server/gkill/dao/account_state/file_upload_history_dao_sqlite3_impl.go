@@ -30,6 +30,7 @@ func NewFileUploadHistoryDAOSQLite3Impl(ctx context.Context, filename string) (F
 		err = fmt.Errorf("error at open database %s: %w", filename, err)
 		return nil, err
 	}
+	sqlite3impl.KeepConfigDBConnections(db)
 
 	if isOld, oldVerDAO, err := checkAndResolveDataSchemaFileUploadHistoryDAO(ctx, db); err != nil {
 		return nil, err

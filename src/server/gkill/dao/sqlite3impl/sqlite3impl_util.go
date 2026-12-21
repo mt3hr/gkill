@@ -105,6 +105,17 @@ const ConfigDBDSNParams = "?_pragma=busy_timeout(6000)" +
 	"&_pragma=synchronous(FULL)" +
 	"&_pragma=journal_mode(DELETE)"
 
+// KeepConfigDBConnections は設定DBの接続を、同時に使った本数（CPU 数まで）だけ返却後も開いたままにする。
+//
+// database/sql のデフォルトでは返却後に残す接続は2本で、3本目以降は返却のたびに閉じる。
+// 認証やサーバ設定の読み取りは要求ごとに並行して来るので、閉じた接続を次の要求で開き直し、
+// そのたびに上の PRAGMA を実行し直していた。開ける本数の上限（SetMaxOpenConns）は変えない
+// （行を読みながら同じ DB へもう1本問い合わせる処理が、上限で待ち続けないように）。
+// 設定DBを sql.Open したら必ず呼ぶこと。
+func KeepConfigDBConnections(db *sql.DB) {
+	db.SetMaxIdleConns(runtime.NumCPU())
+}
+
 // SQLiteFileURI はファイルのパス（またはメモリ DB の名前）を SQLite の file: URI にする。
 // sql.Open("sqlite", ...) の DSN を "file:" + パスの連結で組まず、必ずこれを通すこと（後ろに "?..." の引数を足してよい）。
 //

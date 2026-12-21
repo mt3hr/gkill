@@ -52,6 +52,7 @@ func NewAccountDAOSQLite3Impl(ctx context.Context, filename string) (AccountDAO,
 		err = fmt.Errorf("error at open database %s: %w", filename, err)
 		return nil, err
 	}
+	sqlite3impl.KeepConfigDBConnections(db)
 
 	if isOld, oldVerDAO, err := checkAndResolveDataSchemaAccountDAO(ctx, db); err != nil {
 		// 移行が要る（ErrMigrationRequired）ときも含め、開いた接続を残さない

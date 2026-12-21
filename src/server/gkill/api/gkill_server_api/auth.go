@@ -14,7 +14,9 @@ import (
 )
 
 func (g *GkillServerAPI) getAccountFromSessionIDWithApplicationName(ctx context.Context, sessionID string, applicationName string, localeName string) (*account.Account, *message.GkillError, error) {
-	loginSession, err := g.GkillDAOManager.ConfigDAOs.LoginSessionDAO.GetLoginSession(ctx, sessionID)
+	// セッションとアカウントは、使ってよいときだけ覚えた結果から返る（auth_session_cache.go）。
+	// 下の期限・アプリ名・有効/無効の判定は、覚えた結果にも毎回かける
+	loginSession, err, account, accountErr := g.lookupSessionAndAccount(ctx, sessionID)
 	if loginSession == nil || err != nil {
 		err = fmt.Errorf("error at get login session: %w", err)
 		slog.Log(ctx, gkill_log.Debug, "error at get login session", "error", fmt.Sprintf("%q", err))
@@ -44,7 +46,7 @@ func (g *GkillServerAPI) getAccountFromSessionIDWithApplicationName(ctx context.
 		return nil, gkillError, err
 	}
 
-	account, err := g.GkillDAOManager.ConfigDAOs.AccountDAO.GetAccount(ctx, loginSession.UserID)
+	err = accountErr
 	if err != nil {
 		err = fmt.Errorf("error at get account user id = %s: %w", loginSession.UserID, err)
 		slog.Log(ctx, gkill_log.Debug, "error at get account user id", "error", fmt.Sprintf("%q", err))

@@ -669,6 +669,10 @@ func NewGkillRepositories(userID string) (*GkillRepositories, error) {
 			return nil, err
 		}
 
+		// ファイルの DB でも、並行の読み取りのたびに接続を閉じて開き直さないよう、返却後も CPU 数まで残す
+		// （メモリ DB の側と同じ。開ける本数の上限は変えない）
+		CacheMemoryDB.SetMaxIdleConns(runtime.NumCPU())
+		TempMemoryDB.SetMaxIdleConns(runtime.NumCPU())
 		CacheMemoryDBMutex = &sync.RWMutex{}
 		TempMemoryDBMutex = &sync.RWMutex{}
 	}

@@ -31,6 +31,7 @@ func NewApplicationConfigDAOSQLite3Impl(ctx context.Context, filename string) (A
 		err = fmt.Errorf("error at open database %s: %w", filename, err)
 		return nil, err
 	}
+	sqlite3impl.KeepConfigDBConnections(db)
 
 	if isOld, oldVerDAO, err := checkAndResolveDataSchemaApplicationConfigDAO(ctx, db); err != nil {
 		return nil, err

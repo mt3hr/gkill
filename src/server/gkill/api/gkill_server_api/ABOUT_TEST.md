@@ -35,6 +35,7 @@ Go `testing` パッケージ
 | `handle_set_new_password_test.go` | リセットトークンの期限切れを汎用の失敗と区別して返すこと（後述） |
 | `handle_update_account_status_test.go` | ログイン中のアカウント自身を無効化させないこと（後述） |
 | `handle_update_account_passwordless_local_login_test.go` | 「同じ PC ならパスワード不要」のフラグの付け外し（3テスト。ADR-0715）。管理者は付け外しでき、付けたフラグは有効・無効の切り替え（update_account_status）でも消えないこと、管理者でなければ弾くこと、存在しない利用者は TargetAccountNotFoundError |
+| `auth_session_cache_test.go` | 認証の結果を覚えて使い回す仕組み（ADR-0718）。2回目からは DB を引かないこと、ログアウト・利用者の全セッションの削除・アカウントの無効化（このプロセス）と、別のプロセスに見立てて同じファイルを別に開いた DAO からのセッションの削除・アカウントの無効化の直後の要求が必ず拒まれること、期限の判定は覚えた値で毎回かかること、30 秒で引き直すこと、包んでいない DAO では覚えないこと、見つからなかった結果は覚えないこと。認証1回あたりの確保が減ることも数えてログに出す |
 | `same_pc_login_test.go` | 同じ PC からのパスワードなしログインと自動ログイン（ADR-0715）。「同じ PC」の条件（ループバック・転送ヘッダなし・Host がループバック名・Sec-Fetch-Site が same-origin・Origin の一致）を1つずつ欠いた要求が通らないこと、パスワード不要のフラグがある利用者は同じ PC から空のパスワードで入れて、フラグが無い・Sec-Fetch-Site が無い（MCP の中継と同じ形）・転送ヘッダ付き・別サイトの Origin では入れないこと、リセット待ちはフラグがあっても入れないこと、自動ログインはフラグがあって管理者でない利用者がちょうど1人のときだけセッションを出し、0人・2人・同じ PC でない要求には出さない（エラーにもしない）こと |
 | `account_flag_preserved_test.go` | 製品コードで `account.Account{...}` を項目ごとに組み直している箇所がすべて `AllowPasswordlessLocalLogin` を書いていることのソーススキャン（1テスト）。書き忘れると、パスワードの再発行・設定や有効・無効の切り替えのたびに、エラーも出ずにフラグが消える |
 | `get_device_cache_test.go` | デバイス名キャッシュ（`sync.Once` による `GetAllServerConfigs` 呼び出し削減）の検証 |

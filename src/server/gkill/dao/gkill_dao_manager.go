@@ -98,14 +98,21 @@ func NewGkillDAOManager() (*GkillDAOManager, error) {
 	if err != nil {
 		return nil, err
 	}
-	gkillDAOManager.ConfigDAOs.AccountDAO, err = account.NewAccountDAOSQLite3Impl(ctx, filepath.Join(configDBRootDir, "account.db"))
+	// アカウントとログインセッションの DAO は、書き込みの世代とファイル名を返す包みで作る。
+	// 認証が結果を覚えて使い回してよいかの判定に使う（auth_write_generation.go）
+	authWriteGeneration := newAuthWriteGeneration()
+	accountDBFileName := filepath.Join(configDBRootDir, "account.db")
+	accountDAO, err := account.NewAccountDAOSQLite3Impl(ctx, accountDBFileName)
 	if err != nil {
 		return nil, err
 	}
-	gkillDAOManager.ConfigDAOs.LoginSessionDAO, err = account_state.NewLoginSessionDAOSQLite3Impl(ctx, filepath.Join(configDBRootDir, "account_state.db"))
+	gkillDAOManager.ConfigDAOs.AccountDAO = newAuthWriteCountingAccountDAO(accountDAO, authWriteGeneration, accountDBFileName)
+	loginSessionDBFileName := filepath.Join(configDBRootDir, "account_state.db")
+	loginSessionDAO, err := account_state.NewLoginSessionDAOSQLite3Impl(ctx, loginSessionDBFileName)
 	if err != nil {
 		return nil, err
 	}
+	gkillDAOManager.ConfigDAOs.LoginSessionDAO = newAuthWriteCountingLoginSessionDAO(loginSessionDAO, authWriteGeneration, loginSessionDBFileName)
 	gkillDAOManager.ConfigDAOs.FileUploadHistoryDAO, err = account_state.NewFileUploadHistoryDAOSQLite3Impl(ctx, filepath.Join(configDBRootDir, "account_state.db"))
 	if err != nil {
 		return nil, err

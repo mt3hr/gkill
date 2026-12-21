@@ -30,6 +30,7 @@ func NewLoginSessionDAOSQLite3Impl(ctx context.Context, filename string) (LoginS
 		err = fmt.Errorf("error at open database %s: %w", filename, err)
 		return nil, err
 	}
+	sqlite3impl.KeepConfigDBConnections(db)
 
 	if isOld, oldVerDAO, err := checkAndResolveDataSchemaLoginSessionDAO(ctx, db); err != nil {
 		return nil, err

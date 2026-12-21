@@ -15,10 +15,12 @@ gkill_server_api/
 ├── serve.go                         # gorilla/mux ルーター設定（ミドルウェア・PathPrefix 配信。API はルート表を登録するだけ）
 ├── close.go                         # グレースフルシャットダウン
 ├── auth.go                          # セッション・アカウント検証
+├── auth_session_cache.go            # 認証の結果を DB が変わるまで覚えて使い回す（ADR-0718）
 ├── auth_context.go                  # AuthContext 構造体・コンテキストキー
 ├── auth_middleware.go               # 認証ミドルウェアラッパー
 ├── recover_middleware.go            # リカバリミドルウェア
 ├── gzip_middleware.go               # /api/ 配下の応答を gzip 圧縮するミドルウェア
+├── embed_static_server.go           # 埋め込んだ画面とマニュアルのファイルを、キャッシュ用のヘッダと gzip 付きで返す（ADR-0905）
 ├── filter_local_only.go             # ローカルアクセス制限
 ├── write_response_status.go         # errors 配列から HTTP ステータスを決めて書く（エンコードより前に呼ぶ）
 ├── shared_file_authz.go             # 共有経路のファイル配信の認可（共有クエリ結果の許可一覧と比較）
@@ -40,11 +42,11 @@ gkill_server_api/
 ├── export_sidecar.go                # 出力: 同名フォルダの中身（名前は内容ハッシュ）と ZIP
 ├── export_html_render.go            # 出力: 埋め込みの JSON の型とひな形への差し込み
 ├── handle_*.go                      # 各エンドポイントのハンドラ（実装108ファイル + テスト28ファイル）
-└── *_test.go                        # テスト全72ファイル（handle_*_test.go 28本を含む。一覧は ABOUT_TEST.md）
+└── *_test.go                        # テスト全73ファイル（handle_*_test.go 28本を含む。一覧は ABOUT_TEST.md）
 ```
 
-**合計: 214ファイル**（基盤32 + ハンドラ実装108 + テスト72 + README.md 1 + ABOUT_TEST.md 1）
-`.go` だけなら212ファイル。`handle_*.go` という名前のファイルは136あるが、うち28はテスト。
+**合計: 216ファイル**（基盤33 + ハンドラ実装108 + テスト73 + README.md 1 + ABOUT_TEST.md 1）
+`.go` だけなら214ファイル。`handle_*.go` という名前のファイルは136あるが、うち28はテスト。
 
 ## GkillServerAPI 構造体
 

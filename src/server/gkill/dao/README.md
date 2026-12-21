@@ -9,9 +9,10 @@ Repository パターンを採用し、各データ型に対して複数の実装
 
 ```
 dao/
-├── gkill_dao_manager.go         # DAO 全体の管理・初期化（未確認: config_da_os.go で検出）
+├── gkill_dao_manager.go         # DAO 全体の管理・初期化
 ├── gkill_notificater.go         # Web Push 通知送信
-├── config_da_os.go              # OS 別設定パス定義
+├── config_da_os.go              # 設定 DB の DAO をまとめた ConfigDAOs 構造体
+├── auth_write_generation.go     # アカウント・ログインセッションの DAO の包み（書き込みの世代を数える。ADR-0718）
 ├── account/                     # ユーザアカウント
 ├── account_state/               # ログインセッション・ファイルアップロード履歴
 ├── gkill_notification/          # 通知対象管理
@@ -64,11 +65,12 @@ dao/
 `NewGkillDAOManager` が `gkill_options.SkillsDir` を環境変数展開して `skills.NewStore` へ渡す。ファイルを触るのは gkill_server だけで、
 MCP も画面も HTTP API 経由で使う（[ADR-0634](../../../../documents/adr/0634-per-user-skills-for-mcp.md)）。
 
-## ルートファイル（11ファイル、資料を除く）
+## ルートファイル（資料を除く）
 
 | ファイル | 役割 |
 |---------|------|
-| `config_da_os.go` | OS 別の設定ファイルパス定義。Windows / macOS / Linux で異なるパスを返す |
+| `config_da_os.go` | 設定 DB の DAO（アカウント・ログインセッション・サーバ設定・アプリ設定・rep 定義など）をまとめた `ConfigDAOs` 構造体 |
+| `auth_write_generation.go` | アカウントとログインセッションの DAO の包み。書き込みのたびに世代を進め、DB ファイル名を返す。認証が結果を覚えて使い回してよいかの判定に使う（ADR-0718） |
 | `gkill_dao_manager.go` | `GkillDAOManager` 本体。全リポジトリの初期化・接続管理・ライフサイクル統括 |
 | `gkill_dao_manager_broken_rep_test.go` | 読めないリポジトリの部分的切り離し、書き込み先が読めないときは全体を失敗させること、設定を書き換えないこと、個別/集約ログのテスト |
 | `gkill_dao_manager_test.go` | `GkillDAOManager` のテスト |

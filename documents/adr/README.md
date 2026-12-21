@@ -314,6 +314,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0715](0715-passwordless-login-from-the-same-pc.md) | 同じ PC からのアクセスは、許可のフラグがあるアカウントに限りパスワードなしでログインできる（「同じ PC」は転送ヘッダ・Host・同一オリジンまで見る） | Accepted |
 | [0716](0716-close-local-trust-gaps-and-user-controlled-destinations.md) | 「この PC の利用者」のフラグは転送ヘッダも見て付け、利用者が決められる送り先・URL・待受はデフォルトで制限する（「ローカルアクセスのみ許可」の判定と ffmpeg の入力は0717で置換） | Superseded |
 | [0717](0717-local-only-rejects-relayed-requests-except-login.md) | 「ローカルアクセスのみ許可」も転送ヘッダを見て拒み、例外は HTTP の MCP のログインの中継だけにする | Accepted |
+| [0718](0718-remember-session-lookups-until-auth-dbs-change.md) | 認証のセッションとアカウントの引き当ては、このプロセスの書き込みの世代と DB ファイルの状態が変わるまで覚えて使い回す（最長 30 秒）。設定 DB の接続は返却後も CPU 数まで残す | Accepted |
 | [0801](0801-perf-judge-by-allocs-not-ns-op.md) | 性能判断は ns/op ではなく allocs/op・B/op・EXPLAIN QUERY PLAN で行う | Accepted |
 | [0802](0802-freeze-plaing-spelling.md) | 綴りは「保存データに含まれるか」で決める — plaing は直さず、agregate はリネームして読み込み互換を残す | Superseded |
 | [0803](0803-verify-docs-checks-filenames.md) | 資料は件数だけでなく「資料に載っているファイル名の実在」も自動チェックする | Accepted |

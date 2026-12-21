@@ -305,7 +305,7 @@ DBの値がそのままログインに使える状態で、`update_cache` サブ
 5. `UserID` でアカウント検索
 6. アカウント有効チェック → 無効なら `ERR000238` (AccountDisabledError)
 
-**ストレージ:** インメモリキャッシュ + SQLite3 (`account_state.db`)
+**ストレージ:** SQLite3（セッションは `account_state.db`、アカウントは `account.db`）。1〜6 の手順のうち 1 と 5 の引き当ては、このプロセスの書き込みの世代と2つの DB ファイルの更新時刻・サイズが変わっていなければ、覚えた結果を使う（最長 30 秒。`auth_session_cache.go`）。3・4・6 の判定は覚えた結果にも毎回かける。理由は [ADR-0718](../adr/0718-remember-session-lookups-until-auth-dbs-change.md)
 
 ### 2.4 アクセス制御
 

@@ -169,6 +169,10 @@ type GkillServerAPI struct {
 
 	loginRateLimiter *loginRateLimiter
 
+	// authSessionCacheRef は認証の結果を覚えておく場所（auth_session_cache.go）。authCache() から使う。
+	authSessionCacheOnce sync.Once
+	authSessionCacheRef  *authSessionCache
+
 	passwordResetRateLimiter *loginRateLimiter
 
 	// localAutoLoginRateLimiter は自動ログインの問い合わせ（/api/local_auto_login）の枠。ログインとは別にする
