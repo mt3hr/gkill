@@ -147,6 +147,21 @@ describe('props の複製', () => {
         const request = vi.mocked(props.gkill_api.update_server_config).mock.calls[0][0]
         expect(request.server_configs.map((config) => config.disable_semantic)).toEqual([true, false])
     })
+
+    // ワード検索の索引の置き場所も同じ。送り忘れると、ほかの項目を変えて適用しただけでメモリに戻る
+    test('ワード検索の索引の置き場所が複製と適用の要求に引き継がれる', async () => {
+        const server_configs = make_server_configs()
+        expect(server_configs[0].is_fts_cache_in_memory, '項目の無い古いサーバの応答では、メモリに置く設定として扱う').toBe(true)
+        Object.assign(server_configs[0], { is_fts_cache_in_memory: false })
+        const { view, props } = create_view(server_configs)
+        await flush()
+
+        expect(view.server_config.value.is_fts_cache_in_memory).toBe(false)
+
+        await view.update_server_config()
+        const request = vi.mocked(props.gkill_api.update_server_config).mock.calls[0][0]
+        expect(request.server_configs.map((config) => config.is_fts_cache_in_memory)).toEqual([false, true])
+    })
 })
 
 // 有効な端末が1つも無いDBでも、初期化が例外にならずエラーを通知して止まること。
@@ -237,6 +252,7 @@ describe('add_device', () => {
         view.server_config.value.address = '19999'
         view.server_config.value.use_gkill_notification = true
         view.server_config.value.disable_semantic = true
+        view.server_config.value.is_fts_cache_in_memory = false
 
         view.onSettedNewDeviceName('tablet')
         await flush()
@@ -249,6 +265,7 @@ describe('add_device', () => {
         expect(view.server_config.value.address).toBe('19999')
         expect(view.server_config.value.use_gkill_notification).toBe(true)
         expect(view.server_config.value.disable_semantic).toBe(true)
+        expect(view.server_config.value.is_fts_cache_in_memory).toBe(false)
         expect(errors_of(emitted)).toHaveLength(0)
         // 追加もまた「適用」までは props に触らない
         expect(server_configs).toHaveLength(2)

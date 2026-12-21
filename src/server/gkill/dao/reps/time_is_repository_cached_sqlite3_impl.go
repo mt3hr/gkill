@@ -26,6 +26,8 @@ type timeIsRepositoryCachedSQLite3Impl struct {
 
 	addTimeIsInfoSQL  string
 	addTimeIsInfoStmt *sqllib.Stmt
+	// wordFTS はワード検索の候補を絞る索引（無ければ nil。word_search_fts.go）
+	wordFTS *wordSearchFTS
 }
 
 func NewTimeIsRepositoryCachedSQLite3Impl(ctx context.Context, timeisRep TimeIsRepository, cacheDB *sqllib.DB, m *sync.RWMutex, dbName string) (TimeIsRepository, error) {
@@ -239,6 +241,7 @@ FROM ` + sqlite3impl.QuoteIdent(t.dbName) + `
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForStart = t.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForStart, &queryArgsForStart)
 	if query.PlayingTime != nil {
 		sqlWhereFilterPlayingTimeisStart += " AND ((? >= START_TIME_UNIX) AND (? <= END_TIME_UNIX OR END_TIME_UNIX IS NULL)) "
 		queryArgsForPlayingStart = append(queryArgsForPlayingStart, (query.PlayingTime).Unix())
@@ -267,6 +270,7 @@ FROM ` + sqlite3impl.QuoteIdent(t.dbName) + `
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForEnd = t.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForEnd, &queryArgsForEnd)
 	if query.PlayingTime != nil {
 		sqlWhereFilterPlayingTimeisEnd += " AND ((? >= START_TIME_UNIX) AND (? <= END_TIME_UNIX OR END_TIME_UNIX IS NULL)) "
 		queryArgsForPlayingEnd = append(queryArgsForPlayingEnd, (query.PlayingTime).Unix())
@@ -417,6 +421,7 @@ WHERE
 	if err != nil {
 		return nil, err
 	}
+	commonWhereSQL = t.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, commonWhereSQL, &queryArgs)
 
 	sql += commonWhereSQL
 
@@ -547,6 +552,7 @@ WHERE
 	if err != nil {
 		return nil, err
 	}
+	commonWhereSQL = t.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, commonWhereSQL, &queryArgs)
 
 	sql += commonWhereSQL
 
@@ -779,6 +785,8 @@ INSERT INTO ` + sqlite3impl.QuoteIdent(t.dbName) + `(
 		return err
 	}
 	isCommitted = true
+	// 表を入れ直したので rowid が変わった。ワード検索の索引を作り直す（書き込みロックを持ったまま呼ぶ）
+	t.wordFTS.invalidate()
 	// ここまで来て初めて「取り込み済み」とみなす。
 	// 途中で失敗した場合は基準を進めないので、次回も再構築される。
 	commitCacheRebuildIfSupported(t.timeisRep)
@@ -903,6 +911,7 @@ FROM ` + sqlite3impl.QuoteIdent(t.dbName) + `
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForStart = t.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForStart, &queryArgsForStart)
 	if query.PlayingTime != nil {
 		sqlWhereFilterPlayingTimeisStart += " AND ((? >= START_TIME_UNIX) AND (? <= END_TIME_UNIX OR END_TIME_UNIX IS NULL)) "
 		queryArgsForPlayingStart = append(queryArgsForPlayingStart, (query.PlayingTime).Unix())
@@ -931,6 +940,7 @@ FROM ` + sqlite3impl.QuoteIdent(t.dbName) + `
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForEnd = t.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForEnd, &queryArgsForEnd)
 	if query.PlayingTime != nil {
 		sqlWhereFilterPlayingTimeisEnd += " AND ((? >= START_TIME_UNIX) AND (? <= END_TIME_UNIX OR END_TIME_UNIX IS NULL)) "
 		queryArgsForPlayingEnd = append(queryArgsForPlayingEnd, (query.PlayingTime).Unix())
@@ -1080,6 +1090,7 @@ WHERE
 	if err != nil {
 		return nil, err
 	}
+	commonWhereSQL = t.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, commonWhereSQL, &queryArgs)
 	if query.PlayingTime != nil {
 		sqlWhereFilterPlayingTimeisStart += " AND ((? >= START_TIME_UNIX) AND (? <= END_TIME_UNIX OR END_TIME_UNIX IS NULL)) "
 		queryArgsForPlayingStart = append(queryArgsForPlayingStart, (query.PlayingTime).Unix())
@@ -1230,6 +1241,7 @@ WHERE
 	if err != nil {
 		return nil, err
 	}
+	commonWhereSQL = t.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, commonWhereSQL, &queryArgs)
 	if query.PlayingTime != nil {
 		sqlWhereFilterPlayingTimeisStart += " AND ((? >= START_TIME_UNIX) AND (? <= END_TIME_UNIX OR END_TIME_UNIX IS NULL)) "
 		queryArgsForPlayingStart = append(queryArgsForPlayingStart, (query.PlayingTime).Unix())
@@ -1406,4 +1418,16 @@ WHERE T.UPDATE_TIME_UNIX = (SELECT MAX(UPDATE_TIME_UNIX) FROM ` + sqlite3impl.Qu
 		return nil, err
 	}
 	return latestDataRepositoryAddresses, nil
+}
+
+// wordSearchFTSSource は、ワード検索の索引を作るためのキャッシュの DB・表・ロック・対象列を返す（word_search_fts_attach.go）。
+func (t *timeIsRepositoryCachedSQLite3Impl) wordSearchFTSSource() (*sqllib.DB, string, *sync.RWMutex, []string) {
+	return t.cachedDB, t.dbName, t.m, []string{"TITLE"}
+}
+
+// setWordSearchFTS は、ワード検索の索引を付ける。
+func (t *timeIsRepositoryCachedSQLite3Impl) setWordSearchFTS(f *wordSearchFTS) {
+	t.m.Lock()
+	defer t.m.Unlock()
+	t.wordFTS = f
 }

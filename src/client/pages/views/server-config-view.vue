@@ -71,6 +71,13 @@
                     </tr>
                     <tr>
                         <td>
+                            <v-checkbox v-model="server_config.is_fts_cache_in_memory" class="is_fts_cache_in_memory_checkbox"
+                                :hint="i18n.global.t('FTS_CACHE_IN_MEMORY_HINT')" persistent-hint
+                                :label="i18n.global.t('FTS_CACHE_IN_MEMORY_TITLE')" />
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
                             <v-checkbox v-model="server_config.enable_tls" hide-detail
                                 :label="i18n.global.t('ENABLE_TLS_TITLE')" />
                         </td>

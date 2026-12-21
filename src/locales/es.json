@@ -1144,6 +1144,8 @@
     "SEMANTIC_SEARCH_DISABLED_MESSAGE": "No se buscó por significado porque la búsqueda por significado está desactivada",
     "DISABLE_SEMANTIC_TITLE": "No usar la búsqueda por significado",
     "SEMANTIC_DISABLED_BY_OPTION_MESSAGE": "No se puede cambiar aquí porque se especificó la opción de inicio --disable_semantic",
+    "FTS_CACHE_IN_MEMORY_TITLE": "Mantener en memoria el índice de búsqueda por palabras clave",
+    "FTS_CACHE_IN_MEMORY_HINT": "Si se desmarca, el índice se guarda en el disco. Los cambios se aplican después de reiniciar el servidor",
     "SEMANTIC_STATUS_WORK_TEXT_TITLE": "Registros",
     "SEMANTIC_STATUS_WORK_DOCUMENT_TITLE": "Dentro de archivos",
     "SEMANTIC_STATUS_TITLE": "Estado de la búsqueda por significado",

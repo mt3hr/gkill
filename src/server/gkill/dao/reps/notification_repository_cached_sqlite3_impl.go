@@ -24,6 +24,8 @@ type notificationRepositoryCachedSQLite3Impl struct {
 	m                       *sync.RWMutex
 	addNotificationInfoSQL  string
 	addNotificationInfoStmt *sqllib.Stmt
+	// wordFTS はワード検索の候補を絞る索引（無ければ nil。word_search_fts.go）
+	wordFTS *wordSearchFTS
 }
 
 func NewNotificationRepositoryCachedSQLite3Impl(ctx context.Context, notificationRep NotificationRepository, cacheDB *sqllib.DB, m *sync.RWMutex, dbName string) (NotificationRepository, error) {
@@ -217,6 +219,7 @@ WHERE
 	if err != nil {
 		return nil, err
 	}
+	commonWhereSQL = n.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, commonWhereSQL, &queryArgs)
 	sql += commonWhereSQL
 
 	gkill_log.LogSQL(ctx, sql)
@@ -377,6 +380,7 @@ WHERE
 	if err != nil {
 		return nil, err
 	}
+	commonWhereSQL = n.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, commonWhereSQL, &queryArgs)
 
 	sql += commonWhereSQL
 
@@ -513,6 +517,7 @@ WHERE
 	if err != nil {
 		return nil, err
 	}
+	commonWhereSQL = n.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, commonWhereSQL, &queryArgs)
 
 	sql += commonWhereSQL
 
@@ -645,6 +650,7 @@ WHERE
 	if err != nil {
 		return nil, err
 	}
+	commonWhereSQL = n.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, commonWhereSQL, &queryArgs)
 
 	sql += commonWhereSQL
 
@@ -874,6 +880,8 @@ INSERT INTO ` + sqlite3impl.QuoteIdent(n.dbName) + ` (
 		return err
 	}
 	isCommitted = true
+	// 表を入れ直したので rowid が変わった。ワード検索の索引を作り直す（書き込みロックを持ったまま呼ぶ）
+	n.wordFTS.invalidate()
 	// ここまで来て初めて「取り込み済み」とみなす。
 	// 途中で失敗した場合は基準を進めないので、次回も再構築される。
 	commitCacheRebuildIfSupported(n.notificationRep)
@@ -947,6 +955,7 @@ WHERE
 	if err != nil {
 		return nil, err
 	}
+	commonWhereSQL = n.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, commonWhereSQL, &queryArgs)
 
 	sql += commonWhereSQL
 
@@ -1101,4 +1110,16 @@ WHERE T.UPDATE_TIME_UNIX = (SELECT MAX(UPDATE_TIME_UNIX) FROM ` + sqlite3impl.Qu
 		return nil, err
 	}
 	return latestDataRepositoryAddresses, nil
+}
+
+// wordSearchFTSSource は、ワード検索の索引を作るためのキャッシュの DB・表・ロック・対象列を返す（word_search_fts_attach.go）。
+func (n *notificationRepositoryCachedSQLite3Impl) wordSearchFTSSource() (*sqllib.DB, string, *sync.RWMutex, []string) {
+	return n.cachedDB, n.dbName, n.m, []string{"CONTENT"}
+}
+
+// setWordSearchFTS は、ワード検索の索引を付ける。
+func (n *notificationRepositoryCachedSQLite3Impl) setWordSearchFTS(f *wordSearchFTS) {
+	n.m.Lock()
+	defer n.m.Unlock()
+	n.wordFTS = f
 }

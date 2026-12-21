@@ -1144,6 +1144,8 @@
     "SEMANTIC_SEARCH_DISABLED_MESSAGE": "语义搜索已设置为不使用，因此未按语义搜索",
     "DISABLE_SEMANTIC_TITLE": "不使用语义搜索",
     "SEMANTIC_DISABLED_BY_OPTION_MESSAGE": "已指定启动选项 --disable_semantic，因此无法在此更改",
+    "FTS_CACHE_IN_MEMORY_TITLE": "将关键词搜索索引保存在内存中",
+    "FTS_CACHE_IN_MEMORY_HINT": "取消勾选后保存在磁盘上。更改将在服务器重启后生效",
     "SEMANTIC_STATUS_WORK_TEXT_TITLE": "记录",
     "SEMANTIC_STATUS_WORK_DOCUMENT_TITLE": "文件内容",
     "SEMANTIC_STATUS_TITLE": "语义搜索的状态",

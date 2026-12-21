@@ -155,6 +155,7 @@ func GetDefaultServerConfig(device string) *ServerConfig {
 		LanHostname:                 serverConfigDefaultValue["LAN_HOSTNAME"].(string),
 		GlobalHostname:              serverConfigDefaultValue["GLOBAL_HOSTNAME"].(string),
 		DisableSemantic:             serverConfigDefaultValue["DISABLE_SEMANTIC"].(bool),
+		IsFTSCacheInMemory:          serverConfigDefaultValue["IS_FTS_CACHE_IN_MEMORY"].(bool),
 	}
 }
 
@@ -179,6 +180,8 @@ var serverConfigDefaultValue = map[string]any{
 	"LAN_HOSTNAME":                   "",
 	"GLOBAL_HOSTNAME":                "",
 	"DISABLE_SEMANTIC":               false,
+	// 索引をディスクに置くのは、メモリを節約したい利用者が選んだときだけ（ADR-0231）
+	"IS_FTS_CACHE_IN_MEMORY": true,
 }
 
 func (s *serverConfigDAOSQLite3Impl) GetAllServerConfigs(ctx context.Context) ([]*ServerConfig, error) {
@@ -396,7 +399,18 @@ SELECT
 	FROM SERVER_CONFIG
 	WHERE DEVICE = GROUPED_SERVER_CONFIG.DEVICE
 	AND KEY = 'DISABLE_SEMANTIC'
-  ) AS DISABLE_SEMANTIC
+  ) AS DISABLE_SEMANTIC,
+  /* IS_FTS_CACHE_IN_MEMORY */ (
+      SELECT
+	  CASE
+	    WHEN VALUE IS NOT NULL AND COUNT(VALUE) = 1
+		THEN VALUE
+		ELSE %v
+	  END
+	FROM SERVER_CONFIG
+	WHERE DEVICE = GROUPED_SERVER_CONFIG.DEVICE
+	AND KEY = 'IS_FTS_CACHE_IN_MEMORY'
+  ) AS IS_FTS_CACHE_IN_MEMORY
 FROM SERVER_CONFIG AS GROUPED_SERVER_CONFIG
 GROUP BY DEVICE
 `,
@@ -419,6 +433,7 @@ GROUP BY DEVICE
 		serverConfigDefaultValue["LAN_HOSTNAME"],
 		serverConfigDefaultValue["GLOBAL_HOSTNAME"],
 		serverConfigDefaultValue["DISABLE_SEMANTIC"],
+		serverConfigDefaultValue["IS_FTS_CACHE_IN_MEMORY"],
 	)
 	gkill_log.LogSQL(ctx, sql)
 	stmt, err := s.db.PrepareContext(ctx, sql)
@@ -474,6 +489,7 @@ GROUP BY DEVICE
 				&serverConfig.LanHostname,
 				&serverConfig.GlobalHostname,
 				&serverConfig.DisableSemantic,
+				&serverConfig.IsFTSCacheInMemory,
 			)
 			if err != nil {
 				return nil, err
@@ -703,7 +719,18 @@ SELECT
 	FROM SERVER_CONFIG
 	WHERE DEVICE = GROUPED_SERVER_CONFIG.DEVICE
 	AND KEY = 'DISABLE_SEMANTIC'
-  ) AS DISABLE_SEMANTIC
+  ) AS DISABLE_SEMANTIC,
+  /* IS_FTS_CACHE_IN_MEMORY */ (
+      SELECT
+	  CASE
+	    WHEN VALUE IS NOT NULL AND COUNT(VALUE) = 1
+		THEN VALUE
+		ELSE %v
+	  END
+	FROM SERVER_CONFIG
+	WHERE DEVICE = GROUPED_SERVER_CONFIG.DEVICE
+	AND KEY = 'IS_FTS_CACHE_IN_MEMORY'
+  ) AS IS_FTS_CACHE_IN_MEMORY
 FROM SERVER_CONFIG AS GROUPED_SERVER_CONFIG
 GROUP BY DEVICE
 HAVING DEVICE = ?
@@ -727,6 +754,7 @@ HAVING DEVICE = ?
 		serverConfigDefaultValue["LAN_HOSTNAME"],
 		serverConfigDefaultValue["GLOBAL_HOSTNAME"],
 		serverConfigDefaultValue["DISABLE_SEMANTIC"],
+		serverConfigDefaultValue["IS_FTS_CACHE_IN_MEMORY"],
 	)
 	gkill_log.LogSQL(ctx, sql)
 	stmt, err := s.db.PrepareContext(ctx, sql)
@@ -786,6 +814,7 @@ HAVING DEVICE = ?
 				&serverConfig.LanHostname,
 				&serverConfig.GlobalHostname,
 				&serverConfig.DisableSemantic,
+				&serverConfig.IsFTSCacheInMemory,
 			)
 			serverConfigs = append(serverConfigs, serverConfig)
 		}
@@ -853,6 +882,7 @@ INSERT INTO SERVER_CONFIG (
 		"LAN_HOSTNAME":                   serverConfig.LanHostname,
 		"GLOBAL_HOSTNAME":                serverConfig.GlobalHostname,
 		"DISABLE_SEMANTIC":               serverConfig.DisableSemantic,
+		"IS_FTS_CACHE_IN_MEMORY":         serverConfig.IsFTSCacheInMemory,
 	}
 
 	stmt, err := tx.PrepareContext(ctx, sql)
@@ -998,6 +1028,7 @@ INSERT INTO SERVER_CONFIG (
 			"LAN_HOSTNAME":                   serverConfig.LanHostname,
 			"GLOBAL_HOSTNAME":                serverConfig.GlobalHostname,
 			"DISABLE_SEMANTIC":               serverConfig.DisableSemantic,
+			"IS_FTS_CACHE_IN_MEMORY":         serverConfig.IsFTSCacheInMemory,
 		}
 		// レコード自体が存在しなかったらいれる
 		for key, value := range updateValuesMap {
@@ -1198,6 +1229,7 @@ INSERT INTO SERVER_CONFIG (
 		"LAN_HOSTNAME":                   serverConfig.LanHostname,
 		"GLOBAL_HOSTNAME":                serverConfig.GlobalHostname,
 		"DISABLE_SEMANTIC":               serverConfig.DisableSemantic,
+		"IS_FTS_CACHE_IN_MEMORY":         serverConfig.IsFTSCacheInMemory,
 	}
 
 	stmt, err := tx.PrepareContext(ctx, checkExistSQL)
@@ -1496,6 +1528,7 @@ INSERT INTO SERVER_CONFIG (
 			"LAN_HOSTNAME":                   serverConfig.LanHostname,
 			"GLOBAL_HOSTNAME":                serverConfig.GlobalHostname,
 			"DISABLE_SEMANTIC":               serverConfig.DisableSemantic,
+			"IS_FTS_CACHE_IN_MEMORY":         serverConfig.IsFTSCacheInMemory,
 		}
 
 		for key, value := range insertValuesMap {

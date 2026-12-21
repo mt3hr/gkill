@@ -1144,6 +1144,8 @@
     "SEMANTIC_SEARCH_DISABLED_MESSAGE": "意味検索を使わない設定のため、意味で探しませんでした",
     "DISABLE_SEMANTIC_TITLE": "意味検索を使わない",
     "SEMANTIC_DISABLED_BY_OPTION_MESSAGE": "起動オプション --disable_semantic が指定されているため、ここでは変えられません",
+    "FTS_CACHE_IN_MEMORY_TITLE": "キーワード検索の索引をメモリに置く",
+    "FTS_CACHE_IN_MEMORY_HINT": "外すとディスクに置きます。変更はサーバの再起動後に反映されます",
     "SEMANTIC_STATUS_WORK_TEXT_TITLE": "記録",
     "SEMANTIC_STATUS_WORK_DOCUMENT_TITLE": "ファイルの中",
     "SEMANTIC_STATUS_TITLE": "意味検索の状態",

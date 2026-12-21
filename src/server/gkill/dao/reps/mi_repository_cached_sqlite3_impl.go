@@ -28,6 +28,8 @@ type miRepositoryCachedSQLite3Impl struct {
 	addMiInfoStmt     *sqllib.Stmt
 	getBoardNamesSQL  string
 	getBoardNamesStmt *sqllib.Stmt
+	// wordFTS はワード検索の候補を絞る索引（無ければ nil。word_search_fts.go）
+	wordFTS *wordSearchFTS
 }
 
 func NewMiRepositoryCachedSQLite3Impl(ctx context.Context, miRep MiRepository, cacheDB *sqllib.DB, m *sync.RWMutex, dbName string) (MiRepository, error) {
@@ -306,6 +308,7 @@ func (m *miRepositoryCachedSQLite3Impl) FindKyous(ctx context.Context, query *fi
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForCreate = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForCreate, &queryArgsForCreate)
 	sqlWhereForCreate = "CREATE_TIME_UNIX IS NOT NULL AND " + sqlWhereForCreate
 	if query.MiBoardName != nil {
 		sqlWhereForCreate += " AND "
@@ -329,6 +332,7 @@ func (m *miRepositoryCachedSQLite3Impl) FindKyous(ctx context.Context, query *fi
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForCheck = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForCheck, &queryArgsForCheck)
 	sqlWhereForCheck = " IS_CHECKED IS NOT NULL AND " + sqlWhereForCheck
 	if query.MiBoardName != nil {
 		sqlWhereForCheck += " AND "
@@ -352,6 +356,7 @@ func (m *miRepositoryCachedSQLite3Impl) FindKyous(ctx context.Context, query *fi
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForLimit = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForLimit, &queryArgsForLimit)
 	sqlWhereForLimit = "LIMIT_TIME_UNIX IS NOT NULL AND " + sqlWhereForLimit
 	if query.MiBoardName != nil {
 		sqlWhereForLimit += " AND "
@@ -375,6 +380,7 @@ func (m *miRepositoryCachedSQLite3Impl) FindKyous(ctx context.Context, query *fi
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForStart = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForStart, &queryArgsForStart)
 	sqlWhereForStart = "ESTIMATE_START_TIME_UNIX IS NOT NULL AND " + sqlWhereForStart
 	if query.MiBoardName != nil {
 		sqlWhereForStart += " AND "
@@ -398,6 +404,7 @@ func (m *miRepositoryCachedSQLite3Impl) FindKyous(ctx context.Context, query *fi
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForEnd = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForEnd, &queryArgsForEnd)
 	sqlWhereForEnd = "ESTIMATE_END_TIME_UNIX IS NOT NULL AND " + sqlWhereForEnd
 	if query.MiBoardName != nil {
 		sqlWhereForEnd += " AND "
@@ -628,6 +635,7 @@ func (m *miRepositoryCachedSQLite3Impl) GetKyou(ctx context.Context, id string, 
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForCreate = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForCreate, &queryArgsForCreate)
 	sqlWhereForCreate = "CREATE_TIME_UNIX IS NOT NULL AND " + sqlWhereForCreate
 	if query.MiBoardName != nil {
 		sqlWhereForCreate += " AND "
@@ -651,6 +659,7 @@ func (m *miRepositoryCachedSQLite3Impl) GetKyou(ctx context.Context, id string, 
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForCheck = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForCheck, &queryArgsForCheck)
 	sqlWhereForCheck = " IS_CHECKED IS NOT NULL AND " + sqlWhereForCheck
 	if query.MiBoardName != nil {
 		sqlWhereForCheck += " AND "
@@ -674,6 +683,7 @@ func (m *miRepositoryCachedSQLite3Impl) GetKyou(ctx context.Context, id string, 
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForLimit = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForLimit, &queryArgsForLimit)
 	sqlWhereForLimit = "LIMIT_TIME_UNIX IS NOT NULL AND " + sqlWhereForLimit
 	if query.MiBoardName != nil {
 		sqlWhereForLimit += " AND "
@@ -697,6 +707,7 @@ func (m *miRepositoryCachedSQLite3Impl) GetKyou(ctx context.Context, id string, 
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForStart = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForStart, &queryArgsForStart)
 	sqlWhereForStart = "ESTIMATE_START_TIME_UNIX IS NOT NULL AND " + sqlWhereForStart
 	if query.MiBoardName != nil {
 		sqlWhereForStart += " AND "
@@ -720,6 +731,7 @@ func (m *miRepositoryCachedSQLite3Impl) GetKyou(ctx context.Context, id string, 
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForEnd = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForEnd, &queryArgsForEnd)
 	sqlWhereForEnd = "ESTIMATE_END_TIME_UNIX IS NOT NULL AND " + sqlWhereForEnd
 	if query.MiBoardName != nil {
 		sqlWhereForEnd += " AND "
@@ -950,6 +962,7 @@ func (m *miRepositoryCachedSQLite3Impl) GetKyouHistories(ctx context.Context, id
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForCreate = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForCreate, &queryArgsForCreate)
 	sqlWhereForCreate = "CREATE_TIME_UNIX IS NOT NULL AND " + sqlWhereForCreate
 	if query.MiBoardName != nil {
 		sqlWhereForCreate += " AND "
@@ -973,6 +986,7 @@ func (m *miRepositoryCachedSQLite3Impl) GetKyouHistories(ctx context.Context, id
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForCheck = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForCheck, &queryArgsForCheck)
 	sqlWhereForCheck = " IS_CHECKED IS NOT NULL AND " + sqlWhereForCheck
 	if query.MiBoardName != nil {
 		sqlWhereForCheck += " AND "
@@ -996,6 +1010,7 @@ func (m *miRepositoryCachedSQLite3Impl) GetKyouHistories(ctx context.Context, id
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForLimit = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForLimit, &queryArgsForLimit)
 	sqlWhereForLimit = "LIMIT_TIME_UNIX IS NOT NULL AND " + sqlWhereForLimit
 	if query.MiBoardName != nil {
 		sqlWhereForLimit += " AND "
@@ -1019,6 +1034,7 @@ func (m *miRepositoryCachedSQLite3Impl) GetKyouHistories(ctx context.Context, id
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForStart = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForStart, &queryArgsForStart)
 	sqlWhereForStart = "ESTIMATE_START_TIME_UNIX IS NOT NULL AND " + sqlWhereForStart
 	if query.MiBoardName != nil {
 		sqlWhereForStart += " AND "
@@ -1042,6 +1058,7 @@ func (m *miRepositoryCachedSQLite3Impl) GetKyouHistories(ctx context.Context, id
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForEnd = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForEnd, &queryArgsForEnd)
 	sqlWhereForEnd = "ESTIMATE_END_TIME_UNIX IS NOT NULL AND " + sqlWhereForEnd
 	if query.MiBoardName != nil {
 		sqlWhereForEnd += " AND "
@@ -1316,6 +1333,8 @@ INSERT INTO ` + sqlite3impl.QuoteIdent(m.dbName) + ` (
 		return err
 	}
 	isCommitted = true
+	// 表を入れ直したので rowid が変わった。ワード検索の索引を作り直す（書き込みロックを持ったまま呼ぶ）
+	m.wordFTS.invalidate()
 	// ここまで来て初めて「取り込み済み」とみなす。
 	// 途中で失敗した場合は基準を進めないので、次回も再構築される。
 	commitCacheRebuildIfSupported(m.miRep)
@@ -1502,6 +1521,7 @@ func (m *miRepositoryCachedSQLite3Impl) FindMi(ctx context.Context, query *find.
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForCreate = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForCreate, &queryArgsForCreate)
 	sqlWhereForCreate = "CREATE_TIME_UNIX IS NOT NULL AND " + sqlWhereForCreate
 	if query.MiBoardName != nil {
 		sqlWhereForCreate += " AND "
@@ -1525,6 +1545,7 @@ func (m *miRepositoryCachedSQLite3Impl) FindMi(ctx context.Context, query *find.
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForCheck = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForCheck, &queryArgsForCheck)
 	sqlWhereForCheck = " IS_CHECKED IS NOT NULL AND " + sqlWhereForCheck
 	if query.MiBoardName != nil {
 		sqlWhereForCheck += " AND "
@@ -1548,6 +1569,7 @@ func (m *miRepositoryCachedSQLite3Impl) FindMi(ctx context.Context, query *find.
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForLimit = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForLimit, &queryArgsForLimit)
 	sqlWhereForLimit = "LIMIT_TIME_UNIX IS NOT NULL AND " + sqlWhereForLimit
 	if query.MiBoardName != nil {
 		sqlWhereForLimit += " AND "
@@ -1571,6 +1593,7 @@ func (m *miRepositoryCachedSQLite3Impl) FindMi(ctx context.Context, query *find.
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForStart = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForStart, &queryArgsForStart)
 	sqlWhereForStart = "ESTIMATE_START_TIME_UNIX IS NOT NULL AND " + sqlWhereForStart
 	if query.MiBoardName != nil {
 		sqlWhereForStart += " AND "
@@ -1594,6 +1617,7 @@ func (m *miRepositoryCachedSQLite3Impl) FindMi(ctx context.Context, query *find.
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForEnd = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForEnd, &queryArgsForEnd)
 	sqlWhereForEnd = "ESTIMATE_END_TIME_UNIX IS NOT NULL AND " + sqlWhereForEnd
 	if query.MiBoardName != nil {
 		sqlWhereForEnd += " AND "
@@ -1865,6 +1889,7 @@ func (m *miRepositoryCachedSQLite3Impl) GetMi(ctx context.Context, id string, up
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForCreate = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForCreate, &queryArgsForCreate)
 	sqlWhereForCreate = "CREATE_TIME_UNIX IS NOT NULL AND " + sqlWhereForCreate
 	if query.MiBoardName != nil {
 		sqlWhereForCreate += " AND "
@@ -1887,6 +1912,7 @@ func (m *miRepositoryCachedSQLite3Impl) GetMi(ctx context.Context, id string, up
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForCheck = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForCheck, &queryArgsForCheck)
 	sqlWhereForCheck = " IS_CHECKED IS NOT NULL AND " + sqlWhereForCheck
 	if query.MiBoardName != nil {
 		sqlWhereForCheck += " AND "
@@ -1909,6 +1935,7 @@ func (m *miRepositoryCachedSQLite3Impl) GetMi(ctx context.Context, id string, up
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForLimit = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForLimit, &queryArgsForLimit)
 	sqlWhereForLimit = "LIMIT_TIME_UNIX IS NOT NULL AND " + sqlWhereForLimit
 	if query.MiBoardName != nil {
 		sqlWhereForLimit += " AND "
@@ -1931,6 +1958,7 @@ func (m *miRepositoryCachedSQLite3Impl) GetMi(ctx context.Context, id string, up
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForStart = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForStart, &queryArgsForStart)
 	sqlWhereForStart = "ESTIMATE_START_TIME_UNIX IS NOT NULL AND " + sqlWhereForStart
 	if query.MiBoardName != nil {
 		sqlWhereForStart += " AND "
@@ -1953,6 +1981,7 @@ func (m *miRepositoryCachedSQLite3Impl) GetMi(ctx context.Context, id string, up
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForEnd = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForEnd, &queryArgsForEnd)
 	sqlWhereForEnd = "ESTIMATE_END_TIME_UNIX IS NOT NULL AND " + sqlWhereForEnd
 	if query.MiBoardName != nil {
 		sqlWhereForEnd += " AND "
@@ -2228,6 +2257,7 @@ func (m *miRepositoryCachedSQLite3Impl) GetMiHistories(ctx context.Context, id s
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForCreate = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForCreate, &queryArgsForCreate)
 	sqlWhereForCreate = "CREATE_TIME_UNIX IS NOT NULL AND " + sqlWhereForCreate
 	if query.MiBoardName != nil {
 		sqlWhereForCreate += " AND "
@@ -2250,6 +2280,7 @@ func (m *miRepositoryCachedSQLite3Impl) GetMiHistories(ctx context.Context, id s
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForCheck = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForCheck, &queryArgsForCheck)
 	sqlWhereForCheck = " IS_CHECKED IS NOT NULL AND " + sqlWhereForCheck
 	if query.MiBoardName != nil {
 		sqlWhereForCheck += " AND "
@@ -2272,6 +2303,7 @@ func (m *miRepositoryCachedSQLite3Impl) GetMiHistories(ctx context.Context, id s
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForLimit = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForLimit, &queryArgsForLimit)
 	sqlWhereForLimit = "LIMIT_TIME_UNIX IS NOT NULL AND " + sqlWhereForLimit
 	if query.MiBoardName != nil {
 		sqlWhereForLimit += " AND "
@@ -2294,6 +2326,7 @@ func (m *miRepositoryCachedSQLite3Impl) GetMiHistories(ctx context.Context, id s
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForStart = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForStart, &queryArgsForStart)
 	sqlWhereForStart = "ESTIMATE_START_TIME_UNIX IS NOT NULL AND " + sqlWhereForStart
 	if query.MiBoardName != nil {
 		sqlWhereForStart += " AND "
@@ -2316,6 +2349,7 @@ func (m *miRepositoryCachedSQLite3Impl) GetMiHistories(ctx context.Context, id s
 	if err != nil {
 		return nil, err
 	}
+	sqlWhereForEnd = m.wordFTS.whereWithCandidates(ctx, query, tableNameAlias, findWordTargetColumns, findWordUseLike, ignoreFindWord, sqlWhereForEnd, &queryArgsForEnd)
 	sqlWhereForEnd = "ESTIMATE_END_TIME_UNIX IS NOT NULL AND " + sqlWhereForEnd
 	if query.MiBoardName != nil {
 		sqlWhereForEnd += " AND "
@@ -2586,4 +2620,16 @@ WHERE T.UPDATE_TIME_UNIX = (SELECT MAX(UPDATE_TIME_UNIX) FROM ` + sqlite3impl.Qu
 		return nil, err
 	}
 	return latestDataRepositoryAddresses, nil
+}
+
+// wordSearchFTSSource は、ワード検索の索引を作るためのキャッシュの DB・表・ロック・対象列を返す（word_search_fts_attach.go）。
+func (m *miRepositoryCachedSQLite3Impl) wordSearchFTSSource() (*sqllib.DB, string, *sync.RWMutex, []string) {
+	return m.cachedDB, m.dbName, m.m, []string{"TITLE", "BOARD_NAME"}
+}
+
+// setWordSearchFTS は、ワード検索の索引を付ける。
+func (m *miRepositoryCachedSQLite3Impl) setWordSearchFTS(f *wordSearchFTS) {
+	m.m.Lock()
+	defer m.m.Unlock()
+	m.wordFTS = f
 }

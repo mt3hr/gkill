@@ -533,6 +533,9 @@ func (g *GkillDAOManager) GetRepositories(userID string, device string) (*reps.G
 			repositories.GitCommitLogReps = []reps.GitCommitLogRepository{cachedGitCommitLogRep}
 		}
 
+		// キャッシュ rep にワード検索の索引を付ける（裏で作る。作り終わるまでは今の検索のまま。ADR-0231）
+		repositories.AttachWordSearchIndexes(ctx)
+
 		// Repsへの追加
 		for _, rep := range repositories.KmemoReps {
 			repositories.Reps = append(repositories.Reps, rep)

@@ -14,6 +14,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
 	"github.com/mt3hr/gkill/src/server/gkill/dao"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/account"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
@@ -110,6 +111,8 @@ func NewGkillServerAPI() (*GkillServerAPI, error) {
 			device = &serverConfig.Device
 			// サーバ設定を変えると GkillServerAPI ごと作り直されるので、ここで読めば変更も反映される
 			semantic_search.SetDisabledByConfig(serverConfig.DisableSemantic)
+			// ワード検索の索引の置き場所は、プロセスで最初に読んだ値だけを使う（変更は再起動後に反映。ADR-0231）
+			reps.SetWordSearchFTSInMemory(serverConfig.IsFTSCacheInMemory)
 		}
 	}
 	if device == nil {

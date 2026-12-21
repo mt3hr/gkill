@@ -1144,6 +1144,8 @@
     "SEMANTIC_SEARCH_DISABLED_MESSAGE": "Did not search by meaning because meaning search is turned off",
     "DISABLE_SEMANTIC_TITLE": "Do not use meaning search",
     "SEMANTIC_DISABLED_BY_OPTION_MESSAGE": "Cannot be changed here because the startup option --disable_semantic is specified",
+    "FTS_CACHE_IN_MEMORY_TITLE": "Keep the keyword search index in memory",
+    "FTS_CACHE_IN_MEMORY_HINT": "When unchecked, the index is kept on disk. Changes take effect after the server restarts",
     "SEMANTIC_STATUS_WORK_TEXT_TITLE": "Records",
     "SEMANTIC_STATUS_WORK_DOCUMENT_TITLE": "Inside files",
     "SEMANTIC_STATUS_TITLE": "Meaning search status",

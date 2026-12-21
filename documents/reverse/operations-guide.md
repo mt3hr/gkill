@@ -23,6 +23,7 @@ $HOME/gkill/
 │   ├── git_commit_log_cache/       # Gitコミットログキャッシュ DB
 │   ├── plugin_cache/{userID}/{pluginName}/ # プラグインのキャッシュDB（ユーザー＋プラグイン単位）
 │   ├── semantic_cache/{user_id}/   # 意味検索用のデータ（vectors.bin = 文・文書、image_vectors.bin = 画像・動画・録音、files.bin = ファイルを調べた結果。generate_semantic_cache が作る。ADR-0118）
+│   ├── word_search_fts/{user_id}/  # ワード検索の索引（KMEMO.db など種類ごと。サーバ設定で索引をディスクに置くときだけ。起動のたびに作り直す。ADR-0231）
 │   ├── temp_cache/                 # 一時キャッシュDB（非メモリモード時のみ）
 │   └── latest_data_repository_address_cache/ # 最新データリポジトリアドレスキャッシュDB（非メモリモード時のみ）
 ├── logs/                            # ログファイル（JSON形式）
@@ -78,6 +79,7 @@ $HOME/gkill/
 | UploadSizeLimitMonth | `-1` | 月間アップロード制限の予約欄。**現在はどこからも判定に使われていない**（アップロード履歴も記録していない）。1回の送信の上限は 1GB（`auth_middleware.go` の `maxUploadBodyBytes`）で、それより大きいファイルは rep のディレクトリへ直接置いてキャッシュ更新で取り込む |
 | OpenDirectoryCommand | `explorer /select,$filename` | ディレクトリを開くコマンド（Windows） |
 | OpenFileCommand | `rundll32 url.dll,FileProtocolHandler $filename` | ファイルを開くコマンド（Windows） |
+| IsFTSCacheInMemory | `true` | ワード検索の索引（FTS5）をメモリに置く。`false` ならキャッシュの保存先の `word_search_fts/` に置く（メモリは減るが、少し遅い）。変更はサーバの再起動後に反映。`--cache_in_memory=false` では索引を使わない（[ADR-0231](../adr/0231-word-search-fts5-candidates-by-rowid.md)） |
 
 デフォルトの2値（Address / IsLocalOnlyAccess）の定義元は `src/server/gkill/dao/server_config/server_config.go` の
 `DefaultListenAddress` / `DefaultIsLocalOnlyAccess` で、初回起動ブロックと DAO のデフォルトマップが両方これを参照する

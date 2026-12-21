@@ -38,6 +38,9 @@ func init() {
 type GkillRepositories struct {
 	userID string
 
+	// wordSearchIndexes はキャッシュ rep に付けたワード検索の索引（word_search_fts_attach.go）
+	wordSearchIndexes []*wordSearchFTSHandle
+
 	Reps Repositories
 
 	TagReps            TagRepositories
@@ -767,12 +770,17 @@ func (g *GkillRepositories) Close(ctx context.Context) error {
 	if g.updateCacheTicker != nil {
 		g.updateCacheTicker.Stop()
 	}
+	// ワード検索の索引の作り直しはキャッシュの読み取りロックを取るので、rep を閉じる（書き込みロックを取る）より先に止める
+	var errs []error
+	if err := g.closeWordSearchIndexes(); err != nil {
+		slog.Log(ctx, gkill_log.Error, "error at close word search indexes", "error", fmt.Sprintf("%q", err))
+		errs = append(errs, err)
+	}
 
 	// 全rep種別を漏れなくCloseし、errors.Joinで集約する。1つ失敗しても残りを閉じる。
 	// 以前は最初のエラーで早期returnして残りのハンドルをリークし、
 	// URLogReps / NotificationReps はそもそもCloseされていなかった。
 	// GPSLogRepository は Close を持たない（interfaceに無い）ので対象外。
-	var errs []error
 	closers := []struct {
 		name  string
 		close func(context.Context) error

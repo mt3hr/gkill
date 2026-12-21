@@ -190,6 +190,58 @@ func TestServerConfigDisableSemanticRoundTrip(t *testing.T) {
 	expect("no row", false)
 }
 
+// ワード検索の索引をメモリに置くかの設定が、追加・更新・入れ替えのどの書き方でも保存されること。
+// 設定の行が無い既存の DB では true（メモリ。デフォルト）と読み、false と区別すること（ADR-0231）。
+func TestServerConfigIsFTSCacheInMemoryRoundTrip(t *testing.T) {
+	if !GetDefaultServerConfig("any-device").IsFTSCacheInMemory {
+		t.Fatalf("デフォルトはメモリ（true）")
+	}
+	dao := newTempServerConfigDAO(t)
+	ctx := context.Background()
+	expect := func(step string, want bool) {
+		t.Helper()
+		got, err := dao.GetServerConfig(ctx, "dev-fts")
+		if err != nil {
+			t.Fatalf("%s: GetServerConfig failed: %v", step, err)
+		}
+		all, err := dao.GetAllServerConfigs(ctx)
+		if err != nil || len(all) != 1 {
+			t.Fatalf("%s: GetAllServerConfigs = %d configs, err = %v", step, len(all), err)
+		}
+		if got.IsFTSCacheInMemory != want || all[0].IsFTSCacheInMemory != want {
+			t.Errorf("%s: IsFTSCacheInMemory = %v (one) / %v (all), want %v", step, got.IsFTSCacheInMemory, all[0].IsFTSCacheInMemory, want)
+		}
+	}
+
+	cfg := makeTestServerConfig("dev-fts")
+	cfg.IsFTSCacheInMemory = false
+	if _, err := dao.AddServerConfig(ctx, cfg); err != nil {
+		t.Fatalf("AddServerConfig failed: %v", err)
+	}
+	expect("add", false)
+
+	cfg.IsFTSCacheInMemory = true
+	if _, err := dao.UpdateServerConfig(ctx, cfg); err != nil {
+		t.Fatalf("UpdateServerConfig failed: %v", err)
+	}
+	expect("update", true)
+
+	cfg.IsFTSCacheInMemory = false
+	if _, err := dao.DeleteWriteServerConfigs(ctx, []*ServerConfig{cfg}); err != nil {
+		t.Fatalf("DeleteWriteServerConfigs failed: %v", err)
+	}
+	expect("delete write", false)
+
+	impl, ok := dao.(*serverConfigDAOSQLite3Impl)
+	if !ok {
+		t.Fatalf("unexpected dao type %T", dao)
+	}
+	if _, err := impl.db.ExecContext(ctx, "DELETE FROM SERVER_CONFIG WHERE KEY = 'IS_FTS_CACHE_IN_MEMORY'"); err != nil {
+		t.Fatalf("delete setting row failed: %v", err)
+	}
+	expect("no row", true)
+}
+
 // GetDefaultServerConfig（行が無い端末のフォールバック）と定数が一致すること。
 // 初回起動ブロックも同じ定数を引くので、デフォルトの待受が2通りに分かれて食い違う事故を防ぐ（ADR-0708）。
 func TestGetDefaultServerConfigUsesListenDefaults(t *testing.T) {

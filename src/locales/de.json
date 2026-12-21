@@ -1144,6 +1144,8 @@
     "SEMANTIC_SEARCH_DISABLED_MESSAGE": "Es wurde nicht nach Bedeutung gesucht, weil die Bedeutungssuche ausgeschaltet ist",
     "DISABLE_SEMANTIC_TITLE": "Bedeutungssuche nicht verwenden",
     "SEMANTIC_DISABLED_BY_OPTION_MESSAGE": "Kann hier nicht geändert werden, weil die Startoption --disable_semantic angegeben ist",
+    "FTS_CACHE_IN_MEMORY_TITLE": "Stichwortsuchindex im Arbeitsspeicher halten",
+    "FTS_CACHE_IN_MEMORY_HINT": "Wenn deaktiviert, wird der Index auf der Festplatte gespeichert. Änderungen werden nach dem Neustart des Servers wirksam",
     "SEMANTIC_STATUS_WORK_TEXT_TITLE": "Einträge",
     "SEMANTIC_STATUS_WORK_DOCUMENT_TITLE": "In Dateien",
     "SEMANTIC_STATUS_TITLE": "Status der Bedeutungssuche",

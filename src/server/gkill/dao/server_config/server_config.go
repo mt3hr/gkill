@@ -74,6 +74,11 @@ type ServerConfig struct {
 	// 設定画面へ返すだけで、保存しない（/api/get_server_configs が入れる）。
 	IsSemanticDisabledByOption bool `json:"is_semantic_disabled_by_option"`
 
+	// IsFTSCacheInMemory は、ワード検索の索引（FTS5）をメモリに置くか。false ならキャッシュの保存先
+	// （caches/word_search_fts/<利用者>）のファイルに置く。項目が無い DB では true（デフォルト）。
+	// プロセスで最初に読んだ値だけを使うので、変更はサーバの再起動後に反映する（reps.SetWordSearchFTSInMemory。ADR-0231）。
+	IsFTSCacheInMemory bool `json:"is_fts_cache_in_memory"`
+
 	Repositories []*user_config.Repository `json:"repositories"`
 
 	Accounts []*account.Account `json:"accounts"`

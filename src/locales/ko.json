@@ -1144,6 +1144,8 @@
     "SEMANTIC_SEARCH_DISABLED_MESSAGE": "의미 검색을 사용하지 않는 설정이어서 의미로 검색하지 않았습니다",
     "DISABLE_SEMANTIC_TITLE": "의미 검색 사용 안 함",
     "SEMANTIC_DISABLED_BY_OPTION_MESSAGE": "시작 옵션 --disable_semantic이 지정되어 있어 여기에서 변경할 수 없습니다",
+    "FTS_CACHE_IN_MEMORY_TITLE": "키워드 검색 인덱스를 메모리에 둠",
+    "FTS_CACHE_IN_MEMORY_HINT": "해제하면 디스크에 둡니다. 변경 사항은 서버를 다시 시작한 후 적용됩니다",
     "SEMANTIC_STATUS_WORK_TEXT_TITLE": "기록",
     "SEMANTIC_STATUS_WORK_DOCUMENT_TITLE": "파일 내용",
     "SEMANTIC_STATUS_TITLE": "의미 검색 상태",

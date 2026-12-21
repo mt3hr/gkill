@@ -1144,6 +1144,8 @@
     "SEMANTIC_SEARCH_DISABLED_MESSAGE": "La recherche par sens n'a pas été effectuée, car elle est désactivée",
     "DISABLE_SEMANTIC_TITLE": "Ne pas utiliser la recherche par sens",
     "SEMANTIC_DISABLED_BY_OPTION_MESSAGE": "Impossible de modifier ce réglage ici, car l'option de démarrage --disable_semantic est spécifiée",
+    "FTS_CACHE_IN_MEMORY_TITLE": "Garder en mémoire l'index de recherche par mots-clés",
+    "FTS_CACHE_IN_MEMORY_HINT": "Si la case est décochée, l'index est conservé sur le disque. Les modifications prennent effet après le redémarrage du serveur",
     "SEMANTIC_STATUS_WORK_TEXT_TITLE": "Entrées",
     "SEMANTIC_STATUS_WORK_DOCUMENT_TITLE": "Dans les fichiers",
     "SEMANTIC_STATUS_TITLE": "État de la recherche par sens",

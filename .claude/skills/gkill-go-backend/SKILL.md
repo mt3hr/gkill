@@ -70,6 +70,15 @@ Key packages:
 
 **検索の行の読み出しと後処理で、作って捨てるメモリを減らす:** キャッシュ rep の件数の多い検索（`Find*` と全件を引く4関数）の行ループは、読んだ直後に作成・更新の欄6つと rep 名を `rowStringInterner.internAuditFields` に通す（`row_string_interner.go`）。**新しく件数の多い検索を足したら同じ1行を入れる**（入れ忘れても結果は変わらないので、`row_string_interner_test.go` がソースで確かめる）。1件だけ引く Get 系・履歴には入れない。効果は検索結果を持っているあいだのメモリで、allocs/op・B/op には出ない（ベンチの `retained-B` で見る）。`sortAndTrimKyousMap`・`replaceLatestKyouInfos` は入力の `MatchKyousCurrent` をその場で書き換える（残さないキーは delete）。**`MatchKyousCurrent` を後で別の目的に使い回す処理を足すならコピーを取る**。後処理のベンチは入力を回ごとに `maps.Clone` して渡す（並列ベンチで同じ map を書き換えるとプロセスが止まる）。理由と数値は [ADR-0230](../../../documents/adr/0230-cut-search-memory-by-interning-and-in-place-maps.md)。
 
+**ワード検索の索引（FTS5）は候補を足す条件だけで、元の WHERE を変えない:** キャッシュ rep 8種類（kmemo・urlog・nlog・timeis・kc・mi・text・notification）の検索は、`GenerateFindSQLCommon` の直後に `wordFTS.whereWithCandidates` を通し、`AND (rowid IN (索引の一致) OR rowid > 索引済みの上限)` を足す（`word_search_fts.go`）。LIKE・除外語・ID の前方一致・最新版の判定はそのまま残るので、候補が多めでも結果は変わらない。守ること:
+- **索引はキャッシュ表の rowid で結ぶので、キャッシュ表の行を消す・入れ直す関数は、書き込みロックを持ったまま `wordFTS.invalidate()` を呼ぶ**（`UpdateCache` はコミットの直後）。呼ばないと rowid が使い回されて行を取りこぼす。**キャッシュ表を VACUUM しない・UPDATE で rowid を変えない**。行を足すだけの書き込み（`Add*Info`）は何もしなくてよい（新しい行は必ず上限より大きい rowid になる）
+- **新しい検索関数で `GenerateFindSQLCommon` を呼んだら、直後に同じ1行を足す**。対象列は `wordSearchFTSSource` が返す列と同じにする（違うと索引を使わない）。3つは `word_search_fts_test.go` がソースを読んで確かめる
+- 使わない（今の LIKE だけにする）のは、索引を作り終えていない・作り直し中・索引の DB が使えない・待ちが 200ms を超えた・語がどれも3文字未満か7文字以上（ID の前方一致を見る）・OR に使えない語がある・一致が多すぎる（索引済みの行の4分の1かつ1000件を超える）とき。git のキャッシュは対象外（rep ごとの永続ファイルで、ID ごとに消して入れ直す作りのため）
+- 置き場所はサーバ設定 `is_fts_cache_in_memory`（デフォルト true。最初に読んだ値だけを使う）。false ならキャッシュの保存先の `word_search_fts/<利用者>/<種類>.db` で、起動のたびに作り直す（壊れていたら消して作る）。`--cache_in_memory=false` ではキャッシュ rep が無いので使わない
+- 索引の作り直しはキャッシュの読み取りロックを取るので、`GkillRepositories.Close` は rep を閉じる前に索引を止める
+- 索引を空から作り終えると info のログに `word search index built` が出る（効いているかはこれで見る。作れなければ warn）
+理由・効果・却下案は [ADR-0231](../../../documents/adr/0231-word-search-fts5-candidates-by-rowid.md)。
+
 **最新版アドレス表へ書く rep 名は「行ごとの実rep名」。集約名を書いてはいけない:** キャッシュrepの `GetLatestDataRepositoryAddress` は `LATEST_DATA_REPOSITORY_NAME` に **`REP_NAME` 列の値を入れる**（`? AS ...` に `GetRepName()` をバインドしない）。キャッシュrepが包んでいるのは集約なので `GetRepName()` は `"KmemoReps"` / `"IDFKyouReps"` のような**どのrepにも一致しない固定文字列**を返す。`GkillRepositories.GetKyou` はこの名前を `Reps.UnWrap()` が返す leaf rep の実名と比べて問い合わせ先を1repへ絞るので、集約名を入れると比較が永遠に外れ、**エラーも出ず `(nil, nil)`** が返る。2026-08-24 に `usecase/tag.go` / `usecase/text.go` の実在検査でこの問題が起き、**実在する記録へのタグ/テキスト追加がどれも `ERR000092` で失敗**した。**`?` を1つ減らしたら `QueryContext` の引数も一緒に減らす**（残すとバインドがずれて気づかないうちに0件。2026-08-02 の `notification_repository_cached_sqlite3_impl.go` と同じ種類の不具合）。**MiReKyou だけは例外** —— `UnWrap()` が自分自身を返すので両辺が同じ `GetRepName()` を使っていて一致しており、`REP_NAME` へ変えるとかえって失敗する。失敗するのは条件つきで、APIの書き込み経路はアドレス表へ leaf 名を直接書くため**同じプロセスで追加した直後の記録には付けられる** —— 失敗するのは UpdateCache が索引した後（スキャン由来の全記録と再起動後の全記録）。キャッシュOFFでは再現しない。守るテストは `dao/reps/gkill_repositories_get_kyou_test.go` と `dao/reps/latest_data_address_rep_name_scan_test.go`（ソーススキャン）。経緯と実測は [ADR-0210](../../../documents/adr/0210-latest-data-address-uses-row-rep-name.md)。
 
 **rep のファイルのパスを `UnWrap()` の結果から `GetPath(ctx, "")` で求め直さない。** 上の例外のとおりキャッシュONの MiReKyou は `UnWrap()` が集約を包むキャッシュrep自身を返し、その `GetPath(ctx, "")` は集約の ID 検索になって**必ず失敗する**（「自分のファイル」を返すのは leaf の `GetPath(ctx, "")` だけ）。`CloseUserRepositories` がこれでファイル監視を外そうとして、キャッシュON（本番のデフォルト）では `reload_repositories`（ERR000018）と `close_database` 付きのログアウトが毎回止まり、しかも rep をマップから外した後・閉じる前に戻っていた。ファイル監視は構築中に登録したパスの一覧（`registerWatchFileRep` / `unregisterWatchFileReps`）で外す。外し漏れた監視は閉じた rep を指したまま残り、登録は同じファイル・同じ利用者の重複を無視するので、**組み直した rep はファイルの変更でキャッシュが更新されなくなる**（エラーも出ない）。MiReKyou の `UnWrap()` を leaf を返すよう直す案は採用しない（上の一致が崩れ、rep 名の比較とアドレス表との比較まで変わる）。守るテストは `dao/gkill_dao_manager_close_user_repositories_test.go` と `api/gkill_server_api/close_user_repositories_test.go`（キャッシュ ON/OFF の両方）。
@@ -321,6 +330,7 @@ Web クライアント側は生成せず、`gkill-api.test.ts`「endpoint addres
 - [ADR-0225 新規の DB のバージョンの行は、同時に開いた別の接続と競合しても失敗しないように書き、起動を待つ側は書かない](../../../documents/adr/0225-schema-version-row-tolerates-concurrent-open.md)
 - [ADR-0229 最新版アドレス表の読み直しは、表への書き込みの世代が変わったときだけ行う](../../../documents/adr/0229-latest-data-address-refresh-skips-by-write-generation.md)
 - [ADR-0230 検索の行の読み出しで同じ値の文字列を1つにまとめ、後処理は入力の map をその場で書き換える](../../../documents/adr/0230-cut-search-memory-by-interning-and-in-place-maps.md)
+- [ADR-0231 ワード検索の候補をキャッシュ表の rowid で結んだ FTS5 の索引で絞る](../../../documents/adr/0231-word-search-fts5-candidates-by-rowid.md)
 - [ADR-0701 パスワードは Argon2id](../../../documents/adr/0701-argon2id-password-storage.md)
 - [ADR-0702 共有の所有者はセッションから](../../../documents/adr/0702-share-owner-from-session.md)
 - [ADR-0703 共有ファイル認可はクエリ再評価で](../../../documents/adr/0703-shared-file-authz-by-query.md)
