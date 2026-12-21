@@ -19,10 +19,14 @@ gkillの開発・ビルドに必要なソフトウェアは以下の通りです
 
 | ソフトウェア | 用途 |
 |---|---|
-| Android SDK | Android APKビルド |
-| Java JDK | Gradleビルド（Android/Wear OS） |
+| Android SDK（Platform 37・Build-Tools） | Android / Wear OS の APK のビルドと署名の検査（`apksigner`） |
+| Android NDK（r26） | Android 用 gkill_server のビルド（CGO の clang） |
+| Java JDK 17以上 | Gradleビルド（Android/Wear OS）。JDK 11 では動かない |
 | 7-Zip (7za) | リリースZIP作成 |
-| rsrc | Windowsリソース埋め込み（`go install github.com/akavel/rsrc@latest`） |
+| rsrc | Windowsリソース埋め込み |
+| Inno Setup 6（Windows 側） | Windows インストーラーの作成 |
+
+Ubuntu / WSL では、Inno Setup 以外を [9章](#9-ubuntuwsl一括セットアップ) のスクリプトでまとめて入れられます。
 
 ## 2. リポジトリクローン〜初回ビルド
 
@@ -181,7 +185,7 @@ GitHub の Code scanning アラートをローカルで再現するためのコ�
 
 | コマンド | 説明 |
 |---|---|
-| `npm run setup_gkill_develop_env` | Ubuntu/WSL用の開発環境一括セットアップ |
+| `npm run setup_gkill_develop_env` | Ubuntu/WSL用の開発環境一括セットアップ。`-- --check` を付けると、何も入れずに足りないものだけを調べる（[9章](#9-ubuntuwsl一括セットアップ)） |
 | `gkill_server mcp --kind read` | Read MCPサーバー起動 |
 | `gkill_server mcp --kind read --transport http` | 同上（HTTPモード。`MCP_TRANSPORT=http MCP_PORT=8808`） |
 | `gkill_server mcp --kind write` | Write MCPサーバー起動 |
@@ -344,9 +348,12 @@ Android向けビルドには以下の環境変数が必要です。
 
 ```bash
 # 例（Linux）
-export NDK=/path/to/android-ndk-r26b
 export ANDROID_HOME=/path/to/android-sdk
+export NDK=$ANDROID_HOME/ndk/26.3.11579264
 ```
+
+`NDK` に渡すのは Linux 版の NDK です（`src/tools/build_mobile.mjs` が `linux-x86_64` の clang を使う）。
+[9章](#9-ubuntuwsl一括セットアップ) のスクリプトで入れた場合は、どちらも自動で設定されます。
 
 ## 8. Wear OSビルド前準備
 
@@ -375,19 +382,40 @@ npm run install_wear_os_watch
 
 ## 9. Ubuntu/WSL一括セットアップ
 
-Ubuntu/WSL環境では以下のコマンドで必要なパッケージを一括インストールできます。
+x86_64 の Ubuntu/WSL では、必要なものを1つのスクリプトで入れられます。Node.js が無い状態から始められます。
 
 ```bash
+# 何も入っていない Ubuntu から
+bash src/tools/setup_gkill_develop_env.sh
+
+# Node.js が入っていれば npm からでも同じ
 npm run setup_gkill_develop_env
+
+# 何も入れずに、足りないものだけを調べる
+npm run setup_gkill_develop_env -- --check
 ```
 
-このスクリプトは以下を実行します。
+入れるもの（すでに条件を満たすものは入れ直しません。何度実行しても同じ結果になります）:
 
-1. aptパッケージのインストール: `p7zip-full`, `default-jdk`
-2. Goツールのインストール: `rsrc`（Windowsリソース埋め込み用）
-3. 環境変数チェック: `ANDROID_HOME`/`ANDROID_SDK_ROOT`・`NDK`の設定確認（無ければ警告だけ）
+| 入れるもの | バージョンの決め方 |
+|---|---|
+| `openjdk-17-jdk`・7za・curl・unzip など（apt） | Ubuntu のパッケージ |
+| Go | `src/server/go.mod` の `go` の行 |
+| Node.js | CI と同じ 24 系の最新 |
+| `rsrc` | スクリプトに書いた固定のバージョン |
+| Android SDK Platform・Build-Tools・NDK | 同上。Platform は `build.gradle.kts` の `compileSdk` と同じ数（`npm run test_tools` が比べて検査する） |
 
-実体は `src/tools/setup_gkill_develop_env.mjs` です。
+- Go・Node.js・Android のコマンドラインツールは、公式のチェックサムと比べてから使います。
+- 入れる場所は `~/.local/share/gkill_develop/` です。環境変数と PATH は `~/.config/gkill/develop_env.sh` に書き、`~/.bashrc` にはそれを読む1行だけを足します。
+  **設定済みの `ANDROID_HOME`・`NDK`・`JAVA_HOME` は変えません。**
+- **Android SDK の利用規約には自動で同意しません。** 入れる前に規約の URL を出すので、内容を確かめて `y` か `N` で答えます。
+  `sdkmanager` に任せないのは、今のものは答えを待たずに同意済みとして入れるためです。答えられない所（CI など）では入れません。
+- 最後に検査し、項目ごとに OK / 不足 / 注意 と直し方を出します。必須のものが足りなければ終了コードは 1 です。
+  環境変数があるかではなく、NDK の clang や `apksigner` などの実物があるかを見ます。
+- Inno Setup（Windows 側で `winget install JRSoftware.InnoSetup`）と APK の署名鍵は、リリースを作るときにだけ必要なので「注意」として出します。
+  署名鍵は設定されていない項目の名前だけを出し、値は出しません。
+
+本体は `src/tools/setup_gkill_develop_env.sh`、npm からの入口と検査は `src/tools/setup_gkill_develop_env.mjs` です。
 
 ## 10. トラブルシューティング
 

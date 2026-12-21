@@ -87,7 +87,7 @@ export function isWSL(env = process.env, platform = process.platform) {
 }
 
 // windowsEnvFromWSL は WSL から Windows 側の環境変数を読み、wslpath で /mnt/c の形へ直す
-function windowsEnvFromWSL() {
+export function windowsEnvFromWSL() {
   const command = WSL_ENV_NAMES.map((name) => `echo %${name}%`).join('& ')
   // cwd が Linux 側（\\wsl.localhost\...）だと cmd.exe が警告を混ぜるので、Windows のドライブから呼ぶ
   const res = spawnSync('cmd.exe', ['/c', command], { cwd: '/mnt/c', encoding: 'utf8' })

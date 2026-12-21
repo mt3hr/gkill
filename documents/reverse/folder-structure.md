@@ -404,7 +404,8 @@ src/tools/
 ├── gradle_wrapper.mjs           # gradlew を絶対パスで呼ぶ共有部品（gradle_test.mjs / build_mobile.mjs が使う）
 ├── build_mobile.mjs             # Android 向け gkill_server と APK（Android・Wear OS）のビルド（npm run build_android_* / build_wear_os_*）
 ├── package_release.mjs          # release/ の zip 化とサンプルデータの zip（npm run release / prepare_gkill_sample_data）
-├── setup_gkill_develop_env.mjs  # Ubuntu / WSL にリリース用の外部コマンドを入れる（npm run setup_gkill_develop_env）
+├── setup_gkill_develop_env.sh   # 何も無い Ubuntu / WSL に、リリースを作るための開発ツールを入れる
+├── setup_gkill_develop_env.mjs  # 上の npm からの入口と検査（npm run setup_gkill_develop_env。-- --check で検査だけ）
 ├── codeql.mjs                   # CodeQL のローカル実行。CLI が無ければスキップ（npm run codeql）
 ├── license_getter.mjs           # 依存ライセンス一覧の生成（npm run license_getter）
 └── README.md
