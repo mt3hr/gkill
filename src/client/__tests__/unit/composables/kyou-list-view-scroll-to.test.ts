@@ -239,3 +239,11 @@ describe('useKyouListView scroll_to_time', () => {
     expect(scrollToIndex).not.toHaveBeenCalled()
   })
 })
+
+describe('useKyouListView scroll_to_kyou', () => {
+  test('送り先の記録が無い（null）ときは、例外にせず false を返す', async () => {
+    const props = { ...createProps(), matched_kyous: [{ id: 'a' }] } as unknown as KyouListViewProps
+    const view = useKyouListView({ props, emits: noop_emits })
+    expect(await view.scroll_to_kyou(null)).toBe(false)
+  })
+})

@@ -9,6 +9,7 @@ import { new_reload_batch, refresh_kyou, refresh_kyou_in_list } from '@/classes/
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
 import { remove_kyou_from_list_by_id } from '@/classes/kyou-local-insert'
 import type { ComponentRef } from '@/classes/component-ref'
+import { log_unless_aborted } from '@/classes/abort-error'
 
 export function useSharedMiView(options: {
     props: SharedMiViewProps,
@@ -30,17 +31,22 @@ export function useSharedMiView(options: {
     const kyou_list_view_height = computed(() => props.app_content_height)
 
     // ── Business logic ──
+    // スピナーは finally で必ず消す（use-shared-rykv-view.ts と同じ）。
+    // 例外のときに出しっぱなしにすると、読み込み中のまま固まって見える
     async function load_content(): Promise<void> {
-        const get_kyous_req = new GetKyousRequest()
-        await props.gkill_api.delete_updated_gkill_caches()
-        const res = await props.gkill_api.get_kyous(get_kyous_req)
-        const wait_promises = new Array<Promise<Array<GkillError>>>()
-        for (let i = 0; i < res.kyous.length; i++) {
-            wait_promises.push(res.kyous[i].load_all())
+        try {
+            const get_kyous_req = new GetKyousRequest()
+            await props.gkill_api.delete_updated_gkill_caches()
+            const res = await props.gkill_api.get_kyous(get_kyous_req)
+            const wait_promises = new Array<Promise<Array<GkillError>>>()
+            for (let i = 0; i < res.kyous.length; i++) {
+                wait_promises.push(res.kyous[i].load_all())
+            }
+            await Promise.all(wait_promises)
+            match_kyous.value = res.kyous
+        } finally {
+            is_loading.value = false
         }
-        await Promise.all(wait_promises)
-        match_kyous.value = res.kyous
-        is_loading.value = false
     }
 
     async function reload_kyou(kyou: Kyou): Promise<void> {
@@ -113,7 +119,11 @@ export function useSharedMiView(options: {
                 break
             }
         }
-        kyou_list_view.value?.scroll_to_kyou(target_kyou)
+        // 押した日より後の予定が無ければ、一覧の位置を変えない
+        if (!target_kyou) {
+            return
+        }
+        kyou_list_view.value.scroll_to_kyou(target_kyou)
     })
 
     // ── Event relay objects ──
@@ -136,7 +146,7 @@ export function useSharedMiView(options: {
     }
 
     // ── Init ──
-    nextTick(() => load_content())
+    nextTick(() => { void load_content().catch(log_unless_aborted) })
 
     // ── Return ──
     return {

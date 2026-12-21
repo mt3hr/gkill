@@ -395,3 +395,35 @@ describe('useMiColumns 列(ボード)×検索ルーティング', () => {
     stop()
   })
 })
+
+/**
+ * 件数カレンダーで日を押したときの列のスクロール（共有の mi 画面は shared-mi-view-dialog.test.ts）。
+ * 以前は、押した日より後の記録が列に無いと null のまま scroll_to_kyou へ渡し、
+ * 画面に「予期しないエラー」（ERR900101）が出ていた。
+ */
+describe('useMiColumns 押した日へのスクロール', () => {
+  const list = [
+    { id: 'a1', related_time: new Date(2024, 0, 1, 10, 0, 0) },
+    { id: 'a2', related_time: new Date(2024, 0, 5, 10, 0, 0) },
+  ] as unknown as Kyou[]
+
+  async function focus(time: Date) {
+    const { view } = createView()
+    const fakes = setupColumns(view, [makeColumnQuery('col-a')], [list])
+    view.focused_kyous_list.value = list
+    view.onRequestedFocusTime(time)
+    await flushAsync()
+    return fakes.get('col-a')!.scroll_to_kyou
+  }
+
+  test('押した日以降の最初の記録へ移る', async () => {
+    const scroll_to_kyou = await focus(new Date(2024, 0, 3))
+    expect(scroll_to_kyou).toHaveBeenCalledTimes(1)
+    expect(scroll_to_kyou.mock.calls[0][0].id).toBe('a2')
+  })
+
+  test('最後の記録より後の日を押しても、列の位置を変えない', async () => {
+    const scroll_to_kyou = await focus(new Date(2099, 0, 1))
+    expect(scroll_to_kyou).not.toHaveBeenCalled()
+  })
+})

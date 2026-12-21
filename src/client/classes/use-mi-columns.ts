@@ -213,7 +213,8 @@ export function useMiColumns(options: {
                 break
             }
         }
-        if (inited.value) {
+        // 押した日より後の記録が無ければ、列の位置を変えない
+        if (inited.value && target_kyou) {
             kyou_list_view.scroll_to_kyou(target_kyou)
         }
     })

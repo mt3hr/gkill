@@ -172,7 +172,11 @@ export function useKyouListView(options: {
         kyou_list_view_element.scrollTop = (scroll_top)
     }
 
-    async function scroll_to_kyou(kyou: Kyou): Promise<boolean> {
+    async function scroll_to_kyou(kyou: Kyou | null): Promise<boolean> {
+        // 呼び出し側は ComponentRef（any）越しなので、null を渡しても型検査では見つからない
+        if (!kyou) {
+            return false
+        }
         // 行クリックのたびに全件を調べるので、元の配列を読む。
         // deepなref配下のリアクティブProxy越しに読むと1要素ごとに track と toReactive が走り、
         // 要素ぶんのProxyを確保する(数十万件の列では影響が大きい)。読み取りだけなので結果は変わらない。

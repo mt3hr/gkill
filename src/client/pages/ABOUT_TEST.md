@@ -2,7 +2,7 @@
 
 ## 概要
 
-ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、56 specファイル285テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
+ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、56 specファイル286テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
 
 ## E2E の書き方の規約
 
@@ -75,7 +75,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 
 ## テストファイル一覧
 
-### E2E テスト（56 specファイル, 285テスト宣言）
+### E2E テスト（56 specファイル, 286テスト宣言）
 
 #### ページ表示・ナビゲーション系（16ファイル）
 
@@ -155,7 +155,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/add-views.test.ts` | Mi, Tag, Nlog, URLog, Lantana, TimeIs, KC の追加ビュー Composable |
 | `src/client/__tests__/unit/composables/edit-views.test.ts` | Kmemo, Mi, Nlog, URLog, TimeIs, Lantana, KC の編集ビュー Composable |
 | `src/client/__tests__/unit/composables/tx-bundle-views.test.ts` | tx でまとめる保存経路のうち直接テストが無かった5画面（リポスト作成・リポストタスク追加/編集・リポスト編集・ファイル記録の編集）。書き込み（tx_id 付き）→ commit_tx → registered_kyou / updated_kyou の順、失敗時は discard_tx して何も emit しないこと、変更なしは何も書かないこと |
-| `src/client/__tests__/unit/composables/shared-mi-view-dialog.test.ts` | 共有ページのダイアログホスト。開いた直後に取り直さないこと（rykv / mi / dashboard と同じ決まり）、closed で該当ダイアログだけ閉じること |
+| `src/client/__tests__/unit/composables/shared-mi-view-dialog.test.ts` | 共有ページのダイアログホスト。開いた直後に取り直さないこと（rykv / mi / dashboard と同じ決まり）、closed で該当ダイアログだけ閉じること。最後の予定より後の日・0件・途中の日を押したときの一覧の移動 |
 | `src/client/__tests__/unit/composables/shared-rykv-view.test.ts` | 共有された rykv 画面の Composable（通常の rykv とは別実装）。取得は1回だけで検索条件を足さないこと、取得中はスピナーを出し、失敗しても消すこと（無視せず console へ出す）、地図の時間の範囲を幅0にしないこと、件数カレンダーは一覧と地図の両方を動かし地図の軌跡クリックは範囲を変えないこと |
 | `src/client/__tests__/unit/composables/context-menus.test.ts` | 10エンティティ型のコンテキストメニュー Composable（ZIPブラウズ項目含む）と、付随データ（テキスト・通知）のメニューの内容コピー・IDコピー |
 | `src/client/__tests__/unit/composables/page-composables.test.ts` | ページレベル Composable |
@@ -179,7 +179,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/overlay-and-ur-log-view.test.ts` | オーバーレイ表示と URLog ビュー Composable |
 | `src/client/__tests__/unit/composables/kyou-view.test.ts` | Kyou ビュー Composable（ReKyou / MiReKyou の参照先を読み込み中はゼロ値の日時を出さず、読み込み中として扱う） |
 | `src/client/__tests__/unit/composables/rykv-view-search-routing.test.ts` | useRykvColumns の列×検索ルーティング（get_kyous を deferred 化し、検索結果が検索した列に届くこと・同一列は最後の検索条件が優先されること・列削除中の応答が破棄されること・reload_kyou が別列を上書きしないことを、順序が競合する状況を再現して確かめる） |
-| `src/client/__tests__/unit/composables/mi-view-search-routing.test.ts` | useMiColumns の列(ボード)×検索ルーティング（rykv 用と対。mi 固有の「カレンダーの内容を別の列の結果で書き換えない」ことと open_or_focus_board のボード一致判定を含む） |
+| `src/client/__tests__/unit/composables/mi-view-search-routing.test.ts` | useMiColumns の列(ボード)×検索ルーティング（rykv 用と対。mi 固有の「カレンダーの内容を別の列の結果で書き換えない」ことと open_or_focus_board のボード一致判定を含む）。最後の予定より後の日を押しても一覧の位置を変えないこと |
 | `src/client/__tests__/unit/composables/mi-board-query.test.ts` | mi サイドバーのボード選択がフォーカス列の検索条件に合わせて変わること（変わらないと最後にクリックしたボード名が別列の条件に混ざる） |
 | `src/client/__tests__/unit/composables/rykv-sidebar-saved-query-apply.test.ts` | rykv サイドバーの保存済み検索条件適用（query_id は列側維持・updated_query は1回・emit は保存側の clone・0件時は FAB 非表示条件の computed が空） |
 | `src/client/__tests__/unit/composables/mi-sidebar-saved-query-apply.test.ts` | mi サイドバーの保存済み検索条件適用（rykv 側と対称＋ボード名は全クリアと違い保存された条件が優先されること） |
@@ -216,7 +216,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/kftl-tab-store.test.ts` | メモ帳のタブを持つ共有ストア（モジュールシングルトン。独立した `effectScope` の中で作らないと最初のコンポーネントの unmount で保存まで止まる） |
 | `src/client/__tests__/unit/composables/kyou-change-propagation.test.ts` | ポートで並べた画面のあいだの変更の通知（自分が出した通知は受けない・`reload_list` は、たまった通知の1回の処理につき1回にまとめる） |
 | `src/client/__tests__/unit/composables/kyou-histories-view.test.ts` | 履歴一覧（`related_time` の付け替えが読み直した値を見ること） |
-| `src/client/__tests__/unit/composables/kyou-list-view-scroll-to.test.ts` | `scroll_to` の永久リトライ打ち切り（世代カウンタと2秒上限。0件の列で50ms周期の強制レイアウトが増殖していた） |
+| `src/client/__tests__/unit/composables/kyou-list-view-scroll-to.test.ts` | `scroll_to` の永久リトライ打ち切り（世代カウンタと2秒上限。0件の列で50ms周期の強制レイアウトが増殖していた）。`scroll_to_kyou` に該当なし（null）を渡しても例外にならないこと |
 | `src/client/__tests__/unit/composables/mi-kyou-count-calendar.test.ts` | mi用の件数カレンダー（`is_active` による切り替え・「件数 / カレンダー」の切替・日付キー。rykv用と対称） |
 | `src/client/__tests__/unit/composables/mi-sidebar-inited.test.ts` | mi サイドバーの節ごとの `inited` フラグ（子が「初回同期か再同期か」を判定する。消すと props 同期のたびにチェックが列をまたいで累積する） |
 | `src/client/__tests__/unit/composables/mi-view-initial-load.test.ts` | useMiColumns の初期化（画面を見せるまで）。`rykv-view-initial-load` と対で、修正が片側にしか入っていないと失敗する |
