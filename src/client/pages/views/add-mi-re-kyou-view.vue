@@ -51,17 +51,7 @@
                                 </v-menu>
                             </td>
                             <td>
-                                <v-menu :disabled="is_requested_submit" v-model="show_start_time_menu" :close-on-content-click="false"
-                                    transition="scale-transition" offset-y min-width="auto">
-                                    <template #activator="{ props }">
-                                        <v-text-field :model-value="mi_estimate_start_time_string" :clearable="!is_requested_submit"
-                                            @click:clear="mi_estimate_start_time_string = ''"
-                                            :label="i18n.global.t('MI_START_TIME_TITLE')" min-width="140" readonly
-                                            v-bind="props" />
-                                    </template>
-                                    <v-time-picker v-model="mi_estimate_start_time_string" format="24hr"
-                                        @update:minute="show_start_time_menu = false" />
-                                </v-menu>
+                                <TimeTextField v-model="mi_estimate_start_time_string" :disabled="is_requested_submit" :clearable="!is_requested_submit" :label="i18n.global.t('MI_START_TIME_TITLE')" min-width="140" />
                             </td>
                         </tr>
                     </tbody>
@@ -99,17 +89,7 @@
                                 </v-menu>
                             </td>
                             <td>
-                                <v-menu :disabled="is_requested_submit" v-model="show_end_time_menu" :close-on-content-click="false"
-                                    transition="scale-transition" offset-y min-width="auto">
-                                    <template #activator="{ props }">
-                                        <v-text-field :model-value="mi_estimate_end_time_string" :clearable="!is_requested_submit"
-                                            @click:clear="mi_estimate_end_time_string = ''"
-                                            :label="i18n.global.t('MI_END_TIME_TITLE')" min-width="140" readonly
-                                            v-bind="props" />
-                                    </template>
-                                    <v-time-picker v-model="mi_estimate_end_time_string" format="24hr"
-                                        @update:minute="show_end_time_menu = false" />
-                                </v-menu>
+                                <TimeTextField v-model="mi_estimate_end_time_string" :disabled="is_requested_submit" :clearable="!is_requested_submit" :label="i18n.global.t('MI_END_TIME_TITLE')" min-width="140" />
                             </td>
                         </tr>
                     </tbody>
@@ -147,17 +127,7 @@
                                 </v-menu>
                             </td>
                             <td>
-                                <v-menu :disabled="is_requested_submit" v-model="show_limit_time_menu" :close-on-content-click="false"
-                                    transition="scale-transition" offset-y min-width="auto">
-                                    <template #activator="{ props }">
-                                        <v-text-field :model-value="mi_limit_time_string" :clearable="!is_requested_submit"
-                                            @click:clear="mi_limit_time_string = ''"
-                                            :label="i18n.global.t('MI_LIMIT_TIME_TITLE')" min-width="140" readonly
-                                            v-bind="props" />
-                                    </template>
-                                    <v-time-picker v-model="mi_limit_time_string" format="24hr"
-                                        @update:minute="show_limit_time_menu = false" />
-                                </v-menu>
+                                <TimeTextField v-model="mi_limit_time_string" :disabled="is_requested_submit" :clearable="!is_requested_submit" :label="i18n.global.t('MI_LIMIT_TIME_TITLE')" min-width="140" />
                             </td>
                         </tr>
                     </tbody>
@@ -239,6 +209,7 @@
     </v-card>
 </template>
 <script lang="ts" setup>
+import TimeTextField from './time-text-field.vue'
 import { i18n } from '@/i18n'
 import AddNotificationForAddMiView from './add-notification-for-add-mi-view.vue'
 import KyouView from './kyou-view.vue'
@@ -249,7 +220,6 @@ import ConfirmUnknownTagDialog from '../dialogs/confirm-unknown-tag-dialog.vue'
 import type { AddMiReKyouViewProps } from './add-mi-re-kyou-view-props'
 import type { KyouViewEmits } from './kyou-view-emits'
 import { VDatePicker } from 'vuetify/components'
-import { VTimePicker } from 'vuetify/components'
 import { useAddMiReKyouView } from '@/classes/use-add-mi-re-kyou-view'
 
 const props = defineProps<AddMiReKyouViewProps>()
@@ -289,11 +259,8 @@ const {
     mi_limit_date_string,
     mi_limit_time_string,
     show_start_date_menu,
-    show_start_time_menu,
     show_end_date_menu,
-    show_end_time_menu,
     show_limit_date_menu,
-    show_limit_time_menu,
 
     // Business logic / template handlers
     update_board_name,

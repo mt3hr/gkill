@@ -16,6 +16,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/dao/account"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/user_config"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 	"github.com/mt3hr/gkill/src/server/gkill/usecase"
@@ -128,7 +129,15 @@ func NewGkillServerAPI() (*GkillServerAPI, error) {
 		return nil, err
 	}
 	if len(applicationConfigs) == 0 {
-		_, err = gkillDAOManager.ConfigDAOs.ApplicationConfigDAO.AddDefaultApplicationConfig(context.Background(), "admin", *device)
+		// 初めて起動したときの admin も新しいアカウントなので、集計ビューに最初の定義を入れる（handle_add_account.go と同じ）。
+		// 言語はまだ分からないので、サーバの文言のデフォルト（ja）で入れる
+		defaultApplicationConfig := user_config.GetDefaultApplicationConfig("admin", *device)
+		if dnoteJSONData, dnoteErr := newAccountDnoteJSONData(""); dnoteErr == nil {
+			defaultApplicationConfig.DnoteJSONData = dnoteJSONData
+		} else {
+			slog.Log(ctx, gkill_log.Warn, "error at make new account dnote json data", "error", fmt.Sprintf("%q", dnoteErr))
+		}
+		_, err = gkillDAOManager.ConfigDAOs.ApplicationConfigDAO.AddApplicationConfig(context.Background(), defaultApplicationConfig)
 		if err != nil {
 			err = fmt.Errorf("error at add application config admin: %w", err)
 			return nil, err

@@ -6,6 +6,7 @@ import { ref, type Ref } from 'vue'
 import type { KyouDialogEmits } from '@/pages/views/kyou-dialog-emits'
 import { close_dialog_via_history, useDialogHistoryStack } from '@/classes/use-dialog-history-stack'
 import { useFloatingDialog } from '@/classes/use-floating-dialog'
+import { useDiscardChangesGuard } from '@/classes/use-discard-changes-guard'
 
 export function useAddTagDialog(options: {
     emits: KyouDialogEmits
@@ -13,10 +14,13 @@ export function useAddTagDialog(options: {
     const { emits } = options
 
     const is_show_dialog: Ref<boolean> = ref(false)
-    useDialogHistoryStack(is_show_dialog, { onClosed: () => emits('closed') })
+    useDialogHistoryStack(is_show_dialog, { interceptClose: () => discard_guard.intercept_close(), onClosed: () => emits('closed') })
     const ui = useFloatingDialog("add-tag-dialog", {
         centerMode: "always",
+        onEscape: () => discard_guard.request_close(),
     })
+    // 入力した内容があるまま × / Escape / 戻るで閉じようとしたら確認する（保存して閉じるときは確認しない）
+    const discard_guard = useDiscardChangesGuard({ is_show_dialog, container_ref: ui.containerRef, close: hide })
 
     async function show(): Promise<void> {
         is_show_dialog.value = true
@@ -36,5 +40,6 @@ export function useAddTagDialog(options: {
         ui,
         show,
         hide,
+        discard_guard,
     }
 }

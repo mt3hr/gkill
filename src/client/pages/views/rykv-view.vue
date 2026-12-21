@@ -31,8 +31,13 @@
                 </v-menu>
             </div>
         </template>
-        <template v-slot:app_bar_actions>
-            <v-tooltip :text="i18n.global.t('TOOLTIP_HELP')">
+        <template v-slot:app_bar_menu_items>
+            <v-list-item prepend-icon="mdi-help-circle-outline" :title="i18n.global.t('TOOLTIP_HELP')"
+                @click="show_help_dialog()" />
+        </template>
+        <template v-slot:app_bar_actions="{ is_compact }">
+            <!-- スマホ幅ではヘルプを「…」のメニュー（app_bar_menu_items）へ出す -->
+            <v-tooltip v-if="!is_compact" :text="i18n.global.t('TOOLTIP_HELP')">
                 <template v-slot:activator="{ props }">
                     <v-btn v-bind="props" icon="mdi-help-circle-outline" @click="show_help_dialog()" />
                 </template>

@@ -17,23 +17,40 @@
                 <slot name="app_bar_title" />
             </v-toolbar-title>
             <v-spacer />
-            <v-tooltip :text="i18n.global.t('TOOLTIP_TOGGLE_DETAIL_VIEW')">
+            <template v-if="!is_compact_app_bar">
+                <v-tooltip :text="i18n.global.t('TOOLTIP_TOGGLE_DETAIL_VIEW')">
+                    <template v-slot:activator="{ props }">
+                        <v-btn v-bind="props" icon @click="is_show_kyou_detail_view = !is_show_kyou_detail_view">
+                            <v-icon>mdi-file-document</v-icon>
+                        </v-btn>
+                    </template>
+                </v-tooltip>
+                <v-tooltip :text="i18n.global.t('TOOLTIP_TOGGLE_CALENDAR')">
+                    <template v-slot:activator="{ props }">
+                        <v-btn v-bind="props" icon @click="is_show_kyou_count_calendar = !is_show_kyou_count_calendar">
+                            <v-icon>mdi-calendar</v-icon>
+                        </v-btn>
+                    </template>
+                </v-tooltip>
+            </template>
+            <v-menu v-else>
                 <template v-slot:activator="{ props }">
-                    <v-btn v-bind="props" icon @click="is_show_kyou_detail_view = !is_show_kyou_detail_view">
-                        <v-icon>mdi-file-document</v-icon>
-                    </v-btn>
+                    <v-btn v-bind="props" icon="mdi-dots-vertical" class="app_bar_more_button"
+                        :aria-label="i18n.global.t('TOOLTIP_MORE_ACTIONS')" />
                 </template>
-            </v-tooltip>
-            <v-tooltip :text="i18n.global.t('TOOLTIP_TOGGLE_CALENDAR')">
-                <template v-slot:activator="{ props }">
-                    <v-btn v-bind="props" icon @click="is_show_kyou_count_calendar = !is_show_kyou_count_calendar">
-                        <v-icon>mdi-calendar</v-icon>
-                    </v-btn>
-                </template>
-            </v-tooltip>
-
+                <v-list density="compact">
+                    <v-list-item prepend-icon="mdi-file-document" :active="is_show_kyou_detail_view"
+                        :title="i18n.global.t('TOOLTIP_TOGGLE_DETAIL_VIEW')"
+                        @click="is_show_kyou_detail_view = !is_show_kyou_detail_view" />
+                    <v-list-item prepend-icon="mdi-calendar" :active="is_show_kyou_count_calendar"
+                        :title="i18n.global.t('TOOLTIP_TOGGLE_CALENDAR')"
+                        @click="is_show_kyou_count_calendar = !is_show_kyou_count_calendar" />
+                    <!-- 外側のビューの持ち物（ヘルプなど）。is_compact のときだけ外側のビューがここへ出す -->
+                    <slot name="app_bar_menu_items" />
+                </v-list>
+            </v-menu>
             <v-divider vertical />
-            <slot name="app_bar_actions" />
+            <slot name="app_bar_actions" :is_compact="is_compact_app_bar" />
         </v-app-bar>
         <!-- サイドバーを含めない出力でも **mount したままにする**。
              init() はサイドバーの template ref が埋まっていないと列を作らずに戻るので、
@@ -81,7 +98,7 @@
                                     query.mi_board_name }}</v-card-title>
                                 <v-card-title class="mi_board_column_title" v-if="query.mi_board_name === null">{{
                                     i18n.global.t("MI_ALL_TITLE") }}</v-card-title>
-                                <KyouListView :kyou_height="56 + 35" :width="400"
+                                <KyouListView :kyou_height="56 + 35" :width="column_width"
                                     :draggable="enable_board_drag_drop"
                                     :list_height="kyou_list_view_height.valueOf() - MI_BOARD_TITLE_HEIGHT"
                                     :application_config="application_config" :gkill_api="gkill_api"
@@ -202,6 +219,8 @@ const {
     is_show_kyou_count_calendar,
     drawer,
     drawer_mode_is_mobile,
+    is_compact_app_bar,
+    column_width,
     is_loading,
     overlay_target_min_width_px,
     inited,

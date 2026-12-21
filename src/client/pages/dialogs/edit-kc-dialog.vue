@@ -10,7 +10,7 @@
         <div class="gkill-floating-dialog__spacer"></div>
   <v-checkbox v-model="ui.isTransparent.value" color="white"    size="small" variant="flat" 
           :label="i18n.global.t('TRANSPARENT_TITLE')" hide-details />
-                <v-btn size="small" class="rounded-sm mx-auto" icon @click.prevent="hide" hide-details :color="'primary'" variant="flat"> 
+                <v-btn size="small" class="rounded-sm mx-auto" icon @click.prevent="discard_guard.request_close()" hide-details :color="'primary'" variant="flat"> 
           <v-icon>mdi-close</v-icon>
         </v-btn>
       </div>
@@ -25,9 +25,11 @@
         </v-card>
 </div>
     </div>
+    <ConfirmDiscardChangesDialog :ref="discard_guard.confirm_dialog" @requested_discard="discard_guard.discard_and_close()" />
   </Teleport>
 </template>
 <script setup lang="ts">
+import ConfirmDiscardChangesDialog from './confirm-discard-changes-dialog.vue'
 import type { EditKCDialogProps } from './edit-kc-dialog-props'
 import type { KyouDialogEmits } from '../views/kyou-dialog-emits'
 import EditKCView from '../views/edit-kc-view.vue'
@@ -36,7 +38,7 @@ import { useEditKCDialog } from '@/classes/use-edit-kc-dialog'
 
 const props = defineProps<EditKCDialogProps>()
 const emits = defineEmits<KyouDialogEmits>()
-const { crudRelayHandlers, is_show_dialog, ui, show, hide } = useEditKCDialog({ props, emits })
+const { crudRelayHandlers, is_show_dialog, ui, show, hide, discard_guard } = useEditKCDialog({ props, emits })
 defineExpose({ show, hide })
 </script>
 

@@ -27,6 +27,30 @@ type KFTLStatement struct {
 	// 空なら GenerateAndExecuteRequests に渡した device（サーバの端末名）。MCP からの送信は "mcp" になる。
 	// temp rep のキー（txID / userID / device）には使わない。
 	RecordDevice string
+	// Location は書いた日時を読む時間帯（任意）。画面がブラウザの時間帯を送ってくる（submit / parse の time_zone）。
+	// nil ならサーバの時間帯（time.Local）。サーバと画面の時間帯が違うと、「18:00」が別の時刻として保存されていた
+	Location *time.Location
+}
+
+// LocationByName は要求の time_zone から時間帯を得る。空か読めない名前なら nil（サーバの時間帯で読む）。
+func LocationByName(name string) *time.Location {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil
+	}
+	location, err := time.LoadLocation(name)
+	if err != nil {
+		return nil
+	}
+	return location
+}
+
+// now は解析の基準時刻（「今日」「今」）。Location があればその時間帯で表す。
+func (s *KFTLStatement) now() time.Time {
+	if s.Location != nil {
+		return time.Now().In(s.Location)
+	}
+	return time.Now()
 }
 
 // recordDevice は記録に書く端末名を返す（RecordDevice が空なら device）。
@@ -201,7 +225,7 @@ func (s *KFTLStatement) Analyze(
 	userID, device, localeName string,
 ) (*KFTLAnalysis, error) {
 	analysis := &KFTLAnalysis{}
-	requestMap, err := s.prepareRequests(ctx, nil, applicationConfig, userID, device, "", localeName, sqlite3impl.GenerateNewID(), time.Now())
+	requestMap, err := s.prepareRequests(ctx, nil, applicationConfig, userID, device, "", localeName, sqlite3impl.GenerateNewID(), s.now())
 	if err != nil {
 		inputErrors := CollectKFTLInputErrors(err)
 		if len(inputErrors) == 0 {
@@ -334,7 +358,7 @@ func (s *KFTLStatement) GenerateAndExecuteRequests(
 	userID, device, appName, localeName string,
 ) ([]KFTLCreatedRecord, error) {
 	txID := sqlite3impl.GenerateNewID()
-	baseTime := time.Now()
+	baseTime := s.now()
 
 	requestMap, err := s.prepareRequests(ctx, repos, applicationConfig, userID, device, appName, localeName, txID, baseTime)
 	if err != nil {

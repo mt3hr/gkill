@@ -109,6 +109,8 @@ Memo 1 second later</pre>
   </table>
   <p>When you start with the year, write the month and day with 2 digits (March is <code>03</code>). Put a space between the date and the time (a <code>T</code> also works). A month/day alone (<code>3/15</code>) cannot be read.</p>
 
+  <p>Dates and times you write are read in the time zone of the device showing the notepad (entries sent from the watch or AI integration are read in the server's time zone).</p>
+
   <h3 id="repeat">Repeat: <code>??</code></h3>
   <p>Start with a line containing only “??” and close with a line containing only “??”. It creates the record written just above many times, on different dates. Inside, write the following 4 lines in order. You may leave out lines 3 and 4 and close with “??” early.</p>
   <table>
@@ -148,6 +150,7 @@ Work
 2025-03-20</pre>
   <p>This example creates the task “Write the report” with a due date of 2025-03-20 on the board “Work” (the start and end are empty lines).</p>
   <ul>
+    <li>If you write only a date, the start becomes 0:00 on that day, and the end and due date become 23:59 on that day (a time alone is not accepted).</li>
     <li>If you do not write a board name, the task goes to the board set in “Default Task Board Name” in the settings (“Inbox” at first).</li>
     <li>If you write the name of a board that does not exist yet, you are asked “This is a new board. Add it?” when you save.</li>
     <li>Write the start, end and due date in the “date and time formats you can use” above. You cannot put “?” at the start of these lines (“？ cannot be used on a schedule date-time line”).</li>

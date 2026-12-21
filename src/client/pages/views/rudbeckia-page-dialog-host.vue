@@ -34,11 +34,13 @@ const {
     // Business logic
     show,
     close,
+    restore_opened_dialogs,
 
     // Event relay objects
     dialogRelayHandlers,
 } = useRudbeckiaPageDialogHost({ emits })
 
 // 呼び出し側は page_dialog_host.value?.show('rykv') と呼ぶだけでよい
-defineExpose({ show })
+// restore_opened_dialogs はポートがダイアログの履歴を空にしたあとに1回呼ぶ（再読込の前に開いていたウィンドウを開き直す）
+defineExpose({ show, restore_opened_dialogs })
 </script>

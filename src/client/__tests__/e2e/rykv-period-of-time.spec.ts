@@ -59,8 +59,8 @@ test.describe('rykv 時間帯の曜日', () => {
     const checked_query = await nextGetKyousQuery(page, () => checkbox.check())
     expect(checked_query.period_of_time_start_time_second, 'チェック直後は時刻未指定のはず').toBeNull()
 
-    const start_field = sidebar.locator('.period_of_time_query_start_time_field input[readonly]')
-    const end_field = sidebar.locator('.period_of_time_query_end_time_field input[readonly]')
+    const start_field = sidebar.locator('.period_of_time_query_start_time_field input')
+    const end_field = sidebar.locator('.period_of_time_query_end_time_field input')
     await expect(start_field, '開始時刻の欄が出ていない').toBeVisible({ timeout: 30000 })
     await expect(start_field, '時刻は未指定（空）がデフォルト').toHaveValue('')
 

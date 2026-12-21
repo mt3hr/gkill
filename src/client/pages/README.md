@@ -10,8 +10,8 @@ Vue Router のルートページ、データ操作用 View コンポーネント
 ```
 pages/
 ├── (ルートページ 16 .vue + 2 .ts)  # Vue Router ルートページ
-├── views/                          # View コンポーネント（221 .vue）
-└── dialogs/                        # Dialog コンポーネント（124 .vue）
+├── views/                          # View コンポーネント（222 .vue）
+└── dialogs/                        # Dialog コンポーネント（125 .vue）
 ```
 
 ## 設計パターン
@@ -70,7 +70,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `shared-mi-page-props.ts` | — | 共有 Mi Props |
 | `shared-rykv-page-props.ts` | — | 共有 Rykv Props |
 
-## views/ — 全 View コンポーネント一覧（221 .vue）
+## views/ — 全 View コンポーネント一覧（222 .vue）
 
 ### データ追加系（24コンポーネント）
 
@@ -237,6 +237,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | コンポーネント | 説明 |
 |--------------|------|
 | `kftl-view.vue` / `kftl-line-label.vue` / `kftl-template-view.vue` | KFTL エディタ。`kftl-view.vue` はタブのホストも兼ね、**アクティブなタブ1枚だけ**を描画する（`v-window` で全タブを同時マウントすると、非表示の textarea の `clientWidth` が0になって行ラベルの行数が NaN になる）。タブ列はタイトル行に同居させ、テキストエリアの縦幅を削らない |
+| `time-text-field.vue` | 時刻欄の共通部品（23画面）。時計から選ぶほか、キーボードで `9:30`・`930`・`9` と打てる。読めない文字は値を変えずに理由を出し、× で空にする（`classes/typed-time.ts`） |
 | `kftl-dialog-host.vue` | メモ帳ダイアログの複数枚化。`show()` を呼ぶたびに1枚増える（配列に push して開くのは `rykv-dialog-host` と同じ形）。5画面はこれを1個置くだけでよい |
 | `mkfl-view.vue` | Mkfl ビュー |
 | `mi-kyou-count-calendar.vue` | Mi 件数カレンダー（検索条件に合致する日毎の件数表示） |
@@ -262,7 +263,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `plugin-html-view.vue` | プラグイン HTML コンテンツ表示 |
 | `plugin-html-context-menu.vue` | プラグイン HTML コンテキストメニュー |
 
-## dialogs/ — 全 Dialog コンポーネント一覧（124 .vue）
+## dialogs/ — 全 Dialog コンポーネント一覧（125 .vue）
 
 ### データ追加ダイアログ（23コンポーネント）
 
@@ -272,7 +273,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 
 `edit-kc-dialog.vue`, `edit-kmemo-dialog.vue`, `edit-lantana-dialog.vue`, `edit-mi-dialog.vue`, `edit-mi-re-kyou-dialog.vue`, `edit-nlog-dialog.vue`, `edit-time-is-dialog.vue`, `edit-ur-log-dialog.vue`, `edit-idf-kyou-dialog.vue`, `edit-re-kyou-dialog.vue`, `edit-tag-dialog.vue`, `edit-text-dialog.vue`, `edit-notification-dialog.vue`, `edit-ryuu-dialog.vue`, `edit-ryuu-item-dialog.vue`, `edit-dnote-dialog.vue`, `edit-dnote-item-dialog.vue`, `edit-dnote-list-dialog.vue`, `edit-dnote-trend-graph-dialog.vue`, `edit-device-struct-dialog.vue`, `edit-device-struct-element-dialog.vue`, `edit-kftl-template-struct-dialog.vue`, `edit-kftl-template-struct-element-dialog.vue`, `edit-rep-struct-dialog.vue`, `edit-rep-struct-element-dialog.vue`, `edit-rep-type-struct-dialog.vue`, `edit-rep-type-struct-element-dialog.vue`, `edit-tag-struct-dialog.vue`, `edit-tag-struct-element-dialog.vue`, `edit-mi-board-struct-dialog.vue`, `edit-mi-board-struct-element-dialog.vue`
 
-### 削除確認ダイアログ（27コンポーネント）
+### 削除確認ダイアログ（28コンポーネント）
 
 `confirm-delete-idf-kyou-dialog.vue`, `confirm-delete-tag-dialog.vue`, `confirm-delete-text-dialog.vue`, `confirm-delete-notification-dialog.vue`, `confirm-delete-share-kyou-list-dialog.vue`, `confirm-delete-device-struct-dialog.vue`, `confirm-delete-kftl-template-struct-dialog.vue`, `confirm-delete-rep-dialog.vue`, `confirm-delete-rep-struct-dialog.vue`, `confirm-delete-rep-type-struct-dialog.vue`, `confirm-delete-tag-struct-dialog.vue`, `confirm-delete-mi-board-struct-dialog.vue`, `confirm-delete-dnote-item-list-dialog.vue`, `confirm-delete-dnote-list-query-dialog.vue`, `confirm-delete-dnote-trend-graph-dialog.vue`, `confirm-delete-ryuu-item-dialog.vue`, `confirm-delete-skill-dialog.vue`（+ `confirm-upload-skill-dialog.vue` はスキルの zip で丸ごと置き換える前の確認、+ `select-move-target-folder-dialog.vue` は移動先フォルダ選択、+ `confirm-unknown-mi-board-dialog.vue` は「まだ実在しないボード名で保存してよいか」の確認、+ `confirm-close-kftl-tab-dialog.vue` は「内容が残っているメモ帳のタブを閉じてよいか」の確認、+ `confirm-save-duplicated-shared-data-dialog.vue` は「同じ内容の共有をもう一度受け取ったときに保存し直すか」の確認）
 
@@ -280,6 +281,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 
 | コンポーネント | 説明 |
 |--------------|------|
+| `confirm-discard-changes-dialog.vue` | 入力した内容があるまま閉じるときの確認（「保存せずに閉じる」）。追加・編集の23ダイアログが `useDiscardChangesGuard` から開く（ADR-0429） |
 | `confirm-generate-tls-files-dialog.vue` | TLS 生成確認 |
 | `confirm-logout-dialog.vue` | ログアウト確認 |
 | `confirm-re-kyou-dialog.vue` | ReKyou 確認 |

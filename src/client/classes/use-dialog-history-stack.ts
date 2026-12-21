@@ -71,10 +71,20 @@ export type UseDialogHistoryStackOptions = {
    * × と Escape は閉じる操作なので、ここは通らない。
    */
   onBack?: () => boolean
+  /**
+   * ブラウザバック・Escape で閉じる前に呼ぶ。true を返したら閉じない（呼ばれた側が確認を出す）。
+   *
+   * 追加・編集のダイアログが、入力した内容があるのに閉じられそうになったとき確認するのに使う
+   * （use-discard-changes-guard.ts）。canClose と違い、このダイアログが最前面のときだけ見る。
+   * 奥に積まれていても、手前のダイアログのバックや Escape は止めない。
+   * × はダイアログ自身が確認するので、ここは通らない。長押しで一度に何段も戻ったときも見ない。
+   */
+  interceptClose?: () => boolean
 }
 const back_handler_map = new WeakMap<object, () => boolean>()
 const onClosedMap = new WeakMap<object, () => void>()
 const can_close_map = new WeakMap<object, () => boolean>()
+const intercept_close_map = new WeakMap<object, () => boolean>()
 
 /** 積まれているダイアログに「閉じてはいけない」ものがあるか */
 function has_blocked_dialog(): boolean {
@@ -453,6 +463,13 @@ function ensure_pop_listener_installed() {
         // 1つだけ戻ったとき（× や Escape ではない）は、最前面のダイアログの中で戻れるかを先に見る。
         // 中で戻ったら、消費した履歴を go(1) で元に戻す
         if (stack.length - new_depth === 1 && pending_close_targets.length === 0) {
+          // 閉じる前の確認を出したら、閉じずに戻るを取り消す
+          const intercept_close = intercept_close_map.get(stack[stack.length - 1].dialog as unknown as object)
+          if (intercept_close?.()) {
+            back_only_bounce_pending = 1
+            history.go(1)
+            return
+          }
           const back_handler = back_handler_map.get(stack[stack.length - 1].dialog as unknown as object)
           if (back_handler?.()) {
             back_only_bounce_pending = 1
@@ -549,6 +566,14 @@ function ensure_esc_listener_installed() {
       e.preventDefault()
       e.stopPropagation()
 
+      // 閉じる前の確認を出したら閉じない（最前面のダイアログ。閉じる途中のものは飛ばす）
+      for (let i = stack.length - 1; i >= 0; i--) {
+        const ref_obj = stack[i].dialog as unknown as object
+        if (pending_close_targets.indexOf(ref_obj) >= 0) continue
+        if (intercept_close_map.get(ref_obj)?.()) return
+        break
+      }
+
       // 1回の ESC で 1つだけ閉じる (×ボタンと同じく history 駆動)
       close_top_dialog()
     },
@@ -572,6 +597,7 @@ export function useDialogHistoryStack(
   if (options?.onClosed) onClosedMap.set(ref_obj, options.onClosed)
   if (options?.canClose) can_close_map.set(ref_obj, options.canClose)
   if (options?.onBack) back_handler_map.set(ref_obj, options.onBack)
+  if (options?.interceptClose) intercept_close_map.set(ref_obj, options.interceptClose)
 
   if (watched_refs.has(ref_obj)) {
     ensure_pop_listener_installed()

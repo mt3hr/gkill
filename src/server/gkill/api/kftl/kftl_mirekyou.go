@@ -287,7 +287,7 @@ func newKFTLMiReKyouEstimateStartTimeStatementLine(lineText string, ctx *KFTLSta
 }
 
 func (l *kftlMiReKyouEstimateStartTimeStatementLine) ApplyThisLineToRequestMap(_ context.Context, _ *KFTLRequestMap) error {
-	t, ok, err := parseScheduleFieldTime(l.lineText, l.ctx.BaseTime)
+	t, ok, err := parseScheduleFieldTime(l.lineText, l.ctx.BaseTime, scheduleFieldStart)
 	if err != nil {
 		return err
 	}
@@ -327,7 +327,7 @@ func newKFTLMiReKyouEstimateEndTimeStatementLine(lineText string, ctx *KFTLState
 }
 
 func (l *kftlMiReKyouEstimateEndTimeStatementLine) ApplyThisLineToRequestMap(_ context.Context, _ *KFTLRequestMap) error {
-	t, ok, err := parseScheduleFieldTime(l.lineText, l.ctx.BaseTime)
+	t, ok, err := parseScheduleFieldTime(l.lineText, l.ctx.BaseTime, scheduleFieldEndOrLimit)
 	if err != nil {
 		return err
 	}
@@ -363,7 +363,7 @@ func newKFTLMiReKyouLimitTimeStatementLine(lineText string, ctx *KFTLStatementLi
 }
 
 func (l *kftlMiReKyouLimitTimeStatementLine) ApplyThisLineToRequestMap(_ context.Context, _ *KFTLRequestMap) error {
-	t, ok, err := parseScheduleFieldTime(l.lineText, l.ctx.BaseTime)
+	t, ok, err := parseScheduleFieldTime(l.lineText, l.ctx.BaseTime, scheduleFieldEndOrLimit)
 	if err != nil {
 		return err
 	}

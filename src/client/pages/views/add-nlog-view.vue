@@ -58,16 +58,7 @@
                                 </v-menu>
                             </td>
                             <td>
-                                <v-menu :disabled="is_requested_submit" v-model="show_related_time_menu" :close-on-content-click="false"
-                                    transition="scale-transition" offset-y min-width="auto">
-                                    <template #activator="{ props }">
-                                        <v-text-field v-model="related_time_string"
-                                            :label="i18n.global.t('NLOG_TIME_TITLE')" min-width="140" readonly
-                                            v-bind="props" />
-                                    </template>
-                                    <v-time-picker v-model="related_time_string" format="24hr"
-                                        @update:minute="show_related_time_menu = false" />
-                                </v-menu>
+                                <TimeTextField v-model="related_time_string" :disabled="is_requested_submit" :label="i18n.global.t('NLOG_TIME_TITLE')" min-width="140" />
                             </td>
                         </tr>
                     </tbody>
@@ -113,13 +104,13 @@
     </v-card>
 </template>
 <script lang="ts" setup>
+import TimeTextField from './time-text-field.vue'
 import { i18n } from '@/i18n'
 import type { AddNlogViewProps } from './add-nlog-view-props'
 import type { KyouViewEmits } from './kyou-view-emits'
 import EditKyouTagsView from './edit-kyou-tags-view.vue'
 import ConfirmUnknownTagDialog from '../dialogs/confirm-unknown-tag-dialog.vue'
 import { VDatePicker } from 'vuetify/components'
-import { VTimePicker } from 'vuetify/components'
 import { useAddNlogView } from '@/classes/use-add-nlog-view'
 
 const props = defineProps<AddNlogViewProps>()
@@ -144,7 +135,6 @@ const {
     related_date_string,
     related_time_string,
     show_related_date_menu,
-    show_related_time_menu,
 
     // Computed
     can_delete_row,

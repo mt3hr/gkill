@@ -602,3 +602,10 @@ div.v-sheet.v-picker.v-date-picker > .v-picker__header-wrapper {
       transparent 75%);
   border-radius: 0 0 12px 0;
 }
+
+/* 右クリック（長押し）のメニューが開いている記録（use-kyou-view.ts の is_context_menu_target）。
+   どの記録のメニューかが分かるように枠を付ける。行の高さは変えない */
+.kyou_view_root.kyou_context_menu_target {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: -2px;
+}

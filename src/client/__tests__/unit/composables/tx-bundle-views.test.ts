@@ -57,6 +57,7 @@ function make_api(call_order: string[]) {
     update_idf_kyou: record('update_idf_kyou'),
     update_mirekyou: record('update_mirekyou'),
     add_tag: record('add_tag'),
+    add_text: record('add_text'),
     commit_tx: vi.fn(() => { call_order.push('commit_tx'); return Promise.resolve({ committed: [], ...ok }) }),
     discard_tx: vi.fn(() => { call_order.push('discard_tx'); return Promise.resolve({ ...ok }) }),
     get_kyou: vi.fn(() => Promise.resolve({ kyou_histories: [{ id: 'fetched-kyou' }], ...ok })),
@@ -148,6 +149,53 @@ describe('useConfirmReKyouView（リポスト作成）', () => {
     expect(api.commit_tx).not.toHaveBeenCalled()
     expect(api.discard_tx).toHaveBeenCalledTimes(1)
     expect(emitted_events(emits)).toContain('received_errors')
+    expect(emitted_events(emits)).not.toContain('registered_kyou')
+  })
+
+  test('一言を入れたら、リポストに付くテキストとして同じ tx で保存する。空なら足さない', async () => {
+    const order: string[] = []
+    const api = make_api(order)
+    const emits = make_emits(order)
+    const view = useConfirmReKyouView({
+      props: { gkill_api: api, application_config: make_application_config(), kyou: { id: 'target-1' } } as never,
+      emits: emits as never,
+    })
+    view.rekyou_comment.value = 'あとで読む'
+
+    await view.rekyou()
+
+    expect(order).toEqual(['add_rekyou', 'add_text', 'commit_tx', 'registered_kyou'])
+    const rekyou_req = api.add_rekyou.mock.calls[0][0] as unknown as { rekyou: { id: string } }
+    const text_req = api.add_text.mock.calls[0][0] as unknown as { text: { target_id: string, text: string } }
+    expect(text_req.text.target_id).toBe(rekyou_req.rekyou.id)
+    expect(text_req.text.text).toBe('あとで読む')
+
+    const order2: string[] = []
+    const api2 = make_api(order2)
+    const view2 = useConfirmReKyouView({
+      props: { gkill_api: api2, application_config: make_application_config(), kyou: { id: 'target-1' } } as never,
+      emits: make_emits(order2) as never,
+    })
+    view2.rekyou_comment.value = '   '
+    await view2.rekyou()
+    expect(api2.add_text).not.toHaveBeenCalled()
+  })
+
+  test('一言の保存に失敗したら discard_tx して、リポストも残さない', async () => {
+    const order: string[] = []
+    const api = make_api(order)
+    api.add_text.mockImplementation(() => Promise.resolve({ ...failed }))
+    const emits = make_emits(order)
+    const view = useConfirmReKyouView({
+      props: { gkill_api: api, application_config: make_application_config(), kyou: { id: 'target-1' } } as never,
+      emits: emits as never,
+    })
+    view.rekyou_comment.value = 'あとで読む'
+
+    await view.rekyou()
+
+    expect(api.commit_tx).not.toHaveBeenCalled()
+    expect(api.discard_tx).toHaveBeenCalledTimes(1)
     expect(emitted_events(emits)).not.toContain('registered_kyou')
   })
 })

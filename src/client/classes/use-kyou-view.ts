@@ -2,6 +2,7 @@ import { is_abort_error, log_unless_aborted } from '@/classes/abort-error'
 import { computed, watch, type Ref, ref, nextTick, onUnmounted } from 'vue'
 import { format_time } from '@/classes/format-date-time'
 import { useDelayedLoading } from '@/classes/use-delayed-loading'
+import { useContextMenuTarget } from '@/classes/use-context-menu-target'
 import { Kyou } from '@/classes/datas/kyou'
 import type { KyouViewEmits } from '@/pages/views/kyou-view-emits'
 import type { KyouViewProps } from '@/pages/views/kyou-view-props'
@@ -171,6 +172,26 @@ export function useKyouView(options: {
     }
 
     // ── Business logic ──
+    // 右クリック（長押し）したメニューが開いている間だけ、どの記録のメニューかが分かるように枠を付ける
+    const { is_context_menu_target, mark_context_menu_target } = useContextMenuTarget()
+
+    /**
+     * 右クリック（長押し）で、記録に枠を付ける。メニューは本文の部品（メモ・支出など）がそれぞれ受けて開き、
+     * リポストやリポストタスクは外へ伝えないので、伝わる前の段階（capture）で受ける。
+     * リポストの中に表示した元の記録にも同じ要素があるので、いちばん外側の記録だけに付ける
+     */
+    function onRootContextMenu(e: MouseEvent): void {
+        if (!props.enable_context_menu) {
+            return
+        }
+        const event = e as MouseEvent & { gkill_context_menu_marked?: boolean }
+        if (event.gkill_context_menu_marked) {
+            return
+        }
+        event.gkill_context_menu_marked = true
+        mark_context_menu_target()
+    }
+
     async function show_context_menu(e: PointerEvent): Promise<void> {
         if (!props.enable_context_menu) {
             return
@@ -239,6 +260,8 @@ export function useKyouView(options: {
 
         // Business logic
         show_context_menu,
+        is_context_menu_target,
+        onRootContextMenu,
         show_kyou_dialog,
         onRootClick,
 

@@ -51,6 +51,12 @@ import type { GPSLogMapMode } from '@/classes/gps-heatmap'
  * **mi の対になる実装は use-mi-columns.ts（コピー由来の対称実装。修正は必ず両方へ）。**
  * あちらは共有も出力も無いので分割していない。
  */
+// バーの切り替えボタンを「…」にまとめる画面幅（これより狭いとき）
+const COMPACT_APP_BAR_WIDTH = 600
+// 列の幅（PC 幅）と、狭い画面で列の外に残す幅（列の枠と縦のスクロールバーのぶん）
+const COLUMN_WIDTH = 400
+const COLUMN_SIDE_MARGIN = 24
+
 export function useRykvColumns(options: {
     props: RykvColumnsViewProps,
     emits: RykvColumnsViewEmits,
@@ -95,6 +101,11 @@ export function useRykvColumns(options: {
     // 初期化時に1回代入するだけにしてはいけない ―― このビューはポート(rudbeckia)の
     // リサイズできるダイアログの中でも描かれるので、幅はあとから変わる
     const drawer_mode_is_mobile = computed<boolean>(() => !(props.app_content_width.valueOf() >= 760))
+    // スマホ幅では、バーの切り替えボタン（詳細・集計・地図・カレンダー・ヘルプ）を「…」のメニューにまとめる。
+    // 並べたままだと題名が1文字ぶんの幅しか残らない（rykv と mi で同じ。mi-columns / rykv-columns の対称実装）
+    const is_compact_app_bar = computed<boolean>(() => props.app_content_width.valueOf() < COMPACT_APP_BAR_WIDTH)
+    // 列の幅。画面より広い列は右端が切れるので、狭い画面では画面に合わせる（PC 幅では 400 のまま）
+    const column_width = computed<number>(() => Math.max(200, Math.min(COLUMN_WIDTH, props.app_content_width.valueOf() - COLUMN_SIDE_MARGIN)))
     const default_query: Ref<FindKyouQuery> = ref(new FindKyouQuery())
     const is_loading: Ref<boolean> = ref(true)
     const inited = ref(false)
@@ -1292,6 +1303,8 @@ export function useRykvColumns(options: {
         is_show_dnote,
         drawer,
         drawer_mode_is_mobile,
+        is_compact_app_bar,
+        column_width,
         default_query,
         is_loading,
         inited,

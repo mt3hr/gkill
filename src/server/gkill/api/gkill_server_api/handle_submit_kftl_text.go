@@ -151,6 +151,8 @@ func (g *GkillServerAPI) HandleSubmitKFTLText(w http.ResponseWriter, r *http.Req
 		FindKyous:     g.kftlFindKyousFunc(userID, device),
 		// 記録の作成・更新の端末欄だけに使う。空ならサーバの端末名（MCP は "mcp" を送る）
 		RecordDevice: strings.TrimSpace(request.CreateDevice),
+		// 書いた日時は画面の時間帯で読む（送られなければサーバの時間帯）
+		Location: kftl.LocationByName(request.TimeZone),
 	}
 	createdRecords, err := statement.GenerateAndExecuteRequests(
 		r.Context(),

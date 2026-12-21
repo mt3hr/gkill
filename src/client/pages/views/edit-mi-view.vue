@@ -55,17 +55,7 @@
                                 </v-menu>
                             </td>
                             <td>
-                                <v-menu :disabled="is_busy" v-model="show_start_time_menu" :close-on-content-click="false"
-                                    transition="scale-transition" offset-y min-width="auto">
-                                    <template #activator="{ props }">
-                                        <v-text-field :model-value="mi_estimate_start_time_string" :clearable="!is_busy"
-                                            @click:clear="mi_estimate_start_time_string = ''"
-                                            :label="i18n.global.t('MI_START_TIME_TITLE')" min-width="140" readonly
-                                            v-bind="props" />
-                                    </template>
-                                    <v-time-picker v-model="mi_estimate_start_time_string" format="24hr"
-                                        @update:minute="show_start_time_menu = false" />
-                                </v-menu>
+                                <TimeTextField v-model="mi_estimate_start_time_string" :disabled="is_busy" :clearable="!is_busy" :label="i18n.global.t('MI_START_TIME_TITLE')" min-width="140" />
                             </td>
                         </tr>
                     </tbody>
@@ -109,17 +99,7 @@
                                 </v-menu>
                             </td>
                             <td>
-                                <v-menu :disabled="is_busy" v-model="show_end_time_menu" :close-on-content-click="false"
-                                    transition="scale-transition" offset-y min-width="auto">
-                                    <template #activator="{ props }">
-                                        <v-text-field :model-value="mi_estimate_end_time_string" :clearable="!is_busy"
-                                            @click:clear="mi_estimate_end_time_string = ''"
-                                            :label="i18n.global.t('MI_END_TIME_TITLE')" min-width="140" readonly
-                                            v-bind="props" />
-                                    </template>
-                                    <v-time-picker v-model="mi_estimate_end_time_string" format="24hr"
-                                        @update:minute="show_end_time_menu = false" />
-                                </v-menu>
+                                <TimeTextField v-model="mi_estimate_end_time_string" :disabled="is_busy" :clearable="!is_busy" :label="i18n.global.t('MI_END_TIME_TITLE')" min-width="140" />
                             </td>
                         </tr>
                     </tbody>
@@ -163,17 +143,7 @@
                                 </v-menu>
                             </td>
                             <td>
-                                <v-menu :disabled="is_busy" v-model="show_limit_time_menu" :close-on-content-click="false"
-                                    transition="scale-transition" offset-y min-width="auto">
-                                    <template #activator="{ props }">
-                                        <v-text-field :model-value="mi_limit_time_string" :clearable="!is_busy"
-                                            @click:clear="mi_limit_time_string = ''"
-                                            :label="i18n.global.t('MI_LIMIT_TIME_TITLE')" min-width="140" readonly
-                                            v-bind="props" />
-                                    </template>
-                                    <v-time-picker v-model="mi_limit_time_string" format="24hr"
-                                        @update:minute="show_limit_time_menu = false" />
-                                </v-menu>
+                                <TimeTextField v-model="mi_limit_time_string" :disabled="is_busy" :clearable="!is_busy" :label="i18n.global.t('MI_LIMIT_TIME_TITLE')" min-width="140" />
                             </td>
                         </tr>
                     </tbody>
@@ -239,6 +209,7 @@
     </div>
 </template>
 <script lang="ts" setup>
+import TimeTextField from './time-text-field.vue'
 import { i18n } from '@/i18n'
 import type { EditMiViewProps } from './edit-mi-view-props'
 import type { KyouViewEmits } from './kyou-view-emits'
@@ -248,7 +219,6 @@ import ConfirmUnknownMiBoardDialog from '../dialogs/confirm-unknown-mi-board-dia
 import ConfirmUnknownTagDialog from '../dialogs/confirm-unknown-tag-dialog.vue'
 import EditKyouTagsView from './edit-kyou-tags-view.vue'
 import { VDatePicker } from 'vuetify/components'
-import { VTimePicker } from 'vuetify/components'
 import { useEditMiView } from '@/classes/use-edit-mi-view'
 
 const props = defineProps<EditMiViewProps>()
@@ -289,11 +259,8 @@ const {
     mi_limit_date_string,
     mi_limit_time_string,
     show_start_date_menu,
-    show_start_time_menu,
     show_end_date_menu,
-    show_end_time_menu,
     show_limit_date_menu,
-    show_limit_time_menu,
 
     // Business logic
     show_new_board_name_dialog,

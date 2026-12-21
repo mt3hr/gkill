@@ -39,15 +39,7 @@
                                 </v-menu>
                             </td>
                             <td>
-                                <v-menu :disabled="is_busy" v-model="show_related_time_menu" :close-on-content-click="false"
-                                    transition="scale-transition" offset-y min-width="auto">
-                                    <template #activator="{ props }">
-                                        <v-text-field v-model="related_time_string" :label="i18n.global.t('KC_TIME_TITLE')"
-                                            readonly min-width="140" v-bind="props" />
-                                    </template>
-                                    <v-time-picker v-model="related_time_string" format="24hr"
-                                        @update:minute="show_related_time_menu = false" />
-                                </v-menu>
+                                <TimeTextField v-model="related_time_string" :disabled="is_busy" :label="i18n.global.t('KC_TIME_TITLE')" min-width="140" />
                             </td>
                         </tr>
                     </tbody>
@@ -107,6 +99,7 @@
     </div>
 </template>
 <script lang="ts" setup>
+import TimeTextField from './time-text-field.vue'
 import { i18n } from '@/i18n'
 import type { EditKCViewProps } from './edit-kc-view-props'
 import type { KyouViewEmits } from './kyou-view-emits'
@@ -114,7 +107,6 @@ import KyouView from './kyou-view.vue'
 import EditKyouTagsView from './edit-kyou-tags-view.vue'
 import ConfirmUnknownTagDialog from '../dialogs/confirm-unknown-tag-dialog.vue'
 import { VDatePicker } from 'vuetify/components'
-import { VTimePicker } from 'vuetify/components'
 import { useEditKCView } from '@/classes/use-edit-kc-view'
 
 const props = defineProps<EditKCViewProps>()
@@ -136,7 +128,6 @@ const {
     related_time_string,
     show_kyou,
     show_related_date_menu,
-    show_related_time_menu,
     save,
     now_to_related_date_time,
     reset_related_date_time,

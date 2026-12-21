@@ -109,6 +109,8 @@ Mémo une seconde plus tard</pre>
   </table>
   <p>Quand vous commencez par l'année, écrivez le mois et le jour sur deux chiffres (mars s'écrit <code>03</code>). Entre la date et l'heure, mettez une espace (un <code>T</code> convient aussi). Le mois et le jour seuls (<code>3/15</code>) ne sont pas compris.</p>
 
+  <p>Les dates et heures écrites sont lues dans le fuseau horaire de l'appareil qui affiche le bloc-notes (ce qui est envoyé depuis la montre ou l'intégration IA est lu dans le fuseau horaire du serveur).</p>
+
   <h3 id="repeat">Répétition : <code>??</code></h3>
   <p>Ouvrez avec une ligne contenant seulement « ?? » et fermez avec une ligne contenant seulement « ?? ». L'enregistrement écrit juste au-dessus est créé plusieurs fois, à des dates différentes. À l'intérieur, écrivez dans l'ordre les 4 lignes suivantes. Vous pouvez omettre les lignes 3 et 4 et fermer plus tôt avec « ?? ».</p>
   <table>
@@ -148,6 +150,7 @@ Travail
 2025-03-20</pre>
   <p>Cet exemple crée, dans le tableau « Travail », la tâche « Écrire le rapport » avec la date limite 2025-03-20 (début et fin sont des lignes vides).</p>
   <ul>
+    <li>Si vous n'écrivez qu'une date, le début devient 0:00 ce jour-là, et la fin et l'échéance 23:59 ce jour-là (une heure seule n'est pas acceptée).</li>
     <li>Sans nom de tableau, la tâche va dans le tableau défini par « Nom du tableau de tâches par défaut » dans les paramètres (au départ, « Inbox »).</li>
     <li>Si vous écrivez le nom d'un tableau qui n'existe pas encore, « Ce tableau est nouveau. Voulez-vous l'ajouter ? » s'affiche à l'enregistrement.</li>
     <li>Le début, la fin et la date limite s'écrivent selon les « formats de date/heure acceptés » ci-dessus. Vous ne pouvez pas mettre « ? » en début de ligne (« ？ ne peut pas être utilisé sur une ligne de date/heure prévue »).</li>

@@ -38,16 +38,7 @@
                                 </v-menu>
                             </td>
                             <td>
-                                <v-menu :disabled="is_busy" v-model="show_start_time_menu" :close-on-content-click="false"
-                                    transition="scale-transition" offset-y min-width="auto">
-                                    <template #activator="{ props }">
-                                        <v-text-field v-model="timeis_start_time_string"
-                                            :label="i18n.global.t('TIMEIS_START_TIME_TITLE')" min-width="140" readonly
-                                            v-bind="props" />
-                                    </template>
-                                    <v-time-picker v-model="timeis_start_time_string" format="24hr"
-                                        @update:minute="show_start_time_menu = false" />
-                                </v-menu>
+                                <TimeTextField v-model="timeis_start_time_string" :disabled="is_busy" :label="i18n.global.t('TIMEIS_START_TIME_TITLE')" min-width="140" />
                             </td>
                         </tr>
                     </tbody>
@@ -93,17 +84,7 @@
                                 </v-menu>
                             </td>
                             <td>
-                                <v-menu :disabled="is_busy" v-model="show_end_time_menu" :close-on-content-click="false"
-                                    transition="scale-transition" offset-y min-width="auto">
-                                    <template #activator="{ props }">
-                                        <v-text-field :model-value="timeis_end_time_string" :clearable="!is_busy"
-                                            @click:clear="timeis_end_time_string = ''"
-                                            :label="i18n.global.t('TIMEIS_END_TIME_TITLE')" min-width="140" readonly
-                                            v-bind="props" />
-                                    </template>
-                                    <v-time-picker v-model="timeis_end_time_string" format="24hr"
-                                        @update:minute="show_end_time_menu = false" />
-                                </v-menu>
+                                <TimeTextField v-model="timeis_end_time_string" :disabled="is_busy" :clearable="!is_busy" :label="i18n.global.t('TIMEIS_END_TIME_TITLE')" min-width="140" />
                             </td>
                         </tr>
                     </tbody>
@@ -163,6 +144,7 @@
     </div>
 </template>
 <script lang="ts" setup>
+import TimeTextField from './time-text-field.vue'
 import { i18n } from '@/i18n'
 import type { EditTimeIsViewProps } from './edit-time-is-view-props'
 import type { KyouViewEmits } from './kyou-view-emits'
@@ -170,7 +152,6 @@ import KyouView from './kyou-view.vue'
 import EditKyouTagsView from './edit-kyou-tags-view.vue'
 import ConfirmUnknownTagDialog from '../dialogs/confirm-unknown-tag-dialog.vue'
 import { VDatePicker } from 'vuetify/components'
-import { VTimePicker } from 'vuetify/components'
 import { useEditTimeIsView } from '@/classes/use-edit-time-is-view'
 
 const props = defineProps<EditTimeIsViewProps>()
@@ -199,9 +180,7 @@ const {
     timeis_end_date_string,
     timeis_end_time_string,
     show_start_date_menu,
-    show_start_time_menu,
     show_end_date_menu,
-    show_end_time_menu,
 
     // Business logic
     reset,

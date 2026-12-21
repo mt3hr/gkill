@@ -30,30 +30,55 @@ var timeOnlyFormats = map[string]struct{}{
 	"15:04":    {},
 }
 
+// dateOnlyFormats は年月日だけの書式（時刻を持たない）。予定日時欄の終了・期限では、その日の 23:59 にする。
+var dateOnlyFormats = map[string]struct{}{
+	"2006-01-02": {},
+	"2006/01/02": {},
+}
+
 // parseDateTime attempts to parse a date string using multiple formats.
 // base（呼び出し元の ctx.BaseTime）を「今日」の補完に使う。time.Now() を直接使わないのは
 // テスト可能にするためと、1リクエスト内で時刻を一貫させるため。
 func parseDateTime(s string, base time.Time) (time.Time, error) {
+	t, _, err := parseDateTimeWithFormat(s, base)
+	return t, err
+}
+
+// parseDateTimeWithFormat は parseDateTime と同じ読み方で、どの書式で読めたかも返す。
+func parseDateTimeWithFormat(s string, base time.Time) (time.Time, string, error) {
 	s = strings.TrimSpace(s)
 	for _, format := range dateFormats {
-		t, err := time.ParseInLocation(format, s, time.Local)
+		// 時間帯は base のもの（画面から送られた時間帯。送られなければサーバの時間帯。KFTLStatement.Location）
+		t, err := time.ParseInLocation(format, s, base.Location())
 		if err != nil {
 			continue
 		}
 		if _, timeOnly := timeOnlyFormats[format]; timeOnly {
 			// 時刻のみ → base の年月日に時刻を載せる。
 			// 以前は年だけ補完して月日がゼロ値（1月1日）のまま保存されていた。
-			return time.Date(base.Year(), base.Month(), base.Day(), t.Hour(), t.Minute(), t.Second(), 0, time.Local), nil
+			return time.Date(base.Year(), base.Month(), base.Day(), t.Hour(), t.Minute(), t.Second(), 0, base.Location()), format, nil
 		}
 		if t.Year() == 0 {
 			// 「01/02 15:04」等の年だけ省略 → 年のみ base から補完（月日は入力のまま使う。
 			// ここで月日まで上書きすると年を省いた入力が正しく読めなくなるので分岐を分けている）。
 			t = t.AddDate(base.Year(), 0, 0)
 		}
-		return t, nil
+		return t, format, nil
 	}
-	return time.Time{}, fmt.Errorf("cannot parse date: %q", s)
+	return time.Time{}, "", fmt.Errorf("cannot parse date: %q", s)
 }
+
+// scheduleFieldKind は予定日時欄の種類。年月日だけを書いたときの時刻が違う。
+type scheduleFieldKind int
+
+const (
+	// scheduleFieldStart は開始。年月日だけならその日の 0:00（ほかの日時の行と同じ）。
+	scheduleFieldStart scheduleFieldKind = iota
+	// scheduleFieldEndOrLimit は終了と期限。年月日だけならその日の 23:59。
+	// 「金曜まで」のつもりで日付だけを書いた期限が、金曜の始まり（0:00）で切れないようにする。
+	// 画面のタスクの追加・編集（mi-schedule-date-time.ts）も同じ時刻にそろえている
+	scheduleFieldEndOrLimit
+)
 
 // parseScheduleFieldTime は Mi / MiReKyou の予定日時欄(見積開始・見積終了・期限)の1行を読む。
 //
@@ -69,7 +94,7 @@ func parseDateTime(s string, base time.Time) (time.Time, error) {
 // エラーも警告も出ないまま日付だけが入らず、`、` の後ろの本文まで残りの欄として読まれていた。
 // タグ行・テキスト開始行・`？？` は generateMiBlockNextConstructor / generateMiReKyouNextConstructor が
 // 先読みで処理して項目の位置を消費しないので、ここへは来ない（ADR-0508）。
-func parseScheduleFieldTime(lineText string, base time.Time) (time.Time, bool, error) {
+func parseScheduleFieldTime(lineText string, base time.Time, kind scheduleFieldKind) (time.Time, bool, error) {
 	if strings.HasPrefix(lineText, splitterRelatedTime) || strings.HasPrefix(lineText, splitterRelatedTimeAscii) {
 		return time.Time{}, false, newKFTLInputError("KFTL_SCHEDULE_TIME_PREFIX_NOT_ALLOWED_MESSAGE_TITLE",
 			fmt.Errorf("related time prefix is not allowed in a schedule datetime field: %q", lineText))
@@ -77,10 +102,13 @@ func parseScheduleFieldTime(lineText string, base time.Time) (time.Time, bool, e
 	if strings.TrimSpace(lineText) == "" {
 		return time.Time{}, false, nil
 	}
-	t, err := parseDateTime(lineText, base)
+	t, format, err := parseDateTimeWithFormat(lineText, base)
 	if err != nil {
 		return time.Time{}, false, newKFTLInputError("KFTL_TIMEIS_INVALID_PARSE_TIME_ERROR_MESSAGE_TITLE",
 			fmt.Errorf("invalid schedule datetime %q: %w", lineText, err))
+	}
+	if _, dateOnly := dateOnlyFormats[format]; dateOnly && kind == scheduleFieldEndOrLimit {
+		t = time.Date(t.Year(), t.Month(), t.Day(), 23, 59, 0, 0, t.Location())
 	}
 	return t, true, nil
 }

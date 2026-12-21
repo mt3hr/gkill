@@ -15,32 +15,10 @@
             <v-col cols="auto" class="pa-0 ma-0">
                 <!-- 空に戻すのは欄の中の ×（clearable）。時刻は null ではなく "" にする
                      ―― get_period_of_time_*_time_second が === "" で未指定を判定する（ADR-0419） -->
-                <v-menu v-model="show_period_of_time_start_time_menu" :close-on-content-click="false"
-                    transition="scale-transition" offset-y min-width="auto">
-                    <template #activator="{ props }">
-                        <v-text-field :model-value="period_of_time_start_time_string" clearable
-                            @click:clear="period_of_time_start_time_string = ''" hide-details
-                            class="period_of_time_query_start_time_field"
-                            :label="i18n.global.t('PERIOD_OF_TIME_QUERY_START_TIME_TITLE')" readonly min-width="120"
-                            v-bind="props" />
-                    </template>
-                    <v-time-picker v-model="period_of_time_start_time_string" format="24hr"
-                        @update:minute="show_period_of_time_start_time_menu = false" />
-                </v-menu>
+                <TimeTextField v-model="period_of_time_start_time_string" clearable hide-details class="period_of_time_query_start_time_field" :label="i18n.global.t('PERIOD_OF_TIME_QUERY_START_TIME_TITLE')" min-width="120" />
             </v-col>
             <v-col cols="auto" class="pa-0 ma-0">
-                <v-menu v-model="show_period_of_time_end_time_menu" :close-on-content-click="false"
-                    transition="scale-transition" offset-y min-width="auto">
-                    <template #activator="{ props }">
-                        <v-text-field :model-value="period_of_time_end_time_string" clearable
-                            @click:clear="period_of_time_end_time_string = ''" hide-details
-                            class="period_of_time_query_end_time_field"
-                            :label="i18n.global.t('PERIOD_OF_TIME_QUERY_END_TIME_TITLE')" readonly min-width="120"
-                            v-bind="props" />
-                    </template>
-                    <v-time-picker v-model="period_of_time_end_time_string" format="24hr"
-                        @update:minute="show_period_of_time_end_time_menu = false" />
-                </v-menu>
+                <TimeTextField v-model="period_of_time_end_time_string" clearable hide-details class="period_of_time_query_end_time_field" :label="i18n.global.t('PERIOD_OF_TIME_QUERY_END_TIME_TITLE')" min-width="120" />
             </v-col>
             <v-col cols="auto" class="pt-2 pa-0 ma-0">
                 <!-- 選択=塗りつぶし / 未選択=枠線。:active だけだと塗りつぶし済みの primary に薄い
@@ -58,6 +36,7 @@
     </div>
 </template>
 <script setup lang="ts">
+import TimeTextField from './time-text-field.vue'
 import { i18n } from '@/i18n'
 import type { PeriodOfTimeQueryEmits } from './period-of-time-query-emits'
 import type { PeriodOfTimeQueryProps } from './period-of-time-query-props'
@@ -68,8 +47,6 @@ const emits = defineEmits<PeriodOfTimeQueryEmits>()
 
 const {
     use_period_of_time,
-    show_period_of_time_start_time_menu,
-    show_period_of_time_end_time_menu,
     period_of_time_start_time_string,
     period_of_time_end_time_string,
     week_of_days,

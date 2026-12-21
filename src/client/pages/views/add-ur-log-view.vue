@@ -27,16 +27,7 @@
                                 </v-menu>
                             </td>
                             <td>
-                                <v-menu :disabled="is_requested_submit" v-model="show_related_time_menu" :close-on-content-click="false"
-                                    transition="scale-transition" offset-y min-width="auto">
-                                    <template #activator="{ props }">
-                                        <v-text-field v-model="related_time_string"
-                                            :label="i18n.global.t('URLOG_TIME_TITLE')" readonly min-width="140"
-                                            v-bind="props" />
-                                    </template>
-                                    <v-time-picker v-model="related_time_string" format="24hr"
-                                        @update:minute="onCloseTimeMenu" />
-                                </v-menu>
+                                <TimeTextField v-model="related_time_string" :disabled="is_requested_submit" :label="i18n.global.t('URLOG_TIME_TITLE')" min-width="140" />
                             </td>
                         </tr>
                     </tbody>
@@ -82,13 +73,13 @@
     </v-card>
 </template>
 <script lang="ts" setup>
+import TimeTextField from './time-text-field.vue'
 import { i18n } from '@/i18n'
 import type { EditURLogViewProps } from './edit-ur-log-view-props'
 import type { KyouViewEmits } from './kyou-view-emits'
 import EditKyouTagsView from './edit-kyou-tags-view.vue'
 import ConfirmUnknownTagDialog from '../dialogs/confirm-unknown-tag-dialog.vue'
 import { VDatePicker } from 'vuetify/components'
-import { VTimePicker } from 'vuetify/components'
 import { useAddURLogView } from '@/classes/use-add-ur-log-view'
 
 const props = defineProps<EditURLogViewProps>()
@@ -112,7 +103,6 @@ const {
     related_date_string,
     related_time_string,
     show_related_date_menu,
-    show_related_time_menu,
 
     // Business logic / template handlers
     reset,
@@ -120,7 +110,6 @@ const {
     now_to_related_date_time,
     reset_related_date_time,
     onCloseDateMenu,
-    onCloseTimeMenu,
 
     // Event relay objects
     crudRelayHandlers,

@@ -14,6 +14,8 @@ import { add_tags_to_target, record_added_tag_history } from '@/classes/kyou-tag
 import { fetch_committed_kyou, run_in_tx } from '@/classes/gkill-tx'
 import type { GkillMessage } from '@/classes/api/gkill-message'
 import type { Tag } from '@/classes/datas/tag'
+import { Text } from '@/classes/datas/text'
+import { AddTextRequest } from '@/classes/api/req_res/add-text-request'
 
 export function useConfirmReKyouView(options: {
     props: ConfirmReKyouViewProps,
@@ -30,6 +32,8 @@ export function useConfirmReKyouView(options: {
     // ── State refs ──
     const is_requested_submit = ref(false)
     const show_kyou: Ref<boolean> = ref(true)
+    // リポストに添える一言（任意）。空なら何も足さない。入れたらリポストに付くテキストとして同じ tx で保存する
+    const rekyou_comment: Ref<string> = ref("")
 
     // ── CRUD relay handlers ──
     const crudRelayHandlers = build_kyou_view_relay(emits)
@@ -104,7 +108,37 @@ export function useConfirmReKyouView(options: {
                 const tag_result = await add_tags_to_target(props.gkill_api, props.application_config, new_rekyou.id, tag_names, tx_id)
                 added_tags = tag_result.added_tags
                 messages.push(...tag_result.messages)
-                return tag_result.errors
+                if (tag_result.errors.length !== 0) {
+                    return tag_result.errors
+                }
+                // 一言はタグと同じく、リポスト本体と同じ tx に積む（一覧へ出すのは commit 後。順序の約束はタグと同じ）
+                if (rekyou_comment.value.trim() !== "") {
+                    const new_text = new Text()
+                    new_text.id = props.gkill_api.generate_uuid()
+                    new_text.is_deleted = false
+                    new_text.target_id = new_rekyou.id
+                    new_text.text = rekyou_comment.value
+                    new_text.related_time = new_rekyou.related_time
+                    new_text.create_app = "gkill"
+                    new_text.create_device = props.application_config.device
+                    new_text.create_time = new Date(Date.now())
+                    new_text.create_user = props.application_config.user_id
+                    new_text.update_app = "gkill"
+                    new_text.update_device = props.application_config.device
+                    new_text.update_time = new Date(Date.now())
+                    new_text.update_user = props.application_config.user_id
+                    const text_req = new AddTextRequest()
+                    text_req.text = new_text
+                    text_req.tx_id = tx_id
+                    const text_res = await props.gkill_api.add_text(text_req)
+                    if (text_res.errors && text_res.errors.length !== 0) {
+                        return text_res.errors
+                    }
+                    if (text_res.messages && text_res.messages.length !== 0) {
+                        messages.push(...text_res.messages)
+                    }
+                }
+                return []
             })
             if (!tx.committed) {
                 emits('received_errors', tx.errors)
@@ -154,6 +188,7 @@ export function useConfirmReKyouView(options: {
         // State
         is_requested_submit,
         show_kyou,
+        rekyou_comment,
 
         // Methods
         rekyou,

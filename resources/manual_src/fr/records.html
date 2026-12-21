@@ -46,6 +46,8 @@
     <li><strong>Tag</strong> — Une marque comme « travail » ou « promenade ». Pour en poser plusieurs, séparez-les par « , » (la virgule japonaise « 、 » fonctionne aussi). « Ajouter un tag depuis l'historique », affiché en dessous, propose les tags posés récemment dans ce navigateur : appuyer sur l'un d'eux l'ajoute au champ. Vous pourrez ensuite chercher avec les tags de la barre latérale.</li>
   </ul>
 
+  <p>Vous pouvez choisir l'heure sur l'horloge ou la saisir (<code>9:30</code>, <code>930</code>, <code>9</code>, etc.). Si elle ne peut pas être lue, la raison s'affiche sous le champ et la valeur ne change pas.<br>Si vous fermez avec « × », la touche <kbd>Esc</kbd> ou « Retour » du navigateur alors que vous avez saisi quelque chose, il vous est demandé si vous voulez fermer sans enregistrer.</p>
+
   <h3 id="kc">Enregistrements numériques</h3>
   <p>Saisissez « Titre » (de quoi il s'agit, par exemple le poids) et « Valeur numérique » (le nombre), puis appuyez sur « Enregistrer ». Le titre est obligatoire. Si vous continuez à ajouter des enregistrements avec le même titre, la Vue d'agrégation peut en calculer la moyenne ou la somme.</p>
 
@@ -90,6 +92,7 @@
     <li>Appuyez sur « Cliquez ici ou déposez les fichiers » pour choisir les fichiers, ou faites-les glisser à cet endroit. <strong>Ils sont envoyés dès que vous les choisissez.</strong></li>
     <li>La liste des fichiers envoyés s'ouvre. La date et l'heure de l'enregistrement sont celles de la dernière modification du fichier. Pour les corriger, appuyez sur le fichier dans la liste, corrigez la date et l'heure dans « Modifier l'enregistrement » à côté, puis appuyez sur « Enregistrer ». Si vous ne corrigez rien, vous pouvez fermer tel quel.</li>
   </ol>
+  <p>Si une photo (JPEG ou TIFF) contient sa date de prise de vue, c'est cette date qui est utilisée pour l'enregistrement au lieu de la date de modification du fichier.</p>
 
   <h3 id="clipboard">Enregistrer le presse-papiers</h3>
   <ol>
@@ -125,6 +128,8 @@
   </div>
   </div>
   <p>Les enregistrements importés depuis des commits Git ou des extensions se trouvent en dehors de gkill : « Modifier » et « Supprimer » n'apparaissent donc pas.</p>
+
+  <p>Tant que le menu est ouvert, l'enregistrement concerné est encadré. Sur l'écran de confirmation du repartage, vous pouvez ajouter un commentaire facultatif ; il est enregistré comme un texte joint au repartage.</p>
 
   <h3 id="attached">Opérations sur les tags, textes et notifications posés</h3>
   <p>Un clic droit (appui long) sur un tag, un texte ou une notification posé sur un enregistrement ouvre les opérations propres à cet élément. Le menu de l'enregistrement ne propose que l'« Ajouter » : pour corriger ou supprimer ce qui a été posé, passez par ici.</p>

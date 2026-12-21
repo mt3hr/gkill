@@ -1,4 +1,5 @@
 import { i18n } from '@/i18n'
+import { fill_mi_schedule_time } from './mi-schedule-date-time'
 import { computed, type Ref, ref, watch } from 'vue'
 import { Mi } from '@/classes/datas/mi'
 import moment from 'moment'
@@ -202,6 +203,12 @@ export function useAddMiView(options: {
                 emits('received_errors', errors)
                 return
             }
+
+            // 日付だけなら時刻を補う（開始は 0:00、終了と期限は 23:59。mi-schedule-date-time.ts）。
+            // 欄にも入るので、保存した時刻が画面で分かる
+            mi_estimate_start_time_string.value = fill_mi_schedule_time(mi_estimate_start_date_string.value, mi_estimate_start_time_string.value, 'start')
+            mi_estimate_end_time_string.value = fill_mi_schedule_time(mi_estimate_end_date_string.value, mi_estimate_end_time_string.value, 'end')
+            mi_limit_time_string.value = fill_mi_schedule_time(mi_limit_date_string.value, mi_limit_time_string.value, 'limit')
 
             // 開始日時 片方だけ入力されていたらエラーチェック
             if (mi_estimate_start_date_string.value === "" || mi_estimate_start_time_string.value === "") {//どっちも入力されていなければOK。nullとして扱う

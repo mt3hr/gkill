@@ -125,6 +125,12 @@ func (g *GkillServerAPI) HandleAddAccount(w http.ResponseWriter, r *http.Request
 	defaultApplicationConfig := user_config.GetDefaultApplicationConfig(request.AccountInfo.UserID, device)
 	// 新しいアカウントは記録ビューから始める（ADR-0423）。デフォルト値そのものを変えない理由は NewAccountDefaultPage のコメント
 	defaultApplicationConfig.DefaultPage = user_config.NewAccountDefaultPage
+	// 集計ビューに最初の定義（支出・収入・気分）を入れる。作れなくてもアカウントは作る（集計が空になるだけ）
+	if dnoteJSONData, dnoteErr := newAccountDnoteJSONData(request.LocaleName); dnoteErr == nil {
+		defaultApplicationConfig.DnoteJSONData = dnoteJSONData
+	} else {
+		slog.Log(r.Context(), gkill_log.Warn, "error at make new account dnote json data", "error", fmt.Sprintf("%q", dnoteErr))
+	}
 	_, err = g.GkillDAOManager.ConfigDAOs.ApplicationConfigDAO.AddApplicationConfig(r.Context(), defaultApplicationConfig)
 	if err != nil {
 		err = fmt.Errorf("error at add application config user id = %s id = %s: %w", userID, request.AccountInfo.UserID, err)

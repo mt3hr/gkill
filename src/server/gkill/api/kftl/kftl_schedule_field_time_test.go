@@ -26,7 +26,7 @@ func TestParseScheduleFieldTime(t *testing.T) {
 	base := time.Date(2026, 8, 20, 21, 30, 0, 0, time.Local)
 
 	t.Run("完全な日時はそのまま読む", func(t *testing.T) {
-		got, ok, err := parseScheduleFieldTime("2026-03-15 10:20", base)
+		got, ok, err := parseScheduleFieldTime("2026-03-15 10:20", base, scheduleFieldStart)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -39,8 +39,43 @@ func TestParseScheduleFieldTime(t *testing.T) {
 		}
 	})
 
+	t.Run("年月日だけは、開始ならその日の 0:00、終了と期限なら 23:59", func(t *testing.T) {
+		for _, in := range []string{"2026-03-15", "2026/03/15"} {
+			start, ok, err := parseScheduleFieldTime(in, base, scheduleFieldStart)
+			if err != nil || !ok {
+				t.Fatalf("%q: err=%v ok=%v", in, err, ok)
+			}
+			if want := time.Date(2026, 3, 15, 0, 0, 0, 0, time.Local); !start.Equal(want) {
+				t.Errorf("%q 開始: got %v, want %v", in, start, want)
+			}
+			end, ok, err := parseScheduleFieldTime(in, base, scheduleFieldEndOrLimit)
+			if err != nil || !ok {
+				t.Fatalf("%q: err=%v ok=%v", in, err, ok)
+			}
+			if want := time.Date(2026, 3, 15, 23, 59, 0, 0, time.Local); !end.Equal(want) {
+				t.Errorf("%q 終了・期限: got %v, want %v", in, end, want)
+			}
+		}
+	})
+
+	t.Run("時刻を書いたら、終了と期限でも書いたとおり（0:00 も 23:59 に変えない）", func(t *testing.T) {
+		for in, want := range map[string]time.Time{
+			"2026-03-15 00:00": time.Date(2026, 3, 15, 0, 0, 0, 0, time.Local),
+			"2026-03-15 10:20": time.Date(2026, 3, 15, 10, 20, 0, 0, time.Local),
+			"18:00":            time.Date(2026, 8, 20, 18, 0, 0, 0, time.Local),
+		} {
+			got, ok, err := parseScheduleFieldTime(in, base, scheduleFieldEndOrLimit)
+			if err != nil || !ok {
+				t.Fatalf("%q: err=%v ok=%v", in, err, ok)
+			}
+			if !got.Equal(want) {
+				t.Errorf("%q: got %v, want %v", in, got, want)
+			}
+		}
+	})
+
 	t.Run("時刻のみは base の年月日に載る", func(t *testing.T) {
-		got, ok, err := parseScheduleFieldTime("18:00", base)
+		got, ok, err := parseScheduleFieldTime("18:00", base, scheduleFieldStart)
 		if err != nil || !ok {
 			t.Fatalf("err=%v ok=%v", err, ok)
 		}
@@ -52,7 +87,7 @@ func TestParseScheduleFieldTime(t *testing.T) {
 
 	t.Run("空行と空白のみは未設定でエラーにしない", func(t *testing.T) {
 		for _, in := range []string{"", "   ", "\t"} {
-			_, ok, err := parseScheduleFieldTime(in, base)
+			_, ok, err := parseScheduleFieldTime(in, base, scheduleFieldStart)
 			if err != nil {
 				t.Errorf("%q: unexpected error: %v", in, err)
 			}
@@ -67,7 +102,7 @@ func TestParseScheduleFieldTime(t *testing.T) {
 	// 空でないのに読めない行は入力エラー（ADR-0508）。空行だけが「未設定」。
 	t.Run("読めない行は入力エラーにする", func(t *testing.T) {
 		for _, in := range []string{"not a time", "abc", "、", "，"} {
-			_, ok, err := parseScheduleFieldTime(in, base)
+			_, ok, err := parseScheduleFieldTime(in, base, scheduleFieldStart)
 			if ok {
 				t.Errorf("%q: 設定済みになってはいけない", in)
 			}
@@ -86,7 +121,7 @@ func TestParseScheduleFieldTime(t *testing.T) {
 	// 「？？」(繰り返しブロック)の書き損じが無音で消えるのはこの経路。
 	t.Run("関連時刻のプレフィックスは入力エラーにする", func(t *testing.T) {
 		for _, in := range []string{"？18:00", "?18:00", "？", "?", "？？"} {
-			_, _, err := parseScheduleFieldTime(in, base)
+			_, _, err := parseScheduleFieldTime(in, base, scheduleFieldStart)
 			if err == nil {
 				t.Errorf("%q: エラーになること", in)
 				continue
@@ -176,5 +211,54 @@ func TestStatement_MiScheduleFieldsAcceptPlainDateTime(t *testing.T) {
 	if found.estimateStartTime == nil || found.estimateEndTime == nil || found.limitTime == nil {
 		t.Fatalf("3欄とも設定されていること: start=%v end=%v limit=%v",
 			found.estimateStartTime, found.estimateEndTime, found.limitTime)
+	}
+}
+
+// タスクとリポストタスクの予定日時を日付だけで書くと、開始は 0:00、終了と期限は 23:59 になること。
+// 画面のタスクの追加・編集（mi-schedule-date-time.test.ts）と同じ時刻にそろえている。
+func TestStatement_MiScheduleDateOnlyFields(t *testing.T) {
+	requestMap := helperApplyToRequestMap(t, "ーみ\nタスク\n仕事\n2026-03-20\n2026-03-21\n2026-03-22")
+	var mi *kftlMiRequest
+	for _, req := range requestMap.All() {
+		if r, ok := req.(*kftlMiRequest); ok {
+			mi = r
+		}
+	}
+	if mi == nil || mi.estimateStartTime == nil || mi.estimateEndTime == nil || mi.limitTime == nil {
+		t.Fatalf("3欄とも設定されたタスクがあること: %+v", mi)
+	}
+	// 時間帯は解析の基準時刻のもの（KFTLStatement.Location）なので、その時間帯での日時で比べる
+	loc := mi.estimateStartTime.Location()
+	start := time.Date(2026, 3, 20, 0, 0, 0, 0, loc)
+	end := time.Date(2026, 3, 21, 23, 59, 0, 0, loc)
+	limit := time.Date(2026, 3, 22, 23, 59, 0, 0, loc)
+	if !mi.estimateStartTime.Equal(start) || !mi.estimateEndTime.Equal(end) || !mi.limitTime.Equal(limit) {
+		t.Errorf("タスク: start=%v end=%v limit=%v", mi.estimateStartTime, mi.estimateEndTime, mi.limitTime)
+	}
+}
+
+// 書いた日時は、解析の基準時刻の時間帯で読む（画面が送った時間帯。KFTLStatement.Location）。
+func TestParseScheduleFieldTime_UsesBaseLocation(t *testing.T) {
+	plus9 := time.FixedZone("UTC+9", 9*60*60)
+	base := time.Date(2026, 8, 20, 21, 30, 0, 0, plus9)
+	got, ok, err := parseScheduleFieldTime("2026-03-15 10:00", base, scheduleFieldStart)
+	if err != nil || !ok {
+		t.Fatalf("err=%v ok=%v", err, ok)
+	}
+	if want := time.Date(2026, 3, 15, 1, 0, 0, 0, time.UTC); !got.Equal(want) {
+		t.Errorf("got %v, want %v（UTC+9 の 10:00）", got, want)
+	}
+	timeOnly, _, _ := parseScheduleFieldTime("18:00", base, scheduleFieldStart)
+	if want := time.Date(2026, 8, 20, 9, 0, 0, 0, time.UTC); !timeOnly.Equal(want) {
+		t.Errorf("時刻だけ: got %v, want %v（UTC+9 の今日の 18:00）", timeOnly, want)
+	}
+}
+
+func TestLocationByName(t *testing.T) {
+	if LocationByName("") != nil || LocationByName("  ") != nil || LocationByName("Not/AZone") != nil {
+		t.Error("空・読めない名前は nil（サーバの時間帯で読む）")
+	}
+	if loc := LocationByName("UTC"); loc == nil || loc.String() != "UTC" {
+		t.Errorf("UTC: got %v", loc)
 	}
 }

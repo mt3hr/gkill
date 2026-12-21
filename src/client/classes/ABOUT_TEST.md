@@ -66,6 +66,9 @@ Vitest
 | `src/client/__tests__/unit/classes/kyou-sort.test.ts` | 並び順ごとの並べ替えがサーバと共通の表（`testdata/kyou_sort.json`）と一致すること、配列を差し替えずに並べ替えること（ADR-0121） |
 | `src/client/__tests__/unit/classes/semantic-location.test.ts` | 意味検索で見つかったファイルの中の場所（`page:3`・`entry:a.txt/line:12`・`time:12.5`）を、画面に出す文にする（ADR-0125） |
 | `src/client/__tests__/unit/classes/dialog-history-on-back.test.ts` | ダイアログの中で1つ戻る操作（`onBack`）。中で戻ったときはダイアログも画面もそのままで履歴が元の位置に戻ること、戻る先が無いときは閉じること、× は途中でも1回で閉じること、手前に開いたダイアログを先に閉じること（ADR-0126） |
+| `src/client/__tests__/unit/classes/dialog-history-intercept-close.test.ts` | 閉じる前の確認（`interceptClose`）。最前面のダイアログが確認を出したら戻るでも Escape でも閉じないこと、× など自分から閉じるときは通らないこと、奥のダイアログの確認は手前のダイアログを止めないこと（ADR-0429） |
+| `src/client/__tests__/unit/classes/mi-schedule-date-time.test.ts` | タスクの予定日時の時刻の補い（`fill_mi_schedule_time`）。日付だけなら開始は 0:00、終了と期限は 23:59、時刻だけ・両方空はそのまま（ADR-0511） |
+| `src/client/__tests__/unit/classes/kftl-wrapped-line-count.test.ts` | メモ帳の行ラベルの高さに使う「折り返して何行になるか」（`count_wrapped_lines`）。見えない要素の高さを1行の高さで割ること、測れないときは null で見積もりに任せること |
 | `src/client/__tests__/unit/classes/similar-kyous-query.test.ts` | 「類似検索」の列とダイアログの条件（期間・保管場所・タグで絞らず、非表示のタグだけ守る。件数の上限を付けない）、貼り付けた URL から ID を取り出すこと、使える環境の判定（ADR-0126） |
 | `src/client/__tests__/unit/classes/similar-kyous-menu-source-scan.test.ts` | 記録の種類ごとのメニューの全部に「類似検索」があること（ソーススキャン） |
 | `src/client/__tests__/unit/classes/reload-needed-notice.test.ts` | 追加した記録を列へ挿入できなかったときの再読込を促す通知（ADR-0424）。info の通知を1件作ること、表示中（2.5 秒）は同じ通知を重ねて出さないこと |

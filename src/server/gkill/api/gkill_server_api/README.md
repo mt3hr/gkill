@@ -44,11 +44,11 @@ gkill_server_api/
 ├── export_sidecar.go                # 出力: 同名フォルダの中身（名前は内容ハッシュ）と ZIP
 ├── export_html_render.go            # 出力: 埋め込みの JSON の型とひな形への差し込み
 ├── handle_*.go                      # 各エンドポイントのハンドラ（実装109ファイル + テスト30ファイル）
-└── *_test.go                        # テスト全79ファイル（handle_*_test.go 30本を含む。一覧は ABOUT_TEST.md）
+└── *_test.go                        # テスト全81ファイル（handle_*_test.go 30本を含む。一覧は ABOUT_TEST.md）
 ```
 
-**合計: 225ファイル**（基盤35 + ハンドラ実装109 + テスト79 + README.md 1 + ABOUT_TEST.md 1）
-`.go` だけなら223ファイル。`handle_*.go` という名前のファイルは139あるが、うち30はテスト。
+**合計: 229ファイル**（基盤37 + ハンドラ実装109 + テスト81 + README.md 1 + ABOUT_TEST.md 1）
+`.go` だけなら227ファイル。`handle_*.go` という名前のファイルは139あるが、うち30はテスト。
 
 ## GkillServerAPI 構造体
 

@@ -43,7 +43,7 @@ export function useRudbeckiaPage() {
 
     // ── Template refs ──
     const rudbeckia_root = ref<HTMLElement | null>(null)
-    const page_dialog_host = ref<{ show?: (kind: RudbeckiaPageKind) => void } | null>(null)
+    const page_dialog_host = ref<{ show?: (kind: RudbeckiaPageKind) => void, restore_opened_dialogs?: () => Promise<void> } | null>(null)
     const application_config_dialog = ref<ComponentRef | null>(null)
     const add_mi_dialog = ref<ComponentRef | null>(null)
     const add_nlog_dialog = ref<ComponentRef | null>(null)
@@ -284,6 +284,8 @@ export function useRudbeckiaPage() {
     window.addEventListener('resize', onResize)
     onMounted(async () => {
         await reset_dialog_history()
+        // 再読込の前に開いていたウィンドウを開き直す。履歴を空にした後でないと、空にするときに閉じられる
+        await page_dialog_host.value?.restore_opened_dialogs?.()
     })
     onUnmounted(() => {
         window.removeEventListener('resize', onResize)

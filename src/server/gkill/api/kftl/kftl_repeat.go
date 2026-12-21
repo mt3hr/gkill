@@ -255,7 +255,7 @@ func parseRepeatCountOrUntil(lineText string, base time.Time) (int, *time.Time, 
 			fmt.Errorf("repeat second line is neither a count nor a date: %q", lineText))
 	}
 	if !strings.Contains(s, ":") {
-		t = time.Date(t.Year(), t.Month(), t.Day(), 23, 59, 59, 0, time.Local)
+		t = time.Date(t.Year(), t.Month(), t.Day(), 23, 59, 59, 0, t.Location())
 	}
 	return 0, &t, nil
 }
@@ -313,7 +313,7 @@ func occurrencesOf(spec *repeatSpec, anchor time.Time, base time.Time) ([]time.T
 	}
 	hour, minute, sec := anchor.Clock()
 	at := func(d time.Time) time.Time {
-		return time.Date(d.Year(), d.Month(), d.Day(), hour, minute, sec, 0, time.Local)
+		return time.Date(d.Year(), d.Month(), d.Day(), hour, minute, sec, 0, d.Location())
 	}
 
 	var out []time.Time
@@ -337,7 +337,7 @@ func occurrencesOf(spec *repeatSpec, anchor time.Time, base time.Time) ([]time.T
 
 	switch {
 	case spec.cond.kind == repeatCondNthWeekday || spec.cond.kind == repeatCondMonthDay:
-		cur := time.Date(origin.Year(), origin.Month(), 1, 0, 0, 0, 0, time.Local)
+		cur := time.Date(origin.Year(), origin.Month(), 1, 0, 0, 0, 0, origin.Location())
 		for i := 0; i <= repeatScanMonths; i++ {
 			if d, ok := monthlyCandidate(spec.cond, cur); ok {
 				if !accept(at(d)) {
@@ -350,7 +350,7 @@ func occurrencesOf(spec *repeatSpec, anchor time.Time, base time.Time) ([]time.T
 		// N週おきは「最初の一致」を基準にして、そこから N 週ずつ送る。
 		// 1日ずつ進めて探すと基準週が決まらない。
 		wd := spec.cond.weekdays[0]
-		cur := time.Date(origin.Year(), origin.Month(), origin.Day(), 0, 0, 0, 0, time.Local)
+		cur := time.Date(origin.Year(), origin.Month(), origin.Day(), 0, 0, 0, 0, origin.Location())
 		found := false
 		for i := 0; i < 8; i++ { // 今日がその曜日でも時刻が過ぎていれば翌週まで送る
 			if cur.Weekday() == wd && at(cur).After(origin) {
@@ -369,7 +369,7 @@ func occurrencesOf(spec *repeatSpec, anchor time.Time, base time.Time) ([]time.T
 			}
 		}
 	default:
-		cur := time.Date(origin.Year(), origin.Month(), origin.Day(), 0, 0, 0, 0, time.Local)
+		cur := time.Date(origin.Year(), origin.Month(), origin.Day(), 0, 0, 0, 0, origin.Location())
 		for i := 0; i <= repeatScanDays; i++ {
 			if matchesDailyOrWeekday(spec.cond, cur) {
 				if !accept(at(cur)) {
@@ -405,7 +405,7 @@ func monthlyCandidate(cond *repeatCond, monthStart time.Time) (time.Time, bool) 
 	year, month := monthStart.Year(), monthStart.Month()
 	switch cond.kind {
 	case repeatCondMonthDay:
-		d := time.Date(year, month, cond.monthDay, 0, 0, 0, 0, time.Local)
+		d := time.Date(year, month, cond.monthDay, 0, 0, 0, 0, monthStart.Location())
 		if d.Month() != month {
 			return time.Time{}, false // 繰り上がった = その月に無い日
 		}
@@ -414,13 +414,13 @@ func monthlyCandidate(cond *repeatCond, monthStart time.Time) (time.Time, bool) 
 		wd := cond.weekdays[0]
 		if cond.nth == -1 {
 			// 「月の0日」= 前月の末日。month+1 の0日で当月末日になる
-			d := time.Date(year, month+1, 0, 0, 0, 0, 0, time.Local)
+			d := time.Date(year, month+1, 0, 0, 0, 0, 0, monthStart.Location())
 			for d.Weekday() != wd {
 				d = d.AddDate(0, 0, -1)
 			}
 			return d, true
 		}
-		first := time.Date(year, month, 1, 0, 0, 0, 0, time.Local)
+		first := time.Date(year, month, 1, 0, 0, 0, 0, monthStart.Location())
 		offset := (int(wd) - int(first.Weekday()) + 7) % 7
 		d := first.AddDate(0, 0, offset+(cond.nth-1)*7)
 		if d.Month() != month {

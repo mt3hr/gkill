@@ -203,6 +203,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0231](0231-word-search-fts5-candidates-by-rowid.md) | ワード検索の候補をキャッシュ表の rowid で結んだ FTS5 の索引で絞る | Accepted |
 | [0232](0232-remove-unused-caches-after-30-days.md) | 元データが無くなったキャッシュを、30日の猶予を置いて自動で消す | Accepted |
 | [0233](0233-repository-paths-follow-home.md) | ホームの中を指す保存先は `$GKILL_HOME/...` の形で保存する。別の場所へ復元しても元のデータを読み書きしない。外を指す書き込み先は起動時に知らせる | Accepted |
+| [0234](0234-new-account-starts-with-dnote-items.md) | 新しく作ったアカウントの集計ビューには、支出・収入・気分の定義を最初から入れる。デフォルト値は変えない | Accepted |
 | [0301](0301-plugin-cancel-vs-kill.md) | プラグインの打ち切りは「待つのをやめる」と「プロセスを強制終了する」を分け、期限はスロットを取ってから計り始める | Accepted |
 | [0302](0302-plugin-provides-typed-index.md) | プラグインは provides で型別/付随データを提供でき、アダプタの読み取りは索引から即答する | Accepted |
 | [0303](0303-plugin-cache-use-crc32-and-size.md) | Google Takeout は ZIP のまま読み、差分判定は (CRC32, Size)、世代は「フォルダ + 書き出し時刻」 | Accepted |
@@ -256,6 +257,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0426](0426-gps-heatmap-visits-and-records.md) | 地図のヒートマップはクライアントだけで数えて描く — 訪問は5分以上の滞在、記録は前後15分以内の位置、期間は検索条件 | Accepted |
 | [0427](0427-expense-or-income-toggle.md) | 支出の画面では「支出 / 収入」を選び、金額の符号はその選択だけで決める。保存形式とメモ帳・MCP は変えない | Accepted |
 | [0428](0428-single-click-opens-markdown-links.md) | 詳細画面の Markdown のリンクは1クリックで開き、一覧の行ではダブルクリックのままにする | Accepted |
+| [0429](0429-confirm-before-closing-edited-dialog.md) | 追加・編集のダイアログは、入力した内容があるまま閉じるときに確認する。変わったかは入力欄の値で比べる | Accepted |
 | [0501](0501-save-marker-beforeinput-input-pair.md) | KFTL保存マーカーの判定は beforeinput→input の対で行う | Accepted |
 | [0502](0502-kftl-errors-are-per-line.md) | メモ帳（KFTL）の失敗は行ごとに返し、入力ミスとサーバ障害を分ける | Accepted |
 | [0503](0503-kftl-prefix-misuse-is-an-input-error.md) | 引数の無い／引数を同じ行に書いたメモ帳のプレフィックスは、ゼロ値を書かずに行別エラーにする | Accepted |
@@ -266,6 +268,8 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0508](0508-kftl-blank-records-are-input-errors.md) | 保存マーカー行は値の行に数えず、内容の無い記録・付け先の無いメタ情報・読めない予定日時は書く前に行別エラーにする | Accepted |
 | [0509](0509-kftl-timeis-end-targets-the-latest-running-record.md) | メモ帳の打刻終了は「開始時刻が最新の実行中1件」を終え、削除済みは候補にしない | Accepted |
 | [0510](0510-kftl-idempotency-key-carries-fingerprint-and-result.md) | メモ帳の再送キーは本文のハッシュ値と結果を記録し、同じ本文なら元の結果を返し、別の本文は 409 で断る | Accepted |
+| [0511](0511-mi-schedule-date-only-fills-time.md) | タスクの予定日時は日付だけでも保存でき、開始は 0:00、終了と期限は 23:59 にする（画面・メモ帳・時計・MCP） | Accepted |
+| [0512](0512-kftl-reads-times-in-browser-time-zone.md) | メモ帳に書いた日時は、画面が送った時間帯で読む。送られなければサーバの時間帯 | Accepted |
 | [0601](0601-mcp-request-context-immutable.md) | MCP HTTPモードのリクエストごとの情報は、変更できないオブジェクトにして引数で渡す | Accepted |
 | [0602](0602-mcp-inline-plugin-content.md) | MCP のプラグイン本文は get_kyous へインライン埋め込みし、同一プラグインへ並列に投げない | Accepted |
 | [0603](0603-mcp-cursor-pushes-period-end.md) | MCP のページングはカーソルを期間上限へ押し下げ、同一時刻のかたまりを割らない | Superseded |

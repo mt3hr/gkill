@@ -237,6 +237,8 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
 
 `create_app` は任意で、生成される記録の `create_app` / `update_app` に載る（省略時は `gkill_kftl` = メモ帳と同じ）。Wear companion は `gkill_wear` を送り、MCP の `gkill_submit_kftl` は送らない。`idempotency_key` も任意（同じキーの再送を1回の登録にまとめる。Wear のワーカー再送と MCP が使う）。サーバは成功した送信の本文のハッシュ値（本文と `create_app` の SHA-256）と `created[]` を利用者ごとに10分間保持し、同じキー・同じ本文なら元の `created[]` を `replayed: true` で返し、同じキーで別の本文なら `ERR000423`（409）で何も書かない（[ADR-0510](../adr/0510-kftl-idempotency-key-carries-fingerprint-and-result.md)。2026-09-19 まで本文を見ず「成功・`created` 空」で返していた）。
 
+`time_zone` も任意で、書いた日時を読む時間帯の名前（例 `Asia/Tokyo`）。Web はブラウザの時間帯を送る。空・読めない名前ならサーバの時間帯で読む（時計と MCP は送らない。ADR-0512）。`/api/parse_kftl_text` も同じ項目を受け取る。
+
 `created[]` の要素は `{id, data_type, updated, related_time}`。記録本体（kmemo / mi / timeis 等）だけが載り、行から作られたタグ・テキストは載らない。`related_time` は書いた記録の関連時刻（打刻の終了は終了時刻。Web が実行中画面の再取得の基準に使う。2026-09-15 追加）。`updated: true` は新規作成ではなく既存レコードの更新（`/end` 系の打刻終了）を表す。確定は temp rep → `CommitTx` の1つの SQLite トランザクション（[ADR-0219](../adr/0219-commit-tx-is-one-sqlite-transaction.md)）なので、**途中で失敗すると何も残らず `created` は `[]`**になる（`null` ではない。2026-09-15 までは実 rep へ直書きで、そこまでに書けたぶんが載っていた）。同じキーで1回にまとめられた再送は実行されないが、`created` には元の送信の結果が `replayed: true` とともに載る（2026-09-19 まで空だった）。`related_time` は保存層と同じ秒精度。
 
 失敗の返し方は2系統に分かれる（経緯は `documents/adr/0502-kftl-errors-are-per-line.md`）:

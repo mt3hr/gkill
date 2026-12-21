@@ -679,6 +679,14 @@ export async function dismissFloatingDialogs(page: Page): Promise<void> {
     if (await floatingDialogs.count() === 0) {
       return
     }
+    // 入力した内容があるまま閉じると「保存せずに閉じる」の確認が出る（use-discard-changes-guard.ts）。
+    // ここは片付けなので、保存せずに閉じる
+    const discardBtn = page.locator('.confirm-discard-changes-dialog__discard')
+    if (await discardBtn.count() > 0) {
+      await discardBtn.first().click({ force: true }).catch(() => { /* 閉じかけている最中は無視 */ })
+      await discardBtn.first().waitFor({ state: 'detached', timeout: 3000 }).catch(() => { /* 次のループで見直す */ })
+      continue
+    }
     const closeBtn = floatingDialogs.first()
       .locator('button:has(.mdi-close), button:has-text("×"), button:has-text("閉じる"), button:has-text("close")')
       .first()
@@ -771,13 +779,13 @@ export async function waitForAttachedNotification(scope: Locator, content: strin
 /**
  * 通知ダイアログの通知時刻を設定する。
  *
- * 時刻の入力欄は readonly で、クリックすると v-time-picker が開く。
+ * 時刻の入力欄（time-text-field.vue）はクリックすると v-time-picker が開く（キーボードでも打てる）。
  * 未設定のままだと use-add-notification-view.ts の
  * notification_time_is_blank でガードされ、保存リクエストが飛ばない。
  */
 export async function pickNotificationTime(page: Page): Promise<void> {
   const dialog = page.locator(DIALOG_ROOT).first()
-  const timeField = dialog.locator('input[readonly]').last()
+  const timeField = dialog.locator('.time_text_field input').last()
   await expect(timeField, '通知時刻の入力欄が見つからない').toBeVisible({ timeout: 15000 })
   await timeField.click()
 

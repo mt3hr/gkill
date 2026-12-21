@@ -26,17 +26,7 @@
                 :label="i18n.global.t('CALENDAR_QUERY_START_DATE_TITLE')" min-width="160" />
         </v-col>
         <v-col cols="auto" class="pa-0 ma-0">
-            <v-menu v-model="show_start_time_menu" :close-on-content-click="false" transition="scale-transition"
-                offset-y min-width="auto">
-                <template #activator="{ props: menu_props }">
-                    <v-text-field v-model="start_time_string" hide-details clearable
-                        class="calendar_query_start_time_field"
-                        :label="i18n.global.t('CALENDAR_QUERY_START_TIME_TITLE')" readonly min-width="120"
-                        v-bind="menu_props" />
-                </template>
-                <v-time-picker v-model="start_time_string" format="24hr"
-                    @update:minute="show_start_time_menu = false" />
-            </v-menu>
+            <TimeTextField v-model="start_time_string" hide-details clearable class="calendar_query_start_time_field" :label="i18n.global.t('CALENDAR_QUERY_START_TIME_TITLE')" min-width="120" />
         </v-col>
     </v-row>
     <v-row class="pa-0 ma-0 calendar_query_end_row" v-show="use_calendar">
@@ -46,20 +36,12 @@
                 :label="i18n.global.t('CALENDAR_QUERY_END_DATE_TITLE')" min-width="160" />
         </v-col>
         <v-col cols="auto" class="pa-0 ma-0">
-            <v-menu v-model="show_end_time_menu" :close-on-content-click="false" transition="scale-transition"
-                offset-y min-width="auto">
-                <template #activator="{ props: menu_props }">
-                    <v-text-field v-model="end_time_string" hide-details clearable
-                        class="calendar_query_end_time_field"
-                        :label="i18n.global.t('CALENDAR_QUERY_END_TIME_TITLE')" readonly min-width="120"
-                        v-bind="menu_props" />
-                </template>
-                <v-time-picker v-model="end_time_string" format="24hr" @update:minute="show_end_time_menu = false" />
-            </v-menu>
+            <TimeTextField v-model="end_time_string" hide-details clearable class="calendar_query_end_time_field" :label="i18n.global.t('CALENDAR_QUERY_END_TIME_TITLE')" min-width="120" />
         </v-col>
     </v-row>
 </template>
 <script lang="ts" setup>
+import TimeTextField from './time-text-field.vue'
 import { i18n } from '@/i18n'
 import type { CalendarQueryEmits } from './calendar-query-emits'
 import type { CalendarQueryProps } from './calendar-query-props'
@@ -84,8 +66,6 @@ const {
     clicked_use_calendar_checkbox,
     start_time_string,
     end_time_string,
-    show_start_time_menu,
-    show_end_time_menu,
     start_date_string,
     end_date_string,
     updated_start_date,

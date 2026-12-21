@@ -109,6 +109,8 @@ Nota 1 segundo después</pre>
   </table>
   <p>Si empieza por el año, escriba el mes y el día con 2 cifras (marzo es <code>03</code>). Entre la fecha y la hora va un espacio ASCII (también vale una <code>T</code> ASCII). Solo el mes y el día (<code>3/15</code>) no se puede leer.</p>
 
+  <p>Las fechas y horas que escribe se leen en la zona horaria del dispositivo que muestra el bloc de notas (lo enviado desde el reloj o la integración con IA se lee en la zona horaria del servidor).</p>
+
   <h3 id="repeat">Repetición: <code>??</code></h3>
   <p>Empiece con una línea que solo contenga «??» y cierre con otra línea que solo contenga «??». Crea varias copias del registro escrito justo arriba, cambiando la fecha. Dentro, escriba en orden las 4 líneas siguientes. Puede omitir las líneas 3 y 4 y cerrar antes con «??».</p>
   <table>
@@ -148,6 +150,7 @@ Trabajo
 2025-03-20</pre>
   <p>Este ejemplo crea en el tablero «Trabajo» la tarea «Escribir el informe» con fecha límite 2025-03-20 (el inicio y el fin son líneas vacías).</p>
   <ul>
+    <li>Si escribe solo una fecha, el inicio queda a las 0:00 de ese día y el fin y la fecha límite a las 23:59 de ese día (no se acepta solo una hora).</li>
     <li>Si no escribe el nombre del tablero, la tarea va al tablero de «Nombre de tablero de tareas por defecto» de los ajustes (al principio, «Inbox»).</li>
     <li>Si escribe el nombre de un tablero que aún no existe, al guardar se pregunta «Este es un tablero nuevo. ¿Desea añadirlo?».</li>
     <li>El inicio, el fin y la fecha límite se escriben con los formatos de «Los formatos de fecha y hora que se pueden usar» de más arriba. No se puede escribir «?» al principio de la línea («No se puede usar ？ en una línea de fecha y hora prevista»).</li>

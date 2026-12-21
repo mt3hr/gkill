@@ -21,7 +21,8 @@ func helperGenerateLines(t *testing.T, text string) []KFTLStatementLine {
 	factory := newKFTLFactory()
 	factory.reset()
 	txID := sqlite3impl.GenerateNewID()
-	baseTime := time.Date(2025, 6, 1, 12, 0, 0, 0, time.UTC)
+	// 本番の基準時刻はサーバの時間帯（time.Now()）か、画面が送った時間帯。書いた日時はこの時間帯で読む
+	baseTime := time.Date(2025, 6, 1, 12, 0, 0, 0, time.Local)
 
 	lines, err := stmt.generateKFTLLines(
 		factory,

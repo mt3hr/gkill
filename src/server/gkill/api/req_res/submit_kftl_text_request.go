@@ -17,4 +17,7 @@ type SubmitKFTLTextRequest struct {
 	// 空ならサーバの端末名（Web・Wear と同じ）。MCP は "mcp" を送る（MCP の書き込みの端末欄は経路によらず "mcp"）。
 	// temp rep のキーや再送の重複を防ぐキーの区別には使わない（記録の欄に書くだけ）。
 	CreateDevice string `json:"create_device,omitempty"`
+	// TimeZone は書いた日時を読む時間帯の名前（"Asia/Tokyo" など。任意）。Web の画面がブラウザの時間帯を送る。
+	// 空か読めない名前ならサーバの時間帯で読む（Wear・MCP は送らないので、今までどおり）。
+	TimeZone string `json:"time_zone,omitempty"`
 }

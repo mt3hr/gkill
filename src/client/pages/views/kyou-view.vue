@@ -1,6 +1,7 @@
 <template>
-    <div @dblclick="show_kyou_dialog()" @click.prevent="onRootClick()"
-        :key="kyou.id" class="kyou_view_root" :class="'kyou_'.concat(kyou.id)">
+    <div @dblclick="show_kyou_dialog()" @click.prevent="onRootClick()" @contextmenu.capture="onRootContextMenu"
+        :key="kyou.id" class="kyou_view_root"
+        :class="['kyou_'.concat(kyou.id), is_context_menu_target ? 'kyou_context_menu_target' : '']">
         <!-- 保存後の再取得中。中身は消さずに重ねる。
              消すと一覧の行がちらつき、高さ可変の詳細ビューでは高さが跳ねる。
              体裁はPluginKyouの読み込み中表示に合わせる -->
@@ -207,6 +208,8 @@ const {
 
     // Business logic
     show_context_menu,
+    is_context_menu_target,
+    onRootContextMenu,
     show_kyou_dialog,
     onRootClick,
 

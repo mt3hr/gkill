@@ -269,11 +269,11 @@ func (g *GkillServerAPI) HandleUploadFiles(w http.ResponseWriter, r *http.Reques
 			}
 			os.Chtimes(filename, time.Now(), fileInfo.LastModified)
 
-			// idfKyouを作る
+			// idfKyouを作る。日時は写真の撮影日時があればそれ、無ければファイルの更新日時
 			idfKyou := &reps.IDFKyou{
 				IsDeleted:    false,
 				ID:           GenerateNewID(),
-				RelatedTime:  fileInfo.LastModified,
+				RelatedTime:  uploadedFileRelatedTime(filename, fileInfo.LastModified),
 				CreateTime:   time.Now(),
 				CreateApp:    createApp,
 				CreateDevice: recordDevice,

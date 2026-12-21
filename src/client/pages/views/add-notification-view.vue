@@ -37,16 +37,7 @@
                                 </v-menu>
                             </td>
                             <td>
-                                <v-menu :disabled="is_requested_submit" v-model="show_notification_time_menu" :close-on-content-click="false"
-                                    transition="scale-transition" offset-y min-width="auto">
-                                    <template #activator="{ props }">
-                                        <v-text-field v-model="notification_time_string"
-                                            :label="i18n.global.t('NOTIFICATION_TIME_TITLE')" readonly min-width="140"
-                                            v-bind="props" />
-                                    </template>
-                                    <v-time-picker v-model="notification_time_string" format="24hr"
-                                        @update:minute="onCloseTimeMenu" />
-                                </v-menu>
+                                <TimeTextField v-model="notification_time_string" :disabled="is_requested_submit" :label="i18n.global.t('NOTIFICATION_TIME_TITLE')" min-width="140" />
                             </td>
                             <td class="gkill-field-side-buttons">
                                 <v-btn dark color="secondary" @click="reset_notification_date_time()"
@@ -82,12 +73,12 @@
     </v-card>
 </template>
 <script lang="ts" setup>
+import TimeTextField from './time-text-field.vue'
 import { i18n } from '@/i18n'
 import type { KyouViewEmits } from './kyou-view-emits'
 import KyouView from './kyou-view.vue'
 import type { AddNotificationViewProps } from './add-notification-view-props'
 import { VDatePicker } from 'vuetify/components'
-import { VTimePicker } from 'vuetify/components'
 import { useAddNotificationView } from '@/classes/use-add-notification-view'
 
 const props = defineProps<AddNotificationViewProps>()
@@ -101,11 +92,9 @@ const {
     notification_date_string,
     notification_time_string,
     show_notification_date_menu,
-    show_notification_time_menu,
     save,
     reset_notification_date_time,
     onCloseDateMenu,
-    onCloseTimeMenu,
     kyouViewHandlers,
     is_notification_service_disabled,
 } = useAddNotificationView({ props, emits })

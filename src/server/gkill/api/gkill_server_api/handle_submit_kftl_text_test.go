@@ -7,6 +7,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+	// 時間帯の名前を読むテスト（TestHandleSubmitKFTLText_TimeZone）を、zoneinfo の無い環境でも動かす。
+	// 配るバイナリは main/common が同じものを埋め込んでいる
+	_ "time/tzdata"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/find"
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
@@ -951,5 +954,48 @@ func TestHandleSubmitKFTLText_CreateDevice(t *testing.T) {
 	if kmemo.CreateUser != "admin" || kmemo.UpdateUser != "admin" || kmemo.CreateApp != "gkill_kftl" {
 		t.Errorf("create_user / update_user / create_app = %q / %q / %q, want admin / admin / gkill_kftl",
 			kmemo.CreateUser, kmemo.UpdateUser, kmemo.CreateApp)
+	}
+}
+
+// 画面が送った時間帯（time_zone）で、書いた日時を読むこと。送らなければサーバの時間帯（今までどおり）。
+// サーバと端末の時間帯が違うと、「10:00」が端末の 10:00 ではない時刻で保存されていた。
+func TestHandleSubmitKFTLText_TimeZone(t *testing.T) {
+	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
+	defer cleanup()
+
+	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", regressionTestPasswordHash)
+
+	submit := func(t *testing.T, kftlText, timeZone string) time.Time {
+		t.Helper()
+		resp := postJSON(t, tsURL+"/api/submit_kftl_text", &req_res.SubmitKFTLTextRequest{
+			SessionID: sessionID, LocaleName: "en", KFTLText: kftlText, TimeZone: timeZone,
+		})
+		defer resp.Body.Close()
+		res := req_res.SubmitKFTLTextResponse{}
+		if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
+			t.Fatalf("decode submit kftl text response: %v", err)
+		}
+		if len(res.Errors) > 0 || len(res.Created) != 1 {
+			t.Fatalf("submit kftl text: errors=%+v created=%+v", res.Errors, res.Created)
+		}
+		return res.Created[0].RelatedTime
+	}
+
+	// UTC と、夏時間の無い固定の時間帯（Etc/GMT-9 は UTC+9）で確かめる
+	utc := submit(t, "？2026-03-15 10:00\ntimeZoneUTCWord", "UTC")
+	if want := time.Date(2026, 3, 15, 10, 0, 0, 0, time.UTC); !utc.Equal(want) {
+		t.Errorf("time_zone=UTC: related_time = %v, want %v", utc, want)
+	}
+	plus9 := submit(t, "？2026-03-15 10:00\ntimeZonePlus9Word", "Etc/GMT-9")
+	if want := time.Date(2026, 3, 15, 1, 0, 0, 0, time.UTC); !plus9.Equal(want) {
+		t.Errorf("time_zone=Etc/GMT-9: related_time = %v, want %v", plus9, want)
+	}
+
+	// 送らない・読めない名前なら、サーバの時間帯で読む
+	for _, timeZone := range []string{"", "Not/AZone"} {
+		got := submit(t, "？2026-03-15 10:00\ntimeZoneServerWord", timeZone)
+		if want := time.Date(2026, 3, 15, 10, 0, 0, 0, time.Local); !got.Equal(want) {
+			t.Errorf("time_zone=%q: related_time = %v, want サーバの時間帯の %v", timeZone, got, want)
+		}
 	}
 }

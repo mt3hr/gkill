@@ -1,4 +1,5 @@
 import { i18n } from '@/i18n'
+import { fill_mi_schedule_time } from './mi-schedule-date-time'
 import { computed, type Ref, ref } from 'vue'
 import moment from 'moment'
 import { GetMiBoardRequest } from '@/classes/api/req_res/get-mi-board-request'
@@ -130,9 +131,13 @@ export function useMiReKyouScheduleFields(options: {
 
     /**
      * 日付と時刻の片方だけ入力されていないか検証する。
-     * 問題があればエラーをemitしてfalseを返す。
+     * 日付だけなら先に時刻を補う（開始は 0:00、終了と期限は 23:59。mi-schedule-date-time.ts）ので、
+     * エラーになるのは時刻だけが入っているとき。問題があればエラーをemitしてfalseを返す。
      */
     function validate(): boolean {
+        mi_estimate_start_time_string.value = fill_mi_schedule_time(mi_estimate_start_date_string.value, mi_estimate_start_time_string.value, 'start')
+        mi_estimate_end_time_string.value = fill_mi_schedule_time(mi_estimate_end_date_string.value, mi_estimate_end_time_string.value, 'end')
+        mi_limit_time_string.value = fill_mi_schedule_time(mi_limit_date_string.value, mi_limit_time_string.value, 'limit')
         const checks: Array<{ date: string, time: string, code: GkillErrorCodes, message_key: string }> = [
             { date: mi_estimate_start_date_string.value, time: mi_estimate_start_time_string.value, code: GkillErrorCodes.mi_estimate_start_time_is_blank, message_key: "MI_START_DATE_TIME_IS_BLANK_MESSAGE" },
             { date: mi_estimate_end_date_string.value, time: mi_estimate_end_time_string.value, code: GkillErrorCodes.mi_estimate_end_time_is_blank, message_key: "MI_END_DATE_TIME_IS_BLANK_MESSAGE" },

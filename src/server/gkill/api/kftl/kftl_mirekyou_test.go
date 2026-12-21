@@ -213,6 +213,13 @@ func TestApply_MiReKyouTimesWithoutPrefix(t *testing.T) {
 	if mireq.limitTime == nil || mireq.limitTime.Day() != 22 {
 		t.Errorf("expected limitTime on the 22nd, got %v", mireq.limitTime)
 	}
+	// 日付だけなら、開始は 0:00、期限は 23:59（タスクと同じ。kftl_schedule_field_time_test.go）
+	if mireq.estimateStartTime != nil && (mireq.estimateStartTime.Hour() != 0 || mireq.estimateStartTime.Minute() != 0) {
+		t.Errorf("開始は 0:00 であること: %v", mireq.estimateStartTime)
+	}
+	if mireq.limitTime != nil && (mireq.limitTime.Hour() != 23 || mireq.limitTime.Minute() != 59) {
+		t.Errorf("期限は 23:59 であること: %v", mireq.limitTime)
+	}
 }
 
 // 予定日時の欄に「？」を書くと行エラーになる。

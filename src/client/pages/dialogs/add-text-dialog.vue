@@ -10,7 +10,7 @@
         <div class="gkill-floating-dialog__spacer"></div>
     <v-checkbox v-model="ui.isTransparent.value" color="white"    size="small" variant="flat"
           :label="i18n.global.t('TRANSPARENT_TITLE')" hide-details />
-        <v-btn size="small" class="rounded-sm mx-auto" icon @click.prevent="hide" hide-details :color="'primary'" variant="flat">
+        <v-btn size="small" class="rounded-sm mx-auto" icon @click.prevent="discard_guard.request_close()" hide-details :color="'primary'" variant="flat">
           <v-icon>mdi-close</v-icon>
         </v-btn>
       </div>
@@ -24,9 +24,11 @@
         </v-card>
 </div>
     </div>
+    <ConfirmDiscardChangesDialog :ref="discard_guard.confirm_dialog" @requested_discard="discard_guard.discard_and_close()" />
   </Teleport>
 </template>
 <script setup lang="ts">
+import ConfirmDiscardChangesDialog from './confirm-discard-changes-dialog.vue'
 import type { AddTextDialogProps } from './add-text-dialog-props'
 import type { KyouDialogEmits } from '../views/kyou-dialog-emits'
 import AddTextView from '../views/add-text-view.vue'
@@ -35,7 +37,7 @@ import { useAddTextDialog } from '@/classes/use-add-text-dialog'
 
 defineProps<AddTextDialogProps>()
 const emits = defineEmits<KyouDialogEmits>()
-const { is_show_dialog, ui, show, hide, crudRelayHandlers } = useAddTextDialog({ emits })
+const { is_show_dialog, ui, show, hide, crudRelayHandlers, discard_guard } = useAddTextDialog({ emits })
 defineExpose({ show, hide })
 </script>
 

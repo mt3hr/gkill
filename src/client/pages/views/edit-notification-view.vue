@@ -38,16 +38,7 @@
                                 </v-menu>
                             </td>
                             <td>
-                                <v-menu :disabled="is_busy" v-model="show_notification_time_menu" :close-on-content-click="false"
-                                    transition="scale-transition" offset-y min-width="auto">
-                                    <template #activator="{ props }">
-                                        <v-text-field v-model="notification_time_string"
-                                            :label="i18n.global.t('NOTIFICATION_TIME_TITLE')" readonly min-width="140"
-                                            v-bind="props" />
-                                    </template>
-                                    <v-time-picker v-model="notification_time_string" format="24hr"
-                                        @update:minute="show_notification_time_menu = false" />
-                                </v-menu>
+                                <TimeTextField v-model="notification_time_string" :disabled="is_busy" :label="i18n.global.t('NOTIFICATION_TIME_TITLE')" min-width="140" />
                             </td>
                             <td class="gkill-field-side-buttons">
                                 <v-btn dark color="secondary" @click="reset_notification_date_time()"
@@ -89,12 +80,12 @@
     </div>
 </template>
 <script lang="ts" setup>
+import TimeTextField from './time-text-field.vue'
 import { i18n } from '@/i18n'
 import type { EditNotificationViewProps } from './edit-notification-view-props'
 import type { KyouViewEmits } from './kyou-view-emits'
 import KyouView from './kyou-view.vue'
 import { VDatePicker } from 'vuetify/components'
-import { VTimePicker } from 'vuetify/components'
 import { useEditNotificationView } from '@/classes/use-edit-notification-view'
 
 const props = defineProps<EditNotificationViewProps>()
@@ -111,7 +102,6 @@ const {
     notification_time_string,
     show_kyou,
     show_notification_date_menu,
-    show_notification_time_menu,
 
     // Business logic
     reset,

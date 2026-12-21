@@ -109,6 +109,8 @@ Notiz 1 Sekunde später</pre>
   </table>
   <p>Wenn Sie mit dem Jahr beginnen, schreiben Sie Monat und Tag zweistellig (März ist <code>03</code>). Zwischen Datum und Uhrzeit steht ein Leerzeichen (ein <code>T</code> geht auch). Monat und Tag allein (<code>3/15</code>) werden nicht erkannt.</p>
 
+  <p>Geschriebene Daten und Uhrzeiten werden in der Zeitzone des Geräts gelesen, auf dem der Notizblock offen ist (was von der Uhr oder der KI-Anbindung gesendet wird, in der Zeitzone des Servers).</p>
+
   <h3 id="repeat">Wiederholen: <code>??</code></h3>
   <p>Beginnen Sie mit einer Zeile, die nur „??“ enthält, und schließen Sie mit einer Zeile, die nur „??“ enthält. Der Eintrag direkt darüber wird mehrfach mit anderen Daten angelegt. Dazwischen schreiben Sie die folgenden 4 Zeilen der Reihe nach. Die Zeilen 3 und 4 können Sie weglassen und den Block vorher mit „??“ schließen.</p>
   <table>
@@ -148,6 +150,7 @@ Arbeit
 2025-03-20</pre>
   <p>Dieses Beispiel legt im Board „Arbeit“ die Aufgabe „Bericht schreiben“ mit dem Fälligkeitsdatum 2025-03-20 an (Start und Ende sind leere Zeilen).</p>
   <ul>
+    <li>Wenn Sie nur ein Datum schreiben, wird der Beginn 0:00 an diesem Tag, Ende und Frist 23:59 an diesem Tag (eine Uhrzeit allein wird nicht angenommen).</li>
     <li>Ohne Boardname landet die Aufgabe im Board aus „Standard-Boardname für Aufgaben“ in den Einstellungen (anfangs „Inbox“).</li>
     <li>Wenn Sie den Namen eines noch nicht vorhandenen Boards schreiben, werden Sie beim Speichern gefragt: „Dies ist ein neues Board. Soll es hinzugefügt werden?“</li>
     <li>Start, Ende und Fälligkeitsdatum schreiben Sie in den oben genannten Formen von Datum und Uhrzeit. Ein „?“ am Zeilenanfang ist nicht erlaubt („？ kann in einer Zeile mit geplantem Datum/Uhrzeit nicht verwendet werden“).</li>

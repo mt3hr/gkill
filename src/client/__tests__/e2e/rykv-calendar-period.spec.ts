@@ -47,11 +47,11 @@ function periodCheckbox(sidebar: Locator): Locator {
  * 期間節だけに付けたクラスで探す。
  */
 function startTimeField(sidebar: Locator): Locator {
-  return sidebar.locator('.calendar_query_start_time_field input[readonly]')
+  return sidebar.locator('.calendar_query_start_time_field input')
 }
 
 function endTimeField(sidebar: Locator): Locator {
-  return sidebar.locator('.calendar_query_end_time_field input[readonly]')
+  return sidebar.locator('.calendar_query_end_time_field input')
 }
 
 test.describe('サイドバーの「期間」', () => {

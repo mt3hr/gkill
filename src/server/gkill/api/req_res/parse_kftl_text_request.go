@@ -9,4 +9,7 @@ type ParseKFTLTextRequest struct {
 	SessionID  string `json:"session_id"`
 	KFTLText   string `json:"kftl_text"`
 	LocaleName string `json:"locale_name"`
+	// TimeZone は書いた日時を読む時間帯の名前（"Asia/Tokyo" など。任意）。Web の画面がブラウザの時間帯を送る。
+	// 空か読めない名前ならサーバの時間帯で読む（Wear・MCP は送らないので、今までどおり）。
+	TimeZone string `json:"time_zone,omitempty"`
 }

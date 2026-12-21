@@ -7,6 +7,7 @@ import type { Kyou } from '@/classes/datas/kyou'
 import { build_kyou_dialog_relay } from '@/classes/kyou-view-relay'
 import { close_dialog_via_history, useDialogHistoryStack } from '@/classes/use-dialog-history-stack'
 import { useFloatingDialog } from "@/classes/use-floating-dialog"
+import { useDiscardChangesGuard } from '@/classes/use-discard-changes-guard'
 
 export function useEditMiDialog(options: {
     props: EditMiDialogProps
@@ -19,11 +20,13 @@ export function useEditMiDialog(options: {
         'clicked_kyou': (kyou: Kyou) => { emits('focused_kyou', kyou); emits('clicked_kyou', kyou) },
     })
     const is_show_dialog: Ref<boolean> = ref(false)
-    useDialogHistoryStack(is_show_dialog, { onClosed: () => emits('closed') })
+    useDialogHistoryStack(is_show_dialog, { interceptClose: () => discard_guard.intercept_close(), onClosed: () => emits('closed') })
     const ui = useFloatingDialog("edit-mi-dialog", {
         centerMode: "always",
-        onEscape: () => hide(),
+        onEscape: () => discard_guard.request_close(),
     })
+    // 入力した内容があるまま × / Escape / 戻るで閉じようとしたら確認する（保存して閉じるときは確認しない）
+    const discard_guard = useDiscardChangesGuard({ is_show_dialog, container_ref: ui.containerRef, close: hide })
     async function show(): Promise<void> {
         is_show_dialog.value = true
     }
@@ -37,5 +40,6 @@ export function useEditMiDialog(options: {
         ui,
         show,
         hide,
+        discard_guard,
     }
 }

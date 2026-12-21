@@ -49,6 +49,13 @@ export abstract class KFTLStatementLine {
         if (kftl_text_area_width <= 0) {
             return 1
         }
+        // 折り返した行数は、textarea と同じ幅・同じ文字の設定の見えない要素に入れて、実際の高さから数える。
+        // 以前は「文字列の幅 ÷ 欄の幅」で見積もっていて、単語の途中で折り返さない分や左右の余白の分だけ
+        // 実際より少なく数え、長い行のあとで左の行ラベルが本文とずれていた
+        const measured = count_wrapped_lines(textarea_element, this.get_statement_line_text())
+        if (measured !== null) {
+            return measured
+        }
         const text_width = KFTLStatementLine.get_text_width(this.get_statement_line_text(), KFTLStatementLine.get_canvas_font(textarea_element)).valueOf()
         const lines = 1 + parseInt(`${text_width / kftl_text_area_width}`)
         return lines
@@ -85,4 +92,52 @@ export abstract class KFTLStatementLine {
     }
 }
 
+const WRAPPED_LINE_MIRROR_ID = 'kftl-wrapped-line-mirror'
 
+/**
+ * text を textarea に1行として入れたとき、折り返して何行になるか。測れなければ null（呼び出し元が見積もる）。
+ *
+ * textarea と同じ幅（左右の余白を除く）・フォント・行の高さ・折り返しの設定にした見えない要素へ入れて、
+ * 高さを1行の高さで割る。要素は body に1つだけ置いて使い回す。
+ */
+export function count_wrapped_lines(textarea: HTMLElement, text: string): number | null {
+    const style = window.getComputedStyle(textarea)
+    const content_width = textarea.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0)
+    if (!(content_width > 0)) {
+        return null
+    }
+    let mirror = document.getElementById(WRAPPED_LINE_MIRROR_ID)
+    if (mirror === null) {
+        mirror = document.createElement('div')
+        mirror.id = WRAPPED_LINE_MIRROR_ID
+        mirror.setAttribute('aria-hidden', 'true')
+        mirror.style.position = 'absolute'
+        mirror.style.visibility = 'hidden'
+        mirror.style.pointerEvents = 'none'
+        mirror.style.left = '-100000px'
+        mirror.style.top = '0'
+        mirror.style.padding = '0'
+        mirror.style.border = '0'
+        mirror.style.boxSizing = 'content-box'
+        document.body.appendChild(mirror)
+    }
+    mirror.style.width = `${content_width}px`
+    mirror.style.font = style.font
+    mirror.style.letterSpacing = style.letterSpacing
+    mirror.style.lineHeight = style.lineHeight
+    mirror.style.tabSize = style.tabSize
+    mirror.style.whiteSpace = style.whiteSpace || 'pre-wrap'
+    mirror.style.overflowWrap = style.overflowWrap || 'break-word'
+    mirror.style.wordBreak = style.wordBreak
+
+    // 1行の高さ（line-height が normal のときもあるので、1文字を入れて測る）
+    mirror.textContent = 'X'
+    const single_line_height = mirror.getBoundingClientRect().height
+    if (!(single_line_height > 0)) {
+        return null
+    }
+    // 空の行も1行ぶんの高さを持つ（空のままだと高さが0になる）
+    mirror.textContent = text === '' ? 'X' : text
+    const height = mirror.getBoundingClientRect().height
+    return Math.max(1, Math.round(height / single_line_height))
+}

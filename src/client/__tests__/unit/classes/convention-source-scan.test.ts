@@ -385,16 +385,8 @@ describe('クライアントの規約のソーススキャン', () => {
         'period-of-time-query.vue period_of_time_end_time_string',
     ]
 
-    // calendar-query.vue だけは v-model のままでよい。時刻 ref が Ref<string | null> で、
-    // Vuetify が書く null をそのまま「未指定」として読む（use-calendar-query.ts の
-    // parse_time_string が null を受ける）。ほかは Ref<string> のまま保存側が === "" を
-    // 見ているので、Vuetify に null を書かせず @click:clear で "" を入れる
-    const clearable_with_v_model = new Set([
-        'calendar-query.vue start_time_string',
-        'calendar-query.vue end_time_string',
-    ])
-
-    const date_time_field_element = /<v-text-field\b[\s\S]*?>/g
+    // 時刻欄は共通部品 TimeTextField（time-text-field.vue）。属性は中の v-text-field へそのまま渡るので、同じ表で見る
+    const date_time_field_element = /<(?:v-text-field|TimeTextField)\b[\s\S]*?>/g
     const date_time_bound_ref = /(?::model-value|v-model)="(\w*_(?:date|time)_string)"/
     const has_clearable = /(?::clearable=|\sclearable[\s>/])/
 
@@ -426,7 +418,12 @@ describe('クライアントの規約のソーススキャン', () => {
     it('× を付けた日付・時刻欄は :model-value と @click:clear で結んでいる', () => {
         const violations = new Array<string>()
         for (const field of collect_date_time_fields()) {
-            if (!has_clearable.test(field.element) || clearable_with_v_model.has(field.key)) {
+            if (!has_clearable.test(field.element)) {
+                continue
+            }
+            // 時刻欄（TimeTextField）は v-model でよい。× で "" を入れる処理を部品の中に持つ（time-text-field.test.ts）。
+            // 日付欄は Vuetify に null を書かせず、@click:clear で本物の状態を消す
+            if (field.element.startsWith('<TimeTextField')) {
                 continue
             }
             if (/\sv-model=/.test(field.element)) {

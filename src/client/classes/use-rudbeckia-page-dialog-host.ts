@@ -1,6 +1,6 @@
 'use strict'
 
-import { ref, type Ref } from 'vue'
+import { ref, watch, type Ref } from 'vue'
 import { GkillAPI } from '@/classes/api/gkill-api'
 import {
     RUDBECKIA_PAGE_DIALOG_CASCADE_SLOT_COUNT,
@@ -18,6 +18,43 @@ import type { RudbeckiaPageDialogHostEmits } from '@/pages/views/rudbeckia-page-
  * ホストコンポーネントが `show(kind)` を expose するので、
  * ポート側は `page_dialog_host.value?.show('rykv')` と呼ぶだけでよい。
  */
+/** 開いているウィンドウ（種類と番号）を覚えておく localStorage のキー。再読込のあとに開き直すのに使う */
+export const RUDBECKIA_OPENED_PAGE_DIALOGS_STORAGE_KEY = 'gkill_rudbeckia_opened_page_dialogs'
+/**
+ * 開き直すときの、1枚ごとの間隔（ミリ秒）。
+ * 一度に全部開くと、各ウィンドウの最初の検索が同時に走ってサーバとブラウザの両方が重くなるので、少しずつ開く
+ */
+export const RUDBECKIA_RESTORE_INTERVAL_MS = 400
+
+const RUDBECKIA_PAGE_KINDS: ReadonlyArray<RudbeckiaPageKind> = ['rykv', 'mi', 'playing', 'dashboard']
+
+type SavedRudbeckiaPageDialog = Pick<OpenedRudbeckiaPageDialog, 'kind' | 'slot_index' | 'cascade_index'>
+
+/** 保存した一覧を読む。形の合わないもの・上限を超える番号は捨てる */
+export function load_saved_rudbeckia_page_dialogs(): Array<SavedRudbeckiaPageDialog> {
+    let parsed: unknown
+    try {
+        parsed = JSON.parse(localStorage.getItem(RUDBECKIA_OPENED_PAGE_DIALOGS_STORAGE_KEY) ?? '[]')
+    } catch {
+        return []
+    }
+    if (!Array.isArray(parsed)) {
+        return []
+    }
+    const result = new Array<SavedRudbeckiaPageDialog>()
+    for (const item of parsed) {
+        if (item === null || typeof item !== 'object') continue
+        const { kind, slot_index, cascade_index } = item as Record<string, unknown>
+        if (!RUDBECKIA_PAGE_KINDS.includes(kind as RudbeckiaPageKind)) continue
+        if (!Number.isInteger(slot_index) || (slot_index as number) < 0 || (slot_index as number) >= RUDBECKIA_PAGE_DIALOG_MAX_COUNT_PER_KIND) continue
+        if (!Number.isInteger(cascade_index) || (cascade_index as number) < 0) continue
+        // 同じ種類・同じ番号が2つあると位置とサイズの保存キーを奪い合うので、後のほうを捨てる
+        if (result.some(saved => saved.kind === kind && saved.slot_index === slot_index)) continue
+        result.push({ kind: kind as RudbeckiaPageKind, slot_index: slot_index as number, cascade_index: cascade_index as number })
+    }
+    return result
+}
+
 export function useRudbeckiaPageDialogHost(options: {
     emits: RudbeckiaPageDialogHostEmits,
 }) {
@@ -108,6 +145,50 @@ export function useRudbeckiaPageDialogHost(options: {
         }
     }
 
+    // ── 再読込のあとに開き直す ──
+    //
+    // 開いているウィンドウの種類と番号を覚えておき、ポートを開き直したら同じ番号で開く
+    // （番号が同じなので、位置・サイズ・列の検索条件もそれぞれのウィンドウのものが戻る）。
+    // 開き直している途中は保存しない（途中の一覧で上書きすると、もう一度再読込したときに足りなくなる）
+    let is_restoring = false
+    watch(opened_dialogs, (dialogs) => {
+        if (is_restoring) return
+        try {
+            const saved: Array<SavedRudbeckiaPageDialog> = dialogs.map(dialog => ({
+                kind: dialog.kind, slot_index: dialog.slot_index, cascade_index: dialog.cascade_index,
+            }))
+            localStorage.setItem(RUDBECKIA_OPENED_PAGE_DIALOGS_STORAGE_KEY, JSON.stringify(saved))
+        } catch {
+            // 保存できなくても開き直せないだけ
+        }
+    }, { deep: true })
+
+    /** ポートが開いたあとに1回呼ぶ（ダイアログの履歴を空にした後。先に開くと、空にするときに閉じられる） */
+    async function restore_opened_dialogs(): Promise<void> {
+        const saved_dialogs = load_saved_rudbeckia_page_dialogs()
+        if (saved_dialogs.length === 0) return
+        is_restoring = true
+        try {
+            for (let i = 0; i < saved_dialogs.length; i++) {
+                const saved = saved_dialogs[i]
+                const is_slot_used = opened_dialogs.value.some(dialog => dialog.kind === saved.kind && dialog.slot_index === saved.slot_index)
+                if (is_slot_used || count_of(saved.kind) >= RUDBECKIA_PAGE_DIALOG_MAX_COUNT_PER_KIND) continue
+                const is_cascade_used = opened_dialogs.value.some(dialog => dialog.cascade_index === saved.cascade_index)
+                opened_dialogs.value.push({
+                    id: GkillAPI.get_instance().generate_uuid(),
+                    kind: saved.kind,
+                    slot_index: saved.slot_index,
+                    cascade_index: is_cascade_used ? next_cascade_index() : saved.cascade_index,
+                })
+                if (i !== saved_dialogs.length - 1) {
+                    await new Promise(resolve => setTimeout(resolve, RUDBECKIA_RESTORE_INTERVAL_MS))
+                }
+            }
+        } finally {
+            is_restoring = false
+        }
+    }
+
     // ── Event relay objects ──
     // どのウィンドウから来たかに依らないので、同じオブジェクトを全枚数へ配ってよい
     const dialogRelayHandlers = build_rudbeckia_page_dialog_host_relay(emits)
@@ -123,6 +204,7 @@ export function useRudbeckiaPageDialogHost(options: {
         // Business logic
         show,
         close,
+        restore_opened_dialogs,
 
         // Event relay objects
         dialogRelayHandlers,

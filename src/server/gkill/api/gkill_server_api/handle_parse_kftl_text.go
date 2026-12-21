@@ -100,7 +100,7 @@ func (g *GkillServerAPI) HandleParseKFTLText(w http.ResponseWriter, r *http.Requ
 		}
 	}
 
-	statement := &kftl.KFTLStatement{StatementText: request.KFTLText}
+	statement := &kftl.KFTLStatement{StatementText: request.KFTLText, Location: kftl.LocationByName(request.TimeZone)}
 	analysis, err := statement.Analyze(r.Context(), applicationConfig, userID, device, request.LocaleName)
 	if err != nil {
 		err = fmt.Errorf("error at parse kftl text user id = %s device = %s: %w", userID, device, err)

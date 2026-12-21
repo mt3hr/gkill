@@ -545,6 +545,7 @@ KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UU
 | `gkill_session_id` | `/files/` の認証に使う Cookie 名 | `gkill_server_api/handle_file_serve.go` `api/gkill-api.ts` `client/serviceWorker.ts` `mcp/gkill_client.go` | — |
 | `password_sha256` | ログイン要求のキー（パスワードの SHA-256、64 桁 hex） | `req_res/login_request.go` `req_res/login-request.ts` `companion/GkillApiClient.kt` `mcp/gkill_client.go` | — |
 | `idempotency_key` `create_app` | KFTL 送信の任意項目（再送の重複を防ぐキーと記録元アプリ） | `req_res/submit_kftl_text_request.go` `companion/GkillApiClient.kt` | handle_submit_kftl_text_test.go |
+| `time_zone` | KFTL の解析と送信の任意項目（書いた日時を読む時間帯の名前。Web だけが送る。ADR-0512） | `req_res/submit_kftl_text_request.go` `req_res/parse_kftl_text_request.go` `req_res/submit-kftl-text-request.ts` `req_res/parse-kftl-text-request.ts` | handle_submit_kftl_text_test.go |
 | `/mood` | 気分記録の ASCII プレフィックス（時計が組む KFTL テキスト） | `kftl/kftl_factory.go` `kftl/kftl-prefixes.ts` `data/LantanaKftl.kt` | kftl_statement_test.go（Go が同じ文字列を読めること） |
 | `/share-target` | Web Share Target の受け取り先 | `vite.config.ts` `classes/share-target-dedup.ts` | — |
 | `thumb=400x400` | HTML 出力が埋め込むメディアのキー（画面がサムネイルを引くときの問い合わせと同じ形）。外れるとキーが食い違い、**出力したファイルがその画像を取りに通信する** | `gkill_server_api/export_media.go` `classes/use-idf-kyou-view.ts` | export_media_test.go |

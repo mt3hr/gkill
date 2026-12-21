@@ -97,6 +97,12 @@ function parse_dropped_task<T extends object>(json: unknown, instance: T, allowe
  * documents/adr/0418-split-rykv-views-by-mode.md と
  * documents/adr/0420-split-mi-views-by-mode.md。
  */
+// バーの切り替えボタンを「…」にまとめる画面幅（これより狭いとき）
+const COMPACT_APP_BAR_WIDTH = 600
+// 列の幅（PC 幅）と、狭い画面で列の外に残す幅（列の枠と縦のスクロールバーのぶん）
+const COLUMN_WIDTH = 400
+const COLUMN_SIDE_MARGIN = 24
+
 export function useMiColumns(options: {
     props: MiColumnsViewProps,
     emits: MiColumnsViewEmits,
@@ -130,6 +136,11 @@ export function useMiColumns(options: {
     // 初期化時に1回代入するだけにしてはいけない ―― このビューはポート(rudbeckia)の
     // リサイズできるダイアログの中でも描かれるので、幅はあとから変わる
     const drawer_mode_is_mobile = computed<boolean>(() => !(props.app_content_width.valueOf() >= 760))
+    // スマホ幅では、バーの切り替えボタン（詳細・集計・地図・カレンダー・ヘルプ）を「…」のメニューにまとめる。
+    // 並べたままだと題名が1文字ぶんの幅しか残らない（rykv と mi で同じ。mi-columns / rykv-columns の対称実装）
+    const is_compact_app_bar = computed<boolean>(() => props.app_content_width.valueOf() < COMPACT_APP_BAR_WIDTH)
+    // 列の幅。画面より広い列は右端が切れるので、狭い画面では画面に合わせる（PC 幅では 400 のまま）
+    const column_width = computed<number>(() => Math.max(200, Math.min(COLUMN_WIDTH, props.app_content_width.valueOf() - COLUMN_SIDE_MARGIN)))
     const is_loading: Ref<boolean> = ref(true)
     // 読み込み中オーバーレイの幅。このビューはポート(rudbeckia)のフローティングダイアログの中でも描かれ、
     // そこでは基準が画面ではなくダイアログの箱なので 100vw は使えない。props から作る（rykv の use-rykv-columns.ts と対）
@@ -1311,6 +1322,8 @@ export function useMiColumns(options: {
         is_show_kyou_count_calendar,
         drawer,
         drawer_mode_is_mobile,
+        is_compact_app_bar,
+        column_width,
         is_loading,
         overlay_target_min_width_px,
         inited,

@@ -23,16 +23,7 @@
                                 </v-menu>
                             </td>
                             <td>
-                                <v-menu :disabled="is_readonly" v-model="show_notification_time_menu" :close-on-content-click="false"
-                                    transition="scale-transition" offset-y min-width="auto">
-                                    <template #activator="{ props }">
-                                        <v-text-field v-model="notification_time_string"
-                                            :label="i18n.global.t('NOTIFICATION_TIME_TITLE')" readonly min-width="140"
-                                            v-bind="props" />
-                                    </template>
-                                    <v-time-picker v-model="notification_time_string" format="24hr"
-                                        @update:minute="show_notification_time_menu = false" />
-                                </v-menu>
+                                <TimeTextField v-model="notification_time_string" :disabled="is_readonly" :label="i18n.global.t('NOTIFICATION_TIME_TITLE')" min-width="140" />
                             </td>
                             <td class="gkill-field-side-buttons">
                                 <!-- 日時の横のリセットは通知日時だけを戻す -->
@@ -51,11 +42,11 @@
     </v-card>
 </template>
 <script lang="ts" setup>
+import TimeTextField from './time-text-field.vue'
 import { i18n } from '@/i18n'
 import type { KyouViewEmits } from './kyou-view-emits'
 import type { AddNotificationForAddMiViewProps } from './add-notification-for-add-mi-view-props'
 import { VDatePicker } from 'vuetify/components'
-import { VTimePicker } from 'vuetify/components'
 import { useAddNotificationForAddMiView } from '@/classes/use-add-notification-for-add-mi-view'
 
 const props = defineProps<AddNotificationForAddMiViewProps>()
@@ -68,7 +59,6 @@ const {
     notification_date_string,
     notification_time_string,
     show_notification_date_menu,
-    show_notification_time_menu,
 
     // Business logic
     get_notification,

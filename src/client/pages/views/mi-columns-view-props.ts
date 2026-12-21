@@ -13,7 +13,9 @@ import type { GkillPropsBase } from "./gkill-props-base"
  * 共有ページはこれも使わない（列の処理を一切使わないので `shared-mi-view.vue` が別実装）。
  *
  * 外側のビューが持つのはアプリバーの中身・編集系のダイアログ群・FAB・ヘルプで、
- * それらはスロット（`app_bar_title` / `app_bar_actions` / `dialogs` / `fab`）で渡す。
+ * それらはスロット（`app_bar_title` / `app_bar_actions` / `app_bar_menu_items` / `dialogs` / `fab`）で渡す。
+ * スマホ幅（`is_compact`）ではバーの切り替えボタンを「…」のメニューにまとめるので、
+ * `app_bar_actions` はスロット props の `is_compact` を見て、まとめたいもの（ヘルプ）を `app_bar_menu_items` へ出す。
  * ダイアログ群は保存した記録を列へ挿入する必要があるので、`dialogs` スロットは
  * 中継ハンドラ一式と列の状態をスロット props で渡す。
  *

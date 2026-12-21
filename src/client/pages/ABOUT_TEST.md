@@ -149,7 +149,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/plugin-config.spec.ts` | プラグイン設定の導線（ADR-0714）: 管理者は設定 → サーバ設定 → アカウント管理 → 行の「プラグイン設定」で5枚目のダイアログまで開いて「プラグインはまだありません」が出ること、一般利用者には設定画面に「サーバ設定」ボタンが出ないこと |
 | `src/client/__tests__/e2e/user-content-sandbox.spec.ts` | 取り込んだ HTML ファイルを `/files/` で開くと、中のスクリプトは動くが `document.cookie` と `localStorage` は例外になること（ADR-0711。CSP は `sandbox allow-scripts allow-downloads allow-modals` で `allow-same-origin` 無し）。合成の HTML を `/api/upload_files` で `Files` rep へ上げて開く。拡張子ごとのヘッダの値は Go の `handle_file_serve_test.go` / `handle_zip_cache_file_serve_test.go` が固定する |
 
-### Composable ユニットテスト（91ファイル）
+### Composable ユニットテスト（94ファイル）
 
 | ファイル | テスト内容 |
 |---------|-----------|
@@ -220,6 +220,9 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/foldable-struct-update-check.test.ts` | フォルダ行のチェック表示を末端の項目だけから決めること。まとめ用の項目の `is_checked` を数えると、子が全部チェック済みでも親が indeterminate になる |
 | `src/client/__tests__/unit/composables/kftl-dialog-host.test.ts` | メモ帳ウィンドウの一覧を持つホスト（＋メニューのたびに1枚増える・slot 番号の割り当てと解放） |
 | `src/client/__tests__/unit/composables/rudbeckia-page-dialog-host.test.ts` | ポートの画面ウィンドウの一覧を持つホスト。同じ種類が上限に達したら、その種類で最後に開いた1枚を（ref 配列の添字ではなく）ダイアログの id で引いて前へ出すこと |
+| `src/client/__tests__/unit/composables/discard-changes-guard.test.ts` | 追加・編集のダイアログを閉じる前の確認（`useDiscardChangesGuard`）。触らずに閉じるときは確認しない、値を変えたら確認を出して閉じない、元に戻せば確認しない、ヘッダーの「透明」は見ない、23画面の配線（ADR-0429） |
+| `src/client/__tests__/unit/composables/time-text-field.test.ts` | 時刻欄の共通部品（`time-text-field.vue`）と打った文字の読み方（`parse_typed_time`）。9・930・9:30・全角を受け付け、読めない文字は値を変えずに理由を出し、× は `""` を渡すこと |
+| `src/client/__tests__/unit/composables/context-menu-target.test.ts` | 右クリック（長押し）のメニューが開いている記録の印（`useContextMenuTarget`）。次にどこかを押すか Escape で外れること。記録全体を包む要素が、伝わる前の段階（capture）で右クリックを受けること（本文の部品が自分でメニューを開くため） |
 | `src/client/__tests__/unit/composables/kftl-tab-store.test.ts` | メモ帳のタブを持つ共有ストア（モジュールシングルトン。独立した `effectScope` の中で作らないと最初のコンポーネントの unmount で保存まで止まる） |
 | `src/client/__tests__/unit/composables/kyou-change-propagation.test.ts` | ポートで並べた画面のあいだの変更の通知（自分が出した通知は受けない・`reload_list` は、たまった通知の1回の処理につき1回にまとめる） |
 | `src/client/__tests__/unit/composables/kyou-histories-view.test.ts` | 履歴一覧（`related_time` の付け替えが読み直した値を見ること） |

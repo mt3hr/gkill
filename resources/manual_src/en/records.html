@@ -46,6 +46,8 @@
     <li><strong>Tag</strong> — A label such as “work” or “walk”. To add several, separate them with “,” (the Japanese “、” also works). “Add tag from history” below the field shows tags you have recently used in this browser; press one to add it to the field. You can find records by tag in the sidebar later.</li>
   </ul>
 
+  <p>You can pick a time from the clock or type it (<code>9:30</code>, <code>930</code>, <code>9</code>, and so on). If it cannot be read, the reason appears under the field and the value does not change.<br>If you try to close with “×”, the <kbd>Esc</kbd> key or the browser's Back while you have entered something, you are asked whether to close without saving.</p>
+
   <h3 id="kc">Numeric Records</h3>
   <p>Enter a “Title” (what the number is, for example: weight) and a “Numeric Value” (the number), and press “Save”. The title is required. If you keep recording with the same title, you can get averages and totals in the Aggregation View.</p>
 
@@ -90,6 +92,7 @@
     <li>Press “Click here or drop files” and choose files, or drag files onto it. <strong>They are sent as soon as you choose them.</strong></li>
     <li>A list of the files you sent opens. The date and time of each record is the file's modified date and time. To correct it, press the file in the list, correct the date and time in “Edit Record” beside it, and press “Save”. If you do not need to correct it, you can just close the list.</li>
   </ol>
+  <p>If a photo (JPEG or TIFF) contains the date it was taken, that date is used for the record instead of the file's modified time.</p>
 
   <h3 id="clipboard">Save Clipboard</h3>
   <ol>
@@ -125,6 +128,8 @@
   </div>
   </div>
   <p>Records brought in from Git commits or plugins live outside gkill, so “Edit” and “Delete” do not appear for them.</p>
+
+  <p>While the menu is open, the record it applies to is outlined. On the repost confirmation screen you can add an optional comment; it is saved as a text attached to the repost.</p>
 
   <h3 id="attached">Operations on attached tags, texts and notifications</h3>
   <p>Right-click (long-press) a tag, text or notification attached to a record to open operations for that item itself. The record's menu only has “Add” items, so use these to correct or remove what you attached.</p>

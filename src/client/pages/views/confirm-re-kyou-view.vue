@@ -16,6 +16,9 @@
         </v-card-title>
         <EditKyouTagsView :application_config="application_config" :gkill_api="gkill_api" :kyou="null"
             :is_readonly="is_requested_submit" ref="kyou_tags_view" v-on="crudRelayHandlers" />
+        <!-- 任意の一言。リポストに付くテキストとして保存する -->
+        <v-textarea v-model="rekyou_comment" class="rekyou_comment" :label="i18n.global.t('REKYOU_COMMENT_TITLE')"
+            :readonly="is_requested_submit" rows="2" auto-grow hide-details density="compact" />
         <v-row class="pa-0 ma-0 gkill-dialog-actions">
             <v-spacer />
             <v-col cols="auto" class="pa-0 ma-0">
@@ -61,6 +64,7 @@ const {
     confirm_rekyou,
     is_requested_submit,
     show_kyou,
+    rekyou_comment,
     rekyou,
     crudRelayHandlers,
 } = useConfirmReKyouView({ props, emits })
