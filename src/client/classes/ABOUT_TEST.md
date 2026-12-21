@@ -85,6 +85,7 @@ Vitest
 | `src/client/__tests__/unit/classes/use-gkill-message-feed-view.test.ts` | フィード表示（`gkill-message-feed-view.vue`）のロジック。`role="alert"` はエラーだけ（warning / info に付けると「検索完了」のたびに読み上げが割り込む）、閉じると `has_items` も変わること、「詳細をコピー」がクリップボード不可の環境（http の LAN アクセス等）で `prompt` を代わりに使い「コピーしました」を出さないこと |
 | `src/client/__tests__/unit/classes/error-hints.test.ts` | `error_kind` / `reason` → ヒントの i18n キー。語彙が Go 側の `error_kind.go` / `error_reason.go` と一致し、全キーが ja / en に実在すること |
 | `src/client/__tests__/unit/classes/global-exception-feed.test.ts` | `main.ts` が window / Vue に登録する例外ハンドラ（`global-exception-feed.ts`）。中断（`classes/abort-error.ts` の1実装で判定）はデフォルトの出力ごと無視、リソース読込失敗と ResizeObserver の通知は出さず、地図を読み込めなかった失敗は地図の側のフラグだけを立て、それ以外はフィードへ出すこと。Vue の errorHandler は console に出してからフィードへ |
+| `src/client/__tests__/unit/classes/chunk-load-recovery.test.ts` | 画面のチャンクが読めなかったとき（`vite:preloadError`）に1回だけ読み込み直し、直後の2回目は例外をそのまま通すこと（`chunk-load-recovery.ts`。ADR-0905） |
 | `src/client/__tests__/unit/classes/drag-drop-indicator.test.ts` | ドラッグ＆ドロップの挿入位置の表示（`drag-drop-indicator.ts`）。`decide_drop_position` の境界の値を表で確かめる（高さ0でも決まる）、線は常に1本で別の要素へ出すと前の線が消えること、子へ移ったあとの親の `dragleave` では消さないこと、ドラッグ中の元の要素の半透明化と `end_drag` / window の `dragend` / `drop` で線と一緒に元へ戻ること、`is_leaving_element` / `has_drag_type` の判定 |
 
 ### スキャン型テスト（型では検出できない書き間違いをソーススキャンで検出する）

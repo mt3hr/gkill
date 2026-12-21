@@ -37,11 +37,119 @@ export function mdiWoff2Only(): Plugin {
   }
 }
 
+/** collect_mermaid_only_chunks が見るチャンクの欄（Rollup / Rolldown の OutputChunk の一部）。 */
+export interface PrecacheChunkLike {
+  type: 'chunk' | 'asset'
+  fileName: string
+  isEntry?: boolean
+  facadeModuleId?: string | null
+  imports?: string[]
+  dynamicImports?: string[]
+}
+
+/** mermaid 本体を入口とするチャンクかどうか。`await import('mermaid')` で作られるチャンクがこれに当たる。 */
+function is_mermaid_entry_chunk(chunk: PrecacheChunkLike): boolean {
+  const facade = (chunk.facadeModuleId ?? '').replaceAll('\\', '/')
+  return facade.includes('/node_modules/mermaid/')
+}
+
+/**
+ * mermaid を読み込んだときにしか使わないチャンクのファイル名を返す。
+ *
+ * 入口のチャンクから import と動的 import をたどり、mermaid 本体への動的 import の先だけはたどらない。
+ * たどり着かなかったチャンクは mermaid 経由でしか読まれない。
+ * mermaid は図の種類ごとに小さいチャンク（elk・gitGraph・radar など）を作り、名前がバージョンごとに増えるので、
+ * 名前のパターンで除外すると漏れる（elk の 1.5MB が漏れて全員のインストール時に読まれていた）。
+ * 画面からも使うチャンク（d3 の一部など）はたどり着くので除外されない。
+ */
+export function collect_mermaid_only_chunks(bundle: Record<string, PrecacheChunkLike>): Set<string> {
+  const chunks = new Map<string, PrecacheChunkLike>()
+  for (const item of Object.values(bundle)) {
+    if (item.type === 'chunk') {
+      chunks.set(item.fileName, item)
+    }
+  }
+  const reached = new Set<string>()
+  const stack: string[] = []
+  for (const chunk of chunks.values()) {
+    if (chunk.isEntry) {
+      stack.push(chunk.fileName)
+    }
+  }
+  while (stack.length !== 0) {
+    const file_name = stack.pop()!
+    if (reached.has(file_name)) {
+      continue
+    }
+    reached.add(file_name)
+    const chunk = chunks.get(file_name)
+    if (!chunk) {
+      continue
+    }
+    for (const next of chunk.imports ?? []) {
+      stack.push(next)
+    }
+    for (const next of chunk.dynamicImports ?? []) {
+      const next_chunk = chunks.get(next)
+      if (next_chunk && is_mermaid_entry_chunk(next_chunk)) {
+        continue
+      }
+      stack.push(next)
+    }
+  }
+  const mermaid_only = new Set<string>()
+  for (const file_name of chunks.keys()) {
+    if (!reached.has(file_name)) {
+      mermaid_only.add(file_name)
+    }
+  }
+  return mermaid_only
+}
+
+/**
+ * mermaid を読み込んだときにしか使わないチャンクを PWA の precache から外すプラグインと、
+ * vite-plugin-pwa の manifestTransforms に渡す関数の組。
+ *
+ * 外したチャンクは serviceWorker.ts の gkill-lazy-chunk-cache が初めて使ったときに保存するので、機能は落ちない。
+ * vite-plugin-pwa は precache の一覧を closeBundle で作るので、generateBundle で集めた結果が間に合う。
+ * Service Worker 自身のビルド（index.html を出さない）では集め直さない。
+ */
+export function mermaidOnlyChunksOutOfPrecache(): {
+  plugin: Plugin
+  manifest_transform: <T extends { url: string }>(entries: T[]) => { manifest: T[], warnings: string[] }
+} {
+  let mermaid_only = new Set<string>()
+  return {
+    plugin: {
+      name: 'gkill-mermaid-only-chunks-out-of-precache',
+      apply: 'build',
+      generateBundle(_options, bundle) {
+        // index.html の asset は Vite 自身の generateBundle が出すので、ここではまだ無いことがある。
+        // 入口のチャンクが index.html から作られたかで、画面本体のビルドかどうかを見分ける
+        const is_app_build = Object.values(bundle).some(item => item.type === 'chunk' && item.isEntry
+          && (item.facadeModuleId ?? '').replaceAll('\\', '/').endsWith('/index.html'))
+        if (!is_app_build) {
+          return
+        }
+        mermaid_only = collect_mermaid_only_chunks(bundle as unknown as Record<string, PrecacheChunkLike>)
+      },
+    },
+    manifest_transform<T extends { url: string }>(entries: T[]) {
+      return {
+        manifest: entries.filter(entry => !mermaid_only.has(entry.url)),
+        warnings: [],
+      }
+    },
+  }
+}
+
 /**
  * PWA の precache から除外するチャンク。
  *
  * mermaid は classes/mermaid-render.ts で動的 import しており、mermaid記法を含む記録を
  * 開いたときだけ必要。precache に入れると全ユーザがインストール時に3.3MBダウンロードすることになる。
+ * mermaid だけが使うチャンクは名前によらず mermaidOnlyChunksOutOfPrecache が外す。下の名前の一覧は
+ * 以前からの除外で、mermaid 以外のもの（ロケールなど）も含むのでそのまま残す。
  */
 const precacheGlobIgnores = [
   '**/node_modules/**/*',
@@ -83,6 +191,7 @@ export default defineConfig(({ command }) => {
   // 「self-signed certificate」で全リクエストが失敗する。devサーバのproxy限定の設定で、
   // ビルド成果物には影響しない (targetがhttpのときは無視される)
   const api_proxy = { target: api_target, secure: false }
+  const mermaid_only_chunks = mermaidOnlyChunksOutOfPrecache()
   return {
     build: {
       minify: minify,
@@ -99,6 +208,7 @@ export default defineConfig(({ command }) => {
       // テンプレートで実際に使われている Vuetify コンポーネントだけを import する。
       // これが無いと plugins/vuetify.ts の一括登録で全コンポーネント + 全CSSがバンドルされる
       vuetify({ autoImport: true }),
+      mermaid_only_chunks.plugin,
       // devサーバのときだけ入れる。判定はViteが渡す command で行う
       // (process.env.NODE_ENV はViteがいつ設定するかに依存するので、
       // 「本番ビルドにdev用プラグインが混ざる」形の不具合に気づけないことがある)
@@ -147,6 +257,7 @@ export default defineConfig(({ command }) => {
         injectManifest: {
           maximumFileSizeToCacheInBytes: 10 * 1024 ** 2,
           globIgnores: precacheGlobIgnores,
+          manifestTransforms: [mermaid_only_chunks.manifest_transform],
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 10 * 1024 ** 2,

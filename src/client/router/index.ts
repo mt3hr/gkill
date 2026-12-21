@@ -1,19 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
-import login_page from '../pages/login-page.vue'
-import kftl_page from '../pages/kftl-page.vue'
-import mi_page from '../pages/mi-page.vue'
-import rykv_page from '../pages/rykv-page.vue'
-import kyou_page from '../pages/kyou-page.vue'
-import saihate_page from '../pages/saihate-page.vue'
-import set_new_password_page from '../pages/set-new-password-page.vue'
-import shared_page from '../pages/shared-page.vue'
-import playing_timeis_page from '@/pages/playing-time-is-page.vue'
-import mkfl_page from '@/pages/mkfl-page.vue'
-import register_first_account_page from '@/pages/register-first-account-page.vue'
-import dashboard_page from '@/pages/dashboard-page.vue'
-import rudbeckia_page from '@/pages/rudbeckia-page.vue'
-import simple_record_view_page from '@/pages/simple-record-view-page.vue'
+// 画面は開いたときに読み込む（最初に読む JS を小さくするため）。
+// サーバのバージョンが入れ替わった直後に古いチャンクが読めないときは、main.ts の
+// vite:preloadError の処理（classes/chunk-load-recovery.ts）が1回だけ読み込み直す
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -21,69 +10,69 @@ const router = createRouter({
     {
       path: '/',
       name: 'login',
-      component: login_page,
+      component: () => import('@/pages/login-page.vue'),
     },
     {
       path: '/kftl',
       name: 'kftl',
-      component: kftl_page,
+      component: () => import('@/pages/kftl-page.vue'),
     },
     {
       path: '/mi',
       name: 'mi',
-      component: mi_page,
+      component: () => import('@/pages/mi-page.vue'),
     },
     {
       path: '/rykv',
       name: 'rykv',
-      component: rykv_page,
+      component: () => import('@/pages/rykv-page.vue'),
     },
     {
       path: '/kyou',
       name: 'kyou',
-      component: kyou_page,
+      component: () => import('@/pages/kyou-page.vue'),
     },
     {
       path: '/mkfl',
       name: 'mkfl',
-      component: mkfl_page,
+      component: () => import('@/pages/mkfl-page.vue'),
     },
     {
       path: '/playing',
       name: 'playing',
-      component: playing_timeis_page,
+      component: () => import('@/pages/playing-time-is-page.vue'),
     },
     {
       path: '/saihate',
       name: 'saihate',
-      component: saihate_page,
+      component: () => import('@/pages/saihate-page.vue'),
     },
     {
       path: '/dashboard',
       name: 'dashboard',
-      component: dashboard_page,
+      component: () => import('@/pages/dashboard-page.vue'),
     },
     {
       // 開発コードは rudbeckia。ユーザ向けの呼び名は「ポート」
       path: '/rudbeckia',
       name: 'rudbeckia',
-      component: rudbeckia_page,
+      component: () => import('@/pages/rudbeckia-page.vue'),
     },
     {
       // 記録ビュー（ADR-0423）。新しいアカウントのデフォルト画面。画面切替メニューには載せない
       path: '/simple_record_view',
       name: 'simple_record_view',
-      component: simple_record_view_page,
+      component: () => import('@/pages/simple-record-view-page.vue'),
     },
     {
       path: '/set_new_password',
       name: 'set_new_password',
-      component: set_new_password_page,
+      component: () => import('@/pages/set-new-password-page.vue'),
     },
     {
       path: '/register_first_account',
       name: 'register_first_account',
-      component: register_first_account_page
+      component: () => import('@/pages/register-first-account-page.vue')
     },
     {
       // 旧パス。ブックマークや古い資料からのアクセスを新パスへ転送する。
@@ -94,7 +83,7 @@ const router = createRouter({
     {
       path: '/shared_page',
       name: 'shared_page',
-      component: shared_page,
+      component: () => import('@/pages/shared-page.vue'),
     },
     {
       // 旧パス。共有URLは配布済みで再発行できないので受け続ける。

@@ -330,6 +330,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0902](0902-npm-audit-allowlist-for-unfixed-dev-dependencies.md) | Nightly の npm audit は、修正版の無い開発用依存の advisory だけを、ID を指定した例外リストで条件付きに通す | Accepted |
 | [0903](0903-export-shell-is-a-second-vite-build.md) | 「HTML で出力」の外枠の HTML は2つ目の Vite ビルドにし、1つのファイルだけで表示できることを自動チェックする | Accepted |
 | [0904](0904-release-builds-plugins-and-installer.md) | リリースはプラグインとインストーラーも、テスト済みゲートの中で同じ tree からビルドする | Accepted |
+| [0905](0905-web-assets-lazy-pages-and-cache-headers.md) | 画面は開いたときに読み込み、mermaid だけが使うチャンクは precache から外し、embed のファイルにはキャッシュ用のヘッダと圧縮を付ける | Accepted |
 
 ### 1000番台 運用CLI・配布
 

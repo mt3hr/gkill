@@ -147,7 +147,7 @@ src/server/
     │   ├── gkill_plugin/           # プラグインプロトコル型
     │   │   ├── plugin_manifest.go  # PluginManifest（10フィールド）
     │   │   └── plugin_protocol.go  # PluginRequest / PluginResponse / PluginKyou
-    │   └── gkill_server_api/       # HTTPハンドラ層（210ファイル）
+    │   └── gkill_server_api/       # HTTPハンドラ層（212ファイル）
     │       ├── serve.go            # HTTPサーバー起動・停止
     │       ├── close.go            # サーバー終了処理
     │       ├── gkill_server_api_address.go  # ルート表（107エンドポイント: 106 POST + 1 GET。パス・メソッド・認証区分・ハンドラの定義元）

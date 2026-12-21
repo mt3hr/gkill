@@ -66,24 +66,27 @@ func (g *GkillServerAPI) Serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// embed のファイルはキャッシュ用のヘッダと圧縮を付けて返す（embed_static_server.go）
+	manualPageServer := newEmbedStaticServer(manualPage)
 	router.PathPrefix("/resources/manual/").Handler(http.StripPrefix("/resources/manual/",
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if ok := g.filterLocalOnly(w, r); !ok {
 				return
 			}
-			http.FileServer(http.FS(manualPage)).ServeHTTP(w, r)
+			manualPageServer.ServeHTTP(w, r)
 		})))
 
 	gkillPage, err := fs.Sub(api.EmbedFS, "embed/html")
 	if err != nil {
 		return err
 	}
+	gkillPageServer := newEmbedStaticServer(gkillPage)
 	router.PathPrefix(serviceWorkerJSPath).Handler(http.StripPrefix("",
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if ok := g.filterLocalOnly(w, r); !ok {
 				return
 			}
-			http.FileServer(http.FS(gkillPage)).ServeHTTP(w, r)
+			gkillPageServer.ServeHTTP(w, r)
 		})))
 	router.PathPrefix("/rykv").Handler(http.StripPrefix("/rykv",
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -93,7 +96,7 @@ func (g *GkillServerAPI) Serve(ctx context.Context) error {
 			if g.ifRedirectResetAdminAccountIsNotFound(w, r) {
 				return
 			}
-			http.FileServer(http.FS(gkillPage)).ServeHTTP(w, r)
+			gkillPageServer.ServeHTTP(w, r)
 		})))
 	router.PathPrefix("/kftl").Handler(http.StripPrefix("/kftl",
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -103,7 +106,7 @@ func (g *GkillServerAPI) Serve(ctx context.Context) error {
 			if g.ifRedirectResetAdminAccountIsNotFound(w, r) {
 				return
 			}
-			http.FileServer(http.FS(gkillPage)).ServeHTTP(w, r)
+			gkillPageServer.ServeHTTP(w, r)
 		})))
 	router.PathPrefix("/mi").Handler(http.StripPrefix("/mi",
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -113,7 +116,7 @@ func (g *GkillServerAPI) Serve(ctx context.Context) error {
 			if g.ifRedirectResetAdminAccountIsNotFound(w, r) {
 				return
 			}
-			http.FileServer(http.FS(gkillPage)).ServeHTTP(w, r)
+			gkillPageServer.ServeHTTP(w, r)
 		})))
 	router.PathPrefix("/kyou").Handler(http.StripPrefix("/kyou",
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -123,7 +126,7 @@ func (g *GkillServerAPI) Serve(ctx context.Context) error {
 			if g.ifRedirectResetAdminAccountIsNotFound(w, r) {
 				return
 			}
-			http.FileServer(http.FS(gkillPage)).ServeHTTP(w, r)
+			gkillPageServer.ServeHTTP(w, r)
 		})))
 	router.PathPrefix("/dashboard").Handler(http.StripPrefix("/dashboard",
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -133,7 +136,7 @@ func (g *GkillServerAPI) Serve(ctx context.Context) error {
 			if g.ifRedirectResetAdminAccountIsNotFound(w, r) {
 				return
 			}
-			http.FileServer(http.FS(gkillPage)).ServeHTTP(w, r)
+			gkillPageServer.ServeHTTP(w, r)
 		})))
 	// ポート（開発コード rudbeckia）。SPAのパスはここに書かないと直リロードで404になる
 	router.PathPrefix("/rudbeckia").Handler(http.StripPrefix("/rudbeckia",
@@ -144,7 +147,7 @@ func (g *GkillServerAPI) Serve(ctx context.Context) error {
 			if g.ifRedirectResetAdminAccountIsNotFound(w, r) {
 				return
 			}
-			http.FileServer(http.FS(gkillPage)).ServeHTTP(w, r)
+			gkillPageServer.ServeHTTP(w, r)
 		})))
 	// 記録ビュー（ADR-0423。新しいアカウントのデフォルト画面）。ここに無いと、デフォルト画面として開いたあとの再読込で404になる
 	router.PathPrefix("/simple_record_view").Handler(http.StripPrefix("/simple_record_view",
@@ -155,7 +158,7 @@ func (g *GkillServerAPI) Serve(ctx context.Context) error {
 			if g.ifRedirectResetAdminAccountIsNotFound(w, r) {
 				return
 			}
-			http.FileServer(http.FS(gkillPage)).ServeHTTP(w, r)
+			gkillPageServer.ServeHTTP(w, r)
 		})))
 	router.PathPrefix("/saihate").Handler(http.StripPrefix("/saihate",
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -165,7 +168,7 @@ func (g *GkillServerAPI) Serve(ctx context.Context) error {
 			if g.ifRedirectResetAdminAccountIsNotFound(w, r) {
 				return
 			}
-			http.FileServer(http.FS(gkillPage)).ServeHTTP(w, r)
+			gkillPageServer.ServeHTTP(w, r)
 		})))
 	router.PathPrefix("/playing").Handler(http.StripPrefix("/playing",
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -175,7 +178,7 @@ func (g *GkillServerAPI) Serve(ctx context.Context) error {
 			if g.ifRedirectResetAdminAccountIsNotFound(w, r) {
 				return
 			}
-			http.FileServer(http.FS(gkillPage)).ServeHTTP(w, r)
+			gkillPageServer.ServeHTTP(w, r)
 		})))
 	router.PathPrefix("/mkfl").Handler(http.StripPrefix("/mkfl",
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -185,7 +188,7 @@ func (g *GkillServerAPI) Serve(ctx context.Context) error {
 			if g.ifRedirectResetAdminAccountIsNotFound(w, r) {
 				return
 			}
-			http.FileServer(http.FS(gkillPage)).ServeHTTP(w, r)
+			gkillPageServer.ServeHTTP(w, r)
 		})))
 	router.PathPrefix("/shared_page").Handler(http.StripPrefix("/shared_page",
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -195,7 +198,7 @@ func (g *GkillServerAPI) Serve(ctx context.Context) error {
 			if g.ifRedirectResetAdminAccountIsNotFound(w, r) {
 				return
 			}
-			http.FileServer(http.FS(gkillPage)).ServeHTTP(w, r)
+			gkillPageServer.ServeHTTP(w, r)
 		})))
 	router.PathPrefix("/shared_mi").Handler(http.StripPrefix("/shared_mi",
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -205,7 +208,7 @@ func (g *GkillServerAPI) Serve(ctx context.Context) error {
 			if g.ifRedirectResetAdminAccountIsNotFound(w, r) {
 				return
 			}
-			http.FileServer(http.FS(gkillPage)).ServeHTTP(w, r)
+			gkillPageServer.ServeHTTP(w, r)
 		})))
 	router.PathPrefix("/shared_rykv").Handler(http.StripPrefix("/shared_rykv",
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -215,14 +218,14 @@ func (g *GkillServerAPI) Serve(ctx context.Context) error {
 			if g.ifRedirectResetAdminAccountIsNotFound(w, r) {
 				return
 			}
-			http.FileServer(http.FS(gkillPage)).ServeHTTP(w, r)
+			gkillPageServer.ServeHTTP(w, r)
 		})))
 	router.PathPrefix("/set_new_password").Handler(http.StripPrefix("/set_new_password",
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if ok := g.filterLocalOnly(w, r); !ok {
 				return
 			}
-			http.FileServer(http.FS(gkillPage)).ServeHTTP(w, r)
+			gkillPageServer.ServeHTTP(w, r)
 		})))
 
 	// 初回アカウント登録画面。ifRedirectResetAdminAccountIsNotFound を通さないこと
@@ -234,14 +237,14 @@ func (g *GkillServerAPI) Serve(ctx context.Context) error {
 			if ok := g.filterLocalOnly(w, r); !ok {
 				return
 			}
-			http.FileServer(http.FS(gkillPage)).ServeHTTP(w, r)
+			gkillPageServer.ServeHTTP(w, r)
 		})))
 	router.PathPrefix("/regist_first_account").Handler(http.StripPrefix("/regist_first_account",
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if ok := g.filterLocalOnly(w, r); !ok {
 				return
 			}
-			http.FileServer(http.FS(gkillPage)).ServeHTTP(w, r)
+			gkillPageServer.ServeHTTP(w, r)
 		})))
 	router.Path("/").HandlerFunc(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if ok := g.filterLocalOnly(w, r); !ok {
@@ -250,7 +253,7 @@ func (g *GkillServerAPI) Serve(ctx context.Context) error {
 		if g.ifRedirectResetAdminAccountIsNotFound(w, r) {
 			return
 		}
-		http.FileServer(http.FS(gkillPage)).ServeHTTP(w, r)
+		gkillPageServer.ServeHTTP(w, r)
 	}))
 	router.PathPrefix("/").HandlerFunc(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if ok := g.filterLocalOnly(w, r); !ok {
@@ -259,7 +262,7 @@ func (g *GkillServerAPI) Serve(ctx context.Context) error {
 		if g.ifRedirectResetAdminAccountIsNotFound(w, r) {
 			return
 		}
-		http.FileServer(http.FS(gkillPage)).ServeHTTP(w, r)
+		gkillPageServer.ServeHTTP(w, r)
 	}))
 
 	device, err := g.GetDevice()
