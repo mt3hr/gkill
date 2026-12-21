@@ -8,7 +8,7 @@ import { mount } from '@vue/test-utils'
 // GkillAPIRequest→GkillAPI→ApplicationConfig→req_res の循環importがあるため、
 // 本番同様に gkill-api を先に評価させないと class extends が undefined になる。
 import '@/classes/api/gkill-api'
-import { useIDFKyouView } from '@/classes/use-idf-kyou-view'
+import { MAX_TEXT_LENGTH_WITHOUT_CONFIRM, useIDFKyouView } from '@/classes/use-idf-kyou-view'
 import type { IDFKyouProps } from '@/pages/views/idf-kyou-props'
 import type { KyouViewEmits } from '@/pages/views/kyou-view-emits'
 
@@ -451,5 +451,65 @@ describe('useIDFKyouView の本文の埋め込み', () => {
 
         expect(build_media_url('/files/rep1/photo.jpg', false)).toBe('data:image/png;base64,AAAA')
         expect(seen, 'サムネの問い合わせ形のまま渡っていない').toEqual(['/files/rep1/photo.jpg?thumb=400x400'])
+    })
+})
+
+// 「途中で切れて全文が読めない」が再発しないように、本文の末尾が出ているかで見る
+describe('useIDFKyouView の全文表示', () => {
+    beforeEach(() => {
+        vi.unstubAllGlobals()
+    })
+
+    afterEach(() => {
+        vi.unstubAllGlobals()
+    })
+
+    const long_text = 'あいうえお\n'.repeat(5000) + '最後の行'
+
+    it('詳細では長いテキストを末尾まで出す', async () => {
+        mockFetchBytes(new TextEncoder().encode(long_text))
+        const { text_content, is_text_truncated } = useIDFKyouView({ props: createProps('note.txt', '/files/rep1/note.txt'), emits: noop_emits })
+        await flush()
+        expect(text_content.value).toBe(long_text)
+        expect(is_text_truncated.value).toBe(false)
+    })
+
+    it('詳細では長い Markdown を末尾まで出す', async () => {
+        mockFetchBytes(new TextEncoder().encode(long_text))
+        const { markdown_html, is_text_truncated } = useIDFKyouView({ props: createProps('note.md', '/files/rep1/note.md'), emits: noop_emits })
+        await flush()
+        expect(markdown_html.value).toContain('最後の行')
+        expect(is_text_truncated.value).toBe(false)
+    })
+
+    it.each(['note.txt', 'note.md'])('一覧の行では先頭だけにし、「全文を表示」は出さない（%s）', async (file_name) => {
+        mockFetchBytes(new TextEncoder().encode(long_text))
+        const { text_content, markdown_html, is_text_truncated } = useIDFKyouView({ props: createProps(file_name, `/files/rep1/${file_name}`, true), emits: noop_emits })
+        await flush()
+        const shown = text_content.value ?? markdown_html.value
+        expect(shown).toContain('あいうえお')
+        expect(shown).not.toContain('最後の行')
+        expect(is_text_truncated.value).toBe(false)
+    })
+
+    it('巨大なファイルは先頭だけを出し、「全文を表示」を押すと全部出す', async () => {
+        const huge_text = 'a'.repeat(MAX_TEXT_LENGTH_WITHOUT_CONFIRM) + '最後の行'
+        mockFetchBytes(new TextEncoder().encode(huge_text))
+        const wrapper = mount(IDFKyouView, {
+            props: createProps('huge.txt', '/files/rep1/huge.txt'),
+            global: { stubs: {
+                'v-card': { template: '<div><slot /></div>' },
+                'v-btn': { template: '<button><slot /></button>' },
+                'v-progress-linear': true,
+            } },
+        })
+        await flush()
+        expect(wrapper.find('pre').text()).not.toContain('最後の行')
+
+        await wrapper.find('.idf_show_full_text button').trigger('click')
+        await flush()
+        expect(wrapper.find('pre').text()).toContain('最後の行')
+        expect(wrapper.find('.idf_show_full_text').exists(), '全文を出した後もボタンが残っている').toBe(false)
+        wrapper.unmount()
     })
 })

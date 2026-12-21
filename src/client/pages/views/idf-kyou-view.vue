@@ -16,6 +16,11 @@
             <div v-if="markdown_html" v-html="markdown_html" ref="markdown_content"
                 :class="['idf_markdown_content', is_image_request_to_thumb_size ? 'idf_markdown_content--list' : '']"
                 @click="onMarkdownContentClick" @dblclick="onMarkdownContentDblclick"></div>
+            <div v-if="is_text_truncated" class="idf_show_full_text">
+                <v-btn variant="tonal" size="small" class="text-none" @click.stop="show_full_text" @dblclick.stop>
+                    {{ i18n.global.t('SHOW_FULL_TEXT_TITLE') }}
+                </v-btn>
+            </div>
         </div>
         <!-- テキストファイル: 内容をインライン表示 -->
         <div v-else-if="kyou.typed_idf_kyou && is_text" class="idf_text_wrap">
@@ -31,6 +36,11 @@
             <v-progress-linear v-if="text_loading" indeterminate color="primary" height="2" />
             <pre v-if="text_content !== null"
                 :class="['idf_text_content', is_image_request_to_thumb_size ? 'idf_text_content--noscroll' : '']"><LinkifiedText :text="text_content" /></pre>
+            <div v-if="is_text_truncated" class="idf_show_full_text">
+                <v-btn variant="tonal" size="small" class="text-none" @click.stop="show_full_text" @dblclick.stop>
+                    {{ i18n.global.t('SHOW_FULL_TEXT_TITLE') }}
+                </v-btn>
+            </div>
         </div>
         <!-- その他のファイル: リンクのみ -->
         <template
@@ -81,6 +91,8 @@ const {
     text_content,
     markdown_html,
     text_loading,
+    is_text_truncated,
+    show_full_text,
     show_context_menu,
     open_link,
     onMarkdownContentClick,
@@ -128,6 +140,12 @@ defineExpose({ show_context_menu })
     font-family: 'Consolas', 'Menlo', 'Monaco', monospace;
     background: rgba(0, 0, 0, 0.04);
     border-radius: 4px;
+}
+
+.idf_show_full_text {
+    flex-shrink: 0;
+    padding: 6px;
+    text-align: center;
 }
 
 .idf_text_content--noscroll {

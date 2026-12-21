@@ -2,7 +2,7 @@
 
 ## 概要
 
-Vue 3 フロントエンドのテスト。ユニットテスト（2652テスト宣言、234ファイル）と E2E テスト（286テスト宣言、56ファイル）の合計2938テスト宣言で、API クライアント、データモデル、パーサ、Composable、ルーター、i18n、Service Worker、全14ルート + CRUD操作フロー + 設定機能テスト + 回帰テスト + クリップボード保存機能テスト + ダッシュボード機能テスト + Markdown/Mermaid表示 + トレンドグラフ集計 + 相関グラフの統計計算をカバーする。
+Vue 3 フロントエンドのテスト。ユニットテスト（2660テスト宣言、235ファイル）と E2E テスト（286テスト宣言、56ファイル）の合計2946テスト宣言で、API クライアント、データモデル、パーサ、Composable、ルーター、i18n、Service Worker、全14ルート + CRUD操作フロー + 設定機能テスト + 回帰テスト + クリップボード保存機能テスト + ダッシュボード機能テスト + Markdown/Mermaid表示 + トレンドグラフ集計 + 相関グラフの統計計算をカバーする。
 
 ## テストフレームワーク
 
@@ -15,13 +15,13 @@ Vue 3 フロントエンドのテスト。ユニットテスト（2652テスト�
 
 ```
 src/client/__tests__/
-├── unit/                    # ユニットテスト (2652テスト宣言, 234ファイル)
+├── unit/                    # ユニットテスト (2660テスト宣言, 235ファイル)
 │   ├── api/                 #   GkillAPI クライアント
 │   ├── classes/             #   ユーティリティクラス (77ファイル, settings-views-source-scan / kyou-view-relay / gkill-tx / cascade-delete-kyou / confirm-dialog-close / edit-view-no-update-check / markdown-to-html / mermaid-render / use-dialog-history-stack / delayed-loading / foldable-struct-move / foldable-struct-check / kyou-content-text / use-context-menu-position / use-device-kind / linkify-text / application-config-update-fields-scan / dialog-autofocus / kyou-view-height-source-scan / mi-board-column-layout / mi-board-names / use-application-config-view / share-target-dedup 含む)
 │   ├── datas/               #   データモデル (36ファイル, dashboard-config / saved-find-query-config / playing-time-is-config / mi-re-kyou / append-not-found-tags 含む)
 │   ├── dnote/               #   D-note モジュール (13ファイル, trend-aggregator.test.ts 含む)
 │   ├── kftl/                #   KFTL 行分類器と送信経路 (8ファイル)
-│   ├── composables/         #   Vue Composable (86ファイル, edit-mi-board-struct-element-dialog / struct-element-description / kyou-view / idf-kyou-view / re-kyou-view / mi-re-kyou-view / save-clipboard-to-file-dialog / rykv-view-search-routing / mi-view-search-routing / rykv-sidebar-saved-query-apply / mi-sidebar-saved-query-apply / mi-board-query / foldable-struct-selected-items / foldable-struct-update-check / kyou-list-view-loading / sidebar-child-query-sync-emission / kyou-list-view-scroll-to / rep-query-summary-detail / find-query-editor-dialog-default-signal / plugin-html-view / ryuu-relay-chain / export-and-share-dialogs / mi-columns-export-guards 含む)
+│   ├── composables/         #   Vue Composable (87ファイル, edit-mi-board-struct-element-dialog / struct-element-description / kyou-view / idf-kyou-view / re-kyou-view / mi-re-kyou-view / save-clipboard-to-file-dialog / rykv-view-search-routing / mi-view-search-routing / rykv-sidebar-saved-query-apply / mi-sidebar-saved-query-apply / mi-board-query / foldable-struct-selected-items / foldable-struct-update-check / kyou-list-view-loading / sidebar-child-query-sync-emission / kyou-list-view-scroll-to / rep-query-summary-detail / find-query-editor-dialog-default-signal / plugin-html-view / ryuu-relay-chain / export-and-share-dialogs / mi-columns-export-guards 含む)
 │   ├── router.test.ts       #   ルーター (14ルート, dashboard 含む)
 │   ├── i18n-completeness.test.ts  #  i18n 完全性 (7ロケール)
 │   └── service-worker.test.ts     #  Service Worker
@@ -38,7 +38,7 @@ src/client/__tests__/
 
 ## テスト内容
 
-### ユニットテスト（2652テスト宣言、234ファイル）
+### ユニットテスト（2660テスト宣言、235ファイル）
 
 | カテゴリ | テスト数（概算） | 内容 |
 |---------|----------------|------|
@@ -46,7 +46,7 @@ src/client/__tests__/
 | データモデル | 35ファイル | 各データ型の生成・代入・シリアライゼーション（DashboardConfig / MiReKyou 含む）+ タグ付与の横断検証 |
 | D-note | 13ファイル | 述語関数、キー取得、集計ターゲット（TimeIs の合計・平均滞在時間の表示文字列が、HTML タグではなく本物の改行で2行に割れること）、アグリゲータ、集計リストの並べ替え（dnote-list-sort）、トレンドグラフ集計（trend-aggregator）、相関グラフの統計・ペア対応付け（correlation-aggregator）、集計の設定画面の選択肢が表示言語の切り替えに追随すること（pulldown-menu-locale） |
 | KFTL 行分類器・送信経路 | 8ファイル | 行の分類と行ラベル、型判定、サーバ解析→送信→再取得の経路（解釈と書き込みはサーバ。ADR-0507） |
-| Composable | 86ファイル | 追加/編集ビュー、構造要素の編集（6本の apply() が説明を渡し直すこと・ボードの要素編集ダイアログの show / hide / Escape・ボードのダブルクリックと存在しない id）、コンテキストメニュー、削除確認、クリップボード保存、ページ/クエリ Composable、Kyouビュー（未取得時の日時非表示・読み込み中表示）、IDFKyouビュー（Markdown表示）、ReKyou / MiReKyou ビュー（参照先なしの終端状態、参照先の更新通知での再取得）、Dnote 中継チェーン（`requested_reload_kyou` が親まで届くこと）、Dnote 推移グラフの空の点でのホバー防止と編集画面で集計しないこと、Ryuu 中継チェーン（中継18件が親まで届き、フォーカス2件は通さないこと）、プラグイン本文の iframe 受け渡し（ローダーの合図を待ってから本文を挿入すること・iframe 内のダブルクリックを親で発火し直すこと）、rykv/mi の列×検索ルーティング（検索結果が検索した列に届き最後の条件が優先されること、フォーカス切替のflush中に届く自動発生のupdated_queryを検索にしないこと）、mi ボード選択のフォーカス列追随、KyouListView のローディング表示と `scroll_to` リトライの古い世代の破棄・上限打ち切り、サイドバー子クエリビュー（TimeIs/Map/Calendar）の「props同期ではemitしない」原則、RepQuery のプロファイル×記録分類→記録先詳細算出（例外後も loading が復帰して算出が動き続けること）、検索条件エディタダイアログの初期値規則（query_id空=未セットの状態を上書きしないこと）、mi サイドバー/検索条件エディタの `inited` 集約（画面から外した節のフラグを残すと読み込み中の表示のまま止まるため、フラグ集合を固定する）、パスワードリセットリンク表示（URLにuser_idを載せること・有効期限の表示と期限切れ判定・リンク再発行）と自分自身のアカウント判定、新しく作ったタグを開いている列の検索条件へ足す経路（既知のタグは触らない・`tags_and` の列は対象外・1tickに複数来ても再取得は1回）、ZIPの中をたどるダイアログ（フォルダのエントリが無いZIPでも階層を導出する・画像/テキスト/メディアの巡回が両端で止まる）、プラグイン設定ダイアログ（iframe からの保存依頼を親が代わりに行う経路。`e.source` を緩めると無関係なウィンドウから設定を書き換えられる）、HTML 出力ダイアログ・共有入口ダイアログ・詳細ペイン寸法・出力用 i18n、出力 Mi のボード追加・D&D 抑止ガード |
+| Composable | 87ファイル | 追加/編集ビュー、構造要素の編集（6本の apply() が説明を渡し直すこと・ボードの要素編集ダイアログの show / hide / Escape・ボードのダブルクリックと存在しない id）、コンテキストメニュー、削除確認、クリップボード保存、ページ/クエリ Composable、Kyouビュー（未取得時の日時非表示・読み込み中表示）、IDFKyouビュー（Markdown表示）、ReKyou / MiReKyou ビュー（参照先なしの終端状態、参照先の更新通知での再取得）、Dnote 中継チェーン（`requested_reload_kyou` が親まで届くこと）、Dnote 推移グラフの空の点でのホバー防止と編集画面で集計しないこと、Ryuu 中継チェーン（中継18件が親まで届き、フォーカス2件は通さないこと）、プラグイン本文の iframe 受け渡し（ローダーの合図を待ってから本文を挿入すること・iframe 内のダブルクリックを親で発火し直すこと）、rykv/mi の列×検索ルーティング（検索結果が検索した列に届き最後の条件が優先されること、フォーカス切替のflush中に届く自動発生のupdated_queryを検索にしないこと）、mi ボード選択のフォーカス列追随、KyouListView のローディング表示と `scroll_to` リトライの古い世代の破棄・上限打ち切り、サイドバー子クエリビュー（TimeIs/Map/Calendar）の「props同期ではemitしない」原則、RepQuery のプロファイル×記録分類→記録先詳細算出（例外後も loading が復帰して算出が動き続けること）、検索条件エディタダイアログの初期値規則（query_id空=未セットの状態を上書きしないこと）、mi サイドバー/検索条件エディタの `inited` 集約（画面から外した節のフラグを残すと読み込み中の表示のまま止まるため、フラグ集合を固定する）、パスワードリセットリンク表示（URLにuser_idを載せること・有効期限の表示と期限切れ判定・リンク再発行）と自分自身のアカウント判定、新しく作ったタグを開いている列の検索条件へ足す経路（既知のタグは触らない・`tags_and` の列は対象外・1tickに複数来ても再取得は1回）、ZIPの中をたどるダイアログ（フォルダのエントリが無いZIPでも階層を導出する・画像/テキスト/メディアの巡回が両端で止まる）、プラグイン設定ダイアログ（iframe からの保存依頼を親が代わりに行う経路。`e.source` を緩めると無関係なウィンドウから設定を書き換えられる）、HTML 出力ダイアログ・共有入口ダイアログ・詳細ペイン寸法・出力用 i18n、出力 Mi のボード追加・D&D 抑止ガード |
 | ルーター | 1ファイル | 13ルートの定義と遷移（dashboard 含む） |
 | i18n | 1ファイル | 7ロケールのキー完全性 |
 | Service Worker | 1ファイル | Workbox プリキャッシュ、POST キャッシュ、プッシュ通知、`/zip_cache/.*` denylist |

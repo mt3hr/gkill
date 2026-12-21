@@ -41,7 +41,7 @@ describe('一覧の見た目の決まり', () => {
     test('完了したタスクの題名に打ち消し線を付ける（Mi と MiReKyou の両方）', () => {
         for (const path of ['pages/views/mi-kyou-view.vue', 'pages/views/mi-re-kyou-view.vue']) {
             const source = read(path)
-            expect(source, `${path} がチェック状態で題名にクラスを付けていない`).toContain(':class="{ mi_title_checked: is_checked_mi }"')
+            expect(source, `${path} がチェック状態で題名にクラスを付けていない`).toMatch(/:class="\{[^"]*\bmi_title_checked: is_checked_mi\b/)
             expect(source, `${path} に打ち消し線のスタイルが無い`).toMatch(/\.mi_title_checked\s*\{[^}]*line-through/)
         }
     })

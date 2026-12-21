@@ -391,7 +391,7 @@ func itemFromPayload(envelope recordEnvelope, seq int64, cwd string, lang string
 		}
 		base.Kind = itemAssistant
 		base.Name = payload.Phase
-		base.Text = truncateRunes(strings.TrimSpace(payload.Message), maxTextRunes)
+		base.Text = strings.TrimSpace(payload.Message)
 		base.lane = laneLegacy
 		return base, true
 
@@ -404,7 +404,7 @@ func itemFromPayload(envelope recordEnvelope, seq int64, cwd string, lang string
 			return base, false
 		}
 		base.Kind = itemThinking
-		base.Text = truncateRunes(strings.TrimSpace(payload.Text), maxTextRunes)
+		base.Text = strings.TrimSpace(payload.Text)
 		base.lane = laneLegacy
 		return base, true
 
@@ -584,7 +584,7 @@ func itemFromCompleted(base threadItem, payload itemCompletedPayload, cwd string
 		}
 		base.Kind = itemAssistant
 		base.Name = item.Phase
-		base.Text = truncateRunes(text, maxTextRunes)
+		base.Text = text
 		base.lane = laneItem
 		return base, true
 
@@ -598,7 +598,7 @@ func itemFromCompleted(base threadItem, payload itemCompletedPayload, cwd string
 			return base, false
 		}
 		base.Kind = itemThinking
-		base.Text = truncateRunes(text, maxTextRunes)
+		base.Text = text
 		base.lane = laneItem
 		return base, true
 
@@ -648,7 +648,7 @@ func itemFromCompleted(base threadItem, payload itemCompletedPayload, cwd string
 			return base, false
 		}
 		base.Kind = itemPlan
-		base.Text = truncateRunes(strings.TrimSpace(item.Text), maxPlanRunes)
+		base.Text = strings.TrimSpace(item.Text)
 		return base, true
 	}
 	return base, false
@@ -676,7 +676,7 @@ func joinContentText(parts []completedContentPart, lang string) string {
 func userItemOf(base threadItem, raw string, lane string, lang string) threadItem {
 	body, preamble, isReply := normalizeUserText(raw, lang)
 	base.Kind = itemUser
-	base.Text = truncateRunes(strings.TrimSpace(body), maxTextRunes)
+	base.Text = strings.TrimSpace(body)
 	base.lane = lane
 	if isReply {
 		base.Name = userKindQuestionReply
@@ -722,7 +722,7 @@ func normalizeUserText(raw string, lang string) (body string, preamble *ideConte
 		if preamble == nil {
 			preamble = &ideContext{}
 		}
-		preamble.BrowserContext = truncateRunes(browser, maxPreambleRunes)
+		preamble.BrowserContext = browser
 	}
 	return body, preamble, isReply
 }
@@ -836,7 +836,7 @@ func formatQuestions(arguments string, lang string) string {
 			builder.WriteString(tr(lang, "RECORD_QUESTION_OPTION", "option", option))
 		}
 	}
-	return truncateRunes(builder.String(), maxTextRunes)
+	return builder.String()
 }
 
 // optionLabelOf は選択肢1つの表示名を返す。文字列のこともオブジェクトのこともある。

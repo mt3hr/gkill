@@ -4,7 +4,7 @@
         <div v-if="kyou.typed_mi" class="mi_head">
             <v-checkbox class="mi_check" v-model="is_checked_mi" hide-details @click="clicked_mi_check()"
                 :readonly="is_requested_submit" />
-            <div class="py-1 mi_title" :class="{ mi_title_checked: is_checked_mi }" :title="kyou.typed_mi.title">{{ kyou.typed_mi.title }}</div>
+            <div class="py-1 mi_title" :class="{ mi_title_checked: is_checked_mi, mi_title_in_list: is_fixed_height(height) }" :title="kyou.typed_mi.title">{{ kyou.typed_mi.title }}</div>
             <v-card-title class="mi_board">
                 <div class="py-1 mi_board_name">{{ kyou.typed_mi.board_name }}</div>
             </v-card-title>
@@ -37,6 +37,7 @@ import type { MiKyouViewProps } from './mi-kyou-view-props'
 import type { KyouViewEmits } from './kyou-view-emits'
 import { format_time } from '@/classes/format-date-time'
 import { useMiKyouView } from '@/classes/use-mi-kyou-view'
+import { is_fixed_height } from '@/classes/kyou-row-height'
 
 const props = defineProps<MiKyouViewProps>()
 const emits = defineEmits<KyouViewEmits>()
@@ -57,12 +58,13 @@ defineExpose({ show_context_menu })
 </script>
 <style lang="css" scoped>
 /*
- * チェックボックス・タイトル・ボード名を1行に収める。
+ * チェックボックス・タイトル・ボード名を横に並べる。
  * v-checkboxのルートは.v-input--horizontalのgridで中身のトラックがminmax(0,1fr)なので、
  * min-content幅が0になりflexの縮小がそのままかかる。タイトルが長いほど幅を
  * 持っていかれ、チェックボックスが幅0まで縮んでタイトルの下に隠れてしまう。
- * 縮んでよいのはタイトルだけにして、はみ出したら三点リーダにする(全文はtitle属性で読める)。
- * MiReKyou(.mirekyou_head)と同じ作りに揃えてある
+ * 縮んでよいのはタイトルだけにする。はみ出したら、詳細・ダイアログでは折り返して全文を出し、
+ * 高さが固定の一覧の行では三点リーダにする(全文はtitle属性で読める)。
+ * 並べ方はMiReKyou(.mirekyou_head)と同じ。あちらは下に参照先の全文が出るので、詳細でも1行のまま
  */
 .mi_head {
     display: flex;
@@ -76,6 +78,10 @@ defineExpose({ show_context_menu })
 .mi_title {
     flex: 1 1 auto;
     min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.mi_title_in_list {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

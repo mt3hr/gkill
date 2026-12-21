@@ -24,3 +24,14 @@ export function is_row_height(height: number | string): boolean {
     const height_px = typeof height === 'number' ? height : Number.parseFloat(String(height))
     return Number.isFinite(height_px) && height_px < KYOU_ROW_MAX_HEIGHT
 }
+
+/**
+ * 高さが固定の場所（一覧の行・画像一覧のセル）に描かれているかを判定する。
+ *
+ * is_row_height と違い、rykv の一覧の行（180px）も含む。はみ出した分が見えない場所なので、
+ * 長い本文を1行や決まった高さに収めてよいのはここだけ。詳細・ダイアログ・共有ページ
+ * （'unset' / 'auto' / 'fit-content'）では全文を出す。
+ */
+export function is_fixed_height(height: number | string): boolean {
+    return typeof height === 'number' || height.endsWith('%')
+}

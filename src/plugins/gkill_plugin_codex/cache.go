@@ -20,7 +20,8 @@ import (
 //
 // 差分更新は変わっていないファイルを二度と読まないので、パーサを直したときも上げること。
 // 2: 0.151 以降の新レーン(item_completed の UserMessage・AgentMessage など)を読むようにした。
-const cacheSchemaVersion = "2"
+// 3: 本文・計画・前置きを途中で切らず、全文を持つようにした。
+const cacheSchemaVersion = "3"
 
 // cache はキャッシュDBを持つ。プロセス内に1つ。
 //

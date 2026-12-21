@@ -31,7 +31,8 @@
                         <img class="urlog_thumbnail" :src="thumbnail_src" />
                     </td>
                     <td>
-                        <div v-if="kyou.typed_urlog" class="urlog_description"><LinkifiedText :text="kyou.typed_urlog.description" /></div>
+                        <div v-if="kyou.typed_urlog" class="urlog_description"
+                            :class="{ urlog_description_in_list: is_fixed_height(height) }"><LinkifiedText :text="kyou.typed_urlog.description" /></div>
                     </td>
                 </tr>
             </tbody>
@@ -49,6 +50,7 @@ import type { KyouViewEmits } from './kyou-view-emits'
 import URLogContextMenu from './ur-log-context-menu.vue'
 import LinkifiedText from './linkified-text.vue'
 import { useURLogView } from '@/classes/use-ur-log-view'
+import { is_fixed_height } from '@/classes/kyou-row-height'
 
 const props = defineProps<URLogViewProps>()
 const emits = defineEmits<KyouViewEmits>()
@@ -108,9 +110,16 @@ table {
 
 .urlog_thumbnail_cell {
     width: 83px;
+    vertical-align: top;
 }
 
+/* 詳細・ダイアログでは説明を全部出す */
 .urlog_description {
+    overflow-wrap: anywhere;
+}
+
+/* 一覧の行は高さが固定なので、サムネイルと同じ高さに収める */
+.urlog_description_in_list {
     height: 75px;
     min-height: 75px;
     max-height: 75px;

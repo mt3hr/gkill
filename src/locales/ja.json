@@ -1175,5 +1175,6 @@
     "SIMILAR_KYOU_ID_TITLE": "記録のID",
     "FIND_SIMILAR_KYOUS_TITLE": "類似検索",
     "SIMILAR_KYOUS_NOT_FOUND_MESSAGE": "似た記録は見つかりませんでした",
-    "BACK_TITLE": "戻る"
+    "BACK_TITLE": "戻る",
+    "SHOW_FULL_TEXT_TITLE": "全文を表示"
 }

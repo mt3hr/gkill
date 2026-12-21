@@ -106,9 +106,6 @@ const extensionKindWebSearch = "web.search"
 const (
 	maxToolSummaryRunes = 200
 	maxNoticeRunes      = 200
-	maxPlanRunes        = 4000
-	maxPreambleRunes    = 4000
-	maxTextRunes        = 100000
 	maxSubAgentItems    = 200
 	maxPatchFiles       = 200
 )

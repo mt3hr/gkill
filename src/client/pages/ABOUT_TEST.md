@@ -148,7 +148,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/plugin-config.spec.ts` | プラグイン設定の導線（ADR-0714）: 管理者は設定 → サーバ設定 → アカウント管理 → 行の「プラグイン設定」で5枚目のダイアログまで開いて「プラグインはまだありません」が出ること、一般利用者には設定画面に「サーバ設定」ボタンが出ないこと |
 | `src/client/__tests__/e2e/user-content-sandbox.spec.ts` | 取り込んだ HTML ファイルを `/files/` で開くと、中のスクリプトは動くが `document.cookie` と `localStorage` は例外になること（ADR-0711。CSP は `sandbox allow-scripts allow-downloads allow-modals` で `allow-same-origin` 無し）。合成の HTML を `/api/upload_files` で `Files` rep へ上げて開く。拡張子ごとのヘッダの値は Go の `handle_file_serve_test.go` / `handle_zip_cache_file_serve_test.go` が固定する |
 
-### Composable ユニットテスト（86ファイル）
+### Composable ユニットテスト（87ファイル）
 
 | ファイル | テスト内容 |
 |---------|-----------|
@@ -163,7 +163,8 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/save-clipboard-to-file-dialog.test.ts` | クリップボード保存ダイアログ Composable（初期状態、MIME判定、ファイルサイズ表示、load_clipboard エラーパス、save_or_confirm、useScopedCtrlVForClipboard キー処理） |
 | `src/client/__tests__/unit/composables/struct-element-description.test.ts` | 設定ツリー6種類（タグ / 記録保管場所 / 記録種別 / プロファイル / ボード / メモ帳テンプレート）の要素追加・編集 Composable。同じテストを表の各行で実行し、`apply()` が「説明」を設定し直すこと、ボードの要素編集が説明以外の欄（key / name / children / is_dir / check_when_inited）を保つこと、ボードの編集ダイアログはルート行では開かないこと |
 | `src/client/__tests__/unit/composables/edit-mi-board-struct-element-dialog.test.ts` | ボードの要素編集ダイアログ Composable。`show(struct)` が編集対象を設定して開き、`hide()` と Escape が履歴を戻す閉じ方（`close_dialog_via_history`）を使うこと |
-| `src/client/__tests__/unit/composables/idf-kyou-view.test.ts` | IDFKyou ビュー Composable（Markdown リッチ表示、拡張子判定、相対リンクの対象記録解決、動画の preload: 詳細ペイン・ダイアログは `metadata` で再生前から全体の長さを出し、一覧は `none` のまま。描画した `<video>` の属性まで見る） |
+| `src/client/__tests__/unit/composables/idf-kyou-view.test.ts` | IDFKyou ビュー Composable（Markdown リッチ表示、拡張子判定、相対リンクの対象記録解決、動画の preload: 詳細ペイン・ダイアログは `metadata` で再生前から全体の長さを出し、一覧は `none` のまま。描画した `<video>` の属性まで見る）。テキストと Markdown の全文表示（一覧の行は2,000文字まで、100万文字を超えるファイルは「全文を表示」を押すまで先頭だけ） |
+| `src/client/__tests__/unit/composables/kyou-view-full-text-class.test.ts` | ブックマークの説明・タスクのタイトルが、一覧の行（高さが数値か %）でだけ切り詰め用のクラスを持ち、詳細では持たないこと |
 | `src/client/__tests__/unit/composables/export-kyou-html-view.test.ts` | 「HTML で出力」ダイアログの中身（デフォルト値、**「埋め込まない」へ変えると選択済みの同名フォルダが単一 HTML へ戻ること**、フォーカス列だけの出力、列の条件を作り直さずそのまま渡すこと、rykv / mi による `screen`・`include_dnote`/`include_map`・対象文言の切り替え、単一 HTML と ZIP の保存、警告の `level=warning` 通知、待機中・出力中の `cancel()`、サイズの上限が 0/NaN のときデフォルト値を使うこと、エラーのときは保存も close もしないこと、出力中に二重に送らないこと） |
 | `src/client/__tests__/unit/composables/export-kyou-html-dialog.test.ts` | 「HTML で出力」ダイアログ（`useExportKyouHTMLDialog`）。出力中は `hide()` も履歴の `canClose` も閉じるのを止め、終われば閉じられる |
 | `src/client/__tests__/unit/composables/share-kyou-list-dialog.test.ts` | 共有ダイアログ（`useShareKyouListDialog`）。`show()` のたびに入口（`menu`）へ戻ること、「HTML エクスポート」が自分を閉じて `requested_export_kyou_html` を emit すること（出力ダイアログは外側のビューが持つ） |

@@ -118,7 +118,8 @@ defineExpose({ show_context_menu })
     opacity: 0.6;
 }
 
-/* 参照先の本文は1行に収め、はみ出したら三点リーダにする。全文はtitle属性で読める */
+/* 参照先の本文は1行に収め、はみ出したら三点リーダにする。詳細・ダイアログでも折り返さない。
+   すぐ下に参照先を全文で出すので、折り返すと同じ長文が2回並ぶ */
 .mirekyou_summary {
     flex: 1 1 auto;
     min-width: 0;

@@ -1175,5 +1175,6 @@
     "SIMILAR_KYOU_ID_TITLE": "ID de l'enregistrement",
     "FIND_SIMILAR_KYOUS_TITLE": "Recherche par similarité",
     "SIMILAR_KYOUS_NOT_FOUND_MESSAGE": "Aucun enregistrement similaire trouvé",
-    "BACK_TITLE": "Retour"
+    "BACK_TITLE": "Retour",
+    "SHOW_FULL_TEXT_TITLE": "Afficher le texte complet"
 }

@@ -11,11 +11,13 @@ import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
 
 const TEXT_EXTENSIONS = new Set(['txt'])
 
-const MAX_TEXT_LENGTH = 10000
-
 // リスト表示では高さが固定でごく一部しか見えないため、
 // 全文をパース・サニタイズせず短く切り詰める。
-const MAX_MARKDOWN_LENGTH_IN_LIST = 2000
+const MAX_TEXT_LENGTH_IN_LIST = 2000
+
+// 詳細・ダイアログ・共有ページでは全文を出す。ただし、これを超えるファイル（巨大なログなど）を
+// 開いただけでそのまま描くとタブが固まるので、先頭だけを出し「全文を表示」を押したら全部出す。
+export const MAX_TEXT_LENGTH_WITHOUT_CONFIRM = 1000000
 
 function get_extension(filename: string): string {
     const dot = filename.lastIndexOf('.')
@@ -36,6 +38,10 @@ export function useIDFKyouView(options: {
     const text_content = ref<string | null>(null)
     const markdown_html = ref<string>('')
     const text_loading = ref(false)
+    // 大きすぎて先頭だけを出している（「全文を表示」ボタンを出す）
+    const is_text_truncated = ref(false)
+    // 「全文を表示」が押された。別のファイルに替わったら戻す
+    let is_full_text_requested = false
 
     // v-virtual-scrollがコンポーネントを使い回すため、
     // await中に対象Kyouが差し替わったら古いレスポンスを捨てる。
@@ -68,6 +74,9 @@ export function useIDFKyouView(options: {
         text_loading.value = true
         text_content.value = null
         markdown_html.value = ''
+        is_text_truncated.value = false
+        const max_length = props.is_image_request_to_thumb_size ? MAX_TEXT_LENGTH_IN_LIST
+            : is_full_text_requested ? Infinity : MAX_TEXT_LENGTH_WITHOUT_CONFIRM
         try {
             // 埋め込みがあればそれを使う（「HTML で出力」したファイルは通信をしない）。
             // 基底は null を返すので、本体では従来どおり fetch する
@@ -84,12 +93,12 @@ export function useIDFKyouView(options: {
             const raw = detect_and_decode_text(bytes)
 
             if (render_as_markdown) {
-                const max_length = props.is_image_request_to_thumb_size ? MAX_MARKDOWN_LENGTH_IN_LIST : MAX_TEXT_LENGTH
                 const html = await markdown_to_safe_html(
                     truncate_markdown(raw, max_length), url,
                     (resolved) => props.gkill_api.resolve_media_url(resolved))
                 if (seq !== load_seq) return
                 markdown_html.value = html
+                is_text_truncated.value = !props.is_image_request_to_thumb_size && raw.length > max_length
 
                 // Mermaidの描画はDOMを要求するため、v-htmlが反映されてから行う
                 await nextTick()
@@ -99,9 +108,10 @@ export function useIDFKyouView(options: {
             }
 
             if (seq !== load_seq) return
-            text_content.value = raw.length > MAX_TEXT_LENGTH
-                ? raw.slice(0, MAX_TEXT_LENGTH) + '\n…'
+            text_content.value = raw.length > max_length
+                ? raw.slice(0, max_length) + '\n…'
                 : raw
+            is_text_truncated.value = !props.is_image_request_to_thumb_size && raw.length > max_length
         } catch {
             // 取得失敗時はリンク表示にフォールバックするため無視
         } finally {
@@ -113,11 +123,20 @@ export function useIDFKyouView(options: {
 
     watch(
         () => props.kyou.typed_idf_kyou?.file_url,
-        () => { if (is_text.value || is_markdown.value) load_text_content() },
+        () => {
+            is_full_text_requested = false
+            is_text_truncated.value = false
+            if (is_text.value || is_markdown.value) load_text_content()
+        },
         { immediate: true },
     )
 
     // ── Business logic ──
+    async function show_full_text(): Promise<void> {
+        is_full_text_requested = true
+        await load_text_content()
+    }
+
     function show_context_menu(e: PointerEvent): void {
         if (props.enable_context_menu) {
             context_menu.value?.show(e)
@@ -285,6 +304,8 @@ export function useIDFKyouView(options: {
         text_content,
         markdown_html,
         text_loading,
+        is_text_truncated,
+        show_full_text,
 
         // Business logic
         show_context_menu,

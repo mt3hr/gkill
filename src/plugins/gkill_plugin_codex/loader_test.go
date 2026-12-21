@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -672,5 +673,26 @@ func TestReadSessionIndex(t *testing.T) {
 	}
 	if titles[subThreadID] != "" {
 		t.Error("載っていないスレッドに名前が付いている")
+	}
+}
+
+// 本文・計画・前置きを途中で切ると、rykv の詳細で最後まで読めない。
+func TestParseRolloutKeepsWholeText(t *testing.T) {
+	long := strings.Repeat("あ", 120000) + "最後"
+
+	body, preamble, _ := normalizeUserText("<"+browserContextTag+">"+long+"</"+browserContextTag+">"+long, "ja")
+	if body != long {
+		t.Errorf("発言の本文が %d 文字", len([]rune(body)))
+	}
+	if preamble == nil || preamble.BrowserContext != long {
+		t.Error("前置きが途中で切れている")
+	}
+
+	for _, itemType := range []string{completedPlan, "Reasoning", "AgentMessage"} {
+		raw := `{"type":"` + itemType + `","id":"x","text":"` + long + `","summary_text":["` + long + `"],"content":[{"type":"Text","text":"` + long + `"}]}`
+		item, ok := itemFromCompleted(threadItem{}, itemCompletedPayload{Item: json.RawMessage(raw)}, "", "ja")
+		if !ok || item.Text != long {
+			t.Errorf("%s: ok=%v、%d 文字", itemType, ok, len([]rune(item.Text)))
+		}
 	}
 }

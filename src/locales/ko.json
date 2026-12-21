@@ -1175,5 +1175,6 @@
     "SIMILAR_KYOU_ID_TITLE": "기록 ID",
     "FIND_SIMILAR_KYOUS_TITLE": "유사 검색",
     "SIMILAR_KYOUS_NOT_FOUND_MESSAGE": "비슷한 기록을 찾지 못했습니다",
-    "BACK_TITLE": "뒤로"
+    "BACK_TITLE": "뒤로",
+    "SHOW_FULL_TEXT_TITLE": "전체 텍스트 표시"
 }
