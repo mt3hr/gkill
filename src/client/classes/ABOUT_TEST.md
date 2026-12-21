@@ -53,7 +53,7 @@ Vitest
 | `src/client/__tests__/unit/classes/kyou-content-text.test.ts` | Kyou の内容 / ID のクリップボードコピー用テキスト生成 |
 | `src/client/__tests__/unit/classes/kyou-view-relay.test.ts` | Kyou 系イベントの中継ハンドラ一式（ビュー18件／ダイアログ20件を漏れなく登録すること、`requested_close_dialog`・フォーカス系を登録しないこと） |
 | `src/client/__tests__/unit/classes/cascade-delete-kyou.test.ts` | Kyou 削除の連鎖削除（Tag/Text/Notification と参照元 ReKyou/MiReKyou、削除順、深さ上限） |
-| `src/client/__tests__/unit/classes/use-confirm-delete-kyou-view.test.ts` | Kyou 削除確認ビュー（連鎖削除の呼び出しとクローズ） |
+| `src/client/__tests__/unit/classes/use-confirm-delete-kyou-view.test.ts` | Kyou 削除確認ビュー（一緒に消えるものの一覧、連鎖削除の呼び出し、完了メッセージ、クローズ） |
 | `src/client/__tests__/unit/classes/confirm-dialog-close.test.ts` | 確認ダイアログ（Tag/Text/Notification 削除・リポスト作成）が例外時も必ず閉じること、連打で多重リクエストにならないこと |
 | `src/client/__tests__/unit/classes/edit-view-no-update-check.test.ts` | 「更新がありません」判定に `related_time` を含めること（日時だけ変更しても保存される） |
 | `src/client/__tests__/unit/classes/delayed-loading.test.ts` | 読み込み中表示の遅延（速く終わった読み込みで明滅させない） |
@@ -105,7 +105,9 @@ Vitest
 | `src/client/__tests__/unit/classes/explicit-logout-mark.test.ts` | 「明示的にログアウトした」フラグと同じ PC の自動ログイン（ADR-0715）。`clear_browser_datas` でもフラグだけは残ること、ログアウトを呼ぶ製品コードがすべてフラグを書くこと（ソーススキャン）、フラグが無ければログイン画面が自動ログインを問い合わせてセッションが返れば成功として渡し、フラグがあれば問い合わせないこと。問い合わせ中（自動ログインを含む）は `is_logging_in` が setup の中で同期的に true になり、成功したら画面を移るまで true のままで、対象なし・拒否・通信失敗で false に戻ること、問い合わせ中は手動のログインを重ねて送らないこと |
 | `src/client/__tests__/unit/classes/register-first-account-password.test.ts` | 初回登録画面の「同じPCならパスワード不要」（ADR-0715）。チェックを入れたらパスワード欄を両方空欄で進められ、片方だけ空欄やチェックなしの空欄は止めること・チェック欄はこの PC を指すアドレスで開いたときだけ有効になること・チェックの内容はパスワードの設定（リセットトークンを使い切る）より前に保存すること |
 | `src/client/__tests__/unit/classes/abort-error.test.ts` | 中断（`AbortController.abort()`）の判定。20箇所の手書きを集約した先なので、誤りがあると全箇所へ同時に影響する。Chrome / Firefox で文言が違うため**メッセージで見るしかない** |
-| `src/client/__tests__/unit/classes/nlog-amount.test.ts` | 支出の金額欄の読み取り（`parse_nlog_amount`）。追加画面と編集画面の両方がこれで「送るか・止めるか」を決める。文字列の整数・負の整数（返金）は数値にして通し、小数・安全に表せない大きさは `nlog_amount_is_not_integer`、空・空白・読めない値は `nlog_amount_is_blank` で止める（`Number('')` は 0 なので、空の判定が無いと金額 0 の支出がエラーを出さずに保存される） |
+| `src/client/__tests__/unit/classes/nlog-amount.test.ts` | 支出の金額欄の読み取り（`parse_nlog_amount` / `split_nlog_amount`）。「支出」はマイナス、「収入」はプラスになり、負の数を打っても二重に反転しないこと、保存済みの金額を分けて読み直しても同じ値になること、小数・安全に表せない大きさ・空・読めない値を止めること（`Number('')` は 0 なので、空の判定が無いと金額 0 の支出がエラーを出さずに保存される） |
+| `src/client/__tests__/unit/classes/kc-num-value.test.ts` | 数値記録の数値欄の読み取り（`parse_kc_num_value`）。`064.2` を 64.2 にして送ること、空・読めない値・表せない大きさを止めること |
+| `src/client/__tests__/unit/classes/notification-service-state.test.ts` | 通知サービスがオフのときの画面側。公開鍵が空なら「届かない」と知らせること、通知を登録する6ページ（コード由来）がどれも空の公開鍵で登録しないこと（ソーススキャン） |
 | `src/client/__tests__/unit/classes/web-push-key.test.ts` | VAPID公開鍵（URL-safe base64）→ バイト列。6ページ分の重複を集約した先。パディング補完と `-_`→`+/` 置換 |
 | `src/client/__tests__/unit/classes/kyou-change-bus.test.ts` | 画面間の変更を伝えるイベントバス。自分が出した通知は受けないこと、seq 付きの追記ログで同一 tick の複数件を取りこぼさないこと |
 | `src/client/__tests__/unit/classes/kyou-tags.test.ts` | Kyou へのタグ付け（区切りは「、」「,」「，」のどれでもよいこと、つなぐ区切りは日本語・中国語が「、」でほかは「, 」、重複の取り除き方、削除マークの扱い） |

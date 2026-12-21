@@ -3,6 +3,7 @@
  * Tests loading, validation, and update behavior.
  */
 import { vi } from 'vitest'
+import { nextTick } from 'vue'
 
 vi.mock('@/i18n', () => ({
   default: { global: { t: (key: string) => key, locale: 'ja' } },
@@ -443,15 +444,38 @@ describe('useEditNlogView', () => {
 
   // 欄は書き換えると文字列を返す。文字列のまま送らず数値へ直す。負の金額（返金）は従来どおり通す
   test('文字列の負の整数は数値にして update_nlog へ送る', async () => {
-    const props = createNlogProps(500)
+    const props = createNlogProps(-500)
     const emits = vi.fn()
     const view = useEditNlogView({ props, emits })
+    // 欄には符号の無い金額を出し、使ったお金か入ったお金かは切り替えで出す
+    expect(view.nlog_amount_value.value).toBe(500)
+    expect(view.nlog_kind.value).toBe('expense')
     view.nlog_amount_value.value = '-300'
     await view.save()
     const errorCalls = emits.mock.calls.filter((c: unknown[]) => c[0] === 'received_errors')
     expect(errorCalls.length).toBe(0)
     const reqs = props.gkill_api.update_nlog.mock.calls.map((call: unknown[]) => call[0] as { nlog: { amount: unknown } })
     expect(reqs.map(req => req.nlog.amount)).toEqual([-300])
+  })
+
+  test('支出から収入へ切り替えるだけで更新になり、プラスで送る', async () => {
+    const props = createNlogProps(-500)
+    const emits = vi.fn()
+    const view = useEditNlogView({ props, emits })
+    view.nlog_kind.value = 'income'
+    await view.save()
+    const reqs = props.gkill_api.update_nlog.mock.calls.map((call: unknown[]) => call[0] as { nlog: { amount: unknown } })
+    expect(reqs.map(req => req.nlog.amount)).toEqual([500])
+  })
+
+  test('保存済みの金額を触らずに保存すると、更新なしとして止まる', async () => {
+    const props = createNlogProps(-500)
+    // 記録本体と支出で日時がずれていると、日時の変更として更新になってしまう
+    props.kyou.typed_nlog.related_time = props.kyou.related_time
+    const emits = vi.fn()
+    const view = useEditNlogView({ props, emits })
+    await view.save()
+    expect(props.gkill_api.update_nlog).not.toHaveBeenCalled()
   })
 })
 
@@ -469,6 +493,70 @@ describe('useEditURLogView', () => {
     const emits = vi.fn()
     const view = useEditURLogView({ props, emits })
     expect(view.url.value).toBe('https://example.com')
+  })
+
+  describe('再取得', () => {
+    // 開いた直後は記録を読み込んでいて、終わると入力欄が元の値になる。それを待ってから操作する
+    async function create_view() {
+      const time = new Date('2025-03-15T09:00:00')
+      const props = createTypedKyouProps('urlog', 'typed_urlog', {
+        id: 'urlog-1', url: 'https://example.com', title: 'Example', description: '説明',
+        favicon_image: 'icon', thumbnail_image: 'thumbnail',
+        related_time: time, create_time: time, update_time: time,
+        create_app: 'gkill', create_device: 'test', create_user: 'admin',
+        update_app: 'gkill', update_device: 'test', update_user: 'admin',
+      })
+      const view = useEditURLogView({ props, emits: vi.fn() })
+      await vi.waitFor(() => expect(view.url.value).toBe('https://example.com'))
+      await vi.waitFor(() => expect(view.is_loading.value).toBe(false))
+      const sent = () => props.gkill_api.update_urlog.mock.calls.map((call: unknown[]) => call[0] as { re_get_urlog_content: boolean, urlog: Record<string, unknown> })
+      return { view, sent }
+    }
+
+    test('最初はオフで、日時だけ直しても説明と画像を消さず、取り直しも頼まない', async () => {
+      const { view, sent } = await create_view()
+      expect(view.re_get_urlog_content.value).toBe(false)
+      view.related_time_string.value = '10:00:00'
+      await view.save()
+      expect(sent()).toHaveLength(1)
+      expect(sent()[0].re_get_urlog_content).toBe(false)
+      expect(sent()[0].urlog).toMatchObject({ description: '説明', favicon_image: 'icon', thumbnail_image: 'thumbnail' })
+    })
+
+    test('URL を変えると自動でオンになり、元に戻すとオフになる', async () => {
+      const { view, sent } = await create_view()
+      view.url.value = 'https://example.com/new'
+      await nextTick()
+      expect(view.re_get_urlog_content.value).toBe(true)
+      view.url.value = 'https://example.com'
+      await nextTick()
+      expect(view.re_get_urlog_content.value).toBe(false)
+      view.url.value = 'https://example.com/new'
+      await nextTick()
+      await view.save()
+      expect(sent()[0].re_get_urlog_content).toBe(true)
+      // 取れなかった項目に前の値を残せるよう、今の値も一緒に送る
+      expect(sent()[0].urlog).toMatchObject({ description: '説明', favicon_image: 'icon', thumbnail_image: 'thumbnail' })
+    })
+
+    test('利用者が外したあとに URL を変えても、勝手に入れ直さない', async () => {
+      const { view } = await create_view()
+      view.url.value = 'https://example.com/new'
+      await nextTick()
+      view.re_get_urlog_content.value = false
+      view.onChangedReGetURLogContent()
+      view.url.value = 'https://example.com/new2'
+      await nextTick()
+      expect(view.re_get_urlog_content.value).toBe(false)
+    })
+
+    test('チェックを入れただけでも保存できる', async () => {
+      const { view, sent } = await create_view()
+      view.re_get_urlog_content.value = true
+      view.onChangedReGetURLogContent()
+      await view.save()
+      expect(sent()[0].re_get_urlog_content).toBe(true)
+    })
   })
 
   test('returns expected interface', () => {
@@ -555,6 +643,22 @@ describe('useEditKCView', () => {
     const emits = vi.fn()
     const view = useEditKCView({ props, emits })
     expect(view.title.value).toBe('テストKC')
+  })
+
+  test('欄が返す文字列は数値にして update_kc へ送り、リセットで数値も元に戻る', async () => {
+    const props = createTypedKyouProps('kc', 'typed_kc', {
+      id: 'kc-1', title: 'テストKC', num_value: 42,
+      related_time: new Date(), create_time: new Date(), update_time: new Date(),
+      create_app: 'gkill', create_device: 'test', create_user: 'admin',
+      update_app: 'gkill', update_device: 'test', update_user: 'admin',
+    })
+    const view = useEditKCView({ props, emits: vi.fn() })
+    view.num_value.value = '064.2'
+    await view.save()
+    const sent = props.gkill_api.update_kc.mock.calls.map((call: unknown[]) => (call[0] as { kc: { num_value: unknown } }).kc.num_value)
+    expect(sent).toEqual([64.2])
+    view.reset()
+    expect(view.num_value.value).toBe(42)
   })
 
   test('returns expected interface', () => {

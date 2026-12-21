@@ -64,6 +64,31 @@ test.describe('GUI Delete Flows', () => {
     })
   }
 
+  // 元のメモを消すと、付けたタグとテキストも消える。消す前に、確認画面で分かること
+  test('削除の確認画面に、いっしょに消えるものと、元に戻せないことが出る', async ({ page }) => {
+    const label = makeUniqueLabel('delete_targets')
+    // 確認画面は長い名前を途中で切るので、切られない長さにする
+    const tag = makeUniqueLabel('g')
+    const text = makeUniqueLabel('t')
+    await submitKftlText(page, `。${tag}\nーー\n${text}\nーー\n${label}`)
+    await navigateToRykv(page)
+
+    const record = await waitForKyouByText(page, label)
+    await record.click({ button: 'right', force: true })
+    await clickContextMenuItem(page, MENU.delete)
+
+    const targets = page.locator('.confirm_delete_kyou_targets')
+    await expect(targets).toContainText('いっしょに消えるもの')
+    await expect(targets).toContainText(tag)
+    await expect(targets).toContainText(text)
+    await expect(targets).toContainText('画面からは元に戻せません')
+
+    // 完了の通知は数秒で消えるので、押す前から待つ
+    const deleted_message = page.getByText('削除しました').first().waitFor({ timeout: 30000 })
+    await confirmDelete(page)
+    await deleted_message
+  })
+
   test('Mi をコンテキストメニューから削除するとMi画面から消える', async ({ page }) => {
     const label = makeUniqueLabel('mi_delete')
     await submitKftlText(page, `ーみ\n${label}`)

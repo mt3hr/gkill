@@ -461,7 +461,7 @@ JSON API 側がボディで `session_id` を送る設計になっているため
 | **サイズ上限** | レスポンスボディの読み取りサイズに上限を設定 |
 | **タイムアウト** | リクエスト全体にタイムアウトを設定 |
 
-外向き取得そのものの抑止は経路ごとに異なる: `/api/add_urlog` は `skip_fetch_metadata` / `skip_fetch_favicon` で項目別に抑止できる（デフォルトは取得する。MCP の `gkill_add_urlog` の `fetch_metadata:false` / `fetch_favicon:false` がこの2項目に変換される）。`/api/update_urlog` はリクエストで `re_get_urlog_content:true` を明示したときだけ再取得し（MCP は送らない）、`/api/urlog_bookmarklet` は常に取得する（URLしか送られてこないため）。KFTL 経由の URL 記録は元から一切取得しない。
+外向き取得そのものの抑止は経路ごとに異なる: `/api/add_urlog` は `skip_fetch_metadata` / `skip_fetch_favicon` で項目別に抑止できる（デフォルトは取得する。MCP の `gkill_add_urlog` の `fetch_metadata:false` / `fetch_favicon:false` がこの2項目に変換される）。`/api/update_urlog` はリクエストで `re_get_urlog_content:true` を明示したときだけ再取得し（MCP は送らない。取れなかった説明・サムネイル・favicon にはリクエストの値を残す）、`/api/urlog_bookmarklet` は常に取得する（URLしか送られてこないため）。KFTL 経由の URL 記録は元から一切取得しない。どの経路でも、LAN の中を指す URL（プライベート IP・ドットの無い名前・`.local` など・引いた結果がプライベート IP の名前・引けない名前）の favicon は取りに行かない（取得先が外部のサービスなので、社内の機器の名前が外へ出る。`reps.isInternalHostname`）。
 
 ### 2.11 パストラバーサル対策の集約（SecureJoin）と、スキル保存層の独自防御
 
@@ -575,7 +575,7 @@ Android APK 同梱の gkill_server はデータの保存先（`--gkill_home_dir`
 
 ### 3.6 クライアント側エラーコード（ERR9xxxxx）
 
-サーバの `ERR0xxxxx` とは別系統で、クライアントだけで発生するエラーに `ERR9xxxxx` を割り当てている。定義は `src/client/classes/api/message/gkill_error.ts` の `GkillErrorCodes` enum（`ERR900001`〜`ERR900103` の103件）。サーバには存在しないコードで、`received_errors` イベントに乗ってそのまま画面に出る。
+サーバの `ERR0xxxxx` とは別系統で、クライアントだけで発生するエラーに `ERR9xxxxx` を割り当てている。定義は `src/client/classes/api/message/gkill_error.ts` の `GkillErrorCodes` enum（`ERR900001`〜`ERR900105` の105件）。サーバには存在しないコードで、`received_errors` イベントに乗ってそのまま画面に出る。
 
 | コード | 名前 | 説明 |
 |---|---|---|
@@ -584,6 +584,8 @@ Android APK 同梱の gkill_server はデータの保存先（`--gkill_home_dir`
 | `ERR900101` | unexpected_client_error | どこでも処理されなかった例外（`unhandledrejection` / `window.onerror` / `app.config.errorHandler`）をフィードへ出すときのコード |
 | `ERR900102` | nlog_amount_is_not_integer | 支出の追加・編集画面で金額が整数でない（`1.5` など）。送らずに止める。サーバも小数を `ERR000035` / `ERR000074`（400）で返す |
 | `ERR900103` | semantic_min_score_is_invalid | 設定画面の「意味検索で表示する近さの下限」が数でないか、-1〜1 の範囲に無い。保存せずに止める |
+| `ERR900104` | application_config_child_dialog_is_open | 設定画面の中で開いた編集画面を閉じないまま、設定の「適用」「再読込」「ログアウト」や表示の切り替えを押した。進むと編集中の内容が消えるので止める |
+| `ERR900105` | application_config_is_unsaved | 設定画面に保存していない変更が残ったまま「再読込」「ログアウト」を押した |
 | `ERR900093` | （欠番） | 連鎖削除の深さ超過。連鎖削除をサーバへ移した（ADR-0636）ので、今はサーバの `ERR000451` が返る |
 | `ERR900094` | cascade_delete_failed | 連鎖削除が想定外の例外で失敗した |
 | `ERR900095` | failed_delete_tag | タグ削除の確認ダイアログが例外で失敗した |

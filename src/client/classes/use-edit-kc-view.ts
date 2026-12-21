@@ -8,6 +8,7 @@ import { UpdateKCRequest } from '@/classes/api/req_res/update-kc-request'
 import moment from 'moment'
 import { GkillErrorCodes } from '@/classes/api/message/gkill_error'
 import delete_gkill_kyou_cache from '@/classes/delete-gkill-cache'
+import { parse_kc_num_value } from '@/classes/kc-num-value'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
 import type { ComponentRef } from '@/classes/component-ref'
 import { useConfirmUnknownTag } from '@/classes/use-confirm-unknown-tag'
@@ -33,7 +34,7 @@ export function useEditKCView(options: {
     const is_busy = computed(() => is_loading.value || is_requested_submit.value)
     const cloned_kyou: Ref<Kyou> = ref(props.kyou.clone())
     const title: Ref<string> = ref(cloned_kyou.value.typed_kc ? cloned_kyou.value.typed_kc.title : "")
-    const num_value: Ref<number> = ref(cloned_kyou.value.typed_kc ? cloned_kyou.value.typed_kc.num_value : 0)
+    const num_value: Ref<number | string> = ref(cloned_kyou.value.typed_kc ? cloned_kyou.value.typed_kc.num_value : 0)
     const related_date_typed: Ref<Date> = ref(moment(cloned_kyou.value.related_time).toDate())
     const related_date_string: Ref<string> = computed(() => moment(related_date_typed.value).format("YYYY-MM-DD"))
     const related_time_string: Ref<string> = ref(moment(cloned_kyou.value.related_time).format("HH:mm:ss"))
@@ -67,7 +68,7 @@ export function useEditKCView(options: {
         if (!kc) {
             return false
         }
-        return !(kc.title === title.value && kc.num_value === num_value.value &&
+        return !(kc.title === title.value && kc.num_value === parse_kc_num_value(num_value.value) &&
             moment(kc.related_time).toDate().getTime() === moment(related_date_string.value + " " + related_time_string.value).toDate().getTime())
     }
 
@@ -101,7 +102,7 @@ export function useEditKCView(options: {
             }
 
             // 数値入力チェック
-            if (num_value.value === null) {
+            if (parse_kc_num_value(num_value.value) === null) {
                 const error = new GkillError()
                 error.error_code = GkillErrorCodes.kc_num_value_is_blank
                 error.error_message = i18n.global.t("KC_NUM_VALUE_IS_BLANK_MESSAGE")
@@ -172,6 +173,16 @@ export function useEditKCView(options: {
                 return
             }
 
+            // 確認ダイアログは非モーダルなので、確認中に数値欄を書き換えられる。送る値はここで読み直す
+            const parsed_num_value = parse_kc_num_value(num_value.value)
+            if (parsed_num_value === null) {
+                const error = new GkillError()
+                error.error_code = GkillErrorCodes.kc_num_value_is_blank
+                error.error_message = i18n.global.t("KC_NUM_VALUE_IS_BLANK_MESSAGE")
+                emits('received_errors', [error])
+                return
+            }
+
             // 本体の更新とタグの変更を1つの tx に積んで commit_tx で確定する（全部書くか、何も書かないか）。
             // tx 中の update_* は応答に Kyou もタグも載せられないので、実体は commit 後に取り直す
             const body_changed = is_body_changed()
@@ -183,7 +194,7 @@ export function useEditKCView(options: {
                 if (body_changed) {
                     const updated_kc = kc.clone()
                     updated_kc.title = title.value
-                    updated_kc.num_value = num_value.value
+                    updated_kc.num_value = parsed_num_value
                     updated_kc.related_time = moment(related_date_string.value + " " + related_time_string.value).toDate()
                     updated_kc.update_app = "gkill"
                     updated_kc.update_device = props.application_config.device
@@ -260,6 +271,7 @@ export function useEditKCView(options: {
 
     function reset(): void {
         title.value = cloned_kyou.value.typed_kc ? cloned_kyou.value.typed_kc.title : ""
+        num_value.value = cloned_kyou.value.typed_kc ? cloned_kyou.value.typed_kc.num_value : 0
         related_date_typed.value = moment(cloned_kyou.value.related_time).toDate()
         related_time_string.value = moment(cloned_kyou.value.related_time).format("HH:mm:ss")
         kyou_tags_view.value?.reset()

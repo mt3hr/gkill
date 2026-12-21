@@ -270,7 +270,7 @@ Go shopping
     <strong>Note:</strong> Repositories can also be set outside the home directory. If you bring in files from folders outside it, Git commit history and so on, copying only the home directory will miss them. Include the storage locations of all the repositories you have set in your backup as well, at the same time as the main data.
   </div>
   <div class="tip">
-    <strong>Check that you can restore:</strong> A backup is only “a success once you can restore it”. Now and then, actually restore it to a place other than the one you normally use, and make sure gkill starts normally and your records can be searched. That way you find anything missing or out of step before you really need it.
+    <strong>Check that you can restore:</strong> A backup is only “a success once you can restore it”. Now and then, actually restore it to a place other than the one you normally use, and make sure gkill starts normally and your records can be searched. That way you find anything missing or out of step before you really need it. Even when you restore to another place, if a repository still points to the original place, <strong>records you write as a test go into your original data</strong>. If you see “Note: some records are written outside this home” when gkill starts, quit without writing anything.
   </div>
 
   <h2>Related pages</h2>

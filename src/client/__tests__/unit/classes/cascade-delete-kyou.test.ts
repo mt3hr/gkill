@@ -31,7 +31,7 @@ vi.mock('@/classes/delete-gkill-cache', () => ({
   delete_gkill_config_cache: vi.fn().mockResolvedValue(undefined),
 }))
 
-import { build_cascade_delete_failed_error, build_deleted_kyou_stub, cascade_delete_kyou } from '@/classes/cascade-delete-kyou'
+import { build_cascade_delete_failed_error, build_delete_target_lines, build_deleted_kyou_stub, cascade_delete_kyou } from '@/classes/cascade-delete-kyou'
 import delete_gkill_kyou_cache from '@/classes/delete-gkill-cache'
 
 interface DeletedRecordStub {
@@ -160,5 +160,29 @@ describe('build_cascade_delete_failed_error', () => {
     const error = build_cascade_delete_failed_error()
     expect(error.error_code).toBe('ERR900094')
     expect(error.error_message).toBe('FAILED_DELETE_KYOU_NOTHING_DELETED_MESSAGE')
+  })
+})
+
+describe('build_delete_target_lines', () => {
+  const target = (data_type: string, label = '') => ({ id: `${data_type}-${label}`, data_type, label })
+
+  it('無ければ1行も作らない', () => {
+    expect(build_delete_target_lines([])).toEqual([])
+  })
+
+  it('種類ごとに1行にまとめ、タスクとリポストを先に出す', () => {
+    const lines = build_delete_target_lines([target('tag', 'TagA'), target('rekyou'), target('tag', 'TagB'), target('mirekyou', 'Inbox')])
+    // i18n をモックしているので見出しはキーのまま
+    expect(lines).toEqual([
+      'DELETE_KYOU_TARGET_COUNT_MESSAGE (Inbox)',
+      'DELETE_KYOU_TARGET_COUNT_MESSAGE',
+      'DELETE_KYOU_TARGET_COUNT_MESSAGE (TagA, TagB)',
+    ])
+  })
+
+  it('同じ名前は1回だけ、4つめからは … にし、長い本文と改行は縮める', () => {
+    expect(build_delete_target_lines([target('tag', 'TagA'), target('tag', 'TagA')])[0]).toMatch(/\(TagA\)$/)
+    expect(build_delete_target_lines(['A', 'B', 'C', 'D'].map(name => target('tag', name)))[0]).toMatch(/\(A, B, C, …\)$/)
+    expect(build_delete_target_lines([target('text', `1行目\n${'あ'.repeat(30)}`)])[0]).toMatch(/\(1行目 あ{16}…\)$/)
   })
 })

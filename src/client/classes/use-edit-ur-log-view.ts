@@ -1,5 +1,5 @@
 import { i18n } from '@/i18n'
-import { computed, type Ref, ref } from 'vue'
+import { computed, type Ref, ref, watch } from 'vue'
 import moment from 'moment'
 import { GkillError } from '@/classes/api/gkill-error'
 import { UpdateURLogRequest } from '@/classes/api/req_res/update-ur-log-request'
@@ -37,7 +37,10 @@ export function useEditURLogView(options: {
     const related_date_typed: Ref<Date> = ref(moment(cloned_kyou.value.typed_urlog ? cloned_kyou.value.typed_urlog.related_time : "").toDate())
     const related_date_string: Ref<string> = computed(() => moment(related_date_typed.value).format("YYYY-MM-DD"))
     const related_time_string: Ref<string> = ref(moment(cloned_kyou.value.typed_urlog ? cloned_kyou.value.typed_urlog.related_time : "").format("HH:mm:ss"))
-    const re_get_urlog_content: Ref<boolean> = ref(true)
+    // 説明と画像をページから取り直すか。URL を変えたときだけ自動でオンにする。
+    // 一度でも利用者が入れ外ししたら、その後に URL を変えても触らない（外したものを勝手に入れ直さない）
+    const re_get_urlog_content: Ref<boolean> = ref(false)
+    let is_re_get_chosen_by_user = false
     const show_kyou: Ref<boolean> = ref(false)
     const show_related_date_menu = ref(false)
     const show_related_time_menu = ref(false)
@@ -45,7 +48,18 @@ export function useEditURLogView(options: {
     // ── CRUD relay handlers ──
     const crudRelayHandlers = build_kyou_view_relay(emits)
 
+    // ── Watchers ──
+    watch(url, () => {
+        if (!is_re_get_chosen_by_user) {
+            re_get_urlog_content.value = url.value !== (cloned_kyou.value.typed_urlog?.url ?? "")
+        }
+    })
+
     // ── Business logic ──
+    function onChangedReGetURLogContent(): void {
+        is_re_get_chosen_by_user = true
+    }
+
     async function load(): Promise<void> {
         try {
             is_loading.value = true
@@ -65,6 +79,8 @@ export function useEditURLogView(options: {
         url.value = cloned_kyou.value.typed_urlog ? cloned_kyou.value.typed_urlog.url : ""
         related_date_typed.value = moment(cloned_kyou.value.typed_urlog ? cloned_kyou.value.typed_urlog.related_time : "").toDate()
         related_time_string.value = moment(cloned_kyou.value.typed_urlog ? cloned_kyou.value.typed_urlog.related_time : "").format("HH:mm:ss")
+        is_re_get_chosen_by_user = false
+        re_get_urlog_content.value = false
         kyou_tags_view.value?.reset()
     }
 
@@ -79,7 +95,8 @@ export function useEditURLogView(options: {
         if (!urlog) {
             return false
         }
-        return !(urlog.title === title.value &&
+        // 「再取得」にチェックが入っていれば、ほかを変えていなくても取り直すために保存する
+        return re_get_urlog_content.value || !(urlog.title === title.value &&
             urlog.url === url.value &&
             moment(urlog.related_time).toDate().getTime() === moment(related_date_string.value + " " + related_time_string.value).toDate().getTime())
     }
@@ -191,16 +208,11 @@ export function useEditURLogView(options: {
                     updated_urlog.update_time = new Date(Date.now())
                     updated_urlog.update_user = props.application_config.user_id
 
-                    // 再取得の場合、URLとタイトル以外をブランクにする
-                    if (re_get_urlog_content.value) {
-                        updated_urlog.description = ""
-                        updated_urlog.favicon_image = ""
-                        updated_urlog.thumbnail_image = ""
-                    }
-
                     await delete_gkill_kyou_cache(updated_urlog.id)
                     const req = new UpdateURLogRequest()
                     req.urlog = updated_urlog
+                    // 取り直すのも、取れなかった項目に今の値を残すのもサーバが行う
+                    req.re_get_urlog_content = re_get_urlog_content.value
                     req.tx_id = tx_id
                     const res = await props.gkill_api.update_urlog(req)
                     if (res.errors && res.errors.length !== 0) {
@@ -300,6 +312,7 @@ export function useEditURLogView(options: {
         reset,
         now_to_related_date_time,
         reset_related_date_time,
+        onChangedReGetURLogContent,
 
         // Event relay objects
         crudRelayHandlers,

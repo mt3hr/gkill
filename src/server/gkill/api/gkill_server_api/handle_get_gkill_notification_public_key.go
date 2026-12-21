@@ -97,5 +97,9 @@ func (g *GkillServerAPI) HandleGetGkillNotificationPublicKey(w http.ResponseWrit
 		return
 	}
 
+	// 通知サービスがオフなら空のまま返す。画面は空なら登録せず、ブラウザの通知の許可も求めない
+	if !currentServerConfig.UseGkillNotification {
+		return
+	}
 	response.GkillNotificationPublicKey = currentServerConfig.GkillNotificationPublicKey
 }

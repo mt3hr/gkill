@@ -95,6 +95,13 @@ func putCurrentConfigDBs(t *testing.T, configDir string) {
 	}
 }
 
+func mkdirAll(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatalf("MkdirAll failed: %v", err)
+	}
+}
+
 func recordedVersion(t *testing.T, configDir string) *int {
 	t.Helper()
 	version, err := readDataVersion(context.Background(), filepath.Join(configDir, ServerConfigDBName))
@@ -373,8 +380,9 @@ func TestInspectAsksEveryStepEvenWhenRecordedVersionIsCurrent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Inspect failed: %v", err)
 	}
-	if len(status.Pending) != len(steps) {
-		t.Errorf("Pending = %d 手順, want %d（記録されたバージョンで手順を飛ばした）", len(status.Pending), len(steps))
+	// 手順 2→3（保存先の書き方）だけは記録されたバージョンを見る。古い書き方のままでも起動できるため（ADR-0233）
+	if len(status.Pending) != 2 || status.Pending[0].From != 0 || status.Pending[1].From != 1 {
+		t.Errorf("Pending = %+v, want 手順 0→1 と 1→2（記録されたバージョンで手順を飛ばした）", status.Pending)
 	}
 	if status.UpToDate() {
 		t.Error("古い account.db があるのに最新と判定した")

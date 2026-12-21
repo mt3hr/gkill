@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { checkGkillServer } from './check-server'
 import { loginAsAdmin } from './helpers'
-import { makeUniqueLabel, navigateToMi, submitKftlText } from './crud-helpers'
+import { makeUniqueLabel, navigateToMi, searchByKeyword, searchFromSidebar, submitKftlText } from './crud-helpers'
 
 test.beforeAll(async () => {
   const alive = await checkGkillServer()
@@ -55,6 +55,9 @@ test.describe('共有したタスク画面のカレンダー', () => {
       await route.fulfill({ response, json: body })
     })
     await navigateToMi(page)
+    // 一覧は見えている行だけを描く。ほかの spec が作ったタスクが先に並んで描画範囲から外れないよう、1件に絞ってから共有する
+    await searchByKeyword(page, label)
+    await searchFromSidebar(page)
     const added = page.waitForRequest((request) => request.url().includes('/api/add_share_kyou_list_info'))
     await page.locator('.v-navigation-drawer button').filter({ hasText: /^\s*共有\s*$/ }).first().click()
     const dialog = page.locator('.gkill-floating-dialog').last()

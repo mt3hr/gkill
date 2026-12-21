@@ -232,6 +232,40 @@ javascript: (function () {
 }());`).split("\n").join("").split("\t").join("")
     })
 
+    // ── Unsaved edit guard ──
+    // この画面の「適用」「再読込」「ログアウト」は、どれも最後にページを読み直すか移動する。
+    // 中で開いた編集画面の内容は、その画面の「適用」を押すまでここに届かないので、開いたまま進むと警告なしに消える。
+    const child_dialogs = [
+        new_board_name_dialog,
+        edit_device_struct_dialog,
+        edit_rep_struct_dialog,
+        edit_rep_type_struct_dialog,
+        edit_tag_struct_dialog,
+        edit_mi_board_struct_dialog,
+        edit_kftl_template_dialog,
+        edit_dnote_dialog,
+        edit_ryuu_dialog,
+        edit_saved_find_query_dialog,
+        server_config_dialog,
+        manage_skill_list_dialog,
+    ]
+
+    /** 編集が消える操作なら、止めて知らせて true を返す。is_leaving は保存せずに画面を離れる操作（再読込・ログアウト） */
+    function stop_if_edits_would_be_lost(is_leaving: boolean): boolean {
+        const error = new GkillError()
+        if (child_dialogs.some(dialog => dialog.value?.is_show_dialog === true)) {
+            error.error_code = GkillErrorCodes.application_config_child_dialog_is_open
+            error.error_message = i18n.global.t("CLOSE_CONFIG_CHILD_DIALOG_MESSAGE")
+        } else if (is_leaving && has_pending_child_edits.value) {
+            error.error_code = GkillErrorCodes.application_config_is_unsaved
+            error.error_message = i18n.global.t("SAVE_OR_CANCEL_APPLICATION_CONFIG_MESSAGE")
+        } else {
+            return false
+        }
+        emits('received_errors', [error])
+        return true
+    }
+
     // ── Business logic ──
     const sleep = (time: number) => new Promise<void>((r) => setTimeout(r, time))
 
@@ -302,6 +336,9 @@ javascript: (function () {
     }
 
     async function update_application_config(): Promise<void> {
+        if (stop_if_edits_would_be_lost(false)) {
+            return
+        }
         const semantic_min_score = parse_semantic_min_score()
         if (semantic_min_score !== null && !(semantic_min_score >= -1 && semantic_min_score <= 1)) {
             const error = new GkillError()
@@ -369,12 +406,18 @@ javascript: (function () {
 
     // シンプルの設定画面の「詳細表示に切り替える」。表示を変えて、ほかの変更と一緒に適用し、デフォルトの画面へ移る
     async function switch_display_mode_and_apply(next_display_mode: DisplayMode): Promise<void> {
+        if (stop_if_edits_would_be_lost(false)) {
+            return
+        }
         display_mode.value = next_display_mode
         navigate_after_apply = true
         await update_application_config()
     }
 
     async function logout(close_database: boolean): Promise<void> {
+        if (stop_if_edits_would_be_lost(true)) {
+            return
+        }
         const req = new LogoutRequest()
         req.close_database = close_database
         const res = await props.gkill_api.logout(req)
@@ -396,6 +439,9 @@ javascript: (function () {
     }
 
     async function reload_repositories(clear_file_caches: boolean): Promise<void> {
+        if (stop_if_edits_would_be_lost(true)) {
+            return
+        }
         const requested_reload_message = new GkillMessage()
         requested_reload_message.message = i18n.global.t("REQUESTED_RELOAD_TITLE")
         requested_reload_message.message_code = GkillMessageCodes.requested_reload

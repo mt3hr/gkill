@@ -29,7 +29,7 @@ import (
 //
 // バイナリのバージョンの文字列（package.json の値）とは比べない。開発版は "-dev" が付き、
 // version.json が埋め込まれないテストやオプションなしの go build では取れないので、比べる基準にならない。
-const CurrentDataVersion = 2
+const CurrentDataVersion = 3
 
 // dataVersionKey は configs/server_config.db の GKILL_META_INFO でデータのバージョンを持つキー。
 // server_config.db は起動時に最初に開かれ、どのホームにもあるのでここに置く。
@@ -72,6 +72,7 @@ func (s Step) description() string {
 var steps = []Step{
 	stepMoveDAOAutoMigrations,
 	stepAccountPasswordlessLocalLogin,
+	stepHomeRelativePaths,
 }
 
 // Status は移行の要否を調べた結果。

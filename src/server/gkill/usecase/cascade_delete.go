@@ -76,42 +76,12 @@ type cascadeDeleteStamp struct {
 // （device）です。MCP は自分のアプリ名と "mcp" を渡します。update_user は常に userID です。
 // 戻り値は消したもの全部（起点・付随データ・参照元）です。
 func (uc *UsecaseContext) DeleteKyouCascade(ctx context.Context, repositories *reps.GkillRepositories, userID, device, localeName string, targetID string, dataType string, updateApp string, updateDevice string) ([]CascadeDeletedRecord, []*message.GkillError, error) {
-	entity, ok := CascadeDeleteEntityOf(dataType)
-	if !ok {
-		err := fmt.Errorf("data type %q cannot be the root of a cascade delete", dataType)
-		slog.Log(ctx, gkill_log.Debug, "unsupported data type for cascade delete", "error", fmt.Sprintf("%q", err))
-		return nil, []*message.GkillError{{
-			ErrorCode:    message.DeleteKyouCascadeUnsupportedDataTypeError,
-			ErrorMessage: api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_DELETE_KYOU_NOTHING_DELETED_MESSAGE"}),
-			Cause:        err,
-		}}, nil
+	entity, root, rootUpdateTime, gkillErrors := findCascadeDeleteRoot(ctx, repositories, userID, device, localeName, targetID, dataType)
+	if len(gkillErrors) != 0 {
+		return nil, gkillErrors, nil
 	}
 	if updateApp == "" {
 		updateApp = "gkill"
-	}
-
-	// 起点の最新版。型別の GetXxx(id, nil) は最新版を返す。
-	root, rootUpdateTime, rootIsDeleted, err := getCascadeDeleteRoot(ctx, repositories, entity, targetID)
-	if err != nil {
-		err = fmt.Errorf("error at get cascade delete root user id = %s device = %s id = %s: %w", userID, device, targetID, err)
-		slog.Log(ctx, gkill_log.Debug, "error at get cascade delete root", "error", fmt.Sprintf("%q", err))
-		return nil, []*message.GkillError{{
-			ErrorCode:    message.DeleteKyouCascadeError,
-			ErrorMessage: api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_DELETE_KYOU_NOTHING_DELETED_MESSAGE"}),
-			Cause:        err,
-		}}, nil
-	}
-	if root == nil {
-		return nil, []*message.GkillError{{
-			ErrorCode:    message.DeleteKyouCascadeTargetNotFoundError,
-			ErrorMessage: api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_DELETE_KYOU_NOTHING_DELETED_MESSAGE"}),
-		}}, nil
-	}
-	if rootIsDeleted {
-		return nil, []*message.GkillError{{
-			ErrorCode:    message.DeleteKyouCascadeAlreadyDeletedError,
-			ErrorMessage: api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_DELETE_KYOU_NOTHING_DELETED_MESSAGE"}),
-		}}, nil
 	}
 
 	targets, gkillErrors := uc.discoverCascadeDeleteTargets(ctx, repositories, userID, device, localeName, targetID)
@@ -165,6 +135,83 @@ func (uc *UsecaseContext) DeleteKyouCascade(ctx context.Context, repositories *r
 		deleted = append(deleted, CascadeDeletedRecord{ID: notification.ID, DataType: "notification"})
 	}
 	return deleted, nil, nil
+}
+
+// CascadeDeleteTarget は連鎖削除でいっしょに消えるもの（起点以外）の1件。Label は利用者に見せる中身で、
+// タグ名・テキストの本文・通知の本文・リポストタスクのボード名。リポストは中身を持たないので空。
+type CascadeDeleteTarget struct {
+	ID       string
+	DataType string
+	Label    string
+}
+
+// FindDeleteKyouCascadeTargets は、記録を DeleteKyouCascade で消すといっしょに消えるもの（起点以外）を返します。何も書きません。
+//
+// 削除の確認画面が、消す前に範囲を見せるために使います。探索は DeleteKyouCascade と同じ関数なので、
+// 見せたものと実際に消えるものが食い違いません（ADR-0721）。断る条件（起点にできない種別・無い・削除済み）も同じです。
+func (uc *UsecaseContext) FindDeleteKyouCascadeTargets(ctx context.Context, repositories *reps.GkillRepositories, userID, device, localeName string, targetID string, dataType string) ([]CascadeDeleteTarget, []*message.GkillError) {
+	if _, _, _, gkillErrors := findCascadeDeleteRoot(ctx, repositories, userID, device, localeName, targetID, dataType); len(gkillErrors) != 0 {
+		return nil, gkillErrors
+	}
+	targets, gkillErrors := uc.discoverCascadeDeleteTargets(ctx, repositories, userID, device, localeName, targetID)
+	if len(gkillErrors) != 0 {
+		return nil, gkillErrors
+	}
+	found := []CascadeDeleteTarget{}
+	for _, mirekyou := range targets.mirekyous {
+		found = append(found, CascadeDeleteTarget{ID: mirekyou.ID, DataType: "mirekyou", Label: mirekyou.BoardName})
+	}
+	for _, rekyou := range targets.rekyous {
+		found = append(found, CascadeDeleteTarget{ID: rekyou.ID, DataType: "rekyou"})
+	}
+	for _, tag := range targets.tags {
+		found = append(found, CascadeDeleteTarget{ID: tag.ID, DataType: "tag", Label: tag.Tag})
+	}
+	for _, text := range targets.texts {
+		found = append(found, CascadeDeleteTarget{ID: text.ID, DataType: "text", Label: text.Text})
+	}
+	for _, notification := range targets.notifications {
+		found = append(found, CascadeDeleteTarget{ID: notification.ID, DataType: "notification", Label: notification.Content})
+	}
+	return found, nil
+}
+
+// findCascadeDeleteRoot は起点の種別と最新版を調べる。起点にできない種別・無い記録・削除済みの記録はエラーにする。
+func findCascadeDeleteRoot(ctx context.Context, repositories *reps.GkillRepositories, userID, device, localeName string, targetID string, dataType string) (string, any, time.Time, []*message.GkillError) {
+	entity, ok := CascadeDeleteEntityOf(dataType)
+	if !ok {
+		err := fmt.Errorf("data type %q cannot be the root of a cascade delete", dataType)
+		slog.Log(ctx, gkill_log.Debug, "unsupported data type for cascade delete", "error", fmt.Sprintf("%q", err))
+		return "", nil, time.Time{}, []*message.GkillError{{
+			ErrorCode:    message.DeleteKyouCascadeUnsupportedDataTypeError,
+			ErrorMessage: api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_DELETE_KYOU_NOTHING_DELETED_MESSAGE"}),
+			Cause:        err,
+		}}
+	}
+	// 起点の最新版。型別の GetXxx(id, nil) は最新版を返す。
+	root, rootUpdateTime, rootIsDeleted, err := getCascadeDeleteRoot(ctx, repositories, entity, targetID)
+	if err != nil {
+		err = fmt.Errorf("error at get cascade delete root user id = %s device = %s id = %s: %w", userID, device, targetID, err)
+		slog.Log(ctx, gkill_log.Debug, "error at get cascade delete root", "error", fmt.Sprintf("%q", err))
+		return "", nil, time.Time{}, []*message.GkillError{{
+			ErrorCode:    message.DeleteKyouCascadeError,
+			ErrorMessage: api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_DELETE_KYOU_NOTHING_DELETED_MESSAGE"}),
+			Cause:        err,
+		}}
+	}
+	if root == nil {
+		return "", nil, time.Time{}, []*message.GkillError{{
+			ErrorCode:    message.DeleteKyouCascadeTargetNotFoundError,
+			ErrorMessage: api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_DELETE_KYOU_NOTHING_DELETED_MESSAGE"}),
+		}}
+	}
+	if rootIsDeleted {
+		return "", nil, time.Time{}, []*message.GkillError{{
+			ErrorCode:    message.DeleteKyouCascadeAlreadyDeletedError,
+			ErrorMessage: api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_DELETE_KYOU_NOTHING_DELETED_MESSAGE"}),
+		}}
+	}
+	return entity, root, rootUpdateTime, nil
 }
 
 // discardCascadeDeleteTx は temp rep に積んだ行を捨てる。失敗はログだけ（本命のエラーが別にあり、これは後始末。

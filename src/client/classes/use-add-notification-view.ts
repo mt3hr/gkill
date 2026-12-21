@@ -6,6 +6,7 @@ import type { AddNotificationViewProps } from '@/pages/views/add-notification-vi
 import { AddNotificationRequest } from '@/classes/api/req_res/add-notification-request'
 import moment from 'moment'
 import { GkillErrorCodes } from '@/classes/api/message/gkill_error'
+import { useNotificationServiceState } from '@/classes/use-notification-service-state'
 import delete_gkill_kyou_cache from '@/classes/delete-gkill-cache'
 import type { Tag } from '@/classes/datas/tag'
 import type { Text } from '@/classes/datas/text'
@@ -29,6 +30,7 @@ export function useAddNotificationView(options: {
 
     const show_notification_date_menu = ref(false)
     const show_notification_time_menu = ref(false)
+    const { is_notification_service_disabled } = useNotificationServiceState(props.gkill_api)
 
     // ── Business logic ──
     async function save(): Promise<void> {
@@ -132,6 +134,7 @@ export function useAddNotificationView(options: {
 
     return {
         // State
+        is_notification_service_disabled,
         is_requested_submit,
         show_kyou,
         content_value,

@@ -40,6 +40,7 @@ func overrideFaviconFetchFunc(t *testing.T, impl func(hostname string) ([]byte, 
 	orig := fetchFaviconBytes
 	fetchFaviconBytes = impl
 	t.Cleanup(func() { fetchFaviconBytes = orig })
+	overrideHostLookupPublic(t)
 }
 
 // 保存を断る URL（javascript: など）のときは、抑止を頼まれていなくても外へ取りに行かない。

@@ -9,7 +9,7 @@ Vue コンポーネント（`pages/`）から使用されるロジック層。
 
 ```
 classes/
-├── (ルートファイル 419個)        # use-*.ts Composable + ユーティリティ
+├── (ルートファイル 421個)        # use-*.ts Composable + ユーティリティ
 ├── api/                        # GkillAPI クライアント → api/README.md
 ├── datas/                      # データモデル → datas/README.md
 ├── dnote/                      # Dynamic Note システム → dnote/README.md
@@ -221,10 +221,12 @@ Vue 3 の Composable パターン（`use-*.ts`）でコンポーネントのロ�
 | `similar-kyous-query.ts` | 「類似検索」の列とダイアログの条件を作る、貼り付けた URL から ID を取り出す（ADR-0126） |
 | `similar-kyous-column.ts` | ライフログビューの中かどうかを伝える。中なら「類似検索」を右端の列で、ほかの画面ならダイアログで開く |
 | `kyou-reload.ts` | Kyou を最新化する唯一の関数群（`refresh_kyou` / `refresh_kyou_in_list` / `build_mi_reload_query`）。同じ更新から発生した再取得は `new_reload_batch()` の値を共有して1回にまとめる。再取得中は `is_kyou_reloading(id)` が true |
-| `cascade-delete-kyou.ts` | Kyou 削除時の連鎖削除。付随する Tag / Text / Notification と、その Kyou を参照している ReKyou / MiReKyou も論理削除する。処理はサーバの `/api/delete_kyou_cascade`（MCP と同じ1実装）で、ここは呼んで結果を画面へ反映するだけ |
+| `cascade-delete-kyou.ts` | Kyou 削除時の連鎖削除。付随する Tag / Text / Notification と、その Kyou を参照している ReKyou / MiReKyou も論理削除する。処理はサーバの `/api/delete_kyou_cascade`（MCP と同じ1実装）で、ここは呼んで結果を画面へ反映するだけ。`find_cascade_delete_targets` は確認画面に出す「一緒に消えるもの」を調べる |
 | `drag-drop-indicator.ts` | ドラッグ&ドロップの並べ替えで「どこに入るか」を見せる挿入線。**dragover の線と drop の挿入先を同じ `decide_drop_position()` で決める**（横断規約。drop だけに別の判定を書くと「線は下なのに上に入る」）。線の状態は「いま出している要素1つ」をモジュールで持ってクラスを直接付け外しする（数百ノードの構造ツリーに reactive 状態を配らない）。構造ツリー（`use-foldable-struct.ts`）・集計ビュー（`use-dnote-item-view.ts` / `use-dnote-item-list-view.ts` / `use-dnote-item-table-view.ts`）・関連情報の編集（`use-ryuu-item-view.ts`）が共用。守るテスト: `drag-drop-indicator.test.ts` / `drag-drop-source-scan.test.ts` |
 | `file-base64.ts` | ファイルと base64 の相互変換（`read_file_as_data_url` / `base64_to_blob`）。サーバとのファイルのやりとりは JSON の中の base64 で行う（`gkill_fetch` が JSON 以外の応答を受け付けず、セッションも本文の JSON で渡すため）。ファイルアップロード（`use-upload-file-view.ts`）とスキルの zip の送受信で共用 |
-| `nlog-amount.ts` | 支出の金額欄の値を送る金額（整数）へ直す `parse_nlog_amount`。追加画面と編集画面の共通。空・読めない値は `nlog_amount_is_blank`、小数は `nlog_amount_is_not_integer` で止め、負の整数は通す（サーバの書き込みは金額を整数でしか受け付けない） |
+| `nlog-amount.ts` | 支出の金額欄の値と「支出 / 収入」を、送る金額（符号つきの整数）へ直す `parse_nlog_amount` と、その逆の `split_nlog_amount`。追加画面と編集画面の共通。空・読めない値は `nlog_amount_is_blank`、小数は `nlog_amount_is_not_integer` で止める。符号は種類だけで決まり、欄に負の数を打っても二重に反転しない（ADR-0427） |
+| `kc-num-value.ts` | 数値記録の数値欄の値を、送る数値へ直す `parse_kc_num_value`。追加画面と編集画面の共通。空・読めない値は null |
+| `use-notification-service-state.ts` | サーバ設定の通知サービスがオフかどうか。通知を付ける画面が「保存しても届かない」と知らせるのに使う |
 | `cookie-store.d.ts` | Cookie Store API 型定義 |
 
 `KyouViewEmits` の21イベントのうち、ビュー層は18件を中継する。`requested_close_dialog` はダイアログが自分で `hide()` に繋ぐため中継しない。`focused_kyou` / `clicked_kyou` はビュー層が発火源で、入れ子の KyouView で2回発火するためダイアログ層（`build_kyou_dialog_relay`、18+2＝20件）だけが中継する。イベント名はマップ型 + `satisfies` + `Exclude` で漏れがないかを型検査で確かめており、型に足して配列に足し忘れるとビルドが失敗する。

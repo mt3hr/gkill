@@ -43,6 +43,6 @@ import { useEditDeviceStructDialog } from '@/classes/use-edit-device-struct-dial
 const props = defineProps<EditDeviceStructDialogProps>()
 const emits = defineEmits<EditDeviceStructDialogEmits>()
 const { is_show_dialog, ui, show, hide } = useEditDeviceStructDialog({ props, emits })
-defineExpose({ show, hide })
+defineExpose({ show, hide, is_show_dialog })
 </script>
 

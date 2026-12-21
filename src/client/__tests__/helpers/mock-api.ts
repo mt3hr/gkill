@@ -51,6 +51,7 @@ export function createMockGkillAPI() {
     get_notifications_by_target_id: vi.fn().mockResolvedValue({ notifications: [], messages: [], errors: [] }),
     get_rekyous_by_target_id: vi.fn().mockResolvedValue({ rekyous: [], messages: [], errors: [] }),
     get_mirekyous_by_target_id: vi.fn().mockResolvedValue({ mirekyous: [], messages: [], errors: [] }),
+    get_gkill_notification_public_key: vi.fn().mockResolvedValue({ gkill_notification_public_key: 'test-public-key', messages: [], errors: [] }),
     get_mi_board_list: vi.fn().mockResolvedValue({ boards: [], messages: [], errors: [] }),
     get_all_tag_names: vi.fn().mockResolvedValue({ tag_names: [], messages: [], errors: [] }),
     get_all_rep_names: vi.fn().mockResolvedValue({ rep_names: [], messages: [], errors: [] }),

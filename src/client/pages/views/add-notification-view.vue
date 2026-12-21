@@ -12,6 +12,9 @@
                 </v-col>
             </v-row>
         </v-card-title>
+        <v-alert v-if="is_notification_service_disabled" type="warning" variant="tonal" class="mb-2" density="compact">
+            {{ i18n.global.t("NOTIFICATION_SERVICE_IS_DISABLED_MESSAGE") }}
+        </v-alert>
         <v-textarea v-model="content_value" :label="i18n.global.t('NOTIFICATION_CONTENT_TITLE')"
             :rules="[(v: string) => !!v || i18n.global.t('REQUIRED_FIELD_MESSAGE')]"
             :readonly="is_requested_submit" />
@@ -103,5 +106,6 @@ const {
     onCloseDateMenu,
     onCloseTimeMenu,
     kyouViewHandlers,
+    is_notification_service_disabled,
 } = useAddNotificationView({ props, emits })
 </script>

@@ -149,9 +149,11 @@ func (g *GkillServerAPI) initializeNewUserReps(ctx context.Context, account *acc
 		return err
 	}
 
-	userDataRootDirectory := filepath.Join(os.ExpandEnv(serverConfig.UserDataDirectory), account.UserID)
+	// 設定 DB に保存する値なので、$GKILL_HOME を展開しない（使う側が os.ExpandEnv する）。
+	// 絶対パスで保存すると、バックアップを別の場所へ復元したとき、元のホームを読み書きする（ADR-0233）
+	userDataRootDirectory := path.Join(filepath.ToSlash(serverConfig.UserDataDirectory), account.UserID)
 	if _, err := os.Stat(os.ExpandEnv(userDataRootDirectory)); err == nil {
-		err := fmt.Errorf("error at initialize new user reps. user root directory already exist %s: %w", userDataRootDirectory, err)
+		err := fmt.Errorf("error at initialize new user reps. user root directory already exist %s", userDataRootDirectory)
 		return err
 	} else {
 		err := os.MkdirAll(os.ExpandEnv(userDataRootDirectory), fs.ModePerm)
@@ -178,7 +180,7 @@ func (g *GkillServerAPI) initializeNewUserReps(ctx context.Context, account *acc
 	repTypeFileNameMap["mirekyou"] = "MiReKyou.db"
 
 	for repType, repFileName := range repTypeFileNameMap {
-		repFileFullName := filepath.Join(userDataRootDirectory, repFileName)
+		repFileFullName := path.Join(userDataRootDirectory, repFileName)
 		repFile, err := os.Create(os.ExpandEnv(repFileFullName))
 		if err != nil {
 			err = fmt.Errorf("error at create rep file %s: %w", repFileFullName, err)
@@ -205,7 +207,7 @@ func (g *GkillServerAPI) initializeNewUserReps(ctx context.Context, account *acc
 	}
 
 	repType, repFileName := "directory", "Files"
-	repFileFullName := filepath.Join(userDataRootDirectory, repFileName)
+	repFileFullName := path.Join(userDataRootDirectory, repFileName)
 	err = os.MkdirAll(os.ExpandEnv(repFileFullName), fs.ModePerm)
 	if err != nil {
 		err = fmt.Errorf("error at initialize new user reps. error at add repository create directory reptype = %s repdirname = %s: %w", repType, repFileFullName, err)
@@ -225,7 +227,7 @@ func (g *GkillServerAPI) initializeNewUserReps(ctx context.Context, account *acc
 	repositories = append(repositories, repository)
 
 	repType, repFileName = "gpslog", "GPSLog"
-	repFileFullName = filepath.Join(userDataRootDirectory, repFileName)
+	repFileFullName = path.Join(userDataRootDirectory, repFileName)
 	err = os.MkdirAll(os.ExpandEnv(repFileFullName), fs.ModePerm)
 	if err != nil {
 		err = fmt.Errorf("error at initialize new user reps. error at add repository create directory reptype = %s repdirname = %s: %w", repType, repFileFullName, err)

@@ -11,8 +11,10 @@ import (
 	"image/png"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -95,6 +97,25 @@ type URLog struct {
 // 0値なURLogの値を埋めます（外向き取得の抑止なし。既存呼び出し元の互換用）
 func (u *URLog) FillURLogField(serverConfig *server_config.ServerConfig, applicationConfig *user_config.ApplicationConfig) error {
 	return u.FillURLogFieldSkipping(serverConfig, applicationConfig, false, false)
+}
+
+// RefetchURLogField は、説明・サムネイル・favicon をページから取り直す（タイトルは空のときだけ埋める）。
+// 取れなかった項目には、呼び出す前の値をそのまま残す。ページがもう無い・一時的につながらないときに、
+// 前に取れていた説明と画像まで失わせないため。
+func (u *URLog) RefetchURLogField(serverConfig *server_config.ServerConfig, applicationConfig *user_config.ApplicationConfig) error {
+	description, faviconImage, thumbnailImage := u.Description, u.FaviconImage, u.ThumbnailImage
+	u.Description, u.FaviconImage, u.ThumbnailImage = "", "", ""
+	err := u.FillURLogField(serverConfig, applicationConfig)
+	if u.Description == "" {
+		u.Description = description
+	}
+	if u.FaviconImage == "" {
+		u.FaviconImage = faviconImage
+	}
+	if u.ThumbnailImage == "" {
+		u.ThumbnailImage = thumbnailImage
+	}
+	return err
 }
 
 // ページ本文を取得する関数。ur_log_fill_skip_test.go が「呼ばれないこと」を確かめるために
@@ -247,6 +268,42 @@ var fetchFaviconBytes = func(hostname string) ([]byte, error) {
 	return safefetch.GetCapped(`https://www.google.com/s2/favicons?domain=`+hostname, 30*time.Second, "", false, safefetch.DefaultMaxImageBytes)
 }
 
+// internalHostnameSuffixes は、インターネットの DNS に無い、LAN の中だけで使う名前の末尾。
+var internalHostnameSuffixes = []string{
+	".localhost", ".local", ".localdomain", ".lan", ".home", ".home.arpa", ".internal", ".intranet", ".private", ".corp", ".test",
+}
+
+// lookupHostIPs はホスト名の IP を引く。テストが外へ問い合わせずに済むよう、パッケージ変数にして差し替える。
+// 本体コードから書き換える経路は無い。
+var lookupHostIPs = func(hostname string) ([]net.IP, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	return net.DefaultResolver.LookupIP(ctx, "ip", hostname)
+}
+
+// isInternalHostname は、LAN の中（か、この PC）を指すホスト名かを判定する。
+// ふつうのドメイン名でも、LAN の中の IP に向けてあれば内部として扱う。名前を引けないときも、
+// LAN の中だけで引ける名前かもしれないので内部として扱う。
+func isInternalHostname(hostname string) bool {
+	hostname = strings.ToLower(strings.TrimSuffix(hostname, "."))
+	if ip := net.ParseIP(hostname); ip != nil {
+		return safefetch.IsDisallowedFetchIP(ip, false)
+	}
+	if !strings.Contains(hostname, ".") {
+		return true
+	}
+	for _, suffix := range internalHostnameSuffixes {
+		if strings.HasSuffix(hostname, suffix) {
+			return true
+		}
+	}
+	ips, err := lookupHostIPs(hostname)
+	if err != nil || len(ips) == 0 {
+		return true
+	}
+	return slices.ContainsFunc(ips, func(ip net.IP) bool { return safefetch.IsDisallowedFetchIP(ip, false) })
+}
+
 // ページURLからページのfaviconを取得する。
 func getFavicon(urlstr string) (image io.ReadCloser, err error) {
 	u, err := url.Parse(urlstr)
@@ -260,6 +317,10 @@ func getFavicon(urlstr string) (image io.ReadCloser, err error) {
 	// ステータス検査だけでは見分けられない。無関係のアイコンがfaviconとして保存される。
 	if u.Hostname() == "" {
 		return nil, fmt.Errorf("failed to get favicon: url has no hostname: %s", urlstr)
+	}
+	// 取得先は外部のサービスなので、LAN の中の機器の名前や住所を送らない（どのみちアイコンは返ってこない）
+	if isInternalHostname(u.Hostname()) {
+		return nil, fmt.Errorf("skip favicon: internal host")
 	}
 	b, err := fetchFaviconBytes(u.Hostname())
 	if err != nil {

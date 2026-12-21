@@ -65,7 +65,7 @@ api/
 | `gkill_message.ts` | メッセージコード定義 |
 | `error-hints.ts` | サーバの `error_kind` / `reason`（プログラム用の識別文字列）→ ヒント文（何をすれば直るか）の i18n キー。reason 優先。語彙は Go 側 `error_kind.go` / `error_reason.go` が定義元 |
 
-### `req_res/`（196ファイル）— Request/Response 型
+### `req_res/`（198ファイル）— Request/Response 型
 
 サーバ側 `api/req_res/` と1対1で対応する TypeScript 型定義。
 各エンドポイントに `*-request.ts` + `*-response.ts` のペアが存在。

@@ -62,6 +62,10 @@ URL が社内システムやワンタイムリンクだと、取得自体が副�
 - `/api/urlog_bookmarklet` は従来どおり常に取得（URL しか送られてこない）。
   KFTL 経由の URL 記録は従来どおり一切取得しない。経路ごとの差は
   error-handling-and-security.md §2.10 に一覧がある
+- （2026-12-21 追記）LAN の中を指す URL では、favicon を取りに行かない。取得先が外部のサービスなので、社内の機器の名前や住所がそこへ送られる。
+  プライベート IP・ドットの無い名前・`.local` などの名前・引いた結果がプライベート IP の名前・引けない名前が対象（`isInternalHostname`）
+- （2026-12-21 追記）`/api/update_urlog` の再取得は、取れなかった項目に送られてきた値を残す。画面のチェックは最初はオフで、
+  URL を変えたときだけ自動で入る。以前は最初からオンで、画面が説明と画像を空にして送っていたので、日時だけ直しても失われた
 
 ## Evidence
 
@@ -71,6 +75,8 @@ URL が社内システムやワンタイムリンクだと、取得自体が副�
 
 ## Related tests
 
+- `src/server/gkill/dao/reps/ur_log_refetch_test.go`
+  - 再取得で取れなかった項目に前の値が残ること、LAN の中の名前を外部の favicon サービスへ送らないこと
 - `src/server/gkill/dao/reps/ur_log_fill_skip_test.go`
   - 両方 skip で外向き取得ゼロ + ID / RelatedTime のみ補完、favicon だけ skip、互換ラッパは両方取得
 - `src/server/gkill/api/gkill_server_api/handle_add_urlog_skip_wiring_test.go`

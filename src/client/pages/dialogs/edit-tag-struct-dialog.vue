@@ -43,6 +43,6 @@ import { useEditTagStructDialog } from '@/classes/use-edit-tag-struct-dialog'
 const props = defineProps<EditTagStructDialogProps>()
 const emits = defineEmits<EditTagStructDialogEmits>()
 const { is_show_dialog, ui, show, hide } = useEditTagStructDialog({ props, emits })
-defineExpose({ show, hide })
+defineExpose({ show, hide, is_show_dialog })
 </script>
 

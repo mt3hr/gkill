@@ -102,6 +102,7 @@ SQLite3 を持たず、ローカルの git リポジトリや GPX ファイル�
 | `ur_log_favicon_test.go` | favicon 取得の ur_log 側からの呼び出し。取れたバイト列が画像であることを確かめてから保存すること（エラーページを200で返すサイトのHTMLが混入した件の回帰）、デコード前の寸法検査、空ホスト名では取得に行かないこと |
 | `ur_log_title_test.go` | ブックマークのタイトル取得（`getTitle`）。`<title>` が空・無いページでは `og:title`、次に `twitter:title` を使うこと、前後の空白を除くこと、どれも無ければ空文字（タイトルが空のまま保存されて一覧に URL しか出なかった件の回帰） |
 | `ur_log_fill_skip_test.go` | `FillURLogFieldSkipping` の抑止フラグ。両方 skip なら外向き取得が1回も走らず ID・RelatedTime だけ補完されること、favicon だけ skip してもメタデータ補完は動くこと（引数順の非対称呼び出しで入れ替わりを検出）、互換ラッパ `FillURLogField` は従来どおり両方取得すること |
+| `ur_log_refetch_test.go` | ブックマークの再取得（`RefetchURLogField`）。取れなかった項目には前の値が残り、取れた項目は置き換わること。LAN の中を指す URL の名前や住所を、外部の favicon サービスへ送らないこと |
 | `idf_ffmpeg_input_formats_test.go` | ffmpeg / ffprobe に読ませる形式の制限（`ffmpegInputFormats`）。動画と画像の拡張子ごとに実ファイルを作ってサムネイルが作れること、動画の名前を付けた HLS・DASH・concat の一覧から別のファイルの絵を取り出せないこと、入力のある呼び出しすべてにプロトコルと形式の制限が対で付くこと、外部ツールを名前ではなく `external_tools` の返した場所で起動していること（ADR-0717・ADR-1006。ffmpeg が無い環境では実ファイルの分をスキップ） |
 | `ur_log_url_scheme_test.go` | ブックマークの URL として保存してよいかの判定 `IsAllowedURLogURL`。空・スキーム無し・http / https は通し、`javascript:`（大文字小文字・先頭の空白・途中のタブ・制御文字を含む）・`data:`・`vbscript:`・`file:`・`ftp:` は拒むこと（ADR-0716） |
 | `attached_cached_unwrap_test.go` | 付随データ（タグ・テキスト）のキャッシュrepの `UnWrapTyped` が leaf まで降りること。1階層しか取り除かないと集約自身が leaf として返り、`GetRepName()` が実在しない "TagReps" / "TextReps" を返して `get_rep_infos_mcp` の書き込み先案内が実際の書き込み先と食い違う（実際に使ったときのレビューで見つかった件の回帰） |

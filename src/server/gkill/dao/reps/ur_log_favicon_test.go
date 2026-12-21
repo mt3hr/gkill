@@ -26,6 +26,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -90,6 +91,15 @@ func overrideFaviconFetch(t *testing.T, server *httptest.Server) {
 		return safefetch.GetCapped(server.URL+"/s2/favicons?domain="+hostname, 5*time.Second, "", true, safefetch.DefaultMaxImageBytes)
 	}
 	t.Cleanup(func() { fetchFaviconBytes = orig })
+	overrideHostLookupPublic(t)
+}
+
+// overrideHostLookupPublic は、どのホスト名も外部の IP を返すことにする（テストから DNS へ問い合わせない）。
+func overrideHostLookupPublic(t *testing.T) {
+	t.Helper()
+	orig := lookupHostIPs
+	lookupHostIPs = func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("93.184.215.14")}, nil }
+	t.Cleanup(func() { lookupHostIPs = orig })
 }
 
 // 正常系: 小さい実画像はbase64でFaviconImageへ保存される。

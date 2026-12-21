@@ -80,6 +80,8 @@ func NewGkillServerAPI() (*GkillServerAPI, error) {
 			URLogUserAgent:       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.113 Safari/537.36",
 			UploadSizeLimitMonth: -1,
 			UserDataDirectory:    gkill_options.DataDirectoryDefault,
+			// 書き忘れると Go のゼロ値の false で保存され、記録に付けた通知が一度も送られない
+			UseGkillNotification: true,
 		}
 		serverConfig.GkillNotificationPrivateKey, serverConfig.GkillNotificationPublicKey, err = webpush.GenerateVAPIDKeys()
 		if err != nil {

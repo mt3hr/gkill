@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -361,8 +362,8 @@ func (l *kftlNlogAmountStatementLine) ApplyThisLineToRequestMap(_ context.Contex
 	}
 	// 書き込み（nlog_repository_sqlite3_impl.go の insertNlogRow）と同じく整数だけを通す。
 	// Float64 で見ていたころは `1.5` が解析でもピンク表示でも見つからず、確定の時点で行番号の無い 500 になっていた。
-	num := json.Number(l.lineText)
-	if _, err := num.Int64(); err != nil {
+	amount, err := json.Number(l.lineText).Int64()
+	if err != nil {
 		return newKFTLInputError("KFTL_NLOG_INVALID_AMOUNT_MESSAGE_TITLE",
 			fmt.Errorf("invalid nlog amount %q: %w", l.lineText, err))
 	}
@@ -374,7 +375,8 @@ func (l *kftlNlogAmountStatementLine) ApplyThisLineToRequestMap(_ context.Contex
 	if !ok {
 		return fmt.Errorf("request id=%s is not an nlog request", l.ctx.ThisStatementLineTargetID)
 	}
-	nlogRequest.amount = num
+	// Int64 は `064` や `+5` も読む。そのままの文字だと JSON の数値として正しくないので、読んだ値を書き直して持つ
+	nlogRequest.amount = json.Number(strconv.FormatInt(amount, 10))
 	nlogRequest.hasAmount = true
 	return nil
 }

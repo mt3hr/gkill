@@ -256,6 +256,10 @@ export function usePlayingTimeIsPage() {
                         if (res.messages && res.messages.length !== 0) {
                             write_messages(res.messages)
                         }
+                        // サーバ設定で通知サービスがオフのとき、公開鍵は空で返る。届かない通知の許可を求めない
+                        if (!res.gkill_notification_public_key) {
+                            return
+                        }
                         subscribe(res.gkill_notification_public_key)
                     }
                 })

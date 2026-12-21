@@ -240,7 +240,8 @@ describe('useAddNlogView', () => {
     expect(view.nlog_shop_value.value).toBe('')
     expect(view.nlog_rows.value.length).toBe(1)
     expect(view.nlog_rows.value[0].title).toBe('')
-    expect(view.nlog_rows.value[0].amount).toBe(0)
+    expect(view.nlog_rows.value[0].amount).toBe('')
+    expect(view.nlog_rows.value[0].kind, '最初は支出').toBe('expense')
     expect(view.can_delete_row.value).toBe(false)
   })
 
@@ -305,8 +306,8 @@ describe('useAddNlogView', () => {
     expect(props.gkill_api.commit_tx).not.toHaveBeenCalled()
   })
 
-  // 負の金額（返金・払い戻し）は従来どおり書ける。整数の検査で負数まで弾かないこと
-  test('負の整数の金額は通し、数値にして add_nlog へ送る', async () => {
+  // 「支出」のまま負の数を打つ以前の書き方でも、符号が二重に反転して収入にならないこと
+  test('支出に負の整数を打ってもマイナスのまま、数値にして add_nlog へ送る', async () => {
     const view = useAddNlogView({ props, emits })
     view.nlog_shop_value.value = 'テスト店'
     view.nlog_rows.value[0].title = '返金'
@@ -396,6 +397,7 @@ describe('useAddNlogView', () => {
     view.add_row()
     view.nlog_rows.value[1].title = 'お茶'
     view.nlog_rows.value[1].amount = 120
+    view.nlog_rows.value[1].kind = 'income'
 
     await view.save()
 
@@ -407,8 +409,8 @@ describe('useAddNlogView', () => {
     expect(reqs[0].nlog.id).not.toBe(reqs[1].nlog.id)
     expect(reqs.map(req => req.nlog.shop)).toEqual(['コンビニ', 'コンビニ'])
     expect(reqs.map(req => req.nlog.title)).toEqual(['おにぎり', 'お茶'])
-    // 入力欄が返す文字列の金額は数値にして送る
-    expect(reqs.map(req => req.nlog.amount)).toEqual([150, 120])
+    // 入力欄が返す文字列の金額は数値にして送る。支出はマイナス、収入はプラス（行ごとに選べる）
+    expect(reqs.map(req => req.nlog.amount)).toEqual([-150, 120])
     expect(reqs[0].nlog.related_time.getTime()).toBe(reqs[1].nlog.related_time.getTime())
     expect(props.gkill_api.commit_tx).toHaveBeenCalledTimes(1)
     const registered = emits.mock.calls.filter((c: unknown[]) => c[0] === 'registered_kyou').map((c: unknown[]) => (c[1] as { id: string }).id)
@@ -764,6 +766,25 @@ describe('useAddKCView', () => {
     await view.save()
     const errorCalls = emits.mock.calls.filter((c: unknown[]) => c[0] === 'received_errors')
     expect(errorCalls.length).toBeGreaterThan(0)
+  })
+
+  // 0 を入れておくと、消さずに打ったときに「064.2」になり、文字列のまま送られて保存できなかった
+  test('数値欄は空で始まり、空のままなら kc_num_value_is_blank で止める', async () => {
+    const view = useAddKCView({ props, emits })
+    expect(view.num_value.value).toBe('')
+    view.title.value = '体重'
+    await view.save()
+    const errors = emits.mock.calls.filter((c: unknown[]) => c[0] === 'received_errors').map((c: unknown[]) => (c[1] as Array<{ error_code: string }>)[0].error_code)
+    expect(errors).toEqual([GkillErrorCodes.kc_num_value_is_blank])
+    expect(props.gkill_api.add_kc).not.toHaveBeenCalled()
+  })
+
+  test('欄が返す文字列は数値にして add_kc へ送る', async () => {
+    const view = useAddKCView({ props, emits })
+    view.title.value = '体重'
+    view.num_value.value = '064.2'
+    await view.save()
+    expect(props.gkill_api.add_kc.mock.calls.map((call: unknown[]) => (call[0] as { kc: { num_value: unknown } }).kc.num_value)).toEqual([64.2])
   })
 
   test('returns expected interface', () => {

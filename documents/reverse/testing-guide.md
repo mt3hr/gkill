@@ -12,14 +12,14 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
-| Go バックエンド | 2068 | 324 | Go `testing` |
-| フロントエンド ユニット | 2707 | 240 | Vitest |
-| フロントエンド E2E | 287 | 56（+auth.setup.ts） | Playwright |
+| Go バックエンド | 2082 | 330 | Go `testing` |
+| フロントエンド ユニット | 2732 | 242 | Vitest |
+| フロントエンド E2E | 288 | 56（+auth.setup.ts） | Playwright |
 | MCP サーバ | 1222 | 50 | Go `testing` |
 | ツール | 308 | 11 | Vitest |
 | Android | 57 | 4 | JUnit 4 |
 | Wear OS | 251 | 21 | JUnit 4 + MockK |
-| **合計** | **6,900** | **706** | （テスト由来の件数） |
+| **合計** | **6,940** | **714** | （テスト由来の件数） |
 
 数え直すコマンド:
 
@@ -226,7 +226,7 @@ src/server/gkill/
 │   ├── req_res/                       ← 通信データの形式（JSONタグ名 / omitempty）と応答型の Errors / Messages の型（ソーススキャン）
 │   ├── find_kyou_rep_name_filter_test.go ← rep名での結果側の絞り込み
 │   ├── select_match_reps_cache_test.go   ← 検索対象repの選定（キャッシュを取り除かないこと）
-│   └── gkill_server_api/              ← ハンドラ層（77ファイル）
+│   └── gkill_server_api/              ← ハンドラ層（79ファイル）
 │       ├── gkill_server_api_test.go              ← 統合テスト（全エンドポイント）
 │       ├── gkill_server_api_rate_limit_test.go   ← ログインレート制限
 │       ├── response_status_guard_test.go         ← 全ハンドラが writeErrorStatus を呼ぶこと（ソーススキャン）
@@ -268,7 +268,7 @@ src/server/gkill/
 │   ├── hide_files/                    ← ファイル非表示
 │   ├── skills/                        ← スキルのファイルストア（store_test.go。スキル名・パスの規則、SKILL.md の frontmatter、revision の衝突、利用者間の分離、zip の展開・置き換えと失敗時の巻き戻し、浅い zip と md 単体の取り込み。ADR-0634 / ADR-0640）
 │   ├── sqlite3impl/                   ← SQLite3 ユーティリティ
-│   └── reps/                          ← リポジトリ実装（87ファイル。idf_external_tools_test.go, idf_ffmpeg_input_formats_test.go, audit_fields_all_layers_test.go, sql_column_order_scan_test.go, table_name_quote_test.go, idf_thumb_vips_test.go, repositories_get_kyou_histories_cache_test.go, git_commit_log_cached_miss_test.go, plugin_repository_impl_test.go, plugin_git_commit_log_adapter_test.go, git_commit_log_cached_unique_test.go, ur_log_fill_skip_test.go 等）
+│   └── reps/                          ← リポジトリ実装（88ファイル。idf_external_tools_test.go, idf_ffmpeg_input_formats_test.go, audit_fields_all_layers_test.go, sql_column_order_scan_test.go, table_name_quote_test.go, idf_thumb_vips_test.go, repositories_get_kyou_histories_cache_test.go, git_commit_log_cached_miss_test.go, plugin_repository_impl_test.go, plugin_git_commit_log_adapter_test.go, git_commit_log_cached_unique_test.go, ur_log_fill_skip_test.go 等）
 │       ├── *_repository_sqlite3_impl_test.go  ← 13データ型
 │       ├── cached_and_temp_test.go    ← キャッシュ層・一時層
 │       └── cache/                     ← キャッシュ更新
@@ -279,7 +279,7 @@ src/server/gkill/
 ├── dvnf/                              ← DVNF ファイル管理（3ファイル。copyFile の実ファイル操作を含む）
 ├── external_tools/external_tools_test.go ← ffmpeg を入れる・探す（モックの https の配布サーバ。ADR-1006。意味検索のモデルは semantic_model_test.go）
 ├── semantic/model_test.go             ← 意味検索のモデルの計算（PyTorch の出力と一致すること。保存は api/semantic_search/vector_store_test.go。ADR-0118）
-└── main/                              ← CLI・エントリポイント（32ファイル）
+└── main/                              ← CLI・エントリポイント（34ファイル）
     ├── common/print_started_message_test.go ← 起動行 `Access your record space at : <URL>` が1行だけ・実際の待受と同じプロトコルで出ること（Android が標準出力から読み取る。食い違っても Go 側にエラーは出ない）
     └── common/skills_dir_test.go      ← SkillsDir が --gkill_home_dir / GKILL_HOME から派生すること（付け替えの1行を消しても build も vet も通る）
 ```
@@ -323,7 +323,7 @@ src/client/__tests__/
 │   │   ├── gkill-api.test.ts         ← GkillAPI シングルトン（全メソッド）
 │   │   ├── find-kyou-query.test.ts   ← 検索クエリビルダー
 │   │   └── hydrate.test.ts           ← hydrate() / hydrate_all()（JSON→クラスへの変換）
-│   ├── classes/                       ← ユーティリティ（81ファイル）
+│   ├── classes/                       ← ユーティリティ（83ファイル）
 │   │   ├── deep-equals.test.ts
 │   │   ├── format-date-time.test.ts
 │   │   ├── looks-like-url.test.ts
@@ -346,7 +346,7 @@ src/client/__tests__/
 │   │   ├── drag-drop-source-scan.test.ts  ← 集計ビューの列の key と foldable-struct のドロップを受ける側の登録（ソーススキャン。検査自体の確認つき）
 │   │   ├── check-auth-login-page.test.ts  ← ログイン画面ではセッション無効の飛ばしを止めること
 │   │   ├── abort-error.test.ts            ← 中断判定（20箇所の手書きを集約した先）
-│   │   ├── nlog-amount.test.ts            ← 支出の金額欄の読み取り（小数・空を止め、負の整数は通す。追加・編集画面の共通）
+│   │   ├── nlog-amount.test.ts            ← 支出の金額欄の読み取り（小数・空を止め、符号は「支出 / 収入」で決める。追加・編集画面の共通）
 │   │   ├── web-push-key.test.ts           ← VAPID公開鍵のバイト列化（6ページ分を集約した先）
 │   │   ├── use-gkill-message-feed.test.ts ← 右上のエラー / メッセージのフィード（view のほうは表示ロジック）
 │   │   ├── global-exception-feed.test.ts  ← main.ts の例外処理の登録（中断と ResizeObserver の通知は出さない）
@@ -390,7 +390,7 @@ src/client/__tests__/
 ### 3.3 フロントエンド E2E（`src/client/__tests__/e2e/`）
 
 コンポーネントを持つ13ルートすべてを Playwright で検証し、CRUD 操作フローもカバーします
-（56 specファイル + auth.setup.ts、287テスト宣言）。各テストでは以下を共通チェックします：
+（56 specファイル + auth.setup.ts、288テスト宣言）。各テストでは以下を共通チェックします：
 
 - **JS エラー検出**: ページ遷移時にコンソールエラーがないことを検証
 - **インタラクティブ操作**: ボタンクリック、フォーム入力、ダイアログ開閉

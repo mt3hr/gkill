@@ -202,6 +202,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0230](0230-cut-search-memory-by-interning-and-in-place-maps.md) | 検索の行の読み出しで同じ値の文字列を1つにまとめ、後処理は入力の map をその場で書き換える | Accepted |
 | [0231](0231-word-search-fts5-candidates-by-rowid.md) | ワード検索の候補をキャッシュ表の rowid で結んだ FTS5 の索引で絞る | Accepted |
 | [0232](0232-remove-unused-caches-after-30-days.md) | 元データが無くなったキャッシュを、30日の猶予を置いて自動で消す | Accepted |
+| [0233](0233-repository-paths-follow-home.md) | ホームの中を指す保存先は `$GKILL_HOME/...` の形で保存する。別の場所へ復元しても元のデータを読み書きしない。外を指す書き込み先は起動時に知らせる | Accepted |
 | [0301](0301-plugin-cancel-vs-kill.md) | プラグインの打ち切りは「待つのをやめる」と「プロセスを強制終了する」を分け、期限はスロットを取ってから計り始める | Accepted |
 | [0302](0302-plugin-provides-typed-index.md) | プラグインは provides で型別/付随データを提供でき、アダプタの読み取りは索引から即答する | Accepted |
 | [0303](0303-plugin-cache-use-crc32-and-size.md) | Google Takeout は ZIP のまま読み、差分判定は (CRC32, Size)、世代は「フォルダ + 書き出し時刻」 | Accepted |
@@ -253,6 +254,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0424](0424-do-not-research-columns-on-added-kyou.md) | 記録を追加しても列を再検索しない — 差し込めないときは再読込を促す通知を出す | Accepted |
 | [0425](0425-reconcile-saved-column-tags-with-snapshot.md) | 保存済みの列の条件へ、保存した後に増えたタグを足す — 保存時のタグ一覧を隣のキーに持つ | Accepted |
 | [0426](0426-gps-heatmap-visits-and-records.md) | 地図のヒートマップはクライアントだけで数えて描く — 訪問は5分以上の滞在、記録は前後15分以内の位置、期間は検索条件 | Accepted |
+| [0427](0427-expense-or-income-toggle.md) | 支出の画面では「支出 / 収入」を選び、金額の符号はその選択だけで決める。保存形式とメモ帳・MCP は変えない | Accepted |
 | [0501](0501-save-marker-beforeinput-input-pair.md) | KFTL保存マーカーの判定は beforeinput→input の対で行う | Accepted |
 | [0502](0502-kftl-errors-are-per-line.md) | メモ帳（KFTL）の失敗は行ごとに返し、入力ミスとサーバ障害を分ける | Accepted |
 | [0503](0503-kftl-prefix-misuse-is-an-input-error.md) | 引数の無い／引数を同じ行に書いたメモ帳のプレフィックスは、ゼロ値を書かずに行別エラーにする | Accepted |
@@ -323,6 +325,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0718](0718-remember-session-lookups-until-auth-dbs-change.md) | 認証のセッションとアカウントの引き当ては、このプロセスの書き込みの世代と DB ファイルの状態が変わるまで覚えて使い回す（最長 30 秒）。設定 DB の接続は返却後も CPU 数まで残す | Accepted |
 | [0719](0719-time-only-share-is-redacted-on-server.md) | 「タスク時間のみ」の共有は、画面で隠さずサーバでタスクの日時だけの応答を作る。題名とボード名は「予定あり」、済みかどうかは返さない | Accepted |
 | [0720](0720-shared-locations-follow-record-period.md) | 共有と HTML 出力の位置情報は、期間の指定が無ければ渡す記録の期間（日単位）に絞る。HTML 出力では最初はオフ | Accepted |
+| [0721](0721-list-cascade-targets-before-delete.md) | 削除の確認画面は、いっしょに消えるものを専用の読み取り API で調べて見せる。削除 API に「調べるだけ」の引数は足さない | Accepted |
 | [0801](0801-perf-judge-by-allocs-not-ns-op.md) | 性能判断は ns/op ではなく allocs/op・B/op・EXPLAIN QUERY PLAN で行う | Accepted |
 | [0802](0802-freeze-plaing-spelling.md) | 綴りは「保存データに含まれるか」で決める — plaing は直さず、agregate はリネームして読み込み互換を残す | Superseded |
 | [0803](0803-verify-docs-checks-filenames.md) | 資料は件数だけでなく「資料に載っているファイル名の実在」も自動チェックする | Accepted |

@@ -58,6 +58,11 @@ function make_mirekyou_kyou(id: string) {
  */
 function create_api() {
   return {
+    get_delete_kyou_cascade_targets: vi.fn(async (_req: { target_id: string, data_type: string }): Promise<{ messages: null, errors: Array<{ error_code: string }> | null, targets: Array<{ id: string, data_type: string, label: string }> | null }> => ({
+      messages: null,
+      errors: null,
+      targets: null,
+    })),
     delete_kyou_cascade: vi.fn(async (_req: { target_id: string, data_type: string }) => ({
       messages: null,
       errors: null,
@@ -115,6 +120,45 @@ describe('useConfirmDeleteKyouView', () => {
 
     expect(emitted(emits, 'received_errors')).toHaveLength(1)
     expect(emitted(emits, 'requested_close_dialog')).toHaveLength(1)
+  })
+
+  it('開いたときにいっしょに消えるものを調べ、調べ終わるまで削除できない扱いにする', async () => {
+    const api = create_api()
+    api.get_delete_kyou_cascade_targets.mockResolvedValueOnce({
+      messages: null,
+      errors: null,
+      targets: [{ id: 'tag-1', data_type: 'tag', label: 'TagA' }],
+    })
+    const { view } = build_view(api, make_mirekyou_kyou('mirekyou-1'))
+
+    expect(view.is_checking_targets.value).toBe(true)
+    await vi.waitFor(() => expect(view.is_checking_targets.value).toBe(false))
+    expect(api.get_delete_kyou_cascade_targets.mock.calls[0][0].target_id).toBe('mirekyou-1')
+    expect(view.delete_target_lines.value).toHaveLength(1)
+    expect(view.delete_target_lines.value[0]).toContain('TagA')
+    expect(api.delete_kyou_cascade).not.toHaveBeenCalled()
+  })
+
+  it('いっしょに消えるものを調べられなくても、そのことを示したうえで削除はできる', async () => {
+    const api = create_api()
+    api.get_delete_kyou_cascade_targets.mockRejectedValueOnce(new Error('boom'))
+    const { view, emits } = build_view(api, make_mirekyou_kyou('mirekyou-1'))
+
+    await vi.waitFor(() => expect(view.is_checking_targets.value).toBe(false))
+    expect(view.delete_targets.value).toBeNull()
+    await view.delete_kyou()
+    expect(emitted(emits, 'deleted_kyou')).toHaveLength(1)
+  })
+
+  it('削除に成功したら完了のメッセージを画面へ渡す', async () => {
+    const api = create_api()
+    const messages = [{ message_code: 'MSG000094', message: 'deleted' }]
+    api.delete_kyou_cascade.mockResolvedValueOnce({ messages, errors: null, deleted: [{ id: 'mirekyou-1', data_type: 'mirekyou' }] } as never)
+    const { view, emits } = build_view(api, make_mirekyou_kyou('mirekyou-1'))
+
+    await view.delete_kyou()
+
+    expect(emitted(emits, 'received_messages')).toEqual([['received_messages', messages]])
   })
 
   it('削除中の二重押しではリクエストを重ねて送らない', async () => {

@@ -168,5 +168,5 @@ const {
     onSave, onCancel,
 } = useEditSavedFindQueryDialog({ props, emits })
 
-defineExpose({ show, hide })
+defineExpose({ show, hide, is_show_dialog })
 </script>

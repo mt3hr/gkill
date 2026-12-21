@@ -8,14 +8,16 @@ import (
 )
 
 var (
-	GkillHomeDir         = "$HOME/gkill"
-	LibDir               = "$HOME/gkill/lib/base_directory"
-	CacheDir             = "$HOME/gkill/caches"
-	LogDir               = "$HOME/gkill/logs"
-	ConfigDir            = "$HOME/gkill/configs"
-	TLSCertFileDefault   = "$HOME/gkill/tls/cert.cer"
-	TLSKeyFileDefault    = "$HOME/gkill/tls/key.pem"
-	DataDirectoryDefault = "$HOME/gkill/datas"
+	GkillHomeDir = "$HOME/gkill"
+	LibDir       = "$HOME/gkill/lib/base_directory"
+	CacheDir     = "$HOME/gkill/caches"
+	LogDir       = "$HOME/gkill/logs"
+	ConfigDir    = "$HOME/gkill/configs"
+	// 次の3つは設定 DB に保存する値なので、展開せず $GKILL_HOME のまま持つ。
+	// 絶対パスで保存すると、バックアップを別の場所へ復元したとき、元のホームを読み書きする（ADR-0233）
+	TLSCertFileDefault   = "$GKILL_HOME/tls/cert.cer"
+	TLSKeyFileDefault    = "$GKILL_HOME/tls/key.pem"
+	DataDirectoryDefault = "$GKILL_HOME/datas"
 	// SkillsDir は利用者が AI 向けに書くスキル（SKILL.md とその付属ファイル）の保存先。
 	// skills/<user_id>/<skill-name>/ の形で、gkill_server だけが読み書きする（ADR-0634）。
 	SkillsDir = "$HOME/gkill/skills"

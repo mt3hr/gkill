@@ -44,6 +44,6 @@ import { useEditRepTypeStructDialog } from '@/classes/use-edit-rep-type-struct-d
 const props = defineProps<EditRepTypeDialogProps>()
 const emits = defineEmits<EditRepTypeDialogEmits>()
 const { is_show_dialog, ui, show, hide } = useEditRepTypeStructDialog({ props, emits })
-defineExpose({ show, hide })
+defineExpose({ show, hide, is_show_dialog })
 </script>
 

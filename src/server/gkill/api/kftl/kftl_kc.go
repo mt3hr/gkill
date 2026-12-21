@@ -168,13 +168,26 @@ func (l *kftlKCNumValueStatementLine) ApplyThisLineToRequestMap(_ context.Contex
 		return newKFTLInputError("KFTL_KC_INVALID_NUM_VALUE_MESSAGE_TITLE",
 			fmt.Errorf("kc num_value is empty"))
 	}
-	l.req.numValue = json.Number(l.lineText)
-	// Validate it's actually a number
-	if _, err := l.req.numValue.Float64(); err != nil {
-		return newKFTLInputError("KFTL_KC_INVALID_NUM_VALUE_MESSAGE_TITLE",
-			fmt.Errorf("invalid kc num_value %q: %w", l.lineText, err))
+	numValue, err := parseKFTLKCNumValue(l.lineText)
+	if err != nil {
+		return newKFTLInputError("KFTL_KC_INVALID_NUM_VALUE_MESSAGE_TITLE", err)
 	}
+	l.req.numValue = numValue
 	return nil
+}
+
+// parseKFTLKCNumValue は、JSON の数値としてそのまま書ける値だけを通す。
+// json.Number.Float64 は strconv.ParseFloat で読むので、NaN・Inf・16進数・先頭の余分な 0（064.2）まで通る。
+// そのまま保存すると、記録を返すときの JSON への変換が失敗し、その記録を含む検索の応答が作れなくなる。
+func parseKFTLKCNumValue(text string) (json.Number, error) {
+	numValue := json.Number(text)
+	if _, err := numValue.Float64(); err != nil {
+		return "", fmt.Errorf("invalid kc num_value %q: %w", text, err)
+	}
+	if _, err := json.Marshal(numValue); err != nil {
+		return "", fmt.Errorf("invalid kc num_value %q: %w", text, err)
+	}
+	return numValue, nil
 }
 func (l *kftlKCNumValueStatementLine) GetLabelName() string                  { return "kcNumValue" }
 func (l *kftlKCNumValueStatementLine) GetContext() *KFTLStatementLineContext { return l.ctx }

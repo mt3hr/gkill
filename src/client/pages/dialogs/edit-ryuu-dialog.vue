@@ -53,5 +53,5 @@ const emits = defineEmits<EditRyuuDialogEmits>()
 
 const { is_show_dialog, ui, show, hide } = useEditRyuuDialog({ props, emits, dnote_view })
 
-defineExpose({ show, hide })
+defineExpose({ show, hide, is_show_dialog })
 </script>

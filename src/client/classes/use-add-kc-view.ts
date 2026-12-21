@@ -15,6 +15,7 @@ import { fetch_committed_kyou, run_in_tx } from '@/classes/gkill-tx'
 import type { GkillMessage } from '@/classes/api/gkill-message'
 import type { Tag } from '@/classes/datas/tag'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
+import { parse_kc_num_value } from '@/classes/kc-num-value'
 
 export function useAddKCView(options: {
     props: EditKCViewProps,
@@ -37,7 +38,8 @@ export function useAddKCView(options: {
         return kc
     })())
     const title: Ref<string> = ref(kc.value.title)
-    const num_value: Ref<number> = ref(kc.value.num_value)
+    // 最初は空にする。0 を入れておくと、消さずに打ったときに `064.2` のようになる
+    const num_value: Ref<number | string> = ref("")
     const related_date_typed: Ref<Date> = ref(moment(kc.value.related_time).toDate())
     const related_date_string: Ref<string> = computed(() => moment(related_date_typed.value).format("YYYY-MM-DD"))
     const related_time_string: Ref<string> = ref(moment(kc.value.related_time).format("HH:mm:ss"))
@@ -48,7 +50,7 @@ export function useAddKCView(options: {
     // ── Business logic ──
     function reset(): void {
         title.value = (kc.value.title)
-        num_value.value = kc.value.num_value
+        num_value.value = ""
         related_date_typed.value = (moment(kc.value.related_time).toDate())
         related_time_string.value = (moment(kc.value.related_time).format("HH:mm:ss"))
         kyou_tags_view.value?.reset()
@@ -101,7 +103,7 @@ export function useAddKCView(options: {
             }
 
             // 数値入力チェック
-            if (num_value.value === null) {
+            if (parse_kc_num_value(num_value.value) === null) {
                 const error = new GkillError()
                 error.error_code = GkillErrorCodes.kc_num_value_is_blank
                 error.error_message = i18n.global.t("KC_NUM_VALUE_IS_BLANK_MESSAGE")
@@ -144,11 +146,21 @@ export function useAddKCView(options: {
         try {
             is_requested_submit.value = true
 
+            // 確認ダイアログは非モーダルなので、確認中に数値欄を書き換えられる。送る値はここで読み直す
+            const parsed_num_value = parse_kc_num_value(num_value.value)
+            if (parsed_num_value === null) {
+                const error = new GkillError()
+                error.error_code = GkillErrorCodes.kc_num_value_is_blank
+                error.error_message = i18n.global.t("KC_NUM_VALUE_IS_BLANK_MESSAGE")
+                emits('received_errors', [error])
+                return
+            }
+
             // 更新後KC情報を用意する
             const new_kc = new KC()
             new_kc.id = props.gkill_api.generate_uuid()
             new_kc.title = title.value
-            new_kc.num_value = num_value.value
+            new_kc.num_value = parsed_num_value
             new_kc.related_time = moment(related_date_string.value + " " + related_time_string.value).toDate()
             new_kc.create_app = "gkill"
             new_kc.create_device = props.application_config.device

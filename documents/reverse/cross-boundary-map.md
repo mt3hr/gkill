@@ -48,7 +48,7 @@ flowchart LR
   API -- "§10 子プロセス" --> FF["ffmpeg / ffprobe / vips"]
 ```
 
-## 2. Web クライアント → Go（HTTP /api、全107ルート）
+## 2. Web クライアント → Go（HTTP /api、全108ルート）
 
 ### 2.1 対応表
 
@@ -164,6 +164,7 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 | `/api/commit_tx` | POST | authSessionRepos | `commit_tx()` | — | `HandleCommitTx` | handle_commit_tx.go | 直接: `repositories.CommitTx`（1つの SQLite トランザクション） | CommitTxRequest / CommitTxResponse | CommitTXRequest / CommitTXResponse |
 | `/api/discard_tx` | POST | authSessionRepos | `discard_tx()` | — | `HandleDiscardTX` | handle_discard_tx.go | 直接: `repositories.DiscardTx` | DiscardTxRequest / DiscardTxResponse ※ | DiscardTXRequest / DiscardTXResponse |
 | `/api/delete_kyou_cascade` | POST | authSessionRepos | `delete_kyou_cascade()` | MCP | `HandleDeleteKyouCascade` | handle_delete_kyou_cascade.go | `UsecaseCtx.DeleteKyouCascade` | DeleteKyouCascadeRequest / DeleteKyouCascadeResponse | = |
+| `/api/get_delete_kyou_cascade_targets` | POST | authSessionRepos | `get_delete_kyou_cascade_targets()` | — | `HandleGetDeleteKyouCascadeTargets` | handle_get_delete_kyou_cascade_targets.go | `UsecaseCtx.FindDeleteKyouCascadeTargets` ※ | GetDeleteKyouCascadeTargetsRequest / GetDeleteKyouCascadeTargetsResponse | = |
 | `/api/submit_kftl_text` | POST | authSessionRepos | `submit_kftl_text()` | MCP Wear | `HandleSubmitKFTLText` | handle_submit_kftl_text.go | 直接: `kftl.KFTLStatement` / `kftlIdempotencyStore`（再送の重複を防ぐキー） | SubmitKFTLTextRequest / SubmitKFTLTextResponse | = |
 | `/api/export_kyou_html` | POST | authSessionRepos | `export_kyou_html()` | — | `HandleExportKyouHTML` | handle_export_kyou_html.go | 直接: `buildExportPayload`（列ごとに共有ページと同じ収集を通る） / `ConfigDAOs.ApplicationConfigDAO`（埋め込む設定。API キーは空文字にする） | ExportKyouHTMLRequest / ExportKyouHTMLResponse | = |
 <!-- BOUNDARY-TABLE:web-routes:END -->

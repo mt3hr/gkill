@@ -12,10 +12,21 @@
                 </v-col>
             </v-row>
         </v-card-title>
+        <div class="confirm_delete_kyou_targets px-4 pb-2">
+            <div v-if="is_checking_targets">{{ i18n.global.t("DELETE_KYOU_CHECKING_TARGETS_MESSAGE") }}</div>
+            <div v-else-if="delete_targets === null">{{ i18n.global.t("FAILED_GET_DELETE_KYOU_TARGETS_MESSAGE") }}</div>
+            <template v-else-if="delete_target_lines.length !== 0">
+                <div>{{ i18n.global.t("DELETE_KYOU_TARGETS_TITLE") }}</div>
+                <ul class="pl-6">
+                    <li v-for="line in delete_target_lines" :key="line">{{ line }}</li>
+                </ul>
+            </template>
+            <div>{{ i18n.global.t("DELETE_KYOU_NOT_RESTORABLE_MESSAGE") }}</div>
+        </div>
         <v-row class="pa-0 ma-0 gkill-dialog-actions">
             <v-spacer />
             <v-col cols="auto" class="pa-0 ma-0">
-                <v-btn dark color="primary" @click="delete_kyou()" :disabled="is_requested_submit">{{
+                <v-btn dark color="primary" @click="delete_kyou()" :disabled="is_requested_submit || is_checking_targets">{{
                     i18n.global.t("DELETE_TITLE") }}</v-btn>
             </v-col>
         </v-row>
@@ -48,6 +59,9 @@ const {
     cloned_kyou: _cloned_kyou,
     is_requested_submit,
     show_kyou,
+    is_checking_targets,
+    delete_targets,
+    delete_target_lines,
     delete_kyou,
     crudRelayHandlers,
 } = useConfirmDeleteKyouView({ props, emits })

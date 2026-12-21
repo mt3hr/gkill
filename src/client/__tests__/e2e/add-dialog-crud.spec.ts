@@ -145,6 +145,7 @@ test.describe('GUI Add Dialog Flows', () => {
 
     const dialog = await openAddDialog(page, MENU.addKC)
     await fillDialogField(dialog, 0, label)
+    await fillDialogField(dialog, 1, '064.2')
     await clickDialogButton(page, SAVE_BUTTON)
 
     await navigateToRykv(page)

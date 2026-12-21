@@ -657,6 +657,27 @@ func TestStatement_URLogAppliedToRequestMap(t *testing.T) {
 	}
 }
 
+// 数値は JSON の数値として正しいものだけ。strconv.ParseFloat が読める NaN や 064.2 を通すと、
+// 記録を返すときの JSON への変換が失敗する。
+func TestStatement_KCNumValueMustBeJSONNumber(t *testing.T) {
+	for _, value := range []string{"NaN", "Inf", "-Infinity", "0x10", "064.2", "+5", ".5", "5.", "1e999", "多い", " 1"} {
+		t.Run("reject "+value, func(t *testing.T) {
+			inputErrors := helperSubmitExpectingInputErrors(t, "ーか\n体重\n"+value)
+			if inputErrors[0].MessageID != "KFTL_KC_INVALID_NUM_VALUE_MESSAGE_TITLE" {
+				t.Errorf("message id = %q", inputErrors[0].MessageID)
+			}
+			if inputErrors[0].LineNumber != 3 {
+				t.Errorf("line = %d, want 3", inputErrors[0].LineNumber)
+			}
+		})
+	}
+	for _, value := range []string{"64.2", "0", "-3", "0.5", "1e3"} {
+		if got, err := parseKFTLKCNumValue(value); err != nil || got.String() != value {
+			t.Errorf("parseKFTLKCNumValue(%q) = %q, %v", value, got, err)
+		}
+	}
+}
+
 func TestStatement_KCAppliedToRequestMap(t *testing.T) {
 	text := "ーか\nカウンター\n42"
 	requestMap := helperApplyToRequestMap(t, text)

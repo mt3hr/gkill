@@ -48,6 +48,6 @@ import { useEditKFTLTemplateStructDialog } from '@/classes/use-edit-kftl-templat
 const props = defineProps<EditKFTLTemplateStructDialogProps>()
 const emits = defineEmits<EditKFTLTemplateStructDialogEmits>()
 const { help_dialog, is_show_dialog, ui, show, hide } = useEditKFTLTemplateStructDialog({ props, emits })
-defineExpose({ show, hide })
+defineExpose({ show, hide, is_show_dialog })
 </script>
 

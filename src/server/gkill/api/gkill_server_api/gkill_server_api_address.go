@@ -198,6 +198,7 @@ func (g *GkillServerAPI) apiRoutes() []apiRoute {
 		{Path: "/api/discard_tx", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleDiscardTX},
 		// 連鎖削除（画面と MCP の1実装。ADR-0636）
 		{Path: "/api/delete_kyou_cascade", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleDeleteKyouCascade},
+		{Path: "/api/get_delete_kyou_cascade_targets", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleGetDeleteKyouCascadeTargets},
 		{Path: "/api/submit_kftl_text", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleSubmitKFTLText},
 		{Path: "/api/export_kyou_html", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleExportKyouHTML},
 	}

@@ -53,5 +53,5 @@ const emits = defineEmits<EditDnoteDialogEmits>()
 
 const { is_show_dialog, ui, show, hide } = useEditDnoteDialog({ props, emits })
 
-defineExpose({ show, hide })
+defineExpose({ show, hide, is_show_dialog })
 </script>

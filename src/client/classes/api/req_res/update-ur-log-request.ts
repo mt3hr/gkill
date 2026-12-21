@@ -18,7 +18,7 @@ export class UpdateURLogRequest extends GkillAPIRequest {
 
     constructor() {
         super()
-        this.re_get_urlog_content = true
+        this.re_get_urlog_content = false
         this.urlog = new URLog()
         this.want_response_kyou = false
     }

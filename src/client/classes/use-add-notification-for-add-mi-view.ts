@@ -2,6 +2,7 @@ import { computed, ref, type Ref } from 'vue'
 import { i18n } from '@/i18n'
 import { GkillError } from '@/classes/api/gkill-error'
 import { GkillErrorCodes } from '@/classes/api/message/gkill_error'
+import { useNotificationServiceState } from '@/classes/use-notification-service-state'
 import { Notification } from '@/classes/datas/notification'
 import moment from 'moment'
 import type { AddNotificationForAddMiViewProps } from '@/pages/views/add-notification-for-add-mi-view-props'
@@ -22,6 +23,7 @@ export function useAddNotificationForAddMiView(options: {
 
     const show_notification_date_menu = ref(false)
     const show_notification_time_menu = ref(false)
+    const { is_notification_service_disabled } = useNotificationServiceState(props.gkill_api)
 
     // ── Methods ──
     async function get_notification(): Promise<Notification | null> {
@@ -79,6 +81,7 @@ export function useAddNotificationForAddMiView(options: {
 
     return {
         // State
+        is_notification_service_disabled,
         content_value,
         notification_date_typed,
         notification_date_string,

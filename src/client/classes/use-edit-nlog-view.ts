@@ -14,7 +14,7 @@ import { useConfirmUnknownTag } from '@/classes/use-confirm-unknown-tag'
 import { apply_kyou_tag_changes, record_added_tag_history, type ApplyTagChangesResult } from '@/classes/kyou-tags'
 import { fetch_committed_kyou, run_in_tx } from '@/classes/gkill-tx'
 import type { GkillMessage } from '@/classes/api/gkill-message'
-import { parse_nlog_amount } from '@/classes/nlog-amount'
+import { parse_nlog_amount, split_nlog_amount, type NlogAmountParseResult, type NlogKind } from '@/classes/nlog-amount'
 
 export function useEditNlogView(options: {
     props: EditNlogViewProps,
@@ -35,7 +35,10 @@ export function useEditNlogView(options: {
     const cloned_kyou: Ref<Kyou> = ref(props.kyou.clone())
     const nlog_title_value: Ref<string> = ref(cloned_kyou.value.typed_nlog ? cloned_kyou.value.typed_nlog.title : "")
     // v-text-field（type="number"）は書き換えると文字列を返す。送る値は parse_nlog_amount で数値に直す
-    const nlog_amount_value: Ref<number | string> = ref(cloned_kyou.value.typed_nlog ? cloned_kyou.value.typed_nlog.amount : 0)
+    // 欄には符号の無い金額を出し、使ったお金か入ったお金かは nlog_kind で選ぶ
+    const saved_amount = split_nlog_amount(cloned_kyou.value.typed_nlog?.amount ?? 0)
+    const nlog_amount_value: Ref<number | string> = ref(saved_amount.absolute_amount)
+    const nlog_kind: Ref<NlogKind> = ref(saved_amount.kind)
     const nlog_shop_value: Ref<string> = ref(cloned_kyou.value.typed_nlog ? cloned_kyou.value.typed_nlog.shop : "")
     const related_date_typed: Ref<Date> = ref(moment(cloned_kyou.value.related_time).toDate())
     const related_date_string: Ref<string> = computed(() => moment(related_date_typed.value).format("YYYY-MM-DD"))
@@ -48,13 +51,19 @@ export function useEditNlogView(options: {
     const crudRelayHandlers = build_kyou_view_relay(emits)
 
     // ── Business logic ──
+    function reset_amount(): void {
+        const saved_amount = split_nlog_amount(cloned_kyou.value.typed_nlog?.amount ?? 0)
+        nlog_amount_value.value = saved_amount.absolute_amount
+        nlog_kind.value = saved_amount.kind
+    }
+
     async function load(): Promise<void> {
         try {
             is_loading.value = true
             cloned_kyou.value = props.kyou.clone()
             await cloned_kyou.value.load_typed_datas()
             nlog_title_value.value = cloned_kyou.value.typed_nlog ? cloned_kyou.value.typed_nlog.title : ""
-            nlog_amount_value.value = cloned_kyou.value.typed_nlog ? cloned_kyou.value.typed_nlog.amount : 0
+            reset_amount()
             nlog_shop_value.value = cloned_kyou.value.typed_nlog ? cloned_kyou.value.typed_nlog.shop : ""
             related_date_typed.value = moment(cloned_kyou.value.related_time).toDate()
             related_time_string.value = moment(cloned_kyou.value.related_time).format("HH:mm:ss")
@@ -74,7 +83,8 @@ export function useEditNlogView(options: {
         if (!nlog) {
             return false
         }
-        return !(Number(nlog_amount_value.value) === nlog.amount &&
+        const amount = parse_nlog_amount(nlog_amount_value.value, nlog_kind.value)
+        return !(amount.ok && amount.amount === nlog.amount &&
             nlog_shop_value.value === nlog.shop &&
             nlog_title_value.value === nlog.title &&
             moment(related_date_string.value + " " + related_time_string.value).toDate().getTime() === moment(nlog.related_time).toDate().getTime())
@@ -87,10 +97,11 @@ export function useEditNlogView(options: {
      * 文字列のままサーバへ送られて書き込みで失敗していた
      */
     function validate_amount(): GkillError | null {
-        const amount = parse_nlog_amount(nlog_amount_value.value)
-        if (amount.ok) {
-            return null
-        }
+        const amount = parse_nlog_amount(nlog_amount_value.value, nlog_kind.value)
+        return amount.ok ? null : make_amount_error(amount)
+    }
+
+    function make_amount_error(amount: Extract<NlogAmountParseResult, { ok: false }>): GkillError {
         const error = new GkillError()
         error.error_code = amount.error_code
         error.error_message = i18n.global.t(amount.message_key)
@@ -205,13 +216,11 @@ export function useEditNlogView(options: {
             }
             // 未知タグの確認ダイアログは非モーダルなので、確認している間に金額を書き換えられる。
             // 確認から来た保存でも小数を送らないよう、ここでも確かめ直し、送るのは整数に直した値にする
-            const amount_error = validate_amount()
-            if (amount_error !== null) {
-                emits('received_errors', [amount_error])
+            const amount = parse_nlog_amount(nlog_amount_value.value, nlog_kind.value)
+            if (!amount.ok) {
+                emits('received_errors', [make_amount_error(amount)])
                 return
             }
-            // validate_amount で整数として読めると確かめてある（parse_nlog_amount も同じ Number() で読む）
-            const amount = Number(nlog_amount_value.value)
 
             // 本体の更新とタグの変更を1つの tx に積んで commit_tx で確定する（全部書くか、何も書かないか）。
             // tx 中の update_* は応答に Kyou もタグも載せられないので、実体は commit 後に取り直す
@@ -223,7 +232,7 @@ export function useEditNlogView(options: {
                 // 中身が変わったときだけ更新リクエストを追加する（変わっていないのに追加すると中身の同じ新しいバージョンが1つ増える）
                 if (body_changed) {
                     const updated_nlog = nlog.clone()
-                    updated_nlog.amount = amount
+                    updated_nlog.amount = amount.amount
                     updated_nlog.shop = nlog_shop_value.value
                     updated_nlog.title = nlog_title_value.value
                     updated_nlog.related_time = moment(related_date_string.value + " " + related_time_string.value).toDate()
@@ -302,7 +311,7 @@ export function useEditNlogView(options: {
 
     function reset(): void {
         nlog_title_value.value = cloned_kyou.value.typed_nlog ? cloned_kyou.value.typed_nlog.title : ""
-        nlog_amount_value.value = cloned_kyou.value.typed_nlog ? cloned_kyou.value.typed_nlog.amount : 0
+        reset_amount()
         nlog_shop_value.value = cloned_kyou.value.typed_nlog ? cloned_kyou.value.typed_nlog.shop : ""
         related_date_typed.value = moment(cloned_kyou.value.related_time).toDate()
         related_time_string.value = moment(cloned_kyou.value.related_time).format("HH:mm:ss")
@@ -330,6 +339,7 @@ export function useEditNlogView(options: {
         cloned_kyou,
         nlog_title_value,
         nlog_amount_value,
+        nlog_kind,
         nlog_shop_value,
         related_date_typed,
         related_date_string,

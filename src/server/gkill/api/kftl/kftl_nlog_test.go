@@ -182,6 +182,21 @@ func TestNlogBlock_NegativeIntegerAmountIsAccepted(t *testing.T) {
 	}
 }
 
+// `064` や `+5` は整数として読めるが、文字のまま持つと JSON の数値として正しくない。読んだ値で持つ。
+func TestNlogBlock_AmountIsHeldAsJSONNumber(t *testing.T) {
+	for text, want := range map[string]string{"064": "64", "+5": "5", "-0": "0"} {
+		t.Run(text, func(t *testing.T) {
+			nlogRequests := helperNlogRequests(t, helperApplyToRequestMap(t, "ーん\nカフェ\nコーヒー\n"+text))
+			if len(nlogRequests) != 1 {
+				t.Fatalf("expected 1 payment, got %d", len(nlogRequests))
+			}
+			if got := nlogRequests[0].amount.String(); got != want {
+				t.Errorf("amount = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
 // 金額は書き込み（insertNlogRow）と同じく整数だけ。小数を解析で通すと、ピンクにもならないまま
 // 確定の時点で行番号の無い 500 になっていた（以前はこのテストが小数を「受け付ける」動作として確かめていた）。
 func TestNlogBlock_DecimalAmountIsInputError(t *testing.T) {

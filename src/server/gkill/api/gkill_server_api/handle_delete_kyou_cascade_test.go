@@ -462,3 +462,60 @@ func TestHandleDeleteKyouCascade_UpdateDeviceStampsEveryDeletedVersion(t *testin
 		}
 	})
 }
+
+func postGetDeleteKyouCascadeTargets(t *testing.T, tsURL, sessionID, targetID, dataType string) req_res.GetDeleteKyouCascadeTargetsResponse {
+	t.Helper()
+	resp := postJSON(t, tsURL+"/api/get_delete_kyou_cascade_targets", &req_res.GetDeleteKyouCascadeTargetsRequest{
+		SessionID: sessionID, LocaleName: "ja", TargetID: targetID, DataType: dataType,
+	})
+	defer resp.Body.Close()
+	var result req_res.GetDeleteKyouCascadeTargetsResponse
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	return result
+}
+
+// 削除の前に見せる一覧は、実際に消えるもの（起点を除く）と一致し、調べただけでは何も消えない（ADR-0721）。
+func TestHandleGetDeleteKyouCascadeTargets_MatchesWhatIsDeleted(t *testing.T) {
+	forEachCacheMode(t, func(t *testing.T, tsURL, sessionID string) {
+		kmemoID := addTestKmemo(t, tsURL, sessionID, "一覧の起点")
+		addCascadeTag(t, tsURL, sessionID, kmemoID)
+		addCascadeText(t, tsURL, sessionID, kmemoID)
+		addCascadeNotification(t, tsURL, sessionID, kmemoID)
+		rekyouID := GenerateNewID()
+		addCascadeReKyou(t, tsURL, sessionID, rekyouID, kmemoID)
+		addCascadeTag(t, tsURL, sessionID, rekyouID)
+		addTestMiReKyou(t, tsURL, sessionID, kmemoID, "inbox")
+
+		found := postGetDeleteKyouCascadeTargets(t, tsURL, sessionID, kmemoID, "kmemo")
+		if len(found.Errors) > 0 {
+			t.Fatalf("unexpected errors: %+v", found.Errors)
+		}
+		labels := map[string]string{}
+		records := []*req_res.DeletedRecord{{ID: kmemoID, DataType: "kmemo"}}
+		for _, target := range found.Targets {
+			labels[target.DataType] = target.Label
+			records = append(records, &req_res.DeletedRecord{ID: target.ID, DataType: target.DataType})
+		}
+		for dataType, want := range map[string]string{"tag": "TagA", "text": "note", "notification": "remind", "mirekyou": "inbox", "rekyou": ""} {
+			if labels[dataType] != want {
+				t.Errorf("%s の Label = %q, want %q", dataType, labels[dataType], want)
+			}
+		}
+		if latestIsDeleted(t, tsURL, sessionID, "kmemo", kmemoID) {
+			t.Fatal("調べただけで記録が消えた")
+		}
+
+		result := postDeleteKyouCascade(t, tsURL, sessionID, kmemoID, "kmemo", "")
+		if len(result.Errors) > 0 {
+			t.Fatalf("unexpected errors: %+v", result.Errors)
+		}
+		if got, want := deletedSet(records), deletedSet(result.Deleted); fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Errorf("見せた一覧 = %v, 実際に消えたもの = %v", got, want)
+		}
+		if again := postGetDeleteKyouCascadeTargets(t, tsURL, sessionID, kmemoID, "kmemo"); len(again.Errors) != 1 || again.Errors[0].ErrorCode != message.DeleteKyouCascadeAlreadyDeletedError {
+			t.Errorf("削除済みの記録の errors = %+v, want %s", again.Errors, message.DeleteKyouCascadeAlreadyDeletedError)
+		}
+	})
+}

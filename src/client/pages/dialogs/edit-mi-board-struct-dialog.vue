@@ -43,5 +43,5 @@ import { useEditMiBoardStructDialog } from '@/classes/use-edit-mi-board-struct-d
 const props = defineProps<EditMiBoardStructDialogProps>()
 const emits = defineEmits<EditMiBoardStructDialogEmits>()
 const { is_show_dialog, ui, show, hide } = useEditMiBoardStructDialog({ props, emits })
-defineExpose({ show, hide })
+defineExpose({ show, hide, is_show_dialog })
 </script>

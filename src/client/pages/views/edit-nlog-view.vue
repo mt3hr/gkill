@@ -23,6 +23,14 @@
             :readonly="is_busy" />
         <v-text-field v-if="cloned_kyou.typed_nlog" v-model="nlog_amount_value" type="number"
             :label="i18n.global.t('NLOG_AMOUNT_TITLE')" :readonly="is_busy" />
+        <!-- 金額の符号はここで選ぶ（使ったお金がマイナスで保存される） -->
+        <div class="pb-2">
+            <v-btn-toggle v-model="nlog_kind" mandatory density="compact" variant="outlined" divided
+                color="primary" class="nlog_kind_toggle" :disabled="is_busy">
+                <v-btn value="expense" size="small">{{ i18n.global.t("NLOG_KIND_EXPENSE_TITLE") }}</v-btn>
+                <v-btn value="income" size="small">{{ i18n.global.t("NLOG_KIND_INCOME_TITLE") }}</v-btn>
+            </v-btn-toggle>
+        </div>
         <v-row class="pa-0 ma-0">
             <v-col cols="auto" class="pa-0 ma-0">
                 <table>
@@ -140,6 +148,7 @@ const {
     cloned_kyou,
     nlog_title_value,
     nlog_amount_value,
+    nlog_kind,
     nlog_shop_value,
     related_date_typed,
     related_date_string,

@@ -49,6 +49,6 @@ const emits = defineEmits<ServerConfigDialogEmits>()
 
 const { is_show_dialog, ui, server_configs, show, hide, load_server_configs } = useServerConfigDialog({ props, emits })
 
-defineExpose({ show, hide })
+defineExpose({ show, hide, is_show_dialog })
 </script>
 

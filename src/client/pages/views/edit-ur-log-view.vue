@@ -18,7 +18,7 @@
         </v-card-title>
         <v-text-field class="input text" type="text" v-model="url" :label="i18n.global.t('URL_TITLE')" :readonly="is_busy" />
         <v-text-field class="input text" type="text" v-model="title" :label="i18n.global.t('URLOG_TITLE_TITLE')" :readonly="is_busy" />
-        <v-checkbox v-model="re_get_urlog_content" :readonly="is_busy" :label="i18n.global.t('URLOG_REGET_TITLE')" hide-details color="primary" />
+        <v-checkbox v-model="re_get_urlog_content" @update:model-value="onChangedReGetURLogContent" :readonly="is_busy" :label="i18n.global.t('URLOG_REGET_TITLE')" hide-details color="primary" />
         <v-row class="pa-0 ma-0">
             <v-col cols="auto" class="pa-0 ma-0">
                 <table>
@@ -132,6 +132,7 @@ const {
     related_date_string,
     related_time_string,
     re_get_urlog_content,
+    onChangedReGetURLogContent,
     show_kyou,
     show_related_date_menu,
     show_related_time_menu,

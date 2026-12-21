@@ -432,6 +432,12 @@ Dnote 関連のコンポーネントは他に以下がある（追加・編集�
 
 `confirm-delete-kyou-view`（`classes/use-confirm-delete-kyou-view.ts`）の削除は `classes/cascade-delete-kyou.ts` の `cascade_delete_kyou()` に委譲され、対象 Kyou 単体では終わらない。探索と削除はサーバの1実装（`/api/delete_kyou_cascade`）が行い、MCP の `gkill_delete_kyou` も同じものを使う（[ADR-0636](../adr/0636-cascade-delete-on-the-server.md)）。
 
+確認画面には、消える前に次を出す（[ADR-0721](../adr/0721-list-cascade-targets-before-delete.md)）。
+
+- 一緒に消えるものの件数と一覧（種類と、タグ名・テキストの本文・ボード名など）。開いたときに `/api/get_delete_kyou_cascade_targets` で調べ、調べ終わるまで「削除」は押せない
+- 「画面からは元に戻せません」。削除は `is_deleted=true` の論理削除で、戻せるのは MCP の `gkill_restore_kyou` だけ
+- 削除が終わると、サーバの完了メッセージを画面右上に出す
+
 1. 探索（read のみ）: 対象 Kyou に付随する Tag / Text / Notification と、その Kyou を参照している ReKyou / MiReKyou を幅優先で収集する。参照元をさらにたどるため入れ子のリポストも対象になる。循環参照は訪問済みIDで止め、深さ上限は32（超過時はサーバが `ERR000451` を返し、何も消さない）。
 2. 削除（write）: 集めたものを全件 `is_deleted=true` で論理削除する。Kyou 自身は**最後**に積む。
 3. 画面からは応答の `deleted` のうち行になる種別（起点・ReKyou・MiReKyou）だけ `deleted_kyou` を発行して取り除く（全件再検索はしない）。
@@ -562,14 +568,15 @@ Dnote 関連のコンポーネントは他に以下がある（追加・編集�
 |---|---|---|
 | 店名 | 入力 | 店名（Shop）。全行で共有 |
 | タイトル | 入力 | 支出の内容（Title）。行ごと |
-| 金額 | 入力 | 金額入力（Amount）。行ごと |
+| 金額 | 入力 | 金額入力（Amount）。行ごと。最初は空 |
+| 支出 / 収入 | 切り替え | 使ったお金か入ったお金か。行ごと。最初は「支出」。保存する `Amount` の符号はこれで決まる（支出がマイナス）。欄に負の数を打っても二重に反転しない（[ADR-0427](../adr/0427-expense-or-income-toggle.md)） |
 | 行の削除 | 操作 | その行を消す（最後の1行は消せない） |
 | 追加 | 操作 | タイトルと金額の行を1つ足す（デフォルトは1行） |
 | 日時 | 入力 | 記録日時。全行で共有 |
 
 並びはメモ帳（KFTL）の支出と同じく、店名 → タイトルと金額の行。1回の保存で行の数だけ支出の記録ができ、
 タグ欄のタグは全行に付く。全行を1つの tx で書くので、1件でも失敗すれば何も残らない。
-編集画面（`edit-nlog-view.vue`）は1件ずつで、並びは店名 → タイトル → 金額。
+編集画面（`edit-nlog-view.vue`）は1件ずつで、並びは店名 → タイトル → 金額 → 支出 / 収入。金額の欄には符号の無い数を出す。
 
 **表示:** `nlog-view.vue`
 

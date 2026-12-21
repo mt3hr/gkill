@@ -336,6 +336,8 @@ gkill_server --gkill_home_dir <ホーム> migrate             # サーバを止�
 
 - サーバが動いていると何もせずに止まる。`--dry_run` は読むだけなので動いていても使える
 - 移行の前に、触る設定 DB を `$GKILL_HOME/backups/migrate_<元のバージョン>_to_<新しいバージョン>_<日時>/` へコピーする。戻すときはここから書き戻す
+- データのバージョン 3 では、記録の保存先・ユーザーデータのフォルダ・TLS の証明書のうち、ホームの中を絶対パスで指しているものを `$GKILL_HOME/...` に書き直す。
+  指しているファイルは変わらない（[ADR-0233](../adr/0233-repository-paths-follow-home.md)）
 - やることが無ければ何もしない（何度実行してもよい）。データのバージョンの記録が無い古いホームでも、やることが無ければそのまま起動できる
 - Android の APK は起動のたびに自分で `migrate` を実行する（失敗したらサーバを起動せず、その旨を表示する）。配布サンプルの `LAUNCH_GKILL_SAMPLE_DATA.bat` も起動前に実行する
 - デスクトップアプリ版（`gkill.exe`）も、起動のたびにサーバを組み立てる前に自分で `migrate` を実行する（中身は `migrate` サブコマンドと同じで、先にバックアップを取り、同じホームのサーバが動いていれば何もせずに止まる）。失敗したときや起動を拒否したときは、理由をメッセージボックスで見せる（コンソールを持たないので、標準エラーに出しても見えない）。Windows インストーラーの更新は `setup` が実行する
@@ -461,13 +463,26 @@ find /backup/gkill_configs_$(date +%Y%m%d) /backup/gkill_datas_$(date +%Y%m%d) \
 3. バックアップファイルを元のパスに上書きコピー（**外部リポジトリのパスも忘れずに**）
 4. gkill_server を再起動し、ログにエラーが無いこと・記録が検索できることを確認
 
+**別のフォルダへ復元しても、設定に書かれた保存先はそのまま使われる。** 記録の保存先が `$GKILL_HOME/...` の形なら復元した先を読み書きするが、
+絶対パス（`/home/〈ユーザー名〉/gkill/datas/...` など）で入っていると、**復元した先で書いた記録が元のデータへ入る**。
+元のデータがある PC で試すときは、起動する前に次の2つを確かめる（[ADR-0233](../adr/0233-repository-paths-follow-home.md)）。
+
+- 元の gkill を更新して `migrate` を実行してから取ったバックアップを使う。ホームの中を指す保存先が `$GKILL_HOME/...` に書き直される。
+  古いバックアップを別の場所で `migrate` しても、元のホームを指す絶対パスは直らない（復元先から見るとホームの外なので触らない）
+- 下の `sqlite3` で、書き込み先に絶対パスが残っていないことを見る。残っていたら、復元した側の `user_config.db` を直すか、元のデータが無い PC で試す
+
+起動したとき、書き込み先がホームの外にあれば標準エラーに「記録の書き込み先が、このホームの外にあります」と出る。わざと外に置いている人もいるので起動は止まらない。
+**復元を試しているときにこの注意が出たら、何も書かずに止める。**
+
 **復元訓練（restore drill）を定期的に行うこと:** バックアップは「復元できて初めて成功」である。本番とは別のホームへ実際に復元して gkill_server を起動し、記録が読めるかを定期的に確認する。これにより、外部リポジトリの取りこぼしや時点不整合を**復元が必要になる前に**発見できる。
 
 ```bash
-# 別ホームへ復元して起動確認（本番に影響しない）
+# 別ホームへ復元して起動確認
 mkdir -p /tmp/gkill_restore_test/gkill
 cp -r /backup/gkill_configs_YYYYMMDD/ /tmp/gkill_restore_test/gkill/configs/
 cp -r /backup/gkill_datas_YYYYMMDD/   /tmp/gkill_restore_test/gkill/datas/
+# 書き込み先（USE_TO_WRITE が 1）がどれも $GKILL_HOME で始まることを確かめる。違うものがあれば起動しない
+sqlite3 /tmp/gkill_restore_test/gkill/configs/user_config.db "SELECT USER_ID, TYPE, FILE FROM REPOSITORY WHERE USE_TO_WRITE = 1 AND FILE NOT LIKE '\$GKILL_HOME/%'"
 gkill_server --gkill_home_dir /tmp/gkill_restore_test/gkill --address 127.0.0.1:19999
 # 起動後、ログイン・検索が正常なら訓練成功。確認後は破棄してよい。
 ```

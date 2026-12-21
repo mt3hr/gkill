@@ -219,6 +219,10 @@ func (g *GkillServerAPI) HandleURLogBookmarkletAddress(w http.ResponseWriter, r 
 		return
 	}
 
+	if !currentServerConfig.UseGkillNotification {
+		return
+	}
+
 	// 送信対象を取得する
 	notificationTargets, err := g.GkillDAOManager.ConfigDAOs.GkillNotificationTargetDAO.GetGkillNotificationTargets(r.Context(), userID, currentServerConfig.GkillNotificationPublicKey)
 	if err != nil {

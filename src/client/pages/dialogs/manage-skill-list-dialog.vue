@@ -83,5 +83,5 @@ const {
     apply_upload_skill,
     delete_skill,
 } = useManageSkillListDialog({ props, emits })
-defineExpose({ show, hide })
+defineExpose({ show, hide, is_show_dialog })
 </script>

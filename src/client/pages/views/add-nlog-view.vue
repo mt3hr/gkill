@@ -25,6 +25,14 @@
                     :title="i18n.global.t('DELETE_TITLE')" :disabled="!can_delete_row || is_requested_submit"
                     @click="delete_row(index)" />
             </v-col>
+            <!-- 金額の符号はここで選ぶ（使ったお金がマイナスで保存される）。欄の並びを変えないよう行の後ろに置く -->
+            <v-col cols="12" class="pa-0 ma-0 pb-2 d-flex justify-end">
+            <v-btn-toggle v-model="row.kind" mandatory density="compact" variant="outlined" divided
+                color="primary" class="nlog_kind_toggle" :disabled="is_requested_submit">
+                <v-btn value="expense" size="small">{{ i18n.global.t("NLOG_KIND_EXPENSE_TITLE") }}</v-btn>
+                <v-btn value="income" size="small">{{ i18n.global.t("NLOG_KIND_INCOME_TITLE") }}</v-btn>
+            </v-btn-toggle>
+            </v-col>
         </v-row>
         <v-row class="pa-0 ma-0">
             <v-col cols="auto" class="pa-0 ma-0">

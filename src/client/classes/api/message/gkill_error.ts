@@ -109,6 +109,10 @@ export enum GkillErrorCodes {
     // 支出の金額が整数でないとき。サーバの書き込みは金額を整数でしか受け付けない（メモ帳の支出と同じ）
     nlog_amount_is_not_integer = "ERR900102",
     // 設定画面の「意味検索で表示する近さの下限」が -1〜1 の数でないとき
-    semantic_min_score_is_invalid = "ERR900103"
+    semantic_min_score_is_invalid = "ERR900103",
+    // 設定画面の中で開いた編集画面を閉じないまま、設定の「適用」「再読込」「ログアウト」を押したとき
+    application_config_child_dialog_is_open = "ERR900104",
+    // 設定画面に保存していない変更が残ったまま、「再読込」「ログアウト」を押したとき
+    application_config_is_unsaved = "ERR900105"
 }
 

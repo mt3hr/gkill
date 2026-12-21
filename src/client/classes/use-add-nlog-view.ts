@@ -15,7 +15,7 @@ import { add_tags_to_target, record_added_tag_history } from '@/classes/kyou-tag
 import { fetch_committed_kyou, run_in_tx } from '@/classes/gkill-tx'
 import type { Tag } from '@/classes/datas/tag'
 import type { Kyou } from '@/classes/datas/kyou'
-import { parse_nlog_amount } from '@/classes/nlog-amount'
+import { parse_nlog_amount, type NlogKind } from '@/classes/nlog-amount'
 
 /**
  * 支出の入力の1行（品名と金額の組）。メモ帳（KFTL）の支出と同じく、店名と日時は全行で共有し、
@@ -27,6 +27,8 @@ export interface AddNlogRowInput {
     title: string
     // v-text-field（type="number"）は文字列を返すので、保存の直前に数値へ直す
     amount: number | string
+    // 使ったお金か、入ったお金か。金額の符号はこれで決まる
+    kind: NlogKind
 }
 
 export function useAddNlogView(options: {
@@ -51,7 +53,7 @@ export function useAddNlogView(options: {
     })())
     let next_row_key = 0
     function new_row(): AddNlogRowInput {
-        return { row_key: next_row_key++, title: "", amount: 0 }
+        return { row_key: next_row_key++, title: "", amount: "", kind: 'expense' }
     }
     // デフォルトは1行。「追加」で行を増やして、同じ店で買った物を一度に複数件書ける
     const nlog_rows: Ref<Array<AddNlogRowInput>> = ref([new_row()])
@@ -90,7 +92,7 @@ export function useAddNlogView(options: {
     /** 1行ぶんの入力チェック。順は1行だったころと同じ（金額 → 店名 → タイトル） */
     function validate_row(row: AddNlogRowInput): GkillError | null {
         // 空・小数はここで止める（サーバの書き込みは金額を整数でしか受け付けない）
-        const amount = parse_nlog_amount(row.amount)
+        const amount = parse_nlog_amount(row.amount, row.kind)
         if (!amount.ok) {
             return make_error(amount.error_code, amount.message_key)
         }
@@ -182,8 +184,9 @@ export function useAddNlogView(options: {
             const new_nlogs = nlog_rows.value.map(row => {
                 const new_nlog = nlog.value.clone()
                 new_nlog.id = props.gkill_api.generate_uuid()
-                // validate_rows で整数として読めると確かめてある（parse_nlog_amount も同じ Number() で読む）
-                new_nlog.amount = Number(row.amount)
+                // validate_rows で整数として読めると確かめてあるので、ok でないことは無い
+                const amount = parse_nlog_amount(row.amount, row.kind)
+                new_nlog.amount = amount.ok ? amount.amount : 0
                 new_nlog.shop = nlog_shop_value.value
                 new_nlog.title = row.title
                 new_nlog.related_time = related_time

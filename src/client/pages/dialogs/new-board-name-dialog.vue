@@ -50,6 +50,6 @@ const emits = defineEmits<NewBoardNameDialogEmits>()
 
 const { is_show_dialog, ui, board_name, show, hide, emits_board_name } = useNewBoardNameDialog({ props, emits })
 
-defineExpose({ show, hide })
+defineExpose({ show, hide, is_show_dialog })
 </script>
 

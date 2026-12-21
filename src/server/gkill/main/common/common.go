@@ -508,9 +508,6 @@ func InitGkillOptions() {
 	gkill_options.CacheDir = fmt.Sprintf("%s/caches", gkill_options.GkillHomeDir)
 	gkill_options.LogDir = fmt.Sprintf("%s/logs", gkill_options.GkillHomeDir)
 	gkill_options.ConfigDir = fmt.Sprintf("%s/configs", gkill_options.GkillHomeDir)
-	gkill_options.TLSCertFileDefault = fmt.Sprintf("%s/tls/cert.cer", gkill_options.GkillHomeDir)
-	gkill_options.TLSKeyFileDefault = fmt.Sprintf("%s/tls/key.pem", gkill_options.GkillHomeDir)
-	gkill_options.DataDirectoryDefault = fmt.Sprintf("%s/datas", gkill_options.GkillHomeDir)
 	gkill_options.SkillsDir = fmt.Sprintf("%s/skills", gkill_options.GkillHomeDir)
 	gkill_options.ToolsDir = fmt.Sprintf("%s/tools", gkill_options.GkillHomeDir)
 
@@ -543,6 +540,7 @@ func InitGkillServerAPI() error {
 	if freshHome {
 		recordDataVersionForFreshHome(context.Background())
 	}
+	warnWriteRepositoriesOutsideHome(context.Background(), os.Stderr)
 	return nil
 }
 

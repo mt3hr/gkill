@@ -188,6 +188,52 @@ describe('子ダイアログの適用ハンドラ', () => {
     })
 })
 
+describe('編集が消える操作を止める', () => {
+    function create_view() {
+        const props = createProps()
+        const gkill_api = props.gkill_api as unknown as Record<string, ReturnType<typeof vi.fn>>
+        gkill_api.logout = vi.fn()
+        gkill_api.reload_repositories = vi.fn()
+        const emits = vi.fn()
+        const view = useApplicationConfigView({ props, emits: emits as unknown as ApplicationConfigViewEmits })
+        const error_codes = () => emits.mock.calls.filter(call => call[0] === 'received_errors').map(call => call[1][0].error_code)
+        return { view, gkill_api, error_codes }
+    }
+
+    // 中で開く画面を足したときに見張りへ入れ忘れると、その画面の編集だけ警告なしに消える
+    const child_dialog_names = Object.keys(create_view().view).filter(name => name.endsWith('_dialog') && !name.startsWith('show_'))
+
+    test.each(child_dialog_names)('%s を開いたままでは、適用・表示の切り替え・再読込・ログアウトのどれも進まない', async (name) => {
+        const { view, gkill_api, error_codes } = create_view()
+        const dialog = (view as unknown as Record<string, { value: unknown }>)[name]
+        dialog.value = { is_show_dialog: true }
+
+        await view.update_application_config()
+        await view.switch_display_mode_and_apply('simple')
+        await view.reload_repositories(false)
+        await view.logout(false)
+
+        expect(gkill_api.update_application_config).not.toHaveBeenCalled()
+        expect(gkill_api.reload_repositories).not.toHaveBeenCalled()
+        expect(gkill_api.logout).not.toHaveBeenCalled()
+        expect(error_codes()).toEqual(Array(4).fill(GkillErrorCodes.application_config_child_dialog_is_open))
+    })
+
+    test('設定画面に溜めた変更が残っているときは、再読込とログアウトを止める（適用はできる）', async () => {
+        const { view, gkill_api, error_codes } = create_view()
+        view.onRequestedApplyDnote([])
+
+        await view.reload_repositories(false)
+        await view.logout(false)
+        expect(gkill_api.reload_repositories).not.toHaveBeenCalled()
+        expect(gkill_api.logout).not.toHaveBeenCalled()
+        expect(error_codes()).toEqual(Array(2).fill(GkillErrorCodes.application_config_is_unsaved))
+
+        void view.update_application_config()
+        await vi.waitFor(() => expect(gkill_api.update_application_config).toHaveBeenCalledTimes(1))
+    })
+})
+
 describe('未適用の編集の保持', () => {
     // 子の「適用」で保存し終えたと思われないように、画面はこのフラグを見て「まだ保存されていません」を出す
     test('子ダイアログで適用したら未保存のフラグが立ち、設定を読み直したら false に戻る', async () => {
