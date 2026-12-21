@@ -73,6 +73,9 @@
                                 <GPSLogMap :start_time="target_date_start" :end_time="target_date_end"
                                     :marker_time="target_date_start" :application_config="application_config"
                                     :gkill_api="gkill_api" :app_content_height="panel_height"
+                                    :map_mode="gps_log_map_mode" :heatmap_start_time="target_date_start"
+                                    :heatmap_end_time="target_date_end" :kyous="dnote_kyous"
+                                    @requested_change_map_mode="(mode: GPSLogMapMode) => gps_log_map_mode = mode"
                                     @received_errors="(...errors: unknown[]) => write_errors(errors[0] as Array<GkillError>)"
                                     @received_messages="(...msgs: unknown[]) => write_messages(msgs[0] as Array<GkillMessage>)"
                                     @requested_change_map_date="(date: Date) => go_date(date)"
@@ -207,6 +210,7 @@ import UploadFileDialog from '../dialogs/upload-file-dialog.vue'
 import SaveClipboardToFileDialog from '../dialogs/save-clipboard-to-file-dialog.vue'
 import { Kyou } from '@/classes/datas/kyou'
 import type { GkillError } from '@/classes/api/gkill-error'
+import type { GPSLogMapMode } from '@/classes/gps-heatmap'
 import type { GkillMessage } from '@/classes/api/gkill-message'
 import type { DashboardViewProps } from './dashboard-view-props'
 import type { DashboardViewEmits } from './dashboard-view-emits'
@@ -220,6 +224,8 @@ const dnote_view = ref<InstanceType<typeof DnoteView> | null>(null)
 const gps_log_map = ref<InstanceType<typeof GPSLogMap> | null>(null)
 const mi_list_view = ref<InstanceType<typeof KyouListView> | null>(null)
 const date_picker_menu_open = ref(false)
+// 選んだモードは画面を開いている間だけ覚える
+const gps_log_map_mode = ref<GPSLogMapMode>('route')
 
 const {
     // Template refs

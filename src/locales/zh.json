@@ -1176,5 +1176,16 @@
     "FIND_SIMILAR_KYOUS_TITLE": "相似搜索",
     "SIMILAR_KYOUS_NOT_FOUND_MESSAGE": "未找到相似记录",
     "BACK_TITLE": "返回",
-    "SHOW_FULL_TEXT_TITLE": "显示全文"
+    "SHOW_FULL_TEXT_TITLE": "显示全文",
+    "GPS_LOG_MAP_MODE_TITLE": "地图显示",
+    "GPS_LOG_MAP_MODE_ROUTE_TITLE": "路线",
+    "GPS_LOG_MAP_MODE_VISIT_TITLE": "到访",
+    "GPS_LOG_MAP_MODE_RECORD_TITLE": "记录",
+    "GPS_HEATMAP_LEGEND_LESS_TITLE": "少",
+    "GPS_HEATMAP_LEGEND_MORE_TITLE": "多",
+    "GPS_HEATMAP_MAX_VISIT_MESSAGE": "最多 {count} 次",
+    "GPS_HEATMAP_MAX_RECORD_MESSAGE": "最多 {count} 条",
+    "GPS_HEATMAP_CALCULATING_MESSAGE": "正在统计… {done} / {total} 个月",
+    "GPS_HEATMAP_NO_DATA_MESSAGE": "此期间没有可在地图上显示的地点。",
+    "GPS_HEATMAP_MISSING_POSITION_MESSAGE": "位置不明的记录：{count} 条"
 }

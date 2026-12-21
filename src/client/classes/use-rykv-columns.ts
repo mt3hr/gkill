@@ -33,6 +33,7 @@ import { build_similar_kyous_column_query } from '@/classes/similar-kyous-query'
 import { useRykvDetailPaneMetrics } from '@/classes/use-rykv-detail-pane-metrics'
 import type { Text } from '@/classes/datas/text'
 import type { Notification } from '@/classes/datas/notification'
+import type { GPSLogMapMode } from '@/classes/gps-heatmap'
 
 /**
  * rykv の「列」の処理。検索・列の復元・サイドバー連携・詳細ペイン・集計・マップ・
@@ -79,6 +80,12 @@ export function useRykvColumns(options: {
     const gps_log_map_start_time: Ref<Date> = ref(moment().toDate())
     const gps_log_map_end_time: Ref<Date> = ref(moment().toDate())
     const gps_log_map_marker_time: Ref<Date> = ref(moment().toDate())
+    // 地図は閉じるとアンマウントされるので、選んだモードはここで持つ（画面を開いている間だけ）
+    const gps_log_map_mode: Ref<GPSLogMapMode> = ref('route')
+    // ヒートマップの集計期間。選択中の列を最後に検索した条件（一覧に出ている結果の条件）の期間で、
+    // 記録や日付を押しても動かない
+    const gps_heatmap_start_time = computed(() => querys_backup.value[focused_column_index.value]?.calendar_start_time ?? null)
+    const gps_heatmap_end_time = computed(() => querys_backup.value[focused_column_index.value]?.calendar_end_time ?? null)
     const is_show_kyou_detail_view: Ref<boolean> = ref(false)
     const is_show_kyou_count_calendar: Ref<boolean> = ref(false)
     const is_show_gps_log_map: Ref<boolean> = ref(false)
@@ -163,8 +170,9 @@ export function useRykvColumns(options: {
         }
     })
 
-    watch(() => is_show_kyou_count_calendar.value, () => {
-        if (is_show_kyou_count_calendar.value) {
+    // 使っていない間は更新していないので、使い始めたときに今の列の内容へそろえる
+    watch([is_show_kyou_count_calendar, is_heatmap_shown], ([is_show_calendar, is_show_heatmap]) => {
+        if (is_show_calendar || is_show_heatmap) {
             update_focused_kyous_list(focused_column_index.value)
         }
     })
@@ -218,6 +226,16 @@ export function useRykvColumns(options: {
         skip_search_this_tick.value = true
         fn()
         nextTick(() => skip_search_this_tick.value = false)
+    }
+
+    // 地図が一覧の記録を使うのはヒートマップのときだけ（「記録」の件数と、期間なしの検索の集計期間）
+    function is_heatmap_shown(): boolean {
+        return is_show_gps_log_map.value && gps_log_map_mode.value !== 'route'
+    }
+
+    // focused_kyous_list を読む部品が画面に出ているか。出ていない間は更新しない
+    function is_focused_kyous_list_used(): boolean {
+        return is_show_kyou_count_calendar.value || is_show_dnote.value || is_heatmap_shown()
     }
 
     function update_focused_kyous_list(column_index: number): void {
@@ -287,7 +305,7 @@ export function useRykvColumns(options: {
         const is_column_changed = focused_column_index.value !== index
         focused_column_index.value = index
         focused_query.value = querys.value[index]
-        if (is_show_kyou_count_calendar.value || is_show_dnote.value) {
+        if (is_focused_kyous_list_used()) {
             update_focused_kyous_list(index)
         }
         if (is_column_changed) {
@@ -443,7 +461,7 @@ export function useRykvColumns(options: {
             if (column_index === -1 || column_index !== focused_column_index.value) {
                 return
             }
-            if (is_show_kyou_count_calendar.value || is_show_dnote.value) {
+            if (is_focused_kyous_list_used()) {
                 update_focused_kyous_list(column_index)
             }
             // Dnoteは命令的にreloadするので、配列を変更しただけでは更新されない
@@ -738,7 +756,7 @@ export function useRykvColumns(options: {
 
             // フォーカス列以外の検索完了でfocused_kyous_listを書き換えない
             if (column_index !== -1 && column_index === focused_column_index.value
-                && (is_show_kyou_count_calendar.value || is_show_dnote.value)) {
+                && is_focused_kyous_list_used()) {
                 update_focused_kyous_list(column_index)
             }
             await nextTick(() => {
@@ -1258,6 +1276,9 @@ export function useRykvColumns(options: {
         gps_log_map_start_time,
         gps_log_map_end_time,
         gps_log_map_marker_time,
+        gps_log_map_mode,
+        gps_heatmap_start_time,
+        gps_heatmap_end_time,
         is_show_kyou_detail_view,
         is_show_kyou_count_calendar,
         is_show_gps_log_map,

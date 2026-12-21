@@ -1,11 +1,15 @@
 import moment from 'moment'
-import { computed, nextTick, ref, watch, type Ref } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, watch, type Ref } from 'vue'
 import type { GoogleMap } from 'vue3-google-map'
 import type { GPSLogMapEmits } from '@/pages/views/gps-log-map-emits'
 import type { GPSLogMapProps } from '@/pages/views/gps-log-map-props'
 import { GetGPSLogRequest } from '@/classes/api/req_res/get-gps-log-request'
 import type { GPSLog } from '@/classes/datas/gps-log'
 import { get_google_map_language, get_google_map_region } from '@/classes/google-map-locale'
+import { create_heatmap_overlay, heatmap_legend_gradient, type HeatmapOverlay } from '@/classes/google-map-heatmap-overlay'
+import type { GPSLogMapMode } from '@/classes/gps-heatmap'
+import { useGPSHeatmap } from '@/classes/use-gps-heatmap'
+import { i18n } from '@/i18n'
 
 export function useGpsLogMap(options: {
     props: GPSLogMapProps,
@@ -37,7 +41,64 @@ export function useGpsLogMap(options: {
     const is_show_api_key_menu = ref(false)
     const api_key_input: Ref<string> = ref('')
 
+    // 訪問・記録のヒートマップ。経路のときは取得も集計もしない
+    const heatmap = useGPSHeatmap({
+        get_gkill_api: () => props.gkill_api,
+        get_mode: () => props.map_mode,
+        is_map_ready: () => gmap.value?.ready === true,
+        get_kyous: () => props.kyous,
+        get_start_time: () => props.heatmap_start_time,
+        get_end_time: () => props.heatmap_end_time,
+        on_received_errors: (errors) => emits('received_errors', errors),
+    })
+    let heatmap_overlay: HeatmapOverlay | null = null
+
     // ── Computed ──
+    const is_route_mode = computed(() => props.map_mode === 'route')
+    const map_mode_model = computed<GPSLogMapMode>({
+        get: () => props.map_mode,
+        set: (mode: GPSLogMapMode) => emits('requested_change_map_mode', mode),
+    })
+    const map_mode_items = computed<Array<{ title: string, value: GPSLogMapMode }>>(() => [
+        { title: i18n.global.t('GPS_LOG_MAP_MODE_ROUTE_TITLE'), value: 'route' },
+        { title: i18n.global.t('GPS_LOG_MAP_MODE_VISIT_TITLE'), value: 'visit' },
+        { title: i18n.global.t('GPS_LOG_MAP_MODE_RECORD_TITLE'), value: 'record' },
+    ])
+    const heatmap_period_str = computed(() => {
+        const period = heatmap.period.value
+        if (!period) {
+            return ''
+        }
+        const start = moment(period.start).format("YYYY-MM-DD")
+        const end = moment(period.end).format("YYYY-MM-DD")
+        return start === end ? start : `${start} ～ ${end}`
+    })
+    const heatmap_legend_style = computed(() => ({
+        background: heatmap_legend_gradient(props.application_config.use_dark_theme),
+    }))
+    // 凡例の下に出す1行。集計中・失敗・0件・位置の分からない記録の件数
+    const heatmap_status_message = computed(() => {
+        if (heatmap.is_failed.value) {
+            return i18n.global.t('FAILED_GET_GPS_LOG_MESSAGE')
+        }
+        if (heatmap.is_calculating.value) {
+            return i18n.global.t('GPS_HEATMAP_CALCULATING_MESSAGE', {
+                done: heatmap.progress_done.value, total: heatmap.progress_total.value,
+            })
+        }
+        const result = heatmap.result.value
+        if (!result) {
+            return ''
+        }
+        const messages = new Array<string>()
+        if (result.cells.length === 0) {
+            messages.push(i18n.global.t('GPS_HEATMAP_NO_DATA_MESSAGE'))
+        }
+        if (result.missing_count !== 0) {
+            messages.push(i18n.global.t('GPS_HEATMAP_MISSING_POSITION_MESSAGE', { count: result.missing_count }))
+        }
+        return messages.join(' ')
+    })
     // 日付文字列は「表示」専用（日付ボタンと日付ピッカー）。
     // GPS の取得・スライダーの刻み・マーカーの位置は props の時刻をそのまま使う。
     // ここへ依存させると、同じ日の中で時刻だけ動かしたときに何も起きない
@@ -58,12 +119,21 @@ export function useGpsLogMap(options: {
 
     // ── Watchers ──
     watch(() => gmap.value?.ready, async () => {
-        if (gmap.value && gmap.value.ready) {
-            update_time_slider_max_value()
-            await update_gps_log_lines()
-            update_marker_by_time()
+        if (gmap.value && gmap.value.ready && is_route_mode.value) {
+            await update_route()
         }
     })
+
+    // ヒートマップの間は経路を取らずに待っているので、経路へ戻ったときに今の日付で取り直す
+    watch(is_route_mode, async (is_route) => {
+        if (is_route && gmap.value?.ready) {
+            await update_route()
+        }
+    })
+
+    // 地図の作り直し（テーマ・API キーの切り替え）でも描き直す
+    watch([heatmap.result, () => gmap.value?.ready, () => gmap.value?.map], () => redraw_heatmap())
+    onScopeDispose(() => remove_heatmap_overlay())
 
     watch(() => props.marker_time, () => {
         // start_time更新待ち
@@ -76,6 +146,9 @@ export function useGpsLogMap(options: {
     // 同じ日の中で開始・終了の時刻だけ動かしても再取得が走らなかった
     watch(() => [props.start_time?.getTime(), props.end_time?.getTime()], async () => {
         update_time_slider_max_value()
+        if (!is_route_mode.value) {
+            return
+        }
         await update_gps_log_lines()
         update_marker_by_time()
     })
@@ -89,6 +162,28 @@ export function useGpsLogMap(options: {
     update_time_slider_max_value()
 
     // ── Internal helpers ──
+    async function update_route(): Promise<void> {
+        update_time_slider_max_value()
+        await update_gps_log_lines()
+        update_marker_by_time()
+    }
+
+    function remove_heatmap_overlay(): void {
+        heatmap_overlay?.remove()
+        heatmap_overlay = null
+    }
+
+    function redraw_heatmap(): void {
+        remove_heatmap_overlay()
+        const result = heatmap.result.value
+        const map = gmap.value?.map
+        const api = gmap.value?.api
+        if (!result || result.cells.length === 0 || !gmap.value?.ready || !map || !api) {
+            return
+        }
+        heatmap_overlay = create_heatmap_overlay(api, map, result.cells, props.application_config.use_dark_theme)
+        void fit_map_to(result.cells.map(cell => ({ latitude: cell.lat, longitude: cell.lng })))
+    }
 
     // datetimeが更新されたとき、sliderの値を更新し、マーカーの位置を更新する。
     function update_time_slider_max_value(): void {
@@ -119,6 +214,10 @@ export function useGpsLogMap(options: {
         req.start_date = props.start_time
         req.end_date = props.end_time
         const res = await props.gkill_api.get_gps_log(req)
+        // 待っている間にヒートマップへ切り替わっていたら、線も地図の範囲も触らない
+        if (!is_route_mode.value) {
+            return
+        }
         // エラーチェック
         if (res.errors && res.errors.length !== 0) {
             emits('received_errors', res.errors)
@@ -188,14 +287,21 @@ export function useGpsLogMap(options: {
     }
 
     async function centering(): Promise<void> {
-        if (gps_logs.value.length === 0) {
+        if (!is_route_mode.value) {
+            return
+        }
+        await fit_map_to(gps_logs.value)
+    }
+
+    async function fit_map_to(points: ReadonlyArray<{ latitude: number, longitude: number }>): Promise<void> {
+        if (points.length === 0) {
             return
         }
         let min_lat = 90
         let max_lat = -90
         let min_lng = 180
         let max_lng = -180
-        gps_logs.value.forEach(gps_log => {
+        points.forEach(gps_log => {
             if (max_lat < gps_log.latitude.valueOf()) max_lat = gps_log.latitude.valueOf()
             if (min_lat > gps_log.latitude.valueOf()) min_lat = gps_log.latitude.valueOf()
             if (max_lng < gps_log.longitude.valueOf()) max_lng = gps_log.longitude.valueOf()
@@ -235,6 +341,8 @@ export function useGpsLogMap(options: {
         polyline_options,
         slider_model,
         marker_options,
+        is_calculating_heatmap: heatmap.is_calculating,
+        heatmap_result: heatmap.result,
         google_map_api_key,
         is_show_date_picker,
         is_show_api_key_menu,
@@ -245,6 +353,12 @@ export function useGpsLogMap(options: {
         end_date_str,
         date_time_str,
         date_picker_model,
+        is_route_mode,
+        map_mode_model,
+        map_mode_items,
+        heatmap_period_str,
+        heatmap_legend_style,
+        heatmap_status_message,
 
         // Methods
         apply_google_map_api_key,

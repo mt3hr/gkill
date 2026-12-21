@@ -1,7 +1,7 @@
 <template>
     <div class="gps_log_map_wrap">
         <v-sheet tile height="35" class="d-flex">
-            <v-menu v-model="is_show_date_picker" :close-on-content-click="false" location="bottom start"
+            <v-menu v-if="is_route_mode" v-model="is_show_date_picker" :close-on-content-click="false" location="bottom start"
                 :z-index="3000">
                 <template v-slot:activator="{ props: dateMenuProps }">
                     <v-btn variant="text" class="map_date map_date_button text-none" v-bind="dateMenuProps">
@@ -11,6 +11,17 @@
                 </template>
                 <v-date-picker v-model="date_picker_model" />
             </v-menu>
+            <!-- 集計する期間は検索条件で決まるので、ここでは選ばせない -->
+            <div v-else class="heatmap_period">{{ heatmap_period_str }}</div>
+        </v-sheet>
+        <v-sheet tile class="d-flex justify-center py-1">
+            <v-btn-toggle v-model="map_mode_model" mandatory density="compact" variant="outlined" divided
+                color="primary" class="gps_log_map_mode" :aria-label="i18n.global.t('GPS_LOG_MAP_MODE_TITLE')">
+                <v-btn v-for="item in map_mode_items" :key="item.value" :value="item.value" size="small"
+                    class="text-none">
+                    {{ item.title }}
+                </v-btn>
+            </v-btn-toggle>
         </v-sheet>
         <div v-if="is_google_map_load_failed && !gmap?.ready" class="google_map_load_failed pa-3" role="status">
             {{ i18n.global.t('GOOGLE_MAP_LOAD_FAILED_MESSAGE') }}
@@ -22,11 +33,23 @@
                 :colorScheme="application_config.use_dark_theme ? 'DARK' : 'LIGHT'"
                 :language="google_map_language" :region="google_map_region"
                 gestureHandling="cooperative">
-                <Polyline :options="polyline_options" :key="polyline_options.timestamp" />
-                <Marker v-if="marker_options" :options="marker_options" :key="marker_options.timestamp" />
+                <Polyline v-if="is_route_mode" :options="polyline_options" :key="polyline_options.timestamp" />
+                <Marker v-if="is_route_mode && marker_options" :options="marker_options" :key="marker_options.timestamp" />
             </GoogleMap>
         </div>
-        <v-sheet>
+        <v-sheet v-if="!is_route_mode" tile class="heatmap_legend_area">
+            <v-progress-linear :active="is_calculating_heatmap" indeterminate color="primary" height="2" />
+            <div v-if="heatmap_result && heatmap_result.max_count !== 0" class="heatmap_legend">
+                <span>{{ i18n.global.t('GPS_HEATMAP_LEGEND_LESS_TITLE') }}</span>
+                <span class="heatmap_legend_bar" :style="heatmap_legend_style"></span>
+                <span>{{ i18n.global.t('GPS_HEATMAP_LEGEND_MORE_TITLE') }}</span>
+                <span class="heatmap_legend_max">{{ i18n.global.t(heatmap_result.mode === 'visit' ?
+                    'GPS_HEATMAP_MAX_VISIT_MESSAGE' : 'GPS_HEATMAP_MAX_RECORD_MESSAGE',
+                    { count: heatmap_result.max_count }) }}</span>
+            </div>
+            <div class="heatmap_status" role="status">{{ heatmap_status_message }}</div>
+        </v-sheet>
+        <v-sheet v-else>
             <v-slider min="0" hide-details :max="time_slider_max" v-model="slider_model" :label="date_time_str" />
         </v-sheet>
         <!--
@@ -88,6 +111,8 @@ const {
     polyline_options,
     slider_model,
     marker_options,
+    is_calculating_heatmap,
+    heatmap_result,
     google_map_api_key,
     is_show_date_picker,
     is_show_api_key_menu,
@@ -98,6 +123,12 @@ const {
     end_date_str,
     date_time_str,
     date_picker_model,
+    is_route_mode,
+    map_mode_model,
+    map_mode_items,
+    heatmap_period_str,
+    heatmap_legend_style,
+    heatmap_status_message,
 
     apply_google_map_api_key,
     centering,
@@ -122,6 +153,36 @@ defineExpose({ centering })
 .googlemap {
     width: 100%;
     height: 100%;
+}
+
+.heatmap_period {
+    align-self: center;
+    padding: 0 8px;
+    font-size: 18px;
+    white-space: nowrap;
+}
+
+.heatmap_legend_area {
+    min-height: 48px;
+    padding: 0 8px 4px;
+    font-size: 13px;
+}
+
+.heatmap_legend {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-top: 4px;
+}
+
+.heatmap_legend_bar {
+    flex: 1 1 auto;
+    height: 10px;
+    border-radius: 5px;
+}
+
+.heatmap_legend_max {
+    padding-left: 6px;
 }
 
 .map_date {

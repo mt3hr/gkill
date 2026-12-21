@@ -1,0 +1,181 @@
+/**
+ * ヒートマップの取得（1か月ずつ）・中断・期間の決め方。
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, nextTick, reactive, type EffectScope } from 'vue'
+import '@/classes/api/gkill-api'
+import type { GkillAPI } from '@/classes/api/gkill-api'
+import type { GetGPSLogRequest } from '@/classes/api/req_res/get-gps-log-request'
+import { GkillError } from '@/classes/api/gkill-error'
+import type { Kyou } from '@/classes/datas/kyou'
+import type { GPSLogMapMode } from '@/classes/gps-heatmap'
+import { useGPSHeatmap } from '@/classes/use-gps-heatmap'
+
+const NOW = new Date(2026, 5, 15, 12, 0, 0, 0)
+
+function kyou_at(time: Date): Kyou {
+    return { related_time: time } as unknown as Kyou
+}
+
+/** 毎時0分〜10分に同じ場所にいた位置情報を、サーバと同じ新しい順で返す */
+function gps_logs_of(req: GetGPSLogRequest) {
+    const start = req.start_date.getTime()
+    return [
+        { related_time: new Date(start + 10 * 60000), latitude: 35, longitude: 139 },
+        { related_time: new Date(start), latitude: 35, longitude: 139 },
+    ]
+}
+
+describe('useGPSHeatmap', () => {
+    let scope: EffectScope
+    let get_gps_log: ReturnType<typeof vi.fn>
+    let exported_window: { start_time: Date, end_time: Date } | null
+    let state: { mode: GPSLogMapMode, ready: boolean, start: Date | null, end: Date | null, kyous: Array<Kyou> }
+    let errors: Array<unknown>
+
+    beforeEach(() => {
+        vi.useFakeTimers({ now: NOW })
+        scope = effectScope()
+        exported_window = null
+        errors = []
+        get_gps_log = vi.fn(async (req: GetGPSLogRequest) => ({ errors: [], messages: [], gps_logs: gps_logs_of(req) }))
+        state = reactive({
+            mode: 'visit' as GPSLogMapMode, ready: true,
+            start: new Date(2026, 0, 1), end: new Date(2026, 2, 31, 23, 59, 59, 999), kyous: [],
+        }) as typeof state
+    })
+    afterEach(() => {
+        scope.stop()
+        vi.useRealTimers()
+    })
+
+    function build() {
+        return scope.run(() => useGPSHeatmap({
+            get_gkill_api: () => ({ get_gps_log, get_exported_gps_log_window: () => exported_window }) as unknown as GkillAPI,
+            get_mode: () => state.mode,
+            is_map_ready: () => state.ready,
+            get_kyous: () => state.kyous,
+            get_start_time: () => state.start,
+            get_end_time: () => state.end,
+            on_received_errors: (e) => errors.push(...e),
+        }))!
+    }
+
+    async function settle() {
+        await nextTick()
+        await vi.runAllTimersAsync()
+    }
+
+    it('1か月ずつ取って集計する', async () => {
+        const heatmap = build()
+        await settle()
+        expect(get_gps_log).toHaveBeenCalledTimes(3)
+        expect(heatmap.result.value).toMatchObject({ mode: 'visit', max_count: 3, missing_count: 0 })
+        expect(heatmap.is_calculating.value).toBe(false)
+    })
+
+    it('経路のとき・地図を読み込み終えていないときは取りに行かない', async () => {
+        state.mode = 'route'
+        build()
+        await settle()
+        state.ready = false
+        state.mode = 'visit'
+        await settle()
+        expect(get_gps_log).not.toHaveBeenCalled()
+        state.ready = true
+        await settle()
+        expect(get_gps_log).toHaveBeenCalledTimes(3)
+    })
+
+    it('途中で切り替えたら前の取得を止め、古い結果を出さない', async () => {
+        let release: (() => void) | null = null
+        const requests = new Array<GetGPSLogRequest>()
+        get_gps_log.mockImplementationOnce((req: GetGPSLogRequest) => {
+            requests.push(req)
+            return new Promise(resolve => {
+                release = () => resolve({ errors: [], messages: [], gps_logs: gps_logs_of(req) })
+            })
+        })
+        const heatmap = build()
+        await settle()
+        state.mode = 'route'
+        await nextTick()
+        expect(requests[0].abort_controller.signal.aborted).toBe(true)
+        release!()
+        await settle()
+        expect(heatmap.result.value).toBeNull()
+        expect(get_gps_log).toHaveBeenCalledTimes(1)
+    })
+
+    it('地図を閉じたら続きを取りに行かない', async () => {
+        const requests = new Array<GetGPSLogRequest>()
+        get_gps_log.mockImplementation((req: GetGPSLogRequest) => {
+            requests.push(req)
+            return new Promise(() => { })
+        })
+        build()
+        await settle()
+        scope.stop()
+        expect(requests).toHaveLength(1)
+        expect(requests[0].abort_controller.signal.aborted).toBe(true)
+    })
+
+    it('期間の指定が無ければ、一覧のいちばん古い記録〜新しい記録。未来は今日まで', async () => {
+        state.start = null
+        state.end = null
+        state.kyous = [kyou_at(new Date(2027, 0, 1)), kyou_at(new Date(2026, 3, 10, 8)), kyou_at(new Date(2026, 4, 1))]
+        const heatmap = build()
+        await settle()
+        expect(heatmap.period.value).toEqual({
+            start: new Date(2026, 3, 10, 8).getTime(),
+            end: new Date(2026, 5, 15, 23, 59, 59, 999).getTime(),
+        })
+    })
+
+    it('「HTML で出力」したファイルで期間の指定が無ければ、埋め込んだ位置情報の期間', async () => {
+        state.start = null
+        state.end = null
+        exported_window = { start_time: new Date(2025, 0, 1), end_time: new Date(2025, 0, 2) }
+        const heatmap = build()
+        await settle()
+        expect(heatmap.period.value).toEqual({ start: exported_window.start_time.getTime(), end: exported_window.end_time.getTime() })
+    })
+
+    it('記録は、記録のある月だけ取り、位置の分からない件数を出す', async () => {
+        state.mode = 'record'
+        state.start = new Date(2000, 0, 1)
+        state.kyous = [kyou_at(new Date(2026, 1, 1, 0, 5)), kyou_at(new Date(2026, 1, 10))]
+        const heatmap = build()
+        await settle()
+        // 2月1日0:05 の記録は、1月末の位置とも結び付きうるので1月も取る
+        expect(get_gps_log).toHaveBeenCalledTimes(2)
+        expect(heatmap.result.value).toMatchObject({ max_count: 1, missing_count: 1 })
+    })
+
+    it('時刻の変わらない一覧の差し替えでは取り直さず、記録が増えたら取り直す', async () => {
+        state.mode = 'record'
+        state.end = new Date(2026, 0, 31, 23, 59, 59, 999)
+        state.kyous = [kyou_at(new Date(2026, 0, 2))]
+        build()
+        await settle()
+        const first = get_gps_log.mock.calls.length
+        state.kyous = [kyou_at(new Date(2026, 0, 2))]
+        await settle()
+        expect(get_gps_log.mock.calls.length).toBe(first)
+        state.kyous.push(kyou_at(new Date(2026, 0, 3)))
+        await settle()
+        expect(get_gps_log.mock.calls.length).toBeGreaterThan(first)
+    })
+
+    it('エラーが返ったら止めて、そのことを出す', async () => {
+        const error = new GkillError()
+        get_gps_log.mockResolvedValue({ errors: [error], messages: [], gps_logs: [] })
+        const heatmap = build()
+        await settle()
+        expect(errors).toHaveLength(1)
+        expect(get_gps_log).toHaveBeenCalledTimes(1)
+        expect(heatmap.is_failed.value).toBe(true)
+        expect(heatmap.is_calculating.value).toBe(false)
+        expect(heatmap.result.value).toBeNull()
+    })
+})

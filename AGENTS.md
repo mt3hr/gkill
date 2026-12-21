@@ -119,7 +119,7 @@ src/
 
 **Naming convention (identifiers):** データクラスのプロパティ/メソッド・ローカル変数・通常関数は snake_case（Go 側 JSON タグに対応）。コンポーザブルは `useXxx`、イベントコールバックは `onXxx`、CRUD の中継ハンドラは `xxxHandlers`（生成は `kyou-view-relay.ts` だけ。いずれも camelCase）。型は PascalCase、enum メンバーは snake_case。`@typescript-eslint/naming-convention` で自動チェックする（`eslint.config.js` の `app/naming-convention` ブロック。対象は `src/client` 本体のみで、`__tests__`・`src/server/gkill/mcp`・`src/tools`・`*.d.ts` は規約が別なので対象外）。
 
-**i18n:** 7 languages (ja, en, zh, ko, es, fr, de) in `src/locales/`. 1178 keys per locale. Flat key-value JSON. Shared between frontend (import) and backend (Go embed).
+**i18n:** 7 languages (ja, en, zh, ko, es, fr, de) in `src/locales/`. 1189 keys per locale. Flat key-value JSON. Shared between frontend (import) and backend (Go embed).
 
 ## Lint & Code Quality
 

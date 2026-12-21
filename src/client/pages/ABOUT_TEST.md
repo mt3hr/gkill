@@ -148,7 +148,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/plugin-config.spec.ts` | プラグイン設定の導線（ADR-0714）: 管理者は設定 → サーバ設定 → アカウント管理 → 行の「プラグイン設定」で5枚目のダイアログまで開いて「プラグインはまだありません」が出ること、一般利用者には設定画面に「サーバ設定」ボタンが出ないこと |
 | `src/client/__tests__/e2e/user-content-sandbox.spec.ts` | 取り込んだ HTML ファイルを `/files/` で開くと、中のスクリプトは動くが `document.cookie` と `localStorage` は例外になること（ADR-0711。CSP は `sandbox allow-scripts allow-downloads allow-modals` で `allow-same-origin` 無し）。合成の HTML を `/api/upload_files` で `Files` rep へ上げて開く。拡張子ごとのヘッダの値は Go の `handle_file_serve_test.go` / `handle_zip_cache_file_serve_test.go` が固定する |
 
-### Composable ユニットテスト（87ファイル）
+### Composable ユニットテスト（88ファイル）
 
 | ファイル | テスト内容 |
 |---------|-----------|
@@ -172,7 +172,9 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/mi-columns-export-guards.test.ts` | 出力 Mi（`useMiColumns`）の書き込み・空列防止ガード（`enable_open_board_column: false` で既開のボードへフォーカス移動でき未開のボードは増やさないこと、`enable_board_drag_drop: false` で `onDropBoardTask` が書き込み API を呼ばずドロップの中身も読まないこと） |
 | `src/client/__tests__/unit/composables/re-kyou-view.test.ts` | ReKyou ビュー Composable（元の記録の解決、リポスト自身のメニュー表示） |
 | `src/client/__tests__/unit/composables/mi-re-kyou-view.test.ts` | MiReKyou ビュー Composable（既存記録のタスク化。タイトルを持たず target_id 先の内容を表示する） |
-| `src/client/__tests__/unit/composables/gps-log-map.test.ts` | GPSログ地図ビュー Composable |
+| `src/client/__tests__/unit/composables/gps-log-map.test.ts` | GPSログ地図ビュー Composable。経路・訪問・記録の切り替え |
+| `src/client/__tests__/unit/composables/use-gps-heatmap.test.ts` | 地図のヒートマップ（訪問・記録）の取得と集計。1か月ずつの取得、途中で切り替えたときの中断と古い結果を出さないこと、検索条件の期間と一覧からの期間の決め方、記録の無い月は取らないこと（ADR-0426） |
+| `src/client/__tests__/unit/classes/gps-heatmap.test.ts` | ヒートマップの数え方。滞在 4分59秒／5分、離脱 29分／30分、通り過ぎただけ、位置情報の途切れ、月またぎ、記録の前後15分、マスの境目、色の濃さ |
 | `src/client/__tests__/unit/composables/exported-kyou-page.test.ts` | 「HTML で出力」した画面の入口。HTML 自身へ埋め込まれた JSON（`<script type="application/json">`）から読むこと、`screen` フラグ（rykv / mi）の読み分け（フラグが mi ならボードツリーも組む・フラグが無ければ rykv）、サイドバーのツリーを、埋め込んだ記録とチェック済みの項目だけで組み直すこと、埋め込みが無い・`{}` だけ・不正な JSON のいずれでも例外を投げず「記録が含まれていません」側の表示になること、ロケールの埋め込みが無い／不正でもエラーにならないこと |
 | `src/client/__tests__/unit/composables/kyou-count-calendar.test.ts` | Kyou件数カレンダー Composable |
 | `src/client/__tests__/unit/composables/kyou-calendar-view.test.ts` | 件数カレンダーの「カレンダー表示」の Composable。表示範囲ぶんを1回でまとめて取得し、同じ記録の複数の行をまとめること、取得済みのものは取り直さず増えた分だけ取得すること、隠れている間は取得せず表示時に追いつくこと、月表示では点の記録の本文を取得しないこと、スマホ幅は日表示から始めること、予定やチップのクリックは列をその記録まで送るだけでダブルクリックで Kyou 詳細ダイアログを開くこと（まとめたチップのメニューはダブルクリックのときだけ閉じる）、取得エラーを emit してキャッシュしないこと |

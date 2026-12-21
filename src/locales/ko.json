@@ -1176,5 +1176,16 @@
     "FIND_SIMILAR_KYOUS_TITLE": "유사 검색",
     "SIMILAR_KYOUS_NOT_FOUND_MESSAGE": "비슷한 기록을 찾지 못했습니다",
     "BACK_TITLE": "뒤로",
-    "SHOW_FULL_TEXT_TITLE": "전체 텍스트 표시"
+    "SHOW_FULL_TEXT_TITLE": "전체 텍스트 표시",
+    "GPS_LOG_MAP_MODE_TITLE": "지도 표시",
+    "GPS_LOG_MAP_MODE_ROUTE_TITLE": "경로",
+    "GPS_LOG_MAP_MODE_VISIT_TITLE": "방문",
+    "GPS_LOG_MAP_MODE_RECORD_TITLE": "기록",
+    "GPS_HEATMAP_LEGEND_LESS_TITLE": "적음",
+    "GPS_HEATMAP_LEGEND_MORE_TITLE": "많음",
+    "GPS_HEATMAP_MAX_VISIT_MESSAGE": "최대 {count}회",
+    "GPS_HEATMAP_MAX_RECORD_MESSAGE": "최대 {count}건",
+    "GPS_HEATMAP_CALCULATING_MESSAGE": "집계 중… {done} / {total}개월",
+    "GPS_HEATMAP_NO_DATA_MESSAGE": "이 기간에는 지도에 표시할 장소가 없습니다.",
+    "GPS_HEATMAP_MISSING_POSITION_MESSAGE": "위치를 알 수 없는 기록: {count}건"
 }

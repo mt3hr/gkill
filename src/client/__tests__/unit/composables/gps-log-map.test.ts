@@ -27,6 +27,10 @@ function setup(start_time: Date, end_time: Date) {
         end_time,
         marker_time: start_time,
         app_content_height: 600,
+        map_mode: 'route',
+        heatmap_start_time: null,
+        heatmap_end_time: null,
+        kyous: [],
         gkill_api: {
             get_google_map_api_key: () => '',
             get_gps_log: vi.fn().mockResolvedValue({ errors: [], gps_logs: [] }),
@@ -114,6 +118,10 @@ describe('useGpsLogMap の日付ピッカー', () => {
             end_time: start_time,
             marker_time: start_time,
             app_content_height: 600,
+            map_mode: 'route',
+            heatmap_start_time: null,
+            heatmap_end_time: null,
+            kyous: [],
             gkill_api: {
                 get_google_map_api_key: () => '',
                 get_gps_log: vi.fn().mockResolvedValue({ errors: [], gps_logs: [] }),
@@ -166,6 +174,10 @@ describe('useGpsLogMap の再取得', () => {
             end_time,
             marker_time: start_time,
             app_content_height: 600,
+            map_mode: 'route',
+            heatmap_start_time: null,
+            heatmap_end_time: null,
+            kyous: [],
             gkill_api: {
                 get_google_map_api_key: () => '',
                 get_gps_log,
@@ -241,6 +253,10 @@ describe('useGpsLogMap の API キー入力', () => {
             end_time: new Date(2026, 7, 3, 23, 59, 59, 999),
             marker_time: new Date(2026, 7, 3, 0, 0, 0, 0),
             app_content_height: 600,
+            map_mode: 'route',
+            heatmap_start_time: null,
+            heatmap_end_time: null,
+            kyous: [],
             gkill_api: {
                 get_google_map_api_key: () => '',
                 set_google_map_api_key,

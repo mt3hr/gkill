@@ -1176,5 +1176,16 @@
     "FIND_SIMILAR_KYOUS_TITLE": "類似検索",
     "SIMILAR_KYOUS_NOT_FOUND_MESSAGE": "似た記録は見つかりませんでした",
     "BACK_TITLE": "戻る",
-    "SHOW_FULL_TEXT_TITLE": "全文を表示"
+    "SHOW_FULL_TEXT_TITLE": "全文を表示",
+    "GPS_LOG_MAP_MODE_TITLE": "地図の表示",
+    "GPS_LOG_MAP_MODE_ROUTE_TITLE": "経路",
+    "GPS_LOG_MAP_MODE_VISIT_TITLE": "訪問",
+    "GPS_LOG_MAP_MODE_RECORD_TITLE": "記録",
+    "GPS_HEATMAP_LEGEND_LESS_TITLE": "少ない",
+    "GPS_HEATMAP_LEGEND_MORE_TITLE": "多い",
+    "GPS_HEATMAP_MAX_VISIT_MESSAGE": "最大 {count} 回",
+    "GPS_HEATMAP_MAX_RECORD_MESSAGE": "最大 {count} 件",
+    "GPS_HEATMAP_CALCULATING_MESSAGE": "集計しています… {done} / {total} か月",
+    "GPS_HEATMAP_NO_DATA_MESSAGE": "この期間には、地図に出せる場所がありません。",
+    "GPS_HEATMAP_MISSING_POSITION_MESSAGE": "位置が分からない記録：{count} 件"
 }

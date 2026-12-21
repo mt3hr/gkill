@@ -86,7 +86,9 @@
                             <GPSLogMap v-if="is_show_gps_log_map" :application_config="application_config"
                                 :gkill_api="gkill_api" :start_time="gps_log_map_start_time"
                                 :end_time="gps_log_map_end_time" :marker_time="gps_log_map_marker_time"
-                                :app_content_height="app_content_height"
+                                :app_content_height="app_content_height" :map_mode="gps_log_map_mode"
+                                :heatmap_start_time="null" :heatmap_end_time="null" :kyous="match_kyous"
+                                @requested_change_map_mode="(mode: GPSLogMapMode) => gps_log_map_mode = mode"
                                 @received_errors="(errors: GkillError[]) => emits('received_errors', errors)"
                                 @received_messages="(messages: GkillMessage[]) => emits('received_messages', messages)"
                                 @requested_focus_time="(date: Date) => onGpsLogMapRequestedFocusTime(date)"
@@ -114,6 +116,7 @@
 import type { SharedRykvViewProps } from './shared-rykv-view-props'
 import type { KyouViewEmits } from './kyou-view-emits'
 import type { GkillError } from '@/classes/api/gkill-error'
+import type { GPSLogMapMode } from '@/classes/gps-heatmap'
 import type { GkillMessage } from '@/classes/api/gkill-message'
 import type { Kyou } from '@/classes/datas/kyou'
 import { i18n } from '@/i18n'
@@ -142,6 +145,7 @@ const {
     gps_log_map_start_time,
     gps_log_map_end_time,
     gps_log_map_marker_time,
+    gps_log_map_mode,
     opened_dialogs,
     default_query,
 

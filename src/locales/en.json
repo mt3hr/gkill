@@ -1176,5 +1176,16 @@
     "FIND_SIMILAR_KYOUS_TITLE": "Similarity search",
     "SIMILAR_KYOUS_NOT_FOUND_MESSAGE": "No similar records were found",
     "BACK_TITLE": "Back",
-    "SHOW_FULL_TEXT_TITLE": "Show full text"
+    "SHOW_FULL_TEXT_TITLE": "Show full text",
+    "GPS_LOG_MAP_MODE_TITLE": "Map display",
+    "GPS_LOG_MAP_MODE_ROUTE_TITLE": "Route",
+    "GPS_LOG_MAP_MODE_VISIT_TITLE": "Visits",
+    "GPS_LOG_MAP_MODE_RECORD_TITLE": "Records",
+    "GPS_HEATMAP_LEGEND_LESS_TITLE": "Less",
+    "GPS_HEATMAP_LEGEND_MORE_TITLE": "More",
+    "GPS_HEATMAP_MAX_VISIT_MESSAGE": "Max: {count} visits",
+    "GPS_HEATMAP_MAX_RECORD_MESSAGE": "Max: {count} records",
+    "GPS_HEATMAP_CALCULATING_MESSAGE": "Counting… {done} / {total} months",
+    "GPS_HEATMAP_NO_DATA_MESSAGE": "There are no places to show on the map for this period.",
+    "GPS_HEATMAP_MISSING_POSITION_MESSAGE": "Records without a known location: {count}"
 }

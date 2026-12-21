@@ -70,6 +70,15 @@
     <strong>Clé de carte :</strong> créez dans <a href="https://console.cloud.google.com/" target="_blank">Google Cloud Console</a> une clé pour laquelle Maps JavaScript API est activé. L'explication de l'élément se trouve dans l'<a href="application-config.html">écran des paramètres</a>.
   </div>
 
+  <h3>Je veux voir sur une carte les lieux où je vais souvent ou où j'enregistre beaucoup</h3>
+  <p>Les boutons au-dessus de la carte ouverte avec « Basculer la carte » permettent de changer ce que la carte affiche. Plus un lieu est compté souvent, plus sa couleur est proche du côté « Plus » de la barre de couleurs du dessous.</p>
+  <ul>
+    <li><strong>Trajet</strong> : le tracé d'une journée.</li>
+    <li><strong>Visites</strong> : les lieux où vous êtes allé de nombreuses fois. Rester 5 minutes ou plus au même endroit compte pour une visite. Si vous revenez après 30 minutes d'absence ou plus, cela compte une fois de plus. Les routes simplement empruntées ne sont pas comptées.</li>
+    <li><strong>Enregistrements</strong> : les lieux où vous avez beaucoup enregistré. Chaque enregistrement de la liste est compté à la position la plus proche dans les 15 minutes avant ou après son heure. Le nombre d'enregistrements sans position connue s'affiche sous la carte.</li>
+  </ul>
+  <p>« Visites » et « Enregistrements » portent sur la période de recherche de la colonne sélectionnée (appuyer sur un enregistrement ne la change pas). Sans période définie, le calcul va de l'enregistrement le plus ancien de la liste au plus récent. Sur une longue période, le calcul prend un peu de temps.</p>
+
   <h3>Je veux poser un tag ou corriger un enregistrement</h3>
   <p>Passez par le menu qui s'ouvre avec un clic droit sur l'enregistrement (un appui long sur smartphone). Les éléments sont décrits dans <a href="records.html#menu">Opérations sur un enregistrement</a>, et la façon de corriger ou de supprimer les tags, textes et notifications posés dans <a href="records.html#attached">Opérations sur les éléments posés</a>.</p>
   <p>Si vous posez un tag jamais utilisé, la question « C'est un nouveau tag. Voulez-vous l'ajouter ? » s'affiche. Un tag créé de cette façon est aussi ajouté aux critères des colonnes filtrées par tag : l'enregistrement concerné ne disparaît donc pas de la liste.</p>

@@ -13,6 +13,7 @@ import { new_reload_batch, refresh_kyou, refresh_kyou_in_list } from '@/classes/
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
 import { remove_kyou_from_list_by_id } from '@/classes/kyou-local-insert'
 import type { ComponentRef } from '@/classes/component-ref'
+import type { GPSLogMapMode } from '@/classes/gps-heatmap'
 import { log_unless_aborted } from '@/classes/abort-error'
 
 /**
@@ -48,6 +49,8 @@ export function useSharedRykvView(options: {
     const gps_log_map_start_time: Ref<Date> = ref(moment().toDate())
     const gps_log_map_end_time: Ref<Date> = ref(moment().toDate())
     const gps_log_map_marker_time: Ref<Date> = ref(moment().toDate())
+    // 地図は閉じるとアンマウントされるので、選んだモードはここで持つ（画面を開いている間だけ）
+    const gps_log_map_mode: Ref<GPSLogMapMode> = ref('route')
     const opened_dialogs: Ref<Array<OpenedRykvDialog>> = ref([])
 
     /**
@@ -214,6 +217,7 @@ export function useSharedRykvView(options: {
         gps_log_map_start_time,
         gps_log_map_end_time,
         gps_log_map_marker_time,
+        gps_log_map_mode,
         opened_dialogs,
         default_query,
 

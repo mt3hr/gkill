@@ -164,6 +164,9 @@
                             <GPSLogMap v-if="is_show_gps_log_map" :application_config="application_config"
                                 :gkill_api="gkill_api" :start_time="gps_log_map_start_time" :end_time="gps_log_map_end_time"
                                 :marker_time="gps_log_map_marker_time" :app_content_height="app_content_height"
+                                :map_mode="gps_log_map_mode" :heatmap_start_time="gps_heatmap_start_time"
+                                :heatmap_end_time="gps_heatmap_end_time" :kyous="focused_kyous_list"
+                                @requested_change_map_mode="(mode: GPSLogMapMode) => gps_log_map_mode = mode"
                                 @received_errors="(errors: GkillError[]) => emits('received_errors', errors)"
                                 @received_messages="(messages: GkillMessage[]) => emits('received_messages', messages)"
                                 @requested_focus_time="(date: Date) => onGpsLogMapRequestedFocusTime(date)"
@@ -217,6 +220,7 @@ import RykvQueryEditorSideBar from './rykv-query-editor-side-bar.vue'
 import RyuuView from './ryuu-view.vue'
 import RykvDialogHost from './rykv-dialog-host.vue'
 import type { GkillError } from '@/classes/api/gkill-error'
+import type { GPSLogMapMode } from '@/classes/gps-heatmap'
 import type { GkillMessage } from '@/classes/api/gkill-message'
 import type { RykvColumnsViewEmits } from './rykv-columns-view-emits'
 import type { RykvColumnsViewProps } from './rykv-columns-view-props'
@@ -247,6 +251,9 @@ const {
     gps_log_map_start_time,
     gps_log_map_end_time,
     gps_log_map_marker_time,
+    gps_log_map_mode,
+    gps_heatmap_start_time,
+    gps_heatmap_end_time,
     is_show_kyou_detail_view,
     is_show_kyou_count_calendar,
     is_show_gps_log_map,

@@ -476,6 +476,29 @@ describe('useRykvColumns 列×検索ルーティング', () => {
     expect(kyouIds(view.focused_kyous_list.value)).toEqual(['a1'])
   })
 
+  // カレンダーも集計も開かずに地図だけを開くと一覧が空のままで、「記録」が必ず0件になっていた
+  test('地図だけを開いていても、ヒートマップには選択中の列の記録を渡す', async () => {
+    const { pending_get_kyous, view } = createView()
+    setupColumns(view, [makeColumnQuery('col-a'), makeColumnQuery('col-b')], [kyous(['a1', 'a2']), kyous(['b1'])])
+    view.is_show_gps_log_map.value = true
+    await flushAsync()
+    expect(kyouIds(view.focused_kyous_list.value), '経路では一覧を使わない').toEqual([])
+
+    view.gps_log_map_mode.value = 'record'
+    await flushAsync()
+    expect(kyouIds(view.focused_kyous_list.value)).toEqual(['a1', 'a2'])
+
+    view.onColumnClickedListView(1)
+    await flushAsync()
+    expect(kyouIds(view.focused_kyous_list.value)).toEqual(['b1'])
+
+    view.reload_list(1)
+    await flushAsync()
+    pending_get_kyous[pending_get_kyous.length - 1].resolve({ kyous: kyous(['b1', 'b2']), messages: [], errors: [] })
+    await flushAsync()
+    expect(kyouIds(view.focused_kyous_list.value)).toEqual(['b1', 'b2'])
+  })
+
   test('init(hot reload OFF)後、focused_queryが列0の保存済み条件に同期される', async () => {
     // 同期しないと検索ボタンがサイドバーのデフォルト値から条件を組み、保存済み条件を上書きする
     const { api, view, start_init } = createView({ rykv_hot_reload: false })

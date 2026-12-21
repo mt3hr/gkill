@@ -9,7 +9,7 @@ Vue コンポーネント（`pages/`）から使用されるロジック層。
 
 ```
 classes/
-├── (ルートファイル 412個)        # use-*.ts Composable + ユーティリティ
+├── (ルートファイル 415個)        # use-*.ts Composable + ユーティリティ
 ├── api/                        # GkillAPI クライアント → api/README.md
 ├── datas/                      # データモデル → datas/README.md
 ├── dnote/                      # Dynamic Note システム → dnote/README.md
@@ -197,6 +197,9 @@ Vue 3 の Composable パターン（`use-*.ts`）でコンポーネントのロ�
 | `use-gkill-message-feed-view.ts` | フィード表示（`gkill-message-feed-view.vue`）のロジック。色・role・「詳細をコピー」 |
 | `global-exception-feed.ts` | `main.ts` が window / Vue に登録する例外ハンドラ。中断（`abort-error.ts` で判定）と ResizeObserver の通知は出さず、地図の読み込みの失敗は地図の側のフラグ（`google-map-load-failure.ts`）へ回し、それ以外の処理されなかった例外をフィードへ出す（`main.ts` は mount の副作用があるので、ここへ切り出してテストする） |
 | `google-map-load-failure.ts` | 地図（Google Maps の JavaScript）を読み込めなかったことの判定とフラグ。地図の場所に案内を出すために `gps-log-map.vue` と `map-query.vue` が見る |
+| `use-gps-heatmap.ts` | 地図のヒートマップ（訪問・記録）のための位置情報の取得と集計。1か月ずつ `get_gps_log` で取り、集計したら捨てる。モード・期間・列が変わったら中断する（ADR-0426） |
+| `gps-heatmap.ts` | ヒートマップの数え方だけの関数（訪問は同じ場所に5分以上、記録は前後15分以内の位置）。画面にも通信にも依存しない |
+| `google-map-heatmap-overlay.ts` | ヒートマップの描画。`google.maps.OverlayView` に canvas を1枚置いて自分で描く |
 
 ### ユーティリティファイル
 
