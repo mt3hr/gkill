@@ -247,6 +247,7 @@ WHERE
 	}()
 
 	notifications := []Notification{}
+	interner := newRowStringInterner()
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -278,6 +279,7 @@ WHERE
 				err = fmt.Errorf("error at scan from NOTIFICATION: %w", err)
 				return nil, err
 			}
+			interner.internAuditFields(&notification.CreateApp, &notification.CreateDevice, &notification.CreateUser, &notification.UpdateApp, &notification.UpdateDevice, &notification.UpdateUser, &notification.RepName)
 
 			notification.NotificationTime = time.Unix(notificationTimeUnix, 0).Local()
 			notification.CreateTime = time.Unix(createTimeUnix, 0).Local()
@@ -674,6 +676,7 @@ WHERE
 	}()
 
 	notifications := []Notification{}
+	interner := newRowStringInterner()
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -706,6 +709,7 @@ WHERE
 				err = fmt.Errorf("error at scan from NOTIFICATION: %w", err)
 				return nil, err
 			}
+			interner.internAuditFields(&notification.CreateApp, &notification.CreateDevice, &notification.CreateUser, &notification.UpdateApp, &notification.UpdateDevice, &notification.UpdateUser, &notification.RepName)
 
 			notification.NotificationTime = time.Unix(notificationTimeUnix, 0).Local()
 			notification.CreateTime = time.Unix(createTimeUnix, 0).Local()

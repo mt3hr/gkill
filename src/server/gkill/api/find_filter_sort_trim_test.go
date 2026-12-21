@@ -13,6 +13,8 @@ package api
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"testing"
 	"time"
 
@@ -131,6 +133,45 @@ func TestSortAndTrimKyousMap_KeepsSameSecondProjections(t *testing.T) {
 	}
 }
 
+// sortAndTrimKyousMap は入力の map をその場で書き換える。残さない ID（空・期間外・期間外だけの複数行）は
+// キーごと消え、残す ID は今までどおりの中身になること。消し忘れると、期間外の記録が結果に残る。
+func TestSortAndTrimKyousMap_InPlaceRemovesFilteredIDs(t *testing.T) {
+	startSecond := int64(9 * 60 * 60)
+	endSecond := int64(18 * 60 * 60)
+	query := &find.FindQuery{
+		PeriodOfTimeStartTimeSecond: &startSecond,
+		PeriodOfTimeEndTimeSecond:   &endSecond,
+	}
+	at := func(hour int) time.Time { return time.Date(2026, 8, 3, hour, 0, 0, 0, time.Local) }
+	kyou := func(id string, hour int, updateHour int) reps.Kyou {
+		return reps.Kyou{ID: id, DataType: "kmemo", RelatedTime: at(hour), UpdateTime: at(updateHour)}
+	}
+	input := map[string][]reps.Kyou{
+		"empty":          {},
+		"single-in":      {kyou("single-in", 10, 10)},
+		"single-out":     {kyou("single-out", 20, 20)},
+		"multi-in":       {kyou("multi-in", 11, 11), kyou("multi-in", 12, 12)},
+		"multi-all-out":  {kyou("multi-all-out", 6, 6), kyou("multi-all-out", 7, 7)},
+		"multi-some-out": {kyou("multi-some-out", 13, 13), kyou("multi-some-out", 22, 22)},
+	}
+	findCtx := &FindKyouContext{ParsedFindQuery: query, MatchKyousCurrent: input}
+	if _, err := (&FindFilter{}).sortAndTrimKyousMap(context.Background(), findCtx); err != nil {
+		t.Fatalf("sortAndTrimKyousMap: %v", err)
+	}
+	got := findCtx.MatchKyousCurrent
+	wantKeys := []string{"multi-in", "multi-some-out", "single-in"}
+	gotKeys := slices.Sorted(maps.Keys(got))
+	if !slices.Equal(gotKeys, wantKeys) {
+		t.Fatalf("残った ID = %v、want %v", gotKeys, wantKeys)
+	}
+	if len(got["multi-in"]) != 2 || !got["multi-in"][0].RelatedTime.Equal(at(12)) {
+		t.Errorf("multi-in は2行が新しい順に並ぶはず: %+v", got["multi-in"])
+	}
+	if len(got["multi-some-out"]) != 1 || !got["multi-some-out"][0].RelatedTime.Equal(at(13)) {
+		t.Errorf("multi-some-out は期間内の1行だけ残るはず: %+v", got["multi-some-out"])
+	}
+}
+
 func BenchmarkSortAndTrimKyousMap_PeriodOfTime(b *testing.B) {
 	const kyouCount = 20_000
 	startSecond := int64(9 * 60 * 60)
@@ -156,7 +197,11 @@ func BenchmarkSortAndTrimKyousMap_PeriodOfTime(b *testing.B) {
 	filter := &FindFilter{}
 	b.ReportAllocs()
 	for b.Loop() {
-		findCtx := &FindKyouContext{ParsedFindQuery: query, MatchKyousCurrent: kyous}
+		// sortAndTrimKyousMap は入力の map をその場で書き換えるので、回ごとにコピーする（コピーは測らない）
+		b.StopTimer()
+		input := maps.Clone(kyous)
+		b.StartTimer()
+		findCtx := &FindKyouContext{ParsedFindQuery: query, MatchKyousCurrent: input}
 		if _, err := filter.sortAndTrimKyousMap(context.Background(), findCtx); err != nil {
 			b.Fatal(err)
 		}

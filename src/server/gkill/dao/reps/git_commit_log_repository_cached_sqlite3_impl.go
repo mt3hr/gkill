@@ -331,6 +331,7 @@ WHERE
 	}()
 
 	kyous := map[string][]Kyou{}
+	interner := newRowStringInterner()
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -356,6 +357,7 @@ WHERE
 				err = fmt.Errorf("error at scan git commit log: %w", err)
 				return nil, err
 			}
+			interner.internAuditFields(&kyou.CreateApp, &kyou.CreateDevice, &kyou.CreateUser, &kyou.UpdateApp, &kyou.UpdateDevice, &kyou.UpdateUser, &kyou.RepName)
 			kyou.DataType = dataType
 
 			kyou.RelatedTime = time.Unix(relatedTimeUnix, 0).Local()
@@ -1150,6 +1152,7 @@ WHERE
 	}()
 
 	gitCommitLogs := []GitCommitLog{}
+	interner := newRowStringInterner()
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -1179,6 +1182,7 @@ WHERE
 				err = fmt.Errorf("error at scan git commit log: %w", err)
 				return nil, err
 			}
+			interner.internAuditFields(&gitCommitLog.CreateApp, &gitCommitLog.CreateDevice, &gitCommitLog.CreateUser, &gitCommitLog.UpdateApp, &gitCommitLog.UpdateDevice, &gitCommitLog.UpdateUser, &gitCommitLog.RepName)
 
 			gitCommitLog.RelatedTime = time.Unix(relatedTimeUnix, 0).Local()
 			gitCommitLog.CreateTime = time.Unix(createTimeUnix, 0).Local()
@@ -1245,6 +1249,7 @@ WHERE ID IN (` + strings.Join(placeholders, ",") + `)`
 	defer rows.Close()
 
 	var gitCommitLogs []GitCommitLog
+	interner := newRowStringInterner()
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -1273,6 +1278,7 @@ WHERE ID IN (` + strings.Join(placeholders, ",") + `)`
 			if err != nil {
 				return nil, fmt.Errorf("error at scan git commit log by ids: %w", err)
 			}
+			interner.internAuditFields(&gitCommitLog.CreateApp, &gitCommitLog.CreateDevice, &gitCommitLog.CreateUser, &gitCommitLog.UpdateApp, &gitCommitLog.UpdateDevice, &gitCommitLog.UpdateUser, &gitCommitLog.RepName)
 
 			gitCommitLog.RelatedTime = time.Unix(relatedTimeUnix, 0).Local()
 			gitCommitLog.CreateTime = time.Unix(createTimeUnix, 0).Local()

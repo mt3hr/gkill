@@ -19,14 +19,17 @@ package reps
 // 索引を足す/外すの判断は dao/sqlite3impl/timeis_range_index_test.go のクエリプランで行う。
 //
 // 1行25確保の内訳は database/sql の列変換(13列)とスキャン先の文字列。
-// ここを削るには取得する列から定数列(? AS DATA_TYPE)を除くか、
-// 低カーディナリティ列をインターンするしかない(どちらも未着手)。
+// 低カーディナリティ列（作成・更新の欄と rep 名）は row_string_interner.go で1つにまとめているが、
+// ドライバが文字列を作る時点で確保は済んでいるので、確保の回数は減らない。減るのは結果を持っているあいだのメモリで、
+// BenchmarkCachedKmemoFindKyousRetained の retained-B に出る（ADR-0230）。
+// 取得する列から定数列(? AS DATA_TYPE)を除く案は未着手。
 
 import (
 	"context"
 	"database/sql"
 	"fmt"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -147,6 +150,30 @@ func BenchmarkCachedKmemoFindKyous(b *testing.B) {
 			b.Fatalf("unexpected count: %d", len(kyous))
 		}
 	}
+}
+
+// BenchmarkCachedKmemoFindKyousRetained は、検索結果を持っているあいだのメモリ（retained-B）を測る。
+// 作成・更新の欄と rep 名を行ごとに1つへまとめる処理（row_string_interner.go）の効果はここにだけ出る
+// （allocs/op・B/op は変わらない）。GC の後の HeapAlloc の差なので、ns/op と違って実行のたびにほぼ同じ値になる。
+func BenchmarkCachedKmemoFindKyousRetained(b *testing.B) {
+	repo := newBenchCachedKmemoRepo(b, benchRowCount)
+	query := &find.FindQuery{OnlyLatestData: true}
+	ctx := context.Background()
+	var retained uint64
+	for b.Loop() {
+		var before, after runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&before)
+		kyous, err := repo.FindKyous(ctx, query)
+		if err != nil {
+			b.Fatal(err)
+		}
+		runtime.GC()
+		runtime.ReadMemStats(&after)
+		runtime.KeepAlive(kyous)
+		retained = after.HeapAlloc - before.HeapAlloc
+	}
+	b.ReportMetric(float64(retained), "retained-B")
 }
 
 // BenchmarkCachedKmemoFindKyousCalendar は期間で絞る形。索引が使われるかがここに出る。

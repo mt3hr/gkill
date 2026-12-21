@@ -243,6 +243,7 @@ WHERE
 	}()
 
 	kyous := map[string][]Kyou{}
+	interner := newRowStringInterner()
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -268,6 +269,7 @@ WHERE
 				err = fmt.Errorf("error at scan NLOG: %w", err)
 				return nil, err
 			}
+			interner.internAuditFields(&kyou.CreateApp, &kyou.CreateDevice, &kyou.CreateUser, &kyou.UpdateApp, &kyou.UpdateDevice, &kyou.UpdateUser, &kyou.RepName)
 			kyou.DataType = dataType
 
 			kyou.RelatedTime = time.Unix(relatedTimeUnix, 0).Local()
@@ -816,6 +818,7 @@ WHERE
 	}()
 
 	nlogs := []Nlog{}
+	interner := newRowStringInterner()
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -847,6 +850,7 @@ WHERE
 				err = fmt.Errorf("error at scan NLOG: %w", err)
 				return nil, err
 			}
+			interner.internAuditFields(&nlog.CreateApp, &nlog.CreateDevice, &nlog.CreateUser, &nlog.UpdateApp, &nlog.UpdateDevice, &nlog.UpdateUser, &nlog.RepName)
 
 			nlog.Amount = json.Number(strconv.Itoa(amount))
 

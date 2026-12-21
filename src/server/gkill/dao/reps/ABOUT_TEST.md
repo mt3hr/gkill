@@ -86,6 +86,7 @@ SQLite3 を持たず、ローカルの git リポジトリや GPX ファイル�
 | `cache_find_bench_test.go` / `tag_find_bench_test.go` / `kyou_json_bench_test.go` | ベンチマーク（`go test` のデフォルトでは走らない）。タグ絞り込みの2経路の速さが逆転する点や、応答JSONの組み立てを実測するためのもの |
 | `mi_find_kyous_parity_test.go` | Mi のキャッシュ実装と非キャッシュ実装で、大小無視と「最新版のみ」の扱いが一致すること |
 | `mi_projection_preference_test.go` | Mi の5種類の行（mi_create 等）から代表を決める規則。5種類は同じ1行から SQL が合成するラベルで UPDATE_TIME が同着のため、`slices.MaxFunc` をそのまま使うと SELECT の列並びで選ばれる種類が変わっていた（SQL 込みの `GetKyou` / `GetMi` 経由の回帰。比較関数単体は `gkill_repositories_test.go` 側） |
+| `row_string_interner_test.go` | 検索の行の読み出しで同じ値の文字列を1つにまとめる `rowStringInterner`。同じ中身なら先に覚えた文字列が返ること、上限を超えても値は変わらないこと、kmemo の検索で作成・更新の欄と rep 名が行をまたいで1つの文字列になり値は変わらないこと、件数の多い検索の行ループには必ず入っていて1件だけ引く関数には入っていないこと（ソースを調べる。入れ忘れても結果は変わらないため。ADR-0230） |
 | `tag_lower_index_test.go` | キャッシュのタグ表の式の索引 `LOWER(TAG)`・`LOWER(ID)`。`GetTagsByTagName` の SQL の実行計画が2つの索引を使い全行を調べないこと、索引の有無で返る行が同じこと（大小違い・全角の英字・ID での一致・該当なし）。索引の式と SQL の式がずれると、エラーも出ずに全行の走査に戻るため（ADR-0103 の追記） |
 | `latest_data_address_rep_name_scan_test.go` | キャッシュrepの `GetLatestDataRepositoryAddress` が行ごとの `REP_NAME` 列を最新版アドレスへ入れること。集約の `GetRepName()` をバインドすると実在しない名前（`KmemoReps` 等）が書き込まれ、`GetKyou` の比較が一致することがなくなり「エラーも出ずに nil」になる |
 | `get_typed_latest_version_test.go` | 型別の単体取得 `GetXxx(id, nil)` が最新版を返すこと（`get_kyou_latest_version_test.go` の型別 GetXxx への水平展開。kmemo/kc/lantana/nlog/urlog/timeis/mi の raw・cached と idf の raw をカバー） |

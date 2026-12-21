@@ -1256,8 +1256,13 @@ func newKyouTimeFilter(query *find.FindQuery) func(kyou reps.Kyou) bool {
 
 func (f *FindFilter) sortAndTrimKyousMap(ctx context.Context, findCtx *FindKyouContext) ([]*message.GkillError, error) {
 	query := findCtx.ParsedFindQuery
-	// 数十万件規模ではマップが大きくなるたびの再ハッシュが無視できないので、入力と同じ容量で確保しておく。
-	resultKyous := make(map[string][]reps.Kyou, len(findCtx.MatchKyousCurrent))
+	// 結果は入力の map をその場で書き換えて作る（残さないキーは delete、重複排除したものは差し替え）。
+	// 以前は入力と同じ容量の map を新しく作っており、数十万件では map 1つぶんの確保がまるごと要った
+	// （BenchmarkFindKyousPostPipeline で、replaceLatestKyouInfos と合わせて確保の回数が約7割減。ベンチの値）。
+	// Go は range 中の自キーの delete と、既にあるキーへの代入を許す（新しいキーは足さない）。
+	// MatchKyousCurrent は検索ごとに作り直した map で、ほかから使われていない
+	// （rep の FindKyous も意味検索の絞り込みも、呼び出しごとに新しい map を返す）。
+	resultKyous := findCtx.MatchKyousCurrent
 
 	// Kyou1件ぶんの期間判定。検索中に変わらない値は newKyouTimeFilter が1回だけ計算済みで、
 	// ここは比較だけ。単一entryの高速路と従来の重複排除路の両方から同じ判定を使う。
@@ -1265,6 +1270,7 @@ func (f *FindFilter) sortAndTrimKyousMap(ctx context.Context, findCtx *FindKyouC
 
 	for id, kyous := range findCtx.MatchKyousCurrent {
 		if len(kyous) == 0 {
+			delete(resultKyous, id)
 			continue
 		}
 
@@ -1281,9 +1287,8 @@ func (f *FindFilter) sortAndTrimKyousMap(ctx context.Context, findCtx *FindKyouC
 		// (Repositories.FindKyous も各リポジトリ実装も、呼び出しごとに新しいスライスを作る)。
 		if len(kyous) == 1 {
 			if !passesPeriodFilter(kyous[0]) {
-				continue
+				delete(resultKyous, id)
 			}
-			resultKyous[id] = kyous
 			continue
 		}
 
@@ -1306,6 +1311,7 @@ func (f *FindFilter) sortAndTrimKyousMap(ctx context.Context, findCtx *FindKyouC
 
 		sortedKyous := slices.Collect(maps.Values(trimedKyousMap))
 		if len(sortedKyous) == 0 {
+			delete(resultKyous, id)
 			continue
 		}
 		// RelatedTime降順。同時刻はUpdateTime降順→DataTypeで決定化し、
@@ -1483,8 +1489,8 @@ func (f *FindFilter) filterTagsKyous(ctx context.Context, findCtx *FindKyouConte
 		// 以前は「タグ一致」「タグ無し」「合成」の3つのマップを結果件数ぶん作っていた。
 		// 求める集合は同じなので、MatchKyousCurrentを1周して残さないキーをdeleteする形にしてある
 		// (Goはrange中の自キーのdeleteを許す)。数十万件ではマップ3つぶんの確保がまるごと消える。
-		// MatchKyousCurrentはsortAndTrimKyousMapが作ったばかりでほかから使われていないので、
-		// その場で削って問題ない。
+		// MatchKyousCurrentは検索ごとに作り直した map で、ほかから使われていないので、
+		// その場で削って問題ない（sortAndTrimKyousMap・replaceLatestKyouInfos も同じ map を書き換える）。
 
 		// クエリのタグが付いているKyouのID集合
 		matchOrTagTargetIDs := make(map[string]struct{}, len(findCtx.MatchTags))
@@ -2267,7 +2273,8 @@ func (f *FindFilter) findTimeIsTexts(ctx context.Context, findCtx *FindKyouConte
 		findCtx.MatchTimeIsTexts)
 }
 func (f *FindFilter) replaceLatestKyouInfos(ctx context.Context, findCtx *FindKyouContext) ([]*message.GkillError, error) {
-	latestKyousMap := make(map[string][]reps.Kyou, len(findCtx.MatchKyousCurrent))
+	// 入力の map をその場で書き換える（理由は sortAndTrimKyousMap の冒頭）。除外するキーは delete する。
+	latestKyousMap := findCtx.MatchKyousCurrent
 
 	// 最新版アドレスは結果1件ごとに引く。GetLatestDataRepositoryAddressを直接呼ぶと
 	// 1件ごとに遅延初期化のプロセス共有mutexと読み取りロックを取り直すので、
@@ -2282,6 +2289,7 @@ func (f *FindFilter) replaceLatestKyouInfos(ctx context.Context, findCtx *FindKy
 	// 食い違っていて、キャッシュ設定で検索結果が変わっていた。
 	for id, currentKyou := range findCtx.MatchKyousCurrent {
 		if len(currentKyou) == 0 {
+			delete(latestKyousMap, id)
 			continue
 		}
 
@@ -2303,9 +2311,11 @@ func (f *FindFilter) replaceLatestKyouInfos(ctx context.Context, findCtx *FindKy
 		if hasLatestData {
 			if findCtx.ParsedFindQuery.PlayingTime != nil {
 				if newestUpdateTime.Unix() != latestData.DataUpdateTime.Unix() {
+					delete(latestKyousMap, id)
 					continue
 				}
 			} else if newestUpdateTime.Unix() < latestData.DataUpdateTime.Unix() {
+				delete(latestKyousMap, id)
 				continue
 			}
 		}

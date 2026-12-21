@@ -1152,6 +1152,7 @@ WHERE
 	}()
 
 	reKyous := []ReKyou{}
+	interner := newRowStringInterner()
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -1179,6 +1180,7 @@ WHERE
 				err = fmt.Errorf("error at scan from REKYOU: %w", err)
 				return nil, err
 			}
+			interner.internAuditFields(&reKyou.CreateApp, &reKyou.CreateDevice, &reKyou.CreateUser, &reKyou.UpdateApp, &reKyou.UpdateDevice, &reKyou.UpdateUser, &reKyou.RepName)
 
 			reKyou.RelatedTime = time.Unix(relatedTimeUnix, 0).Local()
 			reKyou.CreateTime = time.Unix(createTimeUnix, 0).Local()

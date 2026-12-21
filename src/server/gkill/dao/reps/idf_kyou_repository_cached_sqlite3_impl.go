@@ -246,6 +246,7 @@ WHERE
 	notWords := find_word.LowerWords(query.NotWords)
 
 	kyous := map[string][]Kyou{}
+	interner := newRowStringInterner()
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -276,6 +277,7 @@ WHERE
 				err = fmt.Errorf("error at scan from idf: %w", err)
 				return nil, err
 			}
+			interner.internAuditFields(&idf.CreateApp, &idf.CreateDevice, &idf.CreateUser, &idf.UpdateApp, &idf.UpdateDevice, &idf.UpdateUser, &idf.RepName)
 			idf.DataType = dataType
 
 			// targetRepNameが空の場合はRepNameにフォールバック
@@ -951,6 +953,7 @@ WHERE
 	notWords := find_word.LowerWords(query.NotWords)
 
 	idfKyous := []IDFKyou{}
+	interner := newRowStringInterner()
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -982,6 +985,7 @@ WHERE
 				err = fmt.Errorf("error at scan from idf: %w", err)
 				return nil, err
 			}
+			interner.internAuditFields(&idf.CreateApp, &idf.CreateDevice, &idf.CreateUser, &idf.UpdateApp, &idf.UpdateDevice, &idf.UpdateUser, &idf.RepName)
 
 			// targetRepNameが空の場合はRepNameにフォールバック
 			if targetRepName == "" || targetRepName == "." {

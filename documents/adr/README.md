@@ -198,6 +198,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0227](0227-persist-no-compat-video-verdict-on-disk.md) | 互換動画の「変換不要」も判定の世代つきのマーク（`.nocompat-g1`）でディスクに残し、一括生成が実行のたびに ffprobe を起動し直さない | Accepted |
 | [0228](0228-idf-only-cli-skips-update-cache.md) | IDF だけの CLI（一括生成・clear_cache）では構築時の UpdateCache を実行しない。索引を新しくするのは起動中サーバの update_cache | Accepted |
 | [0229](0229-latest-data-address-refresh-skips-by-write-generation.md) | 最新版アドレス表の読み直しは、表への書き込みの世代が変わったときだけ行う（メモリ上のキャッシュ DB のときだけ） | Accepted |
+| [0230](0230-cut-search-memory-by-interning-and-in-place-maps.md) | 検索の行の読み出しで同じ値の文字列を1つにまとめ、後処理は入力の map をその場で書き換える | Accepted |
 | [0301](0301-plugin-cancel-vs-kill.md) | プラグインの打ち切りは「待つのをやめる」と「プロセスを強制終了する」を分け、期限はスロットを取ってから計り始める | Accepted |
 | [0302](0302-plugin-provides-typed-index.md) | プラグインは provides で型別/付随データを提供でき、アダプタの読み取りは索引から即答する | Accepted |
 | [0303](0303-plugin-cache-use-crc32-and-size.md) | Google Takeout は ZIP のまま読み、差分判定は (CRC32, Size)、世代は「フォルダ + 書き出し時刻」 | Accepted |

@@ -331,6 +331,7 @@ WHERE
 	}()
 
 	tags := []Tag{}
+	interner := newRowStringInterner()
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -360,6 +361,7 @@ WHERE
 				err = fmt.Errorf("error at read rows at find tags: %w", err)
 				return nil, err
 			}
+			interner.internAuditFields(&tag.CreateApp, &tag.CreateDevice, &tag.CreateUser, &tag.UpdateApp, &tag.UpdateDevice, &tag.UpdateUser, &tag.RepName)
 
 			tag.RelatedTime = time.Unix(relatedTimeUnix, 0).Local()
 			tag.CreateTime = time.Unix(createTimeUnix, 0).Local()
@@ -629,6 +631,7 @@ func (t *tagRepositoryCachedSQLite3Impl) GetTagsByTagName(ctx context.Context, t
 	}()
 
 	tags := []Tag{}
+	interner := newRowStringInterner()
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -658,6 +661,7 @@ func (t *tagRepositoryCachedSQLite3Impl) GetTagsByTagName(ctx context.Context, t
 				err = fmt.Errorf("error at read rows at get tag by name %s: %w", tagname, err)
 				return nil, err
 			}
+			interner.internAuditFields(&tag.CreateApp, &tag.CreateDevice, &tag.CreateUser, &tag.UpdateApp, &tag.UpdateDevice, &tag.UpdateUser, &tag.RepName)
 
 			tag.RelatedTime = time.Unix(relatedTimeUnix, 0).Local()
 			tag.CreateTime = time.Unix(createTimeUnix, 0).Local()
@@ -1184,6 +1188,7 @@ WHERE
 	}()
 
 	tags := []Tag{}
+	interner := newRowStringInterner()
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -1213,6 +1218,7 @@ WHERE
 				err = fmt.Errorf("error at read rows at get all tags: %w", err)
 				return nil, err
 			}
+			interner.internAuditFields(&tag.CreateApp, &tag.CreateDevice, &tag.CreateUser, &tag.UpdateApp, &tag.UpdateDevice, &tag.UpdateUser, &tag.RepName)
 
 			tag.RelatedTime = time.Unix(relatedTimeUnix, 0).Local()
 			tag.CreateTime = time.Unix(createTimeUnix, 0).Local()

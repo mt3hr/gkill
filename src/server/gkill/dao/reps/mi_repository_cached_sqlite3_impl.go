@@ -451,6 +451,7 @@ func (m *miRepositoryCachedSQLite3Impl) FindKyous(ctx context.Context, query *fi
 	}()
 
 	kyous := map[string][]Kyou{}
+	interner := newRowStringInterner()
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -478,6 +479,7 @@ func (m *miRepositoryCachedSQLite3Impl) FindKyous(ctx context.Context, query *fi
 				err = fmt.Errorf("error at scan mi: %w", err)
 				return nil, err
 			}
+			interner.internAuditFields(&kyou.CreateApp, &kyou.CreateDevice, &kyou.CreateUser, &kyou.UpdateApp, &kyou.UpdateDevice, &kyou.UpdateUser, &kyou.RepName)
 
 			kyou.RelatedTime = time.Unix(relatedTimeUnix, 0).Local()
 			kyou.CreateTime = time.Unix(createTimeUnix, 0).Local()
@@ -1659,6 +1661,7 @@ func (m *miRepositoryCachedSQLite3Impl) FindMi(ctx context.Context, query *find.
 	}()
 
 	mis := []Mi{}
+	interner := newRowStringInterner()
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -1692,6 +1695,7 @@ func (m *miRepositoryCachedSQLite3Impl) FindMi(ctx context.Context, query *find.
 				err = fmt.Errorf("error at scan mi: %w", err)
 				return nil, err
 			}
+			interner.internAuditFields(&mi.CreateApp, &mi.CreateDevice, &mi.CreateUser, &mi.UpdateApp, &mi.UpdateDevice, &mi.UpdateUser, &mi.RepName)
 
 			mi.CreateTime = time.Unix(createTimeUnix, 0).Local()
 			mi.UpdateTime = time.Unix(updateTimeUnix, 0).Local()

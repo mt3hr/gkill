@@ -62,6 +62,12 @@
 - multi-row INSERT は単純なループの **17倍遅い**、手書き `MarshalJSON` は標準の **1.6倍遅い**
 - `ns/op` はこのマシンで倍近くぶれる
 
+## 追記（2026-12-21）
+
+GC の後の HeapAlloc の差（検索結果を持っているあいだのメモリ。ベンチでは `retained-B` として出す）も判断に使ってよい。
+GC を実行してから測るので、ns/op と違って実行のたびにほぼ同じ値になる。
+allocs/op・B/op が変わらず、持っているあいだのメモリだけが減る変更（同じ値の文字列を1つにまとめるなど）は、これで判断する（→ ADR-0230）。
+
 ## Related tests
 
 - `src/server/gkill/api/find_filter_pipeline_bench_test.go`

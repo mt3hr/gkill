@@ -317,6 +317,7 @@ WHERE
 	}()
 
 	texts := []Text{}
+	interner := newRowStringInterner()
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -347,6 +348,7 @@ WHERE
 				err = fmt.Errorf("error at scan TEXT: %w", err)
 				return nil, err
 			}
+			interner.internAuditFields(&text.CreateApp, &text.CreateDevice, &text.CreateUser, &text.UpdateApp, &text.UpdateDevice, &text.UpdateUser, &text.RepName)
 
 			text.RelatedTime = time.Unix(relatedTimeUnix, 0).Local()
 			text.CreateTime = time.Unix(createTimeUnix, 0).Local()

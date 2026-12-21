@@ -32,12 +32,24 @@ package api
 //   - filterTagsKyous のOR分岐を「3つのマップを作る」から「1周してdelete」へ
 //   - 結果マップと ResultKyous の事前確保
 //
+// 2026-12-21 に sortAndTrimKyousMap と replaceLatestKyouInfos を、新しい map を作らずに入力の map を
+// その場で書き換える形にした（-benchtime 5x、20万ID。ベンチの値）:
+//
+//	ベンチ                                 変更前 B/op    変更前 allocs  変更後 B/op    変更後 allocs
+//	FindKyousPostPipeline                   159,355,340          1,063   140,465,171            292  (ベンチ)
+//	SortAndTrimKyousMap_SingleEntryBuckets   12,593,456            514            48              1  (ベンチ)
+//	ReplaceLatestKyouInfos                   12,593,510            515            60              1  (ベンチ)
+//
+// そのため、この形のベンチは入力を回ごとに maps.Clone してから渡す（コピーはタイマーを止めて測らない）。
+// 同じ入力を使い回すと、2回目からは削られた後の map を測ることになる。
+
 // ReplaceLatestKyouInfosParallel は割り当てではなく**競合**を見るためのもの。
 // 20x で 3,441,280 ns/op -> 1,839,830 ns/op (プロセス共有mutexを最内ループから外した効果)。
 
 import (
 	"context"
 	"fmt"
+	"maps"
 	"testing"
 	"time"
 
@@ -118,11 +130,15 @@ func BenchmarkFindKyousPostPipeline(b *testing.B) {
 	ctx := context.Background()
 	b.ReportAllocs()
 	for b.Loop() {
+		// 後処理は MatchKyousCurrent をその場で書き換えるので、入力は回ごとにコピーする（コピーは測らない）
+		b.StopTimer()
+		input := maps.Clone(kyous)
+		b.StartTimer()
 		findCtx := &FindKyouContext{
 			ParsedFindQuery:                  query,
 			Repositories:                     repositories,
 			DisableLatestDataRepositoryCache: true,
-			MatchKyousCurrent:                kyous,
+			MatchKyousCurrent:                input,
 			MatchTags:                        matchTags,
 			RelatedTagIDs:                    relatedTagIDs,
 			MatchHideTagsWhenUncheckedKyou:   map[string]reps.Tag{},
@@ -154,7 +170,11 @@ func BenchmarkSortAndTrimKyousMap_SingleEntryBuckets(b *testing.B) {
 	ctx := context.Background()
 	b.ReportAllocs()
 	for b.Loop() {
-		findCtx := &FindKyouContext{ParsedFindQuery: query, MatchKyousCurrent: kyous}
+		// sortAndTrimKyousMap は入力の map をその場で書き換えるので、回ごとにコピーする（コピーは測らない）
+		b.StopTimer()
+		input := maps.Clone(kyous)
+		b.StartTimer()
+		findCtx := &FindKyouContext{ParsedFindQuery: query, MatchKyousCurrent: input}
 		if _, err := filter.sortAndTrimKyousMap(ctx, findCtx); err != nil {
 			b.Fatal(err)
 		}
@@ -169,7 +189,11 @@ func BenchmarkSortAndTrimKyousMap_MultiEntryBuckets(b *testing.B) {
 	ctx := context.Background()
 	b.ReportAllocs()
 	for b.Loop() {
-		findCtx := &FindKyouContext{ParsedFindQuery: query, MatchKyousCurrent: kyous}
+		// sortAndTrimKyousMap は入力の map をその場で書き換えるので、回ごとにコピーする（コピーは測らない）
+		b.StopTimer()
+		input := maps.Clone(kyous)
+		b.StartTimer()
+		findCtx := &FindKyouContext{ParsedFindQuery: query, MatchKyousCurrent: input}
 		if _, err := filter.sortAndTrimKyousMap(ctx, findCtx); err != nil {
 			b.Fatal(err)
 		}
@@ -185,11 +209,15 @@ func BenchmarkReplaceLatestKyouInfos(b *testing.B) {
 	ctx := context.Background()
 	b.ReportAllocs()
 	for b.Loop() {
+		// replaceLatestKyouInfos は入力の map をその場で書き換えるので、回ごとにコピーする（コピーは測らない）
+		b.StopTimer()
+		input := maps.Clone(kyous)
+		b.StartTimer()
 		findCtx := &FindKyouContext{
 			ParsedFindQuery:                  query,
 			Repositories:                     repositories,
 			DisableLatestDataRepositoryCache: true,
-			MatchKyousCurrent:                kyous,
+			MatchKyousCurrent:                input,
 		}
 		if _, err := filter.replaceLatestKyouInfos(ctx, findCtx); err != nil {
 			b.Fatal(err)
@@ -211,11 +239,14 @@ func BenchmarkReplaceLatestKyouInfosParallel(b *testing.B) {
 	b.ReportAllocs()
 	b.RunParallel(func(pb *testing.PB) {
 		for pb.Next() {
+			// 入力の map をその場で書き換えるので、ゴルーチンごと・回ごとにコピーする。
+			// 同じ map を同時に書き換えると Go のランタイムがプロセスを止める。並列ではタイマーを止められないので、コピーも測る
+			input := maps.Clone(kyous)
 			findCtx := &FindKyouContext{
 				ParsedFindQuery:                  query,
 				Repositories:                     repositories,
 				DisableLatestDataRepositoryCache: true,
-				MatchKyousCurrent:                kyous,
+				MatchKyousCurrent:                input,
 			}
 			if _, err := filter.replaceLatestKyouInfos(ctx, findCtx); err != nil {
 				b.Fatal(err)

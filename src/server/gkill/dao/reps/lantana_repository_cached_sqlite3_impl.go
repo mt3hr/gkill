@@ -226,6 +226,7 @@ WHERE
 	}()
 
 	kyous := map[string][]Kyou{}
+	interner := newRowStringInterner()
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -251,6 +252,7 @@ WHERE
 				err = fmt.Errorf("error at scan from LANTANA: %w", err)
 				return nil, err
 			}
+			interner.internAuditFields(&kyou.CreateApp, &kyou.CreateDevice, &kyou.CreateUser, &kyou.UpdateApp, &kyou.UpdateDevice, &kyou.UpdateUser, &kyou.RepName)
 			kyou.DataType = dataType
 
 			kyou.RelatedTime = time.Unix(relatedTimeUnix, 0).Local()
@@ -793,6 +795,7 @@ WHERE
 	}()
 
 	lantanas := []Lantana{}
+	interner := newRowStringInterner()
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -820,6 +823,7 @@ WHERE
 				err = fmt.Errorf("error at scan from LANTANA: %w", err)
 				return nil, err
 			}
+			interner.internAuditFields(&lantana.CreateApp, &lantana.CreateDevice, &lantana.CreateUser, &lantana.UpdateApp, &lantana.UpdateDevice, &lantana.UpdateUser, &lantana.RepName)
 
 			lantana.RelatedTime = time.Unix(relatedTimeUnix, 0).Local()
 			lantana.CreateTime = time.Unix(createTimeUnix, 0).Local()

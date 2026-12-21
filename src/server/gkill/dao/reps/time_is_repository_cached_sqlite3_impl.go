@@ -315,6 +315,7 @@ FROM ` + sqlite3impl.QuoteIdent(t.dbName) + `
 	}()
 
 	kyous := map[string][]Kyou{}
+	interner := newRowStringInterner()
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -342,6 +343,7 @@ FROM ` + sqlite3impl.QuoteIdent(t.dbName) + `
 				err = fmt.Errorf("error at scan kyou: %w", err)
 				return nil, err
 			}
+			interner.internAuditFields(&kyou.CreateApp, &kyou.CreateDevice, &kyou.CreateUser, &kyou.UpdateApp, &kyou.UpdateDevice, &kyou.UpdateUser, &kyou.RepName)
 
 			kyou.RelatedTime = time.Unix(relatedTimeUnix, 0).Local()
 			kyou.CreateTime = time.Unix(createTimeUnix, 0).Local()
@@ -970,6 +972,7 @@ FROM ` + sqlite3impl.QuoteIdent(t.dbName) + `
 	}()
 
 	timeiss := []TimeIs{}
+	interner := newRowStringInterner()
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -1001,6 +1004,7 @@ FROM ` + sqlite3impl.QuoteIdent(t.dbName) + `
 				err = fmt.Errorf("error at scan timeis: %w", err)
 				return nil, err
 			}
+			interner.internAuditFields(&timeis.CreateApp, &timeis.CreateDevice, &timeis.CreateUser, &timeis.UpdateApp, &timeis.UpdateDevice, &timeis.UpdateUser, &timeis.RepName)
 
 			timeis.CreateTime = time.Unix(createTimeUnix, 0).Local()
 			timeis.UpdateTime = time.Unix(updateTimeUnix, 0).Local()
