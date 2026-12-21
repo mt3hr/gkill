@@ -1,7 +1,6 @@
 import { useContextMenuPosition } from '@/classes/use-context-menu-position'
-import { i18n } from '@/i18n'
-import { GkillMessage } from '@/classes/api/gkill-message'
 import { GkillMessageCodes } from '@/classes/api/message/gkill_message'
+import { copy_text } from '@/classes/copy-text'
 import type { AttachedTagContextMenuProps } from '@/pages/views/attached-tag-context-menu-props'
 import type { KyouViewEmits } from '@/pages/views/kyou-view-emits'
 
@@ -30,13 +29,10 @@ export function useAttachedTagContextMenu(options: {
     }
 
     async function copy_id(): Promise<void> {
-        navigator.clipboard.writeText(props.tag.id)
-        const message = new GkillMessage()
-        message.message_code = GkillMessageCodes.copied_tag_id
-        message.message = i18n.global.t("COPIED_ID_MESSAGE")
-        const messages = new Array<GkillMessage>()
-        messages.push(message)
-        emits('received_messages', messages)
+        const messages = await copy_text(props.tag.id, GkillMessageCodes.copied_tag_id, 'COPIED_ID_MESSAGE')
+        if (messages.length !== 0) {
+            emits('received_messages', messages)
+        }
     }
 
     async function show_confirm_delete_tag_dialog(): Promise<void> {

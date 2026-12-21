@@ -5,9 +5,11 @@ import { i18n } from '@/i18n'
 import type { ShareKyousLinkViewEmits } from '@/pages/views/share-kyou-link-view-emits'
 import type { ShareKyousLinkViewProps } from '@/pages/views/share-kyou-link-view-props'
 import { ShareKyousInfo } from '@/classes/datas/share-kyous-info'
-import { GkillMessage } from '@/classes/api/gkill-message'
 import { UpdateShareKyouListInfoRequest } from '@/classes/api/req_res/update-share-kyou-list-info-request'
 import { GkillErrorCodes } from '@/classes/api/message/gkill_error'
+import { copy_text } from '@/classes/copy-text'
+import { build_server_link_urls } from '@/classes/server-link-urls'
+import { useShareIncludeOptions } from '@/classes/share-include-options'
 
 export function useShareKyouLinkView(options: {
     props: ShareKyousLinkViewProps
@@ -30,38 +32,38 @@ export function useShareKyouLinkView(options: {
 
     const share_title: Ref<string> = ref(cloned_share_kyou_info.value.share_title)
     const view_type = ref(cloned_share_kyou_info.value.view_type)
-    const is_share_time_only: Ref<boolean> = ref(cloned_share_kyou_info.value.is_share_time_only)
-    const is_share_with_tags: Ref<boolean> = ref(cloned_share_kyou_info.value.is_share_with_tags)
-    const is_share_with_texts: Ref<boolean> = ref(cloned_share_kyou_info.value.is_share_with_texts)
-    const is_share_with_timeiss: Ref<boolean> = ref(cloned_share_kyou_info.value.is_share_with_timeiss)
-    const is_share_with_locations: Ref<boolean> = ref(cloned_share_kyou_info.value.is_share_with_locations)
+    const include_options = useShareIncludeOptions(cloned_share_kyou_info.value)
 
-    const local_share_url = computed(() => (location.protocol + "//" + location.host + "/shared_page?share_id=" + cloned_share_kyou_info.value.share_id))
-    const lan_share_url = computed(() => ((props.application_config.private_ip && props.application_config.private_ip !== "") ? location.protocol + "//" + props.application_config.private_ip + "/shared_page?share_id=" + cloned_share_kyou_info.value.share_id : ""))
-    const over_lan_share_url = computed(() => ((props.application_config.global_hostname && props.application_config.global_hostname !== "") ? location.protocol + "//" + props.application_config.global_hostname + "/shared_page?share_id=" + cloned_share_kyou_info.value.share_id : ""))
+    const share_urls = computed(() => build_server_link_urls({
+        address: props.application_config.server_port_suffix,
+        enable_tls: props.application_config.server_enable_tls,
+        lan_hostname: props.application_config.lan_hostname,
+        private_ip: props.application_config.private_ip,
+        global_hostname: props.application_config.global_hostname,
+    }, `/shared_page?share_id=${encodeURIComponent(cloned_share_kyou_info.value.share_id)}`))
+    const local_share_url = computed(() => share_urls.value.local)
+    const lan_share_url = computed(() => share_urls.value.lan)
+    const over_lan_share_url = computed(() => share_urls.value.over_lan)
 
     async function copy_local_share_kyou_link(): Promise<void> {
-        navigator.clipboard.writeText(local_share_url.value);
-        const message = new GkillMessage()
-        message.message_code = GkillErrorCodes.copied_local_share_kyou_link
-        message.message = i18n.global.t("COPIED_LOCAL_SHARE_KYOU_LINK_MESSAGE")
-        emits('received_messages', [message])
+        const messages = await copy_text(local_share_url.value, GkillErrorCodes.copied_local_share_kyou_link, 'COPIED_LOCAL_SHARE_KYOU_LINK_MESSAGE')
+        if (messages.length !== 0) {
+            emits('received_messages', messages)
+        }
     }
 
     async function copy_lan_share_kyou_link(): Promise<void> {
-        navigator.clipboard.writeText(lan_share_url.value);
-        const message = new GkillMessage()
-        message.message_code = GkillErrorCodes.copied_lan_share_kyou_link
-        message.message = i18n.global.t("COPIED_LAN_SHARE_KYOU_LINK_MESSAGE")
-        emits('received_messages', [message])
+        const messages = await copy_text(lan_share_url.value, GkillErrorCodes.copied_lan_share_kyou_link, 'COPIED_LAN_SHARE_KYOU_LINK_MESSAGE')
+        if (messages.length !== 0) {
+            emits('received_messages', messages)
+        }
     }
 
     async function copy_over_lan_share_kyou_link(): Promise<void> {
-        navigator.clipboard.writeText(over_lan_share_url.value);
-        const message = new GkillMessage()
-        message.message_code = GkillErrorCodes.copied_over_lan_share_kyou_link
-        message.message = i18n.global.t("COPIED_LAN_SHARE_KYOU_OVER_LINK_MESSAGE")
-        emits('received_messages', [message])
+        const messages = await copy_text(over_lan_share_url.value, GkillErrorCodes.copied_over_lan_share_kyou_link, 'COPIED_LAN_SHARE_KYOU_OVER_LINK_MESSAGE')
+        if (messages.length !== 0) {
+            emits('received_messages', messages)
+        }
     }
 
     async function update(): Promise<void> {
@@ -69,11 +71,7 @@ export function useShareKyouLinkView(options: {
         cloned_share_kyou_info.value.device = props.application_config.device
         cloned_share_kyou_info.value.share_title = share_title.value
         cloned_share_kyou_info.value.view_type = view_type.value
-        cloned_share_kyou_info.value.is_share_time_only = is_share_time_only.value
-        cloned_share_kyou_info.value.is_share_with_tags = is_share_with_tags.value
-        cloned_share_kyou_info.value.is_share_with_texts = is_share_with_texts.value
-        cloned_share_kyou_info.value.is_share_with_timeiss = is_share_with_timeiss.value
-        cloned_share_kyou_info.value.is_share_with_locations = is_share_with_locations.value
+        include_options.apply_include_options_to(cloned_share_kyou_info.value)
 
         const req = new UpdateShareKyouListInfoRequest()
         req.share_kyou_list_info = cloned_share_kyou_info.value
@@ -94,11 +92,7 @@ export function useShareKyouLinkView(options: {
         view_types,
         share_title,
         view_type,
-        is_share_time_only,
-        is_share_with_tags,
-        is_share_with_texts,
-        is_share_with_timeiss,
-        is_share_with_locations,
+        ...include_options,
         local_share_url,
         lan_share_url,
         over_lan_share_url,

@@ -1,8 +1,8 @@
-import { i18n } from '@/i18n'
 import { computed, onUnmounted, type Ref, ref, watch } from 'vue'
 import moment from 'moment'
-import { GkillMessage } from '@/classes/api/gkill-message'
 import { GkillMessageCodes } from '@/classes/api/message/gkill_message'
+import { copy_text } from '@/classes/copy-text'
+import { build_server_link_urls } from '@/classes/server-link-urls'
 import { ResetPasswordRequest } from '@/classes/api/req_res/reset-password-request'
 import type { ShowPasswordResetLinkViewProps } from '@/pages/views/show-password-reset-link-view-props'
 import type { ShowPasswordResetLinkViewEmits } from '@/pages/views/show-password-reset-link-view-emits'
@@ -51,17 +51,20 @@ export function useShowPasswordResetLinkView(options: {
         const current_server_config = props.server_configs.filter((server_config) => server_config.enable_this_device)[0]
         if (!current_server_config) return
         const token = props.account.password_reset_token
-        const http = current_server_config.enable_tls ? "https://" : "http://"
-        const port = current_server_config.address
         // user_id を載せておくと設定画面のユーザ名欄が自動で埋まる。
         // 載せないと利用者が手入力することになり、打ち間違えると
         // 「トークンは正しいのに失敗する」状態になる
         const query = `?user_id=${encodeURIComponent(props.account.user_id)}&reset_token=${encodeURIComponent(token ?? "")}`
-        local_password_reset_url.value = `${http}localhost${port}/set_new_password${query}`
-        const lan_host = (current_server_config.lan_hostname && current_server_config.lan_hostname !== "") ? current_server_config.lan_hostname : props.application_config.private_ip
-        lan_password_reset_url.value = (lan_host && lan_host !== "") ? `${http}${lan_host}${port}/set_new_password${query}` : ""
-        const global_host = (current_server_config.global_hostname && current_server_config.global_hostname !== "") ? current_server_config.global_hostname : ""
-        over_lan_password_reset_url.value = (global_host !== "") ? `${http}${global_host}${port}/set_new_password${query}` : ""
+        const urls = build_server_link_urls({
+            address: current_server_config.address,
+            enable_tls: current_server_config.enable_tls,
+            lan_hostname: current_server_config.lan_hostname,
+            private_ip: props.application_config.private_ip,
+            global_hostname: current_server_config.global_hostname,
+        }, `/set_new_password${query}`)
+        local_password_reset_url.value = urls.local
+        lan_password_reset_url.value = urls.lan
+        over_lan_password_reset_url.value = urls.over_lan
     }
 
     // reissue_password_reset_link はリセットトークンを発行しなおす。
@@ -93,28 +96,25 @@ export function useShowPasswordResetLinkView(options: {
         }
     }
 
-    function copy_local_password_reset_url(): void {
-        navigator.clipboard.writeText(local_password_reset_url.value)
-        const message = new GkillMessage()
-        message.message_code = GkillMessageCodes.copied_lan_set_password_link
-        message.message = i18n.global.t("COPIED_MESSAGE")
-        emits('received_messages', [message])
+    async function copy_local_password_reset_url(): Promise<void> {
+        const messages = await copy_text(local_password_reset_url.value, GkillMessageCodes.copied_lan_set_password_link, 'COPIED_MESSAGE')
+        if (messages.length !== 0) {
+            emits('received_messages', messages)
+        }
     }
 
-    function copy_lan_password_reset_url(): void {
-        navigator.clipboard.writeText(lan_password_reset_url.value)
-        const message = new GkillMessage()
-        message.message_code = GkillMessageCodes.copied_lan_set_password_link
-        message.message = i18n.global.t("COPIED_MESSAGE")
-        emits('received_messages', [message])
+    async function copy_lan_password_reset_url(): Promise<void> {
+        const messages = await copy_text(lan_password_reset_url.value, GkillMessageCodes.copied_lan_set_password_link, 'COPIED_MESSAGE')
+        if (messages.length !== 0) {
+            emits('received_messages', messages)
+        }
     }
 
-    function copy_over_lan_password_reset_url(): void {
-        navigator.clipboard.writeText(over_lan_password_reset_url.value)
-        const message = new GkillMessage()
-        message.message_code = GkillMessageCodes.copied_over_lan_set_password_link
-        message.message = i18n.global.t("COPIED_MESSAGE")
-        emits('received_messages', [message])
+    async function copy_over_lan_password_reset_url(): Promise<void> {
+        const messages = await copy_text(over_lan_password_reset_url.value, GkillMessageCodes.copied_over_lan_set_password_link, 'COPIED_MESSAGE')
+        if (messages.length !== 0) {
+            emits('received_messages', messages)
+        }
     }
 
     return {

@@ -64,6 +64,9 @@ export class ApplicationConfig {
     private_ip: string
     lan_hostname: string
     global_hostname: string
+    /** サーバの待ち受けのうち ":ポート" の部分だけ。共有リンクのアドレスを作るのに使う */
+    server_port_suffix: string
+    server_enable_tls: boolean
     version: string
     build_time: Date
     commit_hash: string
@@ -142,6 +145,8 @@ export class ApplicationConfig {
         application_config.private_ip = this.private_ip
         application_config.lan_hostname = this.lan_hostname
         application_config.global_hostname = this.global_hostname
+        application_config.server_port_suffix = this.server_port_suffix
+        application_config.server_enable_tls = this.server_enable_tls
         application_config.version = this.version
         application_config.build_time = this.build_time
         application_config.commit_hash = this.commit_hash
@@ -575,6 +580,8 @@ export class ApplicationConfig {
         this.private_ip = ""
         this.lan_hostname = ""
         this.global_hostname = ""
+        this.server_port_suffix = ""
+        this.server_enable_tls = false
         this.version = ""
         this.build_time = new Date(0)
         this.commit_hash = ""

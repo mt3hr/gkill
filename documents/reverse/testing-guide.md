@@ -12,14 +12,14 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
-| Go バックエンド | 2061 | 322 | Go `testing` |
-| フロントエンド ユニット | 2687 | 237 | Vitest |
-| フロントエンド E2E | 286 | 56（+auth.setup.ts） | Playwright |
+| Go バックエンド | 2068 | 324 | Go `testing` |
+| フロントエンド ユニット | 2707 | 240 | Vitest |
+| フロントエンド E2E | 287 | 56（+auth.setup.ts） | Playwright |
 | MCP サーバ | 1222 | 50 | Go `testing` |
 | ツール | 308 | 11 | Vitest |
 | Android | 57 | 4 | JUnit 4 |
 | Wear OS | 251 | 21 | JUnit 4 + MockK |
-| **合計** | **6,872** | **701** | （テスト由来の件数） |
+| **合計** | **6,900** | **706** | （テスト由来の件数） |
 
 数え直すコマンド:
 
@@ -226,7 +226,7 @@ src/server/gkill/
 │   ├── req_res/                       ← 通信データの形式（JSONタグ名 / omitempty）と応答型の Errors / Messages の型（ソーススキャン）
 │   ├── find_kyou_rep_name_filter_test.go ← rep名での結果側の絞り込み
 │   ├── select_match_reps_cache_test.go   ← 検索対象repの選定（キャッシュを取り除かないこと）
-│   └── gkill_server_api/              ← ハンドラ層（75ファイル）
+│   └── gkill_server_api/              ← ハンドラ層（77ファイル）
 │       ├── gkill_server_api_test.go              ← 統合テスト（全エンドポイント）
 │       ├── gkill_server_api_rate_limit_test.go   ← ログインレート制限
 │       ├── response_status_guard_test.go         ← 全ハンドラが writeErrorStatus を呼ぶこと（ソーススキャン）
@@ -323,7 +323,7 @@ src/client/__tests__/
 │   │   ├── gkill-api.test.ts         ← GkillAPI シングルトン（全メソッド）
 │   │   ├── find-kyou-query.test.ts   ← 検索クエリビルダー
 │   │   └── hydrate.test.ts           ← hydrate() / hydrate_all()（JSON→クラスへの変換）
-│   ├── classes/                       ← ユーティリティ（78ファイル）
+│   ├── classes/                       ← ユーティリティ（81ファイル）
 │   │   ├── deep-equals.test.ts
 │   │   ├── format-date-time.test.ts
 │   │   ├── looks-like-url.test.ts
@@ -390,7 +390,7 @@ src/client/__tests__/
 ### 3.3 フロントエンド E2E（`src/client/__tests__/e2e/`）
 
 コンポーネントを持つ13ルートすべてを Playwright で検証し、CRUD 操作フローもカバーします
-（56 specファイル + auth.setup.ts、286テスト宣言）。各テストでは以下を共通チェックします：
+（56 specファイル + auth.setup.ts、287テスト宣言）。各テストでは以下を共通チェックします：
 
 - **JS エラー検出**: ページ遷移時にコンソールエラーがないことを検証
 - **インタラクティブ操作**: ボタンクリック、フォーム入力、ダイアログ開閉

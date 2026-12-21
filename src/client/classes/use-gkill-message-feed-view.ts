@@ -1,7 +1,6 @@
 import { computed } from 'vue'
-import { i18n } from '@/i18n'
-import { GkillMessage } from '@/classes/api/gkill-message'
 import { GkillMessageCodes } from '@/classes/api/message/gkill_message'
+import { copy_text } from '@/classes/copy-text'
 import { useGkillMessageFeed, type GkillFeedItem, type GkillFeedLevel } from '@/classes/use-gkill-message-feed'
 
 // 画面右上のエラー / メッセージ一覧（gkill-message-feed-view.vue）のロジック。
@@ -39,17 +38,10 @@ export function useGkillMessageFeedView() {
 
     async function onClickCopy(item: GkillFeedItem): Promise<void> {
         const text = format_feed_item_for_copy(item, typeof window !== 'undefined' ? window.location.pathname : '')
-        try {
-            await navigator.clipboard.writeText(text)
-        } catch (_e) {
-            // クリップボードが使えない環境（http の LAN アクセス等）。何もしないより手動でコピーできる形で出す
-            window.prompt(i18n.global.t('ERROR_ALERT_COPY_TITLE'), text)
-            return
+        const messages = await copy_text(text, GkillMessageCodes.copied_error_detail, 'ERROR_ALERT_COPIED_MESSAGE')
+        if (messages.length !== 0) {
+            push_messages(messages)
         }
-        const copied = new GkillMessage()
-        copied.message_code = GkillMessageCodes.copied_error_detail
-        copied.message = i18n.global.t('ERROR_ALERT_COPIED_MESSAGE')
-        push_messages([copied])
     }
 
     return {

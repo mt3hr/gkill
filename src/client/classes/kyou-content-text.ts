@@ -1,8 +1,8 @@
 'use strict'
 
-import { i18n } from '@/i18n'
 import { GkillMessage } from '@/classes/api/gkill-message'
 import { GkillMessageCodes } from '@/classes/api/message/gkill_message'
+import { copy_text } from '@/classes/copy-text'
 import { GkillError } from '@/classes/api/gkill-error'
 import { GetPluginContentHTMLRequest } from '@/classes/api/req_res/get-plugin-content-html-request'
 import { GetKyouRequest } from '@/classes/api/req_res/get-kyou-request'
@@ -181,11 +181,5 @@ export async function copy_kyou_content(kyou: Kyou, gkill_api: GkillAPI): Promis
         return { messages: messages, errors: errors }
     }
 
-    await navigator.clipboard.writeText(text)
-
-    const message = new GkillMessage()
-    message.message_code = GkillMessageCodes.copied_kyou_content
-    message.message = i18n.global.t("COPIED_CONTENT_MESSAGE")
-    messages.push(message)
-    return { messages: messages, errors: errors }
+    return { messages: await copy_text(text, GkillMessageCodes.copied_kyou_content, 'COPIED_CONTENT_MESSAGE'), errors: errors }
 }

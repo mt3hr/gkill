@@ -25,6 +25,7 @@ gkill_server_api/
 ├── filter_local_only.go             # ローカルアクセス制限
 ├── write_response_status.go         # errors 配列から HTTP ステータスを決めて書く（エンコードより前に呼ぶ）
 ├── shared_file_authz.go             # 共有経路のファイル配信の認可（共有クエリ結果の許可一覧と比較）
+├── shared_task_times.go             # 「タスク時間のみ」の共有から、タスクの日時だけの応答を作る
 ├── skill_errors.go                  # スキル API の判定用のエラー（dao/skills）→ エラーコード・HTTP ステータスへの変換（6ハンドラ共通）
 ├── kftl_idempotency.go              # KFTL 送信の再送の重複を防ぐキーの処理済み一覧（TTL 付きインメモリ）
 ├── get_kyous_mcp_helpers.go         # get_kyous_mcp v2 の補助（複合カーソル・フィルタ・group_by）
@@ -42,12 +43,12 @@ gkill_server_api/
 ├── export_plugin_html.go            # 出力: プラグイン固有の記録の本文を埋め込む（上限・警告 MSG000096）
 ├── export_sidecar.go                # 出力: 同名フォルダの中身（名前は内容ハッシュ）と ZIP
 ├── export_html_render.go            # 出力: 埋め込みの JSON の型とひな形への差し込み
-├── handle_*.go                      # 各エンドポイントのハンドラ（実装108ファイル + テスト29ファイル）
-└── *_test.go                        # テスト全75ファイル（handle_*_test.go 29本を含む。一覧は ABOUT_TEST.md）
+├── handle_*.go                      # 各エンドポイントのハンドラ（実装108ファイル + テスト30ファイル）
+└── *_test.go                        # テスト全77ファイル（handle_*_test.go 30本を含む。一覧は ABOUT_TEST.md）
 ```
 
-**合計: 219ファイル**（基盤34 + ハンドラ実装108 + テスト75 + README.md 1 + ABOUT_TEST.md 1）
-`.go` だけなら217ファイル。`handle_*.go` という名前のファイルは137あるが、うち29はテスト。
+**合計: 222ファイル**（基盤35 + ハンドラ実装108 + テスト77 + README.md 1 + ABOUT_TEST.md 1）
+`.go` だけなら220ファイル。`handle_*.go` という名前のファイルは138あるが、うち30はテスト。
 
 ## GkillServerAPI 構造体
 

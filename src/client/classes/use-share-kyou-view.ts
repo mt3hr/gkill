@@ -1,10 +1,12 @@
 'use strict'
 
-import { type Ref, ref } from 'vue'
+import { computed, type Ref, ref } from 'vue'
 import { i18n } from '@/i18n'
 import type { ShareKyousListViewProps } from '@/pages/views/share-kyou-view-props'
 import type { ShareKyousListViewEmits } from '@/pages/views/share-kyou-view-emits'
 import { ShareKyousInfo } from '@/classes/datas/share-kyous-info'
+import { useShareIncludeOptions } from '@/classes/share-include-options'
+import { build_share_scope_lines } from '@/classes/share-scope-lines'
 import { AddShareKyouListInfoRequest } from '@/classes/api/req_res/add-share-kyou-list-infos-request'
 
 export function useShareKyouView(options: { props: ShareKyousListViewProps, emits: ShareKyousListViewEmits }) {
@@ -23,11 +25,9 @@ export function useShareKyouView(options: { props: ShareKyousListViewProps, emit
 
     const share_title: Ref<string> = ref("")
     const view_type = ref(view_types.value[0].value)
-    const is_share_time_only: Ref<boolean> = ref(false)
-    const is_share_with_tags: Ref<boolean> = ref(false)
-    const is_share_with_texts: Ref<boolean> = ref(false)
-    const is_share_with_timeiss: Ref<boolean> = ref(false)
-    const is_share_with_locations: Ref<boolean> = ref(false)
+    const include_options = useShareIncludeOptions(new ShareKyousInfo())
+    const { is_share_time_only } = include_options
+    const share_scope_lines = computed(() => build_share_scope_lines(props.find_kyou_query, view_type.value, is_share_time_only.value))
 
     async function share(): Promise<void> {
         const query = props.find_kyou_query.clone()
@@ -43,11 +43,7 @@ export function useShareKyouView(options: { props: ShareKyousListViewProps, emit
         share_kyou_list_info.find_query_json = query
         share_kyou_list_info.share_title = share_title.value
         share_kyou_list_info.view_type = view_type.value
-        share_kyou_list_info.is_share_time_only = is_share_time_only.value
-        share_kyou_list_info.is_share_with_tags = is_share_with_tags.value
-        share_kyou_list_info.is_share_with_texts = is_share_with_texts.value
-        share_kyou_list_info.is_share_with_timeiss = is_share_with_timeiss.value
-        share_kyou_list_info.is_share_with_locations = is_share_with_locations.value
+        include_options.apply_include_options_to(share_kyou_list_info)
 
         const req = new AddShareKyouListInfoRequest()
         req.share_kyou_list_info = share_kyou_list_info
@@ -67,11 +63,8 @@ export function useShareKyouView(options: { props: ShareKyousListViewProps, emit
         view_types,
         share_title,
         view_type,
-        is_share_time_only,
-        is_share_with_tags,
-        is_share_with_texts,
-        is_share_with_timeiss,
-        is_share_with_locations,
+        ...include_options,
+        share_scope_lines,
         share,
     }
 }

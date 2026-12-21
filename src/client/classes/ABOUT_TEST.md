@@ -83,6 +83,9 @@ Vitest
 | `src/client/__tests__/unit/classes/gkill-tx.test.ts` | 複数書き込みを tx_id でまとめて commit_tx で確定する共通ヘルパ（ADR-0410）。work の失敗・throw・commit の失敗のどれでも discard_tx すること、commit 後の再取得がキャッシュを捨ててから引くこと |
 | `src/client/__tests__/unit/classes/use-gkill-message-feed.test.ts` | 画面右上のエラー / メッセージのフィード。エラーと warning は閉じるまで残り info だけ自動で消えること、同じエラーの連続発生が ×N にまとまること、reason / kind からヒントが付くこと、null と中断は出さないこと、処理されなかった例外がコード付きで出ること、コピー用テキスト |
 | `src/client/__tests__/unit/classes/use-gkill-message-feed-view.test.ts` | フィード表示（`gkill-message-feed-view.vue`）のロジック。`role="alert"` はエラーだけ（warning / info に付けると「検索完了」のたびに読み上げが割り込む）、閉じると `has_items` も変わること、「詳細をコピー」がクリップボード不可の環境（http の LAN アクセス等）で `prompt` を代わりに使い「コピーしました」を出さないこと |
+| `src/client/__tests__/unit/classes/copy-text.test.ts` | クリップボードへのコピー（`copy-text.ts`）。コピーできたときだけ通知を返し、できなければ手動でコピーできる入力欄を出すこと |
+| `src/client/__tests__/unit/classes/server-link-urls.test.ts` | 共有リンクとパスワード設定リンクのアドレスの作り方（`server-link-urls.ts`）。サーバのポートが付くこと、`https://` から書いたホスト名をそのまま使うこと |
+| `src/client/__tests__/unit/classes/share-options-and-scope.test.ts` | 共有の「含める」のチェック欄（`share-include-options.ts`）と、作る前に出す「相手に見えるもの」（`share-scope-lines.ts`） |
 | `src/client/__tests__/unit/classes/error-hints.test.ts` | `error_kind` / `reason` → ヒントの i18n キー。語彙が Go 側の `error_kind.go` / `error_reason.go` と一致し、全キーが ja / en に実在すること |
 | `src/client/__tests__/unit/classes/global-exception-feed.test.ts` | `main.ts` が window / Vue に登録する例外ハンドラ（`global-exception-feed.ts`）。中断（`classes/abort-error.ts` の1実装で判定）はデフォルトの出力ごと無視、リソース読込失敗と ResizeObserver の通知は出さず、地図を読み込めなかった失敗は地図の側のフラグだけを立て、それ以外はフィードへ出すこと。Vue の errorHandler は console に出してからフィードへ |
 | `src/client/__tests__/unit/classes/chunk-load-recovery.test.ts` | 画面のチャンクが読めなかったとき（`vite:preloadError`）に1回だけ読み込み直し、直後の2回目は例外をそのまま通すこと（`chunk-load-recovery.ts`。ADR-0905） |

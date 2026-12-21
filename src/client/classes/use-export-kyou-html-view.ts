@@ -34,7 +34,8 @@ export function useExportKyouHTMLView(options: {
     const include_texts: Ref<boolean> = ref(true)
     const include_notifications: Ref<boolean> = ref(true)
     const include_timeiss: Ref<boolean> = ref(true)
-    const include_gps_log: Ref<boolean> = ref(true)
+    // 位置情報は最初はオフ。住んでいる場所まで分かるので、入れると決めたときだけ入れる（ADR-0720）
+    const include_gps_log: Ref<boolean> = ref(false)
     const include_plugin_content: Ref<boolean> = ref(false)
 
     // 「画面」の節の集計（Dnote）とマップは rykv にしか無い。選べるかは screen から決め、

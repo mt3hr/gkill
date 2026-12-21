@@ -181,6 +181,8 @@ func (g *GkillServerAPI) HandleGetApplicationConfig(w http.ResponseWriter, r *ht
 	if serverConfig != nil {
 		response.ApplicationConfig.LanHostname = serverConfig.LanHostname
 		response.ApplicationConfig.GlobalHostname = serverConfig.GlobalHostname
+		response.ApplicationConfig.ServerPortSuffix = gkill_options.ServerAddressPortSuffix(serverConfig.Address)
+		response.ApplicationConfig.ServerEnableTLS = serverConfig.EnableTLS && !gkill_options.DisableTLSForce
 	}
 	response.ApplicationConfig.Version = version.Version
 	response.ApplicationConfig.BuildTime = version.BuildTime

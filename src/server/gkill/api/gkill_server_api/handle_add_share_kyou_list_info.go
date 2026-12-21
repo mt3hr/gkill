@@ -165,6 +165,6 @@ func (g *GkillServerAPI) HandleAddShareKyouListInfo(w http.ResponseWriter, r *ht
 	response.ShareKyouListInfo = ShareKyouListInfo
 	response.Messages = append(response.Messages, &message.GkillMessage{
 		MessageCode: message.AddShareKyouListInfoSuccessMessage,
-		Message:     api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_ADD_SHARE_KYOU_LIST_INFO_ADDED_GET_MESSAGE"}),
+		Message:     api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "SUCCESS_ADD_SHARE_KYOU_LIST_INFO_MESSAGE"}),
 	})
 }

@@ -5,16 +5,18 @@
         </v-card-title>
         <v-text-field v-model="share_title" :label="i18n.global.t('SHARE_KYOU_TITLE_TITLE')" />
         <v-select v-model="view_type" :items="view_types" :label="i18n.global.t('SHARE_KYOU_VIEW_TYPE')" />
-        <v-checkbox v-model="is_share_time_only" :label="i18n.global.t('SHARE_KYOU_SHARE_TIME_ONLY')" />
-        <v-checkbox v-model="is_share_with_tags" :label="i18n.global.t('SHARE_KYOU_SHARE_WITH_TAGS')" />
-        <v-checkbox v-model="is_share_with_texts" :label="i18n.global.t('SHARE_KYOU_SHARE_WITH_TEXTS')" />
-        <v-checkbox v-model="is_share_with_timeiss" :label="i18n.global.t('SHARE_KYOU_SHARE_WITH_TIMEISS')" />
-        <v-checkbox v-model="is_share_with_locations" :label="i18n.global.t('SHARE_KYOU_SHARE_WITH_LOCATIONS')" />
+        <v-checkbox density="compact" hide-details v-model="is_share_time_only" :label="i18n.global.t('SHARE_KYOU_SHARE_TIME_ONLY')" />
+        <v-checkbox density="compact" hide-details v-model="is_share_with_tags" :disabled="is_share_time_only" :label="i18n.global.t('SHARE_KYOU_SHARE_WITH_TAGS')" />
+        <v-checkbox density="compact" hide-details v-model="is_share_with_texts" :disabled="is_share_time_only" :label="i18n.global.t('SHARE_KYOU_SHARE_WITH_TEXTS')" />
+        <v-checkbox density="compact" hide-details v-model="is_share_with_timeiss" :disabled="is_share_time_only" :label="i18n.global.t('SHARE_KYOU_SHARE_WITH_TIMEISS')" />
+        <v-checkbox density="compact" hide-details v-model="is_share_with_locations" :disabled="is_share_time_only" :label="i18n.global.t('SHARE_KYOU_SHARE_WITH_LOCATIONS')" />
         <v-text-field v-model="local_share_url" :label="i18n.global.t('LOCAL_TITLE')" readonly
             @click="copy_local_share_kyou_link" @focus="$event.target.select()" />
         <v-text-field v-model="lan_share_url" :label="i18n.global.t('IN_LAN_TITLE')" readonly
+            :persistent-hint="!lan_share_url" :hint="lan_share_url ? '' : i18n.global.t('LAN_LINK_EMPTY_HINT')"
             @click="copy_lan_share_kyou_link" @focus="$event.target.select()" />
         <v-text-field v-model="over_lan_share_url" :label="i18n.global.t('OVER_LAN_TITLE')" readonly
+            :persistent-hint="!over_lan_share_url" :hint="over_lan_share_url ? '' : i18n.global.t('OVER_LAN_LINK_EMPTY_HINT')"
             @click="copy_over_lan_share_kyou_link" @focus="$event.target.select()" />
         <v-row class="pa-0 ma-0">
             <v-spacer />

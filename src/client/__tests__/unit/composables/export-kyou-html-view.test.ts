@@ -87,7 +87,7 @@ describe('useExportKyouHTMLView のデフォルト値', () => {
         expect(view.include_texts.value).toBe(true)
         expect(view.include_notifications.value).toBe(true)
         expect(view.include_timeiss.value).toBe(true)
-        expect(view.include_gps_log.value).toBe(true)
+        expect(view.include_gps_log.value, '位置情報はデフォルトで入れない').toBe(false)
         expect(view.include_plugin_content.value, 'プラグインの本文はデフォルトで入れない').toBe(false)
         expect(view.include_dnote.value).toBe(true)
         expect(view.include_map.value).toBe(true)

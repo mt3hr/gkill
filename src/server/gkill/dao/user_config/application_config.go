@@ -85,6 +85,12 @@ type ApplicationConfig struct {
 
 	GlobalHostname string `json:"global_hostname"`
 
+	// ServerPortSuffix は待ち受けの ":ポート" の部分。共有リンクのアドレスを作るのに使う。
+	// 待ち受けアドレス全体は、サーバ設定を見られない利用者に渡さない
+	ServerPortSuffix string `json:"server_port_suffix"`
+
+	ServerEnableTLS bool `json:"server_enable_tls"`
+
 	Version string `json:"version"`
 
 	BuildTime time.Time `json:"build_time"`

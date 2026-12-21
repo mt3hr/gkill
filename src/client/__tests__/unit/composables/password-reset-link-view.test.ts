@@ -57,7 +57,8 @@ function create_link_view(options: {
         server_configs: [{
             enable_this_device: true,
             enable_tls: true,
-            address: ':9999',
+            // 新しく入れた環境の初期値。ホストが入っていても、リンクにはポートだけを使う
+            address: '127.0.0.1:9999',
             lan_hostname: '',
             global_hostname: '',
         }],

@@ -10,6 +10,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api"
 	"github.com/mt3hr/gkill/src/server/gkill/api/find"
@@ -34,6 +35,10 @@ type kyouBundleOptions struct {
 
 	// ViewType が "mi" のときは Mi 以外の型別データを引かない
 	ViewType string
+
+	// TasksOnly が true のときは、タスク（Mi と MiReKyou）の行だけを残し、ほかの型別データを引かない。
+	// 題名などを消すのは redactBundleToTaskTimes の仕事で、ここでは消さない
+	TasksOnly bool
 
 	// 付随データを含めるか。false の項目は空のまま返る
 	IncludeLocations bool
@@ -67,6 +72,30 @@ type kyouBundle struct {
 	AttachedNotifications []reps.Notification
 	AttachedTimeIss       []reps.TimeIs
 	AttachedTimeIsKyous   []reps.Kyou
+}
+
+// newKyouBundle は、どのスライスも nil でない空の kyouBundle を作る。
+func newKyouBundle() *kyouBundle {
+	return &kyouBundle{
+		Kyous:                 []reps.Kyou{},
+		Mis:                   []reps.Mi{},
+		Kmemos:                []reps.Kmemo{},
+		KCs:                   []reps.KC{},
+		TimeIss:               []reps.TimeIs{},
+		Nlogs:                 []reps.Nlog{},
+		Lantanas:              []reps.Lantana{},
+		URLogs:                []reps.URLog{},
+		IDFKyous:              []reps.IDFKyou{},
+		ReKyous:               []reps.ReKyou{},
+		MiReKyous:             []reps.MiReKyou{},
+		GitCommitLogs:         []reps.GitCommitLog{},
+		GPSLogs:               []reps.GPSLog{},
+		AttachedTags:          []reps.Tag{},
+		AttachedTexts:         []reps.Text{},
+		AttachedNotifications: []reps.Notification{},
+		AttachedTimeIss:       []reps.TimeIs{},
+		AttachedTimeIsKyous:   []reps.Kyou{},
+	}
 }
 
 // bundleError はログを1行出して GkillError を作る。
@@ -108,26 +137,7 @@ func (g *GkillServerAPI) collectKyouBundle(ctx context.Context, opts *kyouBundle
 	findQuery := &findQueryValue
 	findQuery.OnlyLatestData = true
 
-	bundle := &kyouBundle{
-		Kyous:                 []reps.Kyou{},
-		Mis:                   []reps.Mi{},
-		Kmemos:                []reps.Kmemo{},
-		KCs:                   []reps.KC{},
-		TimeIss:               []reps.TimeIs{},
-		Nlogs:                 []reps.Nlog{},
-		Lantanas:              []reps.Lantana{},
-		URLogs:                []reps.URLog{},
-		IDFKyous:              []reps.IDFKyou{},
-		ReKyous:               []reps.ReKyou{},
-		MiReKyous:             []reps.MiReKyou{},
-		GitCommitLogs:         []reps.GitCommitLog{},
-		GPSLogs:               []reps.GPSLog{},
-		AttachedTags:          []reps.Tag{},
-		AttachedTexts:         []reps.Text{},
-		AttachedNotifications: []reps.Notification{},
-		AttachedTimeIss:       []reps.TimeIs{},
-		AttachedTimeIsKyous:   []reps.Kyou{},
-	}
+	bundle := newKyouBundle()
 
 	// Kyou
 	findFilter := &api.FindFilter{}
@@ -136,6 +146,9 @@ func (g *GkillServerAPI) collectKyouBundle(ctx context.Context, opts *kyouBundle
 		err = fmt.Errorf("error at find Kyous user id = %s device = %s: %w", userID, device, err)
 		return nil, bundleError(ctx, localeName, message.FindKyousShareKyouError,
 			"FAILED_GET_KYOU_MESSAGE", "error at find Kyous user id", err)
+	}
+	if opts.TasksOnly {
+		kyous = keepTaskKyous(kyous)
 	}
 	bundle.Kyous = kyous
 
@@ -171,7 +184,7 @@ func (g *GkillServerAPI) collectKyouBundle(ctx context.Context, opts *kyouBundle
 
 	// GPSLogs
 	if opts.IncludeLocations {
-		gpsLogs, err := repositories.GPSLogReps.GetGPSLogs(ctx, findQuery.CalendarStartTime, findQuery.CalendarEndTime)
+		gpsLogs, err := findBundleGPSLogs(ctx, repositories, findQuery, kyous)
 		if err != nil {
 			err = fmt.Errorf("error at find Kyous user id = %s device = %s: %w", userID, device, err)
 			return nil, bundleError(ctx, localeName, message.FindKyousShareKyouError,
@@ -180,7 +193,15 @@ func (g *GkillServerAPI) collectKyouBundle(ctx context.Context, opts *kyouBundle
 		bundle.GPSLogs = gpsLogs
 	}
 
-	if opts.ViewType != "mi" {
+	if opts.TasksOnly {
+		mirekyous, err := repositories.MiReKyouReps.FindMiReKyou(ctx, findQueryForKyouInstances)
+		if err != nil {
+			err = fmt.Errorf("error at find Kyous user id = %s device = %s: %w", userID, device, err)
+			return nil, bundleError(ctx, localeName, message.FindKyousShareKyouError,
+				"FAILED_GET_KYOU_MESSAGE", "error at find Kyous user id", err)
+		}
+		bundle.MiReKyous = keepByIDs(mirekyous, findQueryForKyouInstances.IDs, func(mirekyou reps.MiReKyou) string { return mirekyou.ID })
+	} else if opts.ViewType != "mi" {
 		if gkillErr := g.collectTypedDatas(ctx, opts, repositories, findQueryForKyouInstances, bundle); gkillErr != nil {
 			return nil, gkillErr
 		}
@@ -446,6 +467,48 @@ func (g *GkillServerAPI) collectAttachedTimeIss(ctx context.Context, opts *kyouB
 	}
 
 	return nil
+}
+
+// findBundleGPSLogs は一緒に渡す位置情報を引く。
+//
+// 検索条件に期間が無いときは、渡す記録のいちばん古い日から新しい日までに絞る。
+// 期間なしのまま GetGPSLogs を呼ぶと「全部」の意味になり、記録を数件だけ渡したつもりでも、
+// 持っている位置情報の全期間分が相手に渡る（ADR-0720）。
+func findBundleGPSLogs(ctx context.Context, repositories *reps.GkillRepositories, findQuery *find.FindQuery, kyous []reps.Kyou) ([]reps.GPSLog, error) {
+	if findQuery.CalendarStartTime != nil || findQuery.CalendarEndTime != nil {
+		return repositories.GPSLogReps.GetGPSLogs(ctx, findQuery.CalendarStartTime, findQuery.CalendarEndTime)
+	}
+	if len(kyous) == 0 {
+		return []reps.GPSLog{}, nil
+	}
+
+	oldest, newest := kyous[0].RelatedTime, kyous[0].RelatedTime
+	for _, kyou := range kyous {
+		if kyou.RelatedTime.Before(oldest) {
+			oldest = kyou.RelatedTime
+		}
+		if kyou.RelatedTime.After(newest) {
+			newest = kyou.RelatedTime
+		}
+	}
+	oldest, newest = oldest.In(time.Local), newest.In(time.Local)
+	// その日の移動が記録の時刻で途切れないよう、日の始まりから終わりまでを入れる
+	start := time.Date(oldest.Year(), oldest.Month(), oldest.Day(), 0, 0, 0, 0, time.Local)
+	end := time.Date(newest.Year(), newest.Month(), newest.Day()+1, 0, 0, 0, 0, time.Local)
+
+	// 期間を渡して引かず、全部引いてから絞る。期間つきの読み方は1日ずつファイルを探すので、
+	// 関連日時の年が 1 年になっている記録が1件でもあると、2000年分の日付を探しに行く
+	gpsLogs, err := repositories.GPSLogReps.GetGPSLogs(ctx, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	kept := make([]reps.GPSLog, 0, len(gpsLogs))
+	for _, gpsLog := range gpsLogs {
+		if !gpsLog.RelatedTime.Before(start) && gpsLog.RelatedTime.Before(end) {
+			kept = append(kept, gpsLog)
+		}
+	}
+	return kept, nil
 }
 
 // keepByIDs は ids に含まれる ID のものだけを残す。ids が nil なら絞らない（FindQuery.IDs の null の扱いと同じ）。

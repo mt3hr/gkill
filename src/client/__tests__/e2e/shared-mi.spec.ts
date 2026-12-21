@@ -95,3 +95,56 @@ test.describe('共有したタスク画面のカレンダー', () => {
     }
   })
 })
+
+test.describe('タスク時間のみの共有', () => {
+  // Service Worker が設定の応答を持っていると、下の差し替えを通らない
+  test.use({ serviceWorkers: 'block' })
+
+  test('相手には「予定あり」と日時だけが見え、題名は応答にも入らない', async ({ page, browser }) => {
+    test.setTimeout(180000)
+    await loginAsAdmin(page)
+    const label = makeUniqueLabel('E2EtimeOnly')
+    await submitKftlText(page, `ーみ\n${label}`)
+
+    await page.route('**/api/get_application_config', async (route) => {
+      const response = await route.fetch()
+      const body = await response.json() as { application_config: Record<string, unknown> }
+      body.application_config.is_show_share_footer = true
+      await route.fulfill({ response, json: body })
+    })
+    await navigateToMi(page)
+    await page.locator('.v-navigation-drawer button').filter({ hasText: /^\s*共有\s*$/ }).first().click()
+    const dialog = page.locator('.gkill-floating-dialog').last()
+    await dialog.locator('.share_screen_button').click()
+    await dialog.locator('.v-select').click()
+    await page.locator('.v-select__content .v-list-item').filter({ hasText: /^\s*タスク\s*$/ }).click()
+    await expect(dialog.locator('.share_scope'), '期間の指定が無いことを知らせていない').toContainText('過去の記録もすべて')
+
+    await dialog.getByLabel('タグを共有に含める').check()
+    await dialog.getByLabel('タスク時間のみ共有に含める').check()
+    await expect(dialog.getByLabel('タグを共有に含める'), 'ほかの項目を選べるまま').toBeDisabled()
+    await expect(dialog.getByLabel('タグを共有に含める')).not.toBeChecked()
+    await expect(dialog.locator('.share_scope')).toContainText('予定あり')
+
+    const added = page.waitForResponse((response) => response.url().includes('/api/add_share_kyou_list_info'))
+    await dialog.locator('button').filter({ hasText: /^\s*OK\s*$/ }).click()
+    const added_body = await (await added).json() as {
+      share_kyou_list_info: { share_id: string }
+      messages: Array<{ message: string }>
+    }
+    expect(added_body.messages.map((message) => message.message).join(), '成功したのに失敗の文が出る').not.toContain('失敗')
+    // できたリンクは、いま開いているサーバのポートが付いた形になる
+    await expect(page.getByLabel('LAN内').last()).toHaveValue(/^https?:\/\/[^/]+:\d+\/shared_page\?share_id=/)
+
+    const visitor = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+    try {
+      const visitor_page = await visitor.newPage()
+      const shared = visitor_page.waitForResponse((response) => response.url().includes('/api/get_shared_kyous'))
+      await visitor_page.goto(`/shared_page?share_id=${added_body.share_kyou_list_info.share_id}`, { waitUntil: 'domcontentloaded' })
+      expect(await (await shared).text(), '題名が応答に入っている').not.toContain(label)
+      await expect(visitor_page.getByText('予定あり').first()).toBeVisible({ timeout: 60000 })
+    } finally {
+      await visitor.close()
+    }
+  })
+})

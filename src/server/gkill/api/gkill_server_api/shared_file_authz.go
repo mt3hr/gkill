@@ -22,12 +22,12 @@ import (
 // 手順は handle_get_shared_kyous.go の Kyou→IDFKyou 解決と同一です（一覧を2箇所で
 // 維持しないため）。共有クエリで最新バージョンの Kyou を取得し、その ID でバージョンを絞らずに
 // IDFKyou を引いて、TargetFile を URL パスと同じ正規化にかけて許可集合を作ります。
-// ViewType が "mi" の共有は IDFKyou を一切持たないので空集合を返します。
+// ViewType が "mi" の共有と、時間のみの共有は IDFKyou を一切持たないので空集合を返します。
 func (g *GkillServerAPI) collectSharedIDFFilePaths(ctx context.Context, sharedKyouInfo *share_kyou_info.ShareKyouInfo, repositories *reps.GkillRepositories) (map[string]map[string]struct{}, error) {
 	allowed := map[string]map[string]struct{}{}
 
-	// Mi ビューの共有は IDFKyou を返さない（handle_get_shared_kyous.go:190 のミラー）。
-	if sharedKyouInfo.ViewType == "mi" {
+	// Mi ビューの共有と時間のみの共有は IDFKyou を返さない（一覧と同じ扱いにする）。
+	if sharedKyouInfo.ViewType == "mi" || sharedKyouInfo.IsShareTimeOnly {
 		return allowed, nil
 	}
 

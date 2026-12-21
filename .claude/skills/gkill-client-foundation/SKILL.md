@@ -108,6 +108,8 @@ multipart POST がもう一度届き、そのまま保存すると2件目がで�
 
 **一覧の行のクリックは `v-list-item` に付ける:** `v-list-item-title` は行の中の文字1行ぶん（48px の行に 24px、面積で4割）しか無く、`@click` をそちらに付けると上下12px・左右16pxの余白を押したときにリップルが出てメニューが閉じるだけで何も起きない。画面切替メニュー8画面ぶんが全部この形で、APK（指で押すスマホ）で「メニューを押しても遷移しない」と報告された。`convention-source-scan.test.ts` がスキャンで検査する。
 
+**文字のコピーは `copy_text`（`classes/copy-text.ts`）を使う:** `navigator.clipboard` は https か localhost でしか使えない。直接呼んで結果を待たないと、コピーできていないのに「コピーしました」と出る（`convention-source-scan.test.ts` が検査する）。リンクのアドレスは `build_server_link_urls`（`classes/server-link-urls.ts`）で作る。待ち受けアドレスをそのままつなぐと、`127.0.0.1:9999` のときに開けないリンクになる。
+
 **ダイアログのヘッダのタイトル欄は空:** `.gkill-floating-dialog__title` は全ダイアログで空にそろえる（利用者の指定）。見せたい名前は本文の先頭に置く。`convention-source-scan.test.ts` がスキャンで検査する。
 
 **ダイアログの自動フォーカス:** ダイアログを開いたら本文の最初のテキスト入力欄にカーソルが入る。実装は `useFloatingDialog` の `autofocus` オプション（デフォルト true）1箇所で、候補選びは `classes/dialog-autofocus.ts` の純関数 `find_autofocus_target()`。**view 側のあちこちに `autofocus` を書いてはいけない** ―― 入力欄を持つ view はサイドバーやページ直下でも使われるので、ページ読込時にフォーカスを奪う。探索は `.gkill-floating-dialog__body` の中だけ（ヘッダには透過トグルの `v-checkbox` と×が必ず先頭にあり、ルートから探すと必ずそれを選んでしまう）。既に `autofocus` を書いた要素があるダイアログでは何もせず Vuetify に任せる。`readonly`（日付ピッカーの入力欄に見えるだけの欄）・`disabled`・非表示・`.v-selection-control` 配下・`inputmode="none"` の `v-select` は候補から外す（`v-autocomplete` / `v-combobox` は打ち込めるので対象）。入力欄が内側の `v-if` で遅れて現れるダイアログのために `MutationObserver` で2秒だけ見張り、一度フォーカスしたら止める。自前でフォーカス先を決めているダイアログ（`save-clipboard-to-file-dialog` は保存ボタン）は `autofocus: false` で無効にする。

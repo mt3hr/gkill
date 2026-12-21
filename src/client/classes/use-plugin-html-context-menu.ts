@@ -1,10 +1,9 @@
-import { i18n } from '@/i18n'
 import { ref, type Ref } from 'vue'
 import { useContextMenuPosition } from '@/classes/use-context-menu-position'
-import { GkillMessage } from '@/classes/api/gkill-message'
 import { OpenDirectoryRequest } from '@/classes/api/req_res/open-directory-request'
 import { OpenFileRequest } from '@/classes/api/req_res/open-file-request'
 import { GkillMessageCodes } from '@/classes/api/message/gkill_message'
+import { copy_text } from '@/classes/copy-text'
 import { copy_kyou_content } from '@/classes/kyou-content-text'
 import { add_tags_to_target, parse_tag_names } from '@/classes/kyou-tags'
 import type { PluginHtmlContextMenuProps } from '@/pages/views/plugin-html-context-menu-props'
@@ -39,13 +38,10 @@ export function usePluginHtmlContextMenu(options: {
     }
 
     async function copy_id(): Promise<void> {
-        navigator.clipboard.writeText(props.kyou.id)
-        const message = new GkillMessage()
-        message.message_code = GkillMessageCodes.copied_git_commit_log_id
-        message.message = i18n.global.t("COPIED_ID_MESSAGE")
-        const messages = new Array<GkillMessage>()
-        messages.push(message)
-        emits('received_messages', messages)
+        const messages = await copy_text(props.kyou.id, GkillMessageCodes.copied_git_commit_log_id, 'COPIED_ID_MESSAGE')
+        if (messages.length !== 0) {
+            emits('received_messages', messages)
+        }
     }
 
     async function show_add_tag_dialog(): Promise<void> {

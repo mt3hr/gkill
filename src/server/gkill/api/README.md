@@ -17,7 +17,7 @@ api/
 ├── gkill_version_data.go        # バージョンデータ構造体
 ├── version.go                   # バージョン情報
 ├── *_test.go                    # 検索フィルタ・rep名絞り込みなどのテスト（20ファイル）
-├── gkill_server_api/            # HTTP ハンドラ（217ファイル）
+├── gkill_server_api/            # HTTP ハンドラ（220ファイル）
 │   ├── gkill_server_api.go      # GkillServerAPI 構造体定義
 │   ├── gkill_server_api_address.go # エンドポイントアドレス定義
 │   ├── serve.go                 # gorilla/mux ルーター設定・ルート表 apiRoutes() の全99ルートを登録
@@ -30,7 +30,7 @@ api/
 │   ├── web_push.go              # Web Push 通知
 │   ├── gkill_server_api_access_log.go # アクセスログ
 │   ├── gkill_server_api_rate_limit.go # レートリミット
-│   └── handle_*.go              # 各エンドポイントのハンドラ（137ファイル。うちテスト29）
+│   └── handle_*.go              # 各エンドポイントのハンドラ（138ファイル。うちテスト30）
 ├── find/                        # 検索クエリ型定義
 ├── find_word/                   # ワード検索の Go 側判定（本体とプラグイン SDK が共用。標準ライブラリのみ）
 ├── gkill_plugin/                # プラグイン通信プロトコル型
@@ -60,12 +60,12 @@ api/
 
 ## サブディレクトリ
 
-### `gkill_server_api/`（217ファイル）— HTTP ハンドラ
+### `gkill_server_api/`（220ファイル）— HTTP ハンドラ
 
 詳細は [gkill_server_api/README.md](gkill_server_api/README.md) を参照。
 
 `GkillServerAPI` 構造体に全ハンドラメソッドを集約。gorilla/mux で全107エンドポイントを登録する。
-handle_*.go は137ファイル（実装108 + テスト29）で、1ハンドラ1ファイルとして分割されている。
+handle_*.go は138ファイル（実装108 + テスト30）で、1ハンドラ1ファイルとして分割されている。
 ビジネスロジックは `usecase/` 層に委譲し、ハンドラは HTTP リクエスト/レスポンスの変換に専念する。
 
 ### `find/`（14ファイル）— 検索クエリ型定義

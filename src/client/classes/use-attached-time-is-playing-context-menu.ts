@@ -2,12 +2,11 @@
 
 import { ref, type Ref, watch } from 'vue'
 import { useContextMenuPosition } from '@/classes/use-context-menu-position'
-import { i18n } from '@/i18n'
 import type { AttachedTimeIsPlayingContextMenuProps } from '@/pages/views/attached-time-is-playing-context-menu-props'
 import type { KyouViewEmits } from '@/pages/views/kyou-view-emits'
 import type { Kyou } from '@/classes/datas/kyou'
-import { GkillMessage } from '@/classes/api/gkill-message'
 import { GkillMessageCodes } from '@/classes/api/message/gkill_message'
+import { copy_text } from '@/classes/copy-text'
 import { copy_kyou_content } from '@/classes/kyou-content-text'
 
 export function useAttachedTimeIsPlayingContextMenu(options: { props: AttachedTimeIsPlayingContextMenuProps, emits: KyouViewEmits }) {
@@ -57,13 +56,10 @@ export function useAttachedTimeIsPlayingContextMenu(options: { props: AttachedTi
     }
 
     async function copy_id(): Promise<void> {
-        navigator.clipboard.writeText(props.timeis_kyou.id)
-        const message = new GkillMessage()
-        message.message_code = GkillMessageCodes.copied_timeis_id
-        message.message = i18n.global.t("COPIED_ID_MESSAGE")
-        const messages = new Array<GkillMessage>()
-        messages.push(message)
-        emits('received_messages', messages)
+        const messages = await copy_text(props.timeis_kyou.id, GkillMessageCodes.copied_timeis_id, 'COPIED_ID_MESSAGE')
+        if (messages.length !== 0) {
+            emits('received_messages', messages)
+        }
     }
 
     async function show_confirm_delete_timeis_dialog(): Promise<void> {

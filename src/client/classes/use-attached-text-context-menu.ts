@@ -1,7 +1,6 @@
 import { useContextMenuPosition } from '@/classes/use-context-menu-position'
-import { i18n } from '@/i18n'
-import { GkillMessage } from '@/classes/api/gkill-message'
 import { GkillMessageCodes } from '@/classes/api/message/gkill_message'
+import { copy_text } from '@/classes/copy-text'
 import type { AttachedTextContextMenuProps } from '@/pages/views/attached-text-context-menu-props'
 import type { KyouViewEmits } from '@/pages/views/kyou-view-emits'
 
@@ -35,23 +34,17 @@ export function useAttachedTextContextMenu(options: {
         if (!content || content.length === 0) {
             return
         }
-        await navigator.clipboard.writeText(content)
-        const message = new GkillMessage()
-        message.message_code = GkillMessageCodes.copied_text_content
-        message.message = i18n.global.t("COPIED_CONTENT_MESSAGE")
-        const messages = new Array<GkillMessage>()
-        messages.push(message)
-        emits('received_messages', messages)
+        const messages = await copy_text(content, GkillMessageCodes.copied_text_content, 'COPIED_CONTENT_MESSAGE')
+        if (messages.length !== 0) {
+            emits('received_messages', messages)
+        }
     }
 
     async function copy_id(): Promise<void> {
-        navigator.clipboard.writeText(props.text.id)
-        const message = new GkillMessage()
-        message.message_code = GkillMessageCodes.copied_text_id
-        message.message = i18n.global.t("COPIED_ID_MESSAGE")
-        const messages = new Array<GkillMessage>()
-        messages.push(message)
-        emits('received_messages', messages)
+        const messages = await copy_text(props.text.id, GkillMessageCodes.copied_text_id, 'COPIED_ID_MESSAGE')
+        if (messages.length !== 0) {
+            emits('received_messages', messages)
+        }
     }
 
     async function show_confirm_delete_text_dialog(): Promise<void> {

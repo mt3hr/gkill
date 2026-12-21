@@ -16,6 +16,7 @@
  *     （一覧の行の中なのに、参照先の画像を原寸で読み、動画のメタデータも読みに行っていた）
  *   - And / Or の切り替えを、アイコンだけのボタンで作る（4か所が別々に作っていて、キーワードだけが
  *     文字つきの2択になり、同じ切り替えに見えなかった）
+ *   - クリップボードへ直接書く（結果を待たずに「コピーしました」を出し、コピーできていないのに成功に見えた）
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, dirname, join, relative, sep } from 'node:path'
@@ -548,5 +549,15 @@ describe('クライアントの規約のソーススキャン', () => {
             }
         }
         expect(offenders, 'DOM の同名の型に解決されている（@/classes/datas/text・notification から import すること）').toEqual([])
+    })
+})
+
+describe('クリップボードへの書き込みは copy-text.ts だけが行う', () => {
+    it('ほかのファイルで navigator.clipboard.writeText を呼んでいない', () => {
+        const offenders = list_files_recursive(client_root, (path) => /\.(ts|vue)$/.test(path))
+            .filter((path) => basename(path) !== 'copy-text.ts')
+            .filter((path) => /clipboard\s*\??\.\s*writeText\s*\(/.test(readFileSync(path, 'utf-8')))
+            .map(to_repo_path)
+        expect(offenders, 'copy_text（classes/copy-text.ts）を使う').toEqual([])
     })
 })

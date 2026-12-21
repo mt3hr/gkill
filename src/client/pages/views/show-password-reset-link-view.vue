@@ -21,8 +21,10 @@
         <v-text-field v-model="local_password_reset_url" :label="i18n.global.t('LOCAL_TITLE')" readonly
             @click="copy_local_password_reset_url" @focus="$event.target.select()" />
         <v-text-field v-model="lan_password_reset_url" :label="i18n.global.t('IN_LAN_TITLE')" readonly
+            :persistent-hint="!lan_password_reset_url" :hint="lan_password_reset_url ? '' : i18n.global.t('LAN_LINK_EMPTY_HINT')"
             @click="copy_lan_password_reset_url" @focus="$event.target.select()" />
         <v-text-field v-model="over_lan_password_reset_url" :label="i18n.global.t('OVER_LAN_TITLE')" readonly
+            :persistent-hint="!over_lan_password_reset_url" :hint="over_lan_password_reset_url ? '' : i18n.global.t('OVER_LAN_LINK_EMPTY_HINT')"
             @click="copy_over_lan_password_reset_url" @focus="$event.target.select()" />
         <v-card-action>
             <v-row class="pa-0 ma-0 gkill-dialog-actions">

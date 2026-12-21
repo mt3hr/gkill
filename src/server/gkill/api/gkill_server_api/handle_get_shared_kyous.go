@@ -32,6 +32,8 @@ import (
 // 共有設定のViewTypeが "mi" のときはMi以外の型別データを引きません。
 // IsShareWithLocations / IsShareWithTags / IsShareWithTexts / IsShareWithTimeIss が
 // false の項目は、それぞれ空のまま返します。
+// IsShareTimeOnly が true のときはタスクの日時だけを返し、ほかの「含める」はすべて無視します
+// （documents/adr/0719-time-only-share-is-redacted-on-server.md）。
 func (g *GkillServerAPI) HandleGetSharedKyous(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
@@ -108,14 +110,18 @@ func (g *GkillServerAPI) HandleGetSharedKyous(w http.ResponseWriter, r *http.Req
 		LocaleName:       request.LocaleName,
 		FindQuery:        findQuery,
 		ViewType:         sharedKyouInfo.ViewType,
-		IncludeLocations: sharedKyouInfo.IsShareWithLocations,
-		IncludeTags:      sharedKyouInfo.IsShareWithTags,
-		IncludeTexts:     sharedKyouInfo.IsShareWithTexts,
-		IncludeTimeIss:   sharedKyouInfo.IsShareWithTimeIss,
+		TasksOnly:        sharedKyouInfo.IsShareTimeOnly,
+		IncludeLocations: sharedKyouInfo.IsShareWithLocations && !sharedKyouInfo.IsShareTimeOnly,
+		IncludeTags:      sharedKyouInfo.IsShareWithTags && !sharedKyouInfo.IsShareTimeOnly,
+		IncludeTexts:     sharedKyouInfo.IsShareWithTexts && !sharedKyouInfo.IsShareTimeOnly,
+		IncludeTimeIss:   sharedKyouInfo.IsShareWithTimeIss && !sharedKyouInfo.IsShareTimeOnly,
 	})
 	if gkillErr != nil {
 		response.Errors = append(response.Errors, gkillErr)
 		return
+	}
+	if sharedKyouInfo.IsShareTimeOnly {
+		bundle = redactBundleToTaskTimes(bundle, api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "SHARED_TASK_TIME_ONLY_TITLE"}))
 	}
 
 	response.Kyous = bundle.Kyous
