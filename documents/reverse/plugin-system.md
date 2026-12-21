@@ -330,6 +330,10 @@ gkill 本体は起動時に環境変数 `GKILL_HOME` を設定し（`common.Init
 キャッシュは `clear_cache plugin <all|user_id...>` で削除できる（`clear_cache all` にも含まれる）。
 外した（またはフォルダの名前を変えた）プラグインのキャッシュのフォルダは、30日たつと本体が自動で消す（[ADR-0232](../adr/0232-remove-unused-caches-after-30-days.md)）。
 見るのは `plugins/{userID}/{pluginName}/manifest.json` があるかだけで、`cache.db` の中の行と、`plugins/` 以下の `source_archive/`・`config.json` には触らない。
+
+`cache.db` の中の行は、プラグイン自身が構築のたびに取り込み元と比べて消す。差分キャッシュの7本（antigravity・claudecode・codex・vrchat・fitbit・google_locationhistory・archived_git_commit_log）は、
+見つからなくなったファイルを SDK の `SplitMissing`（`plugin/sdk/source_presence.go`）で分け、本当に消えたものと設定から外したものの行だけを消す。
+外付けのドライブを外している・読めないなど、今は確かめられないものの行は残す（[ADR-0325](../adr/0325-plugins-keep-rows-of-unreachable-sources.md)）。
 `generate_plugin_cache <plugin_name|all> <user_id...>` で稼働中サーバ無しに同期構築できる（4章「単独モード」）。
 
 ### テーブル構成

@@ -131,6 +131,7 @@ var (
 		sourceScanModulePath + "/gkill/plugin/sdk":            true,
 		sourceScanModulePath + "/gkill/plugin/sdk/chatview":   true,
 		sourceScanModulePath + "/gkill/plugin/sdk/configview": true,
+		sourceScanModulePath + "/gkill/plugin/sdk/sdktest":    true, // プラグインのテストだけが使う
 	}
 	moduleImportPattern = regexp.MustCompile(`"` + regexp.QuoteMeta(sourceScanModulePath) + `[^"]*"`)
 )

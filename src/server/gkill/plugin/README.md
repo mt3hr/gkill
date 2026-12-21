@@ -6,13 +6,15 @@ gkill プラグインシステムのサーバー側実装。プラグインプ�
 
 ```
 plugin/
-└── sdk/                # プラグイン作者向け Go SDK（27ファイルが直下、サブパッケージ含め32ファイル。うちテスト14）
+└── sdk/                # プラグイン作者向け Go SDK（29ファイルが直下、サブパッケージ含め44ファイル。うちテスト20）
     ├── types.go        # 公開型定義（Query, Kyou, Config）。Query は gkill の検索条件の全体（FindQuery）と、よく使う項目のコピー（IDs / Reps / IncludeEndTimeIs）も持つ。MatchID / IDMatcher / MatchRep
     ├── match_words.go  # Query.MatchText / Matcher — ワード判定（gkill 本体と同じ規則。本体は再判定しないので FindKyous で必ず通す）
     ├── handler.go      # Handler struct（プラグイン作者が実装するインターフェース）
     ├── sdk.go          # Run() — メインループ（stdin/stdout 改行区切りJSONループ）と --gkill-build-cache の単独モード
     ├── config.go       # LoadConfig / SaveConfig / EnsureConfig（config.json 読み書き）
     ├── source.go       # ParseSourceDirs / ExpandSourceDirs（source_dirs のグロブ・`~`・環境変数展開の共通実装）
+    ├── source_archive.go # PrepareSources（取り込み元のログを source_archive/ へコピーし、元が消えたらコピーを読ませる。ADR-0324）
+    ├── source_presence.go # SplitMissing / MarkUnreadable（見つからない取り込み元が、消えたのか今は確かめられないのかを分ける。ADR-0325）
     ├── cache_path.go   # CacheDBPath（$GKILL_HOME/caches/plugin_cache/<user>/<plugin>/cache.db の解決）
     ├── sqlite_uri.go   # SQLiteFileURI（DB のパスを SQLite の file: URI にする。`#`・`%`・`?` をエスケープする。本体と同じ sqliteuri の規則）
     ├── log.go          # LogWarn / LogError（stderr のプレフィックス行 + gkill_log）と LogInfo / LogDebug（gkill_log だけ）
@@ -22,11 +24,14 @@ plugin/
     ├── match_words_test.go # Query.MatchText のテスト
     ├── find_query_test.go # find_query・words_skip_id_match の受け取りと MatchID / IDMatcher / MatchRep（ADR-0318）
     ├── source_test.go  # ParseSourceDirs / ExpandSourceDirs のテスト
+    ├── source_archive_test.go # PrepareSources のテスト
+    ├── source_presence_test.go # SplitMissing のテスト
     ├── cache_path_test.go # CacheDBPath のテスト
     ├── timezone.go     # Android で time.Local を端末のゾーンへ直す（Run の最初。ADR-0319）
     ├── timezone_test.go # その差し替えと、直せないときに UTC のまま続けること
     ├── plugin_log_test.go # gkill_log へのログ（保存先・静的フィールド・stderr だけへの退避・stdout に余計な出力が無いこと）
     ├── config_test.go  # EnsureConfig のテスト（4本）
+    ├── sdktest/        # プラグインのテスト用（抜き差しできるドライブの代わり）。本体からは import しない
     ├── chatview/       # 会話形式の Kyou 本文 HTML（AI チャット系6本が使う。ADR-0315）
     │   ├── chatview.go # Message / Block の共通モデルと Render / RenderNotFound / FormatDuration / SummaryLine
     │   ├── head.go     # head（CSS 変数・テーマ追従・gkill_iframe_size のサイズ通知）の唯一の実装

@@ -160,7 +160,7 @@ func initSchema(db *sql.DB) error {
 const legacyCacheLanguage = "ja"
 
 // resetIfLanguageChanged は、記録を作ったときの言語（cache_meta の language）が lang と違えば、
-// 取り込んだファイルと Kyou を消して作り直させる。language が無い古いキャッシュは日本語とみなす（legacyCacheLanguage）。
+// 取り込んだファイルを全部読み直して Kyou を作り直させる。language が無い古いキャッシュは日本語とみなす（legacyCacheLanguage）。
 // conversation_meta（会話タイトルとプロジェクト名）は言語に依らないので残す。
 // 構築（buildMu の中）から呼ぶこと。
 func (c *cache) resetIfLanguageChanged(lang string) error {
@@ -180,11 +180,11 @@ func (c *cache) resetIfLanguageChanged(lang string) error {
 	if err != nil {
 		return fmt.Errorf("error at begin language reset tx: %w", err)
 	}
-	for _, statement := range []string{`DELETE FROM kyou_cache`, `DELETE FROM file_cache`} {
-		if _, err := tx.Exec(statement); err != nil {
-			_ = tx.Rollback()
-			return fmt.Errorf("error at reset cache for language %s: %w", lang, err)
-		}
+	// 行は先に消さず、全部のファイルを読み直しの対象にする。読めた会話から順に入れ替わり、
+	// 今は読めない取り込み元の行は、つなぎ直すまで前の言語のまま残る（ADR-0325）
+	if _, err := tx.Exec(`UPDATE file_cache SET mtime_unix = ?`, sdk.StaleMtimeUnix); err != nil {
+		_ = tx.Rollback()
+		return fmt.Errorf("error at reset cache for language %s: %w", lang, err)
 	}
 	if _, err := tx.Exec(`INSERT OR REPLACE INTO cache_meta (key, value) VALUES ('language', ?)`, lang); err != nil {
 		_ = tx.Rollback()
@@ -264,17 +264,21 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 	source = c.prepareSources(pluginDir, source, config.ArchiveSources)
 
 	files, problems, scanErr := scanSources(source)
-	c.storeStrings("missing_id_files", problems.MissingID)
-	c.setMeta("shadowed_count", strconv.Itoa(problems.Shadowed))
 
 	known, err := c.loadFileCache()
 	if err != nil {
 		return err
 	}
+	files, keptSummaries := keepUnconfirmed(source, files, &problems, known)
+	c.storeStrings("missing_id_files", problems.MissingID)
+	c.setMeta("shadowed_count", strconv.Itoa(problems.Shadowed))
 
 	transcripts := make([]scannedFile, 0, len(files))
 	summaries := make([]scannedFile, 0, 2)
 	current := map[string]struct{}{}
+	for _, path := range keptSummaries {
+		current[path] = struct{}{}
+	}
 	for _, file := range files {
 		current[file.Path] = struct{}{}
 		switch file.Kind {
@@ -325,6 +329,29 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 	c.setMeta("build_state", "idle")
 	c.setMeta("last_scan_unix", strconv.FormatInt(time.Now().Unix(), 10))
 	return scanErr
+}
+
+// keepUnconfirmed は、前回あって今は確かめられないファイル（外付けのドライブを外しているなど）を残す（ADR-0325）。
+//
+// 会話の本文は、変わっていないものとして同じ会話の重複の判定に加える。保管先や別の場所から同じ会話を読んでも
+// 二重にならない。会話タイトルの DB は読めないので、行を残すパスだけを返す。
+func keepUnconfirmed(source sdk.ExpandedSource, files []scannedFile, problems *scanProblems, known map[string]scannedFile) ([]scannedFile, []string) {
+	seen := map[string]struct{}{}
+	for _, file := range files {
+		seen[file.Path] = struct{}{}
+	}
+	_, unconfirmed := source.SplitMissing(removedPaths(known, seen))
+	keptSummaries := []string{}
+	for _, path := range unconfirmed {
+		if known[path].Kind == kindTranscript {
+			files = append(files, known[path])
+			continue
+		}
+		keptSummaries = append(keptSummaries, path)
+	}
+	files, shadowed := pickLargestPerConversation(files)
+	problems.Shadowed += shadowed
+	return files, keptSummaries
 }
 
 // changedOnly は (mtime, size) が前回と違うファイルだけを返す。

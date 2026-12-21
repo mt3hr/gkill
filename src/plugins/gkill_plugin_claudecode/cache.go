@@ -3,7 +3,9 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -183,7 +185,7 @@ func initSchema(db *sql.DB) error {
 const legacyCacheLanguage = "ja"
 
 // resetIfLanguageChanged は、キャッシュを作ったときの言語（cache_meta の language）が lang と違えば、
-// 取り込んだ発言と file_cache を消して、次のスキャンで全部を作り直させる。
+// 取り込んだファイルを全部読み直しの対象にして、次のスキャンで作り直させる。
 // 発言の注記（AskUserQuestion への回答の見出し）と search_text に訳した文言を埋め込んでいるため。
 // 構築（buildMu の中）から呼ぶこと。
 func (c *pluginCache) resetIfLanguageChanged(lang string) error {
@@ -197,11 +199,11 @@ func (c *pluginCache) resetIfLanguageChanged(lang string) error {
 		return fmt.Errorf("error at begin language reset tx: %w", err)
 	}
 	if stored != lang {
-		for _, statement := range []string{`DELETE FROM message_cache`, `DELETE FROM file_cache`} {
-			if _, err := tx.Exec(statement); err != nil {
-				_ = tx.Rollback()
-				return fmt.Errorf("error at reset cache for language %s: %w", lang, err)
-			}
+		// 行は先に消さず、全部のファイルを読み直しの対象にする。読めたセッションから順に入れ替わり、
+		// 今は読めない取り込み元の行は、つなぎ直すまで前の言語のまま残る（ADR-0325）
+		if _, err := tx.Exec(`UPDATE file_cache SET mtime_unix = ?`, sdk.StaleMtimeUnix); err != nil {
+			_ = tx.Rollback()
+			return fmt.Errorf("error at reset cache for language %s: %w", lang, err)
 		}
 	}
 	if _, err := tx.Exec(`INSERT OR REPLACE INTO cache_meta(key, value) VALUES('language', ?)`, lang); err != nil {
@@ -402,11 +404,35 @@ func (c *pluginCache) build(pluginDir string, src expandedSource, lang string) e
 
 	files, scanErr := scanSources(src, known)
 
+	current := map[string]scannedFile{}
+	for _, f := range files {
+		current[f.Path] = f
+	}
+	missing := []string{}
+	for path := range known {
+		if _, ok := current[path]; !ok {
+			missing = append(missing, path)
+		}
+	}
+	// 今は確かめられない取り込み元（外付けのドライブを外しているなど）のファイルは、行を残す（ADR-0325）
+	removedPaths, unconfirmed := src.SplitMissing(missing)
+
 	// エージェントIDからセッションIDを引けるようにする(metaファイルは中にセッションIDを持たないため)
 	sessionIDOfAgent := map[string]string{}
 	for _, f := range files {
 		if f.Kind == kindSubAgent {
 			sessionIDOfAgent[agentIDFromFileName(f.Path)] = f.SessionID
+		}
+	}
+	keptOf := map[string][]string{} // セッションID → 残すファイル
+	for _, path := range unconfirmed {
+		f := known[path]
+		if f.SessionID == "" {
+			continue
+		}
+		keptOf[f.SessionID] = append(keptOf[f.SessionID], path)
+		if agentID := agentIDFromFileName(path); f.Kind == kindSubAgent && sessionIDOfAgent[agentID] == "" {
+			sessionIDOfAgent[agentID] = f.SessionID
 		}
 	}
 	sessionIDOfFile := func(f scannedFile) string {
@@ -418,10 +444,8 @@ func (c *pluginCache) build(pluginDir string, src expandedSource, lang string) e
 
 	// 変化のあったファイルからセッションを洗い出す
 	dirtySessions := map[string]bool{}
-	current := map[string]scannedFile{}
 	var changedFiles []scannedFile
 	for _, f := range files {
-		current[f.Path] = f
 		prev, ok := known[f.Path]
 		if ok && prev.MtimeUnix == f.MtimeUnix && prev.Size == f.Size {
 			continue
@@ -431,14 +455,9 @@ func (c *pluginCache) build(pluginDir string, src expandedSource, lang string) e
 			dirtySessions[sid] = true
 		}
 	}
-	var removedPaths []string
-	for path, prev := range known {
-		if _, ok := current[path]; ok {
-			continue
-		}
-		removedPaths = append(removedPaths, path)
-		if prev.SessionID != "" {
-			dirtySessions[prev.SessionID] = true
+	for _, path := range removedPaths {
+		if sid := known[path].SessionID; sid != "" {
+			dirtySessions[sid] = true
 		}
 	}
 
@@ -495,7 +514,7 @@ func (c *pluginCache) build(pluginDir string, src expandedSource, lang string) e
 	done := 0
 	for start := 0; start < len(sessionList); start += batchSize {
 		end := min(start+batchSize, len(sessionList))
-		if err := c.ingestSessions(sessionList[start:end], mainsOf, subsOf, metasOf, lang); err != nil {
+		if err := c.ingestSessions(sessionList[start:end], mainsOf, subsOf, metasOf, keptOf, lang); err != nil {
 			return err
 		}
 		done += end - start
@@ -514,7 +533,11 @@ func (c *pluginCache) build(pluginDir string, src expandedSource, lang string) e
 }
 
 // ingestSessions は指定セッションのメッセージを1トランザクションで作り直す。
-func (c *pluginCache) ingestSessions(sids []string, mainsOf, subsOf, metasOf map[string][]scannedFile, lang string) error {
+//
+// 今は読めないファイル（keptOf と、読んでいる途中で読めなくなったファイル）の発言は消さない。
+// 同じ発言をほかのファイルから読めれば、発言IDが同じなので入れ替わる。読めなかったファイルは、
+// 次に読めたときにセッションごと作り直すよう file_cache に記録する。
+func (c *pluginCache) ingestSessions(sids []string, mainsOf, subsOf, metasOf map[string][]scannedFile, keptOf map[string][]string, lang string) error {
 	db := c.conn()
 	tx, err := db.Begin()
 	if err != nil {
@@ -533,16 +556,30 @@ func (c *pluginCache) ingestSessions(sids []string, mainsOf, subsOf, metasOf map
 				return err
 			}
 		}
-		if _, err := tx.Exec(`DELETE FROM message_cache WHERE session_id = ?`, sid); err != nil {
-			return fmt.Errorf("error at delete messages of session %s: %w", sid, err)
+		unreadable := map[string]bool{}
+		for _, path := range keptOf[sid] {
+			unreadable[path] = true
 		}
-		agentsByID, agentsByToolUseID := loadSubAgents(subsOf[sid], metasOf[sid])
+		agentsByID, agentsByToolUseID, unreadableAgents := loadSubAgents(subsOf[sid], metasOf[sid])
+		for _, path := range unreadableAgents {
+			unreadable[path] = true
+		}
+		messagesOf := map[string][]message{}
 		for _, mainFile := range mainsOf[sid] {
 			records, rerr := readRecords(mainFile.Path)
-			if rerr != nil && len(records) == 0 {
+			if rerr != nil {
+				sdk.LogWarn("%s: %v", appName, rerr)
+				unreadable[mainFile.Path] = true
 				continue
 			}
-			for _, t := range buildMessages(records, agentsByToolUseID, agentsByID, lang) {
+			messagesOf[mainFile.Path] = buildMessages(records, agentsByToolUseID, agentsByID, lang)
+		}
+
+		if err := deleteMessagesOfSession(tx, sid, unreadable); err != nil {
+			return err
+		}
+		for _, mainFile := range mainsOf[sid] {
+			for _, t := range messagesOf[mainFile.Path] {
 				if err := insertMessage(tx, mainFile.Path, t); err != nil {
 					return err
 				}
@@ -550,8 +587,16 @@ func (c *pluginCache) ingestSessions(sids []string, mainsOf, subsOf, metasOf map
 		}
 		// このセッションのファイルの file_cache を進める(セッションIDは sid で確定)
 		for _, f := range sessionFiles(sid, mainsOf, subsOf, metasOf) {
+			if unreadable[f.Path] {
+				continue
+			}
 			if err := upsertFileCache(tx, f, sid); err != nil {
 				return err
+			}
+		}
+		for path := range unreadable {
+			if _, err := tx.Exec(`UPDATE file_cache SET mtime_unix = ? WHERE path = ?`, sdk.StaleMtimeUnix, path); err != nil {
+				return fmt.Errorf("error at mark unreadable file %s: %w", path, err)
 			}
 		}
 	}
@@ -560,6 +605,35 @@ func (c *pluginCache) ingestSessions(sids []string, mainsOf, subsOf, metasOf map
 		return fmt.Errorf("error at commit ingest tx: %w", err)
 	}
 	committed = true
+	return nil
+}
+
+// deleteMessagesOfSession はセッションの発言を消す。読めないファイル（keep）から作った発言は残す。
+func deleteMessagesOfSession(tx *sql.Tx, sid string, keep map[string]bool) error {
+	rows, err := tx.Query(`SELECT DISTINCT source_path FROM message_cache WHERE session_id = ?`, sid)
+	if err != nil {
+		return fmt.Errorf("error at select source paths of session %s: %w", sid, err)
+	}
+	paths := []string{}
+	for rows.Next() {
+		path := ""
+		if err := rows.Scan(&path); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("error at scan source path of session %s: %w", sid, err)
+		}
+		paths = append(paths, path)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return fmt.Errorf("error at read source paths of session %s: %w", sid, err)
+	}
+	for _, path := range paths {
+		if keep[path] {
+			continue
+		}
+		if _, err := tx.Exec(`DELETE FROM message_cache WHERE session_id = ? AND source_path = ?`, sid, path); err != nil {
+			return fmt.Errorf("error at delete messages of session %s: %w", sid, err)
+		}
+	}
 	return nil
 }
 
@@ -639,8 +713,8 @@ func (c *pluginCache) removeFiles(paths []string) error {
 }
 
 // loadSubAgents はセッションのサブエージェントを読み込み、
-// エージェントID引きと tool_use.id 引きの2つのマップを返す。
-func loadSubAgents(subs, metas []scannedFile) (byID, byToolUseID map[string]*subAgent) {
+// エージェントID引きと tool_use.id 引きの2つのマップを返す。unreadable は読めなかったファイル。
+func loadSubAgents(subs, metas []scannedFile) (byID, byToolUseID map[string]*subAgent, unreadable []string) {
 	byID = map[string]*subAgent{}
 	byToolUseID = map[string]*subAgent{}
 
@@ -648,6 +722,11 @@ func loadSubAgents(subs, metas []scannedFile) (byID, byToolUseID map[string]*sub
 	for _, m := range metas {
 		agentID, meta, err := readAgentMeta(m.Path)
 		if err != nil {
+			// 中身が JSON でないものは読み直しても同じなので、読めなかったファイルには数えない
+			var pathErr *fs.PathError
+			if errors.As(err, &pathErr) {
+				unreadable = append(unreadable, m.Path)
+			}
 			continue
 		}
 		metaByAgentID[agentID] = meta
@@ -656,8 +735,11 @@ func loadSubAgents(subs, metas []scannedFile) (byID, byToolUseID map[string]*sub
 	for _, s := range subs {
 		agentID := agentIDFromFileName(s.Path)
 		records, err := readRecords(s.Path)
-		if err != nil && len(records) == 0 {
-			continue
+		if err != nil {
+			unreadable = append(unreadable, s.Path)
+			if len(records) == 0 {
+				continue
+			}
 		}
 		meta := metaByAgentID[agentID]
 		sa := buildSubAgent(agentID, meta, records)
@@ -666,7 +748,7 @@ func loadSubAgents(subs, metas []scannedFile) (byID, byToolUseID map[string]*sub
 			byToolUseID[meta.ToolUseID] = sa
 		}
 	}
-	return byID, byToolUseID
+	return byID, byToolUseID, unreadable
 }
 
 // insertMessage は1発言をキャッシュに書き込む。

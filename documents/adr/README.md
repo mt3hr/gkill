@@ -226,6 +226,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0322](0322-healthconnect-export-sqlite-in-zip-and-priority-fold.md) | ヘルスコネクトの書き出しは、ZIP の中の SQLite を一時ファイルへ展開して読み、アプリの重なりは優先順位で時間区間ごとにまとめる | Accepted |
 | [0323](0323-plugins-translate-by-config-language.md) | プラグインは config.json の language で7言語に訳し、記録の値も訳す | Accepted |
 | [0324](0324-plugins-keep-source-logs-in-plugin-folder.md) | ログを読むプラグインは、取り込み元のログを自分のフォルダへコピーして残し、元が消えたらコピーを読む | Accepted |
+| [0325](0325-plugins-keep-rows-of-unreachable-sources.md) | プラグインは、取り込み元が今は確かめられないとき、その取り込み元の行をキャッシュから消さない | Accepted |
 | [0401](0401-do-not-split-search-window-in-client.md) | クライアント側で検索を期間ごとに分けて複数回 get_kyous を呼び出さない | Accepted |
 | [0402](0402-insert-registered-kyou-locally.md) | 記録の追加は列を再検索せず、その1件をクライアントで判定して差し込む | Accepted |
 | [0403](0403-add-tag-before-registered-kyou.md) | タグ欄付きの追加/編集画面は add_tag が完了してから registered_kyou を emit する | Accepted |

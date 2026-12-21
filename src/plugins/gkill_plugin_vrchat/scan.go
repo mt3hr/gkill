@@ -68,7 +68,8 @@ func scanSources(src sdk.ExpandedSource) ([]scannedFile, error) {
 	for _, dir := range src.Dirs {
 		err := filepath.WalkDir(dir, func(walkPath string, entry fs.DirEntry, err error) error {
 			if err != nil {
-				// 途中の1ディレクトリが読めなくてもスキャンは続ける
+				// 途中の1フォルダが読めなくてもスキャンは続ける。中のファイルは「消えた」とみなさない（ADR-0325）
+				src.MarkUnreadable(walkPath)
 				return nil
 			}
 			if entry.IsDir() {
@@ -80,6 +81,7 @@ func scanSources(src sdk.ExpandedSource) ([]scannedFile, error) {
 			}
 			info, err := entry.Info()
 			if err != nil {
+				src.MarkUnreadable(walkPath)
 				return nil
 			}
 			add(walkPath, info)
@@ -93,6 +95,7 @@ func scanSources(src sdk.ExpandedSource) ([]scannedFile, error) {
 	for _, filePath := range src.Files {
 		info, err := os.Stat(filePath)
 		if err != nil {
+			src.MarkUnreadable(filePath)
 			continue
 		}
 		add(filePath, info)

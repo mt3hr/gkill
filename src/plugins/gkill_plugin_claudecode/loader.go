@@ -173,7 +173,9 @@ func scanSources(src expandedSource, known map[string]scannedFile) ([]scannedFil
 			if walkErr != nil {
 				// 読めないディレクトリ/ファイルはスキップして続行するが、
 				// 取りこぼしに気づけるよう errs に載せる(scanErr→LastScanError に入る)。
+				// 中のファイルは「消えた」とみなさない（ADR-0325）。
 				errs = append(errs, fmt.Errorf("error at walk %s: %w", path, walkErr))
+				src.MarkUnreadable(path)
 				return nil
 			}
 			if d.IsDir() {
@@ -186,6 +188,7 @@ func scanSources(src expandedSource, known map[string]scannedFile) ([]scannedFil
 			info, ierr := d.Info()
 			if ierr != nil {
 				errs = append(errs, fmt.Errorf("error at stat %s: %w", path, ierr))
+				src.MarkUnreadable(path)
 				return nil
 			}
 			appendFile(path, info)
@@ -199,6 +202,7 @@ func scanSources(src expandedSource, known map[string]scannedFile) ([]scannedFil
 	for _, path := range src.Files {
 		info, err := os.Stat(path)
 		if err != nil {
+			src.MarkUnreadable(path)
 			continue
 		}
 		appendFile(path, info)

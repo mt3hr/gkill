@@ -390,6 +390,8 @@ Android のヘルスコネクトの設定の「データの書き出し」で作
   claudecode は `~/.claude/projects`、codex は `~/.codex/sessions` と
   `~/.codex/session_index.jsonl`、antigravity は `~/.gemini/antigravity`、fitbit / 位置情報 / Gemini は `~/Kyou/GoogleTakeout_*`、ヘルスコネクトは `~/Kyou/HealthConnect_*`、vrchat は `~/AppData/LocalLow/VRChat/VRChat`）を使う
 - 編集は**次の検索から反映される**（gkill_server の再起動は不要）
+- 取り込み元のドライブを外している間も、取り込み済みの記録は残る（antigravity / archived_git_commit_log / claudecode / codex / fitbit / 位置情報 / vrchat）。
+  取り込み元のファイルを消したときと、`source_dirs` から外したときは、次の構築で記録も消える（ADR-0325）
 - **antigravity / claudecode / codex / vrchat 以外の7本（chatgpt / claudeai / fitbit / 位置情報 / gemini / ヘルスコネクト / archived_git_commit_log）は ZIP しか読まない。** フォルダを指定するとその下の `*.zip` を
   再帰的に探し、ZIP の中をスキャンする。ZIP を直接指定してもよい
 

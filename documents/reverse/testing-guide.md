@@ -12,14 +12,14 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
-| Go バックエンド | 2051 | 321 | Go `testing` |
+| Go バックエンド | 2061 | 322 | Go `testing` |
 | フロントエンド ユニット | 2645 | 234 | Vitest |
 | フロントエンド E2E | 285 | 56（+auth.setup.ts） | Playwright |
 | MCP サーバ | 1222 | 50 | Go `testing` |
 | ツール | 293 | 10 | Vitest |
 | Android | 57 | 4 | JUnit 4 |
 | Wear OS | 248 | 20 | JUnit 4 + MockK |
-| **合計** | **6,801** | **695** | （テスト由来の件数） |
+| **合計** | **6,811** | **696** | （テスト由来の件数） |
 
 数え直すコマンド:
 
@@ -254,7 +254,7 @@ src/server/gkill/
 │       ├── skill_errors_test.go                  ← dao/skills の判定用のエラー → 4xx の専用コードへの変換（そのまま・DetailError・fmt.Errorf の3通り。case を1行消しても気づかないうちに 500 になる）
 │       └── security_headers_middleware_test.go   ← セキュリティヘッダ3つと経路側の Set が優先されること
 ├── plugin/
-│   └── sdk/                           ← プラグインSDK（14ファイル: sdk / config / source / cache_path / build_cache / match_words / find_query / timezone / plugin_log / chatview(2) / configview(3)）
+│   └── sdk/                           ← プラグインSDK（20ファイル: sdk / config / source / source_archive / source_presence / i18n(2) / cache_path / build_cache / match_words / find_query / timezone / plugin_log / chatview(3) / configview(4)）
 ├── dao/
 │   ├── gkill_dao_manager_test.go      ← DAO マネージャ
 │   ├── unused_cache_remover_test.go   ← 使われなくなったキャッシュの整理（設定・プラグインの確認）

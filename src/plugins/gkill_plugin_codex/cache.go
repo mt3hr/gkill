@@ -205,16 +205,11 @@ func (c *cache) resetIfLanguageChanged(lang string) error {
 		return fmt.Errorf("error at begin language reset tx: %w", err)
 	}
 	if stored != lang {
-		for _, statement := range []string{
-			`DELETE FROM kyou_cache`,
-			`DELETE FROM thread_item`,
-			`DELETE FROM dirty_thread`,
-			`DELETE FROM file_cache`,
-		} {
-			if _, err := tx.Exec(statement); err != nil {
-				_ = tx.Rollback()
-				return fmt.Errorf("error at reset cache for language %s: %w", lang, err)
-			}
+		// 行は先に消さず、全部のファイルを読み直しの対象にする。読めたファイルのスレッドから順に入れ替わり、
+		// 今は読めない取り込み元の行は、つなぎ直すまで前の言語のまま残る（ADR-0325）
+		if _, err := tx.Exec(`UPDATE file_cache SET mtime_unix = ?`, sdk.StaleMtimeUnix); err != nil {
+			_ = tx.Rollback()
+			return fmt.Errorf("error at reset cache for language %s: %w", lang, err)
 		}
 	}
 	if _, err := tx.Exec(`INSERT OR REPLACE INTO cache_meta (key, value) VALUES ('language', ?)`, lang); err != nil {
@@ -322,9 +317,23 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 			indexes = append(indexes, file)
 		}
 	}
+	// 今は確かめられない取り込み元（外付けのドライブを外しているなど）のファイルは、変わっていないものとして
+	// 重複の判定に加える。同じスレッドを保管先や別の場所から読んでも二重にならない（ADR-0325）
+	seen := map[string]struct{}{}
+	for _, file := range files {
+		seen[file.Path] = struct{}{}
+	}
+	current := map[string]struct{}{}
+	_, unconfirmed := source.SplitMissing(removedPaths(known, seen))
+	for _, path := range unconfirmed {
+		if known[path].Kind == kindRollout {
+			rollouts = append(rollouts, known[path])
+			continue
+		}
+		current[path] = struct{}{} // スレッド名の表は読めないので、行だけ残す
+	}
 	// 同じスレッドのロールアウトが2か所にあれば（元の保存先と同期先を両方指定したときなど）、大きいほうだけを読む
 	rollouts = pickLargestPerThread(rollouts)
-	current := map[string]struct{}{}
 	for _, file := range rollouts {
 		current[file.Path] = struct{}{}
 	}
@@ -464,6 +473,7 @@ func removedPaths(known map[string]scannedFile, current map[string]struct{}) []s
 func (c *cache) refreshTitles(indexes []scannedFile) error {
 	db := c.conn()
 	titles := map[string]string{}
+	readIndexes := make([]scannedFile, 0, len(indexes))
 	for _, file := range indexes {
 		read, err := readSessionIndex(file.Path)
 		if err != nil {
@@ -473,6 +483,7 @@ func (c *cache) refreshTitles(indexes []scannedFile) error {
 		for threadID, title := range read {
 			titles[threadID] = title
 		}
+		readIndexes = append(readIndexes, file)
 	}
 
 	tx, err := db.Begin()
@@ -504,7 +515,8 @@ func (c *cache) refreshTitles(indexes []scannedFile) error {
 			return fmt.Errorf("error at update kyou title: %w", err)
 		}
 	}
-	for _, file := range indexes {
+	// 読めなかった表は記録しない。次の構築で読み直す
+	for _, file := range readIndexes {
 		if err := upsertFileCache(tx, file, 0, 0, 0, 0); err != nil {
 			return err
 		}
@@ -582,6 +594,7 @@ func (c *cache) ingest(changed []scannedFile, known map[string]scannedFile, conf
 
 		// 解析は並列、DB書き込みは1本にまとめる
 		results := make([]parsedRollout, len(batch))
+		unreadable := make([]bool, len(batch))
 		var wg sync.WaitGroup
 		semaphore := make(chan struct{}, workers)
 		for i, file := range batch {
@@ -593,6 +606,7 @@ func (c *cache) ingest(changed []scannedFile, known map[string]scannedFile, conf
 				parsed, err := parseRollout(file.Path, config.Language)
 				if err != nil {
 					sdk.LogWarn("%s: parse %s: %v", appName, file.Path, err)
+					unreadable[i] = true
 					return
 				}
 				results[i] = parsed
@@ -606,6 +620,14 @@ func (c *cache) ingest(changed []scannedFile, known map[string]scannedFile, conf
 		}
 		committed := false
 		for i, file := range batch {
+			if unreadable[i] {
+				// 途中で読めなくなった。前回の行を残し、次に読めたときに読み直す
+				if _, err := tx.Exec(`UPDATE file_cache SET mtime_unix = ? WHERE path = ?`, sdk.StaleMtimeUnix, file.Path); err != nil {
+					_ = tx.Rollback()
+					return fmt.Errorf("error at mark unreadable file: %w", err)
+				}
+				continue
+			}
 			parsed := results[i]
 			// ファイル名のuuidを基準にする。session_meta.id は確認の比較にだけ使う
 			threadID := threadIDFromFileName(file.Path)

@@ -191,6 +191,7 @@ Kyou になるのは次の2種類。
 | `loader_test.go` | Kyou の切り出し・種別判定・要約・モデル名のユニットテスト |
 | `render_test.go` | 詳細 HTML（ラベル・本文と経過の分け方・チップ・エスケープ）のユニットテスト |
 | `source_archive_test.go` | 取り込み元のログの保管（元が消えてもコピーから記録が残る・保管しないと消える・デフォルト値）のテスト |
+| `unreachable_source_test.go` | 取り込み元のドライブを外しても記録が残り、本当に消えたら消えることのテスト |
 | `testdata/` | テスト用の合成トランスクリプト（`session-main.jsonl` が CLI 形式、`session-desktop.jsonl` がデスクトップアプリ形式） |
 | `manifest.json` | プラグインメタ情報 |
 | `go.mod` | 独立 Go モジュール |

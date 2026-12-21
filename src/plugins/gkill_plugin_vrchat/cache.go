@@ -142,7 +142,7 @@ func initSchema(db *sql.DB) error {
 const legacyCacheLanguage = "ja"
 
 // resetIfLanguageChanged は、記録を作ったときの言語（cache_meta の language）が lang と違えば、
-// 取り込んだファイルと記録を消して作り直させる。language が無い古いキャッシュは日本語とみなす（legacyCacheLanguage）。
+// 取り込んだファイルを全部読み直して記録を作り直させる。language が無い古いキャッシュは日本語とみなす（legacyCacheLanguage）。
 // 構築（buildMu の中）から呼ぶこと。
 func (c *cache) resetIfLanguageChanged(lang string) error {
 	stored := c.getMeta("language")
@@ -161,11 +161,11 @@ func (c *cache) resetIfLanguageChanged(lang string) error {
 	if err != nil {
 		return fmt.Errorf("error at begin language reset tx: %w", err)
 	}
-	for _, statement := range []string{`DELETE FROM record`, `DELETE FROM file_cache`} {
-		if _, err := tx.Exec(statement); err != nil {
-			_ = tx.Rollback()
-			return fmt.Errorf("error at reset cache for language %s: %w", lang, err)
-		}
+	// 行は先に消さず、全部のファイルを読み直しの対象にする。読めた起動から順に入れ替わり、
+	// 今は読めない取り込み元の行は、つなぎ直すまで前の言語のまま残る（ADR-0325）
+	if _, err := tx.Exec(`UPDATE file_cache SET mtime_unix = ?`, sdk.StaleMtimeUnix); err != nil {
+		_ = tx.Rollback()
+		return fmt.Errorf("error at reset cache for language %s: %w", lang, err)
 	}
 	if _, err := tx.Exec(`INSERT OR REPLACE INTO cache_meta (key, value) VALUES ('language', ?)`, lang); err != nil {
 		_ = tx.Rollback()
@@ -267,7 +267,13 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 	for _, file := range files {
 		current[file.Path] = struct{}{}
 	}
-	c.setMeta("target_file_count", strconv.Itoa(len(files)))
+	// 今は確かめられない取り込み元（外付けのドライブを外しているなど）のファイルは file_cache に残す。
+	// 記録は起動キーごとに一番大きいファイルから作るので、同じ起動を保管先から読んでも二重にならない（ADR-0325）
+	_, unconfirmed := source.SplitMissing(removedPaths(known, current))
+	for _, path := range unconfirmed {
+		current[path] = struct{}{}
+	}
+	c.setMeta("target_file_count", strconv.Itoa(len(current)))
 
 	changed := changedOnly(files, known)
 	removed := removedPaths(known, current)
@@ -358,10 +364,12 @@ func (c *cache) ingest(changed []scannedFile, known map[string]scannedFile, affe
 
 		// ログは1ファイル数百 KB 程度なので、解析は1本で足りる。DB書き込みはまとめて1トランザクション
 		parsedBatch := make([]parsedLog, len(batch))
+		unreadable := make([]bool, len(batch))
 		for i, file := range batch {
 			parsed, err := parseLogFile(file.Path)
 			if err != nil {
 				sdk.LogWarn("%s: parse %s: %v", appName, file.Path, err)
+				unreadable[i] = true
 			}
 			parsedBatch[i] = parsed
 		}
@@ -371,6 +379,9 @@ func (c *cache) ingest(changed []scannedFile, known map[string]scannedFile, affe
 			return fmt.Errorf("error at begin ingest tx: %w", err)
 		}
 		for i, file := range batch {
+			if unreadable[i] {
+				continue // 途中で読めなくなった。前回の記録を残し、file_cache も進めない（次の構築で読み直す）
+			}
 			parsed := parsedBatch[i]
 			if _, err := tx.Exec(`INSERT OR REPLACE INTO file_cache
   (path, mtime_unix, size, session_key, dropped_lines, ingested_unix) VALUES (?, ?, ?, ?, ?, ?)`,
@@ -429,7 +440,11 @@ func (c *cache) rebuildSessions(affected map[string]struct{}, parsedByPath map[s
 				read, err := parseLogFile(winner)
 				if err != nil {
 					sdk.LogWarn("%s: parse %s: %v", appName, winner, err)
-					continue // 読めないときは前回の記録を残す
+					// 読めないときは前回の記録を残し、次に読めたときに読み直す
+					if _, err := db.Exec(`UPDATE file_cache SET mtime_unix = ? WHERE path = ?`, sdk.StaleMtimeUnix, winner); err != nil {
+						return fmt.Errorf("error at mark unreadable file: %w", err)
+					}
+					continue
 				}
 				parsed = read
 			}

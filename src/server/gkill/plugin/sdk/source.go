@@ -95,6 +95,7 @@ type SourceEntry struct {
 	CRC32 uint32
 
 	zipFile *zip.File
+	archive *archiveReader
 }
 
 // Open はエントリの中身を読むReaderを返す。必ず Close すること。
@@ -227,6 +228,8 @@ type SourceSet struct {
 	exports  []ExportInfo
 	problems []SourceProblem
 	closers  []io.Closer
+	// source は展開した取り込み元。スキャンで読めなかった場所も覚えている（SplitMissing）。
+	source ExpandedSource
 }
 
 // Entries は見つかった全エントリを返す。
@@ -266,8 +269,8 @@ func (s *SourceSet) Close() error {
 //
 // lang は警告（SourceProblem.Message）の言語（LanguageOf(cfg)）。
 func OpenSources(lang string, patterns []string, accept func(entryName string) bool) (*SourceSet, error) {
-	set := &SourceSet{lang: lang}
 	expanded := ExpandSourcePatterns(patterns)
+	set := &SourceSet{lang: lang, source: expanded}
 	for _, missing := range expanded.Missing {
 		set.problems = append(set.problems, SourceProblem{
 			Kind:    ProblemMissingPattern,
@@ -307,6 +310,7 @@ func (s *SourceSet) findArchives(dirs []string, files []string) ([]string, error
 		zipCount, looseCount := 0, 0
 		err := filepath.WalkDir(dir, func(walkPath string, entry fs.DirEntry, err error) error {
 			if err != nil {
+				s.source.MarkUnreadable(walkPath)
 				if entry != nil && entry.IsDir() {
 					return fs.SkipDir
 				}
@@ -375,6 +379,7 @@ func (s *SourceSet) openArchive(archivePath string, accept func(entryName string
 
 	file, err := os.Open(archivePath)
 	if err != nil {
+		s.source.MarkUnreadable(archivePath)
 		s.problems = append(s.problems, SourceProblem{
 			Kind: ProblemBrokenArchive, Path: archivePath,
 			Message: T(s.lang, "SOURCE_PROBLEM_OPEN_FAILED", "error", err.Error()),
@@ -384,15 +389,19 @@ func (s *SourceSet) openArchive(archivePath string, accept func(entryName string
 	info, err := file.Stat()
 	if err != nil {
 		_ = file.Close()
+		s.source.MarkUnreadable(archivePath)
 		s.problems = append(s.problems, SourceProblem{
 			Kind: ProblemBrokenArchive, Path: archivePath,
 			Message: T(s.lang, "SOURCE_PROBLEM_STAT_FAILED", "error", err.Error()),
 		})
 		return
 	}
-	reader, err := zip.NewReader(file, info.Size())
+	archive := &archiveReader{inner: file}
+	reader, err := zip.NewReader(archive, info.Size())
 	if err != nil {
 		_ = file.Close()
+		// 書きかけ・同期の途中のこともあるので、前に読めた中身の行は残す
+		s.source.MarkUnreadable(archivePath)
 		s.problems = append(s.problems, SourceProblem{
 			Kind: ProblemBrokenArchive, Path: archivePath,
 			Message: T(s.lang, "SOURCE_PROBLEM_BROKEN_ZIP", "error", err.Error()),
@@ -407,6 +416,7 @@ func (s *SourceSet) openArchive(archivePath string, accept func(entryName string
 		})
 		return
 	}
+	archive.opened.Store(true)
 	// ここから先、file は SourceSet が閉じる。エントリを読むのに要る。
 	s.closers = append(s.closers, file)
 
@@ -470,6 +480,7 @@ func (s *SourceSet) openArchive(archivePath string, accept func(entryName string
 			Size:        int64(zipFile.UncompressedSize64),
 			CRC32:       zipFile.CRC32,
 			zipFile:     zipFile,
+			archive:     archive,
 		})
 	}
 
@@ -642,6 +653,10 @@ type ExpandedSource struct {
 	Missing []string
 	// Exclude はスキャンで中に入らないフォルダ（PrepareSources が入れる保管先。ShouldSkipDir で見る）。
 	Exclude []string
+
+	// patterns は展開する前の指定（絶対パス）。presence は確かめられなかった場所の記録（source_presence.go）。
+	patterns []string
+	presence *sourcePresence
 }
 
 // ParseSourcePatterns は設定値をパターンのリストにする。
@@ -721,7 +736,7 @@ func HasGlobMeta(pattern string) bool {
 // [ ] はフォルダ名にも使える文字で、go-zglob は 0.0.9 から [ だけでも文字の範囲と見なすため、
 // 先に見ないと実在する「logs[old]」が0件になる。
 func ExpandSourcePatterns(patterns []string) ExpandedSource {
-	var result ExpandedSource
+	result := ExpandedSource{presence: newSourcePresence()}
 	seen := map[string]bool{}
 
 	classify := func(candidate string) bool {
@@ -749,6 +764,7 @@ func ExpandSourcePatterns(patterns []string) ExpandedSource {
 		if pattern == "" {
 			continue
 		}
+		result.patterns = append(result.patterns, absolutePath(pattern))
 		if !strings.Contains(pattern, "*") && classify(pattern) {
 			continue
 		}

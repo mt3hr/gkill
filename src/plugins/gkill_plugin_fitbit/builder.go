@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"sync"
@@ -146,11 +147,6 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 	c.setMeta("target_file_count", strconv.Itoa(len(targets)))
 	c.storeSourceProblems(sources.Problems())
 
-	// 世代の反映は取り込みより先。ここで入れた dirty_day も同じ周回で再集計する。
-	if err := c.syncExports(sources.Exports()); err != nil {
-		return err
-	}
-
 	// 差分判定は (CRC32, Size)。更新時刻は使えない ――
 	// Takeout は書き出し時刻を全エントリに同じ値で入れるので、
 	// 中身が変わってもエントリの更新時刻は動かない。
@@ -169,6 +165,28 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 		if _, exist := current[path]; !exist {
 			removed = append(removed, path)
 		}
+	}
+
+	// 今は確かめられない ZIP（外付けのドライブを外しているなど）の行は残す（ADR-0325）。
+	// ただし、取り込む指標から外したものは、つながっていなくても消す。
+	_, unconfirmed := sources.SplitMissing(removed)
+	kept := map[string]struct{}{}
+	keptExports := map[string]struct{}{}
+	for _, path := range unconfirmed {
+		if len(defsForPrefix(known[path].Prefix, enabled)) == 0 {
+			continue
+		}
+		kept[path] = struct{}{}
+		keptExports[known[path].ExportID] = struct{}{}
+	}
+	removed = slices.DeleteFunc(removed, func(path string) bool {
+		_, keep := kept[path]
+		return keep
+	})
+
+	// 世代の反映は取り込みより先。ここで入れた dirty_day も同じ周回で再集計する。
+	if err := c.syncExports(sources.Exports(), keptExports); err != nil {
+		return err
 	}
 
 	c.setMeta("build_total_files", strconv.Itoa(len(changed)))
@@ -230,6 +248,9 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 			return fmt.Errorf("error at begin ingest tx: %w", err)
 		}
 		for i, entry := range batch {
+			if entry.ArchiveReadFailed() {
+				continue // 途中で読めなくなった。前回の行を残し、file_cache も進めない（次の構築で読み直す）
+			}
 			if err := c.ingestFileIntoCache(tx, scannedFileOf(entry), results[i]); err != nil {
 				_ = tx.Rollback()
 				return err

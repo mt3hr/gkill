@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -281,8 +282,17 @@ func (c *cache) build(ctx context.Context, pluginDir string, config pluginConfig
 			removed = append(removed, repo)
 		}
 	}
+	// 今は確かめられない zip（外付けのドライブを外しているなど）のリポジトリは残す（ADR-0325）
+	missingArchives := make([]string, 0, len(removed))
+	for _, repo := range removed {
+		missingArchives = append(missingArchives, repo.ArchivePath)
+	}
+	_, unconfirmed := source.SplitMissing(missingArchives)
+	missingCount := len(removed)
+	removed = slices.DeleteFunc(removed, func(repo knownRepo) bool { return slices.Contains(unconfirmed, repo.ArchivePath) })
+	keptCount := missingCount - len(removed)
 
-	c.setMeta("target_repo_count", strconv.Itoa(len(bundles)))
+	c.setMeta("target_repo_count", strconv.Itoa(len(bundles)+keptCount))
 	c.setMeta("build_total_repos", strconv.Itoa(len(changed)))
 	c.setMeta("build_done_repos", "0")
 
@@ -386,6 +396,9 @@ func (c *cache) ingestBundle(ctx context.Context, bundle repoBundle, maxGitDirBy
 			return readErr
 		}
 		sdk.LogWarn("%s: skip repository %s!/%s: %v", appName, bundle.ArchivePath, bundle.GitDir, readErr)
+	}
+	if len(bundle.Entries) != 0 && bundle.Entries[0].ArchiveReadFailed() {
+		return nil // 途中で zip を読めなくなった。前回の行を残し、repo も進めない（次の構築で読み直す）
 	}
 
 	db := c.conn()

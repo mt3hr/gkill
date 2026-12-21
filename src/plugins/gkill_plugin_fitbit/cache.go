@@ -1,10 +1,13 @@
 package main
 
 import (
+	"cmp"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -205,14 +208,21 @@ func (c *cache) setMeta(key string, value string) {
 	_, _ = c.db.Exec(`INSERT OR REPLACE INTO cache_meta(key,value) VALUES(?,?)`, key, value)
 }
 
-// resetIfGenerationChanged はレジストリ世代かタイムゾーンが変わっていたら
-// 集計結果を捨てて全部読み直させる。値の意味そのものが変わるため。
+// resetIfGenerationChanged はレジストリ世代かタイムゾーンが変わっていたら全部読み直させる。
+//
+// レジストリ（指標の定義）が変わったら値の意味そのものが変わるので、集計結果を捨てる。
+// タイムゾーンだけなら行は先に消さず、全部のファイルを読み直しの対象にする（実在しない大きさを入れて差分にする）。
+// 読めた ZIP の分から入れ替わり、今は読めない ZIP の行は、つなぎ直すまで前のタイムゾーンのまま残る（ADR-0325）。
 func (c *cache) resetIfGenerationChanged(timezone string) error {
-	changed := c.meta("registry_version") != registryVersion || c.meta("build_timezone") != timezone
-	if !changed {
+	registryChanged := c.meta("registry_version") != registryVersion
+	if !registryChanged && c.meta("build_timezone") == timezone {
 		return nil
 	}
-	if _, err := c.db.Exec(`DELETE FROM sample_daily; DELETE FROM dirty_day; DELETE FROM daily_metric; DELETE FROM file_cache;`); err != nil {
+	statement := `UPDATE file_cache SET size = -1`
+	if registryChanged {
+		statement = `DELETE FROM sample_daily; DELETE FROM dirty_day; DELETE FROM daily_metric; DELETE FROM file_cache;`
+	}
+	if _, err := c.db.Exec(statement); err != nil {
 		return fmt.Errorf("error at reset cache for generation change: %w", err)
 	}
 	c.setMeta("registry_version", registryVersion)
@@ -312,7 +322,10 @@ VALUES(?,?,?,?,?,?,?,?)`,
 // 中身が変わった世代のエントリは (CRC32, Size) の差分で取り込み直されるので、
 // そちら経由でも dirty_day に入る。ここが必要になるのは
 // 「中身は同じだが ZIP を作り直して更新時刻だけ新しくなった」場合。
-func (c *cache) syncExports(exports []sdk.ExportInfo) error {
+//
+// keptExports は、今は確かめられないので行を残す世代。前回の記録のまま、読めた世代と一緒に新しい順へ並べる。
+// 外すと、その世代の部分集計が再集計で使われなくなる。
+func (c *cache) syncExports(exports []sdk.ExportInfo, keptExports map[string]struct{}) error {
 	tx, err := c.db.Begin()
 	if err != nil {
 		return fmt.Errorf("error at begin export tx: %w", err)
@@ -323,19 +336,44 @@ func (c *cache) syncExports(exports []sdk.ExportInfo) error {
 		return fmt.Errorf("error at reset export presence: %w", err)
 	}
 
+	found := make([]exportRow, 0, len(exports)+len(keptExports))
+	for _, export := range exports {
+		found = append(found, exportRow{ExportID: export.ExportID, Dir: export.Dir,
+			ArchiveCount: len(export.ArchivePaths), NewestUnix: export.NewestMtimeUnix})
+	}
+	for exportID := range keptExports {
+		if slices.ContainsFunc(found, func(export exportRow) bool { return export.ExportID == exportID }) {
+			continue // 分割された ZIP の一部だけが読めない
+		}
+		export := exportRow{ExportID: exportID}
+		err := tx.QueryRow(`SELECT export_dir, archive_count, newest_mtime_unix FROM export WHERE export_id = ?`, exportID).
+			Scan(&export.Dir, &export.ArchiveCount, &export.NewestUnix)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("error at read kept export %s: %w", exportID, err)
+		}
+		found = append(found, export)
+	}
+	// SDK の buildExports と同じ並び（新しい順、同着は ID の降順）
+	slices.SortFunc(found, func(a, b exportRow) int {
+		return cmp.Or(cmp.Compare(b.NewestUnix, a.NewestUnix), cmp.Compare(b.ExportID, a.ExportID))
+	})
+
 	changed := []string{}
-	for rank, export := range exports {
+	for rank, export := range found {
 		previous := int64(-1)
 		_ = tx.QueryRow(`SELECT prev_mtime_unix FROM export WHERE export_id = ?`, export.ExportID).Scan(&previous)
-		if previous != export.NewestMtimeUnix {
+		if previous != export.NewestUnix {
 			changed = append(changed, export.ExportID)
 		}
 		if _, err := tx.Exec(`
 INSERT OR REPLACE INTO export(
   export_id, export_dir, newest_mtime_unix, prev_mtime_unix, rank, present, archive_count)
 VALUES(?,?,?,?,?,1,?)`,
-			export.ExportID, export.Dir, export.NewestMtimeUnix, export.NewestMtimeUnix,
-			rank, len(export.ArchivePaths)); err != nil {
+			export.ExportID, export.Dir, export.NewestUnix, export.NewestUnix,
+			rank, export.ArchiveCount); err != nil {
 			return fmt.Errorf("error at upsert export %s: %w", export.ExportID, err)
 		}
 	}

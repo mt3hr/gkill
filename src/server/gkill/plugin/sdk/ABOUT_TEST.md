@@ -2,7 +2,7 @@
 
 ## 概要
 
-プラグイン作者向け Go SDK のテスト。**137テスト（19ファイル）**（サブパッケージ `chatview/` の3ファイルと `configview/` の4ファイルを含む。`i18n_testmain_test.go` の3ファイルは `TestMain` だけでテスト数に入らない）。
+プラグイン作者向け Go SDK のテスト。**147テスト（20ファイル）**（サブパッケージ `chatview/` の3ファイルと `configview/` の4ファイルを含む。`i18n_testmain_test.go` の3ファイルは `TestMain` だけでテスト数に入らない）。
 
 `sdk.Run()` の stdin/stdout ループ、`--gkill-build-cache` の単独モード、`sdk.EnsureConfig()` の `config.json` 自動生成、
 `sdk.OpenSources()` の ZIP スキャン、`sdk.CacheDBPath()` のキャッシュDBの保存先、`sdk.Query.MatchText()` のワード判定、
@@ -21,6 +21,7 @@ SDK は gkill 本体と別プロセスで動くプラグイン側のライブラ
 | `config_test.go` | 4 | `EnsureConfig()`（`TestEnsureConfig_*`） |
 | `source_test.go` | 18 | `OpenSources()` の ZIP スキャン（`TestOpenSources_*` ほか） |
 | `source_archive_test.go` | 9 | 取り込み元のログの保管 `PrepareSources()`（ADR-0324。下の「source_archive_test.go」節） |
+| `source_presence_test.go` | 10 | 見つからない取り込み元が「消えた」か「今は確かめられない」かの判定 `SplitMissing()`（ADR-0325。下の「source_presence_test.go」節） |
 | `cache_path_test.go` | 5 | `CacheDBPath()` / `IsSafePathElement()`（`TestCacheDBPath_*`） |
 | `plugin_log_test.go` | 8 | `Run()` が開く `$GKILL_HOME/logs/gkill_plugin_<name>*.log`（`initLogging` / `LogWarn` / `LogInfo` / `LogDebug` がファイルだけへ出ること / `closeLogging` を何度呼んでも安全なこと / `runLoop` の Access 行） |
 | `match_words_test.go` | 3 | `Query.MatchText()` / `Query.Matcher()`（`TestQueryMatchText` / `TestQueryMatchTextIDPrefixLengthBoundary` / `TestQueryMatcherDoesNotMutateQuery`）。gkill 本体と同じ規則（大小無視の部分一致、ID は 7 文字以上の語だけ前方一致（`find_word.MinIDPrefixMatchLength`。長さは rune 数で数え、かな 6 文字は 18 バイトでも対象外。[ADR-0114](../../../../../documents/adr/0114-word-filter-id-prefix-needs-seven-chars.md)）、除外語は ID を見ない、空語は無視）で、元の Query を書き換えないこと。プラグインが返す Kyou はこの判定だけで絞られる（本体は再判定しない）ので、境界を SDK 側でも固定する |
@@ -152,6 +153,24 @@ Google Takeout の ZIP を展開せずに読むためのスキャン。fitbit / 
 | `TestArchivePathOf_RoundTrip` | 元の絶対パス（ドライブ・UNC・unix）とコピーのパスを相互に変換できること |
 | `TestArchiveSourcesEnabledAndForm` | config の `archive_sources` の読み方（キーが無ければオフ）と設定画面のチェックの読み取り |
 | `TestPrepareSources_MergeAlwaysReadsArchivedCopy` | 統合（元から行が消えることのある索引）は毎回呼び、元があってもコピーを読ませ、コピーが元より先に並ぶ |
+
+## source_presence_test.go — 消えたのか、確かめられないのか
+
+差分キャッシュを持つ7本が、行を消す前に呼ぶ `SplitMissing()`（[ADR-0325](../../../../../documents/adr/0325-plugins-keep-rows-of-unreachable-sources.md)）。
+間違えると、ドライブを外しただけで記録が一覧から消えるか、消した記録が残り続ける。プラグインのテストで使う抜き差しできるドライブの代わりは `sdktest/drive.go`。
+
+| テスト | 検証内容 |
+|-------|---------|
+| `TestSplitMissing_DeletedSourcesAreGone` | つながっている場所から消えたファイル・フォルダは「消えた」になる（フォルダ・ワイルドカード・ファイルのどの指定でも） |
+| `TestSplitMissing_UnpluggedDriveIsKeptUnlessRemovedFromConfig` | 外れているドライブの中は残す。設定から外した場所は、外れていても消す。つなぐフォルダが空なら残し、中身があれば消えたと分かる |
+| `TestSplitMissing_MissingDriveLetterIsKept` | 無いドライブ文字の中のファイルと ZIP のエントリを残す（Windows だけ） |
+| `TestSplitMissing_UnreadableFoldersAreKept` | スキャンで読めなかったフォルダの中だけを残し、ほかの場所の削除は続ける。親の一覧を読めなければ残す |
+| `TestSplitMissing_ExistingFileOutsideScanIsKept` | 展開した後につながったファイルは残し、スキャンしたのにプラグインが採らなかったファイルは消す |
+| `TestSplitMissing_ArchivedCopies` | 保管先のコピーは、元が戻った・読ませたのに採られなかった・コピーが消えたときに消し、読ませられなかったときは残す |
+| `TestSourceSetSplitMissing` | 開けた ZIP の中に無いエントリと消えた ZIP は消し、開けない ZIP のエントリは残す |
+| `TestSourceFileOf` | `<ZIP>!/<エントリ>` から ZIP のパスを取り出す（名前に `!/` が入っていても） |
+| `TestIsMountParentPath` | ドライブをつなぐ決まった場所の表 |
+| `TestArchiveReadFailed` | 開いた後に ZIP を読めなくなったことが、エントリから分かる |
 
 ## chatview/ — AI チャット系プラグインの本文 HTML
 

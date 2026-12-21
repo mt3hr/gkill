@@ -222,7 +222,11 @@ func (c *cache) refreshLocked(pluginDir string, config pluginConfig) error {
 		// 位置情報ではないと分かったエントリも formats に空で入れる。
 		// file_cache に覚えておけば次のスキャンで先頭を読み直さずに済む
 		// （Takeout には位置情報ではない .json が数千ある）。
-		formats[entry.Path] = detectFormat(entry)
+		format := detectFormat(entry)
+		if entry.ArchiveReadFailed() {
+			continue // 読めなかっただけで「位置情報ではない」とは言えない。前回の行を残し、次の構築で読み直す
+		}
+		formats[entry.Path] = format
 		changed = append(changed, entry)
 	}
 	removed := []string{}
@@ -231,6 +235,8 @@ func (c *cache) refreshLocked(pluginDir string, config pluginConfig) error {
 			removed = append(removed, path)
 		}
 	}
+	// 今は確かめられない ZIP（外付けのドライブを外しているなど）の行は残す（ADR-0325）
+	removed, _ = sources.SplitMissing(removed)
 
 	if len(changed) == 0 && len(removed) == 0 {
 		c.setMeta("last_scan_unix", strconv.FormatInt(time.Now().Unix(), 10))
@@ -254,10 +260,6 @@ func (c *cache) refreshLocked(pluginDir string, config pluginConfig) error {
 
 	for _, entry := range changed {
 		file := scannedFileOf(entry, formats[entry.Path])
-		if _, err := tx.Exec(`DELETE FROM gps_point_cache WHERE source_path = ?`, file.Path); err != nil {
-			return fmt.Errorf("error at delete old points of %s: %w", file.Path, err)
-		}
-
 		parseError := ""
 		points := []rawPoint{}
 		// Format が空のファイルは「位置情報ではない」と分かったもの。
@@ -269,6 +271,12 @@ func (c *cache) refreshLocked(pluginDir string, config pluginConfig) error {
 			} else {
 				points = parsed
 			}
+		}
+		if entry.ArchiveReadFailed() {
+			continue // 途中で読めなくなった。前回の行を残し、file_cache も進めない（次の構築で読み直す）
+		}
+		if _, err := tx.Exec(`DELETE FROM gps_point_cache WHERE source_path = ?`, file.Path); err != nil {
+			return fmt.Errorf("error at delete old points of %s: %w", file.Path, err)
 		}
 
 		// フィルタは読み出し時に掛けるので、ここでは全部入れる。
