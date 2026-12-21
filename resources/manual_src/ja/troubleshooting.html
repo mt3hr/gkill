@@ -228,6 +228,15 @@
     <li>移行の前の状態へ戻したいときは、gkill を止めて、<code>gkill/backups</code> の中のコピーを <code>gkill/configs</code> へ書き戻し、古いバージョンの gkill で起動してください。</li>
   </ul>
 
+  <h2 id="cpu">パソコンで gkill が起動しない（「v3 microarchitecture」と表示される）</h2>
+  <p>gkill の Windows 版と Linux（x86-64）版は、1.1.15 から AVX2 などの命令に対応した CPU でだけ動きます。対応していない CPU では、起動してすぐに次のように表示されて終了します。</p>
+  <pre>This program can only be run on AMD64 processors with v3 microarchitecture support.</pre>
+  <ul>
+    <li>目安は、Intel なら Core i シリーズの第4世代（2013 年ごろ）以降、AMD なら Ryzen 以降です。Celeron・Pentium・Atom は、新しいものでも対応していないことがあります。</li>
+    <li>インストーラーで入れた gkill はウィンドウを出さずに起動するので、この表示は見えません。ブラウザで開けないときは、インストール先のフォルダにある <code>gkill_server.exe</code> をコマンドプロンプトから実行して確かめてください。</li>
+    <li>対応していない PC では、1.1.14 以前のバージョンを使ってください。Android 版と ARM の Linux 版は関係ありません。</li>
+  </ul>
+
   <h2>関連するページ</h2>
   <ul>
     <li><a href="getting-started.html">はじめに</a></li>

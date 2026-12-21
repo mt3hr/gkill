@@ -21,7 +21,8 @@ import {
   parse7zaListingPaths,
   requiredPluginZipEntries,
 } from '../verify_release_artifacts.mjs'
-import { listPluginSources, releaseArtifactNames } from '../build_windows_installer.mjs'
+import { listPluginSources, releaseArtifactNames, windowsGoBuildEnv } from '../build_windows_installer.mjs'
+import { testServerBuildEnv } from '../test_server_bin.mjs'
 import { APK_TARGETS, androidVersionCode } from '../build_mobile.mjs'
 import { apkCopyPlan, binaryZipPlan, sampleDataZipName } from '../package_release.mjs'
 import { gradlewInvocation } from '../gradle_wrapper.mjs'
@@ -250,5 +251,36 @@ describe('build_mobile / gradle_wrapper: APK のビルド', () => {
     const linux = gradlewInvocation(projectDir, ['test'], 'linux', {})
     expect(linux.command).toBe(path.join(projectDir, 'gradlew'))
     expect(linux.args).toEqual(['test'])
+  })
+})
+
+// 配布物の amd64 は GOAMD64=v3 でビルドする（ADR-0906）。どこか1か所でも抜けると、その配布物だけ遅い命令のまま出て、
+// エラーにもならないので自動チェックする。arm / arm64 には付けない（GOAMD64 は amd64 にしか効かない）
+describe('GOAMD64=v3 で amd64 をビルドする', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'package.json'), 'utf8'))
+  const goBuildScripts = Object.entries(pkg.scripts).filter(([, command]) => /\bgo build\b/.test(command))
+
+  it('package.json の amd64 の go build には全部 GOAMD64=v3 が付いている', () => {
+    const amd64 = goBuildScripts.filter(([, command]) => /GOARCH=amd64/.test(command))
+    expect(amd64.map(([name]) => name).sort()).toEqual(['build_linux_amd64', 'build_windows_amd64', 'build_windows_amd64_app'])
+    for (const [name, command] of amd64) {
+      expect(command, name).toMatch(/GOARCH=amd64 GOAMD64=v3 go build/)
+    }
+  })
+
+  it('amd64 以外の go build には GOAMD64 を付けない', () => {
+    for (const [name, command] of goBuildScripts.filter(([, command]) => !/GOARCH=amd64/.test(command))) {
+      expect(command, name).not.toMatch(/GOAMD64/)
+    }
+  })
+
+  it('インストーラーの exe も GOAMD64=v3 でビルドする', () => {
+    expect(windowsGoBuildEnv({ PATH: 'x' })).toEqual({ PATH: 'x', CGO_ENABLED: '0', GOOS: 'windows', GOARCH: 'amd64', GOAMD64: 'v3' })
+  })
+
+  it('テスト用の exe は amd64 の PC でだけ GOAMD64=v3 にし、利用者の指定があればそれを使う', () => {
+    expect(testServerBuildEnv('x64', { PATH: 'x' })).toEqual({ PATH: 'x', GOAMD64: 'v3' })
+    expect(testServerBuildEnv('arm64', { PATH: 'x' })).toEqual({ PATH: 'x' })
+    expect(testServerBuildEnv('x64', { GOAMD64: 'v1' })).toEqual({ GOAMD64: 'v1' })
   })
 })

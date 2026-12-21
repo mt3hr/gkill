@@ -228,6 +228,15 @@
     <li>To go back to the state before the migration, stop gkill, write the copy in <code>gkill/backups</code> back to <code>gkill/configs</code>, and start the older version of gkill.</li>
   </ul>
 
+  <h2 id="cpu">gkill does not start on a PC ("v3 microarchitecture" is shown)</h2>
+  <p>From 1.1.15, the Windows and Linux (x86-64) versions of gkill run only on CPUs that support AVX2 and related instructions. On a CPU without them, gkill shows the following message right after starting and exits.</p>
+  <pre>This program can only be run on AMD64 processors with v3 microarchitecture support.</pre>
+  <ul>
+    <li>As a guide, Intel Core i processors from the 4th generation (around 2013) and AMD Ryzen or later support them. Celeron, Pentium and Atom processors may not, even recent ones.</li>
+    <li>gkill installed with the installer starts without a window, so you cannot see this message. If gkill does not open in the browser, run <code>gkill_server.exe</code> in the installation folder from a Command Prompt to check.</li>
+    <li>On a PC that does not support them, use version 1.1.14 or earlier. The Android version and the ARM Linux versions are not affected.</li>
+  </ul>
+
   <h2>Related pages</h2>
   <ul>
     <li><a href="getting-started.html">Getting Started</a></li>

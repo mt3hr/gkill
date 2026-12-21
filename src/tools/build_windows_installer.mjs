@@ -176,10 +176,16 @@ export function referencesArchiveSources(pluginDir) {
     .some((name) => fs.readFileSync(path.join(pluginDir, name), 'utf8').includes('sdk.ConfigKeyArchiveSources'))
 }
 
+// GOAMD64=v3 は AVX2 などを前提にした命令でビルドする。package.json の amd64 ビルドと同じにする
+// （AVX2 の無い CPU では起動直後に Go のランタイムが終了する。ADR-0906）
+export function windowsGoBuildEnv(env) {
+  return { ...env, CGO_ENABLED: '0', GOOS: 'windows', GOARCH: 'amd64', GOAMD64: 'v3' }
+}
+
 function goBuildWindows(cwd, output, ldflags) {
   run(exe('go'), ['build', '-trimpath', '-ldflags', ldflags, '-o', output, '.'], {
     cwd,
-    env: { ...process.env, CGO_ENABLED: '0', GOOS: 'windows', GOARCH: 'amd64' },
+    env: windowsGoBuildEnv(process.env),
   })
 }
 

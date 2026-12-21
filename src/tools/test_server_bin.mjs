@@ -43,6 +43,15 @@ export function requireTestServerBin(root = ROOT, platform = process.platform) {
   return bin
 }
 
+// testServerBuildEnv はテスト用の exe をビルドするときの環境変数を返す。
+// 配布物と同じ命令でテストするため、amd64 の PC では GOAMD64=v3 にする（package.json の amd64 ビルドと同じ。ADR-0906）。
+// arm64 などの PC では付けない（GOAMD64 は amd64 にしか効かず、付けても害は無いが意味が無い）。
+// 利用者が GOAMD64 を自分で指定していれば、その値を使う
+export function testServerBuildEnv(arch, env) {
+  if (arch !== 'x64' || env.GOAMD64) return { ...env }
+  return { ...env, GOAMD64: 'v3' }
+}
+
 function build() {
   if (!fs.existsSync(EMBED_LOCALES_DIR) || fs.readdirSync(EMBED_LOCALES_DIR).length === 0) {
     throw new Error('embed が空。先に npm run prepare_install を実行すること（npm run build_test_server なら自動で実行される）')
@@ -52,6 +61,7 @@ function build() {
   const res = spawnSync('go', ['build', '-o', bin, './gkill/main/gkill_server'], {
     cwd: path.join(ROOT, 'src', 'server'),
     stdio: 'inherit',
+    env: testServerBuildEnv(process.arch, process.env),
   })
   if (res.error) throw new Error(`go を起動できない: ${res.error.message}`)
   if (res.status !== 0) throw new Error(`テスト用の gkill_server のビルドが失敗した（終了コード ${res.status}）`)

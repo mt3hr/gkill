@@ -228,6 +228,15 @@
     <li>想恢复到迁移之前的状态时，停止 gkill，把 <code>gkill/backups</code> 中的副本写回 <code>gkill/configs</code>，然后用旧版本的 gkill 启动。</li>
   </ul>
 
+  <h2 id="cpu">电脑上无法启动 gkill（显示“v3 microarchitecture”）</h2>
+  <p>从 1.1.15 起，gkill 的 Windows 版和 Linux（x86-64）版只能在支持 AVX2 等指令的 CPU 上运行。在不支持的 CPU 上，启动后会立即显示以下内容并退出。</p>
+  <pre>This program can only be run on AMD64 processors with v3 microarchitecture support.</pre>
+  <ul>
+    <li>大致标准：Intel 为第 4 代（2013 年左右）及以后的 Core i 系列，AMD 为 Ryzen 及以后。Celeron、Pentium、Atom 即使是较新的型号也可能不支持。</li>
+    <li>用安装程序安装的 gkill 启动时不显示窗口，因此看不到此提示。如果无法在浏览器中打开，请在命令提示符中运行安装文件夹里的 <code>gkill_server.exe</code> 进行确认。</li>
+    <li>在不支持的电脑上，请使用 1.1.14 及更早的版本。Android 版和 ARM 的 Linux 版不受影响。</li>
+  </ul>
+
   <h2>相关页面</h2>
   <ul>
     <li><a href="getting-started.html">入门指南</a></li>
