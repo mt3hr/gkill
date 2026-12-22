@@ -20,7 +20,7 @@
   <ul>
     <li><strong>Windows</strong> : exécutez <code>gkill_setup_…exe</code> (les droits d'administrateur ne sont pas nécessaires). Si vous choisissez « Installation rapide », un compte est créé avec votre nom d'utilisateur Windows et vous pouvez entrer sans mot de passe depuis ce PC (dans ce cas, l'étape « 2. » suivante n'est pas nécessaire). Pour choisir vous-même le nom du compte, le mot de passe et les extensions, choisissez « Personnalisée ». À la fin, gkill s'ouvre dans le navigateur. Ensuite, il démarre automatiquement quand vous vous connectez à Windows, et vous pouvez l'ouvrir depuis « gkill » dans le menu Démarrer.</li>
     <li><strong>Android</strong> : installez l'APK et lancez l'application. Au premier lancement, autorisez « Accès à tous les fichiers » (les enregistrements sont conservés dans <code>/sdcard/gkill</code>).</li>
-    <li><strong>Autres</strong> : lancez <code>gkill.exe</code> (il s'ouvre dans sa propre fenêtre) ou <code>gkill_server</code>. Avec <code>gkill_server</code>, ouvrez <code>http://localhost:9999</code> dans le navigateur. Au premier démarrage, <code>gkill.exe</code> télécharge depuis internet le composant de sa fenêtre (une ancienne version d'Electron) et l'utilise. Sauf raison particulière, lancez <code>gkill_server</code> et ouvrez-le dans le navigateur.</li>
+    <li><strong>Autres</strong> : lancez <code>gkill_server</code> et ouvrez <code>http://localhost:9999</code> dans le navigateur. Pour l'utiliser dans sa propre fenêtre, voir plus bas « Je veux l'ouvrir comme une application sur l'ordinateur ».</li>
   </ul>
   <div class="tip">
     <strong>PC pouvant exécuter gkill :</strong> les versions Windows et Linux (x86-64) nécessitent un processeur avec AVX2 (à titre indicatif, Intel Core i de 4e génération ou ultérieur, ou AMD Ryzen ou ultérieur). Si gkill ne démarre pas, consultez <a href="troubleshooting.html#cpu">Quand une erreur s'affiche</a>.
@@ -107,13 +107,22 @@
   <table>
     <tr><th>Utilisation</th><th>Comment mettre à jour</th></tr>
     <tr><td>Programme d'installation Windows</td><td>Exécutez le nouveau <code>gkill_setup_…exe</code> et choisissez « Mettre à jour vers la version … ». La migration se fait aussi automatiquement</td></tr>
-    <tr><td><code>gkill.exe</code> sous Windows</td><td>Remplacez-le par le nouveau <code>gkill.exe</code> et lancez-le. La migration se fait automatiquement au démarrage</td></tr>
     <tr><td>Android</td><td>Installez le nouvel APK et lancez-le. La migration se fait automatiquement au démarrage</td></tr>
     <tr><td><code>gkill_server</code></td><td>Arrêtez le serveur, exécutez <code>gkill_server migrate</code> avec la nouvelle version, puis démarrez-le</td></tr>
   </table>
   <div class="tip">
     <strong>Astuce :</strong> <code>gkill_server migrate --dry_run</code> affiche seulement le contenu de la migration, sans rien modifier. Si vous exécutez à nouveau le programme d'installation, vous pouvez aussi choisir, en plus de la mise à jour, de réparer, d'ajouter ou de retirer des extensions, de modifier la connexion à l'IA ou de désinstaller. Lors de la désinstallation, il vous demande s'il faut supprimer les données d'enregistrement (<code>gkill</code> dans votre dossier personnel). Par défaut, elles sont conservées. Si gkill ne démarre plus après une mise à jour, voir « Quand gkill ne démarre plus après une mise à jour » dans <a href="troubleshooting.html">Quand une erreur s'affiche</a>.
   </div>
+
+  <h3 id="desktop-app">Passer de l'application de bureau (gkill.exe)</h3>
+  <p>L'application de bureau <code>gkill.exe</code>, qui s'ouvrait dans sa propre fenêtre, est abandonnée. Vous pouvez passer au programme d'installation ou à <code>gkill_server</code> en gardant vos enregistrements tels quels.</p>
+  <ol>
+    <li>Si le bloc-notes contient du texte non enregistré, enregistrez-le, puis fermez <code>gkill.exe</code>. Le texte non enregistré et les conditions de recherche des colonnes ne sont pas repris dans le navigateur.</li>
+    <li>Avec le programme d'installation, choisissez « Personnalisée » et saisissez dans « Identifiant » le même identifiant qu'aujourd'hui. Avec un autre identifiant, gkill s'ouvre sur un compte sans enregistrements. Le compte existant n'est pas modifié (le mot de passe saisi ne remplace pas le sien).</li>
+    <li>Avec <code>gkill_server</code> du zip, exécutez <code>gkill_server migrate</code> avant de le lancer (<code>gkill.exe</code> le faisait automatiquement à chaque démarrage).</li>
+    <li>Pour l'utiliser dans sa propre fenêtre, installez-le comme application depuis le navigateur, comme indiqué plus haut dans « Je veux l'ouvrir comme une application sur l'ordinateur ».</li>
+    <li>Vous pouvez supprimer vous-même l'ancien <code>gkill.exe</code> et <code>gkill/lib/base_directory</code> dans votre dossier personnel (les éléments de fenêtre qu'utilisait <code>gkill.exe</code>).</li>
+  </ol>
 
   <h2>Éléments de l'écran (écran d'inscription du compte)</h2>
   <table>

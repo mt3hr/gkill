@@ -109,6 +109,7 @@
             <ConfirmLogoutDialog @requested_logout="(close_database: boolean) => logout(close_database)"
                 ref="confirm_logout_dialog" />
             <ConfirmSaveDuplicatedSharedDataDialog :entry="duplicated_shared_entry"
+                :is_duplicated="!is_shared_entry_pending"
                 @requested_save="save_duplicated_shared_data" @requested_cancel="skip_duplicated_shared_data"
                 ref="confirm_save_duplicated_shared_data_dialog" />
             <HelpDialog screen_name="saihate" ref="help_dialog" />
@@ -171,6 +172,7 @@ const {
     app_content_width,
     is_loading,
     duplicated_shared_entry,
+    is_shared_entry_pending,
 
     // Methods
     write_errors,

@@ -68,7 +68,7 @@ func TestErrorCodeHTTPStatus_Distribution(t *testing.T) {
 		http.StatusUnauthorized:          4,
 		http.StatusForbidden:             6,
 		http.StatusNotFound:              22,
-		http.StatusConflict:              23,
+		http.StatusConflict:              24,
 		http.StatusRequestEntityTooLarge: 1,
 		http.StatusTooManyRequests:       1,
 		http.StatusInternalServerError:   262,

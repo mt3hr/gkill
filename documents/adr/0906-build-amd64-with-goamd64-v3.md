@@ -43,6 +43,8 @@ gkill の配布物はこれまで指定しておらず、新しい CPU でも、
 - 意味検索の行列計算（`semantic`）は、もともと実行時に CPU を調べて AVX2 の経路を選んでいるので、変わらない。
 - どこか1か所でも指定が抜けると、その配布物だけ `v1` のまま出て、エラーにもならない。`src/tools/__tests__/release_scripts.test.mjs` が package.json の amd64 の `go build` 全部・インストーラー・テスト用 exe の環境変数を確かめる。
 
+**追記（2026-12-22）:** デスクトップアプリ版 `gkill.exe` を廃止したので（[ADR-1008](1008-remove-desktop-app-gkill-exe.md)）、`build_windows_amd64_app` と `install_app` は無くなった。上の一覧のうち残るのは `build_windows_amd64`・`build_linux_amd64`・インストーラー・テスト用 exe。
+
 ## Evidence
 
 `GOAMD64=v3 go build` でビルドした `gkill_server.exe` を `go version -m` で見ると `build GOAMD64=v3` が入り、この開発機（AVX2 あり）で起動する。

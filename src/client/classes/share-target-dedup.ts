@@ -22,6 +22,14 @@ export const SHARE_DEDUP_CACHE_NAME = 'gkill-share-dedup-cache'
 /** 受信履歴の本体（JSON 配列）を入れている Cache のキー。 */
 export const SHARE_DEDUP_LEDGER_CACHE_KEY = '/__gkill_share_dedup/ledger'
 
+/**
+ * 保存の確認を待っている共有（JSON 配列）を入れている Cache のキー。
+ * ページ遷移で届いた共有はここへ置くだけで保存しない。ほかのサイトのフォームも /share-target へ
+ * ページ遷移で送れるので、確認せずに保存すると、ほかのサイトが利用者のセッションで記録を足せてしまう（ADR-0724）。
+ * 受信履歴（保存済み）とは分ける。混ぜると、まだ保存していない共有が重複として扱われる。
+ */
+export const SHARE_PENDING_CACHE_KEY = '/__gkill_share_dedup/pending'
+
 /** 同じ内容とみなす期間（24時間）。これを過ぎた共有は普通に保存する。 */
 export const SHARE_DEDUP_WINDOW_MILLI_SECONDS = 24 * 60 * 60 * 1000
 
@@ -126,12 +134,38 @@ export function append_share_ledger(entries: Array<ShareLedgerEntry>, entry: Sha
 
 /** 受信履歴を読む。Cache が無い環境でも、不正な JSON でも例外を投げず空で返す。 */
 export async function read_share_ledger(): Promise<Array<ShareLedgerEntry>> {
+    return read_share_entries(SHARE_DEDUP_LEDGER_CACHE_KEY)
+}
+
+/** 確認を待っている共有を読む。 */
+export async function read_share_pending(): Promise<Array<ShareLedgerEntry>> {
+    return read_share_entries(SHARE_PENDING_CACHE_KEY)
+}
+
+/** 確認を待っている共有を書く。応答を返す前に必ず await すること。 */
+export async function write_share_pending(entries: Array<ShareLedgerEntry>): Promise<void> {
+    return write_share_entries(SHARE_PENDING_CACHE_KEY, entries)
+}
+
+/** 確認を待っている共有の1件を id で探す。 */
+export async function find_share_pending_entry_by_id(id: string): Promise<ShareLedgerEntry | null> {
+    const entries = await read_share_pending()
+    return entries.find((entry) => entry.id === id) ?? null
+}
+
+/** 確認を待っている共有から1件を消す（保存した・保存しないと決めたとき）。 */
+export async function remove_share_pending_entry(id: string): Promise<void> {
+    const entries = await read_share_pending()
+    await write_share_pending(entries.filter((entry) => entry.id !== id))
+}
+
+async function read_share_entries(key: string): Promise<Array<ShareLedgerEntry>> {
     if (typeof caches === 'undefined') {
         return []
     }
     try {
         const cache = await caches.open(SHARE_DEDUP_CACHE_NAME)
-        const cached = await cache.match(SHARE_DEDUP_LEDGER_CACHE_KEY)
+        const cached = await cache.match(key)
         if (!cached) {
             return []
         }
@@ -151,12 +185,16 @@ export async function read_share_ledger(): Promise<Array<ShareLedgerEntry>> {
 
 /** 受信履歴を書く。応答を返す前に必ず await すること（SWはその後すぐ止まりうる）。 */
 export async function write_share_ledger(entries: Array<ShareLedgerEntry>): Promise<void> {
+    return write_share_entries(SHARE_DEDUP_LEDGER_CACHE_KEY, entries)
+}
+
+async function write_share_entries(key: string, entries: Array<ShareLedgerEntry>): Promise<void> {
     if (typeof caches === 'undefined') {
         return
     }
     try {
         const cache = await caches.open(SHARE_DEDUP_CACHE_NAME)
-        await cache.put(SHARE_DEDUP_LEDGER_CACHE_KEY, new Response(JSON.stringify(entries), {
+        await cache.put(key, new Response(JSON.stringify(entries), {
             headers: { 'Content-Type': 'application/json' },
         }))
     } catch (err: unknown) {
@@ -168,6 +206,18 @@ export async function write_share_ledger(entries: Array<ShareLedgerEntry>): Prom
 export async function find_share_ledger_entry_by_id(id: string): Promise<ShareLedgerEntry | null> {
     const entries = await read_share_ledger()
     return entries.find((entry) => entry.id === id) ?? null
+}
+
+/**
+ * 共有の入口へのページ遷移を保存してよいか。
+ *
+ * OS の共有シートからも、ほかのサイトのフォームからも、/share-target へはページ遷移（mode: navigate）で届き、
+ * Service Worker からは見分けられない。だからページ遷移では保存せず、画面で確認させる。
+ * 確認のあと画面が fetch で送り直したもの（navigate でない）だけを保存する。ほかのサイトのページの fetch は
+ * そのサイトの Service Worker へ行き、こちらへは届かない。
+ */
+export function may_save_shared_request(request_mode: string): boolean {
+    return request_mode !== 'navigate'
 }
 
 /**

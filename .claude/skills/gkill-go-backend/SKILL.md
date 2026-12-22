@@ -23,7 +23,7 @@ Key packages:
 - `gkill/dao/` — Data access layer with `GkillDAOManager` managing SQLite3 databases
 - `gkill/dao/reps/` — Repository interfaces and implementations for each data type.
 
-**Key dependencies:** gorilla/mux, modernc.org/sqlite (pure Go), spf13/cobra+viper, asticode/go-astilectron, SherClockHolmes/webpush-go, go-git/go-git, twpayne/go-gpx, nicksnyder/go-i18n/v2, google/uuid
+**Key dependencies:** gorilla/mux, modernc.org/sqlite (pure Go), spf13/cobra+viper, SherClockHolmes/webpush-go, go-git/go-git, twpayne/go-gpx, nicksnyder/go-i18n/v2, google/uuid
 
 **Doc comments:** `dao/reps/*_repository.go` のインターフェースメソッドは **461/461 documented**、`gkill_server_api` の HandleXxx は **110/110 handlers documented**。どちらも verify_docs が網羅率を自動チェックするので、メソッドやハンドラを追加したら doc コメントも書くこと。共通の仕様の全文は基底 `dao/reps/repository.go` に1回だけ書き、型別ファイルは「Xxx の仕様は Repository.Xxx を参照。」の1行参照＋差分のみにする（457箇所へ複製すると食い違いの原因になるため）。ハンドラは「1行説明 / 空行 / パス・HTTPメソッド・認証区分 / req_res 型」の形式。
 
@@ -260,6 +260,7 @@ Web クライアント側は生成せず、`gkill-api.test.ts`「endpoint addres
 - Web Push の送り先は `gkill_notification.ValidateEndpoint` を通し、送るときは `TargetsToSend`（重複を除き、上限まで）で選んだ行へ `NewPushClient`（safefetch・リダイレクトに従わない）で送る。登録は `notificationTargetMutex` の中で「数える → 足す → 古い行を消す」を行い、同じ送り先なら置き換え、異なる送り先は1人 `MaxTargetsPerUser` 件まで（今の公開鍵の行だけを数える）
 - `GKILL_PPROF_ADDR` はループバックのときだけ待ち受ける（認証が無く、ヒープの中身を出すため）
 - ffmpeg / ffprobe の入力には `-protocol_whitelist`（`ffmpegInputProtocols`）と `-format_whitelist`（`ffmpegInputFormats`）を必ず両方付ける。プロトコルだけだと、動画の名前を付けた DASH や concat の一覧で、記録保管場所の外の動画の絵を取り出せる。**動画・画像の拡張子を足したら `ffmpegInputFormats` も見直す**（漏れた形式はエラーが出ないままサムネイルが作れなくなる）。守るテストは `idf_ffmpeg_input_formats_test.go`
+- vips は `vipsThumbEnv` の環境変数で起動する（`VIPS_BLOCK_UNTRUSTED=1`。ImageMagick・PPM・CSV など、libvips が信頼できない入力向けではないとする読み込みを使わない）。vips は拡張子ではなく中身で形式を決めるので、拡張子の確認では止まらない。HEIF（HEIC・AVIF）は信頼済みの読み込みなので読める。守るテストは `idf_thumb_vips_test.go`
 
 却下案は [ADR-0716](../../../documents/adr/0716-close-local-trust-gaps-and-user-controlled-destinations.md) と [ADR-0717](../../../documents/adr/0717-local-only-rejects-relayed-requests-except-login.md)。
 

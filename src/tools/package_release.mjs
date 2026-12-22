@@ -20,7 +20,6 @@ const RELEASE_DIR = path.join(ROOT, 'release')
 // binaryZipPlan は release/<dir>/<file> を release/<zip> へまとめる一覧
 export function binaryZipPlan(version) {
   return [
-    { dir: 'windows_amd64', file: 'gkill.exe', zip: `windows_amd64_gkill_${version}.zip` },
     { dir: 'windows_amd64', file: 'gkill_server.exe', zip: `windows_amd64_gkill_server_${version}.zip` },
     { dir: 'linux_amd64', file: 'gkill_server', zip: `linux_amd64_gkill_server_${version}.zip` },
     { dir: 'linux_arm64', file: 'gkill_server', zip: `linux_arm64_gkill_server_${version}.zip` },

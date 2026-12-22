@@ -256,7 +256,7 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 | APIハンドラ（個別） | `src/server/gkill/api/gkill_server_api/handle_*.go` | 個別エンドポイントのハンドラ（handle_*.go 139ファイル、実装109 + テスト30） |
 | アクセスログミドルウェア | `src/server/gkill/api/gkill_server_api/gkill_server_api_access_log.go` | gorilla/mux ミドルウェア。全HTTPリクエストのアクセスログを `ACCESS` レベルで記録 |
 | リクエスト/レスポンス型 | `src/server/gkill/api/req_res/` | 全エンドポイントの入出力構造体（224ファイル） |
-| エラーコード定義 | `src/server/gkill/api/message/error_codes.go` | ERR000001〜ERR000481 の定数定義（計440件。欠番41、うち37は存在しないエンドポイントのコードを削除した跡） |
+| エラーコード定義 | `src/server/gkill/api/message/error_codes.go` | ERR000001〜ERR000482 の定数定義（計441件。欠番41、うち37は存在しないエンドポイントのコードを削除した跡） |
 | GkillError / GkillMessage | `src/server/gkill/api/message/` | エラー・メッセージ構造体 |
 | KFTLパーサー | `src/server/gkill/api/kftl/` | KFTL テキストパース・リクエスト生成 |
 | Embed（SPA埋め込み） | `src/server/gkill/api/embed.go` | `//go:embed embed` ディレクティブ |
@@ -270,7 +270,6 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 | パスワード管理CLI | `src/server/gkill/main/common/password_admin.go` | `reset_password` サブコマンド、ローカル管理者セッションの発行 |
 | CLIフラグ定義 | `src/server/gkill/main/common/gkill_options/option.go` | --gkill_home_dir 等のフラグとディレクトリ構成 |
 | gkill_server エントリ | `src/server/gkill/main/gkill_server/main.go` | サーバーモード main() |
-| gkill デスクトップ エントリ | `src/server/gkill/main/gkill/main.go` | デスクトップアプリ main() |
 | Go モジュール定義 | `src/server/go.mod` | Go 1.26.12、モジュールパス |
 
 ### フロントエンド（TypeScript / Vue 3）
@@ -299,7 +298,7 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 | Service Worker | `src/client/serviceWorker.ts` | PWA・キャッシュ・Push通知・Web Share Target |
 | Vuetify 設定 | `src/client/plugins/vuetify.ts` | テーマカラー定義 |
 | i18n 設定 | `src/client/i18n.ts` | 7言語の設定・読み込み |
-| ロケールファイル | `src/locales/*.json` | ja, en, zh, ko, es, fr, de（1249キー/言語） |
+| ロケールファイル | `src/locales/*.json` | ja, en, zh, ko, es, fr, de（1255キー/言語） |
 
 ### その他
 

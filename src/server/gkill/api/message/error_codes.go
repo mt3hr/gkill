@@ -573,4 +573,7 @@ const (
 	RelatedKyouTargetNotFoundError = "ERR000480"
 	// OpenCommandFailedError は「フォルダを開く」「ファイルを開く」のコマンドを起動できなかったとき（サーバ設定のコマンドを直せば直る）
 	OpenCommandFailedError = "ERR000481"
+	// GkillNotificationPublicKeyMismatchError は、Web Push の登録に付いてきた公開鍵がサーバの今の公開鍵と違うとき
+	// （公開鍵を作り直す前のブラウザの購読。送信に使われない行になるので登録しない）。409 です。
+	GkillNotificationPublicKeyMismatchError = "ERR000482"
 )

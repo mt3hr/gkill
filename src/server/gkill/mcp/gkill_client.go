@@ -291,6 +291,11 @@ func responseHasErrors(response *jsonobj.Object) bool {
 	return ok && len(errs) > 0
 }
 
+// uploadPaths は、本文が大きくなりうる（サーバがログインを先に確かめる）経路のうち、MCP が呼ぶもの。
+var uploadPaths = map[string]bool{
+	"/api/upload_files": true,
+}
+
 // Post は JSON を POST して本文を返す。
 func (c *GkillClient) Post(ctx context.Context, pathname string, body *jsonobj.Object) (*jsonobj.Object, error) {
 	target := c.BuildApiURL(pathname)
@@ -308,6 +313,13 @@ func (c *GkillClient) Post(ctx context.Context, pathname string, body *jsonobj.O
 		return nil, NewGkillApiError("Network error at "+pathname+".", jsonobj.Obj("url", target, "message", err.Error(), "cause", nil))
 	}
 	req.Header.Set("Content-Type", "application/json")
+	// アップロードは、本文が大きいとサーバがログインを確かめてから続きを読む。この送り手は session_id を
+	// 本文の末尾に置くので、先にヘッダで知らせる（gkill_server_api/auth_middleware.go の uploadSessionHeader）
+	if uploadPaths[pathname] {
+		if sessionID, ok := body.String("session_id"); ok && sessionID != "" {
+			req.Header.Set("X-Gkill-Session-ID", sessionID)
+		}
+	}
 	// OAuth のログインを中継しているときは、中継元を転送ヘッダで添える（forwarded_for.go。ADR-0715）
 	if forwardedFor := forwardedForFrom(ctx); forwardedFor != "" {
 		req.Header.Set("X-Forwarded-For", forwardedFor)

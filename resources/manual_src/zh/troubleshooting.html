@@ -230,7 +230,6 @@
   <p>更新到新版本后，如果记录数据的迁移还没有完成，gkill 就不会启动。记录并没有消失。</p>
   <ul>
     <li>显示“migration is pending”（迁移尚未完成）时，请在停止服务器的状态下，执行显示的命令（<code>gkill_server --gkill_home_dir "…" migrate</code>），然后重新启动。迁移之前，会把设置数据复制到 <code>gkill/backups</code>。</li>
-    <li><code>gkill.exe</code> 在启动时会自动迁移。无法迁移时，原因会显示在小窗口中。显示“the server is running”（服务器正在运行）时，请先停止使用相同数据的 <code>gkill_server</code>，然后重新启动。</li>
     <li>显示“the data version is newer than this gkill”（数据的版本比这个 gkill 新）时，说明正在用旧版本打开用新版本迁移过的数据。请使用新版本的 gkill。</li>
     <li>想恢复到迁移之前的状态时，停止 gkill，把 <code>gkill/backups</code> 中的副本写回 <code>gkill/configs</code>，然后用旧版本的 gkill 启动。</li>
   </ul>

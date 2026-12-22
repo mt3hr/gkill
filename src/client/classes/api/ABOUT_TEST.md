@@ -22,6 +22,7 @@ Vitest
 | `src/client/__tests__/unit/api/collect-inited-tag-names.test.ts` | デフォルトでチェックされるタグ名の収集。ツリーのまとめ用の項目（フォルダ・ルート）を混ぜないこと（混ぜるとAND検索が必ず0件になる） |
 | `src/client/__tests__/unit/api/yield-to-main.test.ts` | 大量応答の処理をメインスレッドへ譲る分割（数十万件でUIが固まらないようにするための分割実行。テストではダミーのチャンクを使う） |
 | `src/client/__tests__/unit/api/gkill-api-bad-response.test.ts` | `gkill_fetch()` が JSON 以外の応答（プロキシの HTML エラーページ等）を `bad_response`（ERR900100）の合成応答にすること。JSON なら 500 でも本文を読むこと・Content-Type の無いモックはそのまま通すこと |
+| `src/client/__tests__/unit/api/upload-request-session-first.test.ts` | アップロードの3つの要求で、`JSON.stringify` した本文の `session_id` がファイルの中身より前に並ぶこと（ADR-0722。サーバは 32MB を超える本文の先頭でログインを確かめる） |
 | `src/client/__tests__/unit/api/get-typed-kyou-dtos.test.ts` | `get_typed_kyou_dtos()`（カレンダー表示が型付きデータをまとめて取得する関数）。ID を `/api/get_kyous_mcp` の上限件数ずつに分けること（`FindQuery.IDs` の上限を超えるとエラーを出さずに0件になる）、同時に送る要求数の上限、同じ記録の複数の行（開始・終了など）を1回だけ問い合わせること、列の検索条件を送信データに含めないこと、`next_cursor` で続きのページを取ること、エラーで残りを送らないこと。通信しない派生（共有・HTML 出力）は `get_kyous_mcp` を呼ばず埋め込みの型付きデータから組み立て、一覧の行を書き換えないこと |
 
 ## テスト内容

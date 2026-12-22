@@ -59,6 +59,9 @@ export class ServerConfig {
     /** ワード検索の索引をメモリに置くか。false ならディスクに置く。変更はサーバの再起動後に反映される */
     is_fts_cache_in_memory: boolean
 
+    /** ブックマークのアイコンを外部の favicon サービス（ホスト名を送る）から取るか。項目の無い古いサーバの応答では true */
+    fetch_urlog_favicon: boolean
+
     async clone(): Promise<ServerConfig> {
         const server_config = new ServerConfig()
         server_config.is_loaded = this.is_loaded
@@ -86,6 +89,7 @@ export class ServerConfig {
         server_config.disable_semantic = this.disable_semantic
         server_config.is_semantic_disabled_by_option = this.is_semantic_disabled_by_option
         server_config.is_fts_cache_in_memory = this.is_fts_cache_in_memory
+        server_config.fetch_urlog_favicon = this.fetch_urlog_favicon
         return server_config
     }
 
@@ -115,6 +119,7 @@ export class ServerConfig {
         this.disable_semantic = false
         this.is_semantic_disabled_by_option = false
         this.is_fts_cache_in_memory = true
+        this.fetch_urlog_favicon = true
     }
 
 }

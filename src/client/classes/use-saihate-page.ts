@@ -10,7 +10,7 @@ import { useTheme } from 'vuetify'
 import { GkillMessageCodes } from '@/classes/api/message/gkill_message'
 import { GkillErrorCodes } from '@/classes/api/message/gkill_error'
 import { parse_bool_loose } from '@/classes/service-worker-utils'
-import { find_share_ledger_entry_by_id, force_save_shared_payload, type ShareLedgerEntry } from '@/classes/share-target-dedup'
+import { find_share_ledger_entry_by_id, find_share_pending_entry_by_id, force_save_shared_payload, remove_share_pending_entry, type ShareLedgerEntry } from '@/classes/share-target-dedup'
 import { useScopedEnterForKFTL } from '@/classes/use-scoped-enter-for-kftl'
 import { useRoute } from 'vue-router'
 import { reset_dialog_history } from '@/classes/use-dialog-history-stack'
@@ -58,6 +58,8 @@ export function useSaihatePage() {
 
     /** 重複と判定された共有。確認ダイアログに中身と保存済み時刻を出すために持つ */
     const duplicated_shared_entry: Ref<ShareLedgerEntry | null> = ref(null)
+    // true なら duplicated_shared_entry はまだ保存していない共有（保存の確認を待っている。ADR-0724）
+    const is_shared_entry_pending: Ref<boolean> = ref(false)
 
     const is_loading = ref(true)
 
@@ -168,6 +170,19 @@ export function useSaihatePage() {
         await reset_dialog_history()
         await router.replace('/saihate')
 
+        if (share_result === 'confirm') {
+            // 共有の入口へのページ遷移は保存されずに、ここへ送られてくる（ほかのサイトのフォームと見分けられないため）
+            const entry = share_entry_id ? await find_share_pending_entry_by_id(share_entry_id) : null
+            if (!entry) {
+                notify_failed_save_shared_data()
+                return true
+            }
+            duplicated_shared_entry.value = entry
+            is_shared_entry_pending.value = true
+            confirm_save_duplicated_shared_data_dialog.value?.show()
+            return true
+        }
+
         if (share_result === 'duplicate') {
             const entry = share_entry_id ? await find_share_ledger_entry_by_id(share_entry_id) : null
             if (!entry) {
@@ -176,6 +191,7 @@ export function useSaihatePage() {
                 return true
             }
             duplicated_shared_entry.value = entry
+            is_shared_entry_pending.value = false
             confirm_save_duplicated_shared_data_dialog.value?.show()
             return true
         }
@@ -217,7 +233,7 @@ export function useSaihatePage() {
         write_errors([error])
     }
 
-    /** 重複を承知で保存し直す。保存はServiceWorkerの共有ハンドラを通す（実装を2つに割らない） */
+    /** 確認のうえで保存する（重複を承知の保存し直しも同じ）。保存はServiceWorkerの共有ハンドラを通す（実装を2つに割らない） */
     async function save_duplicated_shared_data(): Promise<void> {
         const entry = duplicated_shared_entry.value
         if (!entry) {
@@ -225,6 +241,9 @@ export function useSaihatePage() {
             return
         }
         if (await force_save_shared_payload(entry.payload)) {
+            if (is_shared_entry_pending.value) {
+                await remove_share_pending_entry(entry.id)
+            }
             await notify_saved_shared_data()
             return
         }
@@ -232,8 +251,13 @@ export function useSaihatePage() {
     }
 
     async function skip_duplicated_shared_data(): Promise<void> {
+        const is_pending = is_shared_entry_pending.value
+        const entry = duplicated_shared_entry.value
+        if (is_pending && entry) {
+            await remove_share_pending_entry(entry.id)
+        }
         const message = new GkillMessage()
-        message.message = i18n.global.t("SKIPPED_DUPLICATED_SHARED_DATA_MESSAGE")
+        message.message = i18n.global.t(is_pending ? "SKIPPED_SHARED_DATA_MESSAGE" : "SKIPPED_DUPLICATED_SHARED_DATA_MESSAGE")
         message.message_code = GkillMessageCodes.skipped_duplicated_shared_data
         write_messages([message])
 
@@ -455,6 +479,7 @@ export function useSaihatePage() {
         app_content_width,
         is_loading,
         duplicated_shared_entry,
+        is_shared_entry_pending,
 
         // Methods
         write_errors,

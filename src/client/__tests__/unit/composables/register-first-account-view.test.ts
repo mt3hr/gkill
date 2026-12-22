@@ -86,6 +86,19 @@ describe('初回登録', () => {
         expect(Object.values(view.field_errors.value).join('')).toBe('')
     })
 
+    test('短すぎるパスワードは、その欄の下に出してサーバへ送らない', async () => {
+        const { view, emits, calls } = mount()
+        fill(view)
+        view.password.value = view.password_retype.value = 'short'
+        view.admin_password.value = view.admin_password_retype.value = 'short'
+
+        expect(await view.try_register_account()).toBe(false)
+        expect(view.field_errors.value.password).toBe('PASSWORD_TOO_SHORT_MESSAGE')
+        expect(view.field_errors.value.admin_password).toBe('PASSWORD_TOO_SHORT_MESSAGE')
+        expect(calls, '短いパスワードをサーバへ送った').toEqual([])
+        expect(emits).not.toHaveBeenCalled()
+    })
+
     test('管理者のセッションを捨ててから、登録した利用者でログインして最初の画面へ移る', async () => {
         const { view, calls } = mount()
         fill(view)

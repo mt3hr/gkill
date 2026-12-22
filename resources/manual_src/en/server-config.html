@@ -21,6 +21,10 @@
     <strong>For the smartphone (Android) app:</strong> The server running inside the app also follows the settings on this screen. If you write only this device's network address in “Address” (for example <code>192.168.0.10:9999</code>), the app's own screen can no longer connect to the server. To make it available to other devices as well, use <code>0.0.0.0:9999</code>, or leave the part before the colon empty, as in <code>:9999</code> (just <code>9999</code> without the colon also makes the screen fail to open). Also, if you change the port or “Enable TLS” and apply, the app reopens the screen at the new address and you need to log in again.
   </div>
 
+  <div class="tip">
+    <strong>When exposing gkill to the outside:</strong> If you expose gkill through something on the same computer that relays connections as they are (port forwarding, an SSH tunnel, a reverse proxy, and so on), connections from outside also look like "connections from this computer". In that case "Allow Local Access Only" and "No password on this PC" also apply to people outside, so turn both off before exposing gkill.
+  </div>
+
   <h3>Make it open with https (TLS)</h3>
   <ol>
     <li>Press “Generate Self-Signed TLS Files”. The places to write the certificate and key (“TLS CERT File” and “TLS KEY File”) are shown; press “Create”. Files with the same names are overwritten.</li>
@@ -29,7 +33,7 @@
   </ol>
   <p>“Enable TLS” can be saved only when files actually exist at the places written in “TLS CERT File” and “TLS KEY File”. Otherwise “Certificate file has not been created” appears. To use a certificate you prepared yourself, write its locations in those two fields.</p>
   <div class="tip">
-    <strong>Tip:</strong> What “Generate Self-Signed TLS Files” makes is a certificate you made yourself (not signed by a certificate authority). The first time you open it, the browser shows a warning. If you know it is the computer running gkill, trust the certificate and continue.
+    <strong>Tip:</strong> What “Generate Self-Signed TLS Files” makes is a certificate you made yourself (not signed by a certificate authority). The first time you open it, the browser shows a warning. If you know it is the computer running gkill, trust the certificate and continue. The certificate is made so that it can be used only for the names <code>localhost</code>, <code>127.0.0.1</code> and <code>::1</code>. Even if you register it as trusted, its key cannot be used to impersonate other sites.
   </div>
 
   <h3>Use different profiles</h3>
@@ -83,6 +87,10 @@
     <tr>
       <td>Keep the keyword search index in memory</td>
       <td>When selected (the default), the index that speeds up keyword search is kept in memory. When cleared, it is kept on disk, which uses less memory. The change takes effect after the server restarts. The index is rebuilt every time the server starts, and until it is ready, search works as before. The search results are the same either way.</td>
+    </tr>
+    <tr>
+      <td>Get bookmark icons from an external service</td>
+      <td>When checked (the default), saving a bookmark sends its host name (for example <code>example.com</code>) to Google's favicon service to get the icon. Uncheck it to stop fetching icons. The page title, description and image are taken from the page itself.</td>
     </tr>
     <tr>
       <td>Enable TLS</td>

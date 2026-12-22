@@ -45,9 +45,6 @@ npm run go_mod
 
 # 4. ビルド＆インストール（サーバーモード）
 npm run install_server
-
-# 5. または、デスクトップアプリモード（Windows限定）
-npm run install_app
 ```
 
 ### 確認
@@ -75,7 +72,6 @@ gkill_server version
 |---|---|
 | `npm run install_server` | フルビルド → `go install`（ヘッドレスHTTPサーバー） |
 | `npm run build_test_server` | フルビルド → `go build -o build/test_bin/gkill_server(.exe)`（テスト用。E2E とその記録はこれだけを使う。`go install` しないので、PATH にある本番の exe を上書きしない。`npm test` の先頭） |
-| `npm run install_app` | フルビルド → `go install`（デスクトップアプリ、`-H windowsgui`付き） |
 | `npm run go_install` | Goのみインストール（フロントエンド再ビルドなし） |
 | `npm run go_mod` | `go.mod`と`go.sum`を再生成 |
 
@@ -161,7 +157,6 @@ GitHub の Code scanning アラートをローカルで再現するためのコ�
 | コマンド | ターゲット |
 |---|---|
 | `npm run build_windows_amd64` | Windows x86_64（gkill_server.exe、CGO_ENABLED=0） |
-| `npm run build_windows_amd64_app` | Windows x86_64（gkill.exe、デスクトップアプリ、CGO_ENABLED=0） |
 | `npm run build_linux_amd64` | Linux x86_64（CGO_ENABLED=0） |
 | `npm run build_linux_arm64` | Linux ARM64（CGO_ENABLED=0、クロスコンパイラ不要） |
 | `npm run build_linux_arm` | Linux ARM（CGO_ENABLED=0、クロスコンパイラ不要） |
@@ -283,7 +278,6 @@ SQLite3 ドライバは pure Go 実装（`modernc.org/sqlite`）のため、CGO 
 ### Windows向けビルド時の追加処理
 
 - `rsrc`ツールでアイコン（`public/favicon.ico`）をリソースとして埋め込み
-- デスクトップアプリ（gkill.exe）は`-ldflags "-s -w -H windowsgui"`でコンソールウィンドウを非表示に
 
 バイナリサイズの削減は `strip` コマンドではなく、ビルド時の `-trimpath -ldflags "-s -w"` で行っている。
 

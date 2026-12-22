@@ -19,7 +19,7 @@ gkill API のエラーコードとメッセージコードの定数定義、お�
 | `redact.go` | `RedactEnvironmentSpecific` — レスポンスへ載る自由文からホームのユーザー名・メールアドレスを伏せる（[ADR-0707](../../../../../documents/adr/0707-redact-environment-specific-strings.md)） |
 | `redact_test.go` | 伏せ方の表駆動テスト（形は残す・二重適用しない・`@example.` は残す） |
 | `gkill_message.go` | `GkillMessage` 構造体 — `MessageCode` + `Message` + `Level`（`info` デフォルト / `warning`）。`GkillMessages`（nil を `[]` で出す） |
-| `error_codes.go` | エラーコード定数（440 定数: `ERR000001` 〜 `ERR000481`、欠番 41。うち 37 は存在しないエンドポイント（`get_gkill_info` / `get_kftl_template` / `update_*_struct` 等）のコードを 2026-09-14 に削除した跡。ADR-0709） |
+| `error_codes.go` | エラーコード定数（441 定数: `ERR000001` 〜 `ERR000482`、欠番 41。うち 37 は存在しないエンドポイント（`get_gkill_info` / `get_kftl_template` / `update_*_struct` 等）のコードを 2026-09-14 に削除した跡。ADR-0709） |
 | `message_codes.go` | メッセージコード定数（99 定数: `MSG000001` 〜 `MSG000106`、欠番 7） |
 | `http_status.go` | エラーコード → HTTP ステータス対応表（`errorCodeHTTPStatus`、`HTTPStatusOf` / `HTTPStatusForErrors`） |
 | `http_status_test.go` | 全エラーコードが対応表に載っていることを `error_codes.go` のソーススキャンで確かめるテスト |
@@ -80,7 +80,7 @@ type GkillMessage struct {
 
 値の一覧は `reasonTokens` / `errorKinds` の1つのスライスにまとめてあり、Web 側の表（`src/client/classes/api/message/error-hints.ts`）と `error-hints.test.ts` が一致を確かめる。
 
-## エラーコード体系（440 コード）
+## エラーコード体系（441 コード）
 
 | コード範囲 | カテゴリ |
 |-----------|---------|
@@ -111,6 +111,7 @@ type GkillMessage struct {
 | `ERR000477` 〜 `ERR000479` | ファイルの中・意味検索の状態・関わりのある記録の API のリクエスト不正（477。400）・応答の JSON 化の失敗（478。500）・処理の失敗（479。500）（ADR-0125・0127） |
 | `ERR000480` | 周辺を調べる記録が見つからない（404。ADR-0127） |
 | `ERR000481` | 「フォルダを開く」「ファイルを開く」のコマンドを起動できない（500） |
+| `ERR000482` | Web Push の登録に付いてきた公開鍵が、サーバの今の公開鍵と違う（409。作り直す前の購読は送信に使われないので登録しない） |
 
 `ERR9000xx` 台はフロントエンドだけで番号を振るコードで、Go 側の `error_codes.go` には存在しない（定義元は `src/client/classes/api/message/gkill_error.ts`、現在103定数）。番号が衝突しないよう範囲を分けてあるので、Go 側でこの範囲を使ってはならない。
 

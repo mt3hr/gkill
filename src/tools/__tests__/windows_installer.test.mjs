@@ -148,6 +148,17 @@ describe('gkill.iss', () => {
     expect(toolsMemo).toContain("CustomMessage('SemanticTaskName')")
   })
 
+  test('アカウントの画面で決めるパスワードは、空欄でなければ 8 文字以上にする（画面と setup の最小の文字数と同じ）', () => {
+    const code = codeSection(ISS)
+    const next = code.slice(code.indexOf('function NextButtonClick('), code.indexOf('procedure CancelButtonClick('))
+    expect(next).toContain("((AccountPage.Values[1] <> '') and (Length(AccountPage.Values[1]) < 8))")
+    expect(next).toContain("((AccountPage.Values[3] <> '') and (Length(AccountPage.Values[3]) < 8))")
+    expect(next).toContain("CustomMessage('AccountErrorPasswordTooShort')")
+    for (const lang of ['ja', 'en', 'zh', 'ko', 'es', 'fr', 'de']) {
+      expect(ISS).toContain(`${lang}.AccountErrorPasswordTooShort=`)
+    }
+  })
+
   test('追加ツールは、ページで選ばれたときと無人実行の /GKILLTOOLS のときだけ、setup が終わった後に入れる・外す', () => {
     const code = codeSection(ISS)
     // 無人実行と、保守で別のことを選んだとき（更新・修復）はページを出さない。無人でもページは「通る」ので、出さないと決める所で止める

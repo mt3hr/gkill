@@ -22,8 +22,9 @@ import (
 
 func fillSkipTestServerConfig() *server_config.ServerConfig {
 	return &server_config.ServerConfig{
-		URLogTimeout:   5 * time.Second,
-		URLogUserAgent: "gkill-test",
+		URLogTimeout:      5 * time.Second,
+		URLogUserAgent:    "gkill-test",
+		FetchURLogFavicon: true,
 	}
 }
 
@@ -114,6 +115,32 @@ func TestURLogFillSkipping_FaviconOnlySkipStillFillsMetadata(t *testing.T) {
 	}
 	if urlog.FaviconImage != "" {
 		t.Errorf("skip したはずの favicon が埋まっている: %d chars", len(urlog.FaviconImage))
+	}
+}
+
+// サーバ設定でアイコンの取得を止めていれば、外部の favicon サービスへホスト名を送らない。
+// ページ本文の取得（題名・説明・画像）は止めない。
+func TestURLogFill_ServerConfigStopsFaviconFetch(t *testing.T) {
+	pageBodyCalls := 0
+	overridePageBodyFetch(t, func(_ string, _ time.Duration, _ string, _ bool, _ string) ([]byte, error) {
+		pageBodyCalls++
+		return []byte("<html><head><title>T</title></head></html>"), nil
+	})
+	overrideFaviconFetchFunc(t, func(hostname string) ([]byte, error) {
+		t.Errorf("サーバ設定で止めたのに favicon の取得が飛んだ: hostname=%q", hostname)
+		return nil, fmt.Errorf("unexpected favicon request")
+	})
+	cfg := fillSkipTestServerConfig()
+	cfg.FetchURLogFavicon = false
+	urlog := &URLog{URL: "https://example.com/page"}
+	if err := urlog.FillURLogField(cfg, nil); err != nil {
+		t.Fatalf("FillURLogField failed: %v", err)
+	}
+	if pageBodyCalls != 1 {
+		t.Errorf("アイコンを止めただけなのにページ本文を取っていない: calls=%d", pageBodyCalls)
+	}
+	if urlog.FaviconImage != "" {
+		t.Errorf("取っていないはずのアイコンが入っている")
 	}
 }
 

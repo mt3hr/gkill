@@ -21,6 +21,10 @@
     <strong>Con la aplicación para teléfonos (Android):</strong> el servidor que funciona dentro de la aplicación también sigue la configuración de esta pantalla. Si en «Dirección» escribe solo la dirección de este dispositivo en la red (por ejemplo, <code>192.168.0.10:9999</code>), la propia pantalla de la aplicación deja de conectarse al servidor. Para abrirlo también a otros dispositivos, ponga <code>0.0.0.0:9999</code> o deje vacío lo que va antes de los dos puntos, como en <code>:9999</code> (si omite los dos puntos y pone solo <code>9999</code>, la pantalla tampoco se abre). Además, si cambia el puerto o «Habilitar TLS» y aplica, la aplicación vuelve a abrir la pantalla con la nueva dirección y hay que volver a iniciar sesión.
   </div>
 
+  <div class="tip">
+    <strong>Al exponer gkill al exterior:</strong> Si expone gkill mediante algo en el mismo equipo que reenvía las conexiones tal cual (reenvío de puertos, un túnel SSH, un proxy inverso, etc.), las conexiones externas también parecen «conexiones desde este equipo». En ese caso, «Permitir solo acceso local» y «Sin contraseña en este PC» también se aplican a personas de fuera, así que desactive ambas opciones antes de exponerlo.
+  </div>
+
   <h3>Quiero poder abrirlo con https (TLS)</h3>
   <ol>
     <li>Pulse «Generar archivos TLS autofirmados». Aparecen los lugares donde se escribirán el certificado y la clave («Archivo TLS CERT» y «Archivo TLS KEY»); pulse «Crear». Si ya hay archivos con el mismo nombre, se sobrescriben.</li>
@@ -29,7 +33,7 @@
   </ol>
   <p>«Habilitar TLS» solo se puede guardar si los archivos existen de verdad en los lugares escritos en «Archivo TLS CERT» y «Archivo TLS KEY». Si no, aparece «El archivo de certificado no ha sido creado». Para usar un certificado propio, escriba su ubicación en esos 2 campos.</p>
   <div class="tip">
-    <strong>Consejo:</strong> lo que crea «Generar archivos TLS autofirmados» es un certificado hecho por usted mismo (sin la firma de una autoridad de certificación). La primera vez que lo abra, el navegador mostrará una advertencia. Si sabe que es el ordenador donde funciona gkill, confíe en ese certificado y continúe.
+    <strong>Consejo:</strong> lo que crea «Generar archivos TLS autofirmados» es un certificado hecho por usted mismo (sin la firma de una autoridad de certificación). La primera vez que lo abra, el navegador mostrará una advertencia. Si sabe que es el ordenador donde funciona gkill, confíe en ese certificado y continúe. El certificado se crea para que solo sirva para los nombres <code>localhost</code>, <code>127.0.0.1</code> y <code>::1</code>. Aunque lo registre como de confianza, su clave no sirve para suplantar otros sitios.
   </div>
 
   <h3>Quiero usar varios perfiles</h3>
@@ -83,6 +87,10 @@
     <tr>
       <td>Mantener en memoria el índice de búsqueda por palabras clave</td>
       <td>Si está marcado (valor inicial), el índice que acelera la búsqueda por palabras clave se guarda en memoria. Si lo desmarca, se guarda en el disco y se usa menos memoria. El cambio se aplica después de reiniciar el servidor. El índice se vuelve a crear cada vez que se inicia el servidor y, hasta que esté listo, la búsqueda funciona como antes. Los resultados de la búsqueda son los mismos en ambos casos.</td>
+    </tr>
+    <tr>
+      <td>Obtener los iconos de los marcadores de un servicio externo</td>
+      <td>Si está marcado (opción predeterminada), al guardar un marcador se envía su nombre de host (por ejemplo, <code>example.com</code>) al servicio de favicons de Google para obtener el icono. Desmárquelo para no obtener iconos. El título, la descripción y la imagen se toman de la propia página.</td>
     </tr>
     <tr>
       <td>Habilitar TLS</td>

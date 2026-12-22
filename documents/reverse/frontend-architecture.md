@@ -459,7 +459,7 @@ multipart POST がもう一度届く。届く内容が同一なので、再配�
 | 項目 | 値 |
 |---|---|
 | パスエイリアス | `@/` → `./src/client/` |
-| minify | `true`（デフォルト）。デバッグで読めるJSが欲しいときだけ環境変数 `MINIFY=false` で無効化する（デフォルトoffにすると `install_server` / `install_app` が未minifyの約5MBのJSをGoバイナリに埋め込んでしまう） |
+| minify | `true`（デフォルト）。デバッグで読めるJSが欲しいときだけ環境変数 `MINIFY=false` で無効化する（デフォルトoffにすると `install_server` が未minifyの約5MBのJSをGoバイナリに埋め込んでしまう） |
 | Vue devtools | プロダクションでも有効（`__VUE_PROD_DEVTOOLS__: true`） |
 | propsDestructure | 有効 |
 

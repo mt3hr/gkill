@@ -44,7 +44,6 @@ flowchart LR
   APK["Android<br/>MainActivity.kt"] -- "§5 子プロセス＋起動行" --> API
   Watch["ウォッチ<br/>GkillWearClient.kt"] -- "§6 Data Layer" --> Comp["スマホ側 companion<br/>WearRequestHandler.kt"]
   Comp -- "§6 HTTP /api" --> API
-  Desk["デスクトップ版<br/>main.go"] -- "§10 astilectron" --> API
   API -- "§10 子プロセス" --> FF["ffmpeg / ffprobe / vips"]
 ```
 
@@ -85,8 +84,8 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 | `/api/generate_tls_file` | POST | authSession | `generate_tls_file()` | — | `HandleGenerateTLSFile` | handle_generate_tls_file.go | 直接: `g.getTLSFileNames`（自己署名証明書を書き出す） | GenerateTLSFileRequest / GenerateTLSFileResponse | = |
 | `/api/get_gkill_notification_public_key` | POST | authSession | `get_gkill_notification_public_key()` | — | `HandleGetGkillNotificationPublicKey` | handle_get_gkill_notification_public_key.go | 直接: `ConfigDAOs.ServerConfigDAO`（VAPID 公開鍵） | GetGkillNotificationPublicKeyRequest / GetGkillNotificationPublicKeyResponse | = |
 | `/api/register_gkill_notification` | POST | authSession | `register_gkill_notification()` | — | `HandleRegisterGkillNotification` | handle_register_gkill_notification.go | 直接: `ConfigDAOs.GkillNotificationTargetDAO` | RegisterGkillNotificationRequest / RegisterGkillNotificationResponse | = |
-| `/api/open_directory` | POST | authSession | `open_directory()` | — | `HandleOpenDirectory` | handle_open_directory.go | 直接: `exec.Command`（サーバ設定のコマンドで開く） | OpenDirectoryRequest / OpenDirectoryResponse | = |
-| `/api/open_file` | POST | authSession | `open_file()` | — | `HandleOpenFile` | handle_open_file.go | 直接: `exec.Command`（サーバ設定のコマンドで開く） | OpenFileRequest / OpenFileResponse | = |
+| `/api/open_directory` | POST | authSession | `open_directory()` | — | `HandleOpenDirectory` | handle_open_directory.go | 直接: `newOpenCommand`（サーバ設定のコマンドを先に空白で分けてから名前を入れて起動する。open_command_exec.go） | OpenDirectoryRequest / OpenDirectoryResponse | = |
+| `/api/open_file` | POST | authSession | `open_file()` | — | `HandleOpenFile` | handle_open_file.go | 直接: `newOpenCommand`（サーバ設定のコマンドを先に空白で分けてから名前を入れて起動する。open_command_exec.go） | OpenFileRequest / OpenFileResponse | = |
 | `/api/reload_repositories` | POST | authSession | `reload_repositories()` | — | `HandleReloadRepositories` | handle_reload_repositories.go | 直接: `GkillDAOManager.CloseUserRepositories` | ReloadRepositoriesRequest / ReloadRepositoriesResponse | = |
 | `/api/get_updated_datas_by_time` | POST | authSession | `get_updated_datas_by_time()` | — | `HandleGetUpdatedDatasByTime` | handle_get_updated_datas_by_time.go | 直接: `repositories.LatestDataRepositoryAddressDAO` | GetUpdatedDatasByTimeRequest / GetUpdatedDatasByTimeResponse | = |
 | `/api/update_cache` | POST | authSession | — 非Web | CLI | `HandleUpdateCache` | handle_update_cache.go | 直接: `repositories.UpdateCache` | UpdateCacheRequest / UpdateCacheResponse | — |
@@ -525,10 +524,9 @@ KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UU
 | `gkill_plugin_config_result` | 親 → iframe | use-plugin-config-dialog.ts → 設定画面の HTML |
 <!-- BOUNDARY-TABLE:post-message:END -->
 
-## 10. デスクトップ版と子プロセス
+## 10. 子プロセス
 
-- **デスクトップ版**（`src/server/gkill/main/gkill/main.go`）: astilectron のウィンドウで gkill を開き、画面に挿入したスクリプトが
-  `open_in_default_browser: <URL>` を送ると、Go がそれを受けてデフォルトのブラウザで開く（common.go の `Openbrowser`）。
+- デスクトップ版（astilectron のウィンドウ）は廃止した（ADR-1008）。
 - **サーバが起動する外部コマンド**: サムネイルと動画は ffmpeg / ffprobe / vips（idf_thumb_file_server.go、idf_video_file_server.go。場所は external_tools が決める: `$GKILL_HOME/tools/ffmpeg/` → PATH。vips は PATH だけ）、
   ファイル・フォルダを開くのはサーバ設定のコマンド（handle_open_file.go、handle_open_directory.go）、Android の `getprop`（§5）。
 
@@ -563,7 +561,6 @@ KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UU
 | — | パスワードを SHA-256 の 64 桁 hex にする処理（3実装） | use-login-view.ts / companion の MainActivity.kt / oauth_html.go | — |
 | — | Web Push の中身（通知と更新通知の2つの形） | gkill_notificater.go・web_push.go / serviceWorker.ts の `push` | — |
 | — | サーバ設定の JSON のキー | server_config.go / server-config.ts | gkill-api.test.ts |
-| — | デスクトップ版の `open_in_default_browser:`（挿入するスクリプトと受け取る側が同じ main.go にある） | main.go | — |
 <!-- BOUNDARY-TABLE:contracts:END -->
 
 ## 12. 要求/応答のファイル名が対にならない組

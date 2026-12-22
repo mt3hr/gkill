@@ -79,7 +79,7 @@ src/wear_os/phone_companion/src/main/res/raw/wearable_app.apk
 src/client/__tests__/e2e/.auth/
 
 # Windowsのアイコン埋め込み用リソース。
-# rsrc が build_windows_amd64 / build_windows_amd64_app の中で生成し、
+# rsrc が build_windows_amd64 の中で生成し、
 # ビルド後に消す一時ファイル。中断すると残る
 *.syso
 

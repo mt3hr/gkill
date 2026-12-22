@@ -7,6 +7,7 @@ import { SetNewPasswordRequest } from '@/classes/api/req_res/set-new-password-re
 import { GkillMessage } from '@/classes/api/gkill-message'
 import { GkillMessageCodes } from '@/classes/api/message/gkill_message'
 import { GkillErrorCodes } from '@/classes/api/message/gkill_error'
+import { MIN_PASSWORD_LENGTH, is_password_too_short } from '@/classes/register-first-account-password'
 import { useTheme } from 'vuetify'
 import { reset_dialog_history } from '@/classes/use-dialog-history-stack'
 import type { SetNewPasswordViewProps } from '@/pages/views/set-new-password-view-props'
@@ -82,6 +83,15 @@ export function useSetNewPasswordView(options: {
             const error = new GkillError()
             error.error_code = GkillErrorCodes.password_retype_is_blank
             error.error_message = i18n.global.t("INVALID_RETYPED_PASSWORD_MESSAGE")
+            const errors = new Array<GkillError>()
+            errors.push(error)
+            emits('received_errors', errors)
+            return false
+        }
+        if (is_password_too_short(password.value)) {
+            const error = new GkillError()
+            error.error_code = GkillErrorCodes.password_is_too_short
+            error.error_message = i18n.global.t("PASSWORD_TOO_SHORT_MESSAGE", { min: MIN_PASSWORD_LENGTH })
             const errors = new Array<GkillError>()
             errors.push(error)
             emits('received_errors', errors)

@@ -2,7 +2,7 @@
 
 ## 概要
 
-MCP (Model Context Protocol) サーバのテスト。1222テスト（50ファイル）で3種のMCPサーバ（Read専用・Write専用・Read/Write統合）の入力バリデーション、データ正規化、定数定義、ツールハンドラ（Read サーバ 14 + プラグイン1 = 15ツール、Write サーバ 40（書き込み31 + Read便利9）+ プラグイン1 = 41ツール、統合サーバ 45 + プラグイン1 = 46ツール。プラグインツールは3サーバ共通）、APIクライアント、サーバライフサイクル、OAuth 2.1認証（RFC 9728/8707/7591対応）、ファイルリンク配信、プラグイン本文の get_kyous へのインライン埋め込みとHTML→テキスト変換、ログ、設定ファイル、旧 Node 実装とのゴールデン一致をカバーする（テスト数は `t.Run` のサブテスト宣言の静的計数）。
+MCP (Model Context Protocol) サーバのテスト。1222テスト（51ファイル）で3種のMCPサーバ（Read専用・Write専用・Read/Write統合）の入力バリデーション、データ正規化、定数定義、ツールハンドラ（Read サーバ 14 + プラグイン1 = 15ツール、Write サーバ 40（書き込み31 + Read便利9）+ プラグイン1 = 41ツール、統合サーバ 45 + プラグイン1 = 46ツール。プラグインツールは3サーバ共通）、APIクライアント、サーバライフサイクル、OAuth 2.1認証（RFC 9728/8707/7591対応）、ファイルリンク配信、プラグイン本文の get_kyous へのインライン埋め込みとHTML→テキスト変換、ログ、設定ファイル、旧 Node 実装とのゴールデン一致をカバーする（テスト数は `t.Run` のサブテスト宣言の静的計数）。
 
 2026-09-20 に Node.js 実装（旧 `src/mcp`、vitest 28 ファイル）を Go へ移した。旧テストの `describe` → `TestXxx`、`test` → `t.Run("<原文のタイトル>")` で 1:1 に対応し、タイトルの一覧を比べて、移植漏れが 0 件であることを確認してある（意図した例外は [ADR-0631](../../../../documents/adr/0631-mcp-lives-in-gkill-server.md)）。
 
@@ -30,6 +30,7 @@ Go `testing` パッケージ（gkill 本体との通信は `mockClient`（`mock_
 | `oauth_server_test.go` | OAuth 2.1サーバ（メタデータ、認可フロー、トークン交換、PKCE検証、リフレッシュトークンローテーション、動的クライアント登録、E2Eフロー）。scope の1値強制、同意画面の3 scope 表示と DCR 由来 `client_name` の HTML エスケープ、redirect_uri の scheme 制限（`javascript:` などを登録でも認可でも拒み、http / https とカスタム scheme は通す。`https:example.com` のようにホストの読めない http / https は拒否する） |
 | `file_link_test.go` | FileLinkStore（HTTPモード用の期限付きファイルリンクトークンの発行・解決・失効、`GET /files/{token}` 配信） |
 | `forwarded_for_test.go` | OAuth のログインを gkill へ中継するときだけ `X-Forwarded-For` を付けること（2テスト。ADR-0715）。`GkillClient.Post` が ctx に載った中継元をヘッダへコピーすること、実際のポートの `/oauth/authorize` への POST が外部の接続元を載せた ctx で利用者認証を呼ぶこと。付かないと、外へ開いたログイン画面から来た資格情報が gkill から同じ PC の要求に見えうる |
+| `upload_session_header_test.go` | アップロードの3経路にだけ、本文の `session_id` をヘッダ `X-Gkill-Session-ID` にも載せること（1テスト。ADR-0722）。載せないと 32MB を超えるアップロードが gkill に断られる |
 | `http_transport_test.go` | HttpTransport の `/mcp` 経路の統合・回帰（実ポートで OAuth→Bearer→tools を通す。Bearer 401、並行リクエストの user/session 分離、公開ファイル配信の nosniff / CSP sandbox、ボディ上限 413・明示タイムアウト・アクセスログのクエリ除去、scope 境界と `token_scope_rejected` のログ） |
 | `caller_session_test.go` | トークンにひも付く gkill のセッションが切れたら、3サーバの `/mcp` が 401 `invalid_token` を返し、同じセッションのアクセストークンと更新トークンを破棄すること（更新は `invalid_grant`、別のセッションのトークンは残る）。`CallApi` / `FetchFile` が呼び出し側のセッションのときだけ、その記録を付けること（ADR-0639） |
 | `readme_examples_test.go` | README の ```json 例を実際の正規化処理（`NormalizeKyouArgs`）へ通し、README と実装が一致することを確かめる |

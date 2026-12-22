@@ -263,7 +263,7 @@ func TestRunSetupCustomIgnoresAdminPasswordWhenAdminIsSet(t *testing.T) {
 	_ = dao.Close(ctx)
 
 	accountFile := filepath.Join(t.TempDir(), "account.txt")
-	if err := os.WriteFile(accountFile, []byte("\ufeffuser_id=testuser2\r\npassword=p@ss=word\r\nadmin_password=ignored\r\npasswordless_local_login=true\r\n"), 0o600); err != nil {
+	if err := os.WriteFile(accountFile, []byte("\ufeffuser_id=testuser2\r\npassword=p@ss=word\r\nadmin_password=ignored-admin\r\npasswordless_local_login=true\r\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	opts := h.options(setupAccountCustom, "gkill_plugin_alpha")
@@ -416,6 +416,27 @@ func TestReadSetupAccountFileRejectsBrokenInput(t *testing.T) {
 		}
 		if _, err := readSetupAccountFile(path); err == nil {
 			t.Errorf("%s: 通ってしまった", name)
+		}
+	}
+}
+
+// custom で入れたパスワードは、空でなければ 8 文字以上（画面の MIN_PASSWORD_LENGTH と同じ）。空欄は今までどおり通す。
+func TestCheckSetupPasswordLength(t *testing.T) {
+	cases := []struct {
+		name    string
+		input   setupAccountInput
+		wantErr bool
+	}{
+		{"空欄は通す", setupAccountInput{Password: "", AdminPassword: ""}, false},
+		{"8 文字は通す", setupAccountInput{Password: "abcdefgh", AdminPassword: "abcdefgh"}, false},
+		{"日本語 8 文字は通す（バイト数ではなく文字数）", setupAccountInput{Password: "あいうえおかきく"}, false},
+		{"7 文字は断る", setupAccountInput{Password: "abcdefg"}, true},
+		{"管理者の 7 文字も断る", setupAccountInput{Password: "abcdefgh", AdminPassword: "abcdefg"}, true},
+	}
+	for _, c := range cases {
+		input := c.input
+		if err := checkSetupPasswordLength(&input); (err != nil) != c.wantErr {
+			t.Errorf("%s: err = %v, wantErr %v", c.name, err, c.wantErr)
 		}
 	}
 }

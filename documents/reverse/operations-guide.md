@@ -43,7 +43,6 @@ $HOME/gkill/
 │   └── gkill_plugin_<name>.log        # プラグイン <name> の統合ログ（レベル別の gkill_plugin_<name>_<level>.log も同じプレフィックス。プラグイン1本につき8ファイル）
 ├── backups/                         # migrate が移行の前に取る設定 DB のコピー（migrate_<元のバージョン>_to_<新しいバージョン>_<日時>/。自動では消さない）
 ├── tools/                           # install_tools が入れた外部ツール（ffmpeg/<バージョン>-<乱数>/ と、使うバージョンを記録する ffmpeg/installed.json。消しても install_tools で入れ直せる。ADR-1006）。意味検索のモデルも semantic/ に同じ形で置く
-├── lib/base_directory/              # ライブラリファイル
 └── tls/                             # TLS証明書（オプション）
     ├── cert.cer
     └── key.pem
@@ -77,7 +76,7 @@ $HOME/gkill/
 | IsLocalOnlyAccess | `true` | ローカルアクセスのみ許可（ループバック以外からのリクエストを 403 にする） |
 | URLogTimeout | 1分 | URLog取得時のタイムアウト |
 | URLogUserAgent | Chromeユーザーエージェント | URLog取得時のUA |
-| UploadSizeLimitMonth | `-1` | 月間アップロード制限の予約欄。**現在はどこからも判定に使われていない**（アップロード履歴も記録していない）。1回の送信の上限は 1GB（`auth_middleware.go` の `maxUploadBodyBytes`）で、それより大きいファイルは rep のディレクトリへ直接置いてキャッシュ更新で取り込む |
+| UploadSizeLimitMonth | `-1` | 月間アップロード制限の予約欄。**現在はどこからも判定に使われていない**（アップロード履歴も記録していない）。1回の送信の上限は 1GB（`auth_middleware.go` の `maxUploadBodyBytes`。32MB を超える分はログインを確かめてから読む。ADR-0722）で、それより大きいファイルは rep のディレクトリへ直接置いてキャッシュ更新で取り込む |
 | OpenDirectoryCommand | `explorer /select,$filename` | フォルダを開くコマンド。初期値は OS ごとに違う（左は Windows。macOS は `open -R $filename`、Linux は `xdg-open $dirname`）。Windows 以外で Windows の初期値のまま残っているときは、その OS の初期値を使う（`open_command.go`） |
 | OpenFileCommand | `rundll32 url.dll,FileProtocolHandler $filename` | ファイルを開くコマンド。初期値は OS ごとに違う（左は Windows。macOS は `open $filename`、Linux は `xdg-open $filename`） |
 | IsFTSCacheInMemory | `true` | ワード検索の索引（FTS5）をメモリに置く。`false` ならキャッシュの保存先の `word_search_fts/` に置く（メモリは減るが、少し遅い）。変更はサーバの再起動後に反映。`--cache_in_memory=false` では索引を使わない（[ADR-0231](../adr/0231-word-search-fts5-candidates-by-rowid.md)） |
@@ -91,18 +90,15 @@ $HOME/gkill/
 
 ## 3. デプロイ手順
 
-### 3.1 Windows（デスクトップアプリ）
+### 3.1 Windows（デスクトップアプリ。廃止）
 
-1. ビルド:
-   ```bash
-   npm run install_app
-   ```
-2. `$GOPATH/bin/gkill.exe` が生成される
-3. 実行:
-   ```bash
-   gkill.exe
-   ```
-4. go-astilectron ウィンドウ（450x750）が起動し、内蔵サーバーにアクセス
+デスクトップアプリ版 `gkill.exe`（go-astilectron のウィンドウ）は廃止した（[ADR-1008](../adr/1008-remove-desktop-app-gkill-exe.md)）。
+Windows では次のインストーラーか、`gkill_server.exe` を使う。専用のウィンドウの代わりは、ブラウザの「アプリとしてインストール」。
+
+gkill.exe から移る人の手順:
+1. メモ帳の書きかけを保存してから gkill.exe を閉じる（書きかけと列の検索条件はブラウザの保存領域に入っていて、引き継がれない）
+2. インストーラーなら「カスタム」で今と同じユーザ ID を入れる（違う ID だと空のアカウントで開く）。zip の `gkill_server.exe` なら、起動する前に `gkill_server migrate` を実行する（gkill.exe は起動のたびに自動で実行していた）
+3. 古い `gkill.exe` と `$GKILL_HOME/lib/base_directory`（gkill.exe が Electron を置いていたフォルダ）は手動で消す
 
 ### 3.1a Windows（インストーラー）
 
@@ -340,7 +336,7 @@ gkill_server --gkill_home_dir <ホーム> migrate             # サーバを止�
   指しているファイルは変わらない（[ADR-0233](../adr/0233-repository-paths-follow-home.md)）
 - やることが無ければ何もしない（何度実行してもよい）。データのバージョンの記録が無い古いホームでも、やることが無ければそのまま起動できる
 - Android の APK は起動のたびに自分で `migrate` を実行する（失敗したらサーバを起動せず、その旨を表示する）。配布サンプルの `LAUNCH_GKILL_SAMPLE_DATA.bat` も起動前に実行する
-- デスクトップアプリ版（`gkill.exe`）も、起動のたびにサーバを組み立てる前に自分で `migrate` を実行する（中身は `migrate` サブコマンドと同じで、先にバックアップを取り、同じホームのサーバが動いていれば何もせずに止まる）。失敗したときや起動を拒否したときは、理由をメッセージボックスで見せる（コンソールを持たないので、標準エラーに出しても見えない）。Windows インストーラーの更新は `setup` が実行する
+- Windows インストーラーの更新は `setup` が実行する（以前のデスクトップアプリ版 `gkill.exe` は起動のたびに自分で実行していたが、廃止した。ADR-1008）
 - 手動でサーバを起動している環境（サービス・Termux・Raspberry Pi など）は、起動の手順に `migrate` を足すこと。足していないと更新後に起動しなくなる
   （Termux のセットアップスクリプト `src/installer/termux/gkill_termux_setup.sh` が置く `gkill-start` は、起動のたびに `migrate` を実行する）
 

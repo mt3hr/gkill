@@ -381,7 +381,7 @@ sequenceDiagram
     User->>UI: ファイル選択・アップロード先指定
     UI->>API: POST /api/upload_files<br>{session_id, files[], target_rep, conflict_behavior}
     API->>API: getAccountFromSessionID
-    Note over API: 本文は 1GB まで（auth_middleware.go の maxUploadBodyBytes。超えると 413）。<br>月間の容量制限（UploadSizeLimitMonth）とアップロード履歴は判定にも記録にも使っていない
+    Note over API: 本文は 1GB まで（auth_middleware.go の maxUploadBodyBytes。超えると 413）。<br>32MB を超える分は、ログインを確かめてから読む（ADR-0722）。<br>月間の容量制限（UploadSizeLimitMonth）とアップロード履歴は判定にも記録にも使っていない
     API->>DAOMgr: GetRepositories
     loop 各ファイル
         API->>API: ファイル保存先決定<br>(競合時の動作: 上書き/スキップ/リネーム)

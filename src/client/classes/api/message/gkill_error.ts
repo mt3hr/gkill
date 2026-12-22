@@ -116,6 +116,7 @@ export enum GkillErrorCodes {
     application_config_is_unsaved = "ERR900105",
     // ボード構造の追加画面で、ボード名が空のとき・同じ名前のボードがもうあるとき
     mi_board_struct_name_is_blank = "ERR900106",
-    mi_board_struct_already_exists = "ERR900107"
+    mi_board_struct_already_exists = "ERR900107",
+    password_is_too_short = "ERR900108"
 }
 

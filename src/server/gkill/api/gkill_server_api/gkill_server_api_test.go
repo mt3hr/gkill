@@ -69,7 +69,6 @@ func setupTestGkillServerAPI(t *testing.T) (*GkillServerAPI, func()) {
 
 	// Save original option values
 	origHome := gkill_options.GkillHomeDir
-	origLib := gkill_options.LibDir
 	origCache := gkill_options.CacheDir
 	origLog := gkill_options.LogDir
 	origConfig := gkill_options.ConfigDir
@@ -82,7 +81,6 @@ func setupTestGkillServerAPI(t *testing.T) (*GkillServerAPI, func()) {
 
 	// Override to temp directory (no $HOME expansion needed — these are literal paths)
 	gkill_options.GkillHomeDir = tmpDir
-	gkill_options.LibDir = tmpDir + "/lib/base_directory"
 	gkill_options.CacheDir = tmpDir + "/caches"
 	gkill_options.LogDir = tmpDir + "/logs"
 	gkill_options.ConfigDir = tmpDir + "/configs"
@@ -108,7 +106,6 @@ func setupTestGkillServerAPI(t *testing.T) (*GkillServerAPI, func()) {
 	if err != nil {
 		// Restore before failing
 		gkill_options.GkillHomeDir = origHome
-		gkill_options.LibDir = origLib
 		gkill_options.CacheDir = origCache
 		gkill_options.LogDir = origLog
 		gkill_options.ConfigDir = origConfig
@@ -155,7 +152,6 @@ func setupTestGkillServerAPI(t *testing.T) (*GkillServerAPI, func()) {
 			}
 		}
 		gkill_options.GkillHomeDir = origHome
-		gkill_options.LibDir = origLib
 		gkill_options.CacheDir = origCache
 		gkill_options.LogDir = origLog
 		gkill_options.ConfigDir = origConfig
@@ -1636,13 +1632,14 @@ func TestHandleRegisterGkillNotification_EndpointRulesAndLimit(t *testing.T) {
 
 	passwordHash := "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", passwordHash)
+	publicKey := currentNotificationPublicKeyForTest(t, gkillAPI)
 
 	register := func(t *testing.T, endpoint string) []*message.GkillError {
 		t.Helper()
 		resp := postJSON(t, tsURL+"/api/register_gkill_notification", &req_res.RegisterGkillNotificationRequest{
 			SessionID:    sessionID,
 			LocaleName:   "en",
-			PublicKey:    "test-public-key",
+			PublicKey:    publicKey,
 			Subscription: share_kyou_info.JSONString(`{"endpoint":"` + endpoint + `","keys":{"p256dh":"x","auth":"y"}}`),
 		})
 		defer resp.Body.Close()
@@ -1704,6 +1701,7 @@ func TestHandleRegisterGkillNotification_ConcurrentAndOldKeys(t *testing.T) {
 	defer cleanup()
 	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
 	targetDAO := gkillAPI.GkillDAOManager.ConfigDAOs.GkillNotificationTargetDAO
+	publicKey := currentNotificationPublicKeyForTest(t, gkillAPI)
 	subscription := func(endpoint string) string {
 		return `{"endpoint":"` + endpoint + `","keys":{"p256dh":"x","auth":"y"}}`
 	}
@@ -1723,7 +1721,7 @@ func TestHandleRegisterGkillNotification_ConcurrentAndOldKeys(t *testing.T) {
 			go func() {
 				defer wg.Done()
 				body, _ := json.Marshal(&req_res.RegisterGkillNotificationRequest{
-					SessionID: sessionID, LocaleName: "en", PublicKey: "test-public-key",
+					SessionID: sessionID, LocaleName: "en", PublicKey: publicKey,
 					Subscription: share_kyou_info.JSONString(subscription(endpoint)),
 				})
 				resp, err := http.Post(tsURL+"/api/register_gkill_notification", "application/json", bytes.NewReader(body))
@@ -1737,7 +1735,7 @@ func TestHandleRegisterGkillNotification_ConcurrentAndOldKeys(t *testing.T) {
 		wg.Wait()
 	}
 	countCurrent := func() int {
-		targets, err := targetDAO.GetGkillNotificationTargets(context.Background(), "admin", "test-public-key")
+		targets, err := targetDAO.GetGkillNotificationTargets(context.Background(), "admin", publicKey)
 		if err != nil {
 			t.Fatalf("GetGkillNotificationTargets failed: %v", err)
 		}
@@ -1760,6 +1758,52 @@ func TestHandleRegisterGkillNotification_ConcurrentAndOldKeys(t *testing.T) {
 	if n := countCurrent(); n != gkill_notification.MaxTargetsPerUser {
 		t.Fatalf("同時の登録で %d 行になった, want %d", n, gkill_notification.MaxTargetsPerUser)
 	}
+}
+
+// サーバの今の公開鍵と違う鍵での登録は断り、行を足さない。送信は今の公開鍵の行にしか使わないので、入れても届かない。
+func TestHandleRegisterGkillNotification_RejectsOtherPublicKey(t *testing.T) {
+	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
+	defer cleanup()
+	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+
+	resp := postJSON(t, tsURL+"/api/register_gkill_notification", &req_res.RegisterGkillNotificationRequest{
+		SessionID:    sessionID,
+		LocaleName:   "en",
+		PublicKey:    "old-public-key",
+		Subscription: share_kyou_info.JSONString(`{"endpoint":"https://push.example.com/a","keys":{"p256dh":"x","auth":"y"}}`),
+	})
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusConflict {
+		t.Errorf("status = %d, want 409", resp.StatusCode)
+	}
+	var res req_res.RegisterGkillNotificationResponse
+	if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
+		t.Fatalf("decode register response: %v", err)
+	}
+	if len(res.Errors) != 1 || res.Errors[0].ErrorCode != message.GkillNotificationPublicKeyMismatchError {
+		t.Fatalf("errors = %+v, want %s", res.Errors, message.GkillNotificationPublicKeyMismatchError)
+	}
+	targets, err := gkillAPI.GkillDAOManager.ConfigDAOs.GkillNotificationTargetDAO.GetAllGkillNotificationTargets(context.Background())
+	if err != nil {
+		t.Fatalf("GetAllGkillNotificationTargets: %v", err)
+	}
+	if len(targets) != 0 {
+		t.Errorf("違う公開鍵の登録が %d 行入っている", len(targets))
+	}
+}
+
+// currentNotificationPublicKeyForTest は、テストのサーバの今の Web Push の公開鍵を返す。
+func currentNotificationPublicKeyForTest(t *testing.T, gkillAPI *GkillServerAPI) string {
+	t.Helper()
+	device, err := gkillAPI.GetDevice()
+	if err != nil {
+		t.Fatalf("GetDevice: %v", err)
+	}
+	publicKey, err := gkillAPI.currentGkillNotificationPublicKey(context.Background(), device)
+	if err != nil || publicKey == "" {
+		t.Fatalf("公開鍵が取れない: %q, %v", publicKey, err)
+	}
+	return publicKey
 }
 
 // javascript: などの URL のブックマークは、追加も更新も入力エラーで止まり、保存されない（ADR-0716）。

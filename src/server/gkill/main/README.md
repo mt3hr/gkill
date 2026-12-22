@@ -29,8 +29,6 @@ main/
 │   └── threads/               # ゴルーチンプール（2ファイル）
 │       ├── threads.go         # セマフォベースのゴルーチン制限
 │       └── threads_test.go    # スレッド管理テスト
-├── gkill/
-│   └── main.go                # デスクトップアプリエントリポイント
 ├── gkill_server/
 │   └── main.go                # HTTP サーバエントリポイント
 ├── gkill_launcher/            # ウィンドウを表示しない起動用 exe（Windows のログオン時タスクが起動する。ADR-1004）
@@ -47,20 +45,17 @@ main/
 ヘッドレスな HTTP サーバとして起動。ブラウザや PWA からアクセスする。
 ビルド: `go install ./gkill/main/gkill_server/`
 
-### `gkill/main.go` — デスクトップアプリモード
-
-go-astilectron を使用して Electron ライクなデスクトップウィンドウ内で gkill_server を起動。
-ビルド: `go install ./gkill/main/gkill/`
+デスクトップアプリ版 `gkill`（`gkill/main.go`、go-astilectron のウィンドウ）は廃止した（ADR-1008）。
 
 ## cobra CLI サブコマンド
 
-サブコマンドの定義は `common/common.go` にあり、各バイナリの `main.go`（`gkill_server/main.go`, `gkill/main.go`）が
-`AddCommand()` でルートコマンドに登録する。`idf` は `gkill_server` のみが登録する（`gkill` には無い）:
+サブコマンドの定義は `common/common.go` にあり、`gkill_server/main.go` が
+`AddCommand()` でルートコマンドに登録する:
 
 | サブコマンド | 説明 |
 |-------------|------|
 | `version` | バージョン情報表示 |
-| `idf` | IDF（ファイル）関連操作（gkill_server のみ） |
+| `idf` | IDF（ファイル）関連操作 |
 | `dvnf` | ファイル命名規則・バージョニング → `dvnf/README.md` 参照 |
 | `generate_thumb_cache` | サムネイルキャッシュ生成 |
 | `generate_video_cache` | 動画キャッシュ生成 |
@@ -92,7 +87,7 @@ go-astilectron を使用して Electron ライクなデスクトップウィン�
 `log/slog` ベースのカスタムマルチレベルログ（TraceSQL, Trace, Debug, Access, Info, Warn, Error, None の8レベル）。
 レベル別ファイル分割、統合ログ、stdout ミラーリング、ホットスワップ、サイズ上限による世代回転に対応。
 統合ログとレベル別ログは同時に書かれ、デフォルトでは各32 MiB、旧ログ5世代を保持する。
-`--log_rotate_max_bytes` と `--log_rotate_keep` はデスクトップ版・サーバー版の両方に共通である。
+`--log_rotate_max_bytes` と `--log_rotate_keep` で指定する。
 
 | ファイル | 役割 |
 |---------|------|

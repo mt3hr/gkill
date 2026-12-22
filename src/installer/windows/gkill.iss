@@ -184,6 +184,13 @@ ko.AccountErrorAdminPasswordMismatch=관리자 비밀번호가 일치하지 않�
 es.AccountErrorAdminPasswordMismatch=Las contraseñas del administrador no coinciden.
 fr.AccountErrorAdminPasswordMismatch=Les mots de passe de l'administrateur ne correspondent pas.
 de.AccountErrorAdminPasswordMismatch=Die Administratorpasswörter stimmen nicht überein.
+ja.AccountErrorPasswordTooShort=パスワードは 8 文字以上にしてください。
+en.AccountErrorPasswordTooShort=Use at least 8 characters for the passwords.
+zh.AccountErrorPasswordTooShort=密码请至少使用 8 个字符。
+ko.AccountErrorPasswordTooShort=비밀번호는 8자 이상으로 해 주세요.
+es.AccountErrorPasswordTooShort=Use al menos 8 caracteres para las contraseñas.
+fr.AccountErrorPasswordTooShort=Utilisez au moins 8 caractères pour les mots de passe.
+de.AccountErrorPasswordTooShort=Verwenden Sie für die Passwörter mindestens 8 Zeichen.
 ja.MaintTitle=gkill はインストール済みです
 en.MaintTitle=gkill is already installed
 zh.MaintTitle=gkill 已安装
@@ -944,6 +951,12 @@ begin
     else if AccountPage.Values[3] <> AccountPage.Values[4] then
     begin
       SuppressibleMsgBox(CustomMessage('AccountErrorAdminPasswordMismatch'), mbError, MB_OK, IDOK);
+      Result := False;
+    end
+    // 決めるパスワードは 8 文字以上（画面の MIN_PASSWORD_LENGTH・setup の setupMinPasswordLength と同じ）。空欄は上のとおり
+    else if ((AccountPage.Values[1] <> '') and (Length(AccountPage.Values[1]) < 8)) or ((AccountPage.Values[3] <> '') and (Length(AccountPage.Values[3]) < 8)) then
+    begin
+      SuppressibleMsgBox(CustomMessage('AccountErrorPasswordTooShort'), mbError, MB_OK, IDOK);
       Result := False;
     end;
   end;

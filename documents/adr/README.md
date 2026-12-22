@@ -331,6 +331,9 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0719](0719-time-only-share-is-redacted-on-server.md) | 「タスク時間のみ」の共有は、画面で隠さずサーバでタスクの日時だけの応答を作る。題名とボード名は「予定あり」、済みかどうかは返さない | Accepted |
 | [0720](0720-shared-locations-follow-record-period.md) | 共有と HTML 出力の位置情報は、期間の指定が無ければ渡す記録の期間（日単位）に絞る。HTML 出力では最初はオフ | Accepted |
 | [0721](0721-list-cascade-targets-before-delete.md) | 削除の確認画面は、いっしょに消えるものを専用の読み取り API で調べて見せる。削除 API に「調べるだけ」の引数は足さない | Accepted |
+| [0722](0722-upload-body-reads-past-32mb-only-after-login.md) | アップロードの本文は、32MB を超える分をログインを確かめてから読む。セッション ID は本文の先頭か MCP のヘッダから取る | Accepted |
+| [0723](0723-password-length-cert-names-and-push-key.md) | 新しく決めるパスワードは 8 文字以上、自己署名の証明書は名前の制約付き、通知の登録は今の公開鍵だけ | Accepted |
+| [0724](0724-share-target-saves-only-after-confirmation.md) | 共有の入口は、ページ遷移では保存せず、画面で確認してから保存する（ほかのサイトのフォームと見分けられないため） | Accepted |
 | [0801](0801-perf-judge-by-allocs-not-ns-op.md) | 性能判断は ns/op ではなく allocs/op・B/op・EXPLAIN QUERY PLAN で行う | Accepted |
 | [0802](0802-freeze-plaing-spelling.md) | 綴りは「保存データに含まれるか」で決める — plaing は直さず、agregate はリネームして読み込み互換を残す | Superseded |
 | [0803](0803-verify-docs-checks-filenames.md) | 資料は件数だけでなく「資料に載っているファイル名の実在」も自動チェックする | Accepted |
@@ -362,6 +365,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [1005](1005-installer-registers-gkill-to-ai-clients.md) | AI アプリへの MCP 登録は gkill_server ai_clients が行い、gkill が書いたままの項目だけを外す（インストーラーの「AI 連携」ページ） | Accepted |
 | [1006](1006-install-tools-puts-ffmpeg-under-gkill-home.md) | ffmpeg は install_tools が配布元から取って $GKILL_HOME/tools に置き、gkill は使うたびに探す（同梱しない・再起動が要らない・ffmpeg が無い間の失敗を示すファイルは入れたら無効・意味検索のモデルも同じ仕組みで入れる） | Accepted |
 | [1007](1007-daily-task-prepares-semantic-cache.md) | 意味検索用のデータは、別の毎日のタスクが起動用 exe ごしに作り、止める・消すは自動起動のタスクと一緒に行う（午前3時・電池では動かさない・失敗してもウィンドウを出さない） | Accepted |
+| [1008](1008-remove-desktop-app-gkill-exe.md) | デスクトップアプリ版（gkill.exe）を廃止し、Windows はインストーラーと gkill_server だけにする（移る人への案内はマニュアルと README） | Accepted |
 | [1101](1101-wear-mood-goes-through-kftl-text.md) | ウォッチの気分記録は専用メッセージパスを足さず、KFTL テキストを既存の送信経路で送る | Accepted |
 | [1102](1102-wear-ui-strings-in-android-resources-with-ja-default.md) | Wear OS の UI 文字列は Android リソースの7言語セット（デフォルト ja）で持ち、時計へ渡すエラー文言はスマホ側で訳す | Accepted |
 | [1103](1103-wear-app-chips-match-tile.md) | ウォッチアプリのチップはタイルと同じ見た目にし、確認画面は ScalingLazyColumn で収める | Accepted |

@@ -13,9 +13,9 @@ gkillには2つのエントリーポイントがあります。
 | バイナリ | ソース | 特徴 |
 |---|---|---|
 | `gkill_server` | `gkill/main/gkill_server/main.go` | ヘッドレスHTTPサーバー |
-| `gkill` | `gkill/main/gkill/main.go` | デスクトップアプリ（go-astilectron） |
+| `gkill_launcher` | `gkill/main/gkill_launcher/` | Windows インストーラーのログオン時タスクが使う、ウィンドウを出さずに `gkill_server` を起動する exe |
 
-両者とも`gkill/main/common/`パッケージの共通初期化ロジックを使用します。
+`gkill_server` は`gkill/main/common/`パッケージの共通初期化ロジックを使用します。デスクトップアプリ版 `gkill`（go-astilectron）は廃止しました（ADR-1008）。
 
 ### 初期化シーケンス
 
@@ -33,7 +33,7 @@ sequenceDiagram
 
     Main->>Common: InitGkillOptions()
     Common->>Options: 各ディレクトリパス設定
-    Note over Options: LibDir, CacheDir, LogDir,<br/>ConfigDir, TLSファイルパス,<br/>DataDirectoryDefault, SkillsDir, ToolsDir
+    Note over Options: CacheDir, LogDir,<br/>ConfigDir, TLSファイルパス,<br/>DataDirectoryDefault, SkillsDir, ToolsDir
 
     Main->>Log: gkill_log.Init()
     Note over Log: slogハンドラ設定<br/>レベル別ファイル出力
@@ -55,7 +55,6 @@ sequenceDiagram
 ```go
 func InitGkillOptions() {
     os.Setenv("GKILL_HOME", filepath.Clean(os.ExpandEnv(gkill_options.GkillHomeDir)))
-    gkill_options.LibDir      = "$GKILL_HOME/lib/base_directory"
     gkill_options.CacheDir    = "$GKILL_HOME/caches"
     gkill_options.LogDir      = "$GKILL_HOME/logs"
     gkill_options.ConfigDir   = "$GKILL_HOME/configs"
@@ -672,7 +671,7 @@ Vuetifyで2つのテーマを定義しています。
 
 ### パーシステントフラグ
 
-`gkill_server` / `gkill` の両方に定義されるフラグです（`main/gkill_server/main.go:25-36`、`main/gkill/main.go`）。
+`gkill_server` に定義されるフラグです（`main/gkill_server/main.go:25-36`）。
 
 | フラグ | デフォルト値 | 説明 |
 |---|---|---|

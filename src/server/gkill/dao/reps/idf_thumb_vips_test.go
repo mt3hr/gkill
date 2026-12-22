@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/mt3hr/gkill/src/server/gkill/external_tools"
@@ -198,5 +199,33 @@ func TestPreferNativeThumbDecodeRoutesByFormatAndPixels(t *testing.T) {
 	}
 	if preferNativeThumbDecode(filepath.Join(base, "missing.jpg")) {
 		t.Error("存在しないファイルが Go 優先になっている")
+	}
+}
+
+// vips は、信頼できない入力向けではない読み込み（PPM・ImageMagick など）を使わないこと。
+// 中身で形式を決めるので、.jpg の名前を付けた PPM も PPM の読み込みへ回っていた。
+func TestVipsThumbEnvBlocksUntrustedLoaders(t *testing.T) {
+	env := vipsThumbEnv([]string{"PATH=x"})
+	for _, want := range []string{"VIPS_CONCURRENCY=1", "VIPS_BLOCK_UNTRUSTED=1", "PATH=x"} {
+		if !slices.Contains(env, want) {
+			t.Errorf("vips の環境変数に %q が無い: %v", want, env)
+		}
+	}
+}
+
+func TestRunVipsThumbRefusesDisguisedPPM(t *testing.T) {
+	requireVIPS(t)
+
+	base := t.TempDir()
+	src := filepath.Join(base, "disguised.jpg")
+	if err := os.WriteFile(src, []byte("P3\n2 2\n255\n0 0 0 255 255 255 0 0 0 255 255 255\n"), 0o600); err != nil {
+		t.Fatalf("WriteFile failed: %v", err)
+	}
+	dst := filepath.Join(base, "thumb.jpg")
+	if err := runVipsThumb(context.Background(), src, dst, 40, 20, 85, thumbModeCrop); err == nil {
+		t.Fatal("PPM を .jpg と名付けたファイルを vips が読んでいる（信頼できない読み込みが止まっていない）")
+	}
+	if _, err := os.Stat(dst); err == nil {
+		t.Error("読めないはずのファイルのサムネイルが書かれている")
 	}
 }

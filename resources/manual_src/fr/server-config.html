@@ -21,6 +21,10 @@
     <strong>Avec l'application pour smartphone (Android) :</strong> le serveur qui tourne dans l'application suit lui aussi les réglages de cet écran. Si vous écrivez dans l'« Adresse » seulement l'adresse de cet appareil sur le réseau (par exemple <code>192.168.0.10:9999</code>), l'écran de l'application elle-même ne peut plus joindre le serveur. Pour l'ouvrir aussi aux autres appareils, utilisez <code>0.0.0.0:9999</code>, ou laissez vide la partie avant les deux-points comme dans <code>:9999</code> (avec seulement <code>9999</code>, sans les deux-points, l'écran ne s'ouvre plus non plus). Si vous changez le port ou « Activer TLS » et appliquez, l'application rouvre son écran à la nouvelle adresse et vous devez vous reconnecter.
   </div>
 
+  <div class="tip">
+    <strong>Avant d'exposer gkill à l'extérieur :</strong> Si vous exposez gkill via un outil du même ordinateur qui relaie les connexions telles quelles (redirection de port, tunnel SSH, proxy inverse, etc.), les connexions extérieures ressemblent aussi à des « connexions depuis cet ordinateur ». « Autoriser l'accès local uniquement » et « Sans mot de passe sur ce PC » s'appliquent alors aussi aux personnes extérieures : désactivez les deux avant d'exposer gkill.
+  </div>
+
   <h3>Je veux l'ouvrir en https (TLS)</h3>
   <ol>
     <li>Appuyez sur « Générer des fichiers TLS auto-signés ». Les emplacements où écrire le certificat et la clé (« Fichier TLS CERT », « Fichier TLS KEY ») s'affichent : appuyez sur « Créer ». Les fichiers de même nom existants sont écrasés.</li>
@@ -29,7 +33,7 @@
   </ol>
   <p>« Activer TLS » ne peut être enregistré que si des fichiers existent réellement aux emplacements écrits dans « Fichier TLS CERT » et « Fichier TLS KEY ». Sinon, « Le fichier de certificat n'a pas été créé » s'affiche. Pour utiliser votre propre certificat, écrivez ses emplacements dans ces deux champs.</p>
   <div class="tip">
-    <strong>Astuce :</strong> « Générer des fichiers TLS auto-signés » crée un certificat fait par vous-même (non signé par une autorité de certification). À la première ouverture, le navigateur affiche un avertissement. Si vous savez qu'il s'agit de l'ordinateur qui fait tourner gkill, faites confiance à ce certificat et continuez.
+    <strong>Astuce :</strong> « Générer des fichiers TLS auto-signés » crée un certificat fait par vous-même (non signé par une autorité de certification). À la première ouverture, le navigateur affiche un avertissement. Si vous savez qu'il s'agit de l'ordinateur qui fait tourner gkill, faites confiance à ce certificat et continuez. Le certificat est créé pour ne servir qu'aux noms <code>localhost</code>, <code>127.0.0.1</code> et <code>::1</code>. Même enregistré comme fiable, sa clé ne permet pas d'usurper d'autres sites.
   </div>
 
   <h3>Je veux utiliser plusieurs profils</h3>
@@ -83,6 +87,10 @@
     <tr>
       <td>Garder en mémoire l'index de recherche par mots-clés</td>
       <td>Si la case est cochée (réglage initial), l'index qui accélère la recherche par mots-clés est conservé en mémoire. Si elle est décochée, il est conservé sur le disque et utilise moins de mémoire. La modification prend effet après le redémarrage du serveur. L'index est recréé à chaque démarrage du serveur et, tant qu'il n'est pas prêt, la recherche fonctionne comme avant. Les résultats de la recherche sont les mêmes dans les deux cas.</td>
+    </tr>
+    <tr>
+      <td>Récupérer les icônes des signets depuis un service externe</td>
+      <td>Si la case est cochée (par défaut), l'enregistrement d'un signet envoie son nom d'hôte (par exemple <code>example.com</code>) au service de favicons de Google pour obtenir l'icône. Décochez-la pour ne plus récupérer d'icônes. Le titre, la description et l'image proviennent de la page elle-même.</td>
     </tr>
     <tr>
       <td>Activer TLS</td>

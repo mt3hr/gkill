@@ -230,7 +230,6 @@
   <p>새 버전으로 업데이트한 뒤 기록 데이터의 이전이 끝나지 않았으면 gkill은 실행되지 않습니다. 기록이 사라진 것은 아닙니다.</p>
   <ul>
     <li>‘migration is pending’(이전이 끝나지 않음)이 표시되었을 때는 서버를 멈춘 상태에서 표시된 명령(<code>gkill_server --gkill_home_dir "…" migrate</code>)을 실행한 뒤 다시 실행해 주세요. 이전하기 전에 설정 데이터를 <code>gkill/backups</code>로 복사합니다.</li>
-    <li><code>gkill.exe</code>는 실행할 때 자동으로 이전합니다. 이전하지 못했을 때는 이유가 작은 창에 표시됩니다. ‘the server is running’(서버가 실행 중입니다)이 나왔을 때는 같은 데이터를 쓰고 있는 <code>gkill_server</code>를 멈춘 뒤 다시 실행해 주세요.</li>
     <li>‘the data version is newer than this gkill’(데이터 버전이 이 gkill보다 새롭습니다)이 표시되었을 때는 새 버전에서 이전한 데이터를 오래된 버전으로 열려고 하는 것입니다. 새 버전의 gkill을 써 주세요.</li>
     <li>이전하기 전 상태로 되돌리고 싶을 때는 gkill을 멈추고, <code>gkill/backups</code> 안의 사본을 <code>gkill/configs</code>로 되돌려 쓴 뒤 오래된 버전의 gkill로 실행해 주세요.</li>
   </ul>

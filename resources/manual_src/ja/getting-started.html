@@ -20,7 +20,7 @@
   <ul>
     <li><strong>Windows</strong>: <code>gkill_setup_…exe</code> を実行します（管理者の権限は要りません）。「クイックインストール」を選ぶと、Windows の利用者名でアカウントが作られ、この PC からはパスワードなしで入れるようになります（このときは次の「2.」は要りません）。アカウント名・パスワード・プラグインを自分で決めるときは「カスタム」を選びます。終わると gkill がブラウザで開きます。次からは Windows にサインインすると自動で起動し、スタートメニューの「gkill」から開けます。</li>
     <li><strong>Android</strong>: APK を入れてアプリを起動します。初めて起動したときに「すべてのファイルへのアクセス」を許可します（記録は <code>/sdcard/gkill</code> に保存されます）。</li>
-    <li><strong>そのほか</strong>: <code>gkill.exe</code>（専用のウィンドウで開きます）か <code>gkill_server</code> を起動します。<code>gkill_server</code> のときは、ブラウザで <code>http://localhost:9999</code> を開きます。<code>gkill.exe</code> は、初めて起動したときにウィンドウの部品（古いバージョンの Electron）をインターネットから取ってきて使います。とくに理由が無ければ <code>gkill_server</code> を起動してブラウザで開いてください。</li>
+    <li><strong>そのほか</strong>: <code>gkill_server</code> を起動して、ブラウザで <code>http://localhost:9999</code> を開きます。専用のウィンドウで使いたいときは、下の「パソコンでアプリのように開きたい」を見てください。</li>
   </ul>
   <div class="tip">
     <strong>動かせるパソコン:</strong> Windows 版と Linux（x86-64）版は、AVX2 に対応した CPU が要ります（目安は Intel の Core i シリーズ第4世代以降、AMD の Ryzen 以降）。起動しないときは<a href="troubleshooting.html#cpu">エラーが出たとき</a>を見てください。
@@ -107,13 +107,22 @@
   <table>
     <tr><th>使い方</th><th>更新のしかた</th></tr>
     <tr><td>Windows のインストーラー</td><td>新しい <code>gkill_setup_…exe</code> を実行して「バージョン … に更新する」を選びます。移行も自動で行われます</td></tr>
-    <tr><td>Windows の <code>gkill.exe</code></td><td>新しい <code>gkill.exe</code> に置き換えて起動します。起動するときに自動で移行します</td></tr>
     <tr><td>Android</td><td>新しい APK をインストールして起動します。起動するときに自動で移行します</td></tr>
     <tr><td><code>gkill_server</code></td><td>サーバを止めてから、新しいバージョンで <code>gkill_server migrate</code> を実行し、そのあと起動します</td></tr>
   </table>
   <div class="tip">
     <strong>ヒント:</strong> <code>gkill_server migrate --dry_run</code> を実行すると、何も書き換えずに移行の内容だけを表示します。インストーラーをもう一度実行すると、更新のほかに、修復・プラグインの追加と削除・AI 連携の設定の変更・アンインストールも選べます。アンインストールのときに記録データ（ホームフォルダの <code>gkill</code>）を消すか聞かれます。デフォルトは「残す」です。更新したあとに起動しないときは、<a href="troubleshooting.html">エラーが出たとき</a>の「更新したあとに起動しないとき」を見てください。
   </div>
+
+  <h3 id="desktop-app">デスクトップ版（gkill.exe）から移りたい</h3>
+  <p>専用のウィンドウで開くデスクトップ版 <code>gkill.exe</code> は廃止しました。記録はそのままで、インストーラーか <code>gkill_server</code> へ移れます。</p>
+  <ol>
+    <li>メモ帳に書きかけの内容があれば保存してから、<code>gkill.exe</code> を閉じます。書きかけの内容と、列の検索条件はブラウザへ引き継がれません。</li>
+    <li>インストーラーで入れるときは「カスタム」を選び、「利用者 ID」に今と同じ ID を入れます。違う ID にすると、記録の無いアカウントで開きます。すでにあるアカウントは変わりません（入れたパスワードで書き換えられることもありません）。</li>
+    <li>zip の <code>gkill_server</code> を使うときは、起動する前に <code>gkill_server migrate</code> を実行します（<code>gkill.exe</code> は起動するたびに自動で行っていました）。</li>
+    <li>専用のウィンドウで使いたいときは、上の「パソコンでアプリのように開きたい」のとおり、ブラウザからアプリとしてインストールします。</li>
+    <li>古い <code>gkill.exe</code> と、ホームフォルダの <code>gkill/lib/base_directory</code>（<code>gkill.exe</code> が使っていたウィンドウの部品）は、手動で消してかまいません。</li>
+  </ol>
 
   <h2>画面の見かた（アカウント登録の画面）</h2>
   <table>

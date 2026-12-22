@@ -19,7 +19,7 @@ description: "gkill のビルド・テスト・E2E 実行・リリースゲー�
 
 **npm スクリプトは snake_case の名前にし、`node -e` の1行を書かない。** 処理は `src/tools/*.mjs` に置いてテストを書く（Android / Wear OS のビルドは `build_mobile.mjs`、配布物の zip は `package_release.mjs`。作る名前は `verify_release_artifacts.mjs` の一覧と `release_scripts.test.mjs` が比べて検査する）。Gradle は `gradle_wrapper.mjs` で絶対パスから呼ぶ（パス無しの `gradlew.bat` は `NoDefaultCurrentDirectoryInExePath` の環境で見つからず、`shell: true` はバックスラッシュを消してしまう）。
 
-**amd64 は `GOAMD64=v3` でビルドする:** 配布物の amd64（`package.json` の `build_windows_amd64`・`build_windows_amd64_app`・`build_linux_amd64`、`build_windows_installer.mjs` の `windowsGoBuildEnv`）とテスト用の exe（`test_server_bin.mjs` の `testServerBuildEnv`。amd64 の PC のときだけ、`GOAMD64` の指定があればそれを使う）。**amd64 の `go build` を足すときも付ける**（抜けてもエラーにならず、その配布物だけ遅い命令のまま出る。`release_scripts.test.mjs` が検査）。arm / arm64 には付けない。AVX2 の無い CPU では起動直後に終了するので、1.1.15 のリリースノートの「更新するときの注意」に書く。理由は [ADR-0906](../../../documents/adr/0906-build-amd64-with-goamd64-v3.md)。
+**amd64 は `GOAMD64=v3` でビルドする:** 配布物の amd64（`package.json` の `build_windows_amd64`・`build_linux_amd64`、`build_windows_installer.mjs` の `windowsGoBuildEnv`）とテスト用の exe（`test_server_bin.mjs` の `testServerBuildEnv`。amd64 の PC のときだけ、`GOAMD64` の指定があればそれを使う）。**amd64 の `go build` を足すときも付ける**（抜けてもエラーにならず、その配布物だけ遅い命令のまま出る。`release_scripts.test.mjs` が検査）。arm / arm64 には付けない。AVX2 の無い CPU では起動直後に終了するので、1.1.15 のリリースノートの「更新するときの注意」に書く。理由は [ADR-0906](../../../documents/adr/0906-build-amd64-with-goamd64-v3.md)。
 
 **Bare `go build` caveat:** any gkill binary panics at startup if `embed/i18n/locales` is empty (`gkill/api`'s `init()` reads it), so a `go build` without a preceding `npm run copy_i18n_to_app_embed` produces a binary that compiles but dies immediately.
 

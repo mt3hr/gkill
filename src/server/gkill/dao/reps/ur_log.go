@@ -21,7 +21,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/PuerkitoBio/goquery"
-	"github.com/axgle/mahonia"
 	"github.com/mt3hr/gkill/src/server/gkill/api/find"
 	"github.com/mt3hr/gkill/src/server/gkill/api/safefetch"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
@@ -30,6 +29,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 	"github.com/saintfish/chardet"
 	"golang.org/x/image/draw"
+	"golang.org/x/net/html/charset"
 )
 
 // IsAllowedURLogURL は URLog の URL として保存してよいかを返す。
@@ -155,7 +155,10 @@ func (u *URLog) FillURLogFieldSkipping(serverConfig *server_config.ServerConfig,
 		u.RelatedTime = time.Now()
 	}
 
-	// favicon
+	// favicon。サーバ設定で止めていれば取らない（外部の favicon サービスへホスト名を送るため）
+	if serverConfig != nil && !serverConfig.FetchURLogFavicon {
+		skipFetchFavicon = true
+	}
 	if !skipFetchFavicon && u.FaviconImage == "" {
 		err := u.fillFavicon()
 		if err != nil {
@@ -612,14 +615,19 @@ func toUTF8(str []byte) (utf8str []byte, err error) {
 		return nil, err
 	}
 
-	decoder := mahonia.NewDecoder(detectorResult.Charset)
-	if decoder == nil {
+	// 文字コード名から変換器を引くのは x/text（html/charset が WHATWG の名前の表を持つ）。
+	// 以前は保守の止まった mahonia を使っていた
+	encoding, _ := charset.Lookup(detectorResult.Charset)
+	if encoding == nil {
 		err := fmt.Errorf("not found %s decoder", detectorResult.Charset)
 		return nil, err
 	}
-	s := string(str)
-	utf8b := decoder.ConvertString(s)
-	return []byte(utf8b), nil
+	utf8b, err := encoding.NewDecoder().Bytes(str)
+	if err != nil {
+		err = fmt.Errorf("failed to decode %s: %w", detectorResult.Charset, err)
+		return nil, err
+	}
+	return utf8b, nil
 }
 
 // urlogImageColumnsSQL は FAVICON_IMAGE / THUMBNAIL_IMAGE の SELECT 句を返します。

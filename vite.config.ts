@@ -181,7 +181,7 @@ const precacheGlobIgnores = [
 // https://vitejs.dev/config/
 export default defineConfig(({ command }) => {
   // minifyはデフォルトで有効。デバッグで読めるJSが欲しいときだけ MINIFY=false を指定する。
-  // デフォルトoffだと install_server / install_app (= prepare_install -> build) が
+  // デフォルトoffだと install_server (= prepare_install -> build) が
   // 未minifyの5MB近いJSをそのままGoバイナリに埋め込んでしまう。
   const minify = (process.env.MINIFY ?? 'true') === 'true'
   // GKILL_API_PROXY_TARGET でproxy先を上書きできる

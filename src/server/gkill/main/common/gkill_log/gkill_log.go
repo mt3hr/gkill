@@ -30,8 +30,8 @@ var router *Router
 //
 // 開いたあとに、同じレベル・回転設定を環境変数へ書き出す（ExportEnvForChildProcesses）。
 // gkill が起動するプラグインの子プロセスはこれを継いで logs/gkill_plugin_<name>*.log を開く
-// （GKILL_HOME と同じ経路）。ここで書き出すので、gkill_server / デスクトップ版 /
-// generate_plugin_cache のどれからプラグインを起動しても --log が子まで届く。
+// （GKILL_HOME と同じ経路）。ここで書き出すので、gkill_server でも
+// generate_plugin_cache からプラグインを起動しても --log が子まで届く。
 func Init() {
 	InitNamed("gkill", "gkill")
 	if err := ExportEnvForChildProcesses(); err != nil {

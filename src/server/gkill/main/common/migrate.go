@@ -14,7 +14,6 @@ import (
 
 	"github.com/mt3hr/gkill/src/server/gkill/dao/migration"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
-	"github.com/mt3hr/gkill/src/server/gkill/dao/sqlite3impl"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 	"github.com/spf13/cobra"
@@ -62,7 +61,6 @@ type migrateRunOptions struct {
 }
 
 // migrateRunOptionsForHome は、このホーム（--gkill_home_dir）に対する migrate の入力を組み立てる。
-// migrate サブコマンドとデスクトップアプリ版の起動前（MigrateBeforeAppStart）で同じ入力を使う。
 func migrateRunOptionsForHome(dryRun bool) migrateRunOptions {
 	gkillHomeDir := filepath.Clean(os.ExpandEnv(gkill_options.GkillHomeDir))
 	return migrateRunOptions{
@@ -72,27 +70,6 @@ func migrateRunOptionsForHome(dryRun bool) migrateRunOptions {
 		DryRun:        dryRun,
 		ServerRunning: localServerIsListening,
 	}
-}
-
-// MigrateBeforeAppStart は、デスクトップアプリ版（gkill）がサーバを組み立てる前に migrate を実行する。
-//
-// Android の APK ラッパが同梱サーバの起動前に migrate を呼ぶのと同じ扱い（ADR-0224）。gkill.exe は
-// コンソールを持たないウィンドウだけのアプリで、起動を拒否しても理由と実行するコマンドを見せる場所が無い。
-// zip の exe を差し替えるだけの更新で「ダブルクリックしても何も起きない」にしないため、ラッパである
-// アプリ自身が移行する。中身は migrate サブコマンドと同じで、移行の前に設定 DB をバックアップし、
-// このホームのサーバが動いていれば何もせずに止まり、やることが無ければ何もしない。
-// サーバ版（gkill_server）は起動時に移行しない（明示実行だけ）ので、ここからは呼ばない。
-func MigrateBeforeAppStart(ctx context.Context, out io.Writer) error {
-	return runMigrate(ctx, migrateRunOptionsForHome(false), out)
-}
-
-// StartupFailureMessage は、InitGkillServerAPI の失敗を利用者に見せる文にする。
-// データのバージョンで起動を拒否したときは、実行するコマンドまで示す（RefusalMessage と同じ文）。
-func StartupFailureMessage(err error) string {
-	if errors.Is(err, migration.ErrMigrationPending) || errors.Is(err, migration.ErrDowngrade) || errors.Is(err, sqlite3impl.ErrMigrationRequired) {
-		return migration.RefusalMessage(err, AppName, filepath.Clean(os.ExpandEnv(gkill_options.GkillHomeDir)))
-	}
-	return fmt.Sprintf(cli_lang.Text("gkill を起動できません: %v", "cannot start gkill: %v"), err)
 }
 
 // runMigrate は migrate の本体。出力は out へ書き、失敗は error で返す（main が exit 1 にする）。

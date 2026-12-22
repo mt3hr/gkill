@@ -767,8 +767,7 @@ func vipsThumbArgs(srcPath, tmpPath string, w, h int, quality int, mode thumbMod
 // PNG / WebP には無く、プロセス起動のぶん Go より遅い（generateThumbJpeg が振り分ける）。
 // タイル分割された HEIF も libheif が直接読むので、ffmpeg 経由の原寸 JPEG 書き出しが要らない。
 //
-// 内部の並列度は VIPS_CONCURRENCY=1 で止める。thumbSem が NumCPU 個のプロセスを同時に
-// 走らせるので、各プロセスが NumCPU 本のワーカーを使うと合計が NumCPU² に増える。
+// 起動時の環境変数は vipsThumbEnv を見ること。
 func runVipsThumb(ctx context.Context, srcPath, dstPath string, w, h int, quality int, mode thumbMode) error {
 	vips, ok := lookupVIPS()
 	if !ok {
@@ -778,7 +777,7 @@ func runVipsThumb(ctx context.Context, srcPath, dstPath string, w, h int, qualit
 	_ = os.Remove(tmp)
 
 	cmd := exec.CommandContext(ctx, vips.Path, vipsThumbArgs(srcPath, tmp, w, h, quality, mode)...)
-	cmd.Env = append(os.Environ(), "VIPS_CONCURRENCY=1")
+	cmd.Env = vipsThumbEnv(os.Environ())
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &out
@@ -788,6 +787,19 @@ func runVipsThumb(ctx context.Context, srcPath, dstPath string, w, h int, qualit
 	}
 
 	return finalizeExternalThumbOutput("vips", srcPath, tmp, dstPath, out.String())
+}
+
+// vipsThumbEnv は vips を起動するときの環境変数を返します。
+//
+//   - VIPS_CONCURRENCY=1: 内部の並列度を止める。thumbSem が NumCPU 個のプロセスを同時に
+//     走らせるので、各プロセスが NumCPU 本のワーカーを使うと合計が NumCPU² に増える。
+//   - VIPS_BLOCK_UNTRUSTED=1: libvips が「信頼できない入力向けではない」としている読み込み
+//     （ImageMagick・PPM・CSV・Matlab・FITS・vips 形式など）を使わない（libvips 8.13 以降）。
+//     vips は拡張子ではなく中身で形式を決めるので、.jpg の名前を付けたほかの形式のファイルも
+//     これらの読み込みへ回る。JPEG・PNG・WebP・TIFF・GIF・HEIF（HEIC・AVIF）は信頼済みなので今までどおり読める。
+//     止めたファイルは vips が失敗し、generateThumbJpeg が Go → ffmpeg（形式の許可リスト付き）へ回す。
+func vipsThumbEnv(base []string) []string {
+	return append(append([]string{}, base...), "VIPS_CONCURRENCY=1", "VIPS_BLOCK_UNTRUSTED=1")
 }
 
 // generateVideoThumbJpeg creates a JPEG thumbnail for a video using ffmpeg.

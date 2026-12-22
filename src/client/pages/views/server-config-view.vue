@@ -78,6 +78,13 @@
                     </tr>
                     <tr>
                         <td>
+                            <v-checkbox v-model="server_config.fetch_urlog_favicon" class="fetch_urlog_favicon_checkbox"
+                                :hint="i18n.global.t('FETCH_URLOG_FAVICON_HINT')" persistent-hint
+                                :label="i18n.global.t('FETCH_URLOG_FAVICON_TITLE')" />
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
                             <v-checkbox v-model="server_config.enable_tls" hide-detail
                                 :label="i18n.global.t('ENABLE_TLS_TITLE')" />
                         </td>

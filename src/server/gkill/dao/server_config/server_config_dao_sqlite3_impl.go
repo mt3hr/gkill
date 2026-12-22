@@ -156,6 +156,7 @@ func GetDefaultServerConfig(device string) *ServerConfig {
 		GlobalHostname:              serverConfigDefaultValue["GLOBAL_HOSTNAME"].(string),
 		DisableSemantic:             serverConfigDefaultValue["DISABLE_SEMANTIC"].(bool),
 		IsFTSCacheInMemory:          serverConfigDefaultValue["IS_FTS_CACHE_IN_MEMORY"].(bool),
+		FetchURLogFavicon:           serverConfigDefaultValue["FETCH_URLOG_FAVICON"].(bool),
 	}
 }
 
@@ -182,6 +183,8 @@ var serverConfigDefaultValue = map[string]any{
 	"DISABLE_SEMANTIC":               false,
 	// 索引をディスクに置くのは、メモリを節約したい利用者が選んだときだけ（ADR-0231）
 	"IS_FTS_CACHE_IN_MEMORY": true,
+	// ブックマークのアイコンは、外部の favicon サービスへホスト名を送って取る。止めたい人だけが外す
+	"FETCH_URLOG_FAVICON": true,
 }
 
 func (s *serverConfigDAOSQLite3Impl) GetAllServerConfigs(ctx context.Context) ([]*ServerConfig, error) {
@@ -410,7 +413,18 @@ SELECT
 	FROM SERVER_CONFIG
 	WHERE DEVICE = GROUPED_SERVER_CONFIG.DEVICE
 	AND KEY = 'IS_FTS_CACHE_IN_MEMORY'
-  ) AS IS_FTS_CACHE_IN_MEMORY
+  ) AS IS_FTS_CACHE_IN_MEMORY,
+  /* FETCH_URLOG_FAVICON */ (
+      SELECT
+	  CASE
+	    WHEN VALUE IS NOT NULL AND COUNT(VALUE) = 1
+		THEN VALUE
+		ELSE %v
+	  END
+	FROM SERVER_CONFIG
+	WHERE DEVICE = GROUPED_SERVER_CONFIG.DEVICE
+	AND KEY = 'FETCH_URLOG_FAVICON'
+  ) AS FETCH_URLOG_FAVICON
 FROM SERVER_CONFIG AS GROUPED_SERVER_CONFIG
 GROUP BY DEVICE
 `,
@@ -434,6 +448,7 @@ GROUP BY DEVICE
 		serverConfigDefaultValue["GLOBAL_HOSTNAME"],
 		serverConfigDefaultValue["DISABLE_SEMANTIC"],
 		serverConfigDefaultValue["IS_FTS_CACHE_IN_MEMORY"],
+		serverConfigDefaultValue["FETCH_URLOG_FAVICON"],
 	)
 	gkill_log.LogSQL(ctx, sql)
 	stmt, err := s.db.PrepareContext(ctx, sql)
@@ -490,6 +505,7 @@ GROUP BY DEVICE
 				&serverConfig.GlobalHostname,
 				&serverConfig.DisableSemantic,
 				&serverConfig.IsFTSCacheInMemory,
+				&serverConfig.FetchURLogFavicon,
 			)
 			if err != nil {
 				return nil, err
@@ -730,7 +746,18 @@ SELECT
 	FROM SERVER_CONFIG
 	WHERE DEVICE = GROUPED_SERVER_CONFIG.DEVICE
 	AND KEY = 'IS_FTS_CACHE_IN_MEMORY'
-  ) AS IS_FTS_CACHE_IN_MEMORY
+  ) AS IS_FTS_CACHE_IN_MEMORY,
+  /* FETCH_URLOG_FAVICON */ (
+      SELECT
+	  CASE
+	    WHEN VALUE IS NOT NULL AND COUNT(VALUE) = 1
+		THEN VALUE
+		ELSE %v
+	  END
+	FROM SERVER_CONFIG
+	WHERE DEVICE = GROUPED_SERVER_CONFIG.DEVICE
+	AND KEY = 'FETCH_URLOG_FAVICON'
+  ) AS FETCH_URLOG_FAVICON
 FROM SERVER_CONFIG AS GROUPED_SERVER_CONFIG
 GROUP BY DEVICE
 HAVING DEVICE = ?
@@ -755,6 +782,7 @@ HAVING DEVICE = ?
 		serverConfigDefaultValue["GLOBAL_HOSTNAME"],
 		serverConfigDefaultValue["DISABLE_SEMANTIC"],
 		serverConfigDefaultValue["IS_FTS_CACHE_IN_MEMORY"],
+		serverConfigDefaultValue["FETCH_URLOG_FAVICON"],
 	)
 	gkill_log.LogSQL(ctx, sql)
 	stmt, err := s.db.PrepareContext(ctx, sql)
@@ -815,6 +843,7 @@ HAVING DEVICE = ?
 				&serverConfig.GlobalHostname,
 				&serverConfig.DisableSemantic,
 				&serverConfig.IsFTSCacheInMemory,
+				&serverConfig.FetchURLogFavicon,
 			)
 			serverConfigs = append(serverConfigs, serverConfig)
 		}
@@ -883,6 +912,7 @@ INSERT INTO SERVER_CONFIG (
 		"GLOBAL_HOSTNAME":                serverConfig.GlobalHostname,
 		"DISABLE_SEMANTIC":               serverConfig.DisableSemantic,
 		"IS_FTS_CACHE_IN_MEMORY":         serverConfig.IsFTSCacheInMemory,
+		"FETCH_URLOG_FAVICON":            serverConfig.FetchURLogFavicon,
 	}
 
 	stmt, err := tx.PrepareContext(ctx, sql)
@@ -1029,6 +1059,7 @@ INSERT INTO SERVER_CONFIG (
 			"GLOBAL_HOSTNAME":                serverConfig.GlobalHostname,
 			"DISABLE_SEMANTIC":               serverConfig.DisableSemantic,
 			"IS_FTS_CACHE_IN_MEMORY":         serverConfig.IsFTSCacheInMemory,
+			"FETCH_URLOG_FAVICON":            serverConfig.FetchURLogFavicon,
 		}
 		// レコード自体が存在しなかったらいれる
 		for key, value := range updateValuesMap {
@@ -1230,6 +1261,7 @@ INSERT INTO SERVER_CONFIG (
 		"GLOBAL_HOSTNAME":                serverConfig.GlobalHostname,
 		"DISABLE_SEMANTIC":               serverConfig.DisableSemantic,
 		"IS_FTS_CACHE_IN_MEMORY":         serverConfig.IsFTSCacheInMemory,
+		"FETCH_URLOG_FAVICON":            serverConfig.FetchURLogFavicon,
 	}
 
 	stmt, err := tx.PrepareContext(ctx, checkExistSQL)
@@ -1529,6 +1561,7 @@ INSERT INTO SERVER_CONFIG (
 			"GLOBAL_HOSTNAME":                serverConfig.GlobalHostname,
 			"DISABLE_SEMANTIC":               serverConfig.DisableSemantic,
 			"IS_FTS_CACHE_IN_MEMORY":         serverConfig.IsFTSCacheInMemory,
+			"FETCH_URLOG_FAVICON":            serverConfig.FetchURLogFavicon,
 		}
 
 		for key, value := range insertValuesMap {

@@ -71,8 +71,8 @@ class MainActivity : AppCompatActivity() {
          * gkill_server が起動するたびに標準出力へ出す、WebView で開くURLの行のプレフィックス。
          *
          * URL はサーバが ServerConfig（ENABLE_THIS_DEVICE の行の ADDRESS / ENABLE_TLS）から
-         * `<http|https>://localhost:<ポート>` の形で組み立てる（close.go の PrintStartedMessage。
-         * デスクトップ版のウィンドウも同じ組み立て方）。ここで取得した URL だけが画面のアドレスになり、
+         * `<http|https>://localhost:<ポート>` の形で組み立てる（close.go の PrintStartedMessage）。
+         * ここで取得した URL だけが画面のアドレスになり、
          * Kotlin 側にポートやスキームを持たない。サーバ設定を保存するとサーバは内部で作り直され、
          * この行をもう一度出す。
          */

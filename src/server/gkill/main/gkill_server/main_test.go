@@ -16,7 +16,7 @@ func TestServerCmdNotNil(t *testing.T) {
 
 // TestServerCmdRegistersSubcommands はサーバ版に登録するサブコマンドの集合を固定する。
 // 「1つでもあれば成功」の検査だと、init() の AddCommand を1行消しても（mcp や generate_plugin_cache が
-// 呼べなくなっても）気付けない。mcp はサーバ版だけ（デスクトップ版 gkill には無い）。
+// 呼べなくなっても）気付けない。
 func TestServerCmdRegistersSubcommands(t *testing.T) {
 	want := []string{
 		"idf", "dvnf", "version",

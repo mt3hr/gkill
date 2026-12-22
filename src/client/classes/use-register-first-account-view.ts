@@ -15,7 +15,7 @@ import { clear_explicit_logout_mark } from '@/classes/explicit-logout-mark'
 import { enter_after_login } from '@/classes/enter-after-login'
 import { reset_dialog_history } from '@/classes/use-dialog-history-stack'
 import { UpdateAccountPasswordlessLocalLoginRequest } from '@/classes/api/req_res/update-account-passwordless-local-login-request'
-import { check_register_password, generate_discarded_password, is_loopback_hostname, sha256_hex } from '@/classes/register-first-account-password'
+import { MIN_PASSWORD_LENGTH, check_register_password, generate_discarded_password, is_loopback_hostname, sha256_hex } from '@/classes/register-first-account-password'
 import type { RegisterFirstAccountViewProps } from '@/pages/views/register-first-account-view-props'
 import type { RegisterFirstAccountViewEmits } from '@/pages/views/register-first-account-view-emits'
 
@@ -100,6 +100,9 @@ export function useRegisterFirstAccountView(options: {
         }
         if (check === 'mismatch') {
             return { password: "", retype: i18n.global.t("INVALID_RETYPED_PASSWORD_MESSAGE") }
+        }
+        if (check === 'too_short') {
+            return { password: i18n.global.t("PASSWORD_TOO_SHORT_MESSAGE", { min: MIN_PASSWORD_LENGTH }), retype: "" }
         }
         return { password: "", retype: "" }
     }

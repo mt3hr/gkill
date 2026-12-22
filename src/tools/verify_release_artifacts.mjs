@@ -18,7 +18,6 @@ import { listPluginSources, pluginZipEntries, releaseArtifactNames } from './bui
 export function expectedArtifacts(version) {
     return [
         releaseAttestationName(version),
-        `windows_amd64_gkill_${version}.zip`,
         `windows_amd64_gkill_server_${version}.zip`,
         `linux_amd64_gkill_server_${version}.zip`,
         `linux_arm64_gkill_server_${version}.zip`,

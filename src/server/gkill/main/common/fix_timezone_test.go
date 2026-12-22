@@ -262,7 +262,7 @@ func TestInitGkillOptionsPassesExpandedAbsoluteHomeToLibcTimezone(t *testing.T) 
 	t.Cleanup(func() {
 		applyLibcTimezoneFn = originalFn
 		gkill_options.GkillHomeDir = originalHomeDir
-		InitGkillOptions() // 派生オプション（LibDir 等）を元の値へ戻す
+		InitGkillOptions() // 派生オプション（CacheDir 等）を元の値へ戻す
 	})
 
 	captured := ""

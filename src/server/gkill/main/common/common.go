@@ -11,9 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -504,7 +502,6 @@ func InitGkillOptions() {
 	// 他の利用箇所は使う側で os.ExpandEnv するが、ここで展開したものが要る箇所が2つある。
 	gkillHomeDir := filepath.Clean(os.ExpandEnv(gkill_options.GkillHomeDir))
 	os.Setenv("GKILL_HOME", gkillHomeDir)
-	gkill_options.LibDir = fmt.Sprintf("%s/lib/base_directory", gkill_options.GkillHomeDir)
 	gkill_options.CacheDir = fmt.Sprintf("%s/caches", gkill_options.GkillHomeDir)
 	gkill_options.LogDir = fmt.Sprintf("%s/logs", gkill_options.GkillHomeDir)
 	gkill_options.ConfigDir = fmt.Sprintf("%s/configs", gkill_options.GkillHomeDir)
@@ -613,22 +610,6 @@ func LaunchGkillServerAPI(ctx context.Context) error {
 
 func GetGkillServerAPI() *gkill_server_api.GkillServerAPI {
 	return gkillServerAPI
-}
-
-func Openbrowser(url string) error {
-	var err error
-
-	switch runtime.GOOS {
-	case "linux":
-		err = exec.Command("xdg-open", url).Start()
-	case "windows":
-		err = exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
-	case "darwin":
-		err = exec.Command("open", url).Start()
-	default:
-		err = fmt.Errorf("unsupported platform")
-	}
-	return err
 }
 
 func GenerateThumbCache(ctx context.Context, userID string) error {

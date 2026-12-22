@@ -52,7 +52,6 @@ func TestGkillSampleData(t *testing.T) {
 
 	// gkill_options のグローバルをテンポラリ home へ差し替える（gkill_server_api_test.go と同じ処理）
 	origHome := gkill_options.GkillHomeDir
-	origLib := gkill_options.LibDir
 	origCache := gkill_options.CacheDir
 	origLog := gkill_options.LogDir
 	origConfig := gkill_options.ConfigDir
@@ -62,14 +61,12 @@ func TestGkillSampleData(t *testing.T) {
 	gkill_options.GkillHomeDir = tmpHome
 	gkill_options.SkillsDir = filepath.Join(tmpHome, "skills")
 	gkill_options.ToolsDir = filepath.Join(tmpHome, "tools")
-	gkill_options.LibDir = filepath.Join(tmpHome, "lib", "base_directory")
 	gkill_options.CacheDir = filepath.Join(tmpHome, "caches")
 	gkill_options.LogDir = filepath.Join(tmpHome, "logs")
 	gkill_options.ConfigDir = filepath.Join(tmpHome, "configs")
 	gkill_options.DataDirectoryDefault = filepath.Join(tmpHome, "datas")
 	t.Cleanup(func() {
 		gkill_options.GkillHomeDir = origHome
-		gkill_options.LibDir = origLib
 		gkill_options.CacheDir = origCache
 		gkill_options.LogDir = origLog
 		gkill_options.ConfigDir = origConfig

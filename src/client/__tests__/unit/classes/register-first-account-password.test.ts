@@ -8,8 +8,10 @@ import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import {
+    MIN_PASSWORD_LENGTH,
     check_register_password,
     generate_discarded_password,
+    is_password_too_short,
     is_loopback_hostname,
     sha256_hex,
 } from '@/classes/register-first-account-password'
@@ -24,18 +26,27 @@ describe('check_register_password', () => {
     })
 
     it('片方だけ空欄なら、チェックがあっても止める（打ちかけの見落としを空欄扱いにしない）', () => {
-        expect(check_register_password('secret', '', true)).toBe('blank')
-        expect(check_register_password('', 'secret', true)).toBe('blank')
+        expect(check_register_password('secret-pass', '', true)).toBe('blank')
+        expect(check_register_password('', 'secret-pass', true)).toBe('blank')
     })
 
     it('再入力と食い違えば止める', () => {
-        expect(check_register_password('secret', 'secret2', false)).toBe('mismatch')
-        expect(check_register_password('secret', 'secret2', true)).toBe('mismatch')
+        expect(check_register_password('secret-pass', 'secret-pass2', false)).toBe('mismatch')
+        expect(check_register_password('secret-pass', 'secret-pass2', true)).toBe('mismatch')
     })
 
     it('入力どおりなら、チェックの有無によらずそのパスワードを使う', () => {
-        expect(check_register_password('secret', 'secret', false)).toBe('ok')
-        expect(check_register_password('secret', 'secret', true)).toBe('ok')
+        expect(check_register_password('secret-pass', 'secret-pass', false)).toBe('ok')
+        expect(check_register_password('secret-pass', 'secret-pass', true)).toBe('ok')
+    })
+
+    it('新しく決めるパスワードは MIN_PASSWORD_LENGTH 文字以上（文字数はバイトではなく文字で数える）', () => {
+        expect(MIN_PASSWORD_LENGTH).toBe(8)
+        expect(check_register_password('abcdefg', 'abcdefg', false)).toBe('too_short')
+        expect(check_register_password('abcdefg', 'abcdefg', true)).toBe('too_short')
+        expect(check_register_password('abcdefgh', 'abcdefgh', false)).toBe('ok')
+        expect(check_register_password('あいうえおかきく', 'あいうえおかきく', false)).toBe('ok')
+        expect(is_password_too_short('')).toBe(false)
     })
 })
 

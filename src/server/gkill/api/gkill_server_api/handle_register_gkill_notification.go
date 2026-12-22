@@ -85,6 +85,30 @@ func (g *GkillServerAPI) HandleRegisterGkillNotification(w http.ResponseWriter, 
 		return
 	}
 
+	// 公開鍵がサーバの今の公開鍵と違う登録は断る。送信は今の公開鍵の行にしか使わないので、入れても届かない行が増えるだけになる
+	// （公開鍵を作り直す前にブラウザが作った購読）
+	currentPublicKey, err := g.currentGkillNotificationPublicKey(r.Context(), auth.Device)
+	if err != nil {
+		err = fmt.Errorf("error at get current web push public key user id = %s: %w", userID, err)
+		slog.Log(r.Context(), gkill_log.Error, "error at get current web push public key", "error", fmt.Sprintf("%q", err))
+		gkillError := &message.GkillError{
+			ErrorCode:    message.GetServerConfigError,
+			ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_REGISTER_MI_TASK_NOTIFICATION_MESSAGE"}),
+			Cause:        err,
+		}
+		response.Errors = append(response.Errors, gkillError)
+		return
+	}
+	if request.PublicKey != currentPublicKey {
+		slog.Log(r.Context(), gkill_log.Warn, "web push public key mismatch", "user_id", fmt.Sprintf("%q", userID))
+		gkillError := &message.GkillError{
+			ErrorCode:    message.GkillNotificationPublicKeyMismatchError,
+			ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_REGISTER_MI_TASK_NOTIFICATION_MESSAGE"}),
+		}
+		response.Errors = append(response.Errors, gkillError)
+		return
+	}
+
 	// 画面を開くたびに同じ送り先の登録が来るので、同じ送り先の行は置き換える（以前は毎回1行足していて、
 	// 同じブラウザへ同じ通知が何度も届いた）。異なる送り先の数は上限で止める。
 	// 置き換えになる登録し直しは、上限に達していても断らない（既に届いているブラウザを外さない）。
@@ -158,4 +182,18 @@ func (g *GkillServerAPI) HandleRegisterGkillNotification(w http.ResponseWriter, 
 		MessageCode: message.RegisterGkillNotificationSuccessMessage,
 		Message:     api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "SUCCESS_REGISTER_MI_TASK_NOTIFICATION_MESSAGE"}),
 	})
+}
+
+// currentGkillNotificationPublicKey は、この端末のサーバ設定の Web Push の公開鍵を返す。
+func (g *GkillServerAPI) currentGkillNotificationPublicKey(ctx context.Context, device string) (string, error) {
+	serverConfigs, err := g.GkillDAOManager.ConfigDAOs.ServerConfigDAO.GetAllServerConfigs(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, serverConfig := range serverConfigs {
+		if serverConfig.Device == device {
+			return serverConfig.GkillNotificationPublicKey, nil
+		}
+	}
+	return "", fmt.Errorf("server config not found for device %s", device)
 }

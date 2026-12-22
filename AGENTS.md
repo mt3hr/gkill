@@ -71,7 +71,6 @@ All commands are npm scripts defined in `package.json`. No CGO required (pure Go
 | `npm run lint` | ESLint with auto-fix (flat config, `eslint.config.js`) |
 | `npm run install_server` | Full build: frontend → embed → `go install` (headless HTTP server) |
 | `npm run build_test_server` | Full build → `go build -o build/test_bin/`（テスト用。`go install` しない。E2E はこれだけを起動する） |
-| `npm run install_app` | Full build: frontend → embed → `go install` (desktop app with go-astilectron window) |
 | `npm run go_install` | Go install only (skip frontend rebuild) |
 | `npm run go_mod` | Regenerate `go.mod` and `go.sum` from scratch |
 | `npm test` | Run all tests (`build_test_server` + docs verification + server + client + MCP + tools + plugins + Android + Wear OS)。各 `test_*` は `src/tools/run_test_suite.mjs` 経由で、成功時に `test_attestation.local.json` へ記録する |
@@ -119,7 +118,7 @@ src/
 
 **Naming convention (identifiers):** データクラスのプロパティ/メソッド・ローカル変数・通常関数は snake_case（Go 側 JSON タグに対応）。コンポーザブルは `useXxx`、イベントコールバックは `onXxx`、CRUD の中継ハンドラは `xxxHandlers`（生成は `kyou-view-relay.ts` だけ。いずれも camelCase）。型は PascalCase、enum メンバーは snake_case。`@typescript-eslint/naming-convention` で自動チェックする（`eslint.config.js` の `app/naming-convention` ブロック。対象は `src/client` 本体のみで、`__tests__`・`src/server/gkill/mcp`・`src/tools`・`*.d.ts` は規約が別なので対象外）。
 
-**i18n:** 7 languages (ja, en, zh, ko, es, fr, de) in `src/locales/`. 1249 keys per locale. Flat key-value JSON. Shared between frontend (import) and backend (Go embed).
+**i18n:** 7 languages (ja, en, zh, ko, es, fr, de) in `src/locales/`. 1255 keys per locale. Flat key-value JSON. Shared between frontend (import) and backend (Go embed).
 
 ## Lint & Code Quality
 

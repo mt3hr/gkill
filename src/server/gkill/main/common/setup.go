@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/account"
@@ -359,6 +360,9 @@ func resolveSetupAccountInput(opts setupRunOptions) (*setupAccountInput, error) 
 		if err != nil {
 			return nil, err
 		}
+		if err := checkSetupPasswordLength(input); err != nil {
+			return nil, err
+		}
 		// パスワードなしのフラグを付けるなら、パスワードは決めなくてよい。クイックと同じく「誰も知らないパスワード」を設定して捨てる
 		// （パスワード未設定ではなく乱数にするのは、リセット待ちの利用者を必ずログインできないようにするという条件を守るため。ADR-0715）
 		if input.Password == "" {
@@ -374,6 +378,22 @@ func resolveSetupAccountInput(opts setupRunOptions) (*setupAccountInput, error) 
 	default:
 		return nil, fmt.Errorf("--account は quick / custom / keep のどれかです（%q）", opts.Account)
 	}
+}
+
+// setupMinPasswordLength は、custom で決めるパスワードの最小の文字数（仕様値）。
+// 画面の MIN_PASSWORD_LENGTH（src/client/classes/register-first-account-password.ts）とインストーラーの検査と同じ値にする。
+const setupMinPasswordLength = 8
+
+// checkSetupPasswordLength は、custom で入れたパスワード（空でないもの）が短すぎないかを見る。
+// 空欄は今までどおり（パスワードなしのフラグなら乱数を設定して捨てる。管理者は乱数を設定する）。
+func checkSetupPasswordLength(input *setupAccountInput) error {
+	if input.Password != "" && utf8.RuneCountInString(input.Password) < setupMinPasswordLength {
+		return fmt.Errorf("パスワードは %d 文字以上にしてください", setupMinPasswordLength)
+	}
+	if input.AdminPassword != "" && utf8.RuneCountInString(input.AdminPassword) < setupMinPasswordLength {
+		return fmt.Errorf("管理者のパスワードは %d 文字以上にしてください", setupMinPasswordLength)
+	}
+	return nil
 }
 
 // quickSetupUserID は Windows の利用者名から利用者 ID を作る。小文字にし、使えない形や admin と重なるときは user にする。

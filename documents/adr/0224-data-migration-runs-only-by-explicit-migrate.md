@@ -85,7 +85,7 @@ mirekyou のように後から増えた種別は、既存アカウントでは r
 **起動前に `migrate` を実行する手順が、更新の方法すべてに要る。** インストーラーの更新（ADR-1004）は自動で呼ぶ。
 それ以外の道は、それぞれが呼ぶ必要がある。
 - Android の APK ラッパ: 同梱サーバの起動前に `migrate` を呼ぶ（呼ばないと更新後に起動しない）
-- デスクトップアプリ（`gkill.exe`）: サーバを組み立てる前に自分で `migrate` を実行する（下の 2026-12-04 の段落）
+- デスクトップアプリ（`gkill.exe`）: サーバを組み立てる前に自分で `migrate` を実行する（下の 2026-12-04 の段落。2026-12-22 に廃止した。ADR-1008）
 - 手動で exe を差し替える配置手順: 起動前に `migrate` を実行する
 - E2E・dev 環境の起動手順: 新しいデータで始めるか、起動前に `migrate` を打つ
 
@@ -121,6 +121,14 @@ Windows 向けの zip（`windows_amd64_gkill_<バージョン>.zip`）には gki
 理由をメッセージボックスで見せる（`main/gkill/main.go` の `exitWithStartupError`。ウィンドウなしの起動用 exe `gkill_launcher` と同じ手段）。
 サーバ（`gkill_server`）は今までどおり起動時に移行しない。
 
+**追記（2026-12-22）:** デスクトップアプリ版 `gkill.exe` を廃止した（[ADR-1008](1008-remove-desktop-app-gkill-exe.md)）。上の段落の `MigrateBeforeAppStart` と `exitWithStartupError` はコードから消え、それを確かめていたテスト（下のファイル）も消した。
+
+```
+src/server/gkill/main/gkill/main_test.go
+```
+
+zip で `gkill_server` を使う人は、ほかと同じく起動前に `migrate` を実行する。
+
 ## Evidence
 
 実測なし — 配布を始めるための設計判断（未実装）。
@@ -138,4 +146,3 @@ Windows 向けの zip（`windows_amd64_gkill_<バージョン>.zip`）には gki
 - `src/server/gkill/dao/account/account_schema_migration_test.go` — DAO が古いバージョンを開いても移行せず `ErrMigrationRequired` で止まり DB を書き換えないこと、移行の中身と、何度実行しても同じ結果になること
 - `src/server/gkill/dao/share_kyou_info/share_kyou_info_schema_migration_test.go` — 同上（共有設定）
 - `src/server/gkill/main/common/migrate_test.go` — サーバの稼働中は移行しないこと、`--dry_run` は稼働中でも動くこと、起動を拒否するとき実行するコマンドを stderr に出すこと、デスクトップアプリの起動前の移行が `migrate` と同じ入力で未移行のホームを起動できる形にすること
-- `src/server/gkill/main/gkill/main_test.go` — デスクトップアプリが `InitGkillServerAPI` より先に `migrate` を実行すること、起動の失敗を `gkill_log.Fatal` でエラーを出さずに終わらせずウィンドウで見せること（ソーススキャン）

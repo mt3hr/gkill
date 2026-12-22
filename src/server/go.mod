@@ -5,9 +5,6 @@ go 1.26.12
 require (
 	github.com/PuerkitoBio/goquery v1.14.0
 	github.com/SherClockHolmes/webpush-go v1.4.0
-	github.com/asticode/go-astikit v0.59.0
-	github.com/asticode/go-astilectron v0.30.0
-	github.com/axgle/mahonia v0.0.0-20180208002826-3358181d7394
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/go-git/go-billy/v5 v5.9.2
 	github.com/go-git/go-git/v5 v5.19.4

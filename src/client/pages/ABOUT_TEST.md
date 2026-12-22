@@ -2,7 +2,7 @@
 
 ## 概要
 
-ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、57 specファイル292テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
+ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、58 specファイル293テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
 
 ## E2E の書き方の規約
 
@@ -75,7 +75,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 
 ## テストファイル一覧
 
-### E2E テスト（57 specファイル, 292テスト宣言）
+### E2E テスト（58 specファイル, 293テスト宣言）
 
 #### ページ表示・ナビゲーション系（16ファイル）
 
@@ -126,6 +126,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/regression-fixes.spec.ts` | 修正済みバグ回帰テスト（8件）。新規タグを付けて追加した記録が**画面遷移せずに**一覧へ残ること（遷移するとデフォルトクエリを作り直すので不具合を見逃す）を含む |
 | `src/client/__tests__/e2e/misc-operations.spec.ts` | ブックマークレット、GPS、共有リンク、再起動 |
 | `src/client/__tests__/e2e/clipboard-save.spec.ts` | Ctrl+V でクリップボード保存ダイアログ表示（RYKV/Mi）、テキスト入力中は抑制、ダイアログ閉じ、クリップボードテキストのプレビュー |
+| `src/client/__tests__/e2e/share-target-cross-site.spec.ts` | ほかのサイトのフォームから共有の入口（`/share-target`）へ送っても、確認するまで保存されず、最果ての確認で「保存」を押すと保存される（ADR-0724） |
 | `src/client/__tests__/e2e/dialog-history.spec.ts` | ダイアログ履歴で必ず守る条件（×/Escape/ブラウザバックで閉じてもバックスタックに使用済みエントリが残らない、複数ダイアログを開いたまま画面遷移可能） |
 | `src/client/__tests__/e2e/edit-readonly-loading.spec.ts` | Edit系ダイアログの Loading 中 readonly 化とロード完了後の編集可能復帰（API の応答をわざと遅らせて検証） |
 | `src/client/__tests__/e2e/re-kyou.spec.ts` | ReKyou（リポスト）の行を右クリックしたとき、入れ子の参照先ではなくリポスト自身のコンテキストメニューが出ること |

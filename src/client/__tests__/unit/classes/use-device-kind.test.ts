@@ -43,7 +43,7 @@ describe('classify_device_kind', () => {
         ['非タッチのWindows Chrome', make_env({ ...with_fine_pointer, user_agent: ua.windows_chrome, max_touch_points: 0, screen_short_side: 1080 }), 'pc'],
         ['タッチ搭載Windowsノート', make_env({ ...with_fine_pointer, user_agent: ua.windows_chrome, max_touch_points: 10, screen_short_side: 1080 }), 'pc'],
         ['macOS Safari', make_env({ ...with_fine_pointer, user_agent: ua.mac_safari, max_touch_points: 0, screen_short_side: 1080 }), 'pc'],
-        ['Electron(デスクトップ版 gkill)', make_env({ ...with_fine_pointer, user_agent: ua.electron, max_touch_points: 0, screen_short_side: 1080 }), 'pc'],
+        ['Electron', make_env({ ...with_fine_pointer, user_agent: ua.electron, max_touch_points: 0, screen_short_side: 1080 }), 'pc'],
         ['iPad + トラックパッド', make_env({ ...with_fine_pointer, user_agent: ua.ipad_os17, max_touch_points: 5, screen_short_side: 820 }), 'pc'],
 
         // Step 3: タブレット

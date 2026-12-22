@@ -147,7 +147,7 @@ src/server/
     │   ├── gkill_plugin/           # プラグインプロトコル型
     │   │   ├── plugin_manifest.go  # PluginManifest（10フィールド）
     │   │   └── plugin_protocol.go  # PluginRequest / PluginResponse / PluginKyou
-    │   └── gkill_server_api/       # HTTPハンドラ層（227ファイル）
+    │   └── gkill_server_api/       # HTTPハンドラ層（233ファイル）
     │       ├── serve.go            # HTTPサーバー起動・停止
     │       ├── close.go            # サーバー終了処理
     │       ├── gkill_server_api_address.go  # ルート表（108エンドポイント: 107 POST + 1 GET。パス・メソッド・認証区分・ハンドラの定義元）
@@ -230,9 +230,7 @@ src/server/
         │   └── threads/            # ゴルーチンプール（セマフォ）
         ├── gkill_server/
         │   └── main.go             # gkill_server エントリーポイント（ヘッドレスHTTP）
-        ├── gkill_launcher/         # ウィンドウを持たない起動用 exe（2つのタスクが起動し、gkill_server.exe をウィンドウなしで起動する。Windows 専用）
-        └── gkill/
-            └── main.go             # gkill エントリーポイント（デスクトップアプリ）
+        └── gkill_launcher/         # ウィンドウを持たない起動用 exe（2つのタスクが起動し、gkill_server.exe をウィンドウなしで起動する。Windows 専用）
 ```
 
 ### src/android/ — Android APKラッパー
@@ -377,7 +375,7 @@ src/locales/
 └── de.json    # ドイツ語
 ```
 
-1249キー/言語。フラットなキーバリューJSON形式。フロントエンド（import）とバックエンド（go:embed）で共用されます。
+1255キー/言語。フラットなキーバリューJSON形式。フロントエンド（import）とバックエンド（go:embed）で共用されます。
 
 ### src/tools/ — ユーティリティスクリプト
 
@@ -494,7 +492,6 @@ $HOME/gkill/
 │   ├── gkill_mcp_write.log            # Write MCPサーバ（同上）
 │   └── gkill_mcp_readwrite.log        # Read/Write MCPサーバ（同上）
 ├── tools/                  # install_tools が入れた外部ツール（ffmpeg/。ADR-1006）と意味検索のモデル（semantic/。ADR-0118）
-├── lib/base_directory/     # ライブラリファイル
 └── tls/                    # TLS証明書（オプション）
     ├── cert.cer
     └── key.pem

@@ -25,7 +25,10 @@ Stack: Vue 3 + Vuetify 4 + Vue Router 5 + vue-i18n 11 + Vite 8 + TypeScript 6 + 
 **State management:** Props/Emit only. No Pinia/Vuex. `GkillAPI` singleton for backend communication. Pinia/Vuex を入れない理由と却下案は [ADR-0408](../../../documents/adr/0408-props-emit-only-no-pinia.md)。
 
 **Android共有（Web Share Target）の二重保存対策**（2026-08-16）。`POST /share-target` は `serviceWorker.ts` が
-`respondWith` で丸ごと処理し、その場で `add_urlog` / `add_kmemo` を呼び出してから `/saihate` へ 303 で送る。
+`respondWith` で丸ごと処理する。**ページ遷移で届いた共有は保存しない**（`may_save_shared_request`。ADR-0724）。
+OS の共有シートからも、ほかのサイトのフォームからも同じ形のページ遷移で届き見分けられないので、確認待ち（`/__gkill_share_dedup/pending`）に置いて
+`/saihate?share_result=confirm` へ送り、利用者が「保存」を押したあと画面の fetch（`force_save_shared_payload`）で送り直したものだけを
+`add_urlog` / `add_kmemo` で保存する。`gkill_force` の付いたページ遷移も確認へ回す（ほかのサイトも付けられる）。
 **Android はタスク（アプリ履歴）から復帰すると同じ共有インテントを再配送する**ので、初回とビット単位で同じ
 multipart POST がもう一度届き、そのまま保存すると2件目ができる。保存済みの履歴を扱うのは `classes/share-target-dedup.ts`。守るべき約束:
 - **再配送と意図的な再共有は内容から区別できない。** 見分ける方法は「保存済みの内容を覚えておく」以外に無いので、
@@ -40,7 +43,7 @@ multipart POST がもう一度届き、そのまま保存すると2件目がで�
   開き直されると「保存しました」がもう一度出て、保存していないのに二重保存に見える
 - 履歴は Kyou キャッシュとは**別のキャッシュ**に置く（`activate` が `KYOU_CACHE_NAME` を丸ごと消すので、
   同じキャッシュに置くとバージョンが上がるたびに履歴が消える）
-- 守るテスト: `share-target-dedup.test.ts`
+- 守るテスト: `share-target-dedup.test.ts` / `share-target-cross-site.spec.ts`（E2E。ほかのサイトのフォームから送っても確認するまで保存されない）
 
 **Composable pattern:** ロジックを持つ view/dialog は必ず対応する `classes/use-*.ts` にコンポーネントのロジックを置き、`.vue` の `<script setup>` は「import・`defineProps`・`defineEmits`・コンポーザブル呼び出しの分割代入・`defineExpose`」だけにする（dialogs は **121/121** がこの形）。例外は**ロジックが1行も無いコンポーネント** ―― props と emits を宣言してテンプレートから直接 emit するだけの`sidebar-header.vue` / `manage-share-task-list-view.vue` / `confirm-delete-share-task-list-view.vue` は、空の `return {}` を返すだけのコンポーザブルを置かない（実際に3本そういう使われていないファイルが残っていた）。 Props and emits are defined in `-props.ts` / `-emits.ts` files alongside the `.vue` file (many components share a common props/emits type instead of having their own pair). Template refs to child components use the `ComponentRef` type (`classes/component-ref.ts`). Never hand-write the CRUD relay handler bundle that only forwards child events to the parent: call `build_kyou_view_relay(emits, overrides?)` (view layer, 18 events) or `build_kyou_dialog_relay(emits, overrides?)` (dialog layer, those 18 plus `focused_kyou` / `clicked_kyou` = 20 events) from `classes/kyou-view-relay.ts`, assign it as `const crudRelayHandlers = build_kyou_view_relay(emits)`, and pass it to the template as `v-on="crudRelayHandlers"` (one line replaces the whole `@…` list). Swap out only the events whose behavior differs via `overrides`. Of the 21 events in `KyouViewEmits`, `requested_close_dialog` is not relayed (the dialog wires it to itself with `@requested_close_dialog="hide()"`), and `focused_kyou` / `clicked_kyou` are not relayed by the view layer (a nested view would fire them twice — only the dialog layer relays them). When adding an event, add it to **both** `KyouViewRelayArgs` and `kyou_view_relay_event_names`; adding it to only one breaks the build through the `Exclude` exhaustiveness check. どちらのまとまりを使うかの基準は「ダイアログかどうか」ではなく **「自分がフォーカスのイベントを発生させる側かどうか」**。子が上げてきた `focused_kyou` / `clicked_kyou` をそのまま親へ渡すだけの中間層（`dnote-item-list-view` 等）は自分では発生させないので `build_kyou_dialog_relay` が正しい（名前に `dialog` と付いているせいで誤読されやすい）。ページ最上位の `RykvDialogHost` には `build_kyou_dialog_host_handlers(required, overrides?)` を使う ―― ページには emit 先の親がいないので未指定イベントは何もしない処理で埋まるが、`updated_kyou` / `deleted_kyou` / `requested_reload_kyou` / `requested_open_rykv_dialog` / `closed` の5件は型で必須にしてあり、書き忘れるとコンパイルエラーになる。`__tests__/unit/classes/relay-bundle-source-scan.test.ts` が「`v-on` で渡したハンドラのまとまりと `@中継イベント` を同じ要素に併記していないか（両方登録されて二重に発火する）」をソーススキャンで検査する。
 

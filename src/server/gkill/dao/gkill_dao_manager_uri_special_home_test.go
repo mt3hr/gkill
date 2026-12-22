@@ -30,7 +30,6 @@ func setupHomeWithURISpecialChars(t *testing.T) (string, string) {
 	gkill_options.GkillHomeDir = home
 	gkill_options.SkillsDir = filepath.Join(home, "skills")
 	gkill_options.ToolsDir = filepath.Join(home, "tools")
-	gkill_options.LibDir = filepath.Join(home, "lib", "base_directory")
 	gkill_options.CacheDir = filepath.Join(home, "caches")
 	gkill_options.LogDir = filepath.Join(home, "logs")
 	gkill_options.ConfigDir = filepath.Join(home, "configs")

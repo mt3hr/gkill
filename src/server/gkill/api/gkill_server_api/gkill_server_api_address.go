@@ -48,7 +48,8 @@ const (
 	bodyNone apiBodyCap = iota
 	// bodyAuth は maxAuthBodyBytes / noAuthBodyReadTimeout（認証系と同じ 32MB）。
 	bodyAuth
-	// bodyUpload は maxUploadBodyBytes / uploadBodyReadTimeout（ファイルアップロード 2 本だけ）。
+	// bodyUpload は maxUploadBodyBytes / uploadBodyReadTimeout（アップロードの経路だけ）。
+	// maxAuthBodyBytes を超える分は、ログインを確かめてから読む（readUploadBody）。
 	bodyUpload
 )
 
@@ -216,7 +217,7 @@ func (g *GkillServerAPI) wrapRoute(rt apiRoute) http.HandlerFunc {
 		case bodyAuth:
 			return g.wrapNoAuthCapped(rt.Handler, maxAuthBodyBytes, noAuthBodyReadTimeout)
 		case bodyUpload:
-			return g.wrapNoAuthCapped(rt.Handler, maxUploadBodyBytes, uploadBodyReadTimeout)
+			return g.wrapUploadCapped(rt.Handler, maxAuthBodyBytes, maxUploadBodyBytes, uploadBodyReadTimeout)
 		default:
 			return g.wrapNoAuth(rt.Handler)
 		}

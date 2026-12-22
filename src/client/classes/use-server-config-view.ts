@@ -118,6 +118,7 @@ export function useServerConfigView(options: {
         new_server_config.disable_semantic = server_config.value.disable_semantic
         new_server_config.is_semantic_disabled_by_option = server_config.value.is_semantic_disabled_by_option
         new_server_config.is_fts_cache_in_memory = server_config.value.is_fts_cache_in_memory
+        new_server_config.fetch_urlog_favicon = server_config.value.fetch_urlog_favicon
         new_server_config.device = device_name
         cloned_server_configs.value.push(new_server_config)
         device.value = device_name

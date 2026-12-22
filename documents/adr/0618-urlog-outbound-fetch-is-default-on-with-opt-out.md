@@ -67,6 +67,14 @@ URL が社内システムやワンタイムリンクだと、取得自体が副�
 - （2026-12-21 追記）`/api/update_urlog` の再取得は、取れなかった項目に送られてきた値を残す。画面のチェックは最初はオフで、
   URL を変えたときだけ自動で入る。以前は最初からオンで、画面が説明と画像を空にして送っていたので、日時だけ直しても失われた
 
+### 追記（2026-12-22）: サーバ設定でアイコンの取得を止められるようにした
+
+MCP の引数は AI からの登録にしか効かず、画面やブックマークレットから保存するたびに、ホスト名が外部の favicon サービスへ
+送られることを止める手段が無かった。サーバ設定に「ブックマークのアイコンを外部のサービスから取得する」
+（`FETCH_URLOG_FAVICON`、デフォルトはオン = 今までどおり）を足し、オフならどの入口からの保存でもアイコンを取らない
+（`FillURLogFieldSkipping` の先頭で `skipFetchFavicon` を立てる）。ページ本文の取得は対象サイトそのものへの通信なので、これでは止めない。
+デフォルトをオフにしなかった理由は上の Decision と同じ（既存の利用者の見た目が一斉に変わる）。マニュアルのサーバ設定の表に、何が送られるかを書いた。
+
 ## Evidence
 
 - レビュー: 「ブックマーク保存 = 対象サイトへの通信」が AI クライアントから
@@ -78,7 +86,7 @@ URL が社内システムやワンタイムリンクだと、取得自体が副�
 - `src/server/gkill/dao/reps/ur_log_refetch_test.go`
   - 再取得で取れなかった項目に前の値が残ること、LAN の中の名前を外部の favicon サービスへ送らないこと
 - `src/server/gkill/dao/reps/ur_log_fill_skip_test.go`
-  - 両方 skip で外向き取得ゼロ + ID / RelatedTime のみ補完、favicon だけ skip、互換ラッパは両方取得
+  - 両方 skip で外向き取得ゼロ + ID / RelatedTime のみ補完、favicon だけ skip、互換ラッパは両方取得、サーバ設定でアイコンを止めるとページ本文だけ取る
 - `src/server/gkill/api/gkill_server_api/handle_add_urlog_skip_wiring_test.go`
   - ハンドラが `request.SkipFetchMetadata, request.SkipFetchFavicon` の順で渡すこと（ソーススキャン）
 - `src/server/gkill/api/req_res/req_res_test.go`
@@ -87,3 +95,5 @@ URL が社内システムやワンタイムリンクだと、取得自体が副�
   - `skip_fetch_*` への反転・フラグ独立・実体へ漏れないこと・update が `re_get_urlog_content` を送らないこと
 - `src/server/gkill/mcp/write_normalization_test.go`
   - デフォルト値 true・addOnly・古いスキーマ文字列の復元（trim 込み）
+- `src/server/gkill/dao/server_config/server_config_dao_sqlite3_impl_test.go`
+  - `FETCH_URLOG_FAVICON` が追加・更新・入れ替えで保存され、行が無い DB では true と読むこと

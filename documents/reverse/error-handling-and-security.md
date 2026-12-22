@@ -43,7 +43,7 @@ type GkillMessage struct {
 
 ### 1.2 エラーコード体系
 
-エラーコードは `ERR??????`（6桁数字）形式で、`src/server/gkill/api/message/error_codes.go` に定数として定義されている。合計 **440件** のエラーコードが存在する（ERR000001〜ERR000481、欠番41。うち37は存在しないエンドポイントのコードを 2026-09-14 に削除したもの — [ADR-0709](../adr/0709-api-route-table-single-source.md)）。クライアントだけで発生するエラーには別系統の `ERR9xxxxx` を割り当てている（3.6 参照）。
+エラーコードは `ERR??????`（6桁数字）形式で、`src/server/gkill/api/message/error_codes.go` に定数として定義されている。合計 **441件** のエラーコードが存在する（ERR000001〜ERR000482、欠番41。うち37は存在しないエンドポイントのコードを 2026-09-14 に削除したもの — [ADR-0709](../adr/0709-api-route-table-single-source.md)）。クライアントだけで発生するエラーには別系統の `ERR9xxxxx` を割り当てている（3.6 参照）。
 
 ```bash
 # 数え直すとき
@@ -91,7 +91,7 @@ grep -oE 'ERR[0-9]{6}' src/server/gkill/api/message/error_codes.go | sort -u | w
 | `ERR000414` | LocalOnlyAccessDeniedError | ローカル限定サーバ（`IsLocalOnlyAccess`）へローカル以外から来たリクエストの拒否（`filterLocalOnly`、403） |
 | `ERR000415` | InternalServerPanicError | `recoverMiddleware` が panic を回収したときの内部エラー（500）。リクエストを読み直せないため、これだけは i18n を通さず固定文言で返す |
 | `ERR000416` | SubmitKFTLTextInvalidInputError | KFTLテキスト自体の書き間違い（気分値が範囲外、終了する打刻が無い等。行ごとに1件）。サーバ側失敗の ERR000351 が 500 なのに対し、こちらは利用者の誤りなので 400 |
-| `ERR000417` | RequestBodyTooLargeError | 認証系ミドルウェアの先読み（`readAuthBody`）でリクエストボディが上限 32MB を超過（413）。アップロード3本（`/api/upload_files` / `/api/upload_gpslog_files` / `/api/upload_skill`）は同じ仕組みで 1GB 枠（`maxUploadBodyBytes`）を掛けており、超過時のコードも同じ |
+| `ERR000417` | RequestBodyTooLargeError | 認証系ミドルウェアの先読み（`readAuthBody`）でリクエストボディが上限 32MB を超過（413）。アップロード3本（`/api/upload_files` / `/api/upload_gpslog_files` / `/api/upload_skill`）は 1GB 枠（`maxUploadBodyBytes`）で、32MB を超える分はログインを確かめてから読む（`readUploadBody`。ADR-0722）。超過時のコードは同じ |
 | `ERR000418` | ReadRequestBodyError | 認証系ミドルウェアの先読みでのリクエストボディ読み取り失敗（上限超過以外、500） |
 | `ERR000419` | CommitTxRolledBackError | `/api/commit_tx` の確定（temp rep → 実 rep の1つの SQLite トランザクション）が失敗して ROLLBACK した（500）。**実 rep には何も書かれておらず**、temp rep の行は残るので再 commit / discard できる（[ADR-0219](../adr/0219-commit-tx-is-one-sqlite-transaction.md)） |
 | `ERR000420`〜`ERR000421` | InvalidParseKFTLTextRequestDataError / ParseKFTLTextError | `/api/parse_kftl_text` のリクエスト JSON が読めない（400）/ 解析がサーバ側の理由で失敗した（500）。利用者の書き間違いはエラーではなく応答の `invalid_lines` に載る |
@@ -117,7 +117,7 @@ grep -oE 'ERR[0-9]{6}' src/server/gkill/api/message/error_codes.go | sort -u | w
 | 401 | セッションが無い・不正・期限切れ、ログイン失敗 |
 | 403 | 管理者権限が無い・アカウントが無効・ローカル限定アクセス違反 |
 | 404 | 指定されたIDやrep名が存在しない。スキル／スキル内のファイルが無い（`ERR000430` / `ERR000431`） |
-| 409 | 同じIDが既にある（重複追加）。メモ帳の再送キーを別の本文で使い回した（`ERR000423`）。スキル内のファイルを新規作成のつもりで書いたが既にある（`ERR000436`）、渡した `revision` が今の中身と食い違う（`ERR000437`） |
+| 409 | 同じIDが既にある（重複追加）。メモ帳の再送キーを別の本文で使い回した（`ERR000423`）。スキル内のファイルを新規作成のつもりで書いたが既にある（`ERR000436`）、渡した `revision` が今の中身と食い違う（`ERR000437`）。通知の登録で、サーバの今の公開鍵と違う鍵で作った送り先を送った（`ERR000482`。ADR-0723） |
 | 413 | 認証前のリクエストボディが 32MB を超えた（`ERR000417`。他と同じく JSON の `errors` 本文つきで返る）。アップロード3本は 1GB 枠 |
 | 429 | ログインのレート制限（IP毎15分10回。成功した分は数えない） |
 | 500 | サーバ内部の失敗（取得・追加・更新・削除の失敗、panic）。書き込み rep 未設定（`ERR000422`）も 500 だが `error_kind` は `config` |
@@ -403,7 +403,6 @@ Android 版は `$GKILL_HOME` が共有ストレージの `/sdcard/gkill` なの�
 
 - 同一オリジン（`http://localhost:9999`）からのアクセスは問題なし
 - クロスオリジンアクセスはブラウザにブロックされる
-- デスクトップアプリ（go-astilectron）は同一オリジンで動作
 - MCP HTTPサーバー（`src/server/gkill/mcp/server_read.go`）は別プロセスで動作するため、gkill_server APIへのアクセスはサーバー間通信（fetch）であり、ブラウザのCORS制約は適用されない。ただし、MCP HTTPサーバー自体がOAuth 2.1の認可エンドポイントを提供する際、Claude.ai/ChatGPT等のクライアントからのリダイレクトはブラウザ経由で行われるため、CORS設定は不要（リダイレクトベースのフローのため）
 
 ### 2.7.1 CSRF と2系統の認証
@@ -499,7 +498,7 @@ Wear OS companion アプリの gkill サーバー接続は、デフォルトで�
 スキルは利用者だけでなく AI（MCP の `gkill_add_skill` / `gkill_update_skill`）も書くので、中身は信用できない入力として扱う（脅威モデルは [ADR-0634](../adr/0634-per-user-skills-for-mcp.md)）。
 
 - **画面の表示は加工しないテキスト。** 設定画面のスキル閲覧（`browse-skill-files-dialog.vue` / `use-browse-skill-files-dialog.ts`）はテキストを `<pre>` に `{{ text }}` で出し、Markdown や HTML として描画しない（`v-html` を使わない）。描画すると AI が書いた HTML の中のスクリプトが、ログイン中のセッションで gkill のオリジンで動く（保存型 XSS）。スクリプトはサーバでも実行せず、本文を返すだけ。
-- **`/api/upload_skill` はルーティング上 `wrapNoAuth` + `bodyUpload`。** 保存量に上限を設けない方針なので、認証付き経路の 32MB 枠（`maxAuthBodyBytes`）ではなく `/api/upload_files` と同じ 1GB 枠（`maxUploadBodyBytes`、読み取り期限 30 分）に載せている。認証ミドルウェアを通らないぶん、ハンドラ（`handle_upload_skill.go`）が `getAccountFromSessionID` で `session_id` からアカウントを解決し、解決できなければそのエラー（`ERR000013` 等）で返して何も書かない。利用者IDはリクエストではなくセッションから決まるので、他人のスキルは指名できない。無認証で POST を受ける経路に `bodyAuth` / `bodyUpload` の上限が付いていることは `validateAPIRoutes` が起動時に検査する。
+- **`/api/upload_skill` はルーティング上 `wrapNoAuth` + `bodyUpload`。** 保存量に上限を設けない方針なので、認証付き経路の 32MB 枠（`maxAuthBodyBytes`）ではなく `/api/upload_files` と同じ 1GB 枠（`maxUploadBodyBytes`、読み取り期限 30 分）に載せている（32MB を超える分は、ヘッダ `X-Gkill-Session-ID` か本文の先頭の `session_id` でログインを確かめてから読む。ADR-0722）。認証ミドルウェアを通らないぶん、ハンドラ（`handle_upload_skill.go`）が `getAccountFromSessionID` で `session_id` からアカウントを解決し、解決できなければそのエラー（`ERR000013` 等）で返して何も書かない。利用者IDはリクエストではなくセッションから決まるので、他人のスキルは指名できない。無認証で POST を受ける経路に `bodyAuth` / `bodyUpload` の上限が付いていることは `validateAPIRoutes` が起動時に検査する。
 - **AI にスキルの削除を公開しない。** スキルは履歴を持たないので、AI が消したファイルは戻せない —— AI の誤操作だけでなく、読み込んだ記録や Web ページに紛れ込んだ指示（プロンプトインジェクション）に従った削除を、利用者が後から戻す手段が無い。`/api/delete_skill` は `path` を省くとスキル丸ごと（画面だけが使う）、指定するとそのファイルだけを消す（`SKILL.md` 単独は `ERR000438`）。MCP 側の `gkill_delete_skill`（`skill_delete_tool.go`。`path` と `revision` を必須にして丸ごと削除を送れない形）は実装だけで、ツール一覧にも `dispatchWriteToolCall` にも載せていない（`readwrite_server_test.go` が「公開ツールに無い」ことを固定）。公開するなら履歴か削除前の利用者確認とセットにし、ADR-0634 を見直す。
 
 ### 2.15 Android 版のデータの保存先（共有ストレージ）
@@ -575,7 +574,7 @@ Android APK 同梱の gkill_server はデータの保存先（`--gkill_home_dir`
 
 ### 3.6 クライアント側エラーコード（ERR9xxxxx）
 
-サーバの `ERR0xxxxx` とは別系統で、クライアントだけで発生するエラーに `ERR9xxxxx` を割り当てている。定義は `src/client/classes/api/message/gkill_error.ts` の `GkillErrorCodes` enum（`ERR900001`〜`ERR900107` の107件）。サーバには存在しないコードで、`received_errors` イベントに乗ってそのまま画面に出る。
+サーバの `ERR0xxxxx` とは別系統で、クライアントだけで発生するエラーに `ERR9xxxxx` を割り当てている。定義は `src/client/classes/api/message/gkill_error.ts` の `GkillErrorCodes` enum（`ERR900001`〜`ERR900108` の108件）。サーバには存在しないコードで、`received_errors` イベントに乗ってそのまま画面に出る。
 
 | コード | 名前 | 説明 |
 |---|---|---|
@@ -588,6 +587,7 @@ Android APK 同梱の gkill_server はデータの保存先（`--gkill_home_dir`
 | `ERR900105` | application_config_is_unsaved | 設定画面に保存していない変更が残ったまま「再読込」「ログアウト」を押した |
 | `ERR900106` | mi_board_struct_name_is_blank | ボード構造の「ボード名追加」で、名前が空のまま追加しようとした |
 | `ERR900107` | mi_board_struct_already_exists | ボード構造の「ボード名追加」で、もうあるボードと同じ名前を追加しようとした |
+| `ERR900108` | password_is_too_short | パスワードの再設定画面で、新しいパスワードが `MIN_PASSWORD_LENGTH`（8 文字。仕様値）より短い。サーバは SHA-256 しか受け取らないので画面で止める |
 | `ERR900093` | （欠番） | 連鎖削除の深さ超過。連鎖削除をサーバへ移した（ADR-0636）ので、今はサーバの `ERR000451` が返る |
 | `ERR900094` | cascade_delete_failed | 連鎖削除が想定外の例外で失敗した |
 | `ERR900095` | failed_delete_tag | タグ削除の確認ダイアログが例外で失敗した |

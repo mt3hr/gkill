@@ -18,7 +18,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api"
@@ -139,29 +138,18 @@ func (g *GkillServerAPI) HandleGenerateTLSFile(w http.ResponseWriter, r *http.Re
 		}
 	}
 
-	hostStr := "localhost"
 	ecdsaCurveStr := ""
 	ed25519KeyBool := false
 	rsaBitsInt := 2048
 	validFromStr := ""
 	validForDuration := 365 * 24 * time.Hour
 	isCABool := true
-	host := &hostStr
 	ecdsaCurve := &ecdsaCurveStr
 	ed25519Key := &ed25519KeyBool
 	rsaBits := &rsaBitsInt
 	validFrom := &validFromStr
 	validFor := &validForDuration
 	isCA := &isCABool
-	if len(*host) == 0 {
-		slog.Log(r.Context(), gkill_log.Warn, "generate tls files: missing required host parameter")
-		gkillError := &message.GkillError{
-			ErrorCode:    message.GenerateTLSFilesError,
-			ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_CREATE_TLS_FILE_MESSAGE"}),
-		}
-		response.Errors = append(response.Errors, gkillError)
-		return
-	}
 
 	var priv any
 	switch *ecdsaCurve {
@@ -241,32 +229,7 @@ func (g *GkillServerAPI) HandleGenerateTLSFile(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	template := x509.Certificate{
-		SerialNumber: serialNumber,
-		Subject: pkix.Name{
-			Organization: []string{"Acme Co"},
-		},
-		NotBefore: notBefore,
-		NotAfter:  notAfter,
-
-		KeyUsage:              keyUsage,
-		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
-		BasicConstraintsValid: true,
-	}
-
-	hosts := strings.Split(*host, ",")
-	for _, h := range hosts {
-		if ip := net.ParseIP(h); ip != nil {
-			template.IPAddresses = append(template.IPAddresses, ip)
-		} else {
-			template.DNSNames = append(template.DNSNames, h)
-		}
-	}
-
-	if *isCA {
-		template.IsCA = true
-		template.KeyUsage |= x509.KeyUsageCertSign
-	}
+	template := selfSignedCertTemplate(serialNumber, notBefore, notAfter, keyUsage, *isCA)
 
 	derBytes, err := x509.CreateCertificate(rand.Reader, &template, &template, publicKey(priv), priv)
 	if err != nil {
@@ -294,7 +257,8 @@ func (g *GkillServerAPI) HandleGenerateTLSFile(w http.ResponseWriter, r *http.Re
 		response.Errors = append(response.Errors, gkillError)
 		return
 	}
-	err = os.MkdirAll(parentDirKey, os.ModePerm)
+	// 秘密鍵のディレクトリは本人だけが読める権限で作る（Windows では効かない。既にあるディレクトリは変えない）
+	err = os.MkdirAll(parentDirKey, 0o700)
 	if err != nil {
 		slog.Log(r.Context(), gkill_log.Error, "error at generate tls files: failed to open cert.pem for writing", "error", fmt.Sprintf("%q", err))
 		gkillError := &message.GkillError{
@@ -385,4 +349,49 @@ func (g *GkillServerAPI) HandleGenerateTLSFile(w http.ResponseWriter, r *http.Re
 		Message:     api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "SUCCESS_CREATE_TLS_FILE_MESSAGE"}),
 	}
 	response.Messages = append(response.Messages, message)
+}
+
+// selfSignedCertNames は自己署名の証明書に入れる名前。この PC から開くときの名前だけにする。
+// LAN の別の端末から開く名前は入れない（入れると、その名前で信頼させた証明書を別の端末でも使えてしまう）。
+var selfSignedCertNames = []string{"localhost", "127.0.0.1", "::1"}
+
+// selfSignedCertTemplate は自己署名の証明書の中身を作る。
+//
+// isCA（CA のフラグ）は残す。Android は CA のフラグの無い証明書を「CA 証明書」として入れられないため。
+// その代わり名前の制約（Name Constraints、critical）で、この鍵が署名できる名前を selfSignedCertNames だけに限る。
+// 信頼済みのルートに入れたあとで鍵が漏れても、ほかのサイトの証明書を作ってなりすますことはできない。
+func selfSignedCertTemplate(serialNumber *big.Int, notBefore time.Time, notAfter time.Time, keyUsage x509.KeyUsage, isCA bool) x509.Certificate {
+	template := x509.Certificate{
+		SerialNumber: serialNumber,
+		Subject: pkix.Name{
+			Organization: []string{"gkill"},
+			CommonName:   "gkill (localhost)",
+		},
+		NotBefore: notBefore,
+		NotAfter:  notAfter,
+
+		KeyUsage:              keyUsage,
+		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		BasicConstraintsValid: true,
+	}
+
+	for _, name := range selfSignedCertNames {
+		if ip := net.ParseIP(name); ip != nil {
+			if ipv4 := ip.To4(); ipv4 != nil {
+				ip = ipv4
+			}
+			template.IPAddresses = append(template.IPAddresses, ip)
+			template.PermittedIPRanges = append(template.PermittedIPRanges, &net.IPNet{IP: ip, Mask: net.CIDRMask(len(ip)*8, len(ip)*8)})
+		} else {
+			template.DNSNames = append(template.DNSNames, name)
+			template.PermittedDNSDomains = append(template.PermittedDNSDomains, name)
+		}
+	}
+	template.PermittedDNSDomainsCritical = true
+
+	if isCA {
+		template.IsCA = true
+		template.KeyUsage |= x509.KeyUsageCertSign
+	}
+	return template
 }

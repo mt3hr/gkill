@@ -27,7 +27,6 @@ gkill は単一バイナリ（Go バックエンド + `//go:embed` された Vue
 graph LR
     subgraph Clients["クライアント / チャネル"]
         PWA[ブラウザ PWA<br/>Vue SPA + ServiceWorker]
-        DESKTOP[デスクトップアプリ<br/>go-astilectron]
         ANDROID[Android APK<br/>WebView + 内蔵 gkill_server]
         WEAR[Wear OS ウォッチ<br/>+ Phone Companion]
         AI[AI クライアント<br/>Claude / ChatGPT]
@@ -52,7 +51,6 @@ graph LR
     end
 
     PWA -->|POST /api/*| API
-    DESKTOP -->|POST /api/*| API
     ANDROID -->|POST /api/*| API
     WEAR -->|Wearable 経由→ /api/*| API
     VIEWER -->|POST /api/get_shared_kyous| API

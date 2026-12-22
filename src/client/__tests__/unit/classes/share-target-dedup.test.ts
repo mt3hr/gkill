@@ -2,6 +2,8 @@
  * Web Share Target の二重保存を防ぐ保存履歴のテスト。
  * serviceWorker.ts は import しただけで副作用が走るので、判定は全部 share-target-dedup.ts 側にある。
  */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import {
     SHARE_DEDUP_MAX_ENTRIES,
     SHARE_DEDUP_WINDOW_MILLI_SECONDS,
@@ -10,6 +12,8 @@ import {
     find_duplicated_share_entry,
     force_save_shared_payload,
     is_same_shared_payload,
+    may_save_shared_request,
+    read_share_pending,
     prune_share_ledger,
     read_share_ledger,
     type ShareLedgerEntry,
@@ -192,6 +196,42 @@ describe('append_share_ledger', () => {
 describe('read_share_ledger', () => {
     test('Cache Storage が無ければ空で返す（例外にしない）', async () => {
         expect(await read_share_ledger()).toEqual([])
+    })
+})
+
+// ========== may_save_shared_request ==========
+
+// 共有の入口へのページ遷移は、OS の共有シートからも、ほかのサイトのフォームからも同じ形で届く。
+// ページ遷移では保存せず、画面で確認したあとの fetch（navigate でない）だけを保存する（ADR-0724）
+describe('may_save_shared_request', () => {
+    test('ページ遷移では保存しない', () => {
+        expect(may_save_shared_request('navigate')).toBe(false)
+    })
+
+    test.each(['cors', 'same-origin', 'no-cors'])('画面からの fetch（%s）は保存してよい', (mode) => {
+        expect(may_save_shared_request(mode)).toBe(true)
+    })
+})
+
+describe('read_share_pending', () => {
+    test('Cache Storage が無ければ空で返す（例外にしない）', async () => {
+        expect(await read_share_pending()).toEqual([])
+    })
+})
+
+// Service Worker の共有の入口は、保存する前に may_save_shared_request を見ること。
+// serviceWorker.ts は import すると副作用が走るので、ソースで確かめる
+describe('serviceWorker.ts の共有の入口', () => {
+    test('保存の前に、ページ遷移かどうかを見て確認待ちへ回す', () => {
+        const source = readFileSync(resolve(__dirname, '../../../serviceWorker.ts'), 'utf-8')
+        const handler = source.slice(source.indexOf('pathname === SHARE_TARGET_PATH'))
+        const check = handler.indexOf('may_save_shared_request(req.mode)')
+        const pending = handler.indexOf("share_result=confirm")
+        const save = handler.indexOf('save_shared_payload(payload)')
+        expect(check).toBeGreaterThan(0)
+        expect(pending).toBeGreaterThan(check)
+        expect(save).toBeGreaterThan(pending)
+        expect(handler).toContain('const is_force = may_save && ')
     })
 })
 

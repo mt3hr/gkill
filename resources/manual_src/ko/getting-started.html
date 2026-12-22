@@ -20,7 +20,7 @@
   <ul>
     <li><strong>Windows</strong>: <code>gkill_setup_…exe</code>를 실행합니다(관리자 권한은 필요 없습니다). ‘빠른 설치’를 고르면 Windows 사용자 이름으로 계정이 만들어지고, 이 PC에서는 비밀번호 없이 들어갈 수 있게 됩니다(이때는 다음 ‘2.’가 필요 없습니다). 계정 이름·비밀번호·플러그인을 직접 정하려면 ‘사용자 지정’을 고릅니다. 설치가 끝나면 gkill이 브라우저에서 열립니다. 다음부터는 Windows에 로그인하면 자동으로 시작되고, 시작 메뉴의 ‘gkill’에서 열 수 있습니다.</li>
     <li><strong>Android</strong>: APK를 설치하고 앱을 실행합니다. 처음 실행할 때 ‘모든 파일에 대한 액세스’를 허용합니다(기록은 <code>/sdcard/gkill</code>에 저장됩니다).</li>
-    <li><strong>그 밖의 경우</strong>: <code>gkill.exe</code>(전용 창으로 열립니다)나 <code>gkill_server</code>를 실행합니다. <code>gkill_server</code>일 때는 브라우저에서 <code>http://localhost:9999</code>를 엽니다. <code>gkill.exe</code>는 처음 실행할 때 창 부품(오래된 버전의 Electron)을 인터넷에서 받아 와서 사용합니다. 특별한 이유가 없다면 <code>gkill_server</code>를 실행하고 브라우저에서 여세요.</li>
+    <li><strong>그 밖의 경우</strong>: <code>gkill_server</code>를 실행하고 브라우저에서 <code>http://localhost:9999</code>를 엽니다. 전용 창에서 쓰고 싶으면 아래의 ‘컴퓨터에서 앱처럼 열고 싶다’를 보세요.</li>
   </ul>
   <div class="tip">
     <strong>실행할 수 있는 PC:</strong> Windows 버전과 Linux(x86-64) 버전은 AVX2를 지원하는 CPU가 필요합니다(기준은 Intel Core i 4세대 이후, AMD Ryzen 이후). 실행되지 않을 때는 <a href="troubleshooting.html#cpu">오류가 표시될 때</a>를 확인해 주세요.
@@ -107,13 +107,22 @@
   <table>
     <tr><th>사용 방식</th><th>업데이트 방법</th></tr>
     <tr><td>Windows 설치 프로그램</td><td>새 <code>gkill_setup_…exe</code>를 실행하고 ‘버전 …(으)로 업데이트’를 고릅니다. 이전도 자동으로 이루어집니다</td></tr>
-    <tr><td>Windows의 <code>gkill.exe</code></td><td>새 <code>gkill.exe</code>로 바꾼 뒤 실행합니다. 실행할 때 자동으로 이전합니다</td></tr>
     <tr><td>Android</td><td>새 APK를 설치하고 실행합니다. 실행할 때 자동으로 이전합니다</td></tr>
     <tr><td><code>gkill_server</code></td><td>서버를 멈춘 뒤 새 버전으로 <code>gkill_server migrate</code>를 실행하고, 그다음에 시작합니다</td></tr>
   </table>
   <div class="tip">
     <strong>팁:</strong> <code>gkill_server migrate --dry_run</code>을 실행하면 아무것도 바꾸지 않고 이전할 내용만 표시합니다. 설치 프로그램을 한 번 더 실행하면 업데이트 외에 복구·플러그인 추가와 제거·AI 연동 설정 변경·제거도 고를 수 있습니다. 제거할 때 기록 데이터(홈 폴더의 <code>gkill</code>)를 지울지 묻습니다. 기본값은 ‘남겨 두기’입니다. 업데이트한 뒤 실행되지 않으면 <a href="troubleshooting.html">오류가 표시될 때</a>의 ‘업데이트한 뒤 실행되지 않을 때’를 보세요.
   </div>
+
+  <h3 id="desktop-app">데스크톱 버전(gkill.exe)에서 옮기고 싶다</h3>
+  <p>전용 창으로 열리던 데스크톱 버전 <code>gkill.exe</code>는 더 이상 제공하지 않습니다. 기록은 그대로 둔 채 설치 프로그램이나 <code>gkill_server</code>로 옮길 수 있습니다.</p>
+  <ol>
+    <li>메모장에 저장하지 않은 내용이 있으면 저장한 뒤 <code>gkill.exe</code>를 닫습니다. 저장하지 않은 내용과 열의 검색 조건은 브라우저로 이어지지 않습니다.</li>
+    <li>설치 프로그램에서는 ‘사용자 지정’을 고르고 ‘사용자 ID’에 지금과 같은 ID를 넣습니다. 다른 ID를 넣으면 기록이 없는 계정으로 열립니다. 이미 있는 계정은 바뀌지 않습니다(넣은 비밀번호로 바뀌지도 않습니다).</li>
+    <li>zip의 <code>gkill_server</code>를 쓸 때는 실행하기 전에 <code>gkill_server migrate</code>를 실행합니다(<code>gkill.exe</code>는 실행할 때마다 자동으로 했습니다).</li>
+    <li>전용 창에서 쓰고 싶으면 위의 ‘컴퓨터에서 앱처럼 열고 싶다’에 따라 브라우저에서 앱으로 설치합니다.</li>
+    <li>오래된 <code>gkill.exe</code>와 홈 폴더의 <code>gkill/lib/base_directory</code>(<code>gkill.exe</code>가 쓰던 창 부품)는 직접 지워도 됩니다.</li>
+  </ol>
 
   <h2>화면 보는 법 (계정 등록 화면)</h2>
   <table>

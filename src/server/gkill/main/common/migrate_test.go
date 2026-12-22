@@ -5,7 +5,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -138,8 +137,7 @@ func TestDialableAddress(t *testing.T) {
 	}
 }
 
-// migrate サブコマンドとデスクトップ版の起動前の移行（MigrateBeforeAppStart）は、同じホームの configs と
-// backups を使い、書き込む前にこのホームのサーバの稼働を確かめる。
+// migrate サブコマンドは、このホームの configs と backups を使い、書き込む前にこのホームのサーバの稼働を確かめる。
 func TestMigrateRunOptionsForHome(t *testing.T) {
 	savedConfigDir, savedHomeDir := gkill_options.ConfigDir, gkill_options.GkillHomeDir
 	t.Cleanup(func() {
@@ -167,7 +165,7 @@ func TestMigrateRunOptionsForHome(t *testing.T) {
 	}
 }
 
-// デスクトップ版の起動前の移行は、未移行のホームを移行して、そのまま起動できる状態にする。
+// migrate は、未移行のホームを移行して、そのまま起動できる状態にする。
 func TestMigrateForHomeMakesPendingHomeStartable(t *testing.T) {
 	configDir := newHomeNeedingMigration(t)
 	savedConfigDir, savedHomeDir := gkill_options.ConfigDir, gkill_options.GkillHomeDir
@@ -186,25 +184,6 @@ func TestMigrateForHomeMakesPendingHomeStartable(t *testing.T) {
 	}
 	if _, err := migration.CheckBeforeStart(context.Background(), configDir); err != nil {
 		t.Errorf("移行したのに起動を拒否された: %v", err)
-	}
-}
-
-// 起動を拒否した理由をウィンドウで見せるときも、データのバージョンでの拒否なら実行するコマンドまで示す。
-func TestStartupFailureMessage(t *testing.T) {
-	savedHomeDir := gkill_options.GkillHomeDir
-	t.Cleanup(func() { gkill_options.GkillHomeDir = savedHomeDir })
-	gkill_options.GkillHomeDir = t.TempDir()
-
-	pending := StartupFailureMessage(fmt.Errorf("手順 1 → 2: %w", migration.ErrMigrationPending))
-	if !strings.Contains(pending, "--gkill_home_dir") || !strings.Contains(pending, " migrate") {
-		t.Errorf("未移行の拒否で打つコマンドが無い: %s", pending)
-	}
-	other := StartupFailureMessage(errors.New("error at open account db"))
-	if !strings.Contains(other, "error at open account db") {
-		t.Errorf("元のエラーが文に無い: %s", other)
-	}
-	if strings.Contains(other, " migrate") {
-		t.Errorf("データのバージョンと関係ない失敗で migrate を案内した: %s", other)
 	}
 }
 

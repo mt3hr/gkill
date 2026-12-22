@@ -52,7 +52,7 @@ func init() {
 	ServerCmd.AddCommand(common.MigrateCmd)
 	ServerCmd.AddCommand(common.InstallToolsCmd)
 	ServerCmd.AddCommand(common.MCPCmd)
-	// Windows インストーラーが呼ぶ（ADR-1004）。gkill（デスクトップ版）には登録しない
+	// Windows インストーラーが呼ぶ（ADR-1004）
 	ServerCmd.AddCommand(common.SetupCmd)
 	ServerCmd.AddCommand(common.PluginCmd)
 	ServerCmd.AddCommand(common.AutostartCmd)

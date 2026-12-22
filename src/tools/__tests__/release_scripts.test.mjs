@@ -112,9 +112,11 @@ describe('put_version_info: version.json の中身', () => {
 })
 
 describe('verify_release_artifacts: 判定', () => {
-  test('成果物はゲートの記録 + Go 7種 + APK 3本 + サンプルデータ + インストーラーと同梱プラグインの 14 件', () => {
+  test('成果物はゲートの記録 + Go 6種 + APK 3本 + サンプルデータ + インストーラーと同梱プラグインの 13 件', () => {
     const names = expectedArtifacts('1.2.3')
-    expect(names).toHaveLength(14)
+    expect(names).toHaveLength(13)
+    // デスクトップ版 gkill.exe は廃止した（ADR-1008）。配布物に戻らないこと
+    expect(names).not.toContain('windows_amd64_gkill_1.2.3.zip')
     expect(names[0]).toBe('RELEASE_ATTESTATION_1.2.3.json')
     expect(names.filter((name) => name.endsWith('.apk'))).toEqual(['gkill_1.2.3.apk', 'gkill_wear_companion_1.2.3.apk', 'gkill_wear_watch_1.2.3.apk'])
     expect(names).toContain('gkill_sample_data_1.2.3.zip')
@@ -262,7 +264,7 @@ describe('GOAMD64=v3 で amd64 をビルドする', () => {
 
   it('package.json の amd64 の go build には全部 GOAMD64=v3 が付いている', () => {
     const amd64 = goBuildScripts.filter(([, command]) => /GOARCH=amd64/.test(command))
-    expect(amd64.map(([name]) => name).sort()).toEqual(['build_linux_amd64', 'build_windows_amd64', 'build_windows_amd64_app'])
+    expect(amd64.map(([name]) => name).sort()).toEqual(['build_linux_amd64', 'build_windows_amd64'])
     for (const [name, command] of amd64) {
       expect(command, name).toMatch(/GOARCH=amd64 GOAMD64=v3 go build/)
     }

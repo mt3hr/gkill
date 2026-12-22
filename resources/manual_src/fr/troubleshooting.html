@@ -230,7 +230,6 @@
   <p>Après le passage à une nouvelle version, gkill ne démarre pas tant que la migration des données n'est pas faite. Vos enregistrements ne sont pas perdus.</p>
   <ul>
     <li>Si « migration is pending » s'affiche, serveur arrêté, exécutez la commande affichée (<code>gkill_server --gkill_home_dir "…" migrate</code>), puis relancez. Avant la migration, les données de configuration sont copiées dans <code>gkill/backups</code>.</li>
-    <li><code>gkill.exe</code> fait la migration automatiquement au démarrage. Si elle échoue, la raison s'affiche dans une petite fenêtre. Si « the server is running » s'affiche, arrêtez le <code>gkill_server</code> qui utilise les mêmes données, puis relancez.</li>
     <li>Si « the data version is newer than this gkill » s'affiche, vous essayez d'ouvrir avec une ancienne version des données migrées par une version plus récente. Utilisez la version récente de gkill.</li>
     <li>Pour revenir à l'état d'avant la migration, arrêtez gkill, recopiez dans <code>gkill/configs</code> la copie conservée dans <code>gkill/backups</code>, puis lancez l'ancienne version de gkill.</li>
   </ul>

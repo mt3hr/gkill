@@ -12,8 +12,12 @@ import {
   append_share_ledger,
   decide_share_save_target,
   find_duplicated_share_entry,
+  may_save_shared_request,
+  prune_share_ledger,
   read_share_ledger,
+  read_share_pending,
   write_share_ledger,
+  write_share_pending,
   type SharedPayload,
   type ShareLedgerEntry,
 } from './classes/share-target-dedup';
@@ -385,8 +389,12 @@ self.addEventListener('fetch', event => {
         text: (form?.get('text') as string | null) ?? "",
         url: (form?.get('url') as string | null) ?? "",
       }
-      // 重複確認のうえで「それでも保存する」を押された経路。受信履歴の確認を省く
-      const is_force = form?.get(SHARE_FORCE_SAVE_FORM_KEY) != null
+      // ページ遷移で届いた共有は保存しない（may_save_shared_request。ADR-0724）。OS の共有シートからも、
+      // ほかのサイトのフォームからも同じ形で届くので、画面で確認させてから、画面の fetch で送り直させる。
+      // ほかのサイトのフォームが強制保存のフラグを付けてきても、ページ遷移なら確認に回す
+      const may_save = may_save_shared_request(req.mode)
+      // 確認のうえで「保存」「それでも保存する」を押された経路。受信履歴の確認を省く
+      const is_force = may_save && form?.get(SHARE_FORCE_SAVE_FORM_KEY) != null
 
       const now = Date.now()
       const ledger = await read_share_ledger()
@@ -396,6 +404,17 @@ self.addEventListener('fetch', event => {
       const duplicated = is_force ? null : find_duplicated_share_entry(ledger, payload, now)
       if (duplicated) {
         return Response.redirect('/saihate?share_result=duplicate&share_entry_id=' + encodeURIComponent(duplicated.id), 303)
+      }
+
+      if (!may_save) {
+        // 確認を待つ共有として置き、画面へ送る。同じ内容が既に待っていればその1件を使う（再配送で増やさない）
+        const pending = await read_share_pending()
+        const waiting = find_duplicated_share_entry(pending, payload, now)
+        const entry: ShareLedgerEntry = waiting ?? { id: crypto.randomUUID(), saved_at: now, payload }
+        if (!waiting) {
+          await write_share_pending(prune_share_ledger([entry, ...pending], now))
+        }
+        return Response.redirect('/saihate?share_result=confirm&share_entry_id=' + encodeURIComponent(entry.id), 303)
       }
 
       const is_saved = await save_shared_payload(payload)

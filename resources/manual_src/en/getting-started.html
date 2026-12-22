@@ -20,7 +20,7 @@
   <ul>
     <li><strong>Windows</strong>: Run <code>gkill_setup_…exe</code> (no administrator rights are needed). If you choose “Quick install”, an account is created with your Windows user name and you can sign in from this PC without a password (in that case you can skip step “2.” below). Choose “Custom” to decide the account name, password and plugins yourself. When it finishes, gkill opens in your browser. From then on it starts automatically when you sign in to Windows, and you can open it from “gkill” in the Start menu.</li>
     <li><strong>Android</strong>: Install the APK and start the app. The first time it starts, allow “All files access” (records are stored in <code>/sdcard/gkill</code>).</li>
-    <li><strong>Other</strong>: Start <code>gkill.exe</code> (it opens in its own window) or <code>gkill_server</code>. With <code>gkill_server</code>, open <code>http://localhost:9999</code> in your browser. On first start, <code>gkill.exe</code> downloads its window component (an old version of Electron) from the internet and uses it. Unless you have a reason not to, start <code>gkill_server</code> and open it in your browser.</li>
+    <li><strong>Other</strong>: Start <code>gkill_server</code> and open <code>http://localhost:9999</code> in your browser. To use gkill in its own window, see “Open gkill like an app on a computer” below.</li>
   </ul>
   <div class="tip">
     <strong>PCs that can run gkill:</strong> The Windows and Linux (x86-64) versions need a CPU with AVX2 (as a guide, Intel Core i 4th generation or later, or AMD Ryzen or later). If gkill does not start, see <a href="troubleshooting.html#cpu">When an error appears</a>.
@@ -107,13 +107,22 @@
   <table>
     <tr><th>How you use it</th><th>How to update</th></tr>
     <tr><td>Windows installer</td><td>Run the new <code>gkill_setup_…exe</code> and choose “Update to version …”. Migration is done automatically too</td></tr>
-    <tr><td><code>gkill.exe</code> on Windows</td><td>Replace it with the new <code>gkill.exe</code> and start it. It migrates automatically when it starts</td></tr>
     <tr><td>Android</td><td>Install the new APK and start it. It migrates automatically when it starts</td></tr>
     <tr><td><code>gkill_server</code></td><td>Stop the server, run <code>gkill_server migrate</code> with the new version, and then start it</td></tr>
   </table>
   <div class="tip">
     <strong>Tip:</strong> Running <code>gkill_server migrate --dry_run</code> only shows what the migration would do, without changing anything. If you run the installer again, besides updating you can also choose to repair, add or remove plugins, change the AI connection settings, or uninstall. When uninstalling, you are asked whether to delete your record data (<code>gkill</code> in your home folder). The default is to keep it. If gkill does not start after an update, see “When it does not start after an update” in <a href="troubleshooting.html">When an error appears</a>.
   </div>
+
+  <h3 id="desktop-app">Moving from the desktop app (gkill.exe)</h3>
+  <p>The desktop app <code>gkill.exe</code>, which opened in its own window, has been discontinued. You can move to the installer or to <code>gkill_server</code> and keep your records as they are.</p>
+  <ol>
+    <li>If you have unsaved text in the notepad, save it, then close <code>gkill.exe</code>. Unsaved text and the search conditions of your columns are not carried over to the browser.</li>
+    <li>With the installer, choose “Custom” and enter the same ID you use now in “User ID”. With a different ID, gkill opens with an account that has no records. The existing account is not changed (the password you enter does not replace its password).</li>
+    <li>With the zip version of <code>gkill_server</code>, run <code>gkill_server migrate</code> before you start it (<code>gkill.exe</code> did this automatically every time it started).</li>
+    <li>To use gkill in its own window, install it as an app from the browser, as described in “Open gkill like an app on a computer” above.</li>
+    <li>You can delete the old <code>gkill.exe</code> and <code>gkill/lib/base_directory</code> in your home folder (the window parts that <code>gkill.exe</code> used) yourself.</li>
+  </ol>
 
   <h2>What's on the screen (account registration)</h2>
   <table>

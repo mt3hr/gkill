@@ -83,6 +83,8 @@ func NewGkillServerAPI() (*GkillServerAPI, error) {
 			UserDataDirectory:    gkill_options.DataDirectoryDefault,
 			// 書き忘れると Go のゼロ値の false で保存され、記録に付けた通知が一度も送られない
 			UseGkillNotification: true,
+			// 同じく、書き忘れるとブックマークのアイコンを取らなくなる
+			FetchURLogFavicon: true,
 		}
 		serverConfig.GkillNotificationPrivateKey, serverConfig.GkillNotificationPublicKey, err = webpush.GenerateVAPIDKeys()
 		if err != nil {

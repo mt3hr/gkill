@@ -79,6 +79,10 @@ type ServerConfig struct {
 	// プロセスで最初に読んだ値だけを使うので、変更はサーバの再起動後に反映する（reps.SetWordSearchFTSInMemory。ADR-0231）。
 	IsFTSCacheInMemory bool `json:"is_fts_cache_in_memory"`
 
+	// FetchURLogFavicon は、ブックマークのアイコンを外部の favicon サービス（ホスト名を送る）から取るか。
+	// false なら取らない（ページ本文からの題名・説明・画像の取得は別で、これでは止めない）。項目が無い DB では true。
+	FetchURLogFavicon bool `json:"fetch_urlog_favicon"`
+
 	Repositories []*user_config.Repository `json:"repositories"`
 
 	Accounts []*account.Account `json:"accounts"`

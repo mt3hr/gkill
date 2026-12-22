@@ -9,7 +9,6 @@ import (
 
 var (
 	GkillHomeDir = "$HOME/gkill"
-	LibDir       = "$HOME/gkill/lib/base_directory"
 	CacheDir     = "$HOME/gkill/caches"
 	LogDir       = "$HOME/gkill/logs"
 	ConfigDir    = "$HOME/gkill/configs"

@@ -8,12 +8,14 @@ gkill はライフログアプリケーション。テキストメモ、ブッ�
 
 ## アーキテクチャ
 
-### 2つのデプロイモード
+### 配布する実行ファイル
 
-| モード | バイナリ | 説明 |
-|-------|---------|------|
-| `gkill_server` | HTTP サーバ | ブラウザ / PWA からアクセス |
-| `gkill` | デスクトップアプリ | go-astilectron でウィンドウ表示 |
+| バイナリ | 説明 |
+|---------|------|
+| `gkill_server` | HTTP サーバ。ブラウザ / PWA からアクセス |
+| `gkill_launcher` | Windows インストーラーが使う、ウィンドウを出さずに `gkill_server` を起動する exe |
+
+デスクトップ版 `gkill`（go-astilectron のウィンドウ）は廃止した（ADR-1008）。
 
 ### 技術構成
 
@@ -121,7 +123,6 @@ npm run dev
 
 # フルビルド（フロントエンド → 埋め込み → Go install）
 npm run install_server    # HTTP サーバ版
-npm run install_app       # デスクトップアプリ版
 
 # フロントエンドのみビルド
 npm run build

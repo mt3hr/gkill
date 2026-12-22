@@ -162,6 +162,21 @@ describe('props の複製', () => {
         const request = vi.mocked(props.gkill_api.update_server_config).mock.calls[0][0]
         expect(request.server_configs.map((config) => config.is_fts_cache_in_memory)).toEqual([false, true])
     })
+
+    // ブックマークのアイコンを取るかも同じ。送り忘れると、ほかの項目を変えて適用しただけで取る設定に戻る
+    test('ブックマークのアイコンを取るかが複製と適用の要求に引き継がれる', async () => {
+        const server_configs = make_server_configs()
+        expect(server_configs[0].fetch_urlog_favicon, '項目の無い古いサーバの応答では、取る設定として扱う').toBe(true)
+        Object.assign(server_configs[0], { fetch_urlog_favicon: false })
+        const { view, props } = create_view(server_configs)
+        await flush()
+
+        expect(view.server_config.value.fetch_urlog_favicon).toBe(false)
+
+        await view.update_server_config()
+        const request = vi.mocked(props.gkill_api.update_server_config).mock.calls[0][0]
+        expect(request.server_configs.map((config) => config.fetch_urlog_favicon)).toEqual([false, true])
+    })
 })
 
 // 有効な端末が1つも無いDBでも、初期化が例外にならずエラーを通知して止まること。

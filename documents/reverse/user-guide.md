@@ -61,9 +61,11 @@ gkillは**ライフログアプリケーション**です。日々のできご�
 
 ### Windows
 
-1. [gkillダウンロードページ](https://github.com/mt3hr/gkill/releases/latest)からAssetsの「windows_amd64_gkill_vX.X.X.zip」をダウンロード
-2. ZIPを解凍して「gkill.exe」を実行
+1. [gkillダウンロードページ](https://github.com/mt3hr/gkill/releases/latest)からAssetsの「gkill_setup_vX.X.X.exe」（インストーラー）か「windows_amd64_gkill_server_vX.X.X.zip」をダウンロード
+2. インストーラーなら実行して画面に従う。zip なら解凍して「gkill_server.exe」を実行し、表示された URL をブラウザで開く
 3. 初回起動には時間がかかります（データベース初期化のため）
+
+デスクトップ版（gkill.exe）は廃止しました。使っていた人の移り方は [運用ガイド](operations-guide.md) の「3.1 Windows（デスクトップアプリ。廃止）」を見てください。専用のウィンドウの代わりは、ブラウザの「アプリとしてインストール」です。
 
 **体験版（サンプルデータ付き）:**
 「gkill_sample_data_vX.X.X.zip」をダウンロード・展開し、`LAUNCH_GKILL_SAMPLE_DATA.bat`を起動すると、サンプルデータ入りで試せます。

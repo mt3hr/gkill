@@ -48,7 +48,6 @@ server/
     ├── semantic/              # 意味検索のモデルの計算（標準ライブラリだけ）
     └── main/                  # CLI エントリポイント → main/README.md
         ├── common/            # 共有初期化・ログ・オプション
-        ├── gkill/             # デスクトップアプリ (go-astilectron)
         ├── gkill_server/      # HTTP サーバ
         ├── gkill_launcher/    # ウィンドウなしの起動用 exe（Windows のログオン時タスク用）
 ```
@@ -84,7 +83,6 @@ server/
 | `modernc.org/sqlite` | SQLite3 ドライバ（pure Go） |
 | `spf13/cobra` | CLI コマンド構造 |
 | `spf13/viper` | 設定ファイル管理 |
-| `asticode/go-astilectron` | デスクトップアプリラッパー |
 | `go-git/go-git/v5` | Git コミットログ読み取り |
 | `google/uuid` | UUID 生成 |
 | `SherClockHolmes/webpush-go` | Web Push 通知 |
@@ -93,7 +91,7 @@ server/
 | `rwcarlsen/goexif` | EXIF 情報読み取り |
 | `fsnotify/fsnotify` | ファイル変更監視 |
 | `nicksnyder/go-i18n/v2` | サーバ側 i18n |
-| `axgle/mahonia` | 文字コード変換 |
+| `golang.org/x/text`（`golang.org/x/net/html/charset` 経由） | 文字コード変換（URLog の題名取得で UTF-8 でないページを読む） |
 
 ## ビルド方法
 
@@ -101,11 +99,8 @@ server/
 # モジュールルートへ移動
 cd src/server
 
-# HTTP サーバのみビルド
+# HTTP サーバのビルド
 go install ./gkill/main/gkill_server/
-
-# デスクトップアプリビルド
-go install ./gkill/main/gkill/
 
 # 全パッケージビルド確認
 go build ./...
@@ -139,7 +134,7 @@ go build ./...
 ## 関連ドキュメント
 
 - [api/README.md](gkill/api/README.md) — HTTP API 共通基盤・ハンドラ層（全108エンドポイント一覧）
-- [api/gkill_server_api/README.md](gkill/api/gkill_server_api/README.md) — HTTP ハンドラ（227ファイル）
+- [api/gkill_server_api/README.md](gkill/api/gkill_server_api/README.md) — HTTP ハンドラ（233ファイル）
 - [api/kftl/README.md](gkill/api/kftl/README.md) — KFTL パーサ
 - [api/req_res/README.md](gkill/api/req_res/README.md) — Request/Response 構造体
 - [api/message/README.md](gkill/api/message/README.md) — エラーコード・メッセージコード

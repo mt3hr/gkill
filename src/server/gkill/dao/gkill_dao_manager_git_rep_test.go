@@ -36,7 +36,6 @@ func setupGitRepGlobTestOptions(t *testing.T) string {
 	t.Cleanup(func() { _ = os.RemoveAll(tmpDir) })
 
 	origHome := gkill_options.GkillHomeDir
-	origLib := gkill_options.LibDir
 	origCache := gkill_options.CacheDir
 	origLog := gkill_options.LogDir
 	origConfig := gkill_options.ConfigDir
@@ -49,7 +48,6 @@ func setupGitRepGlobTestOptions(t *testing.T) string {
 	gkill_options.GkillHomeDir = tmpDir
 	gkill_options.SkillsDir = filepath.Join(tmpDir, "skills")
 	gkill_options.ToolsDir = filepath.Join(tmpDir, "tools")
-	gkill_options.LibDir = filepath.Join(tmpDir, "lib", "base_directory")
 	gkill_options.CacheDir = filepath.Join(tmpDir, "caches")
 	gkill_options.LogDir = filepath.Join(tmpDir, "logs")
 	gkill_options.ConfigDir = filepath.Join(tmpDir, "configs")
@@ -60,7 +58,6 @@ func setupGitRepGlobTestOptions(t *testing.T) string {
 
 	t.Cleanup(func() {
 		gkill_options.GkillHomeDir = origHome
-		gkill_options.LibDir = origLib
 		gkill_options.CacheDir = origCache
 		gkill_options.LogDir = origLog
 		gkill_options.ConfigDir = origConfig

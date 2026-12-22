@@ -242,6 +242,58 @@ func TestServerConfigIsFTSCacheInMemoryRoundTrip(t *testing.T) {
 	expect("no row", true)
 }
 
+// ブックマークのアイコンを外部の favicon サービスから取るかの設定が、追加・更新・入れ替えで保存されること。
+// 設定の行が無い既存の DB では true（取る。今までどおり）と読むこと。
+func TestServerConfigFetchURLogFaviconRoundTrip(t *testing.T) {
+	if !GetDefaultServerConfig("any-device").FetchURLogFavicon {
+		t.Fatalf("デフォルトは取る（true）")
+	}
+	dao := newTempServerConfigDAO(t)
+	ctx := context.Background()
+	expect := func(step string, want bool) {
+		t.Helper()
+		got, err := dao.GetServerConfig(ctx, "dev-favicon")
+		if err != nil {
+			t.Fatalf("%s: GetServerConfig failed: %v", step, err)
+		}
+		all, err := dao.GetAllServerConfigs(ctx)
+		if err != nil || len(all) != 1 {
+			t.Fatalf("%s: GetAllServerConfigs = %d configs, err = %v", step, len(all), err)
+		}
+		if got.FetchURLogFavicon != want || all[0].FetchURLogFavicon != want {
+			t.Errorf("%s: FetchURLogFavicon = %v (one) / %v (all), want %v", step, got.FetchURLogFavicon, all[0].FetchURLogFavicon, want)
+		}
+	}
+
+	cfg := makeTestServerConfig("dev-favicon")
+	cfg.FetchURLogFavicon = false
+	if _, err := dao.AddServerConfig(ctx, cfg); err != nil {
+		t.Fatalf("AddServerConfig failed: %v", err)
+	}
+	expect("add", false)
+
+	cfg.FetchURLogFavicon = true
+	if _, err := dao.UpdateServerConfig(ctx, cfg); err != nil {
+		t.Fatalf("UpdateServerConfig failed: %v", err)
+	}
+	expect("update", true)
+
+	cfg.FetchURLogFavicon = false
+	if _, err := dao.DeleteWriteServerConfigs(ctx, []*ServerConfig{cfg}); err != nil {
+		t.Fatalf("DeleteWriteServerConfigs failed: %v", err)
+	}
+	expect("delete write", false)
+
+	impl, ok := dao.(*serverConfigDAOSQLite3Impl)
+	if !ok {
+		t.Fatalf("unexpected dao type %T", dao)
+	}
+	if _, err := impl.db.ExecContext(ctx, "DELETE FROM SERVER_CONFIG WHERE KEY = 'FETCH_URLOG_FAVICON'"); err != nil {
+		t.Fatalf("delete setting row failed: %v", err)
+	}
+	expect("no row", true)
+}
+
 // GetDefaultServerConfig（行が無い端末のフォールバック）と定数が一致すること。
 // 初回起動ブロックも同じ定数を引くので、デフォルトの待受が2通りに分かれて食い違う事故を防ぐ（ADR-0708）。
 func TestGetDefaultServerConfigUsesListenDefaults(t *testing.T) {

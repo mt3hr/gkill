@@ -19,7 +19,8 @@
 // gkill-api.ts の check_auth が `/` へ飛ばすので、**大量の「要素が出ない」タイムアウト**になり
 // 本当の原因が埋もれる（2026-08-19 に実際に34件が影響を受けて失敗した）。
 export const E2E_USER = 'e2e_user'
-export const E2E_PASSWORD = 'e2etest'
+// 新しく決めるパスワードは 8 文字以上（MIN_PASSWORD_LENGTH）。初回登録の画面で決めるので、それより短くしない
+export const E2E_PASSWORD = 'e2etest-password'
 
 // 組み込みの管理者アカウント。サーバが初回起動時に自分で作り（gkill_server_api.go）、
 // auth.setup.ts の初回登録フォームの「管理者パスワード」欄が E2E_PASSWORD を設定する。

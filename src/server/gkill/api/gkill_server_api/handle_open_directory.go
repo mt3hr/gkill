@@ -6,10 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"os"
-	"os/exec"
 	"path/filepath"
-	"strings"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api"
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
@@ -28,7 +25,7 @@ import (
 // この PC でログインしたセッション（IsLocalAppUser）で、かつ要求そのものも
 // この PC から直接来たとき（isLocalAppRequest）でなければ弾きます。
 // 起動するのはサーバ設定のOpenDirectoryCommandで、$filenameと$dirnameを展開して
-// 空白区切りでコマンドと引数に分けます。
+// 空白区切りでコマンドと引数に分けます（分けてから名前を入れるので、空白を含む名前も1つの引数のまま）。
 // プロセスの起動に成功した時点で成功を返し、終了は待ちません。
 func (g *GkillServerAPI) HandleOpenDirectory(w http.ResponseWriter, r *http.Request) {
 
@@ -138,19 +135,13 @@ func (g *GkillServerAPI) HandleOpenDirectory(w http.ResponseWriter, r *http.Requ
 	}
 	dirname := filepath.Dir(filename)
 
-	cmd := os.Expand(server_config.ResolveOpenCommand(serverConfig.OpenDirectoryCommand), func(str string) string {
-		if str == "filename" {
-			return filename
-		}
-		if str == "dirname" {
-			return dirname
-		}
-		return ""
+	cmd, err := newOpenCommand(server_config.ResolveOpenCommand(serverConfig.OpenDirectoryCommand), map[string]string{
+		"filename": filename,
+		"dirname":  dirname,
 	})
-	spl := strings.Split(cmd, " ")
-	cmd, args := spl[0], spl[1:]
-
-	err = exec.Command(cmd, args...).Start()
+	if err == nil {
+		err = cmd.Start()
+	}
 	if err != nil {
 		err = fmt.Errorf("error at open file. device = %s: %w", device, err)
 		slog.Log(r.Context(), gkill_log.Warn, "error at start open command", "error", fmt.Sprintf("%q", err))

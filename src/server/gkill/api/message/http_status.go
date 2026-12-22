@@ -260,6 +260,8 @@ var errorCodeHTTPStatus = map[string]int{
 	DeleteKyouCascadeAlreadyDeletedError: http.StatusConflict, // ERR000449
 	// Web Push の送り先（ブラウザ）が上限に達している。「今の状態と衝突する」ので 409（ADR-0716）。
 	TooManyGkillNotificationTargetsError: http.StatusConflict, // ERR000465
+	// 登録の公開鍵がサーバの今の公開鍵と違う（作り直す前の購読）。「今の状態と食い違う」ので 409。
+	GkillNotificationPublicKeyMismatchError: http.StatusConflict, // ERR000482
 
 	// ---- 413 Request Entity Too Large — リクエスト本文が大きすぎる ----
 	// 認証系ミドルウェアの先読み上限（maxAuthBodyBytes）超過。
