@@ -298,9 +298,12 @@ function collectNpmLicenses() {
         block.push('', normalizeNewlines(fs.readFileSync(p, 'utf8')).trimEnd())
         bodyFound = true
       }
-      const noticePath = path.join(dir, 'NOTICE')
-      if (fs.existsSync(noticePath) && fs.statSync(noticePath).isFile()) {
-        block.push('', `[NOTICE] (from ${id}):`, normalizeNewlines(fs.readFileSync(noticePath, 'utf8')).trimEnd())
+      // THIRD_PARTY_NOTICES は、ほかのライブラリから移植したコードの著作表示（mermaid 13 が d3 などの分を書いている）
+      for (const noticeName of ['NOTICE', 'THIRD_PARTY_NOTICES']) {
+        const noticePath = path.join(dir, noticeName)
+        if (fs.existsSync(noticePath) && fs.statSync(noticePath).isFile()) {
+          block.push('', `[${noticeName}] (from ${id}):`, normalizeNewlines(fs.readFileSync(noticePath, 'utf8')).trimEnd())
+        }
       }
     }
     if (!bodyFound) block.push('', '(ライセンス本文が見つかりませんでした)')

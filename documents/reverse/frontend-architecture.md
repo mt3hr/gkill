@@ -15,7 +15,7 @@
 | 地図 | vue3-google-map + @googlemaps/js-api-loader | ^0.27.2 / ^2.1.3 |
 | 日時 | moment | ^2.31.0 |
 | Markdown描画 | marked + dompurify | ^18.2.0 / ^3.4.18 |
-| 図表描画 | mermaid | ^12.3.0 |
+| 図表描画 | mermaid | ^13.0.0 |
 | 型チェック | vue-tsc 3 | ^3.3.14 |
 | リンター | ESLint 10 + eslint-plugin-vue 10 (flat config) | ^10.15.0 / ^10.12.1 |
 | ユニットテスト | Vitest + jsdom | ^5.1.0 / ^31.0.1 |

@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 // mermaid-render → gkill-api の import 連鎖で class extends が undefined にならないよう先に評価する
-import '@/classes/api/gkill-api'
+import { GkillAPI } from '@/classes/api/gkill-api'
 import { render_mermaid_diagrams } from '@/classes/mermaid-render'
 import { MERMAID_DATA_ATTRIBUTE } from '@/classes/markdown-to-html'
 
@@ -20,16 +20,10 @@ const MERMAID_SOURCE = 'graph TD\n  A --> B\n'
 
 // 実物のmermaidの戻り値に合わせたSVG。
 // - ルート要素には render() に渡した id が付く
-// - mermaidが注入するCSSは #id スコープなので、idは保持されている必要がある
+// - 矢印などの部品は、この id から始まる名前で参照されるので、idは保持されている必要がある
 function fake_rendered_svg(id: string, inner: string = '<g></g>'): string {
     return `<svg id="${id}" width="100%"><style>#${id} .node rect{fill:#eee}</style>${inner}</svg>`
 }
-
-// ノードのラベルはforeignObject内のHTML (mermaidのhtmlLabelsはデフォルトでtrue)
-const FOREIGN_OBJECT_LABEL =
-    '<g><foreignObject width="100" height="20">'
-    + '<div xmlns="http://www.w3.org/1999/xhtml" class="nodeLabel">ラベル</div>'
-    + '</foreignObject></g>'
 
 function createContainer(...children: Array<string>): HTMLElement {
     const container = document.createElement('div')
@@ -117,8 +111,7 @@ describe('render_mermaid_diagrams', () => {
     })
 
     // mermaidはrender()に渡したidを戻り値のSVGルートに付ける。
-    // 一時要素の掃除をidで行うと、DOMに挿入した描画済みSVGのほうを消してしまう。
-    it('描画したSVGをdocumentから消してしまわない', async () => {
+    it('描画したSVGがidを保ったまま残る', async () => {
         const container = createContainer(MERMAID_SOURCE)
 
         await render_mermaid_diagrams(container)
@@ -127,36 +120,33 @@ describe('render_mermaid_diagrams', () => {
         expect(wrapper?.innerHTML).not.toBe('')
         const svg = container.querySelector('.gkill_mermaid svg')
         expect(svg).not.toBeNull()
-        // mermaidが注入するCSSは #id スコープなので、idも保持されていること
         expect(svg?.getAttribute('id')).toBe(mermaid_mock.render.mock.calls[0][0])
     })
 
-    it('foreignObject内のラベルをサニタイズで消さない', async () => {
+    it('SVGの中のHTMLは取り除き、SVGの文字は残す', async () => {
         mermaid_mock.render.mockImplementation((id: string) =>
-            Promise.resolve({ svg: fake_rendered_svg(id, FOREIGN_OBJECT_LABEL) }))
+            Promise.resolve({
+                svg: fake_rendered_svg(id, '<text>ラベル</text><foreignObject><div class="html_label">HTML</div></foreignObject>'),
+            }))
         const container = createContainer(MERMAID_SOURCE)
 
         await render_mermaid_diagrams(container)
 
         const wrapper = container.querySelector('.gkill_mermaid')
-        expect(wrapper?.querySelector('foreignObject')).not.toBeNull()
-        expect(wrapper?.textContent).toContain('ラベル')
+        expect(wrapper?.querySelector('svg text')?.textContent).toBe('ラベル')
+        expect(wrapper?.querySelector('.html_label')).toBeNull()
     })
 
-    it('mermaidがbodyに残した一時要素を掃除する', async () => {
-        mermaid_mock.render.mockImplementation((id: string) => {
-            // mermaidが描画のためにbodyへ差し込む一時要素 (通常はmermaid自身が消す)
-            const temp = document.createElement('div')
-            temp.id = 'd' + id
-            document.body.appendChild(temp)
-            return Promise.resolve({ svg: fake_rendered_svg(id) })
-        })
-        const container = createContainer(MERMAID_SOURCE)
-
-        await render_mermaid_diagrams(container)
-
-        const id = mermaid_mock.render.mock.calls[0][0]
-        expect(document.getElementById('d' + id)).toBeNull()
-        expect(container.querySelector('.gkill_mermaid svg')).not.toBeNull()
+    // 指定が抜けてもエラーは出ず、配色・線の形・並び方だけが変わる
+    it('テーマごとに、mermaid 12 までと同じ配色と曲線を指定する', async () => {
+        const dark = vi.spyOn(GkillAPI.get_gkill_api(), 'get_use_dark_theme')
+        for (const [use_dark_theme, theme] of [[true, 'classic-dark'], [false, 'classic']] as const) {
+            dark.mockReturnValue(use_dark_theme)
+            await render_mermaid_diagrams(createContainer(MERMAID_SOURCE))
+            expect(mermaid_mock.initialize).toHaveBeenLastCalledWith({
+                startOnLoad: false, securityLevel: 'strict', theme, flowchart: { curve: 'basis' },
+            })
+        }
+        dark.mockRestore()
     })
 })
