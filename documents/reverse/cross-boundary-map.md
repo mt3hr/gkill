@@ -232,7 +232,7 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 | `/rykv` `/kftl` `/mi` `/kyou` `/dashboard` `/rudbeckia` `/simple_record_view` `/saihate` `/playing` `/mkfl` `/shared_page` `/shared_mi` | 埋め込んだ画面（`embed/html`）。admin のパスワードが未設定（初回起動直後）なら、同じマシンからの画面遷移に限り初回登録（`/register_first_account`）へ回す | vue-router の同名の path |
 | `/shared_rykv` | 同上 | vue-router に無い古い入口（開くと画面側のルートが無い） |
 | `/set_new_password` `/register_first_account` `/regist_first_account` | 埋め込んだ画面（初回登録へ回す検査なし） | vue-router の同名の path |
-| `/` | 残り全部（`/manifest.webmanifest`、`/assets/*` を含む） | vue-router の `/` |
+| `/` | 残り全部（`/manifest.webmanifest`、`/assets/*` を含む）。manifest は Cookie `use_dark_theme` でライトとダークを選ぶ（web_manifest_theme.go） | vue-router の `/` |
 <!-- BOUNDARY-TABLE:server-prefix:END -->
 
 ### 3.3 そのほかの経路
@@ -546,6 +546,7 @@ KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UU
 | `Access your record space at :` | Android が WebView で開く URL を読み取る起動時の行 | `gkill_server_api/close.go` `mt3hr/gkill/MainActivity.kt` | MainActivityUnitTest.kt（Kotlin 側）・print_started_message_test.go（Go 側） |
 | `ERR000002` `ERR000013` `ERR000238` `ERR000373` | 認証切れのエラーコード（再ログインの合図） | `message/error_codes.go` `api/gkill-api.ts` `mcp/gkill_client.go` | — |
 | `gkill_session_id` | `/files/` の認証に使う Cookie 名 | `gkill_server_api/handle_file_serve.go` `api/gkill-api.ts` `client/serviceWorker.ts` `mcp/gkill_client.go` | — |
+| `use_dark_theme` | 画面のテーマを覚える Cookie 名。サーバが PWA の manifest の色（画面の一番下の色）を選ぶ | `gkill_server_api/web_manifest_theme.go` `api/gkill-api.ts` | theme-color.test.ts・web_manifest_theme_test.go |
 | `password_sha256` | ログイン要求のキー（パスワードの SHA-256、64 桁 hex） | `req_res/login_request.go` `req_res/login-request.ts` `companion/GkillApiClient.kt` `mcp/gkill_client.go` | — |
 | `idempotency_key` `create_app` | KFTL 送信の任意項目（再送の重複を防ぐキーと記録元アプリ） | `req_res/submit_kftl_text_request.go` `companion/GkillApiClient.kt` | handle_submit_kftl_text_test.go |
 | `time_zone` | KFTL の解析と送信の任意項目（書いた日時を読む時間帯の名前。Web だけが送る。ADR-0512） | `req_res/submit_kftl_text_request.go` `req_res/parse_kftl_text_request.go` `req_res/submit-kftl-text-request.ts` `req_res/parse-kftl-text-request.ts` | handle_submit_kftl_text_test.go |

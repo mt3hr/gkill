@@ -21,6 +21,7 @@ gkill_server_api/
 ├── recover_middleware.go            # リカバリミドルウェア
 ├── gzip_middleware.go               # /api/ 配下の応答を gzip 圧縮するミドルウェア
 ├── embed_static_server.go           # 埋め込んだ画面とマニュアルのファイルを、キャッシュ用のヘッダと gzip 付きで返す（ADR-0905）
+├── web_manifest_theme.go            # PWA の manifest を、利用者のテーマ（Cookie）に合った色のもので返す
 ├── unused_cache_schedule.go        # 使われなくなったキャッシュの整理を1日に1回行う（ADR-0232）
 ├── filter_local_only.go             # ローカルアクセス制限
 ├── write_response_status.go         # errors 配列から HTTP ステータスを決めて書く（エンコードより前に呼ぶ）
@@ -44,11 +45,11 @@ gkill_server_api/
 ├── export_sidecar.go                # 出力: 同名フォルダの中身（名前は内容ハッシュ）と ZIP
 ├── export_html_render.go            # 出力: 埋め込みの JSON の型とひな形への差し込み
 ├── handle_*.go                      # 各エンドポイントのハンドラ（実装109ファイル + テスト30ファイル）
-└── *_test.go                        # テスト全85ファイル（handle_*_test.go 30本を含む。一覧は ABOUT_TEST.md）
+└── *_test.go                        # テスト全86ファイル（handle_*_test.go 30本を含む。一覧は ABOUT_TEST.md）
 ```
 
-**合計: 236ファイル**（基盤40 + ハンドラ実装109 + テスト85 + README.md 1 + ABOUT_TEST.md 1）
-`.go` だけなら234ファイル。`handle_*.go` という名前のファイルは139あるが、うち30はテスト。
+**合計: 238ファイル**（基盤41 + ハンドラ実装109 + テスト86 + README.md 1 + ABOUT_TEST.md 1）
+`.go` だけなら236ファイル。`handle_*.go` という名前のファイルは139あるが、うち30はテスト。
 
 ## GkillServerAPI 構造体
 

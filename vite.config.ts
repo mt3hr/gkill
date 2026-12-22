@@ -37,6 +37,41 @@ export function mdiWoff2Only(): Plugin {
   }
 }
 
+/**
+ * PWA の manifest に書く theme_color。新しい Android Chrome は、インストールした PWA の画面の一番下
+ * (ナビゲーションバーの部分) をこの色で塗り、ページからは変えられない。
+ * plugins/vuetify.ts の app-bar と同じ値にする (theme-color.test.ts が比べる)。
+ */
+const web_manifest_theme_color = { light: '#2672ed', dark: '#1d3b66' }
+
+/**
+ * ダークテーマ用の manifest (manifest-dark.webmanifest) を出す。違うのは theme_color だけ。
+ *
+ * ページが読む URL は常に /manifest.webmanifest で、サーバが Cookie の use_dark_theme を見て
+ * どちらの中身を返すかを選ぶ (web_manifest_theme.go)。URL を分けないのは、インストール済みの PWA が
+ * 別のアプリの manifest と見なされて更新されなくなるのを避けるため。
+ * VitePWA が出した manifest を読むので、plugins の中で VitePWA より後ろに置く。
+ */
+function darkWebManifest(): Plugin {
+  return {
+    name: 'gkill-dark-web-manifest',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      const light = bundle['manifest.webmanifest']
+      if (light?.type !== 'asset') {
+        this.error('manifest.webmanifest が無いので、ダークテーマ用の manifest を作れません')
+      }
+      const manifest = JSON.parse(String(light.source)) as Record<string, unknown>
+      this.emitFile({
+        type: 'asset',
+        fileName: 'manifest-dark.webmanifest',
+        source: JSON.stringify({ ...manifest, theme_color: web_manifest_theme_color.dark }),
+      })
+    },
+  }
+}
+
 /** collect_mermaid_only_chunks が見るチャンクの欄（Rollup / Rolldown の OutputChunk の一部）。 */
 export interface PrecacheChunkLike {
   type: 'chunk' | 'asset'
@@ -219,18 +254,17 @@ export default defineConfig(({ command }) => {
         strategies: 'injectManifest',
         srcDir: 'src/client',
         filename: 'serviceWorker.ts',
+        // manifest の取得に Cookie を付ける。付けないと、サーバがテーマを見分けられず常にライトの色を返す
+        useCredentials: true,
         manifest: {
           version: package_json.version,
           // 以下3つは vite-plugin-pwa のデフォルト値 ('#42b883' / '#ffffff' / 'en') と
           // マージされる。デフォルトのまま放置すると「ビルドは通るが表示だけ違う」形の不具合になるので、
           // デフォルトと同じ値になるものも含めて明示的に固定すること。
           //
-          // theme_color は manifest に出さない (undefined の項目は JSON に出ない)。新しい Android Chrome は、
-          // インストールしたPWAの画面の一番下 (ナビゲーションバーの部分) をこの色で塗り、ページからは変えられない。
-          // 色を書くとダークテーマでも明るい青のまま残る。出さなければ、端末のライト・ダークに合った色になる。
-          // ステータスバーは <meta name="theme-color"> の色になり、テーマの切り替えにも合わせて変わる (classes/theme-color.ts)。
-          // 行ごと消すとデフォルトの '#42b883' (Vueのブランド色) が入り、一番下が緑になる
-          theme_color: undefined,
+          // ライトテーマの色。ダークテーマの利用者には、サーバが manifest-dark.webmanifest の中身を返す (darkWebManifest)。
+          // ステータスバーは <meta name="theme-color"> の色になり、テーマの切り替えにも合わせて変わる (classes/theme-color.ts)
+          theme_color: web_manifest_theme_color.light,
           // 起動スプラッシュの背景。manifestはテーマ切り替えに追従できないので、
           // デフォルトテーマ (gkill_theme) の background に合わせた固定値にする。
           // ダークテーマ利用時は起動時だけ白くなるが、これは避けられない
@@ -265,6 +299,7 @@ export default defineConfig(({ command }) => {
           globIgnores: precacheGlobIgnores,
         },
       }),
+      darkWebManifest(),
     ],
     server: {
       // **E2E の成果物を監視対象から外すこと。** Playwright は実行中に build/playwright/ へ

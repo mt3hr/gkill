@@ -80,7 +80,8 @@ func (g *GkillServerAPI) Serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	gkillPageServer := newEmbedStaticServer(gkillPage)
+	// PWA の manifest だけは、利用者のテーマに合った色のものを返す（web_manifest_theme.go）
+	gkillPageServer := withThemedWebManifest(newEmbedStaticServer(gkillPage))
 	router.PathPrefix(serviceWorkerJSPath).Handler(http.StripPrefix("",
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if ok := g.filterLocalOnly(w, r); !ok {

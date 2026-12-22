@@ -168,7 +168,7 @@ Key packages:
 ERR000002 でログアウトさせるので、**存在しないユーザIDにパスワードリセットを実行した
 管理者がその場ログイン状態を失う**（2026-08 まで実際にそうなっていた）。
 
-**embed した画面のファイルは `embedStaticServer`（`embed_static_server.go`）で返す。`http.FileServer` に戻さない。** embed のファイルは更新時刻がゼロなので、`http.FileServer` だと `Last-Modified`・`ETag`・`Cache-Control` が付かず、Service Worker が答えないときは毎回数 MB を全部送る。`/assets/`（名前にハッシュ）だけ `immutable`、ほかは `no-cache` + 内容の `ETag`、テキストは最初の要求で1回だけ gzip にして覚える（Range 付きは圧縮しない）。返す中身・リダイレクトは `http.FileServer` と同じで、`embed_static_server_test.go` が比べる（[ADR-0905](../../../documents/adr/0905-web-assets-lazy-pages-and-cache-headers.md)）。静的ファイルを `gzipMiddleware` の対象に広げない（下の panic の順序の問題が広がる）。
+**embed した画面のファイルは `embedStaticServer`（`embed_static_server.go`）で返す。`http.FileServer` に戻さない。** embed のファイルは更新時刻がゼロなので、`http.FileServer` だと `Last-Modified`・`ETag`・`Cache-Control` が付かず、Service Worker が答えないときは毎回数 MB を全部送る。`/assets/`（名前にハッシュ）だけ `immutable`、ほかは `no-cache` + 内容の `ETag`、テキストは最初の要求で1回だけ gzip にして覚える（Range 付きは圧縮しない）。返す中身・リダイレクトは `http.FileServer` と同じで、`embed_static_server_test.go` が比べる（[ADR-0905](../../../documents/adr/0905-web-assets-lazy-pages-and-cache-headers.md)）。静的ファイルを `gzipMiddleware` の対象に広げない（下の panic の順序の問題が広がる）。`/manifest.webmanifest` だけは `withThemedWebManifest`（`web_manifest_theme.go`）が、Cookie `use_dark_theme` でライトとダークの中身を選ぶ。新しい Android Chrome が PWA の画面の一番下を manifest の `theme_color` で塗るため。テーマごとに URL を分けない（インストール済みの PWA が更新されなくなる恐れがある）。
 
 **`recoverMiddleware` は `serve.go` で最外層と最内層の両方に登録してある。** 内側が要るのは、
 `gzipMiddleware` の `defer gzipWriter.Close()` が panic のスタック巻き戻しで先に走り、

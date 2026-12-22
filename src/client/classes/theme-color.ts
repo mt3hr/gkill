@@ -4,7 +4,8 @@
  *
  * 色を受け取る側は2つあり、どちらも `<meta name="theme-color">` を見る。
  *  - ブラウザとインストールした PWA: ブラウザが meta を読んで通知バーへ付ける。PWA の画面の一番下の色は
- *    ページから変えられず、端末のライト・ダークに合わせた色になる（vite.config.ts の theme_color）
+ *    ページから変えられず、manifest の theme_color になる。サーバがテーマに合った manifest を返し
+ *    （vite.config.ts の darkWebManifest）、Chrome が次に manifest の更新を確認したときに変わる
  *  - Android アプリ（WebView）: WebView は meta を見ないので、アプリがページへ注入したスクリプト
  *    （WebThemeColor.kt）が meta の変化を検出して塗り替える。ナビゲーションバーの部分に使う背景色は、
  *    標準の項目が無いので data-background に入れる

@@ -86,10 +86,22 @@ describe('通知バーの色', () => {
         expect(dark).not.toBe(light)
     })
 
-    test('PWA の manifest には theme_color を出さない', () => {
-        // 色を書くと、Android Chrome が画面の一番下をその色で塗り、ダークテーマでも変えられない。
-        // 行ごと消すと、vite-plugin-pwa のデフォルトの緑が入る
-        expect(read('vite.config.ts')).toMatch(/^\s*theme_color: undefined,\r?$/m)
+    test('PWA の manifest の色は、ライト・ダークとも上のバーと同じ', () => {
+        // Android Chrome は、インストールした PWA の画面の一番下を manifest の theme_color で塗る
+        const source = read('vite.config.ts')
+        expect(source).toContain(`web_manifest_theme_color = { light: '${light}', dark: '${dark}' }`)
+        expect(source).toMatch(/^\s*theme_color: web_manifest_theme_color\.light,\r?$/m)
+    })
+
+    test('サーバがテーマに合った manifest を選べる（Cookie が付く・名前がそろっている）', () => {
+        // どれがずれてもエラーは出ず、ダークテーマでも明るい青の manifest が返り続ける
+        const vite_config = read('vite.config.ts')
+        const server = read('src/server/gkill/api/gkill_server_api/web_manifest_theme.go')
+        expect(vite_config).toMatch(/^\s*useCredentials: true,\r?$/m)
+        expect(vite_config).toContain("fileName: 'manifest-dark.webmanifest'")
+        expect(server).toContain('"/manifest-dark.webmanifest"')
+        const cookie_name = read('src/client/classes/api/gkill-api.ts').match(/use_dark_theme_cookie_key = "([^"]+)"/)![1]
+        expect(server).toContain(`useDarkThemeCookieName = "${cookie_name}"`)
     })
 
     test('main.ts は、最初の await より前にテーマを決めて色を合わせる', () => {
