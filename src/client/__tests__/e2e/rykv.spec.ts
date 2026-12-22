@@ -64,6 +64,14 @@ test.describe('RYKV Page', () => {
     // 収まらない画面では、画面の幅ちょうど（はみ出すと本文の右端が切れる）
     await page.setViewportSize({ width: 375, height: 812 })
     await expect.poll(list_width, '375px の画面で一覧が画面の幅に合わない').toBe(375)
+    // 上のバーの題名。隣の空白と幅を半分ずつ分け合うと、右に空きがあっても「ライフログビ」で切れる
+    const title = page.locator('.app_bar .v-toolbar-title__placeholder')
+    await expect(title).toHaveText('ライフログビュー')
+    const title_cut_width = () => title.evaluate((el) => el.scrollWidth - el.clientWidth)
+    for (const width of [360, 412, 600]) {
+      await page.setViewportSize({ width, height: 812 })
+      await expect.poll(title_cut_width, `${width}px の画面で題名が切れる`).toBe(0)
+    }
     await expect(app).toBeVisible()
     await page.setViewportSize({ width: 1280, height: 720 })
   })

@@ -448,6 +448,12 @@ div.v-sheet.v-picker.v-date-picker > .v-picker__header-wrapper {
   --v-theme-primary: var(--v-theme-app-bar);
 }
 
+/* 上のバーの題名は、文字の幅を先に確保する。Vuetify の指定（flex: 1 1）のままだと、隣の v-spacer と空いている幅を
+   半分ずつ分け合い、右に空きがあってもスマホの幅で題名が切れる（「ライフログビ」）。残りの幅の分け方は変えない */
+.app_bar .v-toolbar-title {
+  flex-basis: auto;
+}
+
 .gkill-floating-dialog.is-transparent {
   opacity: 0.75;
 }
