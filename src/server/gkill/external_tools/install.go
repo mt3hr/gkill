@@ -465,8 +465,8 @@ func (i *installer) installDistribution(ctx context.Context, name string, dist d
 	}
 	if name == PackageSemanticImage {
 		i.printf("%s", cli_lang.Text(
-			"  画像を意味で探すには、画像を調べたデータも要ります。gkill を動かしたまま gkill_server generate_semantic_cache all を実行してください（1枚に数秒かかります。新しい画像から作り、途中で止めても続きから作れます）\n",
-			"  Searching images by meaning also needs data prepared from your images. While gkill is running, run: gkill_server generate_semantic_cache all (this takes a few seconds per image, starting with the newest; you can stop it and continue later)\n"))
+			"  画像を意味で探すには、画像を調べたデータも要ります。gkill を動かしたまま gkill_server generate_semantic_cache all を実行してください（GPU が使えなければ1枚に数秒かかります。新しい画像から作り、途中で止めても続きから作れます）\n",
+			"  Searching images by meaning also needs data prepared from your images. While gkill is running, run: gkill_server generate_semantic_cache all (without a usable GPU this takes a few seconds per image, starting with the newest; you can stop it and continue later)\n"))
 		return nil
 	}
 	i.printf("%s", cli_lang.Text(

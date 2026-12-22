@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -43,6 +44,8 @@ const (
 	startTimeout   = 3 * time.Minute
 	requestTimeout = 10 * time.Minute
 	stopTimeout    = 5 * time.Second
+	// listDevicesTimeout は、GPU の一覧を待つ時間（ドライバーの読み込みに数秒かかることがある）
+	listDevicesTimeout = 30 * time.Second
 	// maxTextRunes を超える文は、後ろを使わない（モデルに渡せる長さを超えないように）
 	maxTextRunes = 1500
 	logTailBytes = 4096
@@ -56,8 +59,8 @@ type Config struct {
 	Model     string
 	Projector string
 	Threads   int
-	// GPULayers は GPU に載せる層の数。0 なら CPU だけ
-	GPULayers int
+	// Device は使う GPU（Device.ID）。空なら CPU だけで計算し、GPU のメモリも使わない
+	Device string
 }
 
 // Engine は動いている llama-server。
@@ -73,20 +76,7 @@ type Engine struct {
 }
 
 // Start は llama-server を起動し、使えるようになるまで待つ。
-// GPU を使う指定で起動に失敗したら、CPU だけでやり直す。
 func Start(ctx context.Context, config Config) (*Engine, error) {
-	engine, err := start(ctx, config)
-	if err != nil && config.GPULayers != 0 && ctx.Err() == nil {
-		gpuErr := err
-		config.GPULayers = 0
-		if engine, err = start(ctx, config); err != nil {
-			return nil, errors.Join(gpuErr, err)
-		}
-	}
-	return engine, err
-}
-
-func start(ctx context.Context, config Config) (*Engine, error) {
 	port, err := freePort()
 	if err != nil {
 		return nil, err
@@ -105,7 +95,13 @@ func start(ctx context.Context, config Config) (*Engine, error) {
 	args := []string{
 		"-m", config.Model, "--embeddings", "--host", "127.0.0.1", "--port", strconv.Itoa(port),
 		"-t", threads, "-tb", threads, "-c", "2048", "-b", "2048", "-ub", "2048", "-np", "1",
-		"--offline", "--no-webui", "-ngl", strconv.Itoa(config.GPULayers),
+		"--offline", "--no-webui",
+	}
+	if config.Device != "" {
+		args = append(args, "--device", config.Device, "-ngl", "99") // 99 は「全部の層」
+	} else {
+		// -ngl 0 だけでは、画像の部品が GPU に載る
+		args = append(args, "--device", "none", "-ngl", "0")
 	}
 	if config.Projector != "" {
 		args = append(args, "--mmproj", config.Projector)
@@ -130,11 +126,73 @@ func start(ctx context.Context, config Config) (*Engine, error) {
 	return e, nil
 }
 
+// Device は llama-server から使える GPU。
+type Device struct {
+	// ID は起動するときに渡す名前（Vulkan0 など）。GPU の並びが変わると別のものを指すので、保存しない
+	ID string
+	// Name は GPU の名前
+	Name string
+}
+
+var deviceLine = regexp.MustCompile(`^\s+([^\s:]+): (.+) \(\d+ MiB, \d+ MiB free\)$`)
+
+// ListDevices は program から使える GPU を返す。GPU が無いか、CPU だけのプログラムなら空。
+func ListDevices(ctx context.Context, program string) ([]Device, error) {
+	ctx, cancel := context.WithTimeout(ctx, listDevicesTimeout)
+	defer cancel()
+	output := &bytes.Buffer{}
+	cmd := exec.Command(program, "--list-devices")
+	cmd.Env = environmentForEngine(os.Environ())
+	cmd.Stdout = output
+	done, err := child_process.Start(cmd) // Windows でウィンドウを出さない
+	if err != nil {
+		return nil, fmt.Errorf("error at list devices of semantic engine: %w", err)
+	}
+	select {
+	case err = <-done:
+	case <-ctx.Done():
+		_ = cmd.Process.Kill()
+		<-done
+		err = ctx.Err()
+	}
+	if err != nil {
+		return nil, fmt.Errorf("error at list devices of semantic engine: %w", err)
+	}
+	devices := []Device{}
+	for line := range strings.Lines(output.String()) {
+		if m := deviceLine.FindStringSubmatch(strings.TrimRight(line, "\r\n")); m != nil {
+			devices = append(devices, Device{ID: m[1], Name: m[2]})
+		}
+	}
+	return devices, nil
+}
+
+// ErrorSummary は、画面に出すための1行。失敗には llama-server の出力が何行も付くので、原因の書かれた行だけを選ぶ。
+func ErrorSummary(err error) string {
+	const maxRunes = 200
+	summary := ""
+	for line := range strings.Lines(err.Error()) {
+		line = strings.TrimSpace(line)
+		if summary == "" {
+			summary = line
+		}
+		if strings.Contains(line, "Error") || strings.Contains(line, "error:") {
+			summary = line
+			break
+		}
+	}
+	if runes := []rune(summary); len(runes) > maxRunes {
+		summary = string(runes[:maxRunes]) + "…"
+	}
+	return summary
+}
+
 // environmentForEngine は、llama.cpp の設定として読まれる環境変数を除く（利用者の別の用途の設定で、動き方が変わらないように）。
 func environmentForEngine(environment []string) []string {
 	kept := []string{}
 	for _, variable := range environment {
-		if !strings.HasPrefix(strings.ToUpper(variable), "LLAMA_") {
+		name := strings.ToUpper(variable)
+		if !strings.HasPrefix(name, "LLAMA_") && !strings.HasPrefix(name, "MTMD_") {
 			kept = append(kept, variable)
 		}
 	}

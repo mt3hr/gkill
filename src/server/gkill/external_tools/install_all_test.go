@@ -17,8 +17,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 )
 
 // publishFile は、モックの配布サーバにファイルを1つ置き、その表を返す。
@@ -285,27 +283,6 @@ func TestInstallReusesModelWhenOnlyEngineChanges(t *testing.T) {
 	}
 }
 
-// GPU を使うのは、指定があり、利用者が PATH に入れた llama-server があるときだけ。install_tools が入れるものは CPU だけで動く。
-func TestEngineConfigChoosesProgramForGPU(t *testing.T) {
-	original := gkill_options.SemanticGPULayers
-	t.Cleanup(func() { gkill_options.SemanticGPULayers = original })
-	model := SemanticImageModel{Dir: t.TempDir(), Program: "installed"}
-	t.Setenv("PATH", t.TempDir())
-
-	gkill_options.SemanticGPULayers = 99
-	if config := model.EngineConfig(2, true); config.Program != "installed" || config.GPULayers != 0 {
-		t.Errorf("PATH に無いとき = %+v", config)
-	}
-	onPath := filepath.Join(putToolsOnPath(t, LlamaServer), exeName(LlamaServer))
-	if config := model.EngineConfig(2, true); config.Program != onPath || config.GPULayers != 99 {
-		t.Errorf("PATH にあるとき = %+v", config)
-	}
-	gkill_options.SemanticGPULayers = 0
-	if config := model.EngineConfig(2, true); config.Program != "installed" || config.GPULayers != 0 {
-		t.Errorf("GPU を使わないとき = %+v", config)
-	}
-}
-
 // 画像用のモデルの配布物の表。取り出す部品の名前は環境で違い、CPU の部品が1つも無いと、入れた後の確認で初めて失敗する
 // （約 900 MB をダウンロードした後になる）。名前は b13505 の配布物の中身から取った。
 func TestSemanticImageDistributionsAreWellFormed(t *testing.T) {
@@ -314,12 +291,12 @@ func TestSemanticImageDistributionsAreWellFormed(t *testing.T) {
 		files      []string
 		unexpected []string
 	}{
-		"windows/amd64": {"", []string{"llama-server.exe", "llama-server-impl.dll", "llama.dll", "llama-common.dll", "mtmd.dll", "ggml.dll", "ggml-base.dll", "ggml-cpu-haswell.dll", "ggml-cpu-x64.dll", "libomp.dll", "LICENSE-LLVM-OpenMP"},
+		"windows/amd64": {"", []string{"llama-server.exe", "llama-server-impl.dll", "llama.dll", "llama-common.dll", "mtmd.dll", "ggml.dll", "ggml-base.dll", "ggml-cpu-haswell.dll", "ggml-cpu-x64.dll", "ggml-vulkan.dll", "libomp.dll", "LICENSE-LLVM-OpenMP"},
 			[]string{"llama-cli.exe", "llama-cli-impl.dll", "ggml-rpc.dll", "ggml-rpc-server.exe", "llama.exe"}},
-		"windows/arm64": {"", []string{"llama-server.exe", "ggml-base.dll", "ggml-cpu.dll"}, []string{"ggml-rpc.dll", "llama-cli.exe"}},
-		"linux/amd64": {"2.34", []string{"llama-server", "libllama-server-impl.so", "libllama.so.1", "libllama-common.so.1.2.0", "libmtmd.so.1", "libggml.so.1", "libggml-base.so.1.3.0", "libggml-cpu-haswell.so", "LICENSE"},
+		"windows/arm64": {"", []string{"llama-server.exe", "ggml-base.dll", "ggml-cpu.dll", "ggml-vulkan.dll"}, []string{"ggml-rpc.dll", "llama-cli.exe"}},
+		"linux/amd64": {"2.34", []string{"llama-server", "libllama-server-impl.so", "libllama.so.1", "libllama-common.so.1.2.0", "libmtmd.so.1", "libggml.so.1", "libggml-base.so.1.3.0", "libggml-cpu-haswell.so", "libggml-vulkan.so", "LICENSE"},
 			[]string{"llama-cli", "libllama-cli-impl.so", "libggml-rpc.so", "ggml-rpc-server", "llama"}},
-		"linux/arm64": {"2.38", []string{"llama-server", "libggml-base.so.1", "libggml-cpu-armv8.2_1.so"}, []string{"libggml-rpc.so", "llama-cli"}},
+		"linux/arm64": {"2.38", []string{"llama-server", "libggml-base.so.1", "libggml-cpu-armv8.2_1.so", "libggml-vulkan.so"}, []string{"libggml-rpc.so", "llama-cli"}},
 	}
 	if len(semanticImageDistributions) != len(platforms)+1 {
 		t.Errorf("表にある環境 = %d, want %d（Termux を含む）", len(semanticImageDistributions), len(platforms)+1)
@@ -334,7 +311,7 @@ func TestSemanticImageDistributionsAreWellFormed(t *testing.T) {
 			t.Errorf("%s: MinGlibc = %q, want %q", platform, dist.MinGlibc, want.glibc)
 		}
 		engine := dist.Archives[0]
-		if !strings.HasPrefix(engine.URL, "https://github.com/ggml-org/llama.cpp/releases/download/b13505/llama-b13505-bin-") {
+		if !strings.HasPrefix(engine.URL, "https://github.com/ggml-org/llama.cpp/releases/download/b13505/llama-b13505-bin-") || !strings.Contains(engine.URL, "vulkan") {
 			t.Errorf("%s: バージョンを固定した URL でない: %s", platform, engine.URL)
 		}
 		if !sha256Form.MatchString(engine.SHA256) || engine.Size <= 0 || seen[engine.SHA256] {

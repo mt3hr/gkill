@@ -30,11 +30,16 @@ func fakeEngine(args []string) {
 		}
 		return ""
 	}
-	if option("-ngl") != "0" {
+	if slices.Contains(args, "--list-devices") {
+		fmt.Print("Available devices:\r\n  Vulkan0: Test GPU (TM) 100 (8220 MiB, 7448 MiB free)\r\n  Vulkan1: Test: built-in (1 MiB, 0 MiB free)\r\n")
+		return
+	}
+	// GPU を指定しないときは、GPU に何も載せない引数が付く
+	if device := option("--device"); device == "broken" || (device == "none") != (option("-ngl") == "0") {
 		fmt.Fprintln(os.Stderr, "no usable GPU found")
 		os.Exit(1)
 	}
-	if !slices.Contains(args, "--offline") || os.Getenv("LLAMA_ARG_HOST") != "" {
+	if !slices.Contains(args, "--offline") || os.Getenv("LLAMA_ARG_HOST") != "" || os.Getenv("MTMD_BACKEND_DEVICE") != "" {
 		fmt.Fprintln(os.Stderr, "started with unexpected settings")
 		os.Exit(1)
 	}
@@ -79,6 +84,7 @@ func startFake(t *testing.T, config Config) *Engine {
 	}
 	t.Setenv(fakeEngineEnvironment, "1")
 	t.Setenv("LLAMA_ARG_HOST", "0.0.0.0")
+	t.Setenv("MTMD_BACKEND_DEVICE", "Vulkan0")
 	config.Program, config.Model, config.Threads = program, "model.gguf", 1
 	engine, err := Start(context.Background(), config)
 	if err != nil {
@@ -89,8 +95,7 @@ func startFake(t *testing.T, config Config) *Engine {
 }
 
 func TestEngineEmbeds(t *testing.T) {
-	// GPU で起動できなければ、CPU でやり直す
-	engine := startFake(t, Config{Projector: "projector.gguf", GPULayers: 99})
+	engine := startFake(t, Config{Projector: "projector.gguf"})
 	ctx := context.Background()
 	query, err := engine.EmbedQuery(ctx, "海")
 	if err != nil {
@@ -111,6 +116,45 @@ func TestEngineEmbeds(t *testing.T) {
 	}
 	if _, err := engine.EmbedQuery(ctx, "海"); err == nil {
 		t.Error("止めた後も答えている")
+	}
+}
+
+func TestListDevices(t *testing.T) {
+	program, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(fakeEngineEnvironment, "1")
+	devices, err := ListDevices(t.Context(), program)
+	if want := []Device{{"Vulkan0", "Test GPU (TM) 100"}, {"Vulkan1", "Test: built-in"}}; err != nil || !slices.Equal(devices, want) {
+		t.Errorf("devices = %+v, %v", devices, err)
+	}
+	if _, err := ListDevices(t.Context(), program+".missing"); err == nil {
+		t.Error("無いプログラムの一覧が取れたことになっている")
+	}
+}
+
+func TestErrorSummary(t *testing.T) {
+	log := "semantic engine stopped (exit status 1): 0.04 W load: token\nggml_vulkan: allocation of size 1 failed.\r\nggml_vulkan: buffer limit: ErrorOutOfDeviceMemory\r\n0.05 I cleaning up"
+	for text, want := range map[string]string{
+		log:                      "ggml_vulkan: buffer limit: ErrorOutOfDeviceMemory",
+		"stopped\nlast line":     "stopped",
+		strings.Repeat("あ", 300): strings.Repeat("あ", 200) + "…",
+	} {
+		if got := ErrorSummary(errors.New(text)); got != want {
+			t.Errorf("ErrorSummary = %q, want %q", got, want)
+		}
+	}
+}
+
+// GPU で起動できないときは失敗を返す。CPU に替えるかどうかは、利用者に知らせる側（generate_semantic_cache）が決める。
+func TestStartDoesNotHideGPUFailure(t *testing.T) {
+	startFake(t, Config{Device: "Vulkan0"})
+	program, _ := os.Executable()
+	engine, err := Start(t.Context(), Config{Program: program, Model: "model.gguf", Threads: 1, Device: "broken"})
+	if err == nil {
+		_ = engine.Close()
+		t.Error("GPU で起動できないのに、成功になっている")
 	}
 }
 

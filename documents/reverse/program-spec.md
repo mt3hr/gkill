@@ -679,7 +679,6 @@ Vuetifyで2つのテーマを定義しています。
 | `--address` | （なし） | リッスンアドレスを上書き（例: `:19999`）。設定DBの `ADDRESS` は書き換えない実行時オーバーライド |
 | `--disable_tls` | `false` | TLS強制を無効化 |
 | `--disable_semantic` | `false` | 意味検索を使わない（サーバ設定の「意味検索を使わない」より優先。ADR-0122） |
-| `--semantic_gpu_layers` | `0` | 画像検索のモデルを GPU で動かす層の数（PATH にある GPU 対応の `llama-server` を使う。0 は CPU だけ。ADR-0123） |
 | `--cache_in_memory` | `true` | リポジトリデータをメモリにキャッシュ |
 | `--cache_reps_local` | `false` | リポジトリをローカルにキャッシュ |
 | `--goroutine_pool` | `runtime.NumCPU()` | ゴルーチンプールサイズ |

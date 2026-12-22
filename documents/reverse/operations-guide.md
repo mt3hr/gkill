@@ -831,12 +831,16 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
   - `--rules_file` に `add_tag` と同じ形の検索条件（`tag` は無くてよい）を渡すと、一致する記録だけを対象にする
   - ホームを変えて動かしているときは、サーバと同じ `--gkill_home_dir` と `--address` を付ける
 - **ファイルの中と、画像・動画・録音も同じコマンドで作る。** 順番は、記録の文 → 最近30日の文書 → 最近30日の画像 → 古い文書 → 古い画像 → 録音（コードの定数）。1つの種類が15分で終わらなければ次の種類へ移り、一回りしたら最初へ戻る（コードの定数）
-  - 画像・動画・録音には、別のモデルが要る（`gkill_server install_tools semantic_image`。約 890 MB。`catalog.go` の値。引数なしの `install_tools` でも入る）。作る間は約 1 GB のメモリを使い、1枚に数秒かかる（ベンチ）
+  - 画像・動画・録音には、別のモデルが要る（`gkill_server install_tools semantic_image`。約 890 MB。`catalog.go` の値。引数なしの `install_tools` でも入る）。作る間は約 1 GB のメモリを使い、CPU では1枚に数秒かかる（ベンチ）
   - 一部だけ作るには `--kinds text,document` のように書く（`text` / `document` / `image` / `audio`）。読めなかったファイルをもう一度調べるには `--retry_failed`
   - Termux では、先に `pkg upgrade` をする。古い部品が混ざっていると、画像のモデルを動かすプログラムが起動しない
   - 64 ビットの Linux で必要な glibc は、Intel が 2.34、ARM が 2.38 以降（`catalog.go` の値）。それより古い Linux と 32 ビット ARM では、画像・動画・録音は探せない
   - Linux では `libgomp.so.1` が要る（Ubuntu / Debian では `sudo apt install libgomp1`）
-  - GPU 対応の `llama-server` を自分で入れてあれば、`--semantic_gpu_layers 99` で使う。起動できなければ CPU で動く
+  - **GPU があれば、一番速いものを自動で使う**（[ADR-0130](../adr/0130-compute-images-on-the-fastest-device.md)）。初めてのときに CPU と GPU の速さを1〜2分かけて測り、CPU の2倍以上速い GPU（コードの定数）があれば使う。使う装置は出力に出る
+    - GPU が起動しない・途中で止まったときは、その回の残りを CPU で続ける。CPU で作ったデータと GPU で作ったデータは混ざってよく、作り直しは要らない
+    - 計算する間は、GPU のメモリを約 1.2 GB 使う（ベンチ）。毎日のタスクでも同じ。使いたくなければ `--image_device cpu` を付ける
+    - 測った結果はモデルのフォルダーの `image_device.json` に置く。GPU を替えると測り直す。ドライバーを新しくしたときなどに測り直したければ、このファイルを消す
+    - Termux では CPU だけを使う。Linux では Vulkan のライブラリ（`libvulkan.so.1`）と GPU のドライバーが要る。無ければ CPU で動く
 - **進み具合は、サーバ設定と設定画面の「意味検索の状態」で見る。** 作った数・残り・読めなかったファイル・データの大きさが出る
 - **毎日作るには、Windows では `gkill_server autostart register_semantic_cache` でタスクを登録する**（インストーラーの「追加ツール」のページでも選べる。[ADR-1007](../adr/1007-daily-task-prepares-semantic-cache.md)）
   - 毎日午前3時に作り始め、未作成の分が無くなるまで続ける（時間の上限は無い）。PC が動いていなかった日は、次に使い始めたときに動く。電池では動かず、電池に切り替わると止まる。止まったら、次の日に続きから作る
@@ -879,7 +883,7 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
 | `gkill_server clear_cache <thumb\|video\|zip\|plugin\|semantic\|all> <all\|user_id...>` | ディスク上の派生キャッシュを削除。対象は必須で、`all`で全体、user_id指定で該当ユーザーのリポジトリ分のみ |
 | `gkill_server remove_unused_cache <thumb\|video\|zip\|plugin\|local_rep\|all> <all\|user_id...> [--dry_run]` | 元のデータが無くなって30日たったキャッシュだけを消す。サーバが1日に1回する整理を、今すぐ行う（`main/common/remove_unused_cache.go`）。詳細は §9.4 の「使われなくなったキャッシュの自動削除」 |
 | `gkill_server generate_plugin_cache <plugin_name\|all> ユーザーID...` | プラグインのキャッシュ（`caches/plugin_cache/`）を同期構築する。稼働中サーバは不要で、各プラグインバイナリを `--gkill-build-cache` 付きで単独起動して終わるまで待つ（逐次・タイムアウト無し）。`plugin_name` は manifest.json の `name`（＝フォルダ名）。同期スクリプトでは新しいデータを置いた直後・`update_cache` の前に置く |
-| `gkill_server generate_semantic_cache <all\|ユーザーID...> [--rules_file <path>] [--max_minutes <分>] [--kinds <種類,...>] [--retry_failed] [--rebuild_concepts]` | 意味検索用のデータ（`caches/semantic_cache/`）を作る（稼働中サーバの HTTP クライアント。`main/common/generate_semantic_cache.go`）。詳細は §9.5 |
+| `gkill_server generate_semantic_cache <all\|ユーザーID...> [--rules_file <path>] [--max_minutes <分>] [--kinds <種類,...>] [--retry_failed] [--image_device <auto\|cpu>]` | 意味検索用のデータ（`caches/semantic_cache/`）を作る（稼働中サーバの HTTP クライアント。`main/common/generate_semantic_cache.go`）。詳細は §9.5 |
 | `gkill_server add_tag ユーザーID... --rules_file <path>` | 検索条件 JSON に一致する記録へタグを付ける（稼働中サーバの HTTP クライアント。`main/common/add_tag.go`） |
 | `gkill_server reset_password ユーザーID...` | 指定アカウントのパスワードを無効化し、リセットトークンを再発行してURLを表示する。account.db を直接開くのでサーバー稼働中でも実行できる。パスワードはArgon2idで保存されておりDBから復元できないため、**管理者がパスワードを忘れたときやトークンが期限切れになったときの唯一の復帰経路**（`main/common/password_admin.go`） |
 | `gkill_server mcp --kind <read\|write\|readwrite> [--transport stdio\|http] [--config <path>]` | MCP サーバを起動する（起動中の gkill_server への HTTP クライアント。**`gkill_server` にのみ登録**）。設定は `$HOME/gkill/configs/gkill_mcp.json`、ログは `logs/gkill_mcp_<kind>*.log`。詳細は §11 |

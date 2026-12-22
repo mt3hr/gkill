@@ -14,7 +14,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 	"github.com/mt3hr/gkill/src/server/gkill/semantic"
 	"github.com/mt3hr/gkill/src/server/gkill/semantic_engine"
 )
@@ -66,17 +65,11 @@ func findLlamaServer(dir string) (string, bool) {
 	return findInPath(LlamaServer)
 }
 
-// EngineConfig は、このモデルを動かす設定を返す。withImages なら画像の部品も読む（メモリが 500MB ほど増える）。
+// EngineConfig は、このモデルを CPU だけで動かす設定を返す。withImages なら画像の部品も読む（メモリが 500MB ほど増える）。
 func (m SemanticImageModel) EngineConfig(threads int, withImages bool) semantic_engine.Config {
 	config := semantic_engine.Config{Program: m.Program, Model: filepath.Join(m.Dir, semanticImageModelFile), Threads: threads}
 	if withImages {
 		config.Projector = filepath.Join(m.Dir, semanticImageProjectorFile)
-	}
-	if gkill_options.SemanticGPULayers > 0 {
-		// 一緒に入れたプログラムは CPU だけで動くバージョンなので、利用者が PATH に入れた GPU 対応のものを使う
-		if program, ok := findInPath(LlamaServer); ok {
-			config.Program, config.GPULayers = program, gkill_options.SemanticGPULayers
-		}
 	}
 	return config
 }
@@ -89,17 +82,14 @@ func verifySemanticImageModel(ctx context.Context, dir string) (err error) {
 		return fmt.Errorf("%s was not found", LlamaServer)
 	}
 	model := SemanticImageModel{Dir: dir, Program: program}
-	engine, err := semantic_engine.Start(ctx, semantic_engine.Config{
-		Program: program, Model: filepath.Join(model.Dir, semanticImageModelFile),
-		Projector: filepath.Join(model.Dir, semanticImageProjectorFile), Threads: max(1, runtime.NumCPU()/2),
-	})
+	engine, err := semantic_engine.Start(ctx, model.EngineConfig(max(1, runtime.NumCPU()/2), true))
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, engine.Close()) }()
 	vectors := [][]float32{}
 	for _, isCircle := range []bool{true, false} {
-		content, err := verificationImage(isCircle)
+		content, err := verificationImage(isCircle, 256, 256)
 		if err != nil {
 			return err
 		}
@@ -117,15 +107,14 @@ func verifySemanticImageModel(ctx context.Context, dir string) (err error) {
 }
 
 // verificationImage は、確かめるための絵（赤い丸か、青と白の縞）を作る。
-func verificationImage(isCircle bool) ([]byte, error) {
-	const size = 256
-	picture := image.NewRGBA(image.Rect(0, 0, size, size))
-	for y := range size {
-		for x := range size {
+func verificationImage(isCircle bool, width int, height int) ([]byte, error) {
+	picture := image.NewRGBA(image.Rect(0, 0, width, height))
+	for y := range height {
+		for x := range width {
 			c := color.RGBA{255, 255, 255, 255}
-			dx, dy := x-size/2, y-size/2
+			dx, dy := x-width/2, y-height/2
 			switch {
-			case isCircle && dx*dx+dy*dy < size*size/9:
+			case isCircle && dx*dx+dy*dy < height*height/9:
 				c = color.RGBA{220, 20, 20, 255}
 			case !isCircle && (x/16)%2 == 0:
 				c = color.RGBA{20, 40, 200, 255}

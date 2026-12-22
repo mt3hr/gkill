@@ -39,7 +39,7 @@
 - 使うときに起動し、10分使わなければ止める。gkill が異常終了しても残らないようにする（Windows はジョブオブジェクト、Linux / Android は親の終了の検知）
 - 画像は `/v1/embeddings` の `input[].content[]` で渡す。**`/embedding` の `image_data` は、画像を無視したベクトルが成功として返る**ので使わない。導入したときに、違う2枚の画像から違うベクトルができることを確かめる
 - CPU だけで動く。GPU 対応の `llama-server` を自分で入れている人は `--semantic_gpu_layers` で使える。起動できなければ CPU でやり直す
-  - （2026-12-22 追記、[ADR-1009](1009-install-tools-all-installs-everything.md)）install_tools が入れるものを Vulkan 版に替える案は、CPU と GPU のベクトルが十分に一致しなかったので見送った
+  - （2026-12-22 追記、[ADR-0130](0130-compute-images-on-the-fastest-device.md)）install_tools が入れるものを Vulkan 版に替え、データを作るときは一番速い装置を自動で選ぶようにした。`--semantic_gpu_layers` は廃止した
 
 ### 近さは、モデルごとに別のものとして扱う
 
@@ -137,7 +137,7 @@ OCR は Tesseract 5 の日本語で1枚 約0.9秒（ベンチ）。
 
 ## Related tests
 
-- `src/server/gkill/semantic_engine/semantic_engine_test.go` — 起動・GPU から CPU への切り替え・やり取りの形・止まったときの区別
+- `src/server/gkill/semantic_engine/semantic_engine_test.go` — 起動・GPU の一覧・やり取りの形・止まったときの区別
 - `src/server/gkill/api/semantic_search/select_matches_test.go` — 複数の対象を並べたときに、1つの対象で上位が埋まらないこと・元の近さと順位が残ること
 - `src/server/gkill/api/gkill_server_api/semantic_files_test.go` — 画像のデータの作成と、似た画像
 - `src/server/gkill/external_tools/external_tools_test.go` — 名前の指定の読み取り（`all` に画像のモデルが入ること）

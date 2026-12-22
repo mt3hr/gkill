@@ -51,6 +51,13 @@ var (
 	semanticCacheMaxMinutes    int
 	semanticCacheKinds         []string
 	semanticCacheRetryFailed   bool
+	semanticCacheImageDevice   string
+)
+
+// --image_device の値。auto は、この PC で一番速い装置（ADR-0130）。
+const (
+	semanticImageDeviceAuto = "auto"
+	semanticImageDeviceCPU  = "cpu"
 )
 
 // semanticCacheKindText は、--kinds で記録の文を表す語。残りは semantic_search.FileKind の値。
@@ -61,8 +68,8 @@ var semanticCacheKindNames = []string{semanticCacheKindText, string(semantic_sea
 // GenerateSemanticCacheCmd は `gkill_server generate_semantic_cache`。
 var GenerateSemanticCacheCmd = &cobra.Command{
 	Use:   "generate_semantic_cache",
-	Short: `generate_semantic_cache <all|user_id...> [--rules_file <path>] [--max_minutes <n>] [--kinds <text,document,image,audio>] [--retry_failed]`,
-	Long: `generate_semantic_cache <all|user_id...> [--rules_file <path>] [--max_minutes <n>] [--kinds <text,document,image,audio>] [--retry_failed]
+	Short: `generate_semantic_cache <all|user_id...> [--rules_file <path>] [--max_minutes <n>] [--kinds <text,document,image,audio>] [--retry_failed] [--image_device <auto|cpu>]`,
+	Long: `generate_semantic_cache <all|user_id...> [--rules_file <path>] [--max_minutes <n>] [--kinds <text,document,image,audio>] [--retry_failed] [--image_device <auto|cpu>]
 
 意味検索用のデータ（記録の文・ファイルの中身・画像）を作る。起動中の gkill に接続し、まだ作っていないものだけを計算する。
 途中で止めても、次に動かしたときに続きから作る。
@@ -71,6 +78,8 @@ var GenerateSemanticCacheCmd = &cobra.Command{
 画像と録音は、画像用のモデル（gkill_server install_tools semantic_image）が入っているときだけ作る。
 --kinds で作る種類を選べる（text = 記録の文、document = PDF・Office・ZIP などの中身、image = 画像と動画、audio = 録音）。
 --retry_failed は、前に開けなかったファイルをもう一度調べる。
+画像と録音は、GPU があって CPU より十分に速ければ GPU で計算する（初めてのときに1〜2分かけて測る）。GPU が動かなければ CPU で続ける。
+--image_device cpu なら、いつも CPU で計算する。
 
 --rules_file には add_tag と同じ形のルール（{"query": {<FindKyouQuery JSON>}} かその配列。tag は書いても使わない）を渡すと、
 その検索条件に一致する記録についてだけ作る。省略すると全部の記録が対象になる。
@@ -93,6 +102,7 @@ func init() {
 	GenerateSemanticCacheCmd.Flags().StringArrayVar(&semanticCacheRulesFileArgs, "rules_file", nil, "path to a JSON file holding search conditions (same form as add_tag); only matching records are prepared (repeatable)")
 	GenerateSemanticCacheCmd.Flags().StringSliceVar(&semanticCacheKinds, "kinds", nil, "what to prepare: text, document, image, audio (comma separated; default: all)")
 	GenerateSemanticCacheCmd.Flags().BoolVar(&semanticCacheRetryFailed, "retry_failed", false, "look again into files that could not be read before")
+	GenerateSemanticCacheCmd.Flags().StringVar(&semanticCacheImageDevice, "image_device", semanticImageDeviceAuto, "what computes images and recordings: auto (the fastest GPU or the CPU) or cpu")
 	GenerateSemanticCacheCmd.Flags().IntVar(&semanticCacheMaxMinutes, "max_minutes", 0, "stop after this many minutes; the next run continues from there (0 = no limit)")
 }
 
@@ -107,6 +117,9 @@ func runGenerateSemanticCache(ctx context.Context, out io.Writer, args []string)
 		if !slices.Contains(semanticCacheKindNames, kind) {
 			return fmt.Errorf(cli_lang.Text("--kinds に使えるのは %s です: %q", "--kinds accepts %s: %q"), strings.Join(semanticCacheKindNames, ", "), kind)
 		}
+	}
+	if semanticCacheImageDevice != semanticImageDeviceAuto && semanticCacheImageDevice != semanticImageDeviceCPU {
+		return fmt.Errorf(cli_lang.Text("--image_device に使えるのは %s か %s です: %q", "--image_device accepts %s or %s: %q"), semanticImageDeviceAuto, semanticImageDeviceCPU, semanticCacheImageDevice)
 	}
 	deadline := time.Time{}
 	if semanticCacheMaxMinutes > 0 {
@@ -146,7 +159,7 @@ func runGenerateSemanticCache(ctx context.Context, out io.Writer, args []string)
 
 	workers := max(1, runtime.NumCPU()/2)
 	imageModel, _ := external_tools.LookupSemanticImageModel()
-	images := &imageEmbedder{model: imageModel, threads: workers}
+	images := newImageEmbedder(out, imageModel, workers, semanticCacheImageDevice == semanticImageDeviceCPU)
 	defer func() {
 		if err := images.Close(); err != nil {
 			slog.Log(ctx, gkill_log.Warn, "error at close semantic image model", "error", fmt.Sprintf("%q", err))

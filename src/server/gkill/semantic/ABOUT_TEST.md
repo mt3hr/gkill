@@ -23,7 +23,7 @@ Go `testing` パッケージ。本物のモデル（数百 MB）は使わず、`
 | `../api/gkill_server_api/semantic_similar_test.go` | 似た記録を探す条件（`similar_kyou_id`。ADR-0126） |
 | `../semantic_engine/semantic_engine_test.go` | 画像検索のモデルを動かす子プロセス。テストの exe 自身を llama-server の代わりに起動する |
 | `../content_extractor/content_extractor_test.go` | ファイルの中身の取り出し。形式ごとの場所の形、上限、破損したファイル |
-| `../main/common/generate_semantic_files_test.go` | ファイルの中・画像・録音を作る順、中断と再開、失敗の記録 |
+| `../main/common/generate_semantic_files_test.go` | ファイルの中・画像・録音を作る順、中断と再開、失敗の記録。GPU が動かなくなったら同じ画像から CPU で続け、その画像を「開けなかった」にしないこと（ADR-0130） |
 
 | 確かめていること（`model_test.go`） | 守られないとどうなるか |
 |---|---|

@@ -147,7 +147,7 @@ const (
 	// LlamaServer は、画像用のモデルを動かすプログラム
 	LlamaServer = "llama-server"
 
-	semanticImageEngineVersion = "llama.cpp-b13505"
+	semanticImageEngineVersion = "llama.cpp-b13505-vulkan"
 	semanticImageModelFile     = "model.gguf"
 	semanticImageProjectorFile = "projector.gguf"
 )
@@ -168,7 +168,7 @@ var semanticImageModelArchives = []archive{
 	},
 }
 
-// semanticImageDistributions は、画像用のモデルと、環境ごとの llama.cpp（MIT。CPU だけで動くもの。Vulkan 版にしない理由は ADR-1009）の組。
+// semanticImageDistributions は、画像用のモデルと、環境ごとの llama.cpp（MIT。Vulkan 版。GPU があれば使え、無ければ CPU で動く。ADR-0130）の組。
 //
 // llama.cpp は CPU の種類ごとの部品（ggml-cpu-*）を持っていて、動かしたときに合うものを選ぶ
 // （Windows の ARM64 だけは ggml-cpu.dll の1つ）。部品が多く、
@@ -176,16 +176,16 @@ var semanticImageModelArchives = []archive{
 // Termux（termuxPlatform）ではモデルだけを取り、プログラムは Termux のパッケージ（llama-cpp）で入れる。
 var semanticImageDistributions = func() map[string]distribution {
 	const release = "https://github.com/ggml-org/llama.cpp/releases/download/b13505/llama-b13505-bin-"
-	windowsFiles := regexp.MustCompile(`^(llama-server(-impl)?\.(exe|dll)|llama(-common)?\.dll|ggml(-base|-cpu(-[a-z0-9.]+)?)?\.dll|mtmd\.dll|libomp.*\.dll|LICENSE.*)$`)
-	linuxFiles := regexp.MustCompile(`^(llama-server|lib(llama(-common|-server-impl)?|ggml(-base|-cpu-[A-Za-z0-9._-]+)?|mtmd)\.so[.0-9]*|libggml-cpu[A-Za-z0-9._-]*\.so|LICENSE.*)$`)
+	windowsFiles := regexp.MustCompile(`^(llama-server(-impl)?\.(exe|dll)|llama(-common)?\.dll|ggml(-base|-vulkan|-cpu(-[a-z0-9.]+)?)?\.dll|mtmd\.dll|libomp.*\.dll|LICENSE.*)$`)
+	linuxFiles := regexp.MustCompile(`^(llama-server|lib(llama(-common|-server-impl)?|ggml(-base|-cpu-[A-Za-z0-9._-]+)?|mtmd)\.so[.0-9]*|libggml-(vulkan|cpu[A-Za-z0-9._-]*)\.so|LICENSE.*)$`)
 	engines := map[string]archive{
-		"windows/amd64": {URL: release + "win-cpu-x64.zip", Size: 27716356, SHA256: "266620a727333f72a1c3bc9426bcaf364fbdcfe7bf1446e99459b0c33d13565b",
+		"windows/amd64": {URL: release + "win-vulkan-x64.zip", Size: 31038439, SHA256: "92d3b22e39e3a74b7b6c0dc9531e95d499f22b06cfadee9cbf142d1e90d9fb78",
 			Folder: &archiveFolder{Wanted: windowsFiles, Tool: LlamaServer, ToolFile: "llama-server.exe"}},
-		"windows/arm64": {URL: release + "win-cpu-arm64.zip", Size: 15549844, SHA256: "0809491e1d37ac9c64d05a0da13296b7327fa7c7677b4af0c5e8af27aae01fbc",
+		"windows/arm64": {URL: release + "win-vulkan-arm64.zip", Size: 19222700, SHA256: "fce450ca82e0a62afa4f43528aee91c733a3fb97778ebc330b9d4315e070cba2",
 			Folder: &archiveFolder{Wanted: windowsFiles, Tool: LlamaServer, ToolFile: "llama-server.exe"}},
-		"linux/amd64": {URL: release + "ubuntu-x64.tar.gz", Size: 24788531, SHA256: "b10aa7570c53a60570aa23a41a50416738d4984bc8c6b63c0ce3022d94c06e25",
+		"linux/amd64": {URL: release + "ubuntu-vulkan-x64.tar.gz", Size: 29359666, SHA256: "13ee745df986ee5ec902a4810038987e60a4c9a67465a09c9553552aaff1679c",
 			Folder: &archiveFolder{Path: "llama-b13505", IsTar: true, Wanted: linuxFiles, Tool: LlamaServer, ToolFile: "llama-server"}},
-		"linux/arm64": {URL: release + "ubuntu-arm64.tar.gz", Size: 20190226, SHA256: "556099b3fff4df14bf0cfd316c30bac98687c06285f2f3f40d6bc8b7a20a94a3",
+		"linux/arm64": {URL: release + "ubuntu-vulkan-arm64.tar.gz", Size: 24736395, SHA256: "6cd220921aec5d3fb68167a63503211e91605295f5bbfd4181ba0eadf96bc126",
 			Folder: &archiveFolder{Path: "llama-b13505", IsTar: true, Wanted: linuxFiles, Tool: LlamaServer, ToolFile: "llama-server"}},
 	}
 	distributions := map[string]distribution{

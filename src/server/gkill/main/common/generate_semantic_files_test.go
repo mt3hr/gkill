@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"image"
 	"image/jpeg"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -18,6 +19,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
 	"github.com/mt3hr/gkill/src/server/gkill/content_extractor"
+	"github.com/mt3hr/gkill/src/server/gkill/external_tools"
 	"github.com/mt3hr/gkill/src/server/gkill/semantic_engine"
 )
 
@@ -251,5 +253,101 @@ func TestGenerateSemanticFilesStopsAtTimeLimit(t *testing.T) {
 	}
 	if len(fake.registered) != 2 {
 		t.Errorf("registered %d files", len(fake.registered))
+	}
+}
+
+// fakeImageEngine は、渡された関数で答える画像用のモデル。
+type fakeImageEngine struct {
+	embedImage func(jpeg []byte) ([]float32, error)
+}
+
+func (e fakeImageEngine) EmbedImage(_ context.Context, jpeg []byte) ([]float32, error) {
+	return e.embedImage(jpeg)
+}
+func (e fakeImageEngine) EmbedAudio(context.Context, []byte) ([]float32, error) {
+	return []float32{2}, nil
+}
+func (e fakeImageEngine) Close() error { return nil }
+
+// GPU が動かなくなっても、画像を飛ばしたり破損したことにしたりせず、同じ画像から CPU で続ける。
+func TestImageEmbedderContinuesOnCPU(t *testing.T) {
+	broken := []byte("broken")
+	answer := func(content []byte) ([]float32, error) {
+		if bytes.Equal(content, broken) {
+			return nil, fmt.Errorf("%w: broken", semantic_engine.ErrRejected)
+		}
+		return []float32{1}, nil
+	}
+	failWith := func(err error) func([]byte) ([]float32, error) {
+		return func([]byte) ([]float32, error) { return nil, err }
+	}
+	for name, c := range map[string]struct {
+		startErr    error
+		onGPU       func([]byte) ([]float32, error)
+		content     []byte
+		wantDevices []string
+		wantErr     error
+	}{
+		"GPU で計算できる":          {nil, answer, []byte("jpeg"), []string{"Vulkan0"}, nil},
+		"破損した画像なら CPU に替えない":  {nil, answer, broken, []string{"Vulkan0"}, semantic_engine.ErrRejected},
+		"GPU で起動できない":         {errors.New("out of memory"), nil, []byte("jpeg"), []string{"Vulkan0", ""}, nil},
+		"途中で止まった":             {nil, failWith(errors.New("stopped")), []byte("jpeg"), []string{"Vulkan0", ""}, nil},
+		"何を渡しても断られる":          {nil, failWith(semantic_engine.ErrRejected), []byte("jpeg"), []string{"Vulkan0", ""}, nil},
+		"断られ、CPU でも破損した画像だった": {nil, failWith(semantic_engine.ErrRejected), broken, []string{"Vulkan0", ""}, semantic_engine.ErrRejected},
+	} {
+		devices, out := []string{}, bytes.Buffer{}
+		embedder := &imageEmbedder{
+			out: &out,
+			chooseDevice: func(context.Context) external_tools.ImageDevice {
+				return external_tools.ImageDevice{ID: "Vulkan0", Name: "Test GPU"}
+			},
+			start: func(_ context.Context, device external_tools.ImageDevice) (imageEngine, error) {
+				devices = append(devices, device.ID)
+				if device.ID == "" {
+					return fakeImageEngine{answer}, nil
+				}
+				if c.startErr != nil {
+					return nil, c.startErr
+				}
+				return fakeImageEngine{c.onGPU}, nil
+			},
+		}
+		_, err := embedder.embed(t.Context(), c.content, false)
+		if !errors.Is(err, c.wantErr) || (c.wantErr == nil && err != nil) {
+			t.Errorf("%s: err = %v", name, err)
+		}
+		// 次の画像も、替えた後の装置のまま計算する
+		if _, err := embedder.embed(t.Context(), []byte("next"), false); err != nil {
+			t.Errorf("%s: 次の画像 = %v", name, err)
+		}
+		if !slices.Equal(devices, c.wantDevices) {
+			t.Errorf("%s: devices = %q", name, devices)
+		}
+		if isTold := bytes.Contains(out.Bytes(), []byte("CPU で続けます")); isTold != (len(c.wantDevices) == 2) {
+			t.Errorf("%s: 出力 = %s", name, out.String())
+		}
+	}
+}
+
+// 装置を測るのは、計算する画像が出てきてから1回だけ。--image_device cpu なら測らない。
+func TestImageEmbedderChoosesDeviceOnce(t *testing.T) {
+	chosen := 0
+	embedder := &imageEmbedder{
+		out:          io.Discard,
+		chooseDevice: func(context.Context) external_tools.ImageDevice { chosen++; return external_tools.ImageDevice{} },
+		start: func(context.Context, external_tools.ImageDevice) (imageEngine, error) {
+			return fakeImageEngine{func([]byte) ([]float32, error) { return []float32{1}, nil }}, nil
+		},
+	}
+	for _, isAudio := range []bool{false, true, false} {
+		if _, err := embedder.embed(t.Context(), nil, isAudio); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if chosen != 1 {
+		t.Errorf("chosen %d times", chosen)
+	}
+	if newImageEmbedder(io.Discard, external_tools.SemanticImageModel{}, 1, true).chooseDevice != nil {
+		t.Error("CPU だけを使う指定なのに、装置を選ぼうとしている")
 	}
 }

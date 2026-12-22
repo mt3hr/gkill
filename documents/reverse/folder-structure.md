@@ -206,6 +206,7 @@ src/server/
     │   ├── install.go              # 入れる・外す・状態
     │   └── semantic_model.go       # 意味検索のモデルを探す・読めるかを確かめる（$HOME/gkill/tools/semantic/）
     │   ├── semantic_image_model.go # 画像検索のモデルと llama-server を探す・入れる（$HOME/gkill/tools/semantic_image/。ADR-0123）
+    │   ├── semantic_image_device.go # 画像の計算に使う装置（GPU か CPU）を選ぶ（ADR-0130）
     ├── kyou_cursor/                # MCP のページの続きの位置（cursor）の読み書き。本体と mcp/ の両方が使う（ADR-0121）
     ├── semantic/                   # 意味検索のモデルを動かす（重みの読み込み・文の分割・計算。matrix_{amd64,arm64}.s は CPU のまとめ計算の命令。ADR-0118）
     ├── semantic_engine/            # 画像検索のモデルを動かす llama-server の起動・停止・呼び出し（ADR-0123）

@@ -6,12 +6,14 @@ package common
 // 作る順は「記録の文 → 最近の文書 → 最近の画像 → 昔の文書 → 昔の画像 → 録音」。画像は1枚に数秒かかり、全部が終わるまで
 // 何日もかかることがあるので、最近のものから探せるようにし、ときどき新しい記録の文を見直しながら、種類を順番に回す。
 //
-// documents/adr/0123-image-search-with-a-second-model.md / documents/adr/0125-search-inside-files.md
+// documents/adr/0123-image-search-with-a-second-model.md / documents/adr/0125-search-inside-files.md /
+// documents/adr/0130-compute-images-on-the-fastest-device.md
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"slices"
 	"time"
@@ -54,16 +56,70 @@ var semanticFileStages = []struct {
 	{semantic_search.FileKindAudio, 0},
 }
 
-// imageEmbedder は画像と音声のベクトルを計算する。画像用のモデルは大きいので、最初の1枚が来てから読み込む。
+// imageEngine は動いている画像用のモデル（semantic_engine.Engine）。
+type imageEngine interface {
+	EmbedImage(ctx context.Context, jpeg []byte) ([]float32, error)
+	EmbedAudio(ctx context.Context, wav []byte) ([]float32, error)
+	Close() error
+}
+
+// imageEmbedder は画像と音声のベクトルを計算する。画像用のモデルは大きいので、最初の1枚が来てから、使う装置を選んで読み込む。
+//
+// CPU と GPU で値は少し違うが、混ざっても検索の当たり方は変わらない（ADR-0130）ので、GPU が失敗したら残りは CPU で続ける。
 type imageEmbedder struct {
-	model   external_tools.SemanticImageModel
-	threads int
-	engine  *semantic_engine.Engine
+	out io.Writer
+	// chooseDevice は一番速い装置を選ぶ。nil なら CPU だけを使う
+	chooseDevice func(ctx context.Context) external_tools.ImageDevice
+	start        func(ctx context.Context, device external_tools.ImageDevice) (imageEngine, error)
+
+	isDeviceChosen bool
+	device         external_tools.ImageDevice
+	engine         imageEngine
+}
+
+func newImageEmbedder(out io.Writer, model external_tools.SemanticImageModel, threads int, isCPUOnly bool) *imageEmbedder {
+	e := &imageEmbedder{out: out, start: func(ctx context.Context, device external_tools.ImageDevice) (imageEngine, error) {
+		config := model.EngineConfig(threads, true)
+		config.Device = device.ID
+		return semantic_engine.Start(ctx, config)
+	}}
+	if !isCPUOnly {
+		e.chooseDevice = func(ctx context.Context) external_tools.ImageDevice {
+			return model.ChooseImageDevice(ctx, out, threads)
+		}
+	}
+	return e
 }
 
 func (e *imageEmbedder) embed(ctx context.Context, content []byte, isAudio bool) ([]float32, error) {
+	if !e.isDeviceChosen {
+		if e.chooseDevice != nil {
+			e.device = e.chooseDevice(ctx)
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err // 測っている途中で止められた
+		}
+		e.isDeviceChosen = true
+		if e.device.ID != "" {
+			_, _ = fmt.Fprintf(e.out, cli_lang.Text("画像と録音は %s で計算します（1枚 約%.1f秒。CPU では約%.1f秒）\n", "images and recordings are computed on %s (about %.1f s per image; %.1f s on the CPU)\n"),
+				e.device.Name, e.device.SecondsPerImage, e.device.CPUSecondsPerImage)
+		} else {
+			_, _ = fmt.Fprint(e.out, cli_lang.Text("画像と録音は CPU で計算します\n", "images and recordings are computed on the CPU\n"))
+		}
+	}
+	vector, err := e.embedOnDevice(ctx, content, isAudio)
+	if err == nil || e.device.ID == "" || ctx.Err() != nil || errors.Is(err, semantic_engine.ErrRejected) {
+		return vector, err
+	}
+	_, _ = fmt.Fprintf(e.out, cli_lang.Text("%s で計算できなかったので、残りは CPU で続けます: %s\n", "%s did not work, so the rest is computed on the CPU: %s\n"), e.device.Name, semantic_engine.ErrorSummary(err))
+	slog.Log(ctx, gkill_log.Warn, "error at embed image on gpu", "device", fmt.Sprintf("%q", e.device.Name), "error", fmt.Sprintf("%q", err))
+	e.device = external_tools.ImageDevice{}
+	return e.embedOnDevice(ctx, content, isAudio)
+}
+
+func (e *imageEmbedder) embedOnDevice(ctx context.Context, content []byte, isAudio bool) ([]float32, error) {
 	if e.engine == nil {
-		engine, err := semantic_engine.Start(ctx, e.model.EngineConfig(e.threads, true))
+		engine, err := e.start(ctx, e.device)
 		if err != nil {
 			return nil, err
 		}
@@ -74,11 +130,25 @@ func (e *imageEmbedder) embed(ctx context.Context, content []byte, isAudio bool)
 		embed = e.engine.EmbedAudio
 	}
 	vector, err := embed(ctx, content)
-	if err != nil && !errors.Is(err, semantic_engine.ErrRejected) {
+	if errors.Is(err, semantic_engine.ErrRejected) {
+		if e.device.ID == "" {
+			return nil, err
+		}
+		// GPU のメモリが足りないときも、画像が破損しているときと同じ形の失敗になる。計算できるはずの画像で見分ける
+		sample, sampleErr := external_tools.SampleImage()
+		if sampleErr == nil {
+			_, sampleErr = e.engine.EmbedImage(ctx, sample)
+		}
+		if sampleErr == nil {
+			return nil, err
+		}
+		err = fmt.Errorf("the gpu does not work: %v", err) // ErrRejected を引き継がない
+	}
+	if err != nil {
 		// 止まっているかもしれないので、次の1枚で起動し直す
 		return nil, errors.Join(err, e.Close())
 	}
-	return vector, err
+	return vector, nil
 }
 
 func (e *imageEmbedder) Close() error {
