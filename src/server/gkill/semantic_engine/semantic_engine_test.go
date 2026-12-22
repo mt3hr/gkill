@@ -125,12 +125,27 @@ func TestListDevices(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv(fakeEngineEnvironment, "1")
-	devices, err := ListDevices(t.Context(), program)
+	devices, err := ListDevices(t.Context(), program, "")
 	if want := []Device{{"Vulkan0", "Test GPU (TM) 100"}, {"Vulkan1", "Test: built-in"}}; err != nil || !slices.Equal(devices, want) {
 		t.Errorf("devices = %+v, %v", devices, err)
 	}
-	if _, err := ListDevices(t.Context(), program+".missing"); err == nil {
+	if _, err := ListDevices(t.Context(), program+".missing", ""); err == nil {
 		t.Error("無いプログラムの一覧が取れたことになっている")
+	}
+}
+
+// GPU のドライバーのフォルダーは、GPU を使うときだけ渡す。CPU で計算するときにも渡すと、ドライバーの不具合で CPU でも計算できなくなる。
+func TestGPULibraryDirIsUsedOnlyOnGPU(t *testing.T) {
+	t.Setenv("LD_LIBRARY_PATH", "/existing")
+	const want = "LD_LIBRARY_PATH=/driver:/existing"
+	if engine := startFake(t, Config{Device: "Vulkan0", GPULibraryDir: "/driver"}); !slices.Contains(engine.cmd.Env, want) {
+		t.Errorf("GPU を使うのに渡していない: %q", engine.cmd.Env)
+	}
+	if engine := startFake(t, Config{GPULibraryDir: "/driver"}); slices.Contains(engine.cmd.Env, want) {
+		t.Error("CPU で計算するのに渡している")
+	}
+	if got := withLibraryDir([]string{"A=1"}, "/driver"); !slices.Equal(got, []string{"A=1", "LD_LIBRARY_PATH=/driver"}) {
+		t.Errorf("env = %q", got)
 	}
 }
 

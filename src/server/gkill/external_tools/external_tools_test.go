@@ -167,8 +167,8 @@ func newTestInstaller(t *testing.T, site *fakeSite, dist distribution) (*install
 		runCommand: func(context.Context, io.Writer, string, ...string) error {
 			return errors.New("runCommand must not be called")
 		},
-		listDevices: func(context.Context, string) ([]semantic_engine.Device, error) {
-			return nil, errors.New("listDevices must not be called")
+		listGPUs: func(context.Context, SemanticImageModel) ([]semantic_engine.Device, error) {
+			return nil, errors.New("listGPUs must not be called")
 		},
 		out: out,
 	}, out

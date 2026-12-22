@@ -61,6 +61,8 @@ type Config struct {
 	Threads   int
 	// Device は使う GPU（Device.ID）。空なら CPU だけで計算し、GPU のメモリも使わない
 	Device string
+	// GPULibraryDir は、GPU を使うときだけ、部品（.so）をほかより先に探すフォルダー。空なら指定しない
+	GPULibraryDir string
 }
 
 // Engine は動いている llama-server。
@@ -110,7 +112,11 @@ func Start(ctx context.Context, config Config) (*Engine, error) {
 	}
 	// 終わらせるのは Close。ctx は起動を待つあいだだけのもの（検索の要求が終わっても動かし続ける）
 	e.cmd = exec.Command(config.Program, args...)
-	e.cmd.Env = append(environmentForEngine(os.Environ()), "LLAMA_API_KEY="+e.key)
+	environment := environmentForEngine(os.Environ())
+	if config.Device != "" {
+		environment = withLibraryDir(environment, config.GPULibraryDir)
+	}
+	e.cmd.Env = append(environment, "LLAMA_API_KEY="+e.key)
 	e.cmd.Stdout, e.cmd.Stderr = e.log, e.log
 	done, err := child_process.Start(e.cmd)
 	if err != nil {
@@ -136,13 +142,13 @@ type Device struct {
 
 var deviceLine = regexp.MustCompile(`^\s+([^\s:]+): (.+) \(\d+ MiB, \d+ MiB free\)$`)
 
-// ListDevices は program から使える GPU を返す。GPU が無いか、CPU だけのプログラムなら空。
-func ListDevices(ctx context.Context, program string) ([]Device, error) {
+// ListDevices は program から使える GPU を返す。GPU が無いか、CPU だけのプログラムなら空。gpuLibraryDir は Config.GPULibraryDir と同じ。
+func ListDevices(ctx context.Context, program string, gpuLibraryDir string) ([]Device, error) {
 	ctx, cancel := context.WithTimeout(ctx, listDevicesTimeout)
 	defer cancel()
 	output := &bytes.Buffer{}
 	cmd := exec.Command(program, "--list-devices")
-	cmd.Env = environmentForEngine(os.Environ())
+	cmd.Env = withLibraryDir(environmentForEngine(os.Environ()), gpuLibraryDir)
 	cmd.Stdout = output
 	done, err := child_process.Start(cmd) // Windows でウィンドウを出さない
 	if err != nil {
@@ -197,6 +203,21 @@ func environmentForEngine(environment []string) []string {
 		}
 	}
 	return kept
+}
+
+// withLibraryDir は、部品を dir から先に探すようにする（Linux と Android）。
+func withLibraryDir(environment []string, dir string) []string {
+	if dir == "" {
+		return environment
+	}
+	const name = "LD_LIBRARY_PATH="
+	value := dir
+	for _, variable := range environment {
+		if existing, ok := strings.CutPrefix(variable, name); ok && existing != "" {
+			value = dir + ":" + existing
+		}
+	}
+	return append(environment, name+value) // 同じ名前なら、後のものが使われる
 }
 
 func freePort() (int, error) {

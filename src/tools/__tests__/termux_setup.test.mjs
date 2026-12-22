@@ -90,6 +90,47 @@ describe('Termux のセットアップスクリプト', () => {
     }
   })
 
+  // 画像検索のモデルが前から入っているスマホにだけ、GPU の部品を足す。中身はテスト用の gkill_server で、呼ばれ方だけを見る
+  test.skipIf(!hasBash())('更新のとき、GPU の部品は install_tools に任せ、要らないときは呼ばない', () => {
+    const functions = script.replace(/main "\$@"\s*$/, '')
+    const cases = [
+      // [名前, --list の installed, update, 部品がもうあるか, 入れるコマンドの終了コード, 呼ぶか]
+      ['モデルが入っていて部品が無い', 1, 0, 0, 0, true],
+      ['入れるのに失敗しても続ける', 1, 0, 0, 1, true],
+      ['部品がもうある', 1, 0, 1, 0, false],
+      ['モデルが古い', 1, 1, 0, 0, false],
+      ['モデルが入っていない', 0, 0, 0, 0, false],
+    ]
+    const input = `${functions}
+TEST_MODE=0
+root="$(mktemp -d)"
+check() {
+  PREFIX="$root/$1/usr"; INSTALL_DIR="$root/$1/opt"; GKILL_HOME_DIR="$root/$1/home"
+  mkdir -p "$PREFIX/lib" "$INSTALL_DIR"
+  if [ "$4" = 1 ]; then touch "$PREFIX/lib/libggml-vulkan.so"; fi
+  cat > "$INSTALL_DIR/gkill_server" <<STUB
+#!/usr/bin/env bash
+case "\\$*" in
+  *--list*) echo "tool=semantic_image installed=$2 source=gkill version=1 installable=1 update=$3 download_bytes=0 path=/x" ;;
+  *" install_tools semantic_image") echo "CALLED $1"; exit $5 ;;
+esac
+STUB
+  chmod 755 "$INSTALL_DIR/gkill_server"
+  add_gpu_part
+  echo "FINISHED $1"
+}
+${cases.map(([, installed, update, backend, exit], n) => `check ${n} ${installed} ${update} ${backend} ${exit}`).join('\n')}
+rm -rf "$root"
+`
+    const res = spawnSync('bash', ['-s'], { input, encoding: 'utf8' })
+    expect(res.stderr).toBe('')
+    const lines = res.stdout.split('\n')
+    cases.forEach(([name, , , , , called], n) => {
+      expect(lines.includes(`CALLED ${n}`), name).toBe(called)
+      expect(lines.includes(`FINISHED ${n}`), name).toBe(true)
+    })
+  })
+
   test.skipIf(!hasBash())('bash -n で構文が通る', () => {
     // パスではなく中身を標準入力で渡す。Windows では PATH の順で bash が WSL のものになることがあり、
     // WSL の bash には C:/… のパスが見えず「No such file or directory」で失敗する（Linux の CI では通る）

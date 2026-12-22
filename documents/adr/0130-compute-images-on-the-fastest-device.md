@@ -7,7 +7,7 @@
 | Sources | [ADR-0123](0123-image-search-with-a-second-model.md) / [ADR-1009](1009-install-tools-all-installs-everything.md) / `.claude/skills/gkill-cli-ops/SKILL.md` |
 | Supersedes | なし |
 | Superseded-by | なし |
-| Anchors | `src/server/gkill/external_tools/semantic_image_device.go`（装置を選ぶ）/ `src/server/gkill/external_tools/catalog.go`（配布物の表）/ `src/server/gkill/external_tools/install.go`（Termux の GPU の部品）/ `src/server/gkill/semantic_engine/semantic_engine.go`（GPU の一覧と起動）/ `src/server/gkill/main/common/generate_semantic_files.go`（CPU への切り替え） |
+| Anchors | `src/server/gkill/external_tools/semantic_image_device.go`（装置を選ぶ）/ `src/server/gkill/external_tools/catalog.go`（配布物の表）/ `src/server/gkill/external_tools/install.go`（Termux の GPU の部品）/ `src/server/gkill/external_tools/semantic_image_model.go`（端末のドライバーにつなぐフォルダー）/ `src/server/gkill/semantic_engine/semantic_engine.go`（GPU の一覧と起動）/ `src/server/gkill/main/common/generate_semantic_files.go`（CPU への切り替え） |
 
 ## Context
 
@@ -31,10 +31,9 @@ ADR-1009 では、install_tools が入れる `llama-server` を Vulkan 版に替
 - **GPU が動かなくなったら、同じ画像から CPU で続ける。** その回の残りは CPU で計算し、出力で知らせる。次の回はまた GPU を試す
   - GPU のメモリが足りないときの失敗は、画像が破損しているときと同じ形で返る。計算できるはずの画像を1枚計算して見分け、GPU の失敗なら、その画像を「開けなかった」と記録しない
 - **検索文の計算は CPU のまま。** 1文なら CPU でも短く、サーバがふだんから GPU のメモリを使わずに済む。`--device none` を渡す
-- **Termux でも、同じしくみでスマホの GPU を使う。** `install_tools semantic_image` が、`pkg` の `llama-cpp` に加えて、足りなければ次の2つを入れる
-  - `llama-cpp-backend-vulkan`（GPU で計算する部品）と `vulkan-loader-android`（端末のドライバーにつなぐもの）。前からモデルを入れてある端末でも、次の `install_tools` で足す
-  - `vulkan-loader-android` は、`vulkan-loader-generic` とは一緒に入らず、`pkg install -y` で入れると相手が消える。画面を出すために入れている人がいるので、どちらかがあれば触らない
-  - 入れられなくても失敗にせず、CPU で計算する。入れた部品のせいで `llama-server` が動かなくなったら外す（CPU で計算するときにも読み込まれるため）
+- **Termux でも、同じしくみでスマホの GPU を使う。** `install_tools semantic_image` が、`pkg` の `llama-cpp` に加えて、無ければ `llama-cpp-backend-vulkan`（GPU で計算する部品）を入れる。前からモデルを入れてある端末でも、次の `install_tools`（`all` でも、Termux のセットアップで更新したときでも）で足す。入れられなくても失敗にせず、CPU で計算する
+  - **端末のドライバーには、パッケージではなく、`llama-server` を動かすときの環境変数でつなぐ。** Android 本体の `/system/lib64/libvulkan.so` を指すリンクだけを置いたフォルダーを `$PREFIX/var/lib/gkill` の中に作り（モデルのフォルダーは共有ストレージにあることが多く、そこにはリンクを作れない）、`LD_LIBRARY_PATH` の先頭に足す。`ffmpeg` と一緒に入る `vulkan-loader-generic` が同じ名前の部品を置いていて、そのままでは端末の GPU が見えない
+  - `LD_LIBRARY_PATH` を渡すのは、GPU の一覧を調べるときと GPU で計算するときだけ。CPU で計算するときにも渡すと、端末のドライバーの不具合で CPU でも計算できなくなる
   - `pkg` は、モデルのフォルダーを変えずにプログラムだけを新しくする。測った結果にはプログラムの大きさと日時も残し、変わったら測り直す
 - `--semantic_gpu_layers` は廃止した。公開したバージョンには入っていない
 
@@ -48,6 +47,8 @@ ADR-1009 では、install_tools が入れる `llama-server` を Vulkan 版に替
 - **GPU があれば、測らずに使う** — 内蔵の GPU には、CPU とほとんど速さが変わらないものがあった（下の表）。名前や種類からは、速さも、正しい値になるかも分からない
 
 - **CUDA 版など、メーカーごとの配布物を選んで入れる** — メーカーごとに配布物と確認が増える。Vulkan 版1つで、NVIDIA でも CPU の約 50 倍以上の速さが出た（ベンチ）
+
+- **Termux で、端末のドライバーにつなぐパッケージ（`vulkan-loader-android`）を入れる** — `vulkan-loader-generic` とは一緒に入らず、入れると相手と、相手を必要とするパッケージが消える。`vulkan-loader-generic` があれば入れない形で一度作ったが、`install_tools all` が入れる `ffmpeg` と一緒に必ず入るので、ふつうの端末では GPU が見えなかった
 
 - **Termux では OpenCL の部品（`llama-cpp-backend-opencl`）を使う** — 端末のドライバーにつなぐ設定が機種ごとに要る。Vulkan なら PC と同じ部品とコードで済む
 
@@ -89,11 +90,12 @@ ADR-1009 では、install_tools が入れる `llama-server` を Vulkan 版に替
 
 Vulkan 版の CPU での計算は、CPU 版で作ったデータと同じ値になった（ベンチ）。Linux x64 の Vulkan 版は、GPU の無い WSL2 で起動し、CPU で計算できることを確かめた。
 
-Termux は x86_64 のエミュレータで確かめた（llama.cpp 1.2.0）。上の2つのパッケージが入り、`llama-server` から GPU が見えた。エミュレータの GPU は必要な機能が足りず、起動して数秒で失敗し、CPU に切り替わった。
+Termux は x86_64 のエミュレータで確かめた（llama.cpp 1.2.0）。`ffmpeg` と一緒に `vulkan-loader-generic` が入っていて、そのままでは GPU が見えない状態から、`vulkan-loader-generic` を残したまま GPU が見えた。実機2台でも、同じ環境変数で端末の GPU（PowerVR と Mali）が見えた。実機での速さは、まだ測っていない。エミュレータの GPU は必要な機能が足りず、起動して数秒で失敗し、CPU に切り替わった。
 
 ## Related tests
 
 - `src/server/gkill/external_tools/semantic_image_device_test.go` — 装置の選び方と、測った結果を覚えること
 - `src/server/gkill/main/common/generate_semantic_files_test.go` — GPU が動かなくなったら CPU で続けること、GPU の失敗を画像のせいにしないこと
 - `src/server/gkill/semantic_engine/semantic_engine_test.go` — GPU の一覧の読み取りと、起動の引数
-- `src/server/gkill/external_tools/install_all_test.go` — 配布物の表が Vulkan の部品を取り出すこと、Termux で足りない部品だけを入れること
+- `src/server/gkill/external_tools/install_all_test.go` — 配布物の表が Vulkan の部品を取り出すこと、Termux で足りない部品だけを入れること（`all` でも）
+- `src/tools/__tests__/termux_setup.test.mjs` — Termux のセットアップで更新したとき、足りない GPU の部品を入れること

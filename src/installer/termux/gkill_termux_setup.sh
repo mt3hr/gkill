@@ -512,6 +512,22 @@ tool=semantic_image installed=0"
   esac
 }
 
+# 画像検索のモデルがもう入っているスマホで、GPU で計算する部品が足りなければ入れる（GPU を使わなかったころに入れた人のため）。
+# 何を入れるかは install_tools が決める。モデルが古いとき（update=1）は、約 870 MB を取り直すことになるので呼ばない。
+# 無くても CPU で計算できるので、失敗してもセットアップは続ける
+add_gpu_part() {
+  [ "$TEST_MODE" = 0 ] || return 0
+  [ ! -e "$PREFIX/lib/libggml-vulkan.so" ] || return 0
+  local tools
+  tools="$("$INSTALL_DIR/gkill_server" --gkill_home_dir "$GKILL_HOME_DIR" install_tools semantic_image --list 2>/dev/null </dev/null)" || return 0
+  case "$tools" in
+    *"tool=semantic_image installed=1"*" update=0 "*) ;;
+    *) return 0 ;;
+  esac
+  say "画像検索のモデルを確かめ、スマホの GPU で計算する部品が無ければ入れます…" "Checking the image search model and adding the part for computing on the phone's GPU..."
+  "$INSTALL_DIR/gkill_server" --gkill_home_dir "$GKILL_HOME_DIR" install_tools semantic_image </dev/null || true
+}
+
 print_summary() {
   say "" ""
   say "──────── gkill のセットアップが終わりました / gkill is set up ────────" ""
@@ -571,6 +587,7 @@ main() {
   install_binary
   write_boot_script
   save_settings
+  add_gpu_part
   print_summary
   start_gkill
 }

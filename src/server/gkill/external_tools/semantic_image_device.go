@@ -62,15 +62,14 @@ type imageDeviceRecord struct {
 // ChooseImageDevice は、この端末で一番速い装置を返す。GPU があれば、初めてのときに CPU と GPU の速さを測る（1〜2分。スマホでは数分）。
 // 分からなければ CPU を返す（CPU はいつでも使える）。
 func (m SemanticImageModel) ChooseImageDevice(ctx context.Context, out io.Writer, threads int) ImageDevice {
-	devices, err := semantic_engine.ListDevices(ctx, m.Program)
+	devices, err := m.ListGPUs(ctx)
 	if err != nil {
+		_, _ = fmt.Fprintf(out, cli_lang.Text("GPU を調べられなかったので使いません: %s\n", "the GPU could not be checked, so it is not used: %s\n"), semantic_engine.ErrorSummary(err))
 		slog.Log(ctx, gkill_log.Warn, "error at list devices for image search", "error", fmt.Sprintf("%q", err))
 		return ImageDevice{}
 	}
 	return chooseImageDevice(ctx, out, filepath.Join(m.Dir, imageDeviceFileName), programBuild(m.Program), devices, func(ctx context.Context, deviceID string) (float64, []float32, error) {
-		config := m.EngineConfig(threads, true)
-		config.Device = deviceID
-		return measureImageDevice(ctx, config)
+		return measureImageDevice(ctx, m.ImageEngineConfig(threads, deviceID))
 	})
 }
 

@@ -157,6 +157,22 @@ func TestChooseImageDeviceGivesUpAfterInterruptions(t *testing.T) {
 	}
 }
 
+// 端末のドライバーを指すリンクは、作り直しても、別のものを指していても、正しいものになる。
+func TestLinkFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Android でだけ使う（Windows ではリンクを作る権限が要る）")
+	}
+	path := filepath.Join(t.TempDir(), "android_gpu", "libvulkan.so")
+	for _, source := range []string{"/old/libvulkan.so", androidVulkanLibrary, androidVulkanLibrary} {
+		if err := linkFile(source, path); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := os.Readlink(path); err != nil || got != source {
+			t.Errorf("link = %q, %v, want %q", got, err, source)
+		}
+	}
+}
+
 // Termux のパッケージのような、install_tools が入れたのではないプログラムでも GPU を探す。
 func TestChooseImageDeviceUsesProgramOutsideModelDir(t *testing.T) {
 	if runtime.GOOS == "windows" {

@@ -79,9 +79,7 @@ type imageEmbedder struct {
 
 func newImageEmbedder(out io.Writer, model external_tools.SemanticImageModel, threads int, isCPUOnly bool) *imageEmbedder {
 	e := &imageEmbedder{out: out, start: func(ctx context.Context, device external_tools.ImageDevice) (imageEngine, error) {
-		config := model.EngineConfig(threads, true)
-		config.Device = device.ID
-		return semantic_engine.Start(ctx, config)
+		return semantic_engine.Start(ctx, model.ImageEngineConfig(threads, device.ID))
 	}}
 	if !isCPUOnly {
 		e.chooseDevice = func(ctx context.Context) external_tools.ImageDevice {

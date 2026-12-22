@@ -8,12 +8,15 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
+	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
 
+	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 	"github.com/mt3hr/gkill/src/server/gkill/semantic"
 	"github.com/mt3hr/gkill/src/server/gkill/semantic_engine"
 )
@@ -72,6 +75,59 @@ func (m SemanticImageModel) EngineConfig(threads int, withImages bool) semantic_
 		config.Projector = filepath.Join(m.Dir, semanticImageProjectorFile)
 	}
 	return config
+}
+
+// ImageEngineConfig は、画像と音声を装置（ImageDevice.ID。空なら CPU）で計算する設定を返す。
+func (m SemanticImageModel) ImageEngineConfig(threads int, deviceID string) semantic_engine.Config {
+	config := m.EngineConfig(threads, true)
+	if deviceID != "" {
+		config.Device, config.GPULibraryDir = deviceID, gpuLibraryDir()
+	}
+	return config
+}
+
+// ListGPUs は、画像の計算に使える GPU を返す。
+func (m SemanticImageModel) ListGPUs(ctx context.Context) ([]semantic_engine.Device, error) {
+	return semantic_engine.ListDevices(ctx, m.Program, gpuLibraryDir())
+}
+
+// androidVulkanLibrary は、端末の GPU のドライバーにつながる Android 本体の部品（64 ビット）。
+const androidVulkanLibrary = "/system/lib64/libvulkan.so"
+
+// gpuLibraryDir は、GPU を使うときに部品を先に探すフォルダーを返す。Android（Termux）のほかでは空。
+//
+// Termux では、ffmpeg と一緒に入る vulkan-loader-generic が $PREFIX/lib/libvulkan.so を占めていて、端末の GPU が見えない。
+// 端末の GPU につなぐパッケージ（vulkan-loader-android）は、入れるとそれが消えるので使えない。
+// そこで、Android 本体の部品だけを指すフォルダーを作り、llama-server にだけ使わせる。
+// 場所は $PREFIX の中にする。モデルのフォルダーは共有ストレージにあることが多く、そこにはリンクを作れない。
+func gpuLibraryDir() string {
+	pkg := findTermuxPkg()
+	if pkg == "" {
+		return ""
+	}
+	if _, err := os.Stat(androidVulkanLibrary); err != nil {
+		return ""
+	}
+	dir := filepath.Join(termuxPrefix(pkg), "var", "lib", "gkill", "android_gpu")
+	if err := linkFile(androidVulkanLibrary, filepath.Join(dir, filepath.Base(androidVulkanLibrary))); err != nil {
+		slog.Log(context.Background(), gkill_log.Warn, "error at link vulkan library of android", "error", fmt.Sprintf("%q", err))
+		return ""
+	}
+	return dir
+}
+
+// linkFile は、source を指すシンボリックリンクを path に作る。もうあれば何もしない。
+func linkFile(source string, path string) error {
+	if existing, err := os.Readlink(path); err == nil && existing == source {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return os.Symlink(source, path)
 }
 
 // verifySemanticImageModel は、画像のベクトルを計算できるかを確かめる。違う画像から違うベクトルができることまで見る

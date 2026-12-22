@@ -87,9 +87,9 @@ type installer struct {
 	retryWait     time.Duration
 	verify        func(ctx context.Context, tool string, path string) error
 	runCommand    func(ctx context.Context, out io.Writer, name string, args ...string) error
-	// listDevices は、画像用のモデルを動かすプログラムから使える GPU
-	listDevices func(ctx context.Context, program string) ([]semantic_engine.Device, error)
-	out         io.Writer
+	// listGPUs は SemanticImageModel.ListGPUs
+	listGPUs func(ctx context.Context, model SemanticImageModel) ([]semantic_engine.Device, error)
+	out      io.Writer
 }
 
 func newInstaller(out io.Writer) *installer {
@@ -104,8 +104,10 @@ func newInstaller(out io.Writer) *installer {
 		retryWait:     defaultRetryWait,
 		verify:        verifyTool,
 		runCommand:    runCommand,
-		listDevices:   semantic_engine.ListDevices,
-		out:           out,
+		listGPUs: func(ctx context.Context, model SemanticImageModel) ([]semantic_engine.Device, error) {
+			return model.ListGPUs(ctx)
+		},
+		out: out,
 	}
 }
 
@@ -126,6 +128,9 @@ func findTermuxPkg() string {
 	}
 	return ""
 }
+
+// termuxPrefix は、pkg コマンドの場所（$PREFIX/bin/pkg）から $PREFIX を返す。
+func termuxPrefix(pkg string) string { return filepath.Dir(filepath.Dir(pkg)) }
 
 // glibcVersion は、この端末の glibc のバージョンを返す。glibc でない・分からないときは空（そのときは試してみる）。
 func glibcVersion() string {
@@ -335,6 +340,9 @@ func (i *installer) install(ctx context.Context, name string, options InstallOpt
 				}
 				if err := i.verifyAll(ctx, tools); err == nil {
 					i.printf(cli_lang.Text("%s: %s が入っています（%s）\n", "%s: %s is already installed (%s)\n"), name, record.Version, tools[0].Path)
+					if name == PackageSemanticImage && i.termuxPkg != "" {
+						i.printGPUs(ctx)
+					}
 					return nil
 				} else if !supported {
 					return err
@@ -472,6 +480,9 @@ func (i *installer) installDistribution(ctx context.Context, name string, dist d
 		return nil
 	}
 	if name == PackageSemanticImage {
+		if i.termuxPkg != "" {
+			i.printGPUs(ctx)
+		}
 		i.printf("%s", cli_lang.Text(
 			"  画像を意味で探すには、画像を調べたデータも要ります。gkill を動かしたまま gkill_server generate_semantic_cache all を実行してください（GPU が使えなければ1枚に数秒かかります。新しい画像から作り、途中で止めても続きから作れます）\n",
 			"  Searching images by meaning also needs data prepared from your images. While gkill is running, run: gkill_server generate_semantic_cache all (without a usable GPU this takes a few seconds per image, starting with the newest; you can stop it and continue later)\n"))
@@ -527,55 +538,40 @@ func (i *installer) installLlamaServerByTermuxPkg(ctx context.Context) error {
 
 // installGPUPartByTermuxPkg は、スマホの GPU で計算するための部品を Termux のパッケージで入れる。
 // 無くても CPU で計算できるので、入れられなくても失敗にしない。
+//
+// 端末のドライバーにつなぐパッケージ（vulkan-loader-android）は入れない。ffmpeg と一緒に入る vulkan-loader-generic が消えるため
+// （代わりのしくみは gpuLibraryDir）。
 func (i *installer) installGPUPartByTermuxPkg(ctx context.Context) {
-	const backendPackage, loaderPackage = "llama-cpp-backend-vulkan", "vulkan-loader-android"
-	libDir := filepath.Join(filepath.Dir(filepath.Dir(i.termuxPkg)), "lib") // $PREFIX/lib
-	isMissing := func(fileName string) bool {
-		_, err := os.Stat(filepath.Join(libDir, fileName))
-		return errors.Is(err, fs.ErrNotExist)
-	}
-	packages := []string{}
-	if isMissing("libggml-vulkan.so") {
-		packages = append(packages, backendPackage)
-	}
-	if isMissing("libvulkan.so") {
-		// 端末のドライバーを使うもの。vulkan-loader-generic とは一緒に入らず、入れると相手が消えるので、どちらかがあれば触らない
-		packages = append(packages, loaderPackage)
-	}
-	if len(packages) == 0 {
+	const packageName = "llama-cpp-backend-vulkan"
+	if _, err := os.Stat(filepath.Join(termuxPrefix(i.termuxPkg), "lib", "libggml-vulkan.so")); !errors.Is(err, fs.ErrNotExist) {
 		return
 	}
-	i.printf(cli_lang.Text("%s: GPU で計算するための Termux のパッケージを入れます（pkg install -y %s）\n", "%s: installing the Termux packages for computing on the GPU (pkg install -y %s)\n"), PackageSemanticImage, strings.Join(packages, " "))
-	if err := i.runCommand(ctx, i.out, i.termuxPkg, append([]string{"install", "-y"}, packages...)...); err != nil {
-		i.printf(cli_lang.Text("  入れられなかったので、CPU で計算します: %v\n", "  they could not be installed, so the CPU is used: %v\n"), err)
-		return
+	i.printf(cli_lang.Text("%s: GPU で計算するための Termux のパッケージを入れます（pkg install -y %s）\n", "%s: installing the Termux package for computing on the GPU (pkg install -y %s)\n"), PackageSemanticImage, packageName)
+	if err := i.runCommand(ctx, i.out, i.termuxPkg, "install", "-y", packageName); err != nil {
+		i.printf(cli_lang.Text("  入れられなかったので、CPU で計算します: %v\n", "  it could not be installed, so the CPU is used: %v\n"), err)
 	}
+}
 
-	program, ok := findInPath(LlamaServer)
+// printGPUs は、画像の計算に使える GPU を知らせる。
+func (i *installer) printGPUs(ctx context.Context) {
+	model, ok := findSemanticImageModel(i.toolsDir)
 	if !ok {
 		return
 	}
-	devices, err := i.listDevices(ctx, program)
-	if err == nil {
-		names := []string{}
-		for _, device := range devices {
-			names = append(names, device.Name)
-		}
-		if len(names) == 0 {
-			i.printf("%s", cli_lang.Text("  使える GPU が見つからないので、CPU で計算します\n", "  no usable GPU was found, so the CPU is used\n"))
-		} else {
-			i.printf(cli_lang.Text("  GPU が見つかりました（%s）。初めて画像を計算するときに速さを測り、CPU よりずっと速ければ使います\n", "  found a GPU (%s). Its speed is measured the first time images are computed, and it is used if it is much faster than the CPU\n"), strings.Join(names, ", "))
-		}
+	devices, err := i.listGPUs(ctx, model)
+	if err != nil {
+		i.printf(cli_lang.Text("  GPU を調べられなかったので、CPU で計算します: %s\n", "  the GPU could not be checked, so the CPU is used: %s\n"), semantic_engine.ErrorSummary(err))
 		return
 	}
-	if ctx.Err() != nil || !slices.Contains(packages, backendPackage) {
+	if len(devices) == 0 {
+		i.printf("%s", cli_lang.Text("  使える GPU が見つからないので、CPU で計算します\n", "  no usable GPU was found, so the CPU is used\n"))
 		return
 	}
-	// 部品は CPU で計算するときにも読み込まれる。読み込むだけで止まる端末では、残すと CPU でも計算できなくなる
-	i.printf(cli_lang.Text("  この端末の GPU では動かないので、外して CPU で計算します: %s\n", "  it does not work with the GPU of this device, so it is removed and the CPU is used: %s\n"), semantic_engine.ErrorSummary(err))
-	if err := i.runCommand(ctx, i.out, i.termuxPkg, "uninstall", "-y", backendPackage); err != nil {
-		i.printf(cli_lang.Text("  外せませんでした（pkg uninstall %s）: %v\n", "  it could not be removed (pkg uninstall %s): %v\n"), backendPackage, err)
+	names := []string{}
+	for _, device := range devices {
+		names = append(names, device.Name)
 	}
+	i.printf(cli_lang.Text("  GPU が見つかりました（%s）。初めて画像を計算するときに速さを測り、CPU よりずっと速ければ使います\n", "  found a GPU (%s). Its speed is measured the first time images are computed, and it is used if it is much faster than the CPU\n"), strings.Join(names, ", "))
 }
 
 func (i *installer) remove(name string) error {
