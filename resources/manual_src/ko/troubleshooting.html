@@ -212,6 +212,8 @@
     <li>gkill의 홈 폴더를 바꿔서 실행하고 있을 때는 <code>gkill_server --gkill_home_dir "〈홈 폴더〉" install_tools ffmpeg</code>처럼 지정합니다.</li>
     <li>Android의 Termux에서 gkill_server를 실행하고 있을 때도 같습니다(안에서 <code>pkg install ffmpeg</code>이 실행됩니다). 스마트폰(Android) 앱에서는 쓸 수 없습니다. 자동으로 설치할 수 없는 환경에서는 직접 설치하는 방법이 표시됩니다.</li>
     <li>설치하면 변환한 동영상을 미리 만들어 두는 만큼 빈 용량을 씁니다. 지울 때는 <code>gkill_server install_tools ffmpeg --remove</code>를 실행합니다.</li>
+    <li>큰 사진의 섬네일을 빨리 만들고 싶을 때는 <code>gkill_server install_tools vips</code>를 실행합니다(Windows에서는 약 11 MB. 없어도 섬네일은 만들 수 있습니다). Windows 설치 프로그램의 ‘추가 도구’에서도 고를 수 있습니다.</li>
+    <li>이름을 붙이지 않고 <code>gkill_server install_tools</code>를 실행하면 <code>ffmpeg</code>, <code>vips</code>와 의미 검색・이미지 검색 모델을 모두 설치합니다(Windows에서는 합쳐서 1 GB 이상). 그 환경에서 쓸 수 없는 것은 이유를 표시하고 건너뜁니다.</li>
   </ul>
 
   <h2>스마트폰(Android) 앱이 실행되지 않는다／‘許可する’ 화면에서 멈춰 있다</h2>

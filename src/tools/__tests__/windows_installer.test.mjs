@@ -196,13 +196,18 @@ describe('gkill.iss', () => {
     const catalogGo = fs.readFileSync(path.join(ROOT, 'src/server/gkill/external_tools/catalog.go'), 'utf8')
     const constants = catalogGo.match(/var PackageNames = \[\]string\{([^}]*)\}/)[1].split(',').map((name) => name.trim())
     const names = constants.map((name) => catalogGo.match(new RegExp(`const ${name} = "([^"]+)"`))?.[1] ?? catalogGo.match(new RegExp(`${name}\\s*= "([^"]+)"`))[1])
-    expect(names).toContain('semantic_image')
+    expect(names).toEqual(['ffmpeg', 'vips', 'semantic', 'semantic_image'])
     const label = code.slice(code.indexOf('function ToolLabel('), code.indexOf('function ToolName('))
     for (const name of names) {
       expect(label).toMatch(new RegExp(`ID (=|<>) '${name}'`))
     }
-    // all は画像のモデルを含まない（約 890 MB を、頼まれていないのに取らない）ので、全部外すときは名指しで足す
-    expect(code).toContain("RunInstallTools('all semantic_image', ' --remove', 'RemovingTool')")
+    // 進み具合の表示に使う短い名前も同じ。ffmpeg だけは、そのままの名前で出す
+    const shortName = code.slice(code.indexOf('function ToolName('), code.indexOf('procedure DetectSemanticTask('))
+    for (const name of names.filter((name) => name !== 'ffmpeg')) {
+      expect(shortName).toContain(`ID = '${name}'`)
+    }
+    // all は扱うものの全部なので、全部外すときに名前を足さない（足し忘れたものが残らない）
+    expect(code).toContain("RunInstallTools('all', ' --remove', 'RemovingTool')")
   })
 
   test('意味検索用のデータを毎日作るタスクは、モデルが入ったときだけ登録し、モデルを消す前に消す', () => {

@@ -211,7 +211,7 @@ func (t *thumbFileServer) generateThumbCacheFor(ctx context.Context, rel string,
 	// 生成に失敗したマークがあれば、二度と生成を試みない。
 	// マークが無いと、デコードできないファイルは一括生成のたびに全件やり直しになる。
 	// 消したいときは clear_cache thumb <利用者ID>（キャッシュディレクトリごと消える）。
-	if hasFailedMarker(thumbPath + thumbFailedMarkerSuffix) {
+	if hasFailedMarker(thumbPath+thumbFailedMarkerSuffix, thumbFailedMarkerValidSince()) {
 		return nil
 	}
 
@@ -257,7 +257,7 @@ func (t *thumbFileServer) CachedThumbNames() (map[string]struct{}, map[string]st
 		}
 		return nil, nil, err
 	}
-	failedValidSince := failedMarkerValidSince()
+	failedValidSince := thumbFailedMarkerValidSince()
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
@@ -267,7 +267,7 @@ func (t *thumbFileServer) CachedThumbNames() (map[string]struct{}, map[string]st
 		// 別の集合で返し、一括生成側がマークのある対象を投入前に外せるようにする。
 		// HTTP 経路は GenerateThumbCacheFor / ServeHTTP の入口でマークを見る。
 		if name, ok := strings.CutSuffix(entry.Name(), thumbFailedMarkerSuffix); ok {
-			// ffmpeg を入れる前に付いたマークは無効にする（failedMarkerValidSince）。どちらの集合にも入れず、もう一度生成を試みる
+			// ffmpeg / vips を入れる前に付いたマークは無効にする（thumbFailedMarkerValidSince）。どちらの集合にも入れず、もう一度生成を試みる
 			if info, err := entry.Info(); err != nil || isFailedMarkerInForce(info, failedValidSince) {
 				failed[name] = struct{}{}
 			}
@@ -343,7 +343,7 @@ func (t *thumbFileServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// 生成に失敗したマークがあれば、二度と生成を試みない。
 	// マークが無いと、デコードできないファイルは表示のたびに
 	// EXIFパース + Decode + ffmpeg をやり直すことになる。
-	if hasFailedMarker(thumbPath + thumbFailedMarkerSuffix) {
+	if hasFailedMarker(thumbPath+thumbFailedMarkerSuffix, thumbFailedMarkerValidSince()) {
 		if isVideo {
 			// 動画posterは原本へフォールバックすると Content-Type が実際の中身と合わなくなる（下と同じ理由）。
 			http.Error(w, "thumb generation failed", http.StatusInternalServerError)

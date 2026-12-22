@@ -104,6 +104,11 @@ func TestInstallSemanticModelKeepsCurrentVersionOnFailure(t *testing.T) {
 	current, _ := LookupSemanticModel()
 
 	next := site.publishModel(t, "tiny@2")
+	for index := range next.Archives {
+		if next.Archives[index].SaveAs == semantic.WeightsFileName {
+			next.Archives[index].SHA256 = strings.Repeat("0", 64) // 中身が同じだと、取らずに今のものを使い回す
+		}
+	}
 	site.handle("/tiny@2/"+semantic.WeightsFileName, http.NotFound)
 	i.distributions[PackageSemantic][anyPlatform] = next
 	if status := i.status(PackageSemantic); !status.UpdateAvailable {

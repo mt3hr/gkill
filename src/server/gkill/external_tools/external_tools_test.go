@@ -745,16 +745,22 @@ func TestLookupSkipsRelativePathEntries(t *testing.T) {
 }
 
 func TestParsePackageNames(t *testing.T) {
-	all := []string{"ffmpeg", "semantic"}
-	for _, tt := range []struct{ args, want []string }{
-		{nil, all}, {[]string{"all"}, all}, {[]string{"semantic", "all"}, []string{"semantic", "ffmpeg"}},
-		// 画像用のモデルは大きいので、名前を書いたときだけ入れる
-		{[]string{"semantic_image"}, []string{"semantic_image"}}, {[]string{"all", "semantic_image"}, []string{"ffmpeg", "semantic", "semantic_image"}},
-		{[]string{"ffmpeg"}, []string{"ffmpeg"}}, {[]string{"ffmpeg", "ffmpeg"}, []string{"ffmpeg"}}, {[]string{"semantic"}, []string{"semantic"}},
+	// all は扱うものの全部。1つでも欠けると、入らないものと、アンインストールで消し残すものが出る
+	all := []string{"ffmpeg", "vips", "semantic", "semantic_image"}
+	for _, tt := range []struct{ args, want, named []string }{
+		{nil, all, nil},
+		{[]string{"all"}, all, nil},
+		{[]string{"vips", "all"}, []string{"vips", "ffmpeg", "semantic", "semantic_image"}, []string{"vips"}},
+		{[]string{"all", "semantic_image"}, all, []string{"semantic_image"}},
+		{[]string{"ffmpeg", "ffmpeg"}, []string{"ffmpeg"}, []string{"ffmpeg", "ffmpeg"}},
+		{[]string{"semantic"}, []string{"semantic"}, []string{"semantic"}},
 	} {
-		if names, err := ParsePackageNames(tt.args); err != nil || !slices.Equal(names, tt.want) {
-			t.Errorf("ParsePackageNames(%v) = %v, %v", tt.args, names, err)
+		if got, err := ParsePackageNames(tt.args); err != nil || !slices.Equal(got.Names, tt.want) || !slices.Equal(got.Named, tt.named) {
+			t.Errorf("ParsePackageNames(%v) = %+v, %v", tt.args, got, err)
 		}
+	}
+	if !slices.Equal(all, PackageNames) {
+		t.Errorf("PackageNames = %v, want %v", PackageNames, all)
 	}
 	if _, err := ParsePackageNames([]string{"ffprobe"}); err == nil {
 		t.Error("未対応の名前を受け付けている")
@@ -829,7 +835,29 @@ func TestVerifyTool(t *testing.T) {
 		t.Fatal(err)
 	}
 	// テストのバイナリは -version に対応していないので失敗する（ffmpeg ではないものの代わり）
-	if err := verifyTool(t.Context(), FFMPEG, self); err == nil {
-		t.Error("ffmpeg でないものを ffmpeg だと言っている")
+	for _, tool := range []string{FFMPEG, VIPS} {
+		if err := verifyTool(t.Context(), tool, self); err == nil {
+			t.Errorf("%s でないものを %s だと言っている", tool, tool)
+		}
+	}
+	for name := range packageOfTool {
+		if _, ok := toolVersionChecks[name]; !ok {
+			t.Errorf("%s が動くかを確かめる方法が無い（入れるたびに失敗する）", name)
+		}
+	}
+}
+
+// PATH に本物があれば、バージョンの出し方が思っているとおりかを確かめる（vips は ffmpeg と引数も出力の形も違う）。
+func TestVerifyToolAcceptsRealTools(t *testing.T) {
+	for name := range toolVersionChecks {
+		t.Run(name, func(t *testing.T) {
+			path, ok := findInPath(name)
+			if !ok {
+				t.Skip("この環境に無いのでスキップする")
+			}
+			if err := verifyTool(t.Context(), name, path); err != nil {
+				t.Error(err)
+			}
+		})
 	}
 }

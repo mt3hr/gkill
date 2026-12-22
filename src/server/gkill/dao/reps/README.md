@@ -282,7 +282,7 @@ SQLite3 をバックエンドとし、4層のアーキテクチャで構成さ�
 |---------|------|
 | `idf_thumb_file_server.go` | サムネイル画像のファイルサーバ |
 | `idf_video_file_server.go` | 動画ファイルのファイルサーバ |
-| `idf_external_tools.go` | 上の2つが使う外部ツール（ffmpeg / ffprobe / vips）の入口。場所は `gkill/external_tools` が決める（`$GKILL_HOME/tools` → PATH）。ffmpeg を入れた日時より古い「失敗」のマークを無効にするのもここ（ADR-1006） |
+| `idf_external_tools.go` | 上の2つが使う外部ツール（ffmpeg / ffprobe / vips）の入口。場所は `gkill/external_tools` が決める（`$GKILL_HOME/tools` → PATH）。ffmpeg（サムネイルは vips も）を入れた日時より古い「失敗」のマークを無効にするのもここ（ADR-1006・ADR-1009） |
 
 ### 共通ユーティリティ・横断ヘルパ — 14ファイル
 

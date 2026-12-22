@@ -77,34 +77,47 @@ func logThumbBackends(ctx context.Context) {
 	thumbBackendsLogged = state
 	thumbBackendsLoggedMu.Unlock()
 	if changed {
-		slog.Log(ctx, gkill_log.Info, "thumbnail backends detected", "vips", hasVIPS, "ffmpeg", hasFFMPEG, "ffprobe", hasFFPROBE, "ffmpeg_source", ffmpeg.Source)
+		slog.Log(ctx, gkill_log.Info, "thumbnail backends detected", "vips", hasVIPS, "ffmpeg", hasFFMPEG, "ffprobe", hasFFPROBE, "ffmpeg_source", ffmpeg.Source, "vips_source", vips.Source)
 	}
 }
 
 // failedMarkerValidSince は、失敗のマークが有効なのはいつから付いたものかを返す。ゼロなら、いつ付いたものでも有効。
 //
-// install_tools で ffmpeg を入れた日時より前に付いたマークは、今の ffmpeg では試していない。
+// install_tools でツールを入れた日時より前に付いたマークは、今のツールでは試していない。
+// 渡されたツールのうち、いちばん新しく入れた日時を見る。
 // とくに、ffmpeg が無い間に一覧を開くと HEIC / BMP / TIFF にマークが付いていた（今は付けない）ので、
 // 有効なままだと、入れた後もその画像だけサムネイルが作られない。
 // やり直して失敗すれば新しい日時でマークが付き直すので、やり直しは入れるたびに1回で済む。
-// 手動で PATH に置いた ffmpeg は入れた日時が分からないので、マークはこれまでどおり全部有効にする。
-func failedMarkerValidSince() time.Time {
-	ffmpeg, ok := lookupFFMPEG()
-	// 時計が狂ったまま入れて未来の日時が残っていると、マークが付くそばから無効になり、毎回やり直してしまう
-	if !ok || ffmpeg.InstalledAt.After(time.Now()) {
-		return time.Time{}
+// 手動で PATH に置いたものは入れた日時が分からないので、マークはこれまでどおり全部有効にする。
+func failedMarkerValidSince(lookups ...func() (external_tools.Tool, bool)) time.Time {
+	validSince := time.Time{}
+	for _, lookup := range lookups {
+		tool, ok := lookup()
+		// 時計が狂ったまま入れて未来の日時が残っていると、マークが付くそばから無効になり、毎回やり直してしまう
+		if ok && !tool.InstalledAt.After(time.Now()) && tool.InstalledAt.After(validSince) {
+			validSince = tool.InstalledAt
+		}
 	}
-	return ffmpeg.InstalledAt
+	return validSince
 }
+
+// thumbFailedMarkerValidSince は、サムネイルの失敗のマークの期限。
+func thumbFailedMarkerValidSince() time.Time {
+	return failedMarkerValidSince(lookupFFMPEG, lookupVIPS)
+}
+
+// compatFailedMarkerValidSince は、動画の変換の失敗のマークの期限。vips は動画の変換に使わないので見ない
+// （vips を入れただけで、重い変換をやり直さない）。
+func compatFailedMarkerValidSince() time.Time { return failedMarkerValidSince(lookupFFMPEG) }
 
 func isFailedMarkerInForce(marker fs.FileInfo, validSince time.Time) bool {
 	return validSince.IsZero() || !marker.ModTime().Before(validSince)
 }
 
 // hasFailedMarker は、markerPath に有効な失敗のマークがあるかを返す。
-func hasFailedMarker(markerPath string) bool {
+func hasFailedMarker(markerPath string, validSince time.Time) bool {
 	info, err := os.Stat(markerPath)
-	return err == nil && isFailedMarkerInForce(info, failedMarkerValidSince())
+	return err == nil && isFailedMarkerInForce(info, validSince)
 }
 
 // removeFailedMarker は、作れるようになったファイルに残っている古いマークを消す。無ければ何もしない。

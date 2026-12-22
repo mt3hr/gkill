@@ -195,7 +195,7 @@ func TestCompatFailedMarkerOlderThanInstallationIsIgnored(t *testing.T) {
 	if oldListed, newListed, noCompatListed := listed(); !oldListed || !newListed || !noCompatListed {
 		t.Errorf("入れた日時が分からないのにマークを外している: %v %v %v", oldListed, newListed, noCompatListed)
 	}
-	if !hasFailedMarker(oldMarker) {
+	if !hasFailedMarker(oldMarker, compatFailedMarkerValidSince()) {
 		t.Error("入れた日時が分からないのにマークを無視している")
 	}
 
@@ -204,15 +204,35 @@ func TestCompatFailedMarkerOlderThanInstallationIsIgnored(t *testing.T) {
 	if oldListed, newListed, noCompatListed := listed(); oldListed || !newListed || !noCompatListed {
 		t.Errorf("外れるのは入れる前に付いた失敗のマークだけのはず: old=%v new=%v noCompat=%v", oldListed, newListed, noCompatListed)
 	}
-	if hasFailedMarker(oldMarker) || !hasFailedMarker(newMarker) {
+	if hasFailedMarker(oldMarker, compatFailedMarkerValidSince()) || !hasFailedMarker(newMarker, compatFailedMarkerValidSince()) {
 		t.Error("配信のときの見方が、一覧と食い違っている")
 	}
 
 	// 時計が狂ったまま入れて、入れた日時が未来になっているときは、マークを無視しない（毎回やり直してしまう）
 	tool.InstalledAt = time.Now().Add(24 * time.Hour)
 	withExternalTool(t, tool)
-	if !hasFailedMarker(oldMarker) || !hasFailedMarker(newMarker) {
+	if !hasFailedMarker(oldMarker, compatFailedMarkerValidSince()) || !hasFailedMarker(newMarker, compatFailedMarkerValidSince()) {
 		t.Error("入れた日時が未来なのに、マークを無視している")
+	}
+}
+
+// vips を入れた日時は、サムネイルの失敗のマークだけを無効にする（動画の変換には使わないので、重い変換はやり直さない）。
+func TestInstallingVIPSRetriesThumbnailsButNotVideos(t *testing.T) {
+	ffmpegInstalledAt := time.Now().Add(-2 * time.Hour)
+	vipsInstalledAt := time.Now().Add(-time.Hour)
+	withExternalTool(t, external_tools.Tool{Name: external_tools.FFMPEG, Path: "fake-ffmpeg", ID: "fake", InstalledAt: ffmpegInstalledAt})
+	withExternalTool(t, external_tools.Tool{Name: external_tools.VIPS, Path: "fake-vips", ID: "fake", InstalledAt: vipsInstalledAt})
+	if got := thumbFailedMarkerValidSince(); !got.Equal(vipsInstalledAt) {
+		t.Errorf("サムネイル = %v, want 新しい方（vips）の %v", got, vipsInstalledAt)
+	}
+	if got := compatFailedMarkerValidSince(); !got.Equal(ffmpegInstalledAt) {
+		t.Errorf("動画の変換 = %v, want ffmpeg の %v", got, ffmpegInstalledAt)
+	}
+
+	// PATH の vips（入れた日時が分からない）は、ffmpeg の日時を消さない
+	withExternalTool(t, external_tools.Tool{Name: external_tools.VIPS, Path: "fake-vips", ID: "fake"})
+	if got := thumbFailedMarkerValidSince(); !got.Equal(ffmpegInstalledAt) {
+		t.Errorf("サムネイル = %v, want ffmpeg の %v", got, ffmpegInstalledAt)
 	}
 }
 

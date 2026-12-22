@@ -36,6 +36,8 @@ Go の `image.Decode` → ffmpeg の順に試す**。ただし **Go で読めて
 （`preferNativeThumbDecode`: `image.DecodeConfig` でヘッダだけ読み、形式別の画素数上限 —— JPEG 3MP / それ以外 6MP —— 以下なら Go）。
 vips が無いのは失敗ではなく、最初の生成時に Info を1行残すだけ。3段階とも失敗したときだけマークを残し、vips のエラー文も包む。
 
+（2026-12-22 追記、[ADR-1009](1009-install-tools-all-installs-everything.md)）vips は `install_tools vips` でも入れられ、「install_tools が入れたもの → PATH」の順に探す。振り分けと3段階の順番は変えていない。
+
 外部ツールの内部並列は絞る（vips は `VIPS_CONCURRENCY=1`、静止画の ffmpeg は `-threads 1` + `-filter_threads 1`、
 全 ffmpeg に `-nostdin`）。専用のセマフォは足さない。
 
@@ -153,6 +155,9 @@ EXIF Orientation 6（`BenchmarkThumbOrientation6`）:
 
 vips の JPEG は shrink-on-load でほぼ定数（`--vips-progress` でデコード 50ms、残りは起動）。HEIC は手元に素材が無く未計測
 （Windows の vips ビルドは HEVC の**エンコーダ**を持たず、ベンチの中で HEIC を合成できない）。
+
+（2026-12-22 追記、[ADR-1009](1009-install-tools-all-installs-everything.md)）HEVC で圧縮された HEIC の見本で確かめると、公式の Windows の配布物は all 版も web 版も読めなかった（特許のため HEVC の部品が入っていない）。そのときは ffmpeg の経路で作られる。
+HEIC が速くなるのは、HEVC の部品が入った vips（Linux のパッケージなど）だけ。
 
 ## Related tests
 

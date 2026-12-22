@@ -2,6 +2,8 @@ package external_tools
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -153,10 +155,14 @@ func isOlderVersion(version string, required string) bool {
 
 // usesTermuxPkg は、Termux のパッケージとして入れるものかを返す（モデルは実行ファイルではないので、ほかの環境と同じに取る）。
 func (i *installer) usesTermuxPkg(name string) bool {
-	return i.termuxPkg != "" && name == PackageFFMPEG
+	return i.termuxPkg != "" && termuxPackages[name] != ""
 }
 
-// distribution は、この環境で使える配布物を返す。無ければ、その理由を返す。
+// unsupportedError は、この環境では自動で入れられない理由（配布物が無い・glibc が古い）。
+// ダウンロードの失敗などと違い、何度やり直しても変わらないので、all のときは飛ばす。
+type unsupportedError struct{ error }
+
+// distribution は、この環境で使える配布物を返す。無ければ、その理由（unsupportedError）を返す。
 func (i *installer) distribution(name string) (dist distribution, unsupported error) {
 	dist, ok := i.distributions[name][anyPlatform]
 	if !ok && i.termuxPkg != "" && !strings.HasSuffix(i.platform, "/arm") && !strings.HasSuffix(i.platform, "/386") {
@@ -167,10 +173,10 @@ func (i *installer) distribution(name string) (dist distribution, unsupported er
 		dist, ok = i.distributions[name][i.platform]
 	}
 	if !ok {
-		return distribution{}, fmt.Errorf(cli_lang.Text("この環境（%s）には、自動でインストールできる配布物がありません", "there is no build that can be installed automatically for this environment (%s)"), i.platform)
+		return distribution{}, unsupportedError{fmt.Errorf(cli_lang.Text("この環境（%s）には、自動でインストールできる配布物がありません", "there is no build that can be installed automatically for this environment (%s)"), i.platform)}
 	}
 	if glibc := i.glibcVersion(); isOlderVersion(glibc, dist.MinGlibc) {
-		return distribution{}, fmt.Errorf(cli_lang.Text("この端末の glibc（%s）では、配布物が動きません（%s 以降が必要です）", "the build does not run with the glibc of this device (%s); %s or later is required"), glibc, dist.MinGlibc)
+		return distribution{}, unsupportedError{fmt.Errorf(cli_lang.Text("この端末の glibc（%s）では、配布物が動きません（%s 以降が必要です）", "the build does not run with the glibc of this device (%s); %s or later is required"), glibc, dist.MinGlibc)}
 	}
 	return dist, nil
 }
@@ -179,36 +185,57 @@ func (i *installer) printf(format string, args ...any) {
 	_, _ = fmt.Fprintf(i.out, format, args...)
 }
 
-// ParsePackageNames はコマンドの引数（all か、ものの名前）を並びにする。空なら all と同じ。
-func ParsePackageNames(args []string) ([]string, error) {
-	names := []string{}
+// Selection はコマンドの引数で選ばれたもの。
+type Selection struct {
+	Names []string
+	// Named は、そのうち名前で指定されたもの。all で選ばれただけのものは、この環境に配布物が無ければ飛ばし、
+	// 名前で指定されたものは失敗にする
+	Named []string
+}
+
+// ParsePackageNames はコマンドの引数（all か、ものの名前）を読む。空なら all と同じ。
+func ParsePackageNames(args []string) (Selection, error) {
+	selection := Selection{}
 	add := func(packageNames ...string) {
 		for _, name := range packageNames {
-			if !slices.Contains(names, name) {
-				names = append(names, name)
+			if !slices.Contains(selection.Names, name) {
+				selection.Names = append(selection.Names, name)
 			}
 		}
 	}
 	if len(args) == 0 {
-		add(defaultPackageNames...)
+		add(PackageNames...)
 	}
 	for _, arg := range args {
 		switch {
 		case arg == "all":
-			add(defaultPackageNames...)
+			add(PackageNames...)
 		case slices.Contains(PackageNames, arg):
 			add(arg)
+			selection.Named = append(selection.Named, arg)
 		default:
-			return nil, fmt.Errorf(cli_lang.Text("インストールできるものの名前ではありません: %q（all・%s のどれか）", "not something that can be installed: %q (one of all, %s)"), arg, strings.Join(PackageNames, ", "))
+			return Selection{}, fmt.Errorf(cli_lang.Text("インストールできるものの名前ではありません: %q（all・%s のどれか）", "not something that can be installed: %q (one of all, %s)"), arg, strings.Join(PackageNames, ", "))
 		}
 	}
-	return names, nil
+	return selection, nil
 }
 
-// Install は指定されたものを入れる。入っていれば何もしないで成功する。1つ失敗しても残りは続ける。
-func Install(ctx context.Context, out io.Writer, names []string, options InstallOptions) error {
-	i := newInstaller(out)
-	return i.each(names, func(name string) error { return i.install(ctx, name, options) })
+// Install は選ばれたものを入れる。入っていれば何もしないで成功する。1つ失敗しても残りは続ける。
+func Install(ctx context.Context, out io.Writer, selection Selection, options InstallOptions) error {
+	return newInstaller(out).installSelected(ctx, selection, options)
+}
+
+// installSelected は選ばれたものを順に入れる。all で選ばれただけのものは、この環境で入れられなければ、
+// 理由と手動で入れる方法を出して飛ばす（配布スクリプトが毎回 all を呼ぶので、失敗にすると、直しようのない失敗が毎回出る）。
+func (i *installer) installSelected(ctx context.Context, selection Selection, options InstallOptions) error {
+	return i.each(selection.Names, func(name string) error {
+		err := i.install(ctx, name, options)
+		if errors.As(err, &unsupportedError{}) && !slices.Contains(selection.Named, name) {
+			i.printf(cli_lang.Text("%s: 飛ばしました。%v\n", "%s: skipped: %v\n"), name, err)
+			return nil
+		}
+		return err
+	})
 }
 
 // Remove は install_tools が置いたものを消す。PATH にあるものには触らない。
@@ -269,7 +296,7 @@ func (i *installer) status(name string) Status {
 	supported := unsupported == nil
 	status.Installable = supported || i.usesTermuxPkg(name)
 	if supported && !i.usesTermuxPkg(name) {
-		status.DownloadBytes = dist.downloadBytes()
+		status.DownloadBytes = i.bytesToDownload(name, dist)
 	}
 	tools, ok := i.findAll(name)
 	if !ok {
@@ -319,10 +346,13 @@ func (i *installer) install(ctx context.Context, name string, options InstallOpt
 	}
 
 	if i.usesTermuxPkg(name) {
-		return i.installByTermuxPkg(ctx, name)
+		if err := i.installByTermuxPkg(ctx, name); err != nil {
+			return fmt.Errorf(cli_lang.Text("%w。%s", "%w. %s"), err, i.manualGuide(name))
+		}
+		return nil
 	}
 	if !supported {
-		return fmt.Errorf(cli_lang.Text("%w。%s", "%w. %s"), unsupported, i.manualGuide(name))
+		return fmt.Errorf(cli_lang.Text("%w。%s", "%w. %s"), unsupported, i.manualGuideForUnsupported(name))
 	}
 	if err := i.installDistribution(ctx, name, dist); err != nil {
 		if ctx.Err() != nil {
@@ -342,7 +372,7 @@ func (i *installer) installDistribution(ctx context.Context, name string, dist d
 			return err
 		}
 	}
-	i.printf(cli_lang.Text("%s: %s をインストールします（ダウンロード %s、配布元 %s）\n", "%s: installing %s (download %s, from %s)\n"), name, dist.Version, megabytes(dist.downloadBytes()), dist.Origin)
+	i.printf(cli_lang.Text("%s: %s をインストールします（ダウンロード %s、配布元 %s）\n", "%s: installing %s (download %s, from %s)\n"), name, dist.Version, megabytes(i.bytesToDownload(name, dist)), dist.Origin)
 
 	packageDir := i.packageDir(name)
 	if err := os.MkdirAll(packageDir, 0o755); err != nil {
@@ -373,7 +403,9 @@ func (i *installer) installDistribution(ctx context.Context, name string, dist d
 				return fmt.Errorf("invalid file name in the catalog: %q", a.SaveAs)
 			}
 			path := filepath.Join(versionDir, a.SaveAs)
-			if err := i.download(ctx, a, path); err != nil {
+			if i.reuseInstalledFile(name, a, path) {
+				i.printf(cli_lang.Text("%s は、入っているものをそのまま使います\n", "%s is already on this device, so it is not downloaded again\n"), a.SaveAs)
+			} else if err := i.download(ctx, a, path); err != nil {
 				return err
 			}
 			// download は 0600 で作る。サーバを別の利用者で動かしていても読めるようにする
@@ -391,8 +423,12 @@ func (i *installer) installDistribution(ctx context.Context, name string, dist d
 				return err
 			}
 			record.Files[a.Folder.Tool] = a.Folder.ToolFile
-		} else if err := extract(archivePath, a.Files, versionDir); err != nil {
-			return err
+			tools = append(tools, Tool{Name: a.Folder.Tool, Path: filepath.Join(versionDir, a.Folder.ToolFile)})
+		}
+		if len(a.Files) != 0 {
+			if err := extract(archivePath, a.Files, versionDir); err != nil {
+				return err
+			}
 		}
 		if err := os.Remove(archivePath); err != nil {
 			return err
@@ -415,6 +451,12 @@ func (i *installer) installDistribution(ctx context.Context, name string, dist d
 		return err
 	}
 	i.printf(cli_lang.Text("%s: インストールしました（%s）。gkill の再起動は必要ありません\n", "%s: installed (%s). gkill does not need to be restarted\n"), name, versionDir)
+	if name == PackageVIPS {
+		i.printf("%s", cli_lang.Text(
+			"  これからは、大きい写真などのサムネイルを速く作れます\n",
+			"  From now on, thumbnails of large photos are created faster\n"))
+		return nil
+	}
 	if name == PackageSemantic {
 		i.printf("%s", cli_lang.Text(
 			"  意味で探すには、記録から作る意味検索用のデータも必要です。gkill を動かしたまま gkill_server generate_semantic_cache all を実行してください（記録が多いと数時間かかります。途中で止めても続きから作れます）\n",
@@ -436,13 +478,14 @@ func (i *installer) installDistribution(ctx context.Context, name string, dist d
 // installByTermuxPkg は、Termux のパッケージとして入れる（Termux 向けに作られたものでないと動かない）。
 // 入れた日時だけをインストール記録に書く（それより前に付いた「サムネイルを作れない」の記録を無効にするため）。
 func (i *installer) installByTermuxPkg(ctx context.Context, name string) error {
-	i.printf(cli_lang.Text("%s: Termux のパッケージをインストールします（pkg install -y %s）\n", "%s: installing the Termux package (pkg install -y %s)\n"), name, name)
-	if err := i.runCommand(ctx, i.out, i.termuxPkg, "install", "-y", name); err != nil {
-		return fmt.Errorf(cli_lang.Text("pkg install -y %s に失敗しました: %w", "pkg install -y %s failed: %w"), name, err)
+	packageName := termuxPackages[name]
+	i.printf(cli_lang.Text("%s: Termux のパッケージをインストールします（pkg install -y %s）\n", "%s: installing the Termux package (pkg install -y %s)\n"), name, packageName)
+	if err := i.runCommand(ctx, i.out, i.termuxPkg, "install", "-y", packageName); err != nil {
+		return fmt.Errorf(cli_lang.Text("pkg install -y %s に失敗しました: %w", "pkg install -y %s failed: %w"), packageName, err)
 	}
 	tools, ok := i.findAll(name)
 	if !ok {
-		return fmt.Errorf(cli_lang.Text("pkg install -y %s は終わりましたが、%s が見つかりません", "pkg install -y %s finished, but %s was not found"), name, strings.Join(toolsOfPackage[name], cli_lang.Text("・", " or ")))
+		return fmt.Errorf(cli_lang.Text("pkg install -y %s は終わりましたが、%s が見つかりません", "pkg install -y %s finished, but %s was not found"), packageName, strings.Join(toolsOfPackage[name], cli_lang.Text("・", " or ")))
 	}
 	if err := i.verifyAll(ctx, tools); err != nil {
 		return err
@@ -498,7 +541,7 @@ func (i *installer) remove(name string) error {
 	}
 	_ = os.Remove(i.toolsDir) // 空なら消える
 	if record.Source == SourceSystem {
-		i.printf(cli_lang.Text("%s: OS のパッケージとしてインストールしたものなので、そのまま残しました（削除する場合は pkg uninstall %s）\n", "%s: it was installed as an OS package, so it was left in place (to remove it: pkg uninstall %s)\n"), name, name)
+		i.printf(cli_lang.Text("%s: OS のパッケージとしてインストールしたものなので、そのまま残しました（削除する場合は pkg uninstall %s）\n", "%s: it was installed as an OS package, so it was left in place (to remove it: pkg uninstall %s)\n"), name, termuxPackages[name])
 		return nil
 	}
 	i.printf(cli_lang.Text("%s: 削除しました\n", "%s: removed\n"), name)
@@ -535,27 +578,47 @@ func (i *installer) verifyAll(ctx context.Context, tools []Tool) error {
 	return nil
 }
 
-// manualGuide は、手動でインストールするときの案内。
+// manualGuide は、入れるのに失敗したときに、手動で入れる（やり直す）方法の案内。
 func (i *installer) manualGuide(name string) string {
-	if name == PackageSemanticImage && i.platform == "linux/amd64" || name == PackageSemanticImage && i.platform == "linux/arm64" {
+	if i.termuxPkg != "" && name != PackageSemantic {
+		// Termux のパッケージは、ほかのパッケージが古いままだと、入っても動かないことがある（部品の組み合わせが合わない）
+		return cli_lang.Text("ネットワークにつながる状態で pkg upgrade を実行してから、もう一度実行してください", "While the network is available, run pkg upgrade, then try again")
+	}
+	if name == PackageSemanticImage && (i.platform == "linux/amd64" || i.platform == "linux/arm64") {
 		return cli_lang.Text("libgomp1 が無いと動きません（sudo apt install libgomp1）。通信できる状態で、もう一度実行してください", "It needs libgomp1 (sudo apt install libgomp1). Try again when the network is available")
 	}
 	if name == PackageSemantic || name == PackageSemanticImage {
 		return cli_lang.Text("ネットワークにつながる状態で、もう一度実行してください", "Try again when the network is available")
 	}
 	goos, _, _ := strings.Cut(i.platform, "/")
-	command := ""
-	switch goos {
-	case "windows":
-		command = "winget install Gyan.FFmpeg"
-	case "darwin":
-		command = "brew install ffmpeg"
-	case "linux":
-		command = "sudo apt install ffmpeg"
-	default:
-		return cli_lang.Text("この環境では ffmpeg を使えません", "ffmpeg cannot be used in this environment")
+	if name == PackageVIPS && goos == "windows" {
+		return cli_lang.Text(
+			"手動でインストールする場合: https://github.com/libvips/build-win64-mxe/releases の zip を展開し、中の bin フォルダーを PATH に追加します",
+			"To install it yourself: extract a zip from https://github.com/libvips/build-win64-mxe/releases and add its bin folder to PATH")
+	}
+	command := map[string]map[string]string{
+		PackageFFMPEG: {"windows": "winget install Gyan.FFmpeg", "darwin": "brew install ffmpeg", "linux": "sudo apt install ffmpeg"},
+		PackageVIPS:   {"darwin": "brew install vips", "linux": "sudo apt install libvips-tools"},
+	}[name][goos]
+	if command == "" {
+		return fmt.Sprintf(cli_lang.Text("この環境では %s を使えません", "%s cannot be used in this environment"), name)
 	}
 	return fmt.Sprintf(cli_lang.Text("手動でインストールする場合: %s", "To install it yourself: %s"), command)
+}
+
+// manualGuideForUnsupported は、この環境に配布物が無いときの案内。モデルには、手動で入れる方法が無い。
+func (i *installer) manualGuideForUnsupported(name string) string {
+	if name == PackageSemantic || name == PackageSemanticImage {
+		return cli_lang.Text("手動でインストールする方法もありません。gkill のほかの機能は、そのまま使えます", "There is no way to install it yourself either; the rest of gkill works as usual")
+	}
+	return i.manualGuide(name)
+}
+
+// toolVersionChecks は、ツールが動くかを確かめるときの引数と、出力に必ずある行の先頭。
+var toolVersionChecks = map[string]struct{ argument, linePrefix string }{
+	FFMPEG:  {"-version", "ffmpeg version "},
+	FFPROBE: {"-version", "ffprobe version "},
+	VIPS:    {"--version", "vips-"},
 }
 
 // verifyTool は、置いたものがこの端末で動くかを確かめる。path は実行ファイル（モデルはフォルダー）。
@@ -566,17 +629,101 @@ func verifyTool(ctx context.Context, tool string, path string) error {
 	if tool == PackageSemanticImage {
 		return verifySemanticImageModel(ctx, path)
 	}
+	check, ok := toolVersionChecks[tool]
+	if !ok {
+		return fmt.Errorf("no way to check %q", tool)
+	}
 	verifyCtx, cancel := context.WithTimeout(ctx, verifyTimeout)
 	defer cancel()
-	output, err := exec.CommandContext(verifyCtx, path, "-version").CombinedOutput()
-	firstLine, _, _ := strings.Cut(strings.TrimSpace(string(output)), "\n")
+	output, err := exec.CommandContext(verifyCtx, path, check.argument).CombinedOutput()
+	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
 	if err != nil {
-		return fmt.Errorf("%w: %s", err, strings.TrimSpace(firstLine))
+		return fmt.Errorf("%w: %s", err, strings.TrimSpace(lines[0]))
 	}
-	if !strings.HasPrefix(firstLine, tool+" version ") {
-		return fmt.Errorf("unexpected output of -version: %q", firstLine)
+	// 警告が先に出ることがあるので、1行目に限らない
+	if !slices.ContainsFunc(lines, func(line string) bool { return strings.HasPrefix(line, check.linePrefix) }) {
+		return fmt.Errorf("unexpected output of %s: %q", check.argument, strings.TrimSpace(lines[0]))
 	}
 	return nil
+}
+
+// installedDir は、install_tools が入れて今使っているバージョンのフォルダー。無ければ false。
+func (i *installer) installedDir(name string) (string, bool) {
+	record, err := readInstallRecord(i.packageDir(name))
+	if err != nil || record.Source != SourceGkill || !isPlainFileName(record.Dir) {
+		return "", false
+	}
+	return filepath.Join(i.packageDir(name), record.Dir), true
+}
+
+// bytesToDownload は、入れる・新しくするときに実際に取る大きさ。使い回せるファイル（reuseInstalledFile）は数えない。
+// 状態を見るたびに何百 MB も読まないように、ここでは大きさだけを見る。
+func (i *installer) bytesToDownload(name string, dist distribution) int64 {
+	total := dist.downloadBytes()
+	record, _ := readInstallRecord(i.packageDir(name))
+	dir, ok := i.installedDir(name)
+	if !ok || record.Version == dist.Version {
+		return total
+	}
+	for _, a := range dist.Archives {
+		if isPlainFileName(a.SaveAs) && hasRegularFile(filepath.Join(dir, a.SaveAs), a.Size) {
+			total -= a.Size
+		}
+	}
+	return total
+}
+
+func hasRegularFile(path string, size int64) bool {
+	info, err := os.Lstat(path)
+	return err == nil && info.Mode().IsRegular() && info.Size() == size
+}
+
+// reuseInstalledFile は、今使っているバージョンに同じファイルがあれば destPath に置く。
+// モデルを動かすプログラムだけが新しくなったときに、何百 MB もあるモデルを取り直さないため。
+// ハードリンクにするので、保存容量も増えない（今までのバージョンのフォルダーを消しても、こちらは残る）。
+// ダウンロードしたものと同じく、大きさと SHA-256 が表と一致したものだけを使う。
+func (i *installer) reuseInstalledFile(name string, a archive, destPath string) bool {
+	dir, ok := i.installedDir(name)
+	if !ok {
+		return false
+	}
+	sourcePath := filepath.Join(dir, a.SaveAs)
+	if !hasRegularFile(sourcePath, a.Size) {
+		return false
+	}
+	if err := os.Link(sourcePath, destPath); err != nil {
+		if err := copyFile(sourcePath, destPath); err != nil {
+			_ = os.Remove(destPath)
+			return false
+		}
+	}
+	if got, err := sha256OfFile(destPath); err != nil || !strings.EqualFold(got, a.SHA256) {
+		_ = os.Remove(destPath)
+		return false
+	}
+	return true
+}
+
+func copyFile(sourcePath string, destPath string) (err error) {
+	source, err := os.Open(sourcePath)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, source.Close()) }()
+	return writeExtracted(source, destPath, 0o644)
+}
+
+func sha256OfFile(path string) (_ string, err error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer func() { err = errors.Join(err, file.Close()) }()
+	digest := sha256.New()
+	if _, err := io.Copy(digest, file); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(digest.Sum(nil)), nil
 }
 
 func runCommand(ctx context.Context, out io.Writer, name string, args ...string) error {

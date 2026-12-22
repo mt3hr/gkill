@@ -212,6 +212,8 @@
     <li>更改了 gkill 的主文件夹来运行时，像 <code>gkill_server --gkill_home_dir "〈主文件夹〉" install_tools ffmpeg</code> 这样指定。</li>
     <li>在 Android 的 Termux 中运行 gkill_server 时也一样（内部会执行 <code>pkg install ffmpeg</code>）。智能手机（Android）应用中无法使用。在无法自动安装的环境中，会显示手动安装的方法。</li>
     <li>安装后会保存转换好的视频，因此会占用相应的磁盘空间。要删除时，执行 <code>gkill_server install_tools ffmpeg --remove</code>。</li>
+    <li>想更快地生成大尺寸照片的缩略图时，执行 <code>gkill_server install_tools vips</code>（Windows 上约11 MB；没有它也能生成缩略图）。也可以在 Windows 安装程序的“附加工具”中选择。</li>
+    <li>不加名称直接执行 <code>gkill_server install_tools</code>，会安装全部内容：<code>ffmpeg</code>、<code>vips</code>，以及语义搜索和图片搜索的模型（Windows 上合计超过1 GB）。在当前环境中无法使用的会显示原因并跳过。</li>
   </ul>
 
   <h2>智能手机（Android）应用无法启动／停留在“許可する”界面</h2>

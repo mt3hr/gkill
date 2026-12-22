@@ -110,11 +110,12 @@ gkill を友人に試してもらうとき、今の配布物は exe を zip に�
 - `setup` の中では呼ばない。ダウンロードが長いので、その間 gkill が止まったままになるため。失敗しても gkill のインストールは成功のままにし、理由とやり直し方を画面に出す
 - 更新・修復と無人実行では触らない。保守では「追加ツールを入れる・外す」を選んだときだけ
 - 新しく入れるときのページには、PC で使える ffmpeg がもうあれば ffmpeg を出さない
+- （2026-12-22 追記、[ADR-1009](1009-install-tools-all-installs-everything.md)）vips も選べるようにした。`install_tools all` が全部を指すようになり、アンインストールの `install_tools all --remove` で画像用のモデルも消える（前は残っていた）
 
 **意味検索のモデルと、そのデータを毎日作るタスクも同じページで選ぶ（2026-12-16 追記、[ADR-1006](1006-install-tools-puts-ffmpeg-under-gkill-home.md)・[ADR-1007](1007-daily-task-prepares-semantic-cache.md)）。** 呼び出しが2つ増えた。
 - ページを出す直前の `autostart status`（毎日のタスクが登録済みかを見る）と、モデルを入れた後の `autostart register_semantic_cache`（外すときは、モデルを外す前に `unregister_semantic_cache`）
 - 「毎日作る」はモデルの下の子のチェック。モデルを選ぶと一緒にオンになり、子だけを外せる。モデルを外すと子も外れる（Inno のチェックの親子関係だけで、Pascal に条件を書かない）
-- 無人実行は `/GKILLTOOLS=ffmpeg|semantic|semantic_image|all|none` と `/GKILLSEMANTICTASK=on|off`。どちらも渡さなければ触らない
+- 無人実行は `/GKILLTOOLS=ffmpeg|vips|semantic|semantic_image|all|none` と `/GKILLSEMANTICTASK=on|off`。どちらも渡さなければ触らない
 - 止める・消すのは増やしていない。`autostart stop` と `autostart unregister` が両方のタスクを対象にする
 
 **AI アプリへの MCP 登録で、呼び出しが3つ増えた（[ADR-1005](1005-installer-registers-gkill-to-ai-clients.md)）。** AI 連携のページを出す直前の `ai_clients detect`、上書きとアンインストールの前の `ai_clients stop`（AI アプリが起動した gkill を止める。2026-12-10 追記）、アンインストール時の `ai_clients remove --managed`。判定は Go 側に置き、この ADR の決め方を守っている。

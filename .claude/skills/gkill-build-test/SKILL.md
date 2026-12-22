@@ -53,7 +53,7 @@ description: "gkill のビルド・テスト・E2E 実行・リリースゲー�
 - Inno Setup 6 が要る（`winget install JRSoftware.InnoSetup`）。見つからなければ止める（警告だけで飛ばすと、インストーラーの無い成果物ができる）
 - `.iss` は画面と呼び出しだけを持つ。`src/tools/__tests__/windows_installer.test.mjs` が、呼ぶサブコマンドの登録と `[Code]` に処理が無いことを検査する
 - **通しの確認は VM で行う。** 試験用の隠し引数（`.iss` の先頭のコメント）で分かれるのはホーム・ポート・タスクだけで、アンインストールの登録とショートカットは本番と同じ。gkill を使っている PC で実行するとショートカットを上書きし、アンインストールで消す
-- 「追加ツール」のページの「毎日作る」は、モデルの下の子のチェック（`CheckListBox.AddCheckBox` のレベル 1）。親子のチェックの連動は Inno に任せ、Pascal に条件を書かない。無人実行は `/GKILLTOOLS=ffmpeg|semantic|semantic_image|all|none` と `/GKILLSEMANTICTASK=on|off`（ADR-1007）
+- 「追加ツール」のページの「毎日作る」は、モデルの下の子のチェック（`CheckListBox.AddCheckBox` のレベル 1）。親子のチェックの連動は Inno に任せ、Pascal に条件を書かない。無人実行は `/GKILLTOOLS=ffmpeg|vips|semantic|semantic_image|all|none` と `/GKILLSEMANTICTASK=on|off`（ADR-1007）
 - 試験用の `--task_name` を渡してよいのは `setup` と `autostart` だけ（`ai_clients` と `install_tools` は未定義のフラグとして失敗する）。引数の組み立ては `GetHomeArgs`（ホームだけ）と `GetServerArgs` に分けてある
 - 文言は gkill と同じ 7言語。文言を足すときは `[CustomMessages]` の7言語すべてに足す（欠けると Inno はエラーを出さず、デフォルトの英語で表示する。同じテストが言語ごとの欠けと差し込み `%1` の数を検査する）。中国語（簡体）の画面の部品は Inno に同梱が無いので `src/installer/windows/languages/ChineseSimplified.isl`（元リポジトリの非公式訳のコピー）を使い、Inno を上げるときは同じ場所の新しいバージョンで置き換える
 

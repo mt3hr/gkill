@@ -10,6 +10,9 @@ import (
 // （動画のサムネイルも互換動画も、両方が揃わないと作れない）。
 const PackageFFMPEG = "ffmpeg"
 
+// PackageVIPS は静止画のサムネイルを速く作る vips（libvips の CLI）の名前。無くても Go と ffmpeg で作れる。
+const PackageVIPS = "vips"
+
 // PackageSemantic は意味検索のモデルの名前。実行ファイルではなく、gkill が自分で読むファイルの組。
 const PackageSemantic = "semantic"
 
@@ -17,22 +20,27 @@ const PackageSemantic = "semantic"
 // 900MB 近くあり、使うときのメモリも多いので、文の意味検索（PackageSemantic）とは別に入れる。
 const PackageSemanticImage = "semantic_image"
 
-// PackageNames は install_tools が扱うものの並び。
-var PackageNames = []string{PackageFFMPEG, PackageSemantic, PackageSemanticImage}
+// PackageNames は install_tools が扱うものの並び。all はこの全部を指す（gkill が使うものは、1つのコマンドで全部入る。ADR-1009）。
+var PackageNames = []string{PackageFFMPEG, PackageVIPS, PackageSemantic, PackageSemanticImage}
 
-// defaultPackageNames は all で入れるもの。画像の意味検索は大きいので、名前を指定したときだけ入れる
-// （前から all を使っていた人に、900MB の追加のダウンロードをさせない）。
-var defaultPackageNames = []string{PackageFFMPEG, PackageSemantic}
-
-// packageOfTool はツール名 → それを含むもの。載っていないツール（vips）は PATH だけを見る。
+// packageOfTool はツール名 → それを含むもの。載っていないツールは PATH だけを見る。
 var packageOfTool = map[string]string{
 	FFMPEG:  PackageFFMPEG,
 	FFPROBE: PackageFFMPEG,
+	VIPS:    PackageVIPS,
 }
 
 // toolsOfPackage はものの名前 → 揃っていなければならないツール。
 var toolsOfPackage = map[string][]string{
 	PackageFFMPEG: {FFMPEG, FFPROBE},
+	PackageVIPS:   {VIPS},
+}
+
+// termuxPackages は、Termux のパッケージとして入れるもの → そのパッケージの名前。
+// ここに無いもの（モデル）は、Termux でもほかの環境と同じに配布元から取る。
+var termuxPackages = map[string]string{
+	PackageFFMPEG: "ffmpeg",
+	PackageVIPS:   "libvips",
 }
 
 // archive は配布元から取るファイル1本。zip なら Files を取り出し、そうでなければ SaveAs の名前でそのまま置く。
@@ -44,7 +52,7 @@ type archive struct {
 	Files  []archiveFile
 	// SaveAs は、zip でないファイルを置く名前（zip なら空）
 	SaveAs string
-	// Folder は、Files の代わりに、フォルダーの中のファイルをまとめて取り出す指定（部品の数が多いもの用）
+	// Folder は、フォルダーの中のファイルをまとめて取り出す指定（部品の数が多いもの用）。zip なら Files も一緒に使える
 	Folder *archiveFolder
 }
 
@@ -95,6 +103,7 @@ const anyPlatform = "any"
 // distributionsOfPackages は、ものの名前 → GOOS/GOARCH（か anyPlatform）→ 配布物。
 var distributionsOfPackages = map[string]map[string]distribution{
 	PackageFFMPEG:        ffmpegDistributions,
+	PackageVIPS:          vipsDistributions,
 	PackageSemantic:      {anyPlatform: semanticDistribution},
 	PackageSemanticImage: semanticImageDistributions,
 }
@@ -159,14 +168,15 @@ var semanticImageModelArchives = []archive{
 	},
 }
 
-// semanticImageDistributions は、画像用のモデルと、環境ごとの llama.cpp（MIT。CPU だけで動くバージョン）の組。
+// semanticImageDistributions は、画像用のモデルと、環境ごとの llama.cpp（MIT。CPU だけで動くもの。Vulkan 版にしない理由は ADR-1009）の組。
 //
-// llama.cpp は CPU の種類ごとの部品（ggml-cpu-*）を持っていて、動かしたときに合うものを選ぶ。部品が多く、
+// llama.cpp は CPU の種類ごとの部品（ggml-cpu-*）を持っていて、動かしたときに合うものを選ぶ
+// （Windows の ARM64 だけは ggml-cpu.dll の1つ）。部品が多く、
 // 環境で名前も違うので、使わない実行ファイルを除いたフォルダーごと取り出す。
 // Termux（termuxPlatform）ではモデルだけを取り、プログラムは Termux のパッケージ（llama-cpp）で入れる。
 var semanticImageDistributions = func() map[string]distribution {
 	const release = "https://github.com/ggml-org/llama.cpp/releases/download/b13505/llama-b13505-bin-"
-	windowsFiles := regexp.MustCompile(`^(llama-server(-impl)?\.(exe|dll)|llama(-common)?\.dll|ggml(-base|-cpu-[a-z0-9.]+)?\.dll|mtmd\.dll|libomp.*\.dll|LICENSE.*)$`)
+	windowsFiles := regexp.MustCompile(`^(llama-server(-impl)?\.(exe|dll)|llama(-common)?\.dll|ggml(-base|-cpu(-[a-z0-9.]+)?)?\.dll|mtmd\.dll|libomp.*\.dll|LICENSE.*)$`)
 	linuxFiles := regexp.MustCompile(`^(llama-server|lib(llama(-common|-server-impl)?|ggml(-base|-cpu-[A-Za-z0-9._-]+)?|mtmd)\.so[.0-9]*|libggml-cpu[A-Za-z0-9._-]*\.so|LICENSE.*)$`)
 	engines := map[string]archive{
 		"windows/amd64": {URL: release + "win-cpu-x64.zip", Size: 27716356, SHA256: "266620a727333f72a1c3bc9426bcaf364fbdcfe7bf1446e99459b0c33d13565b",
@@ -187,8 +197,11 @@ var semanticImageDistributions = func() map[string]distribution {
 			Origin:   "https://huggingface.co/ggml-org/embeddinggemma-2-GGUF, https://github.com/ggml-org/llama.cpp",
 			Archives: append([]archive{engine}, semanticImageModelArchives...),
 		}
-		if engine.Folder.IsTar {
+		switch platform {
+		case "linux/amd64":
 			d.MinGlibc = "2.34"
+		case "linux/arm64":
+			d.MinGlibc = "2.38" // ビルドした環境が x64 より新しい
 		}
 		distributions[platform] = d
 	}
@@ -200,6 +213,35 @@ const termuxPlatform = "termux"
 
 // engineVersionSeparator は、installed.json のバージョンの中で、モデルのバージョンとエンジンのバージョンを分ける文字。
 const engineVersionSeparator = "+"
+
+// vipsDistributions は GOOS/GOARCH → vips の配布物。
+//
+// libvips の公式の Windows 用ビルドには all 版と web 版がある。web 版を使う（ADR-1009）。
+// gkill が読ませる形式での結果は同じで、大きさは半分ほど、GPL の部品も入っていない。HEIC はどちらも読めない
+// （特許のため HEVC の部品が入っていない）ので、今までどおり ffmpeg で作る。
+// Linux の公式の実行ファイルは無いので、OS のパッケージを案内する（sudo は gkill から実行しない）。
+// バージョンを上げるときは、vipsThumbArgs（dao/reps）の引数のまま各形式のサムネイルを作れるかを確かめること。
+var vipsDistributions = func() map[string]distribution {
+	const version = "8.18.8"
+	const release = "https://github.com/libvips/build-win64-mxe/releases/download/v" + version + "/vips-dev-"
+	const folder = "vips-dev-8.18"
+	wanted := regexp.MustCompile(`^(vips\.exe|[A-Za-z0-9_+.-]+\.dll)$`)
+	windows := func(url string, size int64, sha256 string) distribution {
+		return distribution{
+			Version: version,
+			Origin:  "https://github.com/libvips/build-win64-mxe",
+			Archives: []archive{{
+				URL: url, Size: size, SHA256: sha256,
+				Folder: &archiveFolder{Path: folder + "/bin", Wanted: wanted, Tool: VIPS, ToolFile: "vips.exe"},
+				Files:  []archiveFile{{Entry: folder + "/LICENSE", Name: "LICENSE"}},
+			}},
+		}
+	}
+	return map[string]distribution{
+		"windows/amd64": windows(release+"x64-web-"+version+".zip", 11472086, "f3e9ea8bd1fe89934055263a3956db8092f535e2dedb0c222968b796291dc588"),
+		"windows/arm64": windows(release+"arm64-web-"+version+".zip", 10605846, "c5c28ef75b3477640f5695a45e70163dc5a282b9d5cba26a0807975c2686be7a"),
+	}
+}()
 
 // ffmpegDistributions は GOOS/GOARCH → ffmpeg の配布物。
 //

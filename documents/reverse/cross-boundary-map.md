@@ -430,7 +430,7 @@ KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UU
 
 `generate_plugin_cache` は HTTP ではなく、プラグインを `--gkill-build-cache` 付きで直接起動する（§8）。
 
-`install_tools` もサーバとは話さない。`$GKILL_HOME/tools/ffmpeg/installed.json`（今使うバージョンを記録したファイル）を書き、サーバは動画を扱うときにそれを読む（external_tools.go。ファイル越し）。
+`install_tools` もサーバとは話さない。`$GKILL_HOME/tools/<名前>/installed.json`（今使うバージョンを記録したファイル。名前は ffmpeg・vips・semantic・semantic_image）を書き、サーバはサムネイルや動画、意味検索で使うたびにそれを読む（external_tools.go。ファイル越し）。
 意味検索のモデルも同じで、`tools/semantic/installed.json` を書き、サーバは意味で検索するときに、`generate_semantic_cache` は始めるときに読む（semantic_model.go）。
 
 **Windows のタスク → `gkill_launcher.exe` → `gkill_server.exe`**（autostart.go が登録する。ADR-1004・ADR-1007）。どちらも登録した後は gkill の外（タスクスケジューラ）が起動するので、呼び出しグラフには出ない。
@@ -527,7 +527,7 @@ KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UU
 ## 10. 子プロセス
 
 - デスクトップ版（astilectron のウィンドウ）は廃止した（ADR-1008）。
-- **サーバが起動する外部コマンド**: サムネイルと動画は ffmpeg / ffprobe / vips（idf_thumb_file_server.go、idf_video_file_server.go。場所は external_tools が決める: `$GKILL_HOME/tools/ffmpeg/` → PATH。vips は PATH だけ）、
+- **サーバが起動する外部コマンド**: サムネイルと動画は ffmpeg / ffprobe / vips（idf_thumb_file_server.go、idf_video_file_server.go。場所は external_tools が決める: `$GKILL_HOME/tools/` → PATH）、
   ファイル・フォルダを開くのはサーバ設定のコマンド（handle_open_file.go、handle_open_directory.go）、Android の `getprop`（§5）。
 
 ## 11. 両言語で同じ内容に保つ取り決め

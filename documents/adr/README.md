@@ -366,6 +366,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [1006](1006-install-tools-puts-ffmpeg-under-gkill-home.md) | ffmpeg は install_tools が配布元から取って $GKILL_HOME/tools に置き、gkill は使うたびに探す（同梱しない・再起動が要らない・ffmpeg が無い間の失敗を示すファイルは入れたら無効・意味検索のモデルも同じ仕組みで入れる） | Accepted |
 | [1007](1007-daily-task-prepares-semantic-cache.md) | 意味検索用のデータは、別の毎日のタスクが起動用 exe ごしに作り、止める・消すは自動起動のタスクと一緒に行う（午前3時・電池では動かさない・失敗してもウィンドウを出さない） | Accepted |
 | [1008](1008-remove-desktop-app-gkill-exe.md) | デスクトップアプリ版（gkill.exe）を廃止し、Windows はインストーラーと gkill_server だけにする（移る人への案内はマニュアルと README） | Accepted |
+| [1009](1009-install-tools-all-installs-everything.md) | install_tools all は gkill が使うものを全部入れ、その環境で入れられないものだけを飛ばす（vips を対象に加える・消すときも同じ一覧・llama-server は CPU 版のまま） | Accepted |
 | [1101](1101-wear-mood-goes-through-kftl-text.md) | ウォッチの気分記録は専用メッセージパスを足さず、KFTL テキストを既存の送信経路で送る | Accepted |
 | [1102](1102-wear-ui-strings-in-android-resources-with-ja-default.md) | Wear OS の UI 文字列は Android リソースの7言語セット（デフォルト ja）で持ち、時計へ渡すエラー文言はスマホ側で訳す | Accepted |
 | [1103](1103-wear-app-chips-match-tile.md) | ウォッチアプリのチップはタイルと同じ見た目にし、確認画面は ScalingLazyColumn で収める | Accepted |

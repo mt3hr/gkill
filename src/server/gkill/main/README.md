@@ -67,7 +67,7 @@ main/
 | `generate_semantic_cache` | 意味検索用のデータを作る（`common/generate_semantic_cache.go`。稼働中サーバの HTTP クライアントで、計算はこのプロセス。ADR-0118） |
 | `reset_password` | パスワードを無効化してリセットURLを再発行（`common/password_admin.go`） |
 | `add_tag` | 検索条件 JSON（FindKyouQuery）に一致する Kyou へタグを付与（`common/add_tag.go`。稼働中サーバの HTTP クライアント） |
-| `install_tools` | 動画のサムネイルと変換に使う ffmpeg / ffprobe と、意味検索のモデルを `$GKILL_HOME/tools` へ入れる（`common/install_tools.go`。探す・入れるの実装は `gkill/external_tools`） |
+| `install_tools` | 動画のサムネイルと変換に使う ffmpeg / ffprobe、写真のサムネイルを速く作る vips、文用と画像用の意味検索のモデルを `$GKILL_HOME/tools` へ入れる（名前を省くと全部。`common/install_tools.go`。探す・入れるの実装は `gkill/external_tools`） |
 | `mcp` | MCP サーバ（`mcp --kind read\|write\|readwrite [--transport stdio\|http] [--config <path>]`、`mcp schema-budget [--update]`）。稼働中サーバの HTTP クライアントで、実装は `gkill/mcp` パッケージ（`common/mcp.go` はコマンドの登録と設定の受け渡しだけ。gkill_server のみ） |
 
 ## common/ 配下

@@ -120,7 +120,7 @@
   <p>“语义”不仅搜索写在记录里的文字，也会一起搜索以下内容。</p>
   <ul>
     <li><strong>文件内容</strong> — 搜索所附 PDF、Word、Excel、PowerPoint、文本、ZIP 等文件里写的内容。找到的记录会显示位置，例如“第3页”。</li>
-    <li><strong>图片・视频・录音</strong> — 用一句话搜索画面里的东西或听到的内容。像“海边的晚霞”这样照着看到的样子写，更容易找到。使用前，请在运行 gkill 的电脑上执行 <code>gkill_server install_tools semantic_image</code>（约890 MB），然后再次执行 <code>gkill_server generate_semantic_cache all</code>。生成数据时约使用 1 GB 内存，每张图片需要几秒，照片多时可能要好几天。加上 <code>--max_minutes 60</code> 会在60分钟后停止，下次从中断处继续。因为从新的开始生成，所以中途也能搜索最近的照片。</li>
+    <li><strong>图片・视频・录音</strong> — 用一句话搜索画面里的东西或听到的内容。像“海边的晚霞”这样照着看到的样子写，更容易找到。使用前，请在运行 gkill 的电脑上执行 <code>gkill_server install_tools semantic_image</code>（约890 MB），然后再次执行 <code>gkill_server generate_semantic_cache all</code>。生成数据时约使用 1 GB 内存，每张图片需要几秒，照片多时可能要好几天。加上 <code>--max_minutes 60</code> 会在60分钟后停止，下次从中断处继续。因为从新的开始生成，所以中途也能搜索最近的照片。在 Android 的 Termux 中，请先执行 <code>pkg upgrade</code>（提示图片搜索模型无法运行时也一样）。</li>
   </ul>
 
   <h3 id="similar">想查找与某条记录相似的记录</h3>

@@ -42,7 +42,7 @@ $HOME/gkill/
 │   ├── gkill_mcp_readwrite.log        # Read/Write MCPサーバ（同上）
 │   └── gkill_plugin_<name>.log        # プラグイン <name> の統合ログ（レベル別の gkill_plugin_<name>_<level>.log も同じプレフィックス。プラグイン1本につき8ファイル）
 ├── backups/                         # migrate が移行の前に取る設定 DB のコピー（migrate_<元のバージョン>_to_<新しいバージョン>_<日時>/。自動では消さない）
-├── tools/                           # install_tools が入れた外部ツール（ffmpeg/<バージョン>-<乱数>/ と、使うバージョンを記録する ffmpeg/installed.json。消しても install_tools で入れ直せる。ADR-1006）。意味検索のモデルも semantic/ に同じ形で置く
+├── tools/                           # install_tools が入れた外部ツール（ffmpeg/<バージョン>-<乱数>/ と、使うバージョンを記録する ffmpeg/installed.json。消しても install_tools で入れ直せる。ADR-1006）。vips は vips/、意味検索のモデルは semantic/ と semantic_image/ に同じ形で置く
 └── tls/                             # TLS証明書（オプション）
     ├── cert.cer
     └── key.pem
@@ -111,7 +111,7 @@ gkill.exe から移る人の手順:
    - 自動起動: ログオン時タスク `gkill`（ログイン中の Windows 利用者で、ウィンドウを出さない `gkill_launcher.exe` が `gkill_server.exe` を起動する）
    - ファイルをコピーしたあとに、`gkill_server setup` が「止める → migrate → タスクの登録 → プラグイン → 起動 → アカウント → AI 連携」を行う
    - AI 連携: 入っている AI アプリ（Claude Desktop・Claude Code・ChatGPT/Codex・Antigravity）を選ぶと、その設定に gkill の MCP サーバを登録する（[ADR-1005](../adr/1005-installer-registers-gkill-to-ai-clients.md)）
-   - 追加ツール: ffmpeg・意味検索のモデルを選ぶと、`setup` の後に `install_tools <名前> --ignore_path` を実行する（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)）。この PC で使える ffmpeg がもうあれば、新規のインストールでは ffmpeg を並べない。失敗しても gkill は使える状態で終わる
+   - 追加ツール: ffmpeg・vips・意味検索のモデル・画像検索のモデルのうち選んだものを、`setup` の後に `install_tools <名前> --ignore_path` で入れる（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)。どれも最初はチェックなし）。この PC で使える ffmpeg や vips がもうあれば、新規のインストールでは並べない。失敗しても gkill は使える状態で終わる
    - 意味検索用のデータを毎日作る: モデルを選んだときだけ選べて、最初からオン。`autostart register_semantic_cache` で毎日のタスクを登録する（[ADR-1007](../adr/1007-daily-task-prepares-semantic-cache.md)。§9.5）
 3. 2回目以降の実行で、修復・更新・プラグインの追加と削除・AI 連携の設定の変更・追加ツールを入れる／外す・アンインストールを選べる。更新でも `setup` が `migrate` を実行する。追加ツールは、それを選んだときだけ触る
 4. 起動に失敗したときの理由は `$GKILL_HOME/logs/gkill_server_console.log`（サーバの標準出力と標準エラー）に残る
@@ -388,7 +388,7 @@ gkill のデータは全て **ファイルベース**（SQLite3 + 通常ファ�
 | TLS証明書 | `$HOME/gkill/tls/` | TLS使用時のみ |
 | キャッシュ | `$HOME/gkill/caches/`（`zip_cache/` 含む） | 任意（再生成可能） |
 | ログ | `$HOME/gkill/logs/` | 任意 |
-| 外部ツール・意味検索のモデル | `$HOME/gkill/tools/` | 不要（`install_tools` で入れ直せる。ffmpeg は OS が違う端末へコピーしても動かない） |
+| 外部ツール・意味検索のモデル | `$HOME/gkill/tools/` | 不要（`install_tools` で入れ直せる。ffmpeg・vips・画像検索のモデルを動かすプログラムは、OS が違う端末へコピーしても動かない） |
 
 ### 5.2 バックアップ手順（時点整合の取り方）
 
@@ -699,7 +699,7 @@ gkill_server generate_video_cache ユーザーID
 | ツール | 使われ方 | 無いとき |
 |---|---|---|
 | `ffmpeg` / `ffprobe` | 動画のサムネイル・互換動画の変換、Go で読めない静止画（HEIC / BMP / TIFF …）のサムネイル | 動画のサムネイルと互換動画は作られない（失敗のマークは残らず、入れれば作られる）。静止画は Go で読める形式（JPEG / PNG / GIF / WebP）だけ |
-| `vips`（libvips 8.5 以降の CLI） | 静止画のサムネイル。12MP 級の JPEG と HEIC で Go より数倍速い（JPEG / HEIC は縮小しながらデコードする）。Go で読めて小さい画像（スクリーンショット級）は vips があっても Go で作る | Go → ffmpeg の経路で作られる（遅くなるだけ） |
+| `vips`（libvips 8.5 以降の CLI） | 静止画のサムネイル。12MP 級の JPEG で Go より数倍速い（縮小しながらデコードする）。HEIC は、HEVC の部品が入った vips でだけ速い（`install_tools` が入れる Windows 用には入っていないので、ffmpeg で作る）。Go で読めて小さい画像（スクリーンショット級）は vips があっても Go で作る | Go → ffmpeg の経路で作られる（遅くなるだけ） |
 
 **ffmpeg / ffprobe は `gkill_server install_tools ffmpeg` で入れる**（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)）。配布元から取って `$HOME/gkill/tools/ffmpeg/` に置くので、PATH を通す必要も、サーバを再起動する必要も無い。
 
@@ -715,9 +715,18 @@ gkill_server generate_video_cache ユーザーID
 - ffmpeg が無い間に付いた「作れない」のマーク（`.failed`）は、入れた日時より古ければ無視される。`clear_cache` は要らない（PATH に手動で置いた場合は入れた日時が分からないので、`clear_cache thumb ユーザーID` が要る）
 - 入れると、それまで作られていなかった互換動画が作られ始め、`caches/video_cache/` の容量が増える
 
-`vips` は自動では入れない。**サービスから見える PATH** に入れること。Windows で LocalSystem 起動のサービスは利用者の PATH を見ない（システム環境変数の Path に入れる）。
-見えているかどうかは最初のサムネイル生成時に `gkill_info.log` へ1行出る `thumbnail backends detected`（`vips=true ffmpeg=true ffprobe=true ffmpeg_source=gkill`。`ffmpeg_source` は install_tools のものなら `gkill`、PATH のものなら `system`）で確かめる。使えるツールが変わると、もう1行出る。
-Windows の libvips は公式の配布物（`vips-dev-x64-all-<バージョン>.zip`）を展開して `bin` を Path に入れる。Ubuntu は `apt-get install libvips-tools`。
+**`vips` は `gkill_server install_tools vips` で入れる**（[ADR-1009](../adr/1009-install-tools-all-installs-everything.md)）。探す順と `--ignore_path` の意味は ffmpeg と同じ。
+
+| 環境 | 入れ方 |
+|---|---|
+| Windows（64 ビットの Intel・ARM） | `install_tools` が libvips/build-win64-mxe の web 版（バージョンを固定した zip）を取る（約 11 MB。`catalog.go` の値） |
+| Termux | `install_tools` が `pkg install -y libvips` を実行する |
+| Linux | 公式の実行ファイルが無いので自動では入れられない。`sudo apt install libvips-tools` で PATH に入れる |
+| macOS | `brew install vips` で PATH に入れる |
+
+自分で PATH に入れるときは、**サービスから見える PATH** に入れること。Windows で LocalSystem 起動のサービスは利用者の PATH を見ない（`install_tools vips --ignore_path` で入れれば、PATH に関係なく使われる）。
+
+見えているかどうかは最初のサムネイル生成時に `gkill_info.log` へ1行出る `thumbnail backends detected`（`vips=true ffmpeg=true ffprobe=true ffmpeg_source=gkill vips_source=gkill`。`ffmpeg_source` と `vips_source` は install_tools のものなら `gkill`、PATH のものなら `system`）で確かめる。使えるツールが変わると、もう1行出る。
 経緯と実測は [ADR-0222](../adr/0222-thumbnail-prefers-vips-cli-then-native-then-ffmpeg.md)。
 
 互換動画は全件を変換するわけではない。ffprobe でコンテナ・映像コーデック・画素形式・プロファイル・音声コーデックを見て、**元のファイルのままブラウザで再生できると言い切れるものは変換せずそのまま配信する**（[ADR-0213](../adr/0213-transcode-only-what-the-browser-cannot-play.md)）。変換に失敗した動画には `<キャッシュ名>.failed` というマークのファイルが残り、次回以降はやり直さずに元のファイルをそのまま配信する。マークを消すには `gkill_server clear_cache video ユーザーID` でキャッシュごと削除する。
@@ -822,9 +831,10 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
   - `--rules_file` に `add_tag` と同じ形の検索条件（`tag` は無くてよい）を渡すと、一致する記録だけを対象にする
   - ホームを変えて動かしているときは、サーバと同じ `--gkill_home_dir` と `--address` を付ける
 - **ファイルの中と、画像・動画・録音も同じコマンドで作る。** 順番は、記録の文 → 最近30日の文書 → 最近30日の画像 → 古い文書 → 古い画像 → 録音（コードの定数）。1つの種類が15分で終わらなければ次の種類へ移り、一回りしたら最初へ戻る（コードの定数）
-  - 画像・動画・録音には、別のモデルが要る（`gkill_server install_tools semantic_image`。約 890 MB。`catalog.go` の値。引数なしの `install_tools` では入らない）。作る間は約 1 GB のメモリを使い、1枚に数秒かかる（ベンチ）
+  - 画像・動画・録音には、別のモデルが要る（`gkill_server install_tools semantic_image`。約 890 MB。`catalog.go` の値。引数なしの `install_tools` でも入る）。作る間は約 1 GB のメモリを使い、1枚に数秒かかる（ベンチ）
   - 一部だけ作るには `--kinds text,document` のように書く（`text` / `document` / `image` / `audio`）。読めなかったファイルをもう一度調べるには `--retry_failed`
   - Termux では、先に `pkg upgrade` をする。古い部品が混ざっていると、画像のモデルを動かすプログラムが起動しない
+  - 64 ビットの Linux で必要な glibc は、Intel が 2.34、ARM が 2.38 以降（`catalog.go` の値）。それより古い Linux と 32 ビット ARM では、画像・動画・録音は探せない
   - Linux では `libgomp.so.1` が要る（Ubuntu / Debian では `sudo apt install libgomp1`）
   - GPU 対応の `llama-server` を自分で入れてあれば、`--semantic_gpu_layers 99` で使う。起動できなければ CPU で動く
 - **進み具合は、サーバ設定と設定画面の「意味検索の状態」で見る。** 作った数・残り・読めなかったファイル・データの大きさが出る
@@ -874,7 +884,7 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
 | `gkill_server reset_password ユーザーID...` | 指定アカウントのパスワードを無効化し、リセットトークンを再発行してURLを表示する。account.db を直接開くのでサーバー稼働中でも実行できる。パスワードはArgon2idで保存されておりDBから復元できないため、**管理者がパスワードを忘れたときやトークンが期限切れになったときの唯一の復帰経路**（`main/common/password_admin.go`） |
 | `gkill_server mcp --kind <read\|write\|readwrite> [--transport stdio\|http] [--config <path>]` | MCP サーバを起動する（起動中の gkill_server への HTTP クライアント。**`gkill_server` にのみ登録**）。設定は `$HOME/gkill/configs/gkill_mcp.json`、ログは `logs/gkill_mcp_<kind>*.log`。詳細は §11 |
 | `gkill_server mcp schema-budget [--update]` | tools/list のバイト量を上限のファイル `src/server/gkill/mcp/tool_schema_budget.json` と比べる。`--update` で上限を書き直す（ソースツリー上でだけ意味を持つ） |
-| `gkill_server install_tools [all\|ffmpeg\|semantic\|semantic_image] [--list\|--remove\|--ignore_path]` | ffmpeg / ffprobe と意味検索のモデルを `$HOME/gkill/tools/` へ入れる（`main/common/install_tools.go`。引数なしは両方）。何度実行してもよく、入っていれば通信しない。サーバは動いていてもよい。`--list` は1行1件で状態を出す（`tool=ffmpeg installed=1 source=gkill version=… path=…`）。失敗したら今までの状態のまま exit 1。詳細は §9.3・§9.5 |
+| `gkill_server install_tools [all\|ffmpeg\|vips\|semantic\|semantic_image] [--list\|--remove\|--ignore_path]` | ffmpeg / ffprobe・vips・文用と画像用の意味検索のモデルを `$HOME/gkill/tools/` へ入れる（`main/common/install_tools.go`。引数なしは `all` と同じで全部。Windows で約 1.3 GB。`catalog.go` の値）。`all` では、その環境で使えないものを理由を出して飛ばす（終了コード 0）。名前を指定したときは exit 1。何度実行してもよく、入っていれば通信しない。サーバは動いていてもよい。`--list` は1行1件で状態を出す（`tool=ffmpeg installed=1 source=gkill version=… path=…`）。失敗したら今までの状態のまま exit 1。詳細は §9.3・§9.5 |
 | `gkill_server autostart <register\|unregister\|start\|stop\|register_semantic_cache\|unregister_semantic_cache\|status>` | Windows のタスク（ログオン時に gkill を起動する・意味検索用のデータを毎日作る）を扱う（`main/common/autostart.go`。**`gkill_server` にのみ登録**）。`stop` と `unregister` は両方のタスクに働く。`status` は何も変えない。詳細は §3.1a・§9.5 |
 
 ## 11. MCP HTTPサーバーのデプロイ

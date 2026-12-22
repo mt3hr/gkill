@@ -469,12 +469,13 @@ write_boot_script() {
   mv -f "$BOOT_SCRIPT.tmp" "$BOOT_SCRIPT"
 }
 
-# 後から追加できるもの（動画のサムネイルと変換に使う ffmpeg・意味検索のモデル）の案内。もう入っているものと、
+# 後から追加できるもの（動画のサムネイルと変換に使う ffmpeg・写真のサムネイルを速く作る vips・意味検索のモデル）の案内。もう入っているものと、
 # インストールしたバージョンの install_tools が対応していないものは出さない（このスクリプトは main から配られるので、
 # 最新リリースの gkill_server がまだ持たないことがある）。
 # データの保存先が gkill_server のデフォルトと違うので --gkill_home_dir を付ける
 print_tools_hint() {
   local tools="tool=ffmpeg installed=0
+tool=vips installed=0
 tool=semantic installed=0
 tool=semantic_image installed=0"
   if [ "$TEST_MODE" = 0 ]; then
@@ -484,6 +485,12 @@ tool=semantic_image installed=0"
     *"tool=ffmpeg installed=0"*)
       say "・動画のサムネイルを出すには、次の1行で ffmpeg をインストールしてください" "To show video thumbnails, install ffmpeg with:"
       say "  gkill_server --gkill_home_dir \"$GKILL_HOME_DIR\" install_tools ffmpeg" "" ;;
+  esac
+  case "$tools" in
+    *"tool=vips installed=0"*)
+      say "・大きい写真のサムネイルを速く作るには、次の1行で vips をインストールしてください（無くてもサムネイルは作れます）" \
+          "To create thumbnails of large photos faster, install vips with (thumbnails also work without it):"
+      say "  gkill_server --gkill_home_dir \"$GKILL_HOME_DIR\" install_tools vips" "" ;;
   esac
   case "$tools" in
     *"tool=semantic installed=0"*)
@@ -496,8 +503,8 @@ tool=semantic_image installed=0"
   esac
   case "$tools" in
     *"tool=semantic_image installed=0"*)
-      say "・写真や動画も、写っているものの文で探すには、次の2行で画像検索のモデル（約 870 MB。データを作る間はメモリを約 1 GB 使います）を入れてください" \
-          "To search photos and videos by a description, install the image search model (about 870 MB; preparing data uses about 1 GB of memory) with:"
+      say "・写真や動画も、写っているものの文で探すには、次の2行で画像検索のモデル（約 870 MB。データを作る間はメモリを約 1 GB 使います）を入れてください。動かないと出たときも、pkg upgrade からやり直します" \
+          "To search photos and videos by a description, install the image search model (about 870 MB; preparing data uses about 1 GB of memory) with these two lines (if it says the model does not run, repeat from pkg upgrade):"
       say "  pkg upgrade" ""
       say "  gkill_server --gkill_home_dir \"$GKILL_HOME_DIR\" install_tools semantic_image" ""
       say "  入れた後、上と同じ generate_semantic_cache を実行します（1枚に数十秒かかることがあります）" \

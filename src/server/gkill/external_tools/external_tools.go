@@ -4,10 +4,10 @@
 // 探すのは dao/reps（サムネイルと互換動画）と api/semantic_search、入れるのは install_tools サブコマンド（main/common）で、
 // 両方がこの1つの実装を見る。片方だけが場所を知っていると「入れたのに使われない」が起きる。
 //
-//   - 探す順: $GKILL_HOME/tools/ffmpeg/ に install_tools が入れたもの → PATH（モデルは $GKILL_HOME/tools/semantic/ だけ）
+//   - 探す順: $GKILL_HOME/tools/ に install_tools が入れたもの → PATH（モデルは $GKILL_HOME/tools/ だけ）
 //   - 探すのは使うたび。起動時に1回だけ見て覚える形にしない（入れた後にサーバの再起動が要るようになる）
 //
-// 経緯と却下案: documents/adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md
+// 経緯と却下案: documents/adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md、documents/adr/1009-install-tools-all-installs-everything.md
 package external_tools
 
 import (
@@ -28,8 +28,7 @@ import (
 const (
 	FFMPEG  = "ffmpeg"
 	FFPROBE = "ffprobe"
-	// VIPS は PATH にあれば使うだけで、install_tools では入れない
-	VIPS = "vips"
+	VIPS    = "vips"
 )
 
 // 見つかったツールの出どころ（Tool.Source と install_tools --list の source=）。

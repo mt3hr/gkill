@@ -212,6 +212,8 @@
     <li>gkill のホームフォルダを変えて動かしているときは、<code>gkill_server --gkill_home_dir "〈ホームフォルダ〉" install_tools ffmpeg</code> のように指定します。</li>
     <li>Android の Termux で gkill_server を動かしているときも同じです（中では <code>pkg install ffmpeg</code> が実行されます）。スマートフォン（Android）のアプリでは使えません。自動で入れられない環境では、手動で入れる方法が表示されます。</li>
     <li>入れると、変換した動画のキャッシュができる分だけ、空き容量を使います。消すときは <code>gkill_server install_tools ffmpeg --remove</code> を実行します。</li>
+    <li>大きい写真のサムネイルを速く作りたいときは、<code>gkill_server install_tools vips</code> を実行します（Windows では約11 MB。無くてもサムネイルは作れます）。Windows のインストーラーの「追加ツール」でも選べます。</li>
+    <li>名前を付けずに <code>gkill_server install_tools</code> を実行すると、<code>ffmpeg</code>・<code>vips</code> と、意味検索・画像検索のモデルを全部入れます（Windows では合わせて1 GB 以上）。その環境で使えないものは、理由を表示して飛ばします。</li>
   </ul>
 
   <h2>スマートフォン（Android）アプリが起動しない／「許可する」の画面のまま</h2>

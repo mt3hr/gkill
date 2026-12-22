@@ -11,7 +11,7 @@
 ;   /GKILLHOME=<ホーム>  /GKILLADDRESS=<127.0.0.1:ポート>  /GKILLTASK=<タスク名>  /GKILLACCOUNTFILE=<無人でカスタムを試す入力>
 ;   /GKILLMAINT=plugins|ai（2回目以降の無人実行で「プラグインを追加・削除する」「AI 連携の設定を変える」を選ぶ）
 ;   /GKILLAI=<AI アプリのカンマ区切り>（無人実行で AI 連携を選ぶ。画面を出さないときだけ有効）
-;   /GKILLTOOLS=ffmpeg|semantic|semantic_image|all|none（all は ffmpeg と文のモデルだけ。none は全部外す）（無人実行で追加ツールをインストール・削除する。書かなければ追加ツールに触らない。画面を出さないときだけ有効）
+;   /GKILLTOOLS=ffmpeg|vips|semantic|semantic_image|all|none（all は全部。ダウンロードは約 1.3 GB。none は全部外す）（無人実行で追加ツールをインストール・削除する。書かなければ追加ツールに触らない。画面を出さないときだけ有効）
 ;   /GKILLSEMANTICTASK=on|off（無人実行で、意味検索用のデータを毎日作るタスクを登録する・消す。書かなければ触らない。画面を出さないときだけ有効）
 ;
 ; AI 連携（MCP）のページは、`gkill_server ai_clients detect` の結果（入っている AI アプリ）を並べるだけ。登録と解除は setup が行う（ADR-1005）。
@@ -345,6 +345,34 @@ ko.ToolFFmpegSystem=ffmpeg(이 PC에 있는 것을 사용하고 있습니다. �
 es.ToolFFmpegSystem=ffmpeg (gkill usa el que ya está en este PC; márquelo para instalar una copia aparte para gkill, descarga de unos %1 MB)
 fr.ToolFFmpegSystem=ffmpeg (gkill utilise celui qui est déjà sur ce PC ; cochez pour installer une copie séparée pour gkill, environ %1 Mo à télécharger)
 de.ToolFFmpegSystem=ffmpeg (gkill verwendet das bereits auf diesem PC vorhandene; auswählen, um eine eigene Kopie für gkill zu installieren, etwa %1 MB Download)
+ja.ToolVips=vips（大きい写真などのサムネイルを速く作る。無くてもサムネイルは作れる。ダウンロードは約 %1 MB、配布元は GitHub の libvips/build-win64-mxe）
+en.ToolVips=vips (creates thumbnails of large photos faster; thumbnails also work without it; about %1 MB to download, from libvips/build-win64-mxe on GitHub)
+zh.ToolVips=vips（更快地生成大尺寸照片等的缩略图；没有它也能生成缩略图；下载约 %1 MB，来自 GitHub 上的 libvips/build-win64-mxe）
+ko.ToolVips=vips(큰 사진 등의 썸네일을 빠르게 만듭니다. 없어도 썸네일은 만들 수 있습니다. 다운로드 약 %1 MB, 배포처는 GitHub의 libvips/build-win64-mxe)
+es.ToolVips=vips (crea más rápido las miniaturas de fotos grandes; sin él también se crean miniaturas; descarga de unos %1 MB desde libvips/build-win64-mxe en GitHub)
+fr.ToolVips=vips (crée plus vite les miniatures des grandes photos ; les miniatures fonctionnent aussi sans lui ; environ %1 Mo à télécharger depuis libvips/build-win64-mxe sur GitHub)
+de.ToolVips=vips (erstellt Vorschaubilder großer Fotos schneller; Vorschaubilder funktionieren auch ohne; etwa %1 MB Download von libvips/build-win64-mxe auf GitHub)
+ja.ToolVipsInstalled=vips %1（インストール済みです。チェックを外すと削除します）
+en.ToolVipsInstalled=vips %1 (installed; uncheck to remove it)
+zh.ToolVipsInstalled=vips %1（已安装；取消勾选即移除）
+ko.ToolVipsInstalled=vips %1(설치되어 있습니다. 선택을 해제하면 제거합니다)
+es.ToolVipsInstalled=vips %1 (instalado; desmárquelo para quitarlo)
+fr.ToolVipsInstalled=vips %1 (installé ; décochez pour le retirer)
+de.ToolVipsInstalled=vips %1 (installiert; zum Entfernen abwählen)
+ja.ToolVipsSystem=vips（この PC にインストール済みのものを使っています。選ぶと gkill 専用のものを別にインストールします。ダウンロードは約 %1 MB）
+en.ToolVipsSystem=vips (gkill is using the one already on this PC; check to install a separate copy for gkill, about %1 MB to download)
+zh.ToolVipsSystem=vips（正在使用这台电脑上已有的版本；勾选后会另外安装 gkill 专用的版本，下载约 %1 MB）
+ko.ToolVipsSystem=vips(이 PC에 있는 것을 사용하고 있습니다. 선택하면 gkill 전용으로 따로 설치합니다. 다운로드 약 %1 MB)
+es.ToolVipsSystem=vips (gkill usa el que ya está en este PC; márquelo para instalar una copia aparte para gkill, descarga de unos %1 MB)
+fr.ToolVipsSystem=vips (gkill utilise celui qui est déjà sur ce PC ; cochez pour installer une copie séparée pour gkill, environ %1 Mo à télécharger)
+de.ToolVipsSystem=vips (gkill verwendet das bereits auf diesem PC vorhandene; auswählen, um eine eigene Kopie für gkill zu installieren, etwa %1 MB Download)
+ja.ToolVipsName=vips（写真のサムネイル）
+en.ToolVipsName=vips (photo thumbnails)
+zh.ToolVipsName=vips（照片缩略图）
+ko.ToolVipsName=vips(사진 썸네일)
+es.ToolVipsName=vips (miniaturas de fotos)
+fr.ToolVipsName=vips (miniatures des photos)
+de.ToolVipsName=vips (Vorschaubilder von Fotos)
 ja.ToolSemantic=意味検索のモデル（言葉が一致しなくても、意味の近い記録を探せるようにする。日本語の記録向け。計算はこの PC の中だけで行い、記録を外へ送らない。ダウンロードは約 %1 MB、配布元は Hugging Face の cl-nagoya/ruri-v3-70m）
 en.ToolSemantic=Meaning search model (finds records that are close in meaning even when the words differ; made for records written in Japanese; everything is computed on this PC and no records are sent out; about %1 MB to download, from cl-nagoya/ruri-v3-70m on Hugging Face)
 zh.ToolSemantic=语义搜索模型（即使词语不一致，也能找到意思相近的记录；适用于日语记录；计算只在这台电脑上进行，不会向外发送记录；下载约 %1 MB，来自 Hugging Face 上的 cl-nagoya/ruri-v3-70m）
@@ -777,6 +805,15 @@ begin
     else
       Result := FmtMessage(CustomMessage('ToolSemanticImage'), [Megabytes]);
   end
+  else if ID = 'vips' then
+  begin
+    if (DetectField(Line, 'source') = 'gkill') and (DetectField(Line, 'update') <> '1') then
+      Result := FmtMessage(CustomMessage('ToolVipsInstalled'), [DetectField(Line, 'version')])
+    else if DetectField(Line, 'source') = 'system' then
+      Result := FmtMessage(CustomMessage('ToolVipsSystem'), [Megabytes])
+    else
+      Result := FmtMessage(CustomMessage('ToolVips'), [Megabytes]);
+  end
   else if ID <> 'ffmpeg' then
     Result := ID
   else if (DetectField(Line, 'source') = 'gkill') and (DetectField(Line, 'update') <> '1') then
@@ -794,6 +831,8 @@ begin
     Result := CustomMessage('ToolSemanticName')
   else if ID = 'semantic_image' then
     Result := CustomMessage('ToolSemanticImageName')
+  else if ID = 'vips' then
+    Result := CustomMessage('ToolVipsName')
   else
     Result := ID;
 end;
@@ -1258,7 +1297,7 @@ begin
       RunSemanticTask('unregister');
     ModelReady := True;
     if TestParam('GKILLTOOLS') = 'none' then
-      RunInstallTools('all semantic_image', ' --remove', 'RemovingTool')
+      RunInstallTools('all', ' --remove', 'RemovingTool')
     else if TestParam('GKILLTOOLS') <> '' then
       ModelReady := RunInstallTools(TestParam('GKILLTOOLS'), ' --ignore_path', 'InstallingTool');
     if ModelReady and (TestParam('GKILLSEMANTICTASK') = 'on') then

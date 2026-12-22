@@ -25,7 +25,7 @@ common/
 ├── generate_plugin_cache_test.go # generate_plugin_cache のテスト（ダミープラグインをヘルパープロセスで起動）
 ├── generate_semantic_cache.go    # generate_semantic_cache サブコマンド（意味検索用のデータを計算してサーバへ送る）
 ├── generate_semantic_cache_test.go # generate_semantic_cache のテスト（モックのサーバを相手にする）
-├── install_tools.go              # install_tools サブコマンド（ffmpeg / ffprobe と意味検索のモデルを入れる。中身は gkill/external_tools）
+├── install_tools.go              # install_tools サブコマンド（ffmpeg / ffprobe・vips と意味検索のモデルを入れる。中身は gkill/external_tools）
 ├── install_tools_test.go         # install_tools のテスト（引数・ホームの決まり方。取得と展開のテストは external_tools 側）
 ├── password_admin.go      # reset_password サブコマンド／ローカル管理者セッションの発行
 ├── password_admin_test.go # password_admin.go のテスト
@@ -132,7 +132,7 @@ cobra のルートコマンドに登録されるサブコマンド群を定義�
 - `reset_password` — パスワードを無効化してリセットURLを再発行（定義は `password_admin.go`）
 - `mcp` — MCP サーバ（`--kind read|write|readwrite`、`--transport`、`--config`。子コマンド `schema-budget`。定義は `mcp.go`、実装は `gkill/mcp` パッケージ）
 - `add_tag` — 検索条件 JSON（FindKyouQuery）に一致する Kyou へタグを付与（定義は `add_tag.go`。稼働中サーバの HTTP クライアント）
-- `install_tools` — ffmpeg / ffprobe と意味検索のモデルを `$GKILL_HOME/tools` へ入れる（定義は `install_tools.go`、実装は `gkill/external_tools` パッケージ）。サーバには触らず、何度実行してもよい
+- `install_tools` — ffmpeg / ffprobe・vips・文用と画像用の意味検索のモデルを `$GKILL_HOME/tools` へ入れる（定義は `install_tools.go`、実装は `gkill/external_tools` パッケージ）。サーバには触らず、何度実行してもよい
 
 ## 関連ドキュメント
 

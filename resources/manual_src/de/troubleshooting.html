@@ -212,6 +212,8 @@
     <li>Wenn Sie gkill mit einem anderen Basisordner betreiben, geben Sie ihn wie in <code>gkill_server --gkill_home_dir "〈Basisordner〉" install_tools ffmpeg</code> an.</li>
     <li>Das gilt auch, wenn gkill_server unter Android in Termux läuft (dabei wird <code>pkg install ffmpeg</code> ausgeführt). Mit der Smartphone-App (Android) lässt es sich nicht nutzen. Wo die automatische Installation nicht möglich ist, wird angezeigt, wie Sie es selbst installieren.</li>
     <li>Nach der Installation werden umgewandelte Videos vorgehalten, die Speicherplatz belegen. Zum Entfernen führen Sie <code>gkill_server install_tools ffmpeg --remove</code> aus.</li>
+    <li>Um Vorschaubilder großer Fotos schneller zu erzeugen, führen Sie <code>gkill_server install_tools vips</code> aus (etwa 11 MB unter Windows; Vorschaubilder funktionieren auch ohne). Sie können es auch auf der Seite „Zusätzliche Werkzeuge“ des Windows-Installationsprogramms auswählen.</li>
+    <li>Wenn Sie <code>gkill_server install_tools</code> ohne Namen ausführen, wird alles installiert: <code>ffmpeg</code>, <code>vips</code> und die Modelle für die Bedeutungssuche und die Bildersuche (unter Windows zusammen mehr als 1 GB). Was in Ihrer Umgebung nicht nutzbar ist, wird mit Angabe des Grundes übersprungen.</li>
   </ul>
 
   <h2>Die Smartphone-App (Android) startet nicht oder bleibt beim Erlauben-Bildschirm</h2>

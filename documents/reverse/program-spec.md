@@ -70,9 +70,9 @@ func InitGkillOptions() {
 読み書きする唯一のディレクトリで、配下は `<user_id>/<name>/` に分かれます。ファイルを触るのは gkill_server だけで、
 MCP も設定画面も HTTP API 経由で使います（[ADR-0634](../adr/0634-per-user-skills-for-mcp.md)）。
 
-`ToolsDir` は `external_tools` パッケージだけが読み書きします。`install_tools` サブコマンドが `tools/ffmpeg/` へ置き、
-サムネイルと互換動画（`dao/reps`）が、動画を扱うたびに「ここ → PATH」の順で探します（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)）。
-意味検索のモデルは `tools/semantic/` に同じ仕組みで置き、意味検索（`api/semantic_search`）が使うたびに探します。
+`ToolsDir` は `external_tools` パッケージだけが読み書きします。`install_tools` サブコマンドが `tools/ffmpeg/` と `tools/vips/` へ置き、
+サムネイルと互換動画（`dao/reps`）が、画像や動画を扱うたびに「ここ → PATH」の順で探します（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)）。
+意味検索のモデルは `tools/semantic/` と `tools/semantic_image/` に同じ仕組みで置き、意味検索（`api/semantic_search`）が使うたびに探します。
 
 ### サーバー再起動メカニズム
 
@@ -663,7 +663,7 @@ Vuetifyで2つのテーマを定義しています。
 | `add_tag` | 検索条件 JSON（FindKyouQuery）に一致する Kyou へタグを付与（`<user_id...> --rules_file <path>`。稼働中サーバの HTTP クライアント。`main/common/add_tag.go`） |
 | `reset_password` | 指定アカウントのパスワードを無効化し、リセットトークンを再発行してURLを表示（`ユーザーID...`）。account.db を直接開く。管理者がパスワードを忘れたときの唯一の復帰経路 |
 | `migrate` | データの形をこのバイナリのバージョンへ移行する（`--dry_run` でやることを並べるだけ）。**サーバを止めて実行する**（稼働中なら止まる）。先に `$GKILL_HOME/backups/` へ設定 DB をコピー、終わったらデータのバージョンを記録する。やることが無ければ何もしない。サーバは移行が済んでいないデータでは起動しない。デスクトップアプリ版（`gkill`）だけは、Android の APK と同じく起動の前に自分で実行する（`MigrateBeforeAppStart`。[ADR-0224](../adr/0224-data-migration-runs-only-by-explicit-migrate.md)。`main/common/migrate.go`） |
-| `install_tools` | 動画のサムネイルと変換に使う ffmpeg / ffprobe と、意味検索のモデルを `$GKILL_HOME/tools` へ入れる（`[all\|ffmpeg\|semantic\|semantic_image]`。引数なしは ffmpeg と文のモデルだけ。`--list` で状態、`--remove` で消す、`--ignore_path` で PATH にあっても gkill 専用に入れる）。配布元から直接取り、大きさと SHA-256 を確認し、動くことを確かめてから切り替える。サーバは動いていてもよく、再起動は要らない（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)。`main/common/install_tools.go`） |
+| `install_tools` | 動画のサムネイルと変換に使う ffmpeg / ffprobe、写真のサムネイルを速く作る vips、文用と画像用の意味検索のモデルを `$GKILL_HOME/tools` へ入れる（`[all\|ffmpeg\|vips\|semantic\|semantic_image]`。引数なしは全部で、その環境で使えないものは理由を出して飛ばす。`--list` で状態、`--remove` で消す、`--ignore_path` で PATH にあっても gkill 専用に入れる）。配布元から直接取り、大きさと SHA-256 を確認し、動くことを確かめてから切り替える。サーバは動いていてもよく、再起動は要らない（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)・[ADR-1009](../adr/1009-install-tools-all-installs-everything.md)。`main/common/install_tools.go`） |
 | `setup` | Windows インストーラーが、ファイルをコピーした後に呼ぶ（止める → 移行 → タスクの登録 → 同梱プラグイン → 起動 → 待つ → アカウント → AI 連携。[ADR-1004](../adr/1004-windows-installer-is-inno-setup-over-subcommands.md)。`main/common/setup.go`）。**`gkill_server` にのみ登録** |
 | `autostart` | Windows のタスクを扱う（`main/common/autostart.go`。**`gkill_server` にのみ登録**）。`register` / `start` はログオン時に gkill を起動するタスク、`register_semantic_cache` / `unregister_semantic_cache` は意味検索用のデータを毎日作るタスク（午前3時から、無くなるまで。電池では動かさない）、`stop` / `unregister` は両方、`status` は登録の状態を1行ずつ出す。毎日のタスクは `gkill_launcher --background_job semantic_cache generate_semantic_cache all` を動かし、ログは `logs/gkill_semantic_cache_console.log`（[ADR-1007](../adr/1007-daily-task-prepares-semantic-cache.md)） |
 | `mcp` | MCP サーバを起動（`--kind read\|write\|readwrite`、`--transport stdio\|http`、`--config <path>`。起動中の gkill_server への HTTP クライアント。`main/common/mcp.go`）。**`gkill_server` にのみ登録**されており、デスクトップアプリ `gkill` からは使えない |

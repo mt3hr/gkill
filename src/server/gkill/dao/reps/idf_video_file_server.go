@@ -131,7 +131,7 @@ func (v *IDFVideoFileServer) ensureServePath(ctx context.Context, rel string, ab
 	// マークが無いと、失敗する動画へアクセスするたびにハードウェアデコードの疎通確認
 	// （最大4種×15秒）と全ffmpegバリアントとフォールバックをやり直すことになる。
 	// 消したいときは clear_cache video <利用者ID>（キャッシュディレクトリごと消える）。
-	if cpErr == nil && hasFailedMarker(compatPath+compatFailedMarkerSuffix) {
+	if cpErr == nil && hasFailedMarker(compatPath+compatFailedMarkerSuffix, compatFailedMarkerValidSince()) {
 		return ensuredVideo{servePath: abs}, true, nil
 	}
 
@@ -322,12 +322,12 @@ func (v *IDFVideoFileServer) CachedCompatNames() (map[string]struct{}, error) {
 		}
 		return nil, err
 	}
-	failedValidSince := failedMarkerValidSince()
+	failedValidSince := compatFailedMarkerValidSince()
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
 		}
-		// ffmpeg を入れる前に付いた失敗のマークは無効にする（failedMarkerValidSince）。集合に入れず、もう一度変換を試みる
+		// ffmpeg を入れる前に付いた失敗のマークは無効にする（compatFailedMarkerValidSince）。集合に入れず、もう一度変換を試みる
 		if strings.HasSuffix(entry.Name(), compatFailedMarkerSuffix) {
 			if info, err := entry.Info(); err == nil && !isFailedMarkerInForce(info, failedValidSince) {
 				continue

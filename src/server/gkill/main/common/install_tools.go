@@ -2,14 +2,16 @@ package common
 
 // 編集前に読む: .claude/skills/gkill-cli-ops/SKILL.md
 //
-// gkill_server install_tools [all|ffmpeg|semantic|semantic_image] [--list] [--remove] [--ignore_path]
+// gkill_server install_tools [all|ffmpeg|vips|semantic|semantic_image] [--list] [--remove] [--ignore_path]
 //
-// gkill が別プロセスとして起動する外部ツール（ffmpeg / ffprobe）と、意味検索のモデルを $GKILL_HOME/tools へ入れる。
+// gkill が別プロセスとして起動する外部ツール（ffmpeg / ffprobe / vips）と、意味検索のモデルを $GKILL_HOME/tools へ入れる。
 //   - 何度実行してもよい。入っていれば通信せずに成功する（配布スクリプトやインストーラーから毎回呼べるように）
+//   - all（引数なしも同じ）は全部。この環境に配布物が無いものは、理由を出して飛ばす。名前で指定したときは失敗にする
 //   - 動いているサーバの再起動は要らない。サーバは使うたびに探す（external_tools.Lookup）
 //   - サーバには触らない。動いていてもいなくてもよく、DB もログも開かない
 //
 // documents/adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md
+// documents/adr/1009-install-tools-all-installs-everything.md（all の中身・飛ばすもの・vips）
 // documents/adr/0118-semantic-search-runs-in-process.md（モデル）
 
 import (
@@ -33,17 +35,18 @@ var (
 
 // InstallToolsCmd は `gkill_server install_tools`。
 var InstallToolsCmd = &cobra.Command{
-	Use: "install_tools [all|ffmpeg|semantic|semantic_image]",
+	Use: "install_tools [all|ffmpeg|vips|semantic|semantic_image]",
 	// 親の PersistentPreRun は logs/gkill.log を開き、ホームにフォルダーを作る。インストーラーは状態を見るだけのために --list を
 	// 呼ぶので、ホームを決めるだけにする（ai_clients.go と同じ形）。
 	// ai_clients と違って環境変数 GKILL_HOME は採らない。サーバが採らないので、サーバの見ない場所へ入れてしまう
 	PersistentPreRun: func(_ *cobra.Command, _ []string) {
 		InitGkillOptions()
 	},
-	Short: "動画のサムネイルと変換に使う ffmpeg / ffprobe と、意味検索のモデルを $GKILL_HOME/tools へ入れる（--list で状態、--remove で消す）",
+	Short: "gkill が使う外部ツール（ffmpeg / ffprobe / vips）と、文用・画像用の意味検索のモデルを $GKILL_HOME/tools へ入れる（名前を省くと全部。--list で状態、--remove で消す）",
 	Example: `  gkill_server install_tools
   gkill_server install_tools --list
   gkill_server install_tools ffmpeg --ignore_path
+  gkill_server install_tools vips
   gkill_server install_tools semantic
   gkill_server install_tools semantic_image
   gkill_server install_tools ffmpeg --remove`,
@@ -68,25 +71,21 @@ func init() {
 }
 
 func runInstallTools(ctx context.Context, out io.Writer, args []string) error {
-	names, err := external_tools.ParsePackageNames(args)
+	selection, err := external_tools.ParsePackageNames(args)
 	if err != nil {
 		return err
 	}
-	if installToolsList && len(args) == 0 {
-		// 名前を省いた一覧には、all に入らないもの（画像の意味検索）も出す。インストーラーがこの結果を並べる
-		names = external_tools.PackageNames
-	}
 	switch {
 	case installToolsList:
-		for _, status := range external_tools.Statuses(names) {
+		for _, status := range external_tools.Statuses(selection.Names) {
 			if _, err := fmt.Fprintln(out, status.Line()); err != nil {
 				return err
 			}
 		}
 		return nil
 	case installToolsRemove:
-		return external_tools.Remove(out, names)
+		return external_tools.Remove(out, selection.Names)
 	default:
-		return external_tools.Install(ctx, out, names, external_tools.InstallOptions{IgnorePath: installToolsIgnorePath})
+		return external_tools.Install(ctx, out, selection, external_tools.InstallOptions{IgnorePath: installToolsIgnorePath})
 	}
 }

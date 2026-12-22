@@ -1,6 +1,6 @@
 ---
 name: gkill-cli-ops
-description: "gkill の CLI サブコマンドと運用（src/server/gkill/main/）の約束。配布する実行ファイルは gkill_server（デスクトップ版 gkill は廃止）、Windows インストーラーが呼ぶ setup / autostart / plugin とウィンドウを出さない起動用 exe gkill_launcher（手順の順序・DB を書かない・作ったアカウントにだけフラグを付ける・config.json を残す・ジョブオブジェクト）、AI アプリへ MCP を登録する ai_clients（gkill が書いたままの項目だけ消す・起動中の Claude Desktop には書かない）、update_cache と add_tag が起動中サーバの HTTP クライアントであること、configs に直接書く自己発行セッションとその権限、add_tag のルール JSON（FindKyouQuery）と rep_types_in_sidebar の展開・拒否する指定・消したタグは付け直すこと、clear_cache のユーザー別派生キャッシュ（thumb/video/zip/plugin）、generate_plugin_cache がプラグインを --gkill-build-cache で単独起動して同期構築すること（結果行 built / no_cache の完全一致・旧バイナリの exit 2 と空 stdout は失敗・稼働中サーバの常駐ビルダと同じ cache.db に2つのプロセスが書く）、ffmpeg と意味検索のモデルを $GKILL_HOME/tools へ入れる install_tools（探すのは使うたび・PATH より先・失敗のマークの期限・--ignore_path）、意味検索用のデータを毎日作るタスク、CLI フラグ一覧、RunE + SilenceUsage/SilenceErrors と errors.Join を扱う。src/server/gkill/main/・gkill_options/・external_tools/・local_rep_cache_path.go を編集するとき、サブコマンドを足すとき必読。「削除したタグが復活する」「キャッシュがディスクを埋める」「ffmpeg を入れたのに使われない」の調査でも必読。"
+description: "gkill の CLI サブコマンドと運用（src/server/gkill/main/）の約束。配布する実行ファイルは gkill_server（デスクトップ版 gkill は廃止）、Windows インストーラーが呼ぶ setup / autostart / plugin とウィンドウを出さない起動用 exe gkill_launcher（手順の順序・DB を書かない・作ったアカウントにだけフラグを付ける・config.json を残す・ジョブオブジェクト）、AI アプリへ MCP を登録する ai_clients（gkill が書いたままの項目だけ消す・起動中の Claude Desktop には書かない）、update_cache と add_tag が起動中サーバの HTTP クライアントであること、configs に直接書く自己発行セッションとその権限、add_tag のルール JSON（FindKyouQuery）と rep_types_in_sidebar の展開・拒否する指定・消したタグは付け直すこと、clear_cache のユーザー別派生キャッシュ（thumb/video/zip/plugin）、generate_plugin_cache がプラグインを --gkill-build-cache で単独起動して同期構築すること（結果行 built / no_cache の完全一致・旧バイナリの exit 2 と空 stdout は失敗・稼働中サーバの常駐ビルダと同じ cache.db に2つのプロセスが書く）、ffmpeg・vips・意味検索のモデルを $GKILL_HOME/tools へ入れる install_tools（探すのは使うたび・PATH より先・失敗のマークの期限・--ignore_path）、意味検索用のデータを毎日作るタスク、CLI フラグ一覧、RunE + SilenceUsage/SilenceErrors と errors.Join を扱う。src/server/gkill/main/・gkill_options/・external_tools/・local_rep_cache_path.go を編集するとき、サブコマンドを足すとき必読。「削除したタグが復活する」「キャッシュがディスクを埋める」「ffmpeg を入れたのに使われない」の調査でも必読。"
 ---
 
 # CLI サブコマンドと運用の約束
@@ -87,13 +87,21 @@ JSON の読み込みは厳格で、次の指定は**サーバに触る前に exi
   - Claude Code は公式 CLI（`claude mcp add <名前> --scope user -e … -- …`。名前を `-e` より前に置く）。ほかはバックアップ → 一時ファイルから差し替え → 読み直し。JSON はキーの並びを保ち、TOML は目印のコメントで囲んだブロックを足すだけで、書く前に全体を解析し、正しい TOML にならないなら書かない
   - `detect` はホームに何も作らない（親の `PersistentPreRun` のログ初期化を通さない）。インストーラーはインストールの前に呼ぶ
 
-**`install_tools [all|ffmpeg|semantic|semantic_image] [--list|--remove|--ignore_path]` は ffmpeg / ffprobe を `$GKILL_HOME/tools/ffmpeg/` へ、意味検索のモデルを `tools/semantic/` へ入れる。**（ADR-1006、2026-12-16。`main/common/install_tools.go` は引数だけで、中身はパッケージ `external_tools`）サーバには触らず、DB もログも開かない。
+**`install_tools [all|ffmpeg|vips|semantic|semantic_image] [--list|--remove|--ignore_path]` は、ffmpeg / ffprobe・vips・意味検索のモデル（文用と画像用）を `$GKILL_HOME/tools/<名前>/` へ入れる。**（ADR-1006・ADR-1009。`main/common/install_tools.go` は引数だけで、中身はパッケージ `external_tools`）サーバには触らず、DB もログも開かない。
+- **`all`（引数なしも同じ）は扱うものの全部。入れる・見る・消すで同じ一覧（`PackageNames`）を使う。**（ADR-1009、2026-12-22）消す側だけ別の一覧にすると、対象を足したときに消し残しが出る（画像用のモデル 約 890 MB が残っていた。`catalog.go` の値）
+  - `all` から来たもののうち、その環境向けの配布物が無い・glibc が古いものは、理由を出して飛ばし、終了コードは 0。**名前で指定したときは失敗にする。** 配布スクリプトが毎回 `all` を呼ぶので、直しようのない理由で失敗させない
+  - ダウンロードの失敗・ハッシュの不一致・入れたのに動かない場合は、`all` でも失敗にする（残りは続ける）。飛ばす扱いを広げると、もう一度実行すれば直る失敗に気付けなくなる
+  - `--remove` は、その環境で入れられるかを調べない。PATH や `pkg` のものは消さない
 - **探す・入れるは `external_tools` の1か所だけ。** 探す順は「install_tools が入れたもの → PATH」で、使うたびに探す（結果は2秒だけ使い回す）。`exec.Command("ffmpeg", …)` のように名前で起動したり、起動時に1回だけ探して覚えたりしないこと —— 入れたのに使われない、がエラーも警告も出ずに起きる（`dao/reps/idf_ffmpeg_input_formats_test.go` がソースをスキャンし、見つけたら失敗する）
 - **配布物の表（`catalog.go`）はバージョンを固定した https の URL・大きさ・SHA-256 の組。** 「最新版」の URL にしない（ハッシュ値で確かめられない）。バージョンを上げるときは3つ（Linux は必要な glibc のバージョン `MinGlibc` も）を揃えて直し、実際に入れて**サムネイルと動画の変換の両方**を確かめる（ffmpeg 9 で `-vsync` が無くなり、変換だけが全部失敗した。手元の古い ffmpeg で実行するテストでは気付けない）。GPL の ffmpeg なので gkill の配布物には入れない
+- **vips は Windows なら libvips の公式ビルドの web 版、Termux なら `pkg` の `libvips`。** Linux と macOS は、入れるコマンドを案内するだけにする（`sudo` は gkill から実行しない）。動作確認は `vips --version`（出力が `vips-` で始まる。ffmpeg の `-version` とは形が違うので `toolVersionChecks` で分ける）。バージョンを上げるときは、サムネイルを作る引数のまま各形式を作れるかを確かめる
+- **取り出すファイル名は環境で違う。** Windows の ARM64 だけ、CPU の部品が `ggml-cpu.dll` の1つ。llama.cpp のバージョンを上げるときは4つの環境の中身の名前を見て、`install_all_test.go` の表も直す（取り出し忘れは、約 890 MB をダウンロードした後の確認で初めて分かる。`catalog.go` の値）
+- **モデルのファイルは使い回す。** 今入っているバージョンに大きさと SHA-256 が同じファイルがあれば、取らずにハードリンクする（`reuseInstalledFile`）。動かすプログラムだけを新しくするときは `semanticImageEngineVersion` だけを変え、`SemanticImageModelVersion` は変えない（変えると画像のデータが全部作り直しになる）
+- **画像用のモデルを動かす `llama-server` は CPU 版。** Vulkan 版は、CPU で作ったデータと GPU で作ったデータが十分に一致しなかったので採らなかった（ADR-1009）
 - **意味検索のモデルは、どの環境でも同じもの**（Hugging Face のコミットを固定した URL。zip ではなくファイル3つ）。ffmpeg と違うのは、Termux でも `pkg` を使わないこと、`-version` の代わりに読み込んで1文を計算して確かめること、`--ignore_path` が関係しないこと
   - **`SemanticModelVersion` を変えない。** 作ったデータと一緒に保存していて、変えると利用者のデータが全部作り直しになる。モデルを本当に替えるときだけ変える
-  - **画像検索のモデル（`semantic_image`。約 890 MB。`catalog.go` の値）は `all` に入れない。** 使わない人に取らせない。Termux だけは `pkg` の `llama-cpp` を使い、先に `pkg upgrade` が要る（古い部品が混ざると起動しない）。入れた後に、違う2枚の画像から違うベクトルができることを確かめる
-  - 引数なし（`all`）は文のモデルの約 280 MB も取る。ffmpeg だけを案内する文では `install_tools ffmpeg` と書く
+  - 画像検索のモデル（`semantic_image`）は約 890 MB（`catalog.go` の値）。Termux だけは `pkg` の `llama-cpp` を使い、先に `pkg upgrade` が要る（古い部品が混ざると起動しない）。入れた後に、違う2枚の画像から違うベクトルができることを確かめる
+  - 引数なし（`all`）は Windows で約 1.3 GB を取る（`catalog.go` の値）。1つだけを案内する文では `install_tools ffmpeg` のように名前を書く
 - **新しいバージョンのフォルダーへ置く → `-version` が動くことを確かめる → `installed.json` を差し替える**の順を崩さない。逆にすると、途中で失敗したときに今まで使えていた ffmpeg まで失う。前のバージョンのフォルダーはその場で消さない（動いている ffmpeg が使用中のことがある。次の実行で24時間より古ければ消す）
 - **何度呼んでも成功する**（入っていれば通信しない）。配布スクリプトが毎回呼ぶので、何度実行しても同じ結果になる性質を崩さない。`--list` はホームに何も作らない（1行1件。空白を含みうる `path=` は必ず最後）
 - **インストーラーが出力を読んでいる。** `--list` の項目の名前、進み具合が改行つきの1行であること、失敗の理由が `install_tools` で始まる1行であることを変えない（`windows_installer.test.mjs` が両側を比べて検査する）。`setup` の中からは呼ばない（ダウンロードの間 gkill が止まったままになる）
@@ -163,5 +171,6 @@ Windowsでの世代ごとのローテーション、無効にしたときにロ�
 - [ADR-0323 プラグインは config.json の language で7言語に訳し、記録の値も訳す](../../../documents/adr/0323-plugins-translate-by-config-language.md)
 - [ADR-1005 AI アプリへの MCP 登録は ai_clients が行い、gkill が書いたままの項目だけを外す](../../../documents/adr/1005-installer-registers-gkill-to-ai-clients.md)
 - [ADR-1006 ffmpeg は install_tools が $GKILL_HOME/tools に置き、使うたびに探す](../../../documents/adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)
+- [ADR-1009 install_tools all は全部入れ、入れられないものだけを飛ばす](../../../documents/adr/1009-install-tools-all-installs-everything.md)
 - [ADR-1007 意味検索用のデータを毎日作るタスク](../../../documents/adr/1007-daily-task-prepares-semantic-cache.md)
 - [ADR-0118 意味検索は gkill の中で計算し、データは generate_semantic_cache だけが作る](../../../documents/adr/0118-semantic-search-runs-in-process.md)

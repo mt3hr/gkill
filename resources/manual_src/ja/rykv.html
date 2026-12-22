@@ -120,7 +120,7 @@
   <p>「意味」で探すと、記録に書いた文だけでなく、次のものも一緒に探します。</p>
   <ul>
     <li><strong>ファイルの中</strong> — 付いている PDF・Word・Excel・PowerPoint・テキスト・ZIP などの中に書いてあることを探します。見つかった記録には「3ページ」のように、どこにあったかが出ます。</li>
-    <li><strong>画像・動画・録音</strong> — 写っているものや聞こえることを、文で探します。「海辺の夕焼け」のように、見たままを書くと見つかりやすくなります。使うには、gkill を動かしているパソコンで <code>gkill_server install_tools semantic_image</code>（約890 MB）を実行してから、もう一度 <code>gkill_server generate_semantic_cache all</code> を実行します。データを作る間は約1 GB のメモリを使い、画像1枚に数秒かかるので、写真が多いと何日もかかります。<code>--max_minutes 60</code> を付けると60分でやめ、次は続きから作ります。新しいものから作るので、途中でも最近の写真は探せます。</li>
+    <li><strong>画像・動画・録音</strong> — 写っているものや聞こえることを、文で探します。「海辺の夕焼け」のように、見たままを書くと見つかりやすくなります。使うには、gkill を動かしているパソコンで <code>gkill_server install_tools semantic_image</code>（約890 MB）を実行してから、もう一度 <code>gkill_server generate_semantic_cache all</code> を実行します。データを作る間は約1 GB のメモリを使い、画像1枚に数秒かかるので、写真が多いと何日もかかります。<code>--max_minutes 60</code> を付けると60分でやめ、次は続きから作ります。新しいものから作るので、途中でも最近の写真は探せます。Android の Termux では、先に <code>pkg upgrade</code> を実行します（画像検索のモデルが動かないと出たときも同じです）。</li>
   </ul>
 
   <h3 id="similar">ある記録に似た記録を探したい</h3>

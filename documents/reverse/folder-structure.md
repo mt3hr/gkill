@@ -199,7 +199,7 @@ src/server/
     ├── dvnf/                       # DVNF（DeVice Name Folder Naming Framework）
     │   ├── dvnf.go                 # DVNFコア（タイムスタンプベース命名）
     │   └── cmd/                    # DVNFコマンド（get/copy/move）
-    ├── external_tools/             # 外部ツール（ffmpeg / ffprobe / vips）と意味検索のモデルを探す・入れる（dao/reps と install_tools サブコマンドの両方が使う。ADR-1006）
+    ├── external_tools/             # 外部ツール（ffmpeg / ffprobe / vips）と意味検索のモデルを探す・入れる（dao/reps と install_tools サブコマンドの両方が使う。ADR-1006・ADR-1009）
     │   ├── external_tools.go       # 探す（$HOME/gkill/tools/ → PATH）
     │   ├── catalog.go              # 環境ごとの配布物の表（バージョンを固定した URL・大きさ・SHA-256）
     │   ├── download.go             # 取得・検証・展開
@@ -224,7 +224,7 @@ src/server/
         │   ├── autostart.go        # autostart サブコマンド（ログオン時タスクと、意味検索用のデータを毎日作るタスク。Windows 専用）
         │   ├── plugin_install.go   # plugin サブコマンド（同梱プラグインを利用者のフォルダへ置く・外す）
         │   ├── ai_clients.go       # ai_clients サブコマンド（AI アプリに MCP を登録する・外す。_files.go が JSON/TOML の編集）
-        │   ├── install_tools.go    # install_tools サブコマンド（ffmpeg / ffprobe と意味検索のモデルを $HOME/gkill/tools/ へ入れる。中身は external_tools）
+        │   ├── install_tools.go    # install_tools サブコマンド（ffmpeg / ffprobe・vips と意味検索のモデルを $HOME/gkill/tools/ へ入れる。中身は external_tools）
         │   ├── gkill_options/      # CLIフラグ・ディレクトリ構造定義
         │   ├── gkill_log/          # ログ設定
         │   └── threads/            # ゴルーチンプール（セマフォ）
@@ -491,7 +491,7 @@ $HOME/gkill/
 │   ├── gkill_mcp_read.log             # Read MCPサーバの統合ログ（gkill_log の別名ファイル群。レベル別の gkill_mcp_read_{error,warn,info,access,debug,trace,trace_sql}.log も同じプレフィックス）
 │   ├── gkill_mcp_write.log            # Write MCPサーバ（同上）
 │   └── gkill_mcp_readwrite.log        # Read/Write MCPサーバ（同上）
-├── tools/                  # install_tools が入れた外部ツール（ffmpeg/。ADR-1006）と意味検索のモデル（semantic/。ADR-0118）
+├── tools/                  # install_tools が入れた外部ツール（ffmpeg/・vips/。ADR-1006・ADR-1009）と意味検索のモデル（semantic/・semantic_image/。ADR-0118・ADR-0123）
 └── tls/                    # TLS証明書（オプション）
     ├── cert.cer
     └── key.pem

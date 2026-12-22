@@ -25,6 +25,7 @@
 
 - 文のデータは作り直さない。画像のデータは別のファイル（`image_vectors.bin`）に分け、バージョンも別に持つ
 - 画像のモデルは `install_tools semantic_image` で別に入れる。`install_tools all` とインストーラーの標準では入れない（取得が約 890 MB、動かすのに約 1 GB のメモリが要るため。どちらもモデルの配布ファイルの大きさとベンチ）
+  - （2026-12-22 追記、[ADR-1009](1009-install-tools-all-installs-everything.md)）`install_tools all` で入るようにした。名前が「全部」なのに入らず、消すときにも残ったため。インストーラーの標準で入れないこと（初めはチェックなし）は変えていない
 - モデルが入っていない環境では、画像は探さない。文の検索は今までどおり動く
 
 ### ベクトルは 512 次元に縮めて int8 で持つ
@@ -38,6 +39,7 @@
 - 使うときに起動し、10分使わなければ止める。gkill が異常終了しても残らないようにする（Windows はジョブオブジェクト、Linux / Android は親の終了の検知）
 - 画像は `/v1/embeddings` の `input[].content[]` で渡す。**`/embedding` の `image_data` は、画像を無視したベクトルが成功として返る**ので使わない。導入したときに、違う2枚の画像から違うベクトルができることを確かめる
 - CPU だけで動く。GPU 対応の `llama-server` を自分で入れている人は `--semantic_gpu_layers` で使える。起動できなければ CPU でやり直す
+  - （2026-12-22 追記、[ADR-1009](1009-install-tools-all-installs-everything.md)）install_tools が入れるものを Vulkan 版に替える案は、CPU と GPU のベクトルが十分に一致しなかったので見送った
 
 ### 近さは、モデルごとに別のものとして扱う
 
@@ -138,5 +140,5 @@ OCR は Tesseract 5 の日本語で1枚 約0.9秒（ベンチ）。
 - `src/server/gkill/semantic_engine/semantic_engine_test.go` — 起動・GPU から CPU への切り替え・やり取りの形・止まったときの区別
 - `src/server/gkill/api/semantic_search/select_matches_test.go` — 複数の対象を並べたときに、1つの対象で上位が埋まらないこと・元の近さと順位が残ること
 - `src/server/gkill/api/gkill_server_api/semantic_files_test.go` — 画像のデータの作成と、似た画像
-- `src/server/gkill/external_tools/external_tools_test.go` — `all` に画像のモデルが入らないこと
+- `src/server/gkill/external_tools/external_tools_test.go` — 名前の指定の読み取り（`all` に画像のモデルが入ること）
 - `src/tools/__tests__/windows_installer.test.mjs` — インストーラーの追加ツールに文言があること
