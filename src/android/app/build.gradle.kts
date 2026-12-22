@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.gkill_android.mobile_app.src.gkill.mt3hr.gkill"
-    // androidx 1.19.0 系が compileSdk 37 以上を要求する。
+    // androidx 1.19.0 以降が compileSdk 37 以上を要求する。
     // targetSdk は実行時挙動が変わるため 36 のまま据え置く。
     compileSdk = 37
 

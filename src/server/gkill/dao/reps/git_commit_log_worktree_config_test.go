@@ -4,7 +4,7 @@ package reps
 //
 // `git worktree add` の後に worktree ごとの設定（config.worktree）を書くツール
 // （Claude のデスクトップアプリの worktree など）は、本体の .git/config に
-// `[extensions] worktreeConfig = true` を足す。go-git v5.19.4 はこの拡張を
+// `[extensions] worktreeConfig = true` を足す。go-git v5.19.5 はこの拡張を
 // 「未対応」として PlainOpen を失敗させるので、`$HOME/Git/*` に並んだ1本が
 // rep の読み込み失敗として切り離され、検索のたびに「〈rep名〉の読み込みに失敗しました」
 // の警告が出ていた。gkill はコミットログを読むだけで worktree ごとの設定を使わないので、

@@ -252,7 +252,7 @@ src/android/
     └── gradle-wrapper.jar
 ```
 
-- compileSdk=37, targetSdk=36, minSdk=26（compileSdk だけ 37 なのは androidx 1.19.0 系の要求。targetSdk は実行時挙動が変わるため 36 のまま）
+- compileSdk=37, targetSdk=36, minSdk=26（compileSdk だけ 37 なのは androidx 1.19.0 以降の要求。targetSdk は実行時挙動が変わるため 36 のまま）
 
 ### src/wear_os/ — Wear OSアプリ
 

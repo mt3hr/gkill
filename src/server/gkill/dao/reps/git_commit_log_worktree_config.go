@@ -4,7 +4,7 @@ package reps
 //
 // `git worktree add` の後に worktree ごとの設定（`.git/worktrees/<名前>/config.worktree`）を書くツールは、
 // 本体の .git/config に `[extensions] worktreeConfig = true` を足す（Claude のデスクトップアプリの
-// worktree がそうする）。go-git v5.19.4 の verifyExtensions は拡張名を小文字にしてから
+// worktree がそうする）。go-git v5.19.5 の verifyExtensions は拡張名を小文字にしてから
 // 大文字混じりの許可表（"worktreeConfig"）と比べるので、本来 repositoryformatversion 0 で
 // 許される拡張なのに「未対応」として PlainOpen を失敗させる。そのリポジトリは rep の読み込み失敗として
 // 切り離され、検索のたびに「〈rep名〉の読み込みに失敗しました」の警告が出る。
