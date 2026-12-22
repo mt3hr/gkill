@@ -122,7 +122,7 @@ Vitest
 | `src/client/__tests__/unit/classes/dnote-correlation-matrix-layout.test.ts` | 相関マトリクスのレイアウト計算 |
 | `src/client/__tests__/unit/classes/kyou-attached-tags-nowrap-source-scan.test.ts` | 付随タグの折り返し指定をソーススキャンで確かめる |
 | `src/client/__tests__/unit/classes/kyou-detail-pane-attached-source-scan.test.ts` | 詳細ペインが付随データを出す処理のつながりをソーススキャンで確かめる |
-| `src/client/__tests__/unit/classes/theme-color.test.ts` | 端末の通知バーの色（`<meta name="theme-color">`）が、画面の上のバーの色と同じになること。テーマの切り替えと、戻したとき。Android アプリが画面の下の部分に使う背景色（`data-background`）も変わること。最初の色（`index.html` と PWA の manifest）がライトテーマのバーと同じこと、`main.ts` が最初の await より前に色を合わせること |
+| `src/client/__tests__/unit/classes/theme-color.test.ts` | PWA の manifest に `theme_color` を出さないこと（出すと画面の一番下がその色に固定される）。端末の通知バーの色（`<meta name="theme-color">`）が、画面の上のバーの色と同じになること。テーマの切り替えと、戻したとき。Android アプリが画面の下の部分に使う背景色（`data-background`）も変わること。最初の色（`index.html` と PWA の manifest）がライトテーマのバーと同じこと、`main.ts` が最初の await より前に色を合わせること |
 | `src/client/__tests__/unit/classes/google-map-locale.test.ts` | 地図へ渡す表示言語と地域。言語タグから地域を取ること（`ja-JP` → `JP`、数値の地域は採らない）、ロケールが `Ref` でもただの文字列でも読めること、取れないときに `undefined` ではなく空文字・`ja` になること |
 | `src/client/__tests__/unit/classes/choose-ui-locale.test.ts` | 画面の表示言語の決め方。設定で選んだ言語（Cookie）が先、無ければ `en-US` のような地域付きのブラウザの言語から主言語を取り、7言語のどれでも Windows の言語に合う言語で開くこと、繁体字の中国語も zh で開くこと、どれにも当たらなければ英語。以前は Cookie が無いと `ja` を書き込んでいて、英語の PC でも必ず日本語で開いた |
 | `src/client/__tests__/unit/classes/google-map-options-source-scan.test.ts` | 地図を描くビューが表示言語と地域をローダへ渡していることをソーススキャンで確かめる。渡さないと読み込み URL に `undefined` が入り、ラベルが表示言語に従わない。ローダは最初の1回だけを採るので、2つの地図が同じ1実装から値を取っていることも確かめる |

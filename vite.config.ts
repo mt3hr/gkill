@@ -225,11 +225,12 @@ export default defineConfig(({ command }) => {
           // マージされる。デフォルトのまま放置すると「ビルドは通るが表示だけ違う」形の不具合になるので、
           // デフォルトと同じ値になるものも含めて明示的に固定すること。
           //
-          // Android Chrome のPWAは、ページが表示されるまでのステータスバー色をここから取る。表示後は
-          // <meta name="theme-color"> の色になり、テーマの切り替えにも合わせて変わる (classes/theme-color.ts)。
-          // 未指定だとデフォルトの '#42b883' (Vueのブランド色) が入り、
-          // 画面最上部だけがアプリバー (color="app-bar") と違う緑になる
-          theme_color: '#2672ed',
+          // theme_color は manifest に出さない (undefined の項目は JSON に出ない)。新しい Android Chrome は、
+          // インストールしたPWAの画面の一番下 (ナビゲーションバーの部分) をこの色で塗り、ページからは変えられない。
+          // 色を書くとダークテーマでも明るい青のまま残る。出さなければ、端末のライト・ダークに合った色になる。
+          // ステータスバーは <meta name="theme-color"> の色になり、テーマの切り替えにも合わせて変わる (classes/theme-color.ts)。
+          // 行ごと消すとデフォルトの '#42b883' (Vueのブランド色) が入り、一番下が緑になる
+          theme_color: undefined,
           // 起動スプラッシュの背景。manifestはテーマ切り替えに追従できないので、
           // デフォルトテーマ (gkill_theme) の background に合わせた固定値にする。
           // ダークテーマ利用時は起動時だけ白くなるが、これは避けられない

@@ -81,10 +81,15 @@ describe('通知バーの色', () => {
         expect(() => start('gkill_dark_theme')).not.toThrow()
     })
 
-    test('スクリプトが動く前の色（index.html と PWA の manifest）は、ライトテーマの上のバーと同じ', () => {
+    test('スクリプトが動く前の色（index.html）は、ライトテーマの上のバーと同じ', () => {
         expect(read('index.html')).toContain(`<meta name="theme-color" content="${light}">`)
-        expect(read('vite.config.ts')).toContain(`theme_color: '${light}'`)
         expect(dark).not.toBe(light)
+    })
+
+    test('PWA の manifest には theme_color を出さない', () => {
+        // 色を書くと、Android Chrome が画面の一番下をその色で塗り、ダークテーマでも変えられない。
+        // 行ごと消すと、vite-plugin-pwa のデフォルトの緑が入る
+        expect(read('vite.config.ts')).toMatch(/^\s*theme_color: undefined,\r?$/m)
     })
 
     test('main.ts は、最初の await より前にテーマを決めて色を合わせる', () => {
