@@ -17,6 +17,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/mt3hr/gkill/src/server/gkill/semantic_engine"
 )
 
 // publishFile は、モックの配布サーバにファイルを1つ置き、その表を返す。
@@ -229,6 +231,68 @@ func TestInstallVIPSOnTermuxUsesPkg(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	if err := i.installSelected(t.Context(), mustParse(t, "all"), InstallOptions{}); err == nil || !strings.Contains(err.Error(), "pkg upgrade") {
 		t.Errorf("案内が出ていない: %v", err)
+	}
+}
+
+// Termux では、GPU で計算する部品も pkg で入れる。利用者が別の読み込み役（vulkan-loader-generic）を入れていれば、それを消さない。
+func TestInstallGPUPartOnTermux(t *testing.T) {
+	const backend, loader = "libggml-vulkan.so", "libvulkan.so"
+	installBoth, uninstall := "install -y llama-cpp-backend-vulkan vulkan-loader-android", "uninstall -y llama-cpp-backend-vulkan"
+	gpu := []semantic_engine.Device{{ID: "Vulkan0", Name: "Phone GPU"}}
+	for name, c := range map[string]struct {
+		existing   []string
+		installErr error
+		devices    []semantic_engine.Device
+		listErr    error
+		want       []string
+		wantOut    string
+	}{
+		"GPU がある":             {nil, nil, gpu, nil, []string{installBoth}, "Phone GPU"},
+		"GPU が見えない":           {nil, nil, nil, nil, []string{installBoth}, "使える GPU が見つからない"},
+		"読み込み役がもうある":          {[]string{loader}, nil, gpu, nil, []string{"install -y llama-cpp-backend-vulkan"}, "Phone GPU"},
+		"両方ある":                {[]string{backend, loader}, nil, nil, nil, nil, ""},
+		"入れられなくても続ける":         {nil, errors.New("no network"), nil, nil, []string{installBoth}, "CPU で計算します"},
+		"読み込むだけで止まるなら外す":      {nil, nil, nil, errors.New("crashed"), []string{installBoth, uninstall}, "外して CPU"},
+		"前からある部品は、動かなくても外さない": {[]string{backend}, nil, nil, errors.New("crashed"), []string{"install -y vulkan-loader-android"}, ""},
+	} {
+		site := newFakeSite(t)
+		i, out := newTestInstallerOfAll(t, site)
+		dist := site.publishImageModel(t, "unused")
+		dist.Archives = dist.Archives[1:] // Termux で取るのはモデルだけ
+		i.platform, i.distributions[PackageSemanticImage] = "android/arm64", map[string]distribution{termuxPlatform: dist}
+		prefix := t.TempDir()
+		i.termuxPkg = filepath.Join(prefix, "bin", "pkg")
+		putToolsOnPath(t, LlamaServer)
+		if err := os.MkdirAll(filepath.Join(prefix, "lib"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for _, fileName := range c.existing {
+			if err := os.WriteFile(filepath.Join(prefix, "lib", fileName), nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		commands := []string{}
+		i.runCommand = func(_ context.Context, _ io.Writer, _ string, args ...string) error {
+			commands = append(commands, strings.Join(args, " "))
+			return c.installErr
+		}
+		i.listDevices = func(context.Context, string) ([]semantic_engine.Device, error) { return c.devices, c.listErr }
+		if err := i.install(t.Context(), PackageSemanticImage, InstallOptions{}); err != nil {
+			t.Errorf("%s: GPU の部品のせいで失敗している: %v", name, err)
+		}
+		if !slices.Equal(commands, c.want) || !strings.Contains(out(), c.wantOut) {
+			t.Errorf("%s: 実行したもの = %q, want %q\n%s", name, commands, c.want, out())
+		}
+
+		// モデルを前に入れてあった端末でも、足りない部品を入れる。モデルは取り直さない
+		commands, c.installErr = nil, nil
+		requests := site.requestCount()
+		if err := i.install(t.Context(), PackageSemanticImage, InstallOptions{}); err != nil {
+			t.Errorf("%s: 2回目 = %v", name, err)
+		}
+		if !slices.Equal(commands, c.want) || site.requestCount() != requests {
+			t.Errorf("%s: 2回目に実行したもの = %q, want %q", name, commands, c.want)
+		}
 	}
 }
 

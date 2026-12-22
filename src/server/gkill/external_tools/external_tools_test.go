@@ -29,6 +29,7 @@ import (
 
 	"github.com/mt3hr/gkill/src/server/gkill/cli_lang"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
+	"github.com/mt3hr/gkill/src/server/gkill/semantic_engine"
 )
 
 func TestMain(m *testing.M) {
@@ -165,6 +166,9 @@ func newTestInstaller(t *testing.T, site *fakeSite, dist distribution) (*install
 		verify:        func(context.Context, string, string) error { return nil },
 		runCommand: func(context.Context, io.Writer, string, ...string) error {
 			return errors.New("runCommand must not be called")
+		},
+		listDevices: func(context.Context, string) ([]semantic_engine.Device, error) {
+			return nil, errors.New("listDevices must not be called")
 		},
 		out: out,
 	}, out

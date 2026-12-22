@@ -840,7 +840,9 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
     - GPU が起動しない・途中で止まったときは、その回の残りを CPU で続ける。CPU で作ったデータと GPU で作ったデータは混ざってよく、作り直しは要らない
     - 計算する間は、GPU のメモリを約 1.2 GB 使う（ベンチ）。毎日のタスクでも同じ。使いたくなければ `--image_device cpu` を付ける
     - 測った結果はモデルのフォルダーの `image_device.json` に置く。GPU を替えると測り直す。ドライバーを新しくしたときなどに測り直したければ、このファイルを消す
-    - Termux では CPU だけを使う。Linux では Vulkan のライブラリ（`libvulkan.so.1`）と GPU のドライバーが要る。無ければ CPU で動く
+    - Termux では、`install_tools semantic_image` が GPU 用のパッケージ（`llama-cpp-backend-vulkan` と `vulkan-loader-android`）も入れる。前からモデルを入れてある端末でも、もう一度実行すると足される。`vulkan-loader-generic` を入れてある端末では、それを残すので、スマホの GPU が見つからず CPU で動くことがある
+    - 測っている途中で2回止まると（スマホでメモリが足りないときなど）、GPU を試すのをやめて CPU で動く。もう一度試すには `image_device.json` を消す
+    - Linux では Vulkan のライブラリ（`libvulkan.so.1`）と GPU のドライバーが要る。無ければ CPU で動く
 - **進み具合は、サーバ設定と設定画面の「意味検索の状態」で見る。** 作った数・残り・読めなかったファイル・データの大きさが出る
 - **毎日作るには、Windows では `gkill_server autostart register_semantic_cache` でタスクを登録する**（インストーラーの「追加ツール」のページでも選べる。[ADR-1007](../adr/1007-daily-task-prepares-semantic-cache.md)）
   - 毎日午前3時に作り始め、未作成の分が無くなるまで続ける（時間の上限は無い）。PC が動いていなかった日は、次に使い始めたときに動く。電池では動かず、電池に切り替わると止まる。止まったら、次の日に続きから作る
