@@ -97,12 +97,14 @@ JSON の読み込みは厳格で、次の指定は**サーバに触る前に exi
 - **vips は Windows なら libvips の公式ビルドの web 版、Termux なら `pkg` の `libvips`。** Linux と macOS は、入れるコマンドを案内するだけにする（`sudo` は gkill から実行しない）。動作確認は `vips --version`（出力が `vips-` で始まる。ffmpeg の `-version` とは形が違うので `toolVersionChecks` で分ける）。バージョンを上げるときは、サムネイルを作る引数のまま各形式を作れるかを確かめる
 - **取り出すファイル名は環境で違う。** Windows の ARM64 だけ、CPU の部品が `ggml-cpu.dll` の1つ。llama.cpp のバージョンを上げるときは4つの環境の中身の名前を見て、`install_all_test.go` の表も直す（取り出し忘れは、約 890 MB をダウンロードした後の確認で初めて分かる。`catalog.go` の値）
 - **モデルのファイルは使い回す。** 今入っているバージョンに大きさと SHA-256 が同じファイルがあれば、取らずにハードリンクする（`reuseInstalledFile`）。動かすプログラムだけを新しくするときは `semanticImageEngineVersion` だけを変え、`SemanticImageModelVersion` は変えない（変えると画像のデータが全部作り直しになる）
-- **画像用のモデルを動かす `llama-server` は Vulkan 版。GPU を使うのは `generate_semantic_cache` の画像と録音だけ。**（[ADR-0130](../../../documents/adr/0130-compute-images-on-the-fastest-device.md)）`semantic_image_device.go` が CPU と GPU を測り、CPU の2倍以上速い GPU（コードの定数）を選ぶ。検索文の計算と、入れた後の確認は CPU のまま
+- **画像用のモデルを動かす `llama-server` は Vulkan 版。GPU を使うのは `generate_semantic_cache` の画像と録音だけ。**（[ADR-0130](../../../documents/adr/0130-compute-images-on-the-fastest-device.md)）`semantic_image_device.go` が CPU と、GPU のいろいろな計算のしかた（`gpuMethods`）を測り、CPU と同じ値になる中で一番速いものを保存して使う。検索文の計算と、入れた後の確認は CPU のまま
   - **Termux では、GPU の部品も `pkg` で入れる**（`installGPUPartByTermuxPkg`）。入れられなくても失敗にしない
     - 端末のドライバーには、`LD_LIBRARY_PATH` でつなぐ（`gpuLibraryDir`）。リンクは `$PREFIX` の中に作る（共有ストレージには作れない）。`vulkan-loader-android` は入れない（`ffmpeg` と一緒に入る `vulkan-loader-generic` が消える）
     - 渡すのは GPU を使うときだけ。CPU のときにも渡すと、ドライバーの不具合で CPU でも計算できなくなる
     - **Termux の動きは、`ffmpeg` も入れた状態で確かめる。** 入れずに確かめて、ふつうの端末で GPU が見えないことを見落とした
-  - 測る前に回数を書き、測り終えたら消す順を崩さない。崩すと、測定中に Android に止められるスマホで、毎回同じところで止まる
+  - **ある機種で GPU が使えない・遅いときは、機種の名前で分けず、`gpuMethods` に方法を足す。** 全端末が測り直しになるだけで、合わない端末では選ばれない。方法の中身を変えるときは `id` も変える
+  - 測る前に「測っている途中」（`trying`）を書き、測り終えたら消す順を崩さない。崩すと、測定中に Android に止められるスマホで、毎回同じところで止まる
+  - 正しいかどうかは、計算した回数ぶん全部を CPU と比べる。計算するたびに違う値になる GPU があった
   - CPU だけで動かすときは `--device none` を必ず渡す。`-ngl 0` だけでは画像の部品が GPU に載り、約 1.1 GB の GPU のメモリを使う（ベンチ）
   - CPU と GPU のデータは混ざってよい（検索の当たり方が変わらないことを測った）。装置を理由に `SemanticImageModelVersion` を変えたり、作り直させたりしない
   - **GPU の失敗を、ファイルのせいにしない。** GPU のメモリが足りないときも `ErrRejected`（渡したものが悪い）と同じ形で返る。計算できるはずの画像で確かめずに記録すると、正常な写真が「開けなかった」になり、`--retry_failed` を付けるまで作られない

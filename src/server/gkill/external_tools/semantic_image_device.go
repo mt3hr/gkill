@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -20,47 +19,125 @@ import (
 )
 
 const (
-	// imageDeviceMinSpeedup は、CPU の何倍速ければ GPU を使うか。内蔵の GPU には CPU とほとんど変わらないものがあり、
-	// そのときはメモリの使用量が少ない CPU にする
-	imageDeviceMinSpeedup = 2.0
 	// imageDeviceMinCosine は、同じ画像を CPU で計算したベクトルとの近さの下限。正しく動いた GPU では 0.997 以上だった（ADR-0130 のベンチ）。
 	// これより遠ければ、ドライバーなどの不具合で違う値になっているので使わない
 	imageDeviceMinCosine = 0.99
-	// imageDeviceTimeout は、1つの装置を測る時間の上限。スマホの CPU は1枚に1分以上かかりうるので、長くしてある
-	imageDeviceTimeout = 10 * time.Minute
-	// imageDeviceMaxInterrupted は、測っている途中でプロセスごと止まった回数がこれになったら、GPU を試すのをやめる数
-	imageDeviceMaxInterrupted = 2
+	// imageDeviceCPUTimeout と imageDeviceGPUTimeout は、1つの方法を測る時間の上限。スマホの CPU は1枚に1分以上かかりうるので、長くしてある。
+	// GPU は試す方法が多いので短くする
+	imageDeviceCPUTimeout = 10 * time.Minute
+	imageDeviceGPUTimeout = 5 * time.Minute
+	// imageDeviceMinGain は、後で試した方法が何倍速ければ、そちらに替えるか。速い GPU では、方法による差より測るたびの差のほうが大きい
+	imageDeviceMinGain = 1.1
+	// imageDeviceTooSlow は、ほかの GPU より何倍遅ければ、残りの方法を試さないか。機能を減らしても、ここまでの差は縮まらない
+	imageDeviceTooSlow = 5.0
+	// imageDeviceMaxStopped は、測っている途中でプロセスごと止まった回数がこれになったら、残りの方法を試すのをやめる数
+	imageDeviceMaxStopped = 2
+	// imageDeviceMaxFailedRuns は、どの方法でもエラーになる GPU を試し直す回数の上限（ほかのプログラムがメモリを使っているだけなら、次は動く）
+	imageDeviceMaxFailedRuns = 3
 	// imageDeviceFileName は、測った結果を置くファイル。モデルのフォルダーに置くので、プログラムを新しくすると測り直しになる
 	imageDeviceFileName = "image_device.json"
 )
 
-// ImageDevice は、画像と音声のベクトルを計算する装置。ゼロ値は CPU。
+// gpuMethod は、GPU での計算のしかた。GPU の機能のうち、ドライバーの不具合でエラーになったり違う値になったりするものを使わない。
+type gpuMethod struct {
+	// id は保存する名前。中身を変えるときは id も変える（保存した結果が、別の方法の結果になってしまう）
+	id               string
+	noFlashAttention bool
+	disabledFeatures []string
+	labelJa, labelEn string
+}
+
+// gpuMethods は試す順。どの機能で困るかは端末ごとに違い、名前からは分からないので、全部試して一番速いものを使う。
+// 並びか中身を変えると、どの端末でも測り直しになる。
+var gpuMethods = []gpuMethod{
+	{id: "default"},
+	{id: "no_fa", noFlashAttention: true, labelJa: "flash attention なし", labelEn: "no flash attention"},
+	{id: "no_fa_coopmat", noFlashAttention: true, disabledFeatures: []string{"COOPMAT"}, labelJa: "行列の命令なし", labelEn: "no matrix instructions"},
+	{id: "no_fa_coopmat_f16", noFlashAttention: true, disabledFeatures: []string{"COOPMAT", "F16"}, labelJa: "行列・16ビットの命令なし", labelEn: "no matrix or 16-bit instructions"},
+	{id: "no_fa_coopmat_f16_dot", noFlashAttention: true, disabledFeatures: []string{"COOPMAT", "F16", "INTEGER_DOT_PRODUCT"}, labelJa: "行列・16ビット・整数の命令なし", labelEn: "no matrix, 16-bit or integer instructions"},
+}
+
+func findGPUMethod(id string) gpuMethod {
+	if i := slices.IndexFunc(gpuMethods, func(m gpuMethod) bool { return m.id == id }); i >= 0 {
+		return gpuMethods[i]
+	}
+	return gpuMethods[0]
+}
+
+// ImageDevice は、画像と音声のベクトルを計算する装置と、計算のしかた。ゼロ値は CPU。
 type ImageDevice struct {
 	// ID は semantic_engine.Config.Device に渡す値。空なら CPU
 	ID string
 	// Name は GPU の名前。CPU なら空
 	Name string
+	// Method は GPU での計算のしかた（gpuMethod.id）
+	Method string
 	// SecondsPerImage と CPUSecondsPerImage は、測ったときの1枚の時間。測っていなければ 0
 	SecondsPerImage    float64
 	CPUSecondsPerImage float64
 }
 
-// imageDeviceRecord は、測った結果の保存の形。
+// Label は、画面に出す GPU の名前と計算のしかた。
+func (d ImageDevice) Label() string {
+	method := findGPUMethod(d.Method)
+	if method.labelJa == "" {
+		return d.Name
+	}
+	return fmt.Sprintf(cli_lang.Text("%s（%s）", "%s (%s)"), d.Name, cli_lang.Text(method.labelJa, method.labelEn))
+}
+
+type methodStatus string
+
+const (
+	methodOK methodStatus = "ok"
+	// methodWrong は、CPU と違う値になったもの
+	methodWrong methodStatus = "wrong"
+	// methodFailed は、エラーになったもの。一時的なものかもしれない
+	methodFailed methodStatus = "failed"
+	// methodTimeout は、時間の上限まで終わらなかったもの
+	methodTimeout methodStatus = "timeout"
+	// methodStopped は、測っている途中で、このプロセスごと止まったもの
+	methodStopped methodStatus = "stopped"
+)
+
+// methodResult は、1つの GPU と計算のしかたを試した結果。
+type methodResult struct {
+	GPU             string       `json:"gpu"`
+	Method          string       `json:"method"`
+	Status          methodStatus `json:"status"`
+	SecondsPerImage float64      `json:"seconds_per_image,omitempty"`
+}
+
+// imageDeviceRecord は、測った結果の保存の形。1つ試すたびに保存し、途中で終わっても次の回に続きから試す。
 type imageDeviceRecord struct {
-	// GPUs は測ったときにあった GPU の名前。今と違えば測り直す
-	GPUs []string `json:"gpus"`
-	// Program は測ったときのプログラム（programBuild）。今と違えば測り直す
-	Program string `json:"program"`
-	// Interrupted は、測り始めたまま終わらなかった回数。0 なら測り終えている
-	Interrupted int `json:"interrupted,omitempty"`
-	// Device は選んだ GPU の名前。CPU なら空
+	// GPUs は測ったときにあった GPU の名前、Program はプログラム（programBuild）、Methods は試す方法。どれかが今と違えば測り直す
+	GPUs    []string `json:"gpus"`
+	Program string   `json:"program"`
+	Methods []string `json:"methods"`
+	// IsDone は、使う方法が決まったか
+	IsDone  bool           `json:"is_done"`
+	Results []methodResult `json:"results"`
+	// Trying は今測っているもの（CPU なら GPU の名前が空）。測り終えると消すので、残っていれば、途中でプロセスごと止まった
+	Trying     *methodResult `json:"trying,omitempty"`
+	Stopped    int           `json:"stopped,omitempty"`
+	FailedRuns int           `json:"failed_runs,omitempty"`
+	// Device は選んだ GPU の名前。CPU なら空。Method はその計算のしかた
 	Device             string  `json:"device"`
+	Method             string  `json:"method"`
 	SecondsPerImage    float64 `json:"seconds_per_image"`
 	CPUSecondsPerImage float64 `json:"cpu_seconds_per_image"`
 }
 
-// ChooseImageDevice は、この端末で一番速い装置を返す。GPU があれば、初めてのときに CPU と GPU の速さを測る（1〜2分。スマホでは数分）。
-// 分からなければ CPU を返す（CPU はいつでも使える）。
+func (r *imageDeviceRecord) find(gpu string, method string) (methodResult, bool) {
+	i := slices.IndexFunc(r.Results, func(m methodResult) bool { return m.GPU == gpu && m.Method == method })
+	if i < 0 {
+		return methodResult{}, false
+	}
+	return r.Results[i], true
+}
+
+// ChooseImageDevice は、この端末で一番速い装置と計算のしかたを返す。GPU があれば、初めてのときに CPU と、GPU のいろいろな計算のしかたを測る
+// （数分）。分からなければ CPU を返す（CPU はいつでも使える）。
 func (m SemanticImageModel) ChooseImageDevice(ctx context.Context, out io.Writer, threads int) ImageDevice {
 	devices, err := m.ListGPUs(ctx)
 	if err != nil {
@@ -68,9 +145,19 @@ func (m SemanticImageModel) ChooseImageDevice(ctx context.Context, out io.Writer
 		slog.Log(ctx, gkill_log.Warn, "error at list devices for image search", "error", fmt.Sprintf("%q", err))
 		return ImageDevice{}
 	}
-	return chooseImageDevice(ctx, out, filepath.Join(m.Dir, imageDeviceFileName), programBuild(m.Program), devices, func(ctx context.Context, deviceID string) (float64, []float32, error) {
-		return measureImageDevice(ctx, m.ImageEngineConfig(threads, deviceID))
-	})
+	chooser := &imageDeviceChooser{
+		out: out, recordPath: filepath.Join(m.Dir, imageDeviceFileName), program: programBuild(m.Program), devices: devices,
+		measure: func(ctx context.Context, device ImageDevice) (float64, [][]float32, error) {
+			timeout := imageDeviceCPUTimeout
+			if device.ID != "" {
+				timeout = imageDeviceGPUTimeout
+			}
+			ctx, cancel := context.WithTimeout(ctx, timeout)
+			defer cancel()
+			return measureImageDevice(ctx, m.ImageEngineConfig(threads, device))
+		},
+	}
+	return chooser.choose(ctx)
 }
 
 // programBuild は、プログラムが新しくなったことを見分ける文字列。Termux では、モデルのフォルダーを変えずに pkg がプログラムだけを新しくする。
@@ -82,112 +169,198 @@ func programBuild(path string) string {
 	return fmt.Sprintf("%d|%d", info.Size(), info.ModTime().UnixNano())
 }
 
-type measureFunc func(ctx context.Context, deviceID string) (secondsPerImage float64, vector []float32, err error)
+type imageDeviceChooser struct {
+	out        io.Writer
+	recordPath string
+	program    string
+	devices    []semantic_engine.Device
+	// measure は、同じ画像を何回か計算する。装置がゼロ値なら CPU を測る
+	measure func(ctx context.Context, device ImageDevice) (secondsPerImage float64, vectors [][]float32, err error)
+	record  imageDeviceRecord
+}
 
-func chooseImageDevice(ctx context.Context, out io.Writer, recordPath string, program string, devices []semantic_engine.Device, measure measureFunc) ImageDevice {
-	if len(devices) == 0 {
+func (c *imageDeviceChooser) choose(ctx context.Context) ImageDevice {
+	if len(c.devices) == 0 {
 		return ImageDevice{}
 	}
-	names := []string{}
-	for _, device := range devices {
+	names, methods := []string{}, []string{}
+	for _, device := range c.devices {
 		names = append(names, device.Name)
 	}
 	slices.Sort(names)
-	record, ok := readImageDeviceRecord(recordPath)
-	if !ok || record.Program != program || !slices.Equal(record.GPUs, names) {
-		record = imageDeviceRecord{GPUs: names, Program: program}
-	} else if record.Interrupted == 0 {
-		chosen := ImageDevice{Name: record.Device, SecondsPerImage: record.SecondsPerImage, CPUSecondsPerImage: record.CPUSecondsPerImage}
-		if i := slices.IndexFunc(devices, func(d semantic_engine.Device) bool { return d.Name == record.Device }); i >= 0 {
-			chosen.ID = devices[i].ID
-		}
-		return chosen
-	} else if record.Interrupted >= imageDeviceMaxInterrupted {
-		_, _ = fmt.Fprintf(out, cli_lang.Text("GPU を測っている途中で %d 回止まったので、GPU は使いません\n", "gkill was stopped %d times while measuring the GPU, so the GPU is not used\n"), record.Interrupted)
-		return ImageDevice{}
+	for _, method := range gpuMethods {
+		methods = append(methods, method.id)
+	}
+	record, ok := readImageDeviceRecord(c.recordPath)
+	if !ok || record.Program != c.program || !slices.Equal(record.GPUs, names) || !slices.Equal(record.Methods, methods) {
+		record = imageDeviceRecord{GPUs: names, Program: c.program, Methods: methods}
+	}
+	c.record = record
+	if c.record.IsDone {
+		return c.recordedDevice()
 	}
 
-	_, _ = fmt.Fprint(out, cli_lang.Text("画像の計算に使う装置（CPU か GPU）を選ぶため、速さを測ります（1〜2分。スマホでは数分）\n", "measuring the CPU and GPUs to choose the fastest one for images (1 to 2 minutes; several minutes on a phone)\n"))
-	// 測っている途中でこのプロセスごと止められると（スマホでメモリが足りないときなど）、この回数だけが残る。
-	// 数えておかないと、次の回も同じところで止まり、画像のデータがいつまでも作られない
-	record.Interrupted++
-	saveImageDeviceRecord(ctx, recordPath, record)
-	chosen, isCertain := measureImageDevices(ctx, out, devices, measure)
-	if !isCertain || ctx.Err() != nil {
-		// ほかのプログラムが GPU のメモリを使っているだけかもしれないので、次の回に測り直す
-		if err := os.Remove(recordPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			slog.Log(ctx, gkill_log.Warn, "error at remove measured device for image search", "error", fmt.Sprintf("%q", err))
+	if stopped := c.record.Trying; stopped != nil {
+		// 前の回に、測っている途中でこのプロセスごと止められた（スマホでメモリが足りないときなど）。同じものを試すと、また止まる
+		c.record.Trying = nil
+		c.record.Stopped++
+		if stopped.GPU != "" {
+			stopped.Status = methodStopped
+			c.record.Results = append(c.record.Results, *stopped)
 		}
-		return chosen
 	}
-	record.Interrupted = 0
-	record.Device, record.SecondsPerImage, record.CPUSecondsPerImage = chosen.Name, chosen.SecondsPerImage, chosen.CPUSecondsPerImage
-	saveImageDeviceRecord(ctx, recordPath, record)
+	if c.record.Stopped >= imageDeviceMaxStopped {
+		_, _ = fmt.Fprintf(c.out, cli_lang.Text("GPU を測っている途中で %d 回止まったので、残りの方法は試しません\n", "gkill was stopped %d times while measuring the GPU, so the remaining methods are not tried\n"), c.record.Stopped)
+		return c.finish(ctx, c.record.CPUSecondsPerImage)
+	}
+
+	_, _ = fmt.Fprint(c.out, cli_lang.Text("画像を一番速く計算できる方法を探します。CPU と GPU でいろいろな方法を試すので、数分かかります（結果を保存するので、次からは試しません）\n",
+		"looking for the fastest way to compute images. Several ways are tried on the CPU and GPUs, which takes several minutes (the result is saved, so this is done only once)\n"))
+	cpuSeconds, cpuVectors, err := c.try(ctx, ImageDevice{})
+	if err != nil {
+		if ctx.Err() == nil {
+			slog.Log(ctx, gkill_log.Warn, "error at measure cpu for image search", "error", fmt.Sprintf("%q", err))
+		}
+		return ImageDevice{} // 正しい値が分からないので、GPU も確かめられない
+	}
+	c.record.CPUSecondsPerImage = cpuSeconds
+	_, _ = fmt.Fprintf(c.out, cli_lang.Text("  CPU: 1枚 約%.1f秒\n", "  CPU: about %.1f s per image\n"), cpuSeconds)
+
+	for _, device := range c.uniqueDevices() {
+		for _, method := range gpuMethods {
+			result, isKnown := c.record.find(device.Name, method.id)
+			if !isKnown {
+				result = c.tryGPU(ctx, ImageDevice{ID: device.ID, Name: device.Name, Method: method.id}, cpuVectors[0])
+				if ctx.Err() != nil {
+					return ImageDevice{} // 利用者が止めた。ここまでの結果は保存してあり、次の回は続きから試す
+				}
+				c.record.Results = append(c.record.Results, result)
+				c.save(ctx)
+			}
+			if result.Status == methodTimeout {
+				break
+			}
+			if best, ok := c.fastest(); ok && result.Status == methodOK && result.SecondsPerImage > best.SecondsPerImage*imageDeviceTooSlow {
+				break
+			}
+		}
+	}
+
+	// CPU は、続けて使って熱くなると何倍も遅くなることがある。初めに測った CPU のほうが速かったときは、GPU と同じく熱くなってから比べ直す
+	if best, ok := c.fastest(); ok && best.SecondsPerImage >= cpuSeconds {
+		if again, _, err := c.try(ctx, ImageDevice{}); err == nil {
+			cpuSeconds = again
+			_, _ = fmt.Fprintf(c.out, cli_lang.Text("  CPU（もう一度）: 1枚 約%.1f秒\n", "  CPU (again): about %.1f s per image\n"), cpuSeconds)
+		} else if ctx.Err() != nil {
+			return ImageDevice{}
+		}
+	}
+	return c.finish(ctx, cpuSeconds)
+}
+
+// uniqueDevices は、同じ GPU が2枚あるときに1枚だけにしたもの。
+func (c *imageDeviceChooser) uniqueDevices() []semantic_engine.Device {
+	devices := []semantic_engine.Device{}
+	for _, device := range c.devices {
+		if !slices.ContainsFunc(devices, func(d semantic_engine.Device) bool { return d.Name == device.Name }) {
+			devices = append(devices, device)
+		}
+	}
+	return devices
+}
+
+// try は、測る前に「測っている途中」と保存してから測る。プロセスごと止められると、それだけが残る。
+func (c *imageDeviceChooser) try(ctx context.Context, device ImageDevice) (float64, [][]float32, error) {
+	c.record.Trying = &methodResult{GPU: device.Name, Method: device.Method}
+	c.save(ctx)
+	seconds, vectors, err := c.measure(ctx, device)
+	c.record.Trying = nil
+	c.save(ctx)
+	return seconds, vectors, err
+}
+
+func (c *imageDeviceChooser) tryGPU(ctx context.Context, device ImageDevice, cpuVector []float32) methodResult {
+	result := methodResult{GPU: device.Name, Method: device.Method}
+	seconds, vectors, err := c.try(ctx, device)
+	if ctx.Err() != nil {
+		return result
+	}
+	// 計算するたびに違う値になる GPU があるので、1回でも遠ければ使わない
+	cosine := float32(1)
+	for _, vector := range vectors {
+		if err == nil {
+			cosine = min(cosine, semantic.Dot(cpuVector, vector)) // min は、どちらかが NaN なら NaN
+		}
+	}
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		result.Status = methodTimeout
+		_, _ = fmt.Fprintf(c.out, cli_lang.Text("  %s: 時間がかかりすぎるので使いません\n", "  %s: took too long, so it is not used\n"), device.Label())
+	case err != nil:
+		result.Status = methodFailed
+		_, _ = fmt.Fprintf(c.out, cli_lang.Text("  %s: 動きませんでした: %s\n", "  %s: did not work: %s\n"), device.Label(), semantic_engine.ErrorSummary(err))
+	case !(cosine >= imageDeviceMinCosine): // NaN も使わない
+		result.Status, result.SecondsPerImage = methodWrong, seconds
+		_, _ = fmt.Fprintf(c.out, cli_lang.Text("  %s: 計算の結果が CPU と違うので使いません\n", "  %s: gives different results from the CPU, so it is not used\n"), device.Label())
+	default:
+		result.Status, result.SecondsPerImage = methodOK, seconds
+		_, _ = fmt.Fprintf(c.out, cli_lang.Text("  %s: 1枚 約%.1f秒\n", "  %s: about %.1f s per image\n"), device.Label(), seconds)
+	}
+	slog.Log(ctx, gkill_log.Info, "measured device for image search", "device", fmt.Sprintf("%q", device.Name), "method", device.Method,
+		"status", string(result.Status), "seconds", seconds, "cosine", cosine, "error", fmt.Sprintf("%v", err))
+	return result
+}
+
+// fastest は、正しく計算できた GPU の方法のうち、一番速いもの。差が小さければ、先に試したほう（GPU の機能を減らさないほう）にする。
+func (c *imageDeviceChooser) fastest() (best methodResult, ok bool) {
+	for _, result := range c.record.Results {
+		if result.Status == methodOK && (!ok || result.SecondsPerImage*imageDeviceMinGain < best.SecondsPerImage) {
+			best, ok = result, true
+		}
+	}
+	return best, ok
+}
+
+// finish は、試した結果から使うものを決めて保存する。
+func (c *imageDeviceChooser) finish(ctx context.Context, cpuSeconds float64) ImageDevice {
+	c.record.Device, c.record.Method, c.record.SecondsPerImage, c.record.CPUSecondsPerImage = "", "", cpuSeconds, cpuSeconds
+	if best, ok := c.fastest(); ok && best.SecondsPerImage < cpuSeconds {
+		c.record.Device, c.record.Method, c.record.SecondsPerImage = best.GPU, best.Method, best.SecondsPerImage
+	}
+	c.record.IsDone = true
+	if broken := c.brokenGPUs(); len(broken) != 0 && c.record.Stopped < imageDeviceMaxStopped {
+		// ほかのプログラムが GPU のメモリを使っているだけかもしれないので、次の回にその GPU だけ試し直す
+		if c.record.FailedRuns++; c.record.FailedRuns < imageDeviceMaxFailedRuns {
+			c.record.IsDone = false
+			c.record.Results = slices.DeleteFunc(c.record.Results, func(r methodResult) bool { return slices.Contains(broken, r.GPU) })
+		}
+	}
+	c.save(ctx)
+	return c.recordedDevice()
+}
+
+// brokenGPUs は、どの方法でもエラーになった GPU の名前。1つでも最後まで計算できていれば、ほかの方法のエラーは、その方法が合わないだけ。
+func (c *imageDeviceChooser) brokenGPUs() []string {
+	broken := []string{}
+	for _, device := range c.uniqueDevices() {
+		if !slices.ContainsFunc(c.record.Results, func(r methodResult) bool { return r.GPU == device.Name && r.Status != methodFailed }) {
+			broken = append(broken, device.Name)
+		}
+	}
+	return broken
+}
+
+// recordedDevice は、保存した結果を今の GPU の番号に直したもの。番号は起動のたびに変わりうるので、名前で見分ける。
+func (c *imageDeviceChooser) recordedDevice() ImageDevice {
+	chosen := ImageDevice{SecondsPerImage: c.record.SecondsPerImage, CPUSecondsPerImage: c.record.CPUSecondsPerImage}
+	if i := slices.IndexFunc(c.devices, func(d semantic_engine.Device) bool { return d.Name == c.record.Device }); i >= 0 {
+		chosen.ID, chosen.Name, chosen.Method = c.devices[i].ID, c.record.Device, c.record.Method
+	}
 	return chosen
 }
 
-// measureImageDevices は、GPU と CPU を測って選ぶ。isCertain は、次の回に測り直さなくてよいか。
-//
-// GPU を先に測る。GPU がどれも動かなければ、時間のかかる CPU は測らずに済む（毎回測り直しても負担にならない）。
-func measureImageDevices(ctx context.Context, out io.Writer, devices []semantic_engine.Device, measure measureFunc) (chosen ImageDevice, isCertain bool) {
-	type measurement struct {
-		device  semantic_engine.Device
-		seconds float64
-		vector  []float32
-	}
-	isCertain = true
-	measurements := []measurement{}
-	seen := map[string]struct{}{}
-	for _, device := range devices {
-		if _, isSeen := seen[device.Name]; isSeen {
-			continue // 同じ GPU が2枚
-		}
-		seen[device.Name] = struct{}{}
-		seconds, vector, err := measure(ctx, device.ID)
-		if ctx.Err() != nil {
-			return ImageDevice{}, false
-		}
-		if errors.Is(err, context.DeadlineExceeded) {
-			// 時間の上限まで終わらない GPU は、次も使えない
-			_, _ = fmt.Fprintf(out, cli_lang.Text("%s は時間がかかりすぎるので使いません\n", "%s took too long, so it is not used\n"), device.Name)
-			continue
-		}
-		if err != nil {
-			isCertain = false
-			_, _ = fmt.Fprintf(out, cli_lang.Text("%s は動かなかったので使いません: %s\n", "%s did not work, so it is not used: %s\n"), device.Name, semantic_engine.ErrorSummary(err))
-			slog.Log(ctx, gkill_log.Warn, "error at measure gpu for image search", "device", fmt.Sprintf("%q", device.Name), "error", fmt.Sprintf("%q", err))
-			continue
-		}
-		measurements = append(measurements, measurement{device, seconds, vector})
-	}
-	if len(measurements) == 0 {
-		return ImageDevice{}, isCertain
-	}
-
-	cpuSeconds, cpuVector, err := measure(ctx, "")
-	if err != nil {
-		slog.Log(ctx, gkill_log.Warn, "error at measure cpu for image search", "error", fmt.Sprintf("%q", err))
-		return ImageDevice{}, false
-	}
-	chosen = ImageDevice{SecondsPerImage: cpuSeconds, CPUSecondsPerImage: cpuSeconds}
-	for _, m := range measurements {
-		cosine := semantic.Dot(cpuVector, m.vector)
-		slog.Log(ctx, gkill_log.Info, "measured device for image search", "device", fmt.Sprintf("%q", m.device.Name), "seconds", m.seconds, "cpu_seconds", cpuSeconds, "cosine", cosine)
-		switch {
-		case !(cosine >= imageDeviceMinCosine): // NaN も使わない
-			_, _ = fmt.Fprintf(out, cli_lang.Text("%s は計算の結果が CPU と違うので使いません\n", "%s gives different results from the CPU, so it is not used\n"), m.device.Name)
-		case m.seconds*imageDeviceMinSpeedup > cpuSeconds:
-			_, _ = fmt.Fprintf(out, cli_lang.Text("%s は CPU の%.0f倍以上速くはないので使いません（1枚 約%.1f秒。CPU では約%.1f秒）\n", "%s is not at least %.0f times as fast as the CPU, so it is not used (about %.1f s per image; %.1f s on the CPU)\n"),
-				m.device.Name, imageDeviceMinSpeedup, m.seconds, cpuSeconds)
-		case m.seconds < chosen.SecondsPerImage:
-			chosen.ID, chosen.Name, chosen.SecondsPerImage = m.device.ID, m.device.Name, m.seconds
-		}
-	}
-	return chosen, isCertain
-}
-
-func saveImageDeviceRecord(ctx context.Context, path string, record imageDeviceRecord) {
-	if err := writeImageDeviceRecord(path, record); err != nil {
+func (c *imageDeviceChooser) save(ctx context.Context) {
+	if err := writeImageDeviceRecord(c.recordPath, c.record); err != nil {
 		slog.Log(ctx, gkill_log.Warn, "error at save measured device for image search", "error", fmt.Sprintf("%q", err))
 	}
 }
@@ -205,10 +378,8 @@ func writeImageDeviceRecord(path string, record imageDeviceRecord) error {
 	return os.WriteFile(path, content, 0o644)
 }
 
-// measureImageDevice は、1枚にかかる時間と、その画像のベクトルを返す。
-func measureImageDevice(ctx context.Context, config semantic_engine.Config) (secondsPerImage float64, vector []float32, err error) {
-	ctx, cancel := context.WithTimeout(ctx, imageDeviceTimeout)
-	defer cancel()
+// measureImageDevice は、1枚にかかる時間と、同じ画像を計算するたびに返ったベクトルを返す。
+func measureImageDevice(ctx context.Context, config semantic_engine.Config) (secondsPerImage float64, vectors [][]float32, err error) {
 	content, err := SampleImage()
 	if err != nil {
 		return 0, nil, err
@@ -218,20 +389,25 @@ func measureImageDevice(ctx context.Context, config semantic_engine.Config) (sec
 		return 0, nil, err
 	}
 	defer func() { err = errors.Join(err, engine.Close()) }()
-	// 1枚目は、GPU 向けの準備の時間が入るので数えない
-	if _, err := engine.EmbedImage(ctx, content); err != nil {
+	embed := func() error {
+		vector, err := engine.EmbedImage(ctx, content)
+		vectors = append(vectors, vector)
+		return err
+	}
+	// 1枚目は、GPU 向けの準備の時間が入るので、時間には数えない
+	if err := embed(); err != nil {
 		return 0, nil, err
 	}
-	// 1枚に時間がかかる端末では、1枚だけで決める
-	const maxCount, enough = 2, 10 * time.Second
+	// 1枚に時間がかかる端末では1枚だけで決め、速い GPU では、測るたびの差をならすために1秒ほど続ける
+	const slow, enough = 10 * time.Second, time.Second
 	count := 0
 	startedAt := time.Now()
-	for ; count == 0 || (count < maxCount && time.Since(startedAt) < enough); count++ {
-		if vector, err = engine.EmbedImage(ctx, content); err != nil {
+	for ; count == 0 || (count == 1 && time.Since(startedAt) < slow) || time.Since(startedAt) < enough; count++ {
+		if err := embed(); err != nil {
 			return 0, nil, err
 		}
 	}
-	return time.Since(startedAt).Seconds() / float64(count), vector, nil
+	return time.Since(startedAt).Seconds() / float64(count), vectors, nil
 }
 
 // SampleImage は、装置が正しく動くかを見るための画像。実際に渡す画像と同じくらいの大きさにする。

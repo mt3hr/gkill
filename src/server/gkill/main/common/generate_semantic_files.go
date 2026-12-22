@@ -79,7 +79,7 @@ type imageEmbedder struct {
 
 func newImageEmbedder(out io.Writer, model external_tools.SemanticImageModel, threads int, isCPUOnly bool) *imageEmbedder {
 	e := &imageEmbedder{out: out, start: func(ctx context.Context, device external_tools.ImageDevice) (imageEngine, error) {
-		return semantic_engine.Start(ctx, model.ImageEngineConfig(threads, device.ID))
+		return semantic_engine.Start(ctx, model.ImageEngineConfig(threads, device))
 	}}
 	if !isCPUOnly {
 		e.chooseDevice = func(ctx context.Context) external_tools.ImageDevice {
@@ -100,7 +100,7 @@ func (e *imageEmbedder) embed(ctx context.Context, content []byte, isAudio bool)
 		e.isDeviceChosen = true
 		if e.device.ID != "" {
 			_, _ = fmt.Fprintf(e.out, cli_lang.Text("画像と録音は %s で計算します（1枚 約%.1f秒。CPU では約%.1f秒）\n", "images and recordings are computed on %s (about %.1f s per image; %.1f s on the CPU)\n"),
-				e.device.Name, e.device.SecondsPerImage, e.device.CPUSecondsPerImage)
+				e.device.Label(), e.device.SecondsPerImage, e.device.CPUSecondsPerImage)
 		} else {
 			_, _ = fmt.Fprint(e.out, cli_lang.Text("画像と録音は CPU で計算します\n", "images and recordings are computed on the CPU\n"))
 		}

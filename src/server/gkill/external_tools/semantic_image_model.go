@@ -77,11 +77,13 @@ func (m SemanticImageModel) EngineConfig(threads int, withImages bool) semantic_
 	return config
 }
 
-// ImageEngineConfig は、画像と音声を装置（ImageDevice.ID。空なら CPU）で計算する設定を返す。
-func (m SemanticImageModel) ImageEngineConfig(threads int, deviceID string) semantic_engine.Config {
+// ImageEngineConfig は、画像と音声を device で計算する設定を返す。
+func (m SemanticImageModel) ImageEngineConfig(threads int, device ImageDevice) semantic_engine.Config {
 	config := m.EngineConfig(threads, true)
-	if deviceID != "" {
-		config.Device, config.GPULibraryDir = deviceID, gpuLibraryDir()
+	if device.ID != "" {
+		config.Device, config.GPULibraryDir = device.ID, gpuLibraryDir()
+		method := findGPUMethod(device.Method)
+		config.DisabledGPUFeatures, config.NoFlashAttention = method.disabledFeatures, method.noFlashAttention
 	}
 	return config
 }

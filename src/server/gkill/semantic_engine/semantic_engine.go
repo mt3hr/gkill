@@ -44,8 +44,8 @@ const (
 	startTimeout   = 3 * time.Minute
 	requestTimeout = 10 * time.Minute
 	stopTimeout    = 5 * time.Second
-	// listDevicesTimeout は、GPU の一覧を待つ時間（ドライバーの読み込みに数秒かかることがある）
-	listDevicesTimeout = 30 * time.Second
+	// listDevicesTimeout は、GPU の一覧を待つ時間。ふだんは数秒だが、端末がほかの処理で混んでいると、30秒でも終わらないことがある
+	listDevicesTimeout = 2 * time.Minute
 	// maxTextRunes を超える文は、後ろを使わない（モデルに渡せる長さを超えないように）
 	maxTextRunes = 1500
 	logTailBytes = 4096
@@ -63,6 +63,10 @@ type Config struct {
 	Device string
 	// GPULibraryDir は、GPU を使うときだけ、部品（.so）をほかより先に探すフォルダー。空なら指定しない
 	GPULibraryDir string
+	// DisabledGPUFeatures は、GPU で計算するときに使わない機能（GGML_VK_DISABLE_ に続く名前）。NoFlashAttention は、
+	// attention をまとめて計算する命令を使わない。どちらも、ドライバーの不具合を避けるためのもので、CPU のときは無視する
+	DisabledGPUFeatures []string
+	NoFlashAttention    bool
 }
 
 // Engine は動いている llama-server。
@@ -101,6 +105,9 @@ func Start(ctx context.Context, config Config) (*Engine, error) {
 	}
 	if config.Device != "" {
 		args = append(args, "--device", config.Device, "-ngl", "99") // 99 は「全部の層」
+		if config.NoFlashAttention {
+			args = append(args, "-fa", "off")
+		}
 	} else {
 		// -ngl 0 だけでは、画像の部品が GPU に載る
 		args = append(args, "--device", "none", "-ngl", "0")
@@ -115,6 +122,9 @@ func Start(ctx context.Context, config Config) (*Engine, error) {
 	environment := environmentForEngine(os.Environ())
 	if config.Device != "" {
 		environment = withLibraryDir(environment, config.GPULibraryDir)
+		for _, feature := range config.DisabledGPUFeatures {
+			environment = append(environment, "GGML_VK_DISABLE_"+feature+"=1")
+		}
 	}
 	e.cmd.Env = append(environment, "LLAMA_API_KEY="+e.key)
 	e.cmd.Stdout, e.cmd.Stderr = e.log, e.log

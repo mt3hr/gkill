@@ -149,6 +149,18 @@ func TestGPULibraryDirIsUsedOnlyOnGPU(t *testing.T) {
 	}
 }
 
+// GPU の不具合を避ける設定は、GPU を使うときだけ渡す。
+func TestGPUWorkaroundsAreUsedOnlyOnGPU(t *testing.T) {
+	const feature = "GGML_VK_DISABLE_F16=1"
+	for _, device := range []string{"Vulkan0", ""} {
+		engine := startFake(t, Config{Device: device, DisabledGPUFeatures: []string{"COOPMAT", "F16"}, NoFlashAttention: true})
+		i := slices.Index(engine.cmd.Args, "-fa")
+		if isOff := i >= 0 && engine.cmd.Args[i+1] == "off"; isOff != (device != "") || slices.Contains(engine.cmd.Env, feature) != (device != "") {
+			t.Errorf("device = %q: args = %q", device, engine.cmd.Args)
+		}
+	}
+}
+
 func TestErrorSummary(t *testing.T) {
 	log := "semantic engine stopped (exit status 1): 0.04 W load: token\nggml_vulkan: allocation of size 1 failed.\r\nggml_vulkan: buffer limit: ErrorOutOfDeviceMemory\r\n0.05 I cleaning up"
 	for text, want := range map[string]string{

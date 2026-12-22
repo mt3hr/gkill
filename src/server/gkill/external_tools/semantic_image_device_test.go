@@ -19,141 +19,243 @@ import (
 type fakeMeasurement struct {
 	seconds float64
 	vector  []float32
+	second  []float32 // nil でなければ、2回目に計算した値
 	err     error
 }
 
 var (
 	sameVector      = []float32{1, 0}
 	differentVector = []float32{0.9, 0.43589}
+	phoneGPU        = semantic_engine.Device{ID: "Vulkan0", Name: "Phone GPU"}
 )
 
-// chooseWith は、決まった測定結果で装置を選び、選んだものと測った装置の ID を返す。
-func chooseWith(t *testing.T, recordPath string, devices []semantic_engine.Device, results map[string]fakeMeasurement) (ImageDevice, []string) {
+// deviceTester は、決まった測定結果で装置を選ぶ。結果のキーは「装置の ID/方法」で、無ければ「装置の ID」（CPU は空文字）。
+type deviceTester struct {
+	path     string
+	program  string
+	devices  []semantic_engine.Device
+	results  map[string]fakeMeasurement
+	onTry    func(device ImageDevice) // nil でなければ、測る前に呼ぶ
+	measured []string                 // 最後の choose で測ったもの
+	out      string
+}
+
+func (d *deviceTester) choose(ctx context.Context) ImageDevice {
+	d.measured = []string{}
+	out := bytes.Buffer{}
+	defer func() { d.out = out.String() }()
+	chooser := &imageDeviceChooser{out: &out, recordPath: d.path, program: d.program, devices: d.devices,
+		measure: func(ctx context.Context, device ImageDevice) (float64, [][]float32, error) {
+			key := device.ID
+			if device.ID != "" {
+				key += "/" + device.Method
+			}
+			d.measured = append(d.measured, key)
+			if d.onTry != nil {
+				d.onTry(device)
+			}
+			if err := ctx.Err(); err != nil {
+				return 0, nil, err
+			}
+			result, ok := d.results[key]
+			if !ok {
+				result = d.results[device.ID]
+			}
+			vectors := [][]float32{result.vector}
+			if result.second != nil {
+				vectors = append(vectors, result.second)
+			}
+			return result.seconds, vectors, result.err
+		}}
+	return chooser.choose(ctx)
+}
+
+func newDeviceTester(t *testing.T, devices []semantic_engine.Device, results map[string]fakeMeasurement) *deviceTester {
 	t.Helper()
-	measured := []string{}
-	chosen := chooseImageDevice(t.Context(), io.Discard, recordPath, "build 1", devices, func(_ context.Context, id string) (float64, []float32, error) {
-		measured = append(measured, id)
-		result := results[id]
-		return result.seconds, result.vector, result.err
-	})
-	return chosen, measured
+	return &deviceTester{path: filepath.Join(t.TempDir(), imageDeviceFileName), program: "build 1", devices: devices, results: results}
 }
 
 func TestChooseImageDevice(t *testing.T) {
 	fast, builtIn := semantic_engine.Device{ID: "Vulkan0", Name: "Fast GPU"}, semantic_engine.Device{ID: "Vulkan1", Name: "Built-in GPU"}
 	cpu := fakeMeasurement{seconds: 8, vector: sameVector}
+	crash, wrong := fakeMeasurement{err: errors.New("crash")}, fakeMeasurement{seconds: 0.1, vector: differentVector}
 	for name, c := range map[string]struct {
-		devices []semantic_engine.Device
-		results map[string]fakeMeasurement
-		wantID  string
+		devices            []semantic_engine.Device
+		results            map[string]fakeMeasurement
+		wantID, wantMethod string
 	}{
 		"一番速い GPU を選ぶ": {[]semantic_engine.Device{builtIn, fast},
-			map[string]fakeMeasurement{"": cpu, "Vulkan0": {seconds: 0.1, vector: sameVector}, "Vulkan1": {seconds: 2, vector: sameVector}}, "Vulkan0"},
-		"ちょうど2倍なら GPU":              {[]semantic_engine.Device{fast}, map[string]fakeMeasurement{"": cpu, "Vulkan0": {seconds: 4, vector: sameVector}}, "Vulkan0"},
-		"2倍より遅ければ CPU":              {[]semantic_engine.Device{builtIn}, map[string]fakeMeasurement{"": cpu, "Vulkan1": {seconds: 4.1, vector: sameVector}}, ""},
-		"CPU と違う値になる GPU は使わない":     {[]semantic_engine.Device{fast}, map[string]fakeMeasurement{"": cpu, "Vulkan0": {seconds: 0.1, vector: differentVector}}, ""},
-		"測れなかった GPU は使わない":          {[]semantic_engine.Device{fast}, map[string]fakeMeasurement{"": cpu, "Vulkan0": {err: errors.New("out of memory")}}, ""},
-		"CPU を測れなければ、確かめられないので CPU": {[]semantic_engine.Device{fast}, map[string]fakeMeasurement{"": {err: errors.New("x")}, "Vulkan0": {seconds: 0.1, vector: sameVector}}, ""},
+			map[string]fakeMeasurement{"": cpu, "Vulkan0": {seconds: 0.1, vector: sameVector}, "Vulkan1": {seconds: 2, vector: sameVector}}, "Vulkan0", "default"},
+		"一番速い方法を選ぶ": {[]semantic_engine.Device{fast},
+			map[string]fakeMeasurement{"": cpu, "Vulkan0": {seconds: 6, vector: sameVector}, "Vulkan0/no_fa_coopmat": {seconds: 5, vector: sameVector}}, "Vulkan0", "no_fa_coopmat"},
+		"差が小さければ、機能を減らさない方法のまま": {[]semantic_engine.Device{fast},
+			map[string]fakeMeasurement{"": cpu, "Vulkan0": {seconds: 5, vector: sameVector}, "Vulkan0/default": {seconds: 5.2, vector: sameVector}}, "Vulkan0", "default"},
+		"そのままでは動かない・違う値になる GPU でも、正しく動く方法で使う": {[]semantic_engine.Device{fast},
+			map[string]fakeMeasurement{"": cpu, "Vulkan0": wrong, "Vulkan0/default": crash, "Vulkan0/no_fa_coopmat_f16_dot": {seconds: 7, vector: sameVector}}, "Vulkan0", "no_fa_coopmat_f16_dot"},
+		"CPU より遅ければ CPU":         {[]semantic_engine.Device{builtIn}, map[string]fakeMeasurement{"": cpu, "Vulkan1": {seconds: 8.1, vector: sameVector}}, "", ""},
+		"どの方法でも違う値になる GPU は使わない": {[]semantic_engine.Device{fast}, map[string]fakeMeasurement{"": cpu, "Vulkan0": wrong}, "", ""},
+		"計算するたびに値が変わる GPU は使わない": {[]semantic_engine.Device{fast},
+			map[string]fakeMeasurement{"": cpu, "Vulkan0": {seconds: 0.1, vector: sameVector, second: differentVector}}, "", ""},
+		"測れなかった GPU は使わない":          {[]semantic_engine.Device{fast}, map[string]fakeMeasurement{"": cpu, "Vulkan0": crash}, "", ""},
+		"CPU を測れなければ、確かめられないので CPU": {[]semantic_engine.Device{fast}, map[string]fakeMeasurement{"": crash, "Vulkan0": {seconds: 0.1, vector: sameVector}}, "", ""},
 	} {
-		if chosen, _ := chooseWith(t, filepath.Join(t.TempDir(), imageDeviceFileName), c.devices, c.results); chosen.ID != c.wantID {
+		if chosen := newDeviceTester(t, c.devices, c.results).choose(t.Context()); chosen.ID != c.wantID || chosen.Method != c.wantMethod {
 			t.Errorf("%s: %+v", name, chosen)
 		}
 	}
-	if chosen, measured := chooseWith(t, "unused", nil, nil); chosen != (ImageDevice{}) || len(measured) != 0 {
-		t.Errorf("GPU が無いのに測っている: %+v %v", chosen, measured)
+	tester := newDeviceTester(t, nil, nil)
+	if chosen := tester.choose(t.Context()); chosen != (ImageDevice{}) || len(tester.measured) != 0 {
+		t.Errorf("GPU が無いのに測っている: %+v %v", chosen, tester.measured)
 	}
 }
 
-// 測るのは、初めてのときと、GPU の顔ぶれが変わったときだけ。
+// CPU は、熱くなると何倍も遅くなることがある。初めの CPU のほうが速かったときは、GPU の後にもう一度測って比べる。
+func TestChooseImageDeviceMeasuresHotCPU(t *testing.T) {
+	tester := newDeviceTester(t, []semantic_engine.Device{phoneGPU}, map[string]fakeMeasurement{"": {seconds: 6, vector: sameVector}, "Vulkan0": {seconds: 8, vector: sameVector}})
+	tester.onTry = func(device ImageDevice) {
+		if device.ID != "" {
+			tester.results[""] = fakeMeasurement{seconds: 20, vector: sameVector}
+		}
+	}
+	if chosen := tester.choose(t.Context()); chosen.ID != "Vulkan0" || chosen.CPUSecondsPerImage != 20 {
+		t.Errorf("chosen = %+v", chosen)
+	}
+}
+
+// 測るのは、初めてのときと、GPU の顔ぶれ・プログラム・試す方法が変わったときだけ。
 func TestChooseImageDeviceRemembersMeasurement(t *testing.T) {
-	path := filepath.Join(t.TempDir(), imageDeviceFileName)
 	fast := semantic_engine.Device{ID: "Vulkan0", Name: "Fast GPU"}
-	results := map[string]fakeMeasurement{"": {seconds: 8, vector: sameVector}, "Vulkan0": {err: errors.New("in use")}}
+	tester := newDeviceTester(t, []semantic_engine.Device{fast}, map[string]fakeMeasurement{"": {seconds: 8, vector: sameVector}, "Vulkan0": {err: errors.New("in use")}})
+	all := 1 + len(gpuMethods)
 
-	// 一時的に使えないだけかもしれないので、失敗した結果は覚えない
-	// （GPU が動かなければ、時間のかかる CPU は測らない）
-	for range 3 {
-		if _, measured := chooseWith(t, path, []semantic_engine.Device{fast}, results); !slices.Equal(measured, []string{"Vulkan0"}) {
-			t.Fatalf("measured = %v", measured)
-		}
+	// 一時的に使えないだけかもしれないので、どの方法でも失敗したら次の回に試し直す
+	if tester.choose(t.Context()); len(tester.measured) != all {
+		t.Fatalf("measured = %v", tester.measured)
 	}
-	results["Vulkan0"] = fakeMeasurement{seconds: 0.1, vector: sameVector}
-	if chosen, measured := chooseWith(t, path, []semantic_engine.Device{fast}, results); chosen.ID != "Vulkan0" || len(measured) != 2 {
-		t.Fatalf("chosen = %+v measured = %v", chosen, measured)
-	}
-
-	// 番号は起動のたびに変わりうるので、名前で見分ける
-	moved := semantic_engine.Device{ID: "Vulkan1", Name: "Fast GPU"}
-	chosen, measured := chooseWith(t, path, []semantic_engine.Device{moved}, results)
-	if want := (ImageDevice{ID: "Vulkan1", Name: "Fast GPU", SecondsPerImage: 0.1, CPUSecondsPerImage: 8}); chosen != want || len(measured) != 0 {
-		t.Errorf("chosen = %+v measured = %v", chosen, measured)
+	tester.results["Vulkan0"] = fakeMeasurement{seconds: 0.1, vector: sameVector}
+	tester.results["Vulkan0/default"] = fakeMeasurement{err: errors.New("crash")}
+	if chosen := tester.choose(t.Context()); chosen.Method != "no_fa" || len(tester.measured) != all {
+		t.Fatalf("chosen = %+v measured = %v", chosen, tester.measured)
 	}
 
-	results["Vulkan1"] = fakeMeasurement{seconds: 8, vector: sameVector}
-	added := []semantic_engine.Device{fast, {ID: "Vulkan1", Name: "Another GPU"}}
-	if _, measured := chooseWith(t, path, added, results); len(measured) != 3 {
-		t.Errorf("GPU を足したのに測り直していない: %v", measured)
+	// 1つでも動いた方法があれば、ほかの方法の失敗は試し直さない。番号は起動のたびに変わりうるので、名前で見分ける
+	tester.devices = []semantic_engine.Device{{ID: "Vulkan1", Name: "Fast GPU"}}
+	want := ImageDevice{ID: "Vulkan1", Name: "Fast GPU", Method: "no_fa", SecondsPerImage: 0.1, CPUSecondsPerImage: 8}
+	if chosen := tester.choose(t.Context()); chosen != want || len(tester.measured) != 0 {
+		t.Errorf("chosen = %+v measured = %v", chosen, tester.measured)
+	}
+
+	tester.results["Vulkan1"] = fakeMeasurement{seconds: 8, vector: sameVector}
+	tester.devices = []semantic_engine.Device{fast, {ID: "Vulkan1", Name: "Another GPU"}}
+	// ほかの GPU よりずっと遅い GPU では、1つの方法だけを試す
+	if tester.choose(t.Context()); len(tester.measured) != 1+len(gpuMethods)+1 {
+		t.Errorf("GPU を足したのに測り直していない: %v", tester.measured)
+	}
+	tester.program = "build 2"
+	if tester.choose(t.Context()); len(tester.measured) == 0 {
+		t.Error("プログラムが新しくなったのに測り直していない")
+	}
+	// 方法を増やす前の形の記録（is_done も methods も無い）は使わない
+	if err := os.WriteFile(tester.path, []byte(`{"gpus":["Another GPU","Fast GPU"],"program":"build 2","device":"","seconds_per_image":8,"cpu_seconds_per_image":8}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if tester.choose(t.Context()); len(tester.measured) == 0 {
+		t.Error("試す方法が増えたのに測り直していない")
 	}
 }
 
-// 時間の上限まで終わらない GPU は、次も試さない（毎回その時間だけ待つことになる）。
+// どの方法でもずっと動かない GPU は、何回か試したらあきらめる（毎回、全部の方法を試すのを待つことになる）。
+func TestChooseImageDeviceGivesUpBrokenGPU(t *testing.T) {
+	tester := newDeviceTester(t, []semantic_engine.Device{phoneGPU}, map[string]fakeMeasurement{"": {seconds: 8, vector: sameVector}, "Vulkan0": {err: errors.New("crash")}})
+	for run := range imageDeviceMaxFailedRuns + 1 {
+		tester.choose(t.Context())
+		if isMeasured := len(tester.measured) != 0; isMeasured != (run < imageDeviceMaxFailedRuns) {
+			t.Errorf("%d 回目: measured = %v", run+1, tester.measured)
+		}
+	}
+}
+
+// 時間の上限まで終わらない GPU は、ほかの方法も試さず、次の回も試さない（毎回その時間だけ待つことになる）。
 func TestChooseImageDeviceRemembersTooSlowGPU(t *testing.T) {
-	path := filepath.Join(t.TempDir(), imageDeviceFileName)
-	devices := []semantic_engine.Device{{ID: "Vulkan0", Name: "Slow GPU"}}
-	results := map[string]fakeMeasurement{"Vulkan0": {err: fmt.Errorf("not ready: %w", context.DeadlineExceeded)}}
-	for _, want := range [][]string{{"Vulkan0"}, {}} {
-		if chosen, measured := chooseWith(t, path, devices, results); chosen.ID != "" || !slices.Equal(measured, want) {
-			t.Errorf("chosen = %+v measured = %v, want %v", chosen, measured, want)
+	tester := newDeviceTester(t, []semantic_engine.Device{phoneGPU}, map[string]fakeMeasurement{"": {seconds: 8, vector: sameVector}, "Vulkan0": {err: fmt.Errorf("not ready: %w", context.DeadlineExceeded)}})
+	for _, want := range [][]string{{"", "Vulkan0/default"}, {}} {
+		if chosen := tester.choose(t.Context()); chosen.ID != "" || !slices.Equal(tester.measured, want) {
+			t.Errorf("chosen = %+v measured = %q, want %q", chosen, tester.measured, want)
 		}
 	}
 }
 
-// 測っている途中でプロセスごと止められた端末（スマホでメモリが足りないときなど）では、2回で GPU をあきらめる。
-// あきらめないと、毎回同じところで止まり、画像のデータがいつまでも作られない。
-func TestChooseImageDeviceGivesUpAfterInterruptions(t *testing.T) {
-	path := filepath.Join(t.TempDir(), imageDeviceFileName)
-	devices := []semantic_engine.Device{{ID: "Vulkan0", Name: "Phone GPU"}}
-	choose := func(program string, measure measureFunc) (ImageDevice, string) {
-		out := bytes.Buffer{}
-		chosen := chooseImageDevice(t.Context(), &out, path, program, devices, measure)
-		return chosen, out.String()
-	}
-	killed := func(context.Context, string) (float64, []float32, error) { panic("killed") }
-	for range imageDeviceMaxInterrupted {
-		func() {
-			defer func() {
-				if recover() == nil {
-					t.Error("測っていない")
-				}
-			}()
-			choose("build 1", killed)
-		}()
-	}
-	if chosen, out := choose("build 1", killed); chosen != (ImageDevice{}) || !strings.Contains(out, "GPU は使いません") {
-		t.Errorf("chosen = %+v out = %s", chosen, out)
-	}
-
-	// プログラムが新しくなったら（Termux では pkg upgrade）、もう一度測る。測り終えたら、止まった回数は残らない
-	works := func(_ context.Context, id string) (float64, []float32, error) {
-		if id == "" {
-			return 8, sameVector, nil
+// 測っている途中でプロセスごと止められたら（スマホでメモリが足りないときなど）、次の回は、止まった方法を飛ばして続きから試す。
+// 2回止まったら残りは試さず、それまでに測れた中から選ぶ。飛ばさないと、毎回同じところで止まり、画像のデータがいつまでも作られない。
+func TestChooseImageDeviceResumesAfterStopped(t *testing.T) {
+	tester := newDeviceTester(t, []semantic_engine.Device{phoneGPU}, map[string]fakeMeasurement{"": {seconds: 8, vector: sameVector}, "Vulkan0": {seconds: 7, vector: sameVector}})
+	chooseAndStopAt := func(method string) {
+		t.Helper()
+		tester.onTry = func(device ImageDevice) {
+			if device.Method == method {
+				panic("killed")
+			}
 		}
-		return 1, sameVector, nil
+		defer func() {
+			tester.onTry = nil
+			if recover() == nil {
+				t.Errorf("%s を測っていない", method)
+			}
+		}()
+		tester.choose(t.Context())
 	}
-	for range 2 {
-		if chosen, _ := choose("build 2", works); chosen.ID != "Vulkan0" {
+	chooseAndStopAt("no_fa")
+	chooseAndStopAt("no_fa_coopmat")
+	if want := []string{"", "Vulkan0/no_fa_coopmat"}; !slices.Equal(tester.measured, want) {
+		t.Errorf("続きから試していない: %q", tester.measured)
+	}
+	if chosen := tester.choose(t.Context()); chosen.Method != "default" || chosen.ID != "Vulkan0" || len(tester.measured) != 0 || !strings.Contains(tester.out, "残りの方法は試しません") {
+		t.Errorf("chosen = %+v measured = %q out = %s", chosen, tester.measured, tester.out)
+	}
+	// プログラムが新しくなったら（Termux では pkg upgrade）、もう一度全部試す
+	tester.program = "build 2"
+	if tester.choose(t.Context()); len(tester.measured) != 1+len(gpuMethods) {
+		t.Errorf("measured = %q", tester.measured)
+	}
+}
+
+// 利用者が止めたとき（Ctrl+C）は、止まった回数に数えない。測れた分は残し、次の回は続きから試す。
+func TestChooseImageDeviceResumesAfterCancel(t *testing.T) {
+	tester := newDeviceTester(t, []semantic_engine.Device{phoneGPU}, map[string]fakeMeasurement{"": {seconds: 8, vector: sameVector}, "Vulkan0": {seconds: 7, vector: sameVector}})
+	for range imageDeviceMaxStopped + 1 {
+		ctx, cancel := context.WithCancel(t.Context())
+		tester.onTry = func(device ImageDevice) {
+			if device.Method == "no_fa" {
+				cancel()
+			}
+		}
+		if chosen := tester.choose(ctx); chosen != (ImageDevice{}) {
 			t.Errorf("chosen = %+v", chosen)
 		}
-	}
-
-	// 利用者が止めたとき（Ctrl+C）は、数えない
-	ctx, cancel := context.WithCancel(t.Context())
-	chooseImageDevice(ctx, io.Discard, path, "build 3", devices, func(ctx context.Context, _ string) (float64, []float32, error) {
 		cancel()
-		return 0, nil, ctx.Err()
-	})
-	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("止めただけの記録が残っている: %v", err)
+	}
+	tester.onTry = nil
+	if chosen := tester.choose(t.Context()); chosen.ID != "Vulkan0" || len(tester.measured) != len(gpuMethods) || slices.Contains(tester.measured, "Vulkan0/default") {
+		t.Errorf("chosen = %+v measured = %q", chosen, tester.measured)
+	}
+}
+
+// 選んだ方法は、実際に計算するときの設定に入る。保存した結果が別の方法の結果にならないよう、id は重ならない。
+func TestImageEngineConfigUsesMethod(t *testing.T) {
+	model := SemanticImageModel{Dir: t.TempDir(), Program: "llama-server"}
+	ids := map[string]struct{}{}
+	for _, method := range gpuMethods {
+		ids[method.id] = struct{}{}
+		config := model.ImageEngineConfig(1, ImageDevice{ID: "Vulkan0", Method: method.id})
+		if config.Device != "Vulkan0" || config.NoFlashAttention != method.noFlashAttention || !slices.Equal(config.DisabledGPUFeatures, method.disabledFeatures) {
+			t.Errorf("%s: %+v", method.id, config)
+		}
+	}
+	if len(ids) != len(gpuMethods) {
+		t.Errorf("同じ id の方法がある: %v", ids)
+	}
+	if config := model.ImageEngineConfig(1, ImageDevice{Method: "no_fa"}); config.Device != "" || config.NoFlashAttention {
+		t.Errorf("CPU: %+v", config)
 	}
 }
 
@@ -184,11 +286,14 @@ func TestChooseImageDeviceUsesProgramOutsideModelDir(t *testing.T) {
 		t.Fatal(err)
 	}
 	model := SemanticImageModel{Dir: t.TempDir(), Program: program}
-	record := imageDeviceRecord{GPUs: []string{"Phone GPU"}, Program: programBuild(program), Device: "Phone GPU", SecondsPerImage: 1, CPUSecondsPerImage: 8}
+	record := imageDeviceRecord{GPUs: []string{"Phone GPU"}, Program: programBuild(program), IsDone: true, Device: "Phone GPU", Method: "no_fa", SecondsPerImage: 1, CPUSecondsPerImage: 8}
+	for _, method := range gpuMethods {
+		record.Methods = append(record.Methods, method.id)
+	}
 	if err := writeImageDeviceRecord(filepath.Join(model.Dir, imageDeviceFileName), record); err != nil {
 		t.Fatal(err)
 	}
-	if chosen := model.ChooseImageDevice(t.Context(), io.Discard, 1); chosen.ID != "Vulkan0" {
+	if chosen := model.ChooseImageDevice(t.Context(), io.Discard, 1); chosen.ID != "Vulkan0" || chosen.Method != "no_fa" {
 		t.Errorf("chosen = %+v", chosen)
 	}
 }

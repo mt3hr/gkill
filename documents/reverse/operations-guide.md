@@ -836,12 +836,12 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
   - Termux では、先に `pkg upgrade` をする。古い部品が混ざっていると、画像のモデルを動かすプログラムが起動しない
   - 64 ビットの Linux で必要な glibc は、Intel が 2.34、ARM が 2.38 以降（`catalog.go` の値）。それより古い Linux と 32 ビット ARM では、画像・動画・録音は探せない
   - Linux では `libgomp.so.1` が要る（Ubuntu / Debian では `sudo apt install libgomp1`）
-  - **GPU があれば、一番速いものを自動で使う**（[ADR-0130](../adr/0130-compute-images-on-the-fastest-device.md)）。初めてのときに CPU と GPU の速さを1〜2分かけて測り、CPU の2倍以上速い GPU（コードの定数）があれば使う。使う装置は出力に出る
+  - **一番速く計算できる方法を、自動で探して使う**（[ADR-0130](../adr/0130-compute-images-on-the-fastest-device.md)）。初めてのときに、CPU と、GPU のいろいろな設定を数分かけて試し（スマホでは10分ほどかかることがある）、CPU と同じ結果になる中で一番速いものを保存する。試した結果と使う方法は出力に出る
     - GPU が起動しない・途中で止まったときは、その回の残りを CPU で続ける。CPU で作ったデータと GPU で作ったデータは混ざってよく、作り直しは要らない
     - 計算する間は、GPU のメモリを約 1.2 GB 使う（ベンチ）。毎日のタスクでも同じ。使いたくなければ `--image_device cpu` を付ける
-    - 測った結果はモデルのフォルダーの `image_device.json` に置く。GPU を替えると測り直す。ドライバーを新しくしたときなどに測り直したければ、このファイルを消す
+    - 測った結果はモデルのフォルダーの `image_device.json` に置く。途中で止めても、次は続きから試す。GPU を替えるか、プログラムを新しくすると測り直す。ドライバーを新しくしたときなどに測り直したければ、このファイルを消す
     - Termux では、`install_tools semantic_image` が GPU 用のパッケージ（`llama-cpp-backend-vulkan`）も入れ、見つかった GPU の名前を出す。前からモデルを入れてある端末でも、もう一度実行するか、Termux のセットアップの1行で更新すると足される。`vulkan-loader-android` は入れなくてよい（入れると `vulkan-loader-generic` と、それを必要とするパッケージが消える）
-    - 測っている途中で2回止まると（スマホでメモリが足りないときなど）、GPU を試すのをやめて CPU で動く。もう一度試すには `image_device.json` を消す
+    - 測っている途中で2回止まると（スマホでメモリが足りないときなど）、残りの方法は試さず、それまでに測れた中から選ぶ。もう一度試すには `image_device.json` を消す
     - Linux では Vulkan のライブラリ（`libvulkan.so.1`）と GPU のドライバーが要る。無ければ CPU で動く
 - **進み具合は、サーバ設定と設定画面の「意味検索の状態」で見る。** 作った数・残り・読めなかったファイル・データの大きさが出る
 - **毎日作るには、Windows では `gkill_server autostart register_semantic_cache` でタスクを登録する**（インストーラーの「追加ツール」のページでも選べる。[ADR-1007](../adr/1007-daily-task-prepares-semantic-cache.md)）
