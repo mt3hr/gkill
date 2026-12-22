@@ -279,7 +279,7 @@ func (g *semanticCacheGenerator) runFileStage(ctx context.Context, kind semantic
 // processFiles は、ファイルを調べて結果を登録し、まだベクトルの無い文と画像だけを計算して送る。
 //
 // 先に結果を登録するので、同じ中身のファイルや、前に途中まで作ったファイルは、足りない分だけの計算で済む。
-func (g *semanticCacheGenerator) processFiles(ctx context.Context, extractor *content_extractor.Extractor, kind semantic_search.FileKind, batch []req_res.SemanticPendingFile) (err error) {
+func (g *semanticCacheGenerator) processFiles(ctx context.Context, extractor *content_extractor.Extractor, kind semantic_search.FileKind, batch []req_res.SemanticPendingFile) error {
 	entries := []req_res.SemanticFile{}
 	texts := map[string]string{}
 	type imageUse struct {
@@ -303,7 +303,12 @@ func (g *semanticCacheGenerator) processFiles(ctx context.Context, extractor *co
 			slog.Log(ctx, gkill_log.Warn, "error at extract file for semantic search", "id", fmt.Sprintf("%q", file.ID), "error", fmt.Sprintf("%q", err))
 			continue
 		}
-		defer func() { err = errors.Join(err, result.Close()) }()
+		// 画像の中身は後で読むので、一時フォルダーはこの関数の終わりに消す。消せなくても、作った結果は使えるので続ける
+		defer func() {
+			if closeErr := result.Close(); closeErr != nil {
+				slog.Log(ctx, gkill_log.Warn, "error at remove temporary directory for semantic search", "error", fmt.Sprintf("%q", closeErr))
+			}
+		}()
 		if result.Status.IsFailure() {
 			g.files.failedCount++
 			slog.Log(ctx, gkill_log.Info, "file could not be read for semantic search", "id", fmt.Sprintf("%q", file.ID), "status", string(result.Status), "reason", fmt.Sprintf("%q", result.Reason))

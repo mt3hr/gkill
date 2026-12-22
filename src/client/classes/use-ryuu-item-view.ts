@@ -169,15 +169,13 @@ export function useRyuuItemView(options: {
                     }
                 }
             })
-            if (ryuu_predicate && ryuu_predicate instanceof AndPredicate) {
-                ryuu_predicate.get_predicates().forEach((predicate: DnotePredicate) => {
-                    if (predicate && (predicate instanceof EqualTagsAndTargetKyouPredicate || predicate instanceof EqualTagsOrTargetKyouPredicate)) {
-                        find_kyou_query.tags_and = predicate instanceof EqualTagsAndTargetKyouPredicate
-                        // 非nullのtags代入がタグフィルタ有効を表す
-                        find_kyou_query.tags = props.target_kyou ? props.target_kyou.attached_tags.map(tag => tag.tag) : []
-                    }
-                })
-            }
+            ryuu_predicate.get_predicates().forEach((predicate: DnotePredicate) => {
+                if (predicate && (predicate instanceof EqualTagsAndTargetKyouPredicate || predicate instanceof EqualTagsOrTargetKyouPredicate)) {
+                    find_kyou_query.tags_and = predicate instanceof EqualTagsAndTargetKyouPredicate
+                    // 非nullのtags代入がタグフィルタ有効を表す
+                    find_kyou_query.tags = props.target_kyou ? props.target_kyou.attached_tags.map(tag => tag.tag) : []
+                }
+            })
         }
     }
 

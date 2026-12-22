@@ -67,7 +67,7 @@ func inParallel(ctx context.Context, n int, batch int, do func(from, to int)) er
 func selectDiverse(relevance []float64, similarity func(a, b int) float64, diversity float64, count int) []int {
 	n := len(relevance)
 	count = min(count, n)
-	chosen := make([]int, 0, count)
+	chosen := []int{}
 	isChosen := make([]bool, n)
 	closest := slices.Repeat([]float64{-1}, n) // 選んだものとの近さの最大
 	for len(chosen) < count {

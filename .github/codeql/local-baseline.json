@@ -450,6 +450,13 @@
       "message": "This query depends on a [user-provided value](1)."
     },
     {
+      "fingerprint": "go/sql-injection|src/server/gkill/dao/reps/tag_repository_cached_sqlite3_impl.go|86c9ccc948c31478:1",
+      "lang": "go",
+      "rule": "go/sql-injection",
+      "file": "src/server/gkill/dao/reps/tag_repository_cached_sqlite3_impl.go",
+      "message": "This query depends on a [user-provided value](1)."
+    },
+    {
       "fingerprint": "go/sql-injection|src/server/gkill/dao/reps/tag_repository_cached_sqlite3_impl.go|89950ad1984b5a5:1",
       "lang": "go",
       "rule": "go/sql-injection",
@@ -588,6 +595,13 @@
       "rule": "go/sql-injection",
       "file": "src/server/gkill/dao/sqlite3impl/sqlite3impl_util.go",
       "message": "This query depends on a [user-provided value](1)."
+    },
+    {
+      "fingerprint": "go/unsafe-unzip-symlink|src/server/gkill/external_tools/download.go|aeb46fa3c056b9b4:1",
+      "lang": "go",
+      "rule": "go/unsafe-unzip-symlink",
+      "file": "src/server/gkill/external_tools/download.go",
+      "message": "Unresolved path from an archive header, which may point outside the archive root, is used in [symlink creation](1)."
     },
     {
       "fingerprint": "go/weak-sensitive-data-hashing|src/server/gkill/mcp/gkill_client.go|6536a53f6c50ddb6:1",

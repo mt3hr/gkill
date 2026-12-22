@@ -182,7 +182,7 @@ func openWordSearchFTSFileDB(path string) (*sql.DB, error) {
 func removeWordSearchFTSFile(path string) {
 	for _, suffix := range []string{"", "-wal", "-shm", "-journal"} {
 		if err := os.Remove(path + suffix); err != nil && !os.IsNotExist(err) {
-			slog.Log(context.Background(), gkill_log.Warn, "error at remove word search index file", "path", path+suffix, "error", fmt.Sprintf("%q", err))
+			slog.Log(context.Background(), gkill_log.Warn, "error at remove word search index file", "path", fmt.Sprintf("%q", path+suffix), "error", fmt.Sprintf("%q", err))
 		}
 	}
 }

@@ -6,8 +6,10 @@ package external_tools
 // 「入れたツールが動くか」の確認もモックに差し替える（ダミーの実行ファイルなので動かない）。
 
 import (
+	"archive/tar"
 	"archive/zip"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -287,6 +289,38 @@ func TestInstallStopsReadingOversizedContent(t *testing.T) {
 		t.Fatal("表より大きいファイルを受け入れている")
 	}
 	assertNoToolsDir(t, i)
+}
+
+// tar.gz の中のリンクは、同じフォルダーの中のファイル名を指すものだけを受け入れる。
+// 外を指すリンクを作ると、その名前を開いたときに、保存先の外のファイルを読み書きしてしまう。
+func TestExtractFolderOfTarRejectsLinksPointingOutside(t *testing.T) {
+	for _, linkname := range []string{"../outside.so", "sub/inside.so", "/etc/passwd", "..", ".", ""} {
+		t.Run(linkname, func(t *testing.T) {
+			buf := &bytes.Buffer{}
+			zipped := gzip.NewWriter(buf)
+			writer := tar.NewWriter(zipped)
+			if err := writer.WriteHeader(&tar.Header{Name: "tool/libtool.so", Typeflag: tar.TypeSymlink, Linkname: linkname}); err != nil {
+				t.Fatal(err)
+			}
+			if err := errors.Join(writer.Close(), zipped.Close()); err != nil {
+				t.Fatal(err)
+			}
+			archivePath := filepath.Join(t.TempDir(), "tool.tar.gz")
+			if err := os.WriteFile(archivePath, buf.Bytes(), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			destDir := t.TempDir()
+			folder := &archiveFolder{Path: "tool", IsTar: true, Wanted: regexp.MustCompile(`^libtool\.so$`), ToolFile: "libtool.so"}
+			err := extractFolder(archivePath, folder, destDir)
+			if err == nil || !strings.Contains(err.Error(), "unexpected link") {
+				t.Errorf("%q を指すリンクを拒んでいない: %v", linkname, err)
+			}
+			if _, err := os.Lstat(filepath.Join(destDir, "libtool.so")); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("リンクが作られている: %v", err)
+			}
+		})
+	}
 }
 
 // 途中で切れたら取り直す。切れ続けたら、何も残さずに失敗する。

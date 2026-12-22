@@ -42,7 +42,7 @@ func serveSemantic(w http.ResponseWriter, r *http.Request, request any, response
 		}
 	}()
 	addError := func(errorCode string, err error) {
-		slog.Log(r.Context(), gkill_log.Debug, "error at semantic api", "path", r.URL.Path, "error", fmt.Sprintf("%q", err))
+		slog.Log(r.Context(), gkill_log.Debug, "error at semantic api", "path", fmt.Sprintf("%q", r.URL.Path), "error", fmt.Sprintf("%q", err))
 		*common.errors = append(*common.errors, &message.GkillError{
 			ErrorCode:    errorCode,
 			ErrorMessage: api.GetLocalizer(*localeName).MustLocalizeMessage(&i18n.Message{ID: common.failureID}),
