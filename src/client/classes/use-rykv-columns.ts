@@ -53,9 +53,10 @@ import type { GPSLogMapMode } from '@/classes/gps-heatmap'
  */
 // バーの切り替えボタンを「…」にまとめる画面幅（これより狭いとき）
 const COMPACT_APP_BAR_WIDTH = 600
-// 列の幅（PC 幅）と、狭い画面で列の外に残す幅（列の枠と縦のスクロールバーのぶん）
+// 記録1件の幅と、KyouListView がその外側に足す幅（縦のスクロールバーのぶん）。
+// 合計の 408 は、画像だけの一覧を2列で出したときの幅（200 × 2 + 8）と同じ
 const COLUMN_WIDTH = 400
-const COLUMN_SIDE_MARGIN = 24
+const COLUMN_SCROLLBAR_WIDTH = 8
 
 export function useRykvColumns(options: {
     props: RykvColumnsViewProps,
@@ -104,8 +105,9 @@ export function useRykvColumns(options: {
     // スマホ幅では、バーの切り替えボタン（詳細・集計・地図・カレンダー・ヘルプ）を「…」のメニューにまとめる。
     // 並べたままだと題名が1文字ぶんの幅しか残らない（rykv と mi で同じ。mi-columns / rykv-columns の対称実装）
     const is_compact_app_bar = computed<boolean>(() => props.app_content_width.valueOf() < COMPACT_APP_BAR_WIDTH)
-    // 列の幅。画面より広い列は右端が切れるので、狭い画面では画面に合わせる（PC 幅では 400 のまま）
-    const column_width = computed<number>(() => Math.max(200, Math.min(COLUMN_WIDTH, props.app_content_width.valueOf() - COLUMN_SIDE_MARGIN)))
+    // 列の幅。画面より広い列は右端が切れるので、狭い画面では画面の幅ちょうどにする。
+    // 余白を足して引くと、切れていなかったスマホの幅でも列が細くなり、画像の一覧と揃わなくなる
+    const column_width = computed<number>(() => Math.max(200, Math.min(COLUMN_WIDTH, props.app_content_width.valueOf() - COLUMN_SCROLLBAR_WIDTH)))
     const default_query: Ref<FindKyouQuery> = ref(new FindKyouQuery())
     const is_loading: Ref<boolean> = ref(true)
     const inited = ref(false)

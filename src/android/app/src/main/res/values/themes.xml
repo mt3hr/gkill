@@ -1,7 +1,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Base application theme. -->
     <style name="Base.Theme.Gkill" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- ステータスバーは gkill のテーマ色（Web の primary と同じ）にし、アイコンは白にする。
+        <!-- ステータスバーは gkill のテーマ色（Web のライトテーマの上のバーと同じ）にし、アイコンは白にする。
+             gkill の設定でダークテーマにしたときの色は、MainActivity がページから受け取って塗り替える。
              android:statusBarColor が適用されるのは API 34 以下だけ。API 35 以上は edge-to-edge が強制されて
              この色は無視されるので、MainActivity がステータスバーの裏に同じ色の領域（status_bar_background）を敷く。
              values-night/themes.xml にも同じ値を書くこと（夜間用のスタイルは丸ごと差し替わり、ここを継がない）。 -->

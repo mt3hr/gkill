@@ -132,6 +132,17 @@ test.describe('Settings Page CRUD', () => {
     await expect(application, 'ダークテーマがプレビューされない')
       .toHaveClass(/v-theme--gkill_dark_theme/, { timeout: 15000 })
 
+    // 塗りつぶしのボタンと丸い「＋」ボタンは、上のバーと同じ暗い青。
+    // チェックの色まで暗くすると背景に埋もれるので、そちらは明るい青のまま
+    const dark_app_bar = 'rgb(29, 59, 102)'
+    await expect(page.locator('.v-app-bar').first()).toHaveCSS('background-color', dark_app_bar)
+    await expect(settings.getByRole('button', { name: '適用', exact: true }), '適用ボタンが上のバーと違う色')
+      .toHaveCSS('background-color', dark_app_bar)
+    await expect(page.locator('.v-avatar.bg-primary').first(), '「＋」ボタンが上のバーと違う色')
+      .toHaveCSS('background-color', dark_app_bar)
+    await expect(page.locator('.checkbox_in_foldable_struct').first(), 'チェックの色まで暗くなっている')
+      .toHaveCSS('accent-color', 'rgb(38, 114, 237)')
+
     await settings.getByRole('button', { name: 'キャンセル', exact: true }).click()
     await expect(application, 'キャンセルしてもダークテーマが適用されたまま')
       .toHaveClass(/v-theme--gkill_theme/, { timeout: 15000 })

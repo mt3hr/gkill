@@ -368,7 +368,12 @@ URI は `skill://<スキル名>/<スキル内のパス>`。digest・size・front
   渡す引数は `--gkill_home_dir /sdcard/gkill --log debug` だけ（待受アドレスと TLS はサーバ設定に従う）。
 - **URL は標準出力の1行から取る。** Go の close.go の `PrintStartedMessage` が出す `Access your record space at : ...` を、
   MainActivity.kt の `parseServerUrlLine` が読み取って WebView で開く（文字列の取り決めは §11）。
-- Kotlin から `/api` を直接呼び出す箇所も、WebView と JavaScript の橋渡し（`addJavascriptInterface`）も無い。画面はすべて §2 の経路。
+- Kotlin から `/api` を直接呼び出す箇所は無い。画面はすべて §2 の経路。
+- WebView と JavaScript の橋渡し（`addJavascriptInterface`）は2つ。どちらもアプリがページへ注入したスクリプトだけが呼び、
+  画面側のコード（`src/client/`）に Android 専用の呼び出しは無い。
+  - `WebFileTransfer.kt`: `<a download>` のクリックを検出して、ダウンロードの中身を受け取る
+  - `WebThemeColor.kt`: `src/client/classes/theme-color.ts` が書き換える `<meta name="theme-color">` を見て、
+    通知バー（ステータスバー）を同じ色に、ナビゲーションバーの部分をページの背景色（`data-background`）に塗る
 - 逆向き: Go 側が端末のタイムゾーンを `getprop persist.sys.timezone` で読む（fix_timezone.go）。
 
 ## 6. Wear OS

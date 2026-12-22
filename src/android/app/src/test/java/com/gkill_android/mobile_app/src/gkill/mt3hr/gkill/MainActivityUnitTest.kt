@@ -530,22 +530,21 @@ class MainActivityUnitTest {
     }
 
     /**
-     * ステータスバーの色 gkill_indigo は Web のテーマ色 primary（ライト・ダークとも）と同じ。
-     * 片方だけ変えると、アプリバーとステータスバーの色が気づかないうちにずれる。
+     * ステータスバーの最初の色 gkill_indigo は、Web のライトテーマの上のバー（app-bar）と同じ。
+     * 片方だけ変えると、初回の起動でアプリバーとステータスバーの色が気づかないうちにずれる。
+     * ダークテーマの色はページから受け取る（WebThemeColor）ので、colors.xml には無い。
      */
     @Test
-    fun statusBarColor_matchesWebPrimary() {
+    fun statusBarColor_matchesWebAppBar() {
         val colors = moduleFile("src/main/res/values/colors.xml").readText()
         val indigo = Regex("""<color name="gkill_indigo">#([0-9A-Fa-f]{6})</color>""")
             .find(colors)?.groupValues?.get(1)?.lowercase()
         assertNotNull("colors.xml に gkill_indigo が無い", indigo)
 
         val vuetify = moduleFile("../../client/plugins/vuetify.ts").readText()
-        val primaries = Regex("""\bprimary: '#([0-9A-Fa-f]{6})'""").findAll(vuetify)
-            .map { it.groupValues[1].lowercase() }.toList()
-        // ライトとダークの2テーマぶん取得できていること（0件で検査をすり抜けないように）
-        assertEquals(2, primaries.size)
-        primaries.forEach { assertEquals(indigo, it) }
+        val lightTheme = vuetify.substringAfter("const gkill_theme: ThemeDefinition").substringBefore("const gkill_dark_theme")
+        val appBar = Regex("""'app-bar': '#([0-9A-Fa-f]{6})'""").find(lightTheme)?.groupValues?.get(1)?.lowercase()
+        assertEquals(indigo, appBar)
     }
 
     /**

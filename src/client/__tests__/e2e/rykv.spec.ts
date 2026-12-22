@@ -55,8 +55,15 @@ test.describe('RYKV Page', () => {
 
   test('RYKV page responds to mobile viewport', async ({ page }) => {
     await navigateToRykv(page)
-    await page.setViewportSize({ width: 375, height: 812 })
     const app = page.locator('#app')
+    const list = page.locator('.kyou_list_view').first()
+    const list_width = async () => Math.round((await list.boundingBox())?.width ?? 0)
+    // 画面に収まるなら、画像だけの一覧（2列）と同じ 408px。余白を引くと、ここで細くなる
+    await page.setViewportSize({ width: 412, height: 812 })
+    await expect.poll(list_width, '412px の画面で一覧が画像の一覧と揃わない').toBe(408)
+    // 収まらない画面では、画面の幅ちょうど（はみ出すと本文の右端が切れる）
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect.poll(list_width, '375px の画面で一覧が画面の幅に合わない').toBe(375)
     await expect(app).toBeVisible()
     await page.setViewportSize({ width: 1280, height: 720 })
   })

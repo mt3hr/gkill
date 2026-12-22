@@ -13,11 +13,13 @@
         android:layout_gravity="top"
         android:background="@color/gkill_indigo" />
 
-    <!-- システムバーぶんの余白は MainActivity がこの枠のマージンで取る。 -->
+    <!-- システムバーぶんの余白は MainActivity がこの枠のマージンで取る。外側（root_layout）はページの背景色で塗られるので、
+         起動待ちの画面の文字が読めるように、この枠は端末の明暗に合わせた背景を持つ。 -->
     <FrameLayout
         android:id="@+id/content_container"
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:layout_height="match_parent"
+        android:background="?android:colorBackground">
 
         <WebView
             android:id="@+id/webview"

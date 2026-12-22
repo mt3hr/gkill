@@ -13,13 +13,13 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
 | Go バックエンド | 2135 | 338 | Go `testing` |
-| フロントエンド ユニット | 2813 | 253 | Vitest |
+| フロントエンド ユニット | 2818 | 254 | Vitest |
 | フロントエンド E2E | 293 | 58（+auth.setup.ts） | Playwright |
 | MCP サーバ | 1222 | 51 | Go `testing` |
 | ツール | 309 | 11 | Vitest |
-| Android | 57 | 4 | JUnit 4 |
+| Android | 62 | 5 | JUnit 4 |
 | Wear OS | 251 | 21 | JUnit 4 + MockK |
-| **合計** | **7,080** | **736** | （テスト由来の件数） |
+| **合計** | **7,090** | **738** | （テスト由来の件数） |
 
 数え直すコマンド:
 
@@ -323,7 +323,7 @@ src/client/__tests__/
 │   │   ├── gkill-api.test.ts         ← GkillAPI シングルトン（全メソッド）
 │   │   ├── find-kyou-query.test.ts   ← 検索クエリビルダー
 │   │   └── hydrate.test.ts           ← hydrate() / hydrate_all()（JSON→クラスへの変換）
-│   ├── classes/                       ← ユーティリティ（87ファイル）
+│   ├── classes/                       ← ユーティリティ（88ファイル）
 │   │   ├── deep-equals.test.ts
 │   │   ├── format-date-time.test.ts
 │   │   ├── looks-like-url.test.ts
@@ -486,6 +486,7 @@ MCP テストは全てモック/スタブベース（`mock_client_test.go` と�
 **Android** (`src/android/`): JUnit 4 + Kotlin
 - ユニットテスト（JVM。`MainActivityUnitTest.kt`）: データの保存先が `/sdcard/gkill` であること、アプリ専用領域からのコピー（`copyAppPrivateHomeIfNeeded`。データの保存先が無いか空のときだけコピーし、中身があれば触らない・中断したコピーの再開・同名のファイルがあれば消さずに止める）、共有ストレージの権限が許可されるまで起動しないゲート（`decideStorageGate`。許可を1回だけ求める・二重に起動しない）、起動引数に `--address` / `--disable_tls` を入れない、起動行の URL 解析とオリジン比較、ループバックだけ自己署名証明書を通す、起動待ちの接続タイムアウトと再試行間隔、`ps` の行の解析（PID の列・gkill_server の行だけを選ぶ）、マニフェストの共有ストレージ権限、レイアウトの ID 網羅、ステータスバーの色
 - ユニットテスト（JVM。`WebFileTransferUnitTest.kt`）: WebView のファイル選択とダウンロード（選択結果の渡し方・保存の画面へ渡す MIME 型と名前・挿入するスクリプトのトークンと fetch の順序・JavaScript から呼ぶ入口のトークン検査・MainActivity への登録）
+- ユニットテスト（JVM。`WebThemeColorUnitTest.kt`）: テーマの色を通知バーとナビゲーションバーの部分へ伝える処理（色の読み取り・挿入するスクリプト・トークン検査・MainActivity での接続と次の起動のための保存）
 - インストルメンテーションテスト（`MainActivityInstrumentedTest.kt`）: パッケージ名と、Context・ファイルの保存先・assets・キャッシュの保存先が取れること
 
 **Wear OS** (`src/wear_os/`): JUnit 4 + MockK

@@ -23,7 +23,9 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import java.io.File
@@ -42,6 +44,14 @@ class MainActivity : AppCompatActivity() {
 
     // ファイル選択とダウンロード（WebView はデフォルトではどちらもしない）。onCreate で作る
     private lateinit var fileTransfer: WebFileTransfer
+
+    // ページのテーマの色（ライト・ダーク）を、通知バーとナビゲーションバーの部分へ伝える
+    private val themeColor = WebThemeColor { statusBar, background ->
+        runOnUiThread {
+            paintSystemBars(statusBar, background)
+            saveSystemBarColors(statusBar, background)
+        }
+    }
 
     private var gkillServerProcess: Process? = null
 
@@ -81,6 +91,10 @@ class MainActivity : AppCompatActivity() {
         /** 前回取得したサーバURLを保存する SharedPreferences の名前とキー。 */
         private const val PREFS_NAME = "gkill_server"
         private const val PREF_LAST_SERVER_URL = "last_server_url"
+
+        /** 最後に表示したテーマの通知バーとページの背景の色。ページが表示されるまでの起動画面で使う。 */
+        private const val PREF_STATUS_BAR_COLOR = "status_bar_color"
+        private const val PREF_PAGE_BACKGROUND_COLOR = "page_background_color"
 
         /** 既存サーバの応答を確かめる先行プローブの接続タイムアウト(ms)。 */
         const val PROBE_TIMEOUT_MS = 300
@@ -441,6 +455,39 @@ class MainActivity : AppCompatActivity() {
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit { putString(PREF_LAST_SERVER_URL, url) }
     }
 
+    /** 前回のテーマの色で塗る。まだ無ければ何もしない（themes.xml とレイアウトの色のまま）。 */
+    private fun paintSavedSystemBarColors() {
+        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        if (prefs.contains(PREF_STATUS_BAR_COLOR) && prefs.contains(PREF_PAGE_BACKGROUND_COLOR)) {
+            paintSystemBars(prefs.getInt(PREF_STATUS_BAR_COLOR, 0), prefs.getInt(PREF_PAGE_BACKGROUND_COLOR, 0))
+        }
+    }
+
+    private fun saveSystemBarColors(statusBar: Int, background: Int) {
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit {
+            putInt(PREF_STATUS_BAR_COLOR, statusBar)
+            putInt(PREF_PAGE_BACKGROUND_COLOR, background)
+        }
+    }
+
+    /**
+     * 通知バーを [statusBar]、ナビゲーションバーの部分を [background] で塗る。
+     *
+     * API 35 以上はバーの裏の View、API 34 以下はウィンドウの色が見える（onCreate のコメント参照）。
+     * もう一方は見えないだけなので、バージョンで分けずに両方へ付ける。バーのアイコンは地の明るさに合わせる。
+     */
+    @Suppress("DEPRECATION")
+    private fun paintSystemBars(statusBar: Int, background: Int) {
+        findViewById<View>(R.id.status_bar_background).setBackgroundColor(statusBar)
+        findViewById<View>(R.id.root_layout).setBackgroundColor(background)
+        window.statusBarColor = statusBar
+        window.navigationBarColor = background
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = ColorUtils.calculateLuminance(statusBar) > 0.5
+            isAppearanceLightNavigationBars = ColorUtils.calculateLuminance(background) > 0.5
+        }
+    }
+
     /**
      * gkill_server は jniLibs に libgkill_server.so として同梱し、
      * nativeLibraryDir から直接実行する。
@@ -579,6 +626,8 @@ class MainActivity : AppCompatActivity() {
             }
             insets
         }
+        // ページが表示されるまでの間も、前回のテーマの色にしておく
+        paintSavedSystemBarColors()
 
         webView = findViewById(R.id.webview)
         webView.visibility = View.GONE
@@ -595,6 +644,7 @@ class MainActivity : AppCompatActivity() {
         fileTransfer.clearLeftovers()
         webView.webChromeClient = fileTransfer.chromeClient
         webView.addJavascriptInterface(fileTransfer.bridge, WebFileTransfer.BRIDGE_NAME)
+        webView.addJavascriptInterface(themeColor.bridge, WebThemeColor.BRIDGE_NAME)
         webView.setDownloadListener { url, _, contentDisposition, mimeType, _ ->
             if (url.startsWith("blob:") || isLocalServerUrl(Uri.parse(url))) {
                 fileTransfer.onDownloadStart(webView, url, contentDisposition, mimeType)
@@ -610,9 +660,11 @@ class MainActivity : AppCompatActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String?) {
                 super.onPageFinished(view, url)
-                // <a download> のクリックを検出するフックは、ページを読み込むたびに入れ直す（読み込みで消える）
+                // 注入したスクリプトは読み込みで消えるので、ページを読み込むたびに入れ直す
+                // （<a download> のクリックの検出と、テーマの色の検出）
                 if (url != null && isLocalServerUrl(Uri.parse(url))) {
                     fileTransfer.installDownloadHook(view)
+                    themeColor.installObserver(view)
                 }
             }
 

@@ -439,6 +439,15 @@ div.v-sheet.v-picker.v-date-picker > .v-picker__header-wrapper {
   max-width: unset;
 }
 
+/* 塗りつぶしのボタンと丸い「＋」ボタンは、上のバーと同じ色にする（違いが出るのはダークテーマだけ。ライトテーマでは同じ色）。
+   テーマの primary そのものは変えない。チェック・読み込み中の輪・枠だけや文字だけのボタンは、primary を暗い背景の上の
+   線や文字の色に使っているので、暗い青にすると見えなくなる */
+.v-btn.v-btn--variant-elevated,
+.v-btn.v-btn--variant-flat,
+.v-avatar.bg-primary {
+  --v-theme-primary: var(--v-theme-app-bar);
+}
+
 .gkill-floating-dialog.is-transparent {
   opacity: 0.75;
 }

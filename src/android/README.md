@@ -63,13 +63,15 @@ android/
    （スキーム・ホスト・ポート）が変わったときだけ開き直す
 6. TLS 有効時の自己署名証明書は `onReceivedSslError` がループバック（localhost / 127.0.0.1 / ::1）に
    限って通す。それ以外のホストと、ホストを取り出せない URL は止める
-7. ステータスバーは gkill のテーマ色（`colors.xml` の `gkill_indigo`。Web の primary と同じ値）で塗る。
+7. ステータスバーは gkill のテーマ色（`colors.xml` の `gkill_indigo`。Web のライトテーマの上のバーと同じ値）で塗る。
    API 34 以下はテーマの `android:statusBarColor`、API 35 以上（edge-to-edge が強制され
-   `statusBarColor` が無視される）は `activity_main.xml` のステータスバーの裏の領域を insets の高さに合わせる
+   `statusBarColor` が無視される）は `activity_main.xml` のステータスバーの裏の領域を insets の高さに合わせる。
+   ページを表示したあとは、`WebThemeColor.kt` が受け取ったテーマの色（ダークテーマでは暗い色）に塗り替え、
+   ナビゲーションバーの部分もページの背景色にする。色は次の起動のために端末へ保存する
 
 守るテストは `test/` の `MainActivityUnitTest.kt`（起動引数・URL 行の解析・オリジン比較・SSL エラーの判定・
 権限の確認・専用領域からの複製・ステータスバーの色・マニフェストの権限宣言・レイアウトの id）と、
-ファイル選択・ダウンロードの `WebFileTransferUnitTest.kt`。
+ファイル選択・ダウンロードの `WebFileTransferUnitTest.kt`、テーマの色の `WebThemeColorUnitTest.kt`。
 
 ### `WebFileTransfer.kt`
 
@@ -84,6 +86,13 @@ WebView はデフォルトではファイル選択もダウンロードもしな
   キャッシュフォルダの一時ファイルへ書き、保存先は端末の「ファイルを作成」画面で利用者に選ばせる。
   このメソッドは全フレームから見えるので、どの呼び出しも起動ごとの乱数トークンを確かめる（トークンは注入した
   スクリプトのクロージャにだけ置き、window には出さない）
+
+### `WebThemeColor.kt`
+
+ブラウザや PWA は `<meta name="theme-color">` を見て通知バーの色を変えるが、WebView は見ない。このクラスが、
+meta の変化を検出するスクリプトをページ読み込みのたびに注入し、受け取った色を `MainActivity` へ渡す
+（gkill の設定でダークテーマにすると、通知バーもナビゲーションバーの部分も暗い色になる）。色の値は Web 側
+（`src/client/plugins/vuetify.ts` の `app-bar` と `background`）だけが持つ。公開するメソッドは `WebFileTransfer` と同じく起動ごとのトークンを確かめる。
 
 ## リソース構造
 

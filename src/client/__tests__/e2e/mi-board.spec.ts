@@ -73,9 +73,15 @@ test.describe('Mi Board', () => {
 
   test('Mi page responds to window resize', async ({ page }) => {
     await navigateToMi(page)
-    // Resize to mobile width
-    await page.setViewportSize({ width: 375, height: 812 })
     const app = page.locator('#app')
+    const list = page.locator('.kyou_list_view').first()
+    const list_width = async () => Math.round((await list.boundingBox())?.width ?? 0)
+    // 画面に収まるなら、画像だけの一覧（2列）と同じ 408px。余白を引くと、ここで細くなる
+    await page.setViewportSize({ width: 412, height: 812 })
+    await expect.poll(list_width, '412px の画面で一覧が画像の一覧と揃わない').toBe(408)
+    // 収まらない画面では、画面の幅ちょうど（はみ出すと本文の右端が切れる）
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect.poll(list_width, '375px の画面で一覧が画面の幅に合わない').toBe(375)
     await expect(app).toBeVisible()
     // Restore
     await page.setViewportSize({ width: 1280, height: 720 })
