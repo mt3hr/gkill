@@ -57,6 +57,7 @@ Go `testing` パッケージ
 | `handle_get_kyous_mcp_data_types_prune_test.go` | data_types による rep の絞り込みで返る記録が変わらないこと（絞り込みの有無で、キャッシュ ON/OFF・語・除外語ごとに順序込みで一致）と、`query.ids` があるときは絞り込まず実在する ID を「一致なし」と警告しないこと（ADR-0116） |
 | `handle_get_rep_infos_mcp_test.go` | `/api/get_rep_infos_mcp` の回帰。rep_types に使える値の一覧が API から取れること、付随データ rep の列挙、索引をいつ更新したか（`indexed_at`） が載ること、セッション必須であること |
 | `get_kyous_text_id_calendar_test.go` | 付随テキストに当たった記録の ID 引き直しが利用者の期間を守ること（ADR-0117。キャッシュON/OFF）。期間内の kmemo と Mi は出て期間外は出ない、期間なしなら全部出る、本文の除外語で消える |
+| `attached_timeis_overlap_test.go` | 記録に付く「その時刻に動いていた打刻」（ADR-0131。キャッシュON/OFF）。MCP の記録取得を新しい順・古い順、1件ずつ・まとめて取っても同じ打刻が付くこと、開始と終了の時刻ちょうどを含むこと、終了していない打刻、関連する記録でも件数が同じこと |
 | `get_kyous_map_filter_test.go` | 地図条件（`map_latitude` / `map_longitude` / `map_radius`）の結果を実際の GPX フォルダの rep で固定する（キャッシュON/OFF）。期間あり・開始だけ・期間なし（GPX を全部読む）で同じ記録が残り、半径0は絞り込まない。GPS を本検索と並行に読む変更（ADR-0117）で結果が変わらないことの基準 |
 | `get_kyous_period_of_time_test.go` | 時間帯フィルタの狭い範囲（09:00〜10:00）。「その日の何秒目か」の指定（MCPの仕様）と epoch の指定（Webの仕様）が同じ結果になること、SQL 経路と Go 経路（`--cache_in_memory` の ON/OFF）で結果が一致すること |
 | `response_status_test.go` | エラーコード別 HTTP ステータス（`message.HTTPStatusOf`）が実応答に出ることの end-to-end 確認。401/403/400/409、成功時は 200 のまま、panic は 500+gzip、認証本文の過大は 413・読み取り失敗は 500 で、いずれも JSON 本文が返ること |

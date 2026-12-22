@@ -86,6 +86,11 @@ Go 側は `strings.EqualFold`（Unicode の大小も無視する）で比べる�
 Unicode の範囲で残っている）。境目を動かすと、この食い違いが出るタグの個数の範囲が変わり、結果が変わりうる。
 動かすなら、先に2経路の比べ方をそろえる。
 
+## 追記（2026-12-22）
+
+「全部取ってGoで比較」の経路は、15列の `reps.Tag` ではなく要る5列だけを読むようにした（[ADR-0131](0131-read-only-needed-tag-columns-and-timeis-range.md)）。
+比べ方と結果は変えていない。上の表はどちらも、この追記より前の読み方の値。境目の 32 も、上と同じ理由で動かしていない。
+
 ## Related tests
 
 - `src/server/gkill/api/find_filter_test.go`（2経路の結果一致を固定）

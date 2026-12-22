@@ -468,6 +468,9 @@ func TestMetaFieldsRoundTripOnAllLayers(t *testing.T) {
 					metaRead{"FindTimeIs", func(ctx context.Context) ([]any, error) {
 						return listAsAny(repo.FindTimeIs(ctx, makeDefaultFindQuery()))
 					}},
+					metaRead{"FindLatestTimeIsOverlapping", func(ctx context.Context) ([]any, error) {
+						return listAsAny(TimeIsRepositories{repo}.FindLatestTimeIsOverlapping(ctx, testTime(), testTime()))
+					}},
 					metaRead{"GetTimeIs", func(ctx context.Context) ([]any, error) { return oneAsAny(repo.GetTimeIs(ctx, id, nil)) }},
 					metaRead{"GetTimeIsHistories", func(ctx context.Context) ([]any, error) { return listAsAny(repo.GetTimeIsHistories(ctx, id)) }},
 				)

@@ -603,13 +603,12 @@ func (t TagRepositories) AddTagInfo(ctx context.Context, tag Tag) error {
 
 // GetAllTagNames は全repのタグ名一覧を返す。
 // 各repのGetAllTagNamesは自分のrep内での最新版しか見えず、そのまままとめると
-// 別repに新バージョンがあるタグの編集前の名前が混ざる。そのためGetAllTags経由で
+// 別repに新バージョンがあるタグの編集前の名前が混ざる。そのためlatestTagRefs経由で
 // 全repを通してIDごとの最新版を決めてから名前を集める。各repのGetAllTagNamesに
 // 差し替えないこと
 func (t TagRepositories) GetAllTagNames(ctx context.Context) ([]string, error) {
-	// GetAllTags が既に「IDごとに UpdateTime 最大のバージョン」までまとめ、IsDeleted も除外している。
-	// 以前はここでもう一度 map[string]Tag(値240バイト)へ入れ直して同じ解決をやり直していた。
-	tags, err := t.GetAllTags(ctx)
+	// latestTagRefs が「IDごとに UpdateTime 最大のバージョン」までまとめ、IsDeleted も除外している
+	tags, err := t.latestTagRefs(ctx)
 	if err != nil {
 		err = fmt.Errorf("error at get all tags: %w", err)
 		return nil, err

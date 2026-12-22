@@ -80,7 +80,7 @@ func TestCachedKmemoFindKyous_SharesAuditFieldStrings(t *testing.T) {
 // 件数の多い検索の行ループには必ず入れ、1件だけ引く Get 系・履歴には入れない。
 // 入れ忘れても結果は変わらずテストも失敗しないので、ソースで確かめる。
 func TestCachedRepsInternAuditFieldsInBulkScans(t *testing.T) {
-	bulkExtra := map[string]bool{"GetReKyousAllLatest": true, "GetAllTags": true, "GetTagsByTagName": true, "GetNotificationsBetweenNotificationTime": true}
+	bulkExtra := map[string]bool{"GetReKyousAllLatest": true, "GetAllTags": true, "GetTagsByTagName": true, "GetNotificationsBetweenNotificationTime": true, "findLatestTimeIsOverlapping": true}
 	funcPattern := regexp.MustCompile(`(?m)^func \(\w+ \*\w+\) (\w+)\(`)
 	files, err := os.ReadDir(".")
 	if err != nil {

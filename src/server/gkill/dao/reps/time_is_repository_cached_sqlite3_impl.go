@@ -1033,6 +1033,112 @@ FROM ` + sqlite3impl.QuoteIdent(t.dbName) + `
 	return timeiss, nil
 }
 
+// overlappingTimeIsSQL は findLatestTimeIsOverlapping の SQL。引数は overlappingTimeIsSQLArgs で作る。
+func overlappingTimeIsSQL(dbName string) string {
+	tableName := sqlite3impl.QuoteIdent(dbName)
+	// 終了済みと未終了を UNION ALL で分けるのは、最近の期間で読む行を END_TIME_UNIX の索引で減らすため。
+	// OR で1つにまとめると START_TIME_UNIX の索引が選ばれ、過去のほぼ全部の行を調べる。
+	// ORDER BY rowid は、同じ秒のバージョンが2つあるときに、先に表へ入れたほうを残すため（FindTimeIs と同じ選び方）。
+	return `
+SELECT
+  IS_DELETED,
+  ID,
+  TITLE,
+  START_TIME_UNIX,
+  END_TIME_UNIX,
+  CREATE_TIME_UNIX,
+  CREATE_APP,
+  CREATE_DEVICE,
+  CREATE_USER,
+  UPDATE_TIME_UNIX,
+  UPDATE_APP,
+  UPDATE_DEVICE,
+  UPDATE_USER,
+  REP_NAME,
+  'timeis_start' AS DATA_TYPE
+FROM ` + tableName + ` AS OUTER_TABLE
+WHERE ID IN (
+    SELECT ID FROM ` + tableName + ` WHERE START_TIME_UNIX <= ? AND END_TIME_UNIX >= ?
+    UNION ALL
+    SELECT ID FROM ` + tableName + ` WHERE START_TIME_UNIX <= ? AND END_TIME_UNIX IS NULL
+  )
+  AND UPDATE_TIME_UNIX = ( SELECT MAX(UPDATE_TIME_UNIX) FROM ` + tableName + ` AS INNER_TABLE WHERE INNER_TABLE.ID = OUTER_TABLE.ID )
+ORDER BY rowid
+`
+}
+
+func overlappingTimeIsSQLArgs(from time.Time, to time.Time) []any {
+	return []any{to.Unix(), from.Unix(), to.Unix()}
+}
+
+// findLatestTimeIsOverlapping は timeIsOverlapFinder の実装（仕様は time_is_overlap.go）。
+//
+// 時刻は秒の切り捨てで入っているので、from と to も秒に切り捨てて比べる。切り捨てどうしの比較は、
+// 切り捨てる前の判定で重なるものを必ず含む。
+func (t *timeIsRepositoryCachedSQLite3Impl) findLatestTimeIsOverlapping(ctx context.Context, from time.Time, to time.Time) ([]TimeIs, error) {
+	t.m.RLock()
+	defer t.m.RUnlock()
+
+	sql := overlappingTimeIsSQL(t.dbName)
+	queryArgs := overlappingTimeIsSQLArgs(from, to)
+	gkill_log.LogSQLParams(ctx, sql, queryArgs)
+	rows, err := t.cachedDB.QueryContext(ctx, sql, queryArgs...)
+	if err != nil {
+		return nil, fmt.Errorf("error at select overlapping timeis from TIMEIS: %w", err)
+	}
+	defer func() {
+		err := rows.Close()
+		if err != nil {
+			slog.Log(context.Background(), gkill_log.Debug, "error at defer close rows", "error", fmt.Sprintf("%q", err))
+		}
+	}()
+
+	timeiss := []TimeIs{}
+	interner := newRowStringInterner()
+	for rows.Next() {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		timeis := TimeIs{}
+		startTimeUnix, endTimeUnix := int64(0), sqllib.NullInt64{}
+		createTimeUnix, updateTimeUnix := int64(0), int64(0)
+		err = rows.Scan(
+			&timeis.IsDeleted,
+			&timeis.ID,
+			&timeis.Title,
+			&startTimeUnix,
+			&endTimeUnix,
+			&createTimeUnix,
+			&timeis.CreateApp,
+			&timeis.CreateDevice,
+			&timeis.CreateUser,
+			&updateTimeUnix,
+			&timeis.UpdateApp,
+			&timeis.UpdateDevice,
+			&timeis.UpdateUser,
+			&timeis.RepName,
+			&timeis.DataType,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("error at scan overlapping timeis: %w", err)
+		}
+		interner.internAuditFields(&timeis.CreateApp, &timeis.CreateDevice, &timeis.CreateUser, &timeis.UpdateApp, &timeis.UpdateDevice, &timeis.UpdateUser, &timeis.RepName)
+
+		timeis.StartTime = time.Unix(startTimeUnix, 0).Local()
+		if endTimeUnix.Valid {
+			endTime := time.Unix(endTimeUnix.Int64, 0).Local()
+			timeis.EndTime = &endTime
+		}
+		timeis.CreateTime = time.Unix(createTimeUnix, 0).Local()
+		timeis.UpdateTime = time.Unix(updateTimeUnix, 0).Local()
+		timeiss = append(timeiss, timeis)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error at iterate rows: %w", err)
+	}
+	return timeiss, nil
+}
+
 func (t *timeIsRepositoryCachedSQLite3Impl) GetTimeIs(ctx context.Context, id string, updateTime *time.Time) (*TimeIs, error) {
 	t.m.RLock()
 	defer t.m.RUnlock()

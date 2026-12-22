@@ -16,8 +16,8 @@ api/
 ├── find_kyou_context.go         # Kyou 検索コンテキスト
 ├── gkill_version_data.go        # バージョンデータ構造体
 ├── version.go                   # バージョン情報
-├── *_test.go                    # 検索フィルタ・rep名絞り込みなどのテスト（20ファイル）
-├── gkill_server_api/            # HTTP ハンドラ（233ファイル）
+├── *_test.go                    # 検索フィルタ・rep名絞り込みなどのテスト（21ファイル）
+├── gkill_server_api/            # HTTP ハンドラ（234ファイル）
 │   ├── gkill_server_api.go      # GkillServerAPI 構造体定義
 │   ├── gkill_server_api_address.go # エンドポイントアドレス定義
 │   ├── serve.go                 # gorilla/mux ルーター設定・ルート表 apiRoutes() の全99ルートを登録
@@ -43,7 +43,7 @@ api/
 └── embed/                       # ビルド生成物（.gitignore 対象）
 ```
 
-## api/ ルートレベルファイル（29ファイル）
+## api/ ルートレベルファイル（30ファイル）
 
 | ファイル | 役割 |
 |---------|------|
@@ -56,11 +56,11 @@ api/
 | `kyou_sort.go` | 記録の並べ替え（`SortKyous`）と、意味検索の選び方（`SearchBySemantic`。Web と MCP の両方が使う。ADR-0120・0121） |
 | `gkill_version_data.go` | バージョンデータ構造体定義 |
 | `version.go` | ビルド時に埋め込まれるバージョン情報 |
-| `*_test.go`（20ファイル） | 検索フィルタ（タグ・位置・Mi・TimeIs・ソート等）・rep名絞り込み・rep選択キャッシュ・rep種別網羅・data_types で検索する rep を絞り込むこと・処理ごとの所要時間・サンプルデータのテスト |
+| `*_test.go`（21ファイル） | 検索フィルタ（タグ・位置・Mi・TimeIs・ソート等）・rep名絞り込み・rep選択キャッシュ・rep種別網羅・data_types で検索する rep を絞り込むこと・処理ごとの所要時間・サンプルデータのテスト |
 
 ## サブディレクトリ
 
-### `gkill_server_api/`（233ファイル）— HTTP ハンドラ
+### `gkill_server_api/`（234ファイル）— HTTP ハンドラ
 
 詳細は [gkill_server_api/README.md](gkill_server_api/README.md) を参照。
 

@@ -171,6 +171,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0128](0128-choose-sort-type-automatically.md) | 画面の列の並び順は条件に合わせて自動で決め、利用者が選んだら変えない | Accepted |
 | [0129](0129-word-search-like-without-lower.md) | ワード検索の LIKE に LOWER() を付けない | Accepted |
 | [0130](0130-compute-images-on-the-fastest-device.md) | 画像の検索用データは、その PC で一番速い装置（GPU か CPU）で作る。混ざっても作り直さない | Accepted |
+| [0131](0131-read-only-needed-tag-columns-and-timeis-range.md) | 全タグの読み取りは要る列だけにし、記録に付ける打刻は期間に重なるものだけを読む | Accepted |
 | [0201](0201-append-only-dao.md) | Append-Only DAO — ID 列に主キー制約を置かず、更新も削除も INSERT で表現する | Accepted |
 | [0202](0202-rebuild-cache-only-on-db-change.md) | キャッシュのフルリビルドは実DBが変わったときだけ | Accepted |
 | [0203](0203-write-through-cache-not-reps-count.md) | 書き込み後のキャッシュ反映は要素数ではなく構築時に保存した CachedReps で判定する | Accepted |

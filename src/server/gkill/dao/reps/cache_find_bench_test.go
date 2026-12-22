@@ -226,3 +226,38 @@ func BenchmarkCachedTimeIsFindKyousPlaying(b *testing.B) {
 		}
 	}
 }
+
+// BenchmarkCachedTimeIsOverlapping は、記録に付ける「その時刻に動いていた打刻」の読み方を比べる。
+// all は以前の形（全期間を、開始と終了の2行ずつ読む）、overlapping は期間に重なるものだけ（ADR-0131）。
+// 期間が最近か、途中か、全部かで、読む量がどう変わるかを見る。
+func BenchmarkCachedTimeIsOverlapping(b *testing.B) {
+	timeIsReps := TimeIsRepositories{newBenchCachedTimeIsRepo(b, benchRowCount)}
+	ctx := context.Background()
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.Local)
+	at := func(minute int) time.Time { return base.Add(time.Duration(minute) * time.Minute) }
+	b.Run("all", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			if _, err := timeIsReps.FindTimeIs(ctx, &find.FindQuery{OnlyLatestData: true, IncludeEndTimeIs: true}); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+	for _, c := range []struct {
+		name     string
+		from, to int
+	}{
+		{"overlapping=最近", benchRowCount - 100, benchRowCount},
+		{"overlapping=途中の1時刻", benchRowCount / 2, benchRowCount / 2},
+		{"overlapping=全期間", 0, benchRowCount},
+	} {
+		b.Run(c.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				if _, err := timeIsReps.FindLatestTimeIsOverlapping(ctx, at(c.from), at(c.to)); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}

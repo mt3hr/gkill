@@ -149,3 +149,25 @@ func BenchmarkTagFindByNameInGo(b *testing.B) {
 		})
 	}
 }
+
+// 全部のタグを読む2つの形。FindTags は15列、FindLatestTagRefs は絞り込みに要る5列だけ（ADR-0131）
+func BenchmarkTagReadAll(b *testing.B) {
+	ctx := context.Background()
+	repo := getBenchCachedTagRepo(b)
+	b.Run("FindTags", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			if _, err := repo.FindTags(ctx, &find.FindQuery{OnlyLatestData: true}); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+	b.Run("FindLatestTagRefs", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			if _, err := FindLatestTagRefs(ctx, repo); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+}

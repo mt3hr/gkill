@@ -680,14 +680,15 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 		slog.Log(r.Context(), gkill_log.Debug, "error at fetch attached data for mcp", "kind", kind, "error", fmt.Sprintf("%q", err))
 	}
 
-	// attached TimeIs を一括取得。削除済みの除外と「その瞬間に動いていたか」の判定は
+	// attached TimeIs を一括取得。読むのは、返す候補の時刻の最小から最大までに重なる打刻だけ
+	// （全期間を読んでも、付くのは記録の時刻に動いていたものだけ。ADR-0131）。削除済みの除外と「その瞬間に動いていたか」の判定は
 	// どちらも get_kyous_mcp_helpers.go の関数で行う（理由と実測はそちらのコメント）。
 	// 実測(ある日の本番): 除外しないと付随十数件の大半が削除済みで、最古は年単位で前の開始。
 	// 同じ瞬間を playing_time で引くと数件しか返らない。
 	var allTimeIs []reps.TimeIs
-	if request.ShouldIncludeTimeIs() {
-		findAllTimeIsQuery := &find.FindQuery{OnlyLatestData: true, IncludeEndTimeIs: true}
-		foundTimeIs, timeisErr := repositories.TimeIsReps.FindTimeIs(r.Context(), findAllTimeIsQuery)
+	if request.ShouldIncludeTimeIs() && candidateCount > 0 {
+		from, to := relatedTimeRange(batch[:candidateCount])
+		foundTimeIs, timeisErr := repositories.TimeIsReps.FindLatestTimeIsOverlapping(r.Context(), from, to)
 		noteDetailFailure("timeis", timeisErr)
 		allTimeIs = livePlayingTimeIsCandidates(foundTimeIs)
 	}

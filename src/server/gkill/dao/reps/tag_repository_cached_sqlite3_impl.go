@@ -376,6 +376,66 @@ WHERE
 	return tags, nil
 }
 
+// findLatestTagRefs は FindTags(OnlyLatestData: true) と同じ行を同じ順で、必要な列だけ読む（tag_ref.go）。
+func (t *tagRepositoryCachedSQLite3Impl) findLatestTagRefs(ctx context.Context) ([]TagRef, error) {
+	t.m.RLock()
+	defer t.m.RUnlock()
+
+	sql := `
+SELECT
+  IS_DELETED,
+  ID,
+  TARGET_ID,
+  TAG,
+  UPDATE_TIME_UNIX
+FROM ` + sqlite3impl.QuoteIdent(t.dbName) + `
+WHERE
+`
+	queryArgs := []any{}
+	whereCounter := 0
+	tableName := sqlite3impl.QuoteIdent(t.dbName)
+	// 並べ替えを外すと、同じ秒に2つのバージョンがあるタグで先に来る行が変わり、選ばれる名前が変わる
+	appendOrderBy := true
+	commonWhereSQL, err := sqlite3impl.GenerateFindSQLCommon(&find.FindQuery{OnlyLatestData: true}, tableName, tableName, &whereCounter, true, "RELATED_TIME_UNIX", []string{"TAG"}, false, true, appendOrderBy, true, &queryArgs)
+	if err != nil {
+		return nil, fmt.Errorf("error at generate find latest tag refs sql: %w", err)
+	}
+	sql += commonWhereSQL
+
+	gkill_log.LogSQLParams(ctx, sql, queryArgs)
+	rows, err := t.cachedDB.QueryContext(ctx, sql, queryArgs...)
+	if err != nil {
+		return nil, fmt.Errorf("error at select latest tag refs from TAG: %w", err)
+	}
+	defer func() {
+		err := rows.Close()
+		if err != nil {
+			slog.Log(context.Background(), gkill_log.Debug, "error at defer close rows", "error", fmt.Sprintf("%q", err))
+		}
+	}()
+
+	refs := []TagRef{}
+	interner := newRowStringInterner()
+	for rows.Next() {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		ref := TagRef{}
+		updateTimeUnix := int64(0)
+		if err := rows.Scan(&ref.IsDeleted, &ref.ID, &ref.TargetID, &ref.Tag, &updateTimeUnix); err != nil {
+			return nil, fmt.Errorf("error at read rows at find latest tag refs: %w", err)
+		}
+		// 同じ名前のタグが何行もあるので、名前の文字列を1つにまとめる
+		ref.Tag = interner.intern(ref.Tag)
+		ref.UpdateTime = time.Unix(updateTimeUnix, 0).Local()
+		refs = append(refs, ref)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error at iterate rows: %w", err)
+	}
+	return refs, nil
+}
+
 func (t *tagRepositoryCachedSQLite3Impl) Close(ctx context.Context) error {
 	t.m.Lock()
 	defer t.m.Unlock()

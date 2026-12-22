@@ -1649,14 +1649,14 @@ loop:
 //
 // 生存判定には最新版アドレス表を使います。タグ行は対象KyouのIDを TargetID に持ち、
 // Kyou 行はそのIDをキーに IsDeleted を持っているので、**追加の問い合わせは要りません**
-// （GetAllTags は今も内部で呼んでおり TargetID は取得済み）。
+// （latestTagRefs が TargetID も読んでいる）。
 // アドレス表に載っていない対象（プラグイン・git など）は除外しません
 // ―― 除外すると、候補の語がエラーも出ずに欠けます。
 //
 // 「そのタグ名が存在するか」の検証には対象の生死を問わない一覧が要るので、
 // そちらは GetAllTagNamesIncludingDeletedTargets を使ってください。
 func (g *GkillRepositories) GetAllTagNames(ctx context.Context) ([]string, error) {
-	tags, err := g.TagReps.GetAllTags(ctx)
+	tags, err := g.TagReps.latestTagRefs(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("error at get all tags: %w", err)
 	}

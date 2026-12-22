@@ -715,17 +715,15 @@ func (f *FindFilter) collectTagsForFilter(ctx context.Context, findCtx *FindKyou
 		return nil, nil
 	}
 
-	// 全タグ取得用検索クエリ。IDごとの最新版のみを対象にする
-	findTagsQuery := &find.FindQuery{OnlyLatestData: true}
-
-	allTagsList, err := collectFromRepos([]reps.TagRepository(findCtx.Repositories.TagReps), func(tagRep reps.TagRepository) ([]reps.Tag, error) {
-		return tagRep.FindTags(ctx, findTagsQuery)
+	// 全タグを読む。IDごとの最新版だけを、必要な列だけ読む(reps.Tag を行数ぶん作らない)
+	allTagsList, err := collectFromRepos([]reps.TagRepository(findCtx.Repositories.TagReps), func(tagRep reps.TagRepository) ([]reps.TagRef, error) {
+		return reps.FindLatestTagRefs(ctx, tagRep)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("error at get all tags: %w", err)
 	}
 
-	matchesAnyName := func(names []string, tag reps.Tag) bool {
+	matchesAnyName := func(names []string, tag reps.TagRef) bool {
 		for _, name := range names {
 			if strings.EqualFold(name, tag.Tag) || strings.EqualFold(name, tag.ID) {
 				return true
@@ -743,10 +741,10 @@ func (f *FindFilter) collectTagsForFilter(ctx context.Context, findCtx *FindKyou
 	}
 	latestTags := make(map[string]latestTagRef, len(allTagsList))
 	// 名前が一致したタグだけは実体で持つ(件数が少ないので安い)
-	matchTagCandidates := map[string]reps.Tag{}
-	hideTagCandidates := map[string]reps.Tag{}
+	matchTagCandidates := map[string]reps.TagRef{}
+	hideTagCandidates := map[string]reps.TagRef{}
 	// 新しいバージョンで名前が変わって一致しなくなったなら、古いバージョンの分を取り消す
-	collectByName := func(names []string, candidates map[string]reps.Tag, tag reps.Tag) {
+	collectByName := func(names []string, candidates map[string]reps.TagRef, tag reps.TagRef) {
 		if matchesAnyName(names, tag) {
 			candidates[tag.ID] = tag
 			return
@@ -779,7 +777,7 @@ func (f *FindFilter) collectTagsForFilter(ctx context.Context, findCtx *FindKyou
 		}
 	}
 
-	putLatestNotDeleted := func(candidates map[string]reps.Tag, output map[string]reps.Tag) {
+	putLatestNotDeleted := func(candidates map[string]reps.TagRef, output map[string]reps.Tag) {
 		for id, tag := range candidates {
 			if !findCtx.isLatestData(id, tag.UpdateTime) {
 				continue
@@ -787,13 +785,20 @@ func (f *FindFilter) collectTagsForFilter(ctx context.Context, findCtx *FindKyou
 			if tag.IsDeleted {
 				continue
 			}
-			output[id] = tag
+			output[id] = tagFromRef(tag)
 		}
 	}
 	putLatestNotDeleted(matchTagCandidates, findCtx.MatchTags)
 	putLatestNotDeleted(hideTagCandidates, findCtx.AllHideTagsWhenUnchecked)
 
 	return nil, nil
+}
+
+// tagFromRef は、全タグを読む経路で名前が一致したタグを、SQLで名前を絞る経路と同じ型にそろえます。
+// **ID・TargetID・Tag・UpdateTime しか入っていません**(以降の絞り込みが使うのは ID・TargetID・Tag だけ)。
+// 作成者などを使う処理を後段に足すときは、2つの経路で中身が違うことに注意してください。
+func tagFromRef(ref reps.TagRef) reps.Tag {
+	return reps.Tag{ID: ref.ID, TargetID: ref.TargetID, Tag: ref.Tag, UpdateTime: ref.UpdateTime, IsDeleted: ref.IsDeleted}
 }
 
 // findTagsByNameInSQL はクエリのタグ名の絞り込みをSQLへ降ろします。
@@ -900,14 +905,13 @@ func (f *FindFilter) findTimeIsTags(ctx context.Context, findCtx *FindKyouContex
 
 	// 全タグ取得 → Go で比較。collectTagsForFilter の Go 経路と同じ動作
 	// (rep跨ぎで UpdateTime 最大のバージョンを選び、strings.EqualFold で Tag/ID を完全一致・大小無視)。
-	findTagsQuery := &find.FindQuery{OnlyLatestData: true}
-	allTagsList, err := collectFromRepos([]reps.TagRepository(findCtx.Repositories.TagReps), func(tagRep reps.TagRepository) ([]reps.Tag, error) {
-		return tagRep.FindTags(ctx, findTagsQuery)
+	allTagsList, err := collectFromRepos([]reps.TagRepository(findCtx.Repositories.TagReps), func(tagRep reps.TagRepository) ([]reps.TagRef, error) {
+		return reps.FindLatestTagRefs(ctx, tagRep)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("error at get all tags for timeis tags: %w", err)
 	}
-	candidates := map[string]reps.Tag{}
+	candidates := map[string]reps.TagRef{}
 	latest := map[string]time.Time{}
 	for _, tag := range allTagsList {
 		if ut, exist := latest[tag.ID]; exist && !tag.UpdateTime.After(ut) {
@@ -935,7 +939,7 @@ func (f *FindFilter) findTimeIsTags(ctx context.Context, findCtx *FindKyouContex
 		if tag.IsDeleted {
 			continue
 		}
-		findCtx.MatchTimeIsTags[id] = tag
+		findCtx.MatchTimeIsTags[id] = tagFromRef(tag)
 	}
 	return nil, nil
 }

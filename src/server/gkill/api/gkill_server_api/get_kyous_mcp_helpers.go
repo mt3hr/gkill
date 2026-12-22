@@ -1139,8 +1139,7 @@ func collectMCPUnknownValueWarnings(ctx context.Context, repositories *reps.Gkil
 
 // livePlayingTimeIsCandidates は付随 TimeIs の候補から削除済みを除外する。
 //
-// **削除済みの除外はここでしか行われない。** FindTimeIs は rep を直接呼び出していて、
-// GenerateFindSQLCommon も TimeIsRepositories も IS_DELETED を一切見ない。
+// **削除済みの除外はここでしか行われない。** FindLatestTimeIsOverlapping は削除済みの打刻も返す。
 // gkill で削除済みを除外しているのは find_filter.go の Kyou 集約だけで、
 // 付随 TimeIs の経路はそこを通らない（Web はクライアントが playing_time 検索を投げ、
 // 共有ページは FindFilter.FindKyous を通るので、どちらも除外されている。独自スキャンはMCPだけ）。
@@ -1152,7 +1151,7 @@ func collectMCPUnknownValueWarnings(ctx context.Context, repositories *reps.Gkil
 // find_filter.go の「IsDeleted は使わないこと」は *FindQuery のフラグとして* 使うなという意味
 // （git_commit_log が IsDeleted=true を「削除済みのみ検索」の逆の意味で読むため）。
 // レコードの .IsDeleted を読むのは同ファイルの削除済み除外が現にやっていること。
-// 呼び出し側は OnlyLatestData:true で引くので、ID ごと最新バージョン1件へまとめた後を受け取る。
+// 受け取るのは、ID ごとに最新バージョン1件へまとめた後のもの。
 func livePlayingTimeIsCandidates(found []reps.TimeIs) []reps.TimeIs {
 	live := make([]reps.TimeIs, 0, len(found))
 	for _, timeis := range found {
@@ -1162,6 +1161,21 @@ func livePlayingTimeIsCandidates(found []reps.TimeIs) []reps.TimeIs {
 		live = append(live, timeis)
 	}
 	return live
+}
+
+// relatedTimeRange は記録の関連時刻の最小と最大を返す。1件以上渡すこと。
+// 並び順は sort_type で変わるので、先頭と末尾では決められない。
+func relatedTimeRange(kyous []reps.Kyou) (from time.Time, to time.Time) {
+	from, to = kyous[0].RelatedTime, kyous[0].RelatedTime
+	for _, kyou := range kyous[1:] {
+		if kyou.RelatedTime.Before(from) {
+			from = kyou.RelatedTime
+		}
+		if kyou.RelatedTime.After(to) {
+			to = kyou.RelatedTime
+		}
+	}
+	return from, to
 }
 
 // timeIsCoversMoment は、その瞬間にこの打刻が走っていたかを返す。

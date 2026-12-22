@@ -158,7 +158,7 @@ func (f *relatedKyouFinder) explicit(ctx context.Context, repositories *reps.Gki
 			add(task.ID, "reposted_by")
 		}
 	}
-	timeIss, err := repositories.TimeIsReps.FindTimeIs(ctx, &find.FindQuery{OnlyLatestData: true, IncludeEndTimeIs: true})
+	timeIss, err := repositories.TimeIsReps.FindLatestTimeIsOverlapping(ctx, f.target.RelatedTime, f.target.RelatedTime)
 	if err != nil {
 		return group, fmt.Errorf("error at find timeis for related kyous: %w", err)
 	}
