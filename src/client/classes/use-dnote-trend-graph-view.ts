@@ -1,5 +1,5 @@
 import { i18n } from '@/i18n'
-import { computed, nextTick, type Ref, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, type Ref, ref } from 'vue'
 import type { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import type { Kyou } from '@/classes/datas/kyou'
 import { DnoteTrendAggregator } from '@/classes/dnote/dnote-trend-aggregator'
@@ -22,6 +22,7 @@ export function useDnoteTrendGraphView(options: {
     const { props, emits, model_value } = options
 
     // ── Template refs ──
+    const graph_root = ref<HTMLElement | null>(null)
     const contextmenu = ref<ComponentRef | null>(null)
     const confirm_delete_dnote_trend_graph_dialog = ref<ComponentRef | null>(null)
     const edit_dnote_trend_graph_dialog = ref<ComponentRef | null>(null)
@@ -223,10 +224,25 @@ export function useDnoteTrendGraphView(options: {
         svg.dispatchEvent(new MouseEvent('mousemove', { clientX: client_x, clientY: client_y }))
     }
 
+    function is_on_graph(target: EventTarget | null): boolean {
+        const svg = graph_root.value?.querySelector('svg')
+        return !!svg && target instanceof Node && svg.contains(target)
+    }
+
+    // 指で押して出したツールチップは mouseleave が来ないので、グラフの外（見出し・別のグラフを含む）を押したら閉じる。
+    // VTooltip 自身の outside-click には任せられない: 別のグラフのタップは onGraphTouchend が preventDefault するので click が起きない。
+    // pointerdown なら、preventDefault されたタップも、別の場所から始めたスクロールも届く
+    function onDocumentPointerDown(e: Event): void {
+        if (is_on_graph(e.target)) return
+        graph_root.value?.querySelector('svg')?.dispatchEvent(new MouseEvent('mouseleave'))
+    }
+    onMounted(() => document.addEventListener('pointerdown', onDocumentPointerDown, true))
+    onUnmounted(() => document.removeEventListener('pointerdown', onDocumentPointerDown, true))
+
     const touch_start_point = { x: 0, y: 0, valid: false }
 
     function onGraphTouchstart(e: TouchEvent): void {
-        if (e.touches.length !== 1) {
+        if (e.touches.length !== 1 || !is_on_graph(e.target)) {
             touch_start_point.valid = false
             return
         }
@@ -247,6 +263,7 @@ export function useDnoteTrendGraphView(options: {
     }
 
     function onGraphClick(e: MouseEvent): void {
+        if (!is_on_graph(e.target)) return
         dispatch_tooltip_cycle(e.currentTarget as HTMLElement | null, e.clientX, e.clientY)
     }
 
@@ -288,6 +305,7 @@ export function useDnoteTrendGraphView(options: {
         // DnD
         effective_draggable,
         // Template refs
+        graph_root,
         contextmenu,
         confirm_delete_dnote_trend_graph_dialog,
         edit_dnote_trend_graph_dialog,

@@ -225,7 +225,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/discard-changes-guard.test.ts` | 追加・編集のダイアログを閉じる前の確認（`useDiscardChangesGuard`）。触らずに閉じるときは確認しない、値を変えたら確認を出して閉じない、元に戻せば確認しない、ヘッダーの「透明」は見ない、23画面の配線（ADR-0429） |
 | `src/client/__tests__/unit/composables/time-text-field.test.ts` | 時刻欄の共通部品（`time-text-field.vue`）と打った文字の読み方（`parse_typed_time`）。9・930・9:30・全角を受け付け、読めない文字は値を変えずに理由を出し、× は `""` を渡すこと |
 | `src/client/__tests__/unit/composables/date-text-field.test.ts` | 日付欄の共通部品（`date-text-field.vue`）と打った文字の読み方（`parse_typed_date`）。同じ日なら知らせない、必須の欄は消しても値を変えない、× の欄は `null` を渡すこと。日付欄と時刻欄の両方で、スマートフォンでは `inputmode="none"` になり「キーボードで入力」を押したときだけ打てること |
-| `src/client/__tests__/unit/composables/context-menu-target.test.ts` | 右クリック（長押し）のメニューが開いている記録の印（`useContextMenuTarget`）。次にどこかを押すか Escape で外れること。記録全体を包む要素が、伝わる前の段階（capture）で右クリックを受けること（本文の部品が自分でメニューを開くため） |
+| `src/client/__tests__/unit/composables/context-menu-target.test.ts` | 右クリック（長押し）のメニューが開いている記録の印（`useContextMenuTarget`）。次にどこかを押すか Escape で外れること。記録全体を包む要素が、伝わる前の段階（capture）で右クリックを受けること（本文の部品が自分でメニューを開くため）。枠を本文より手前に描き、本文まで囲むこと（CSS を読んで確かめる） |
 | `src/client/__tests__/unit/composables/kftl-tab-store.test.ts` | メモ帳のタブを持つ共有ストア（モジュールシングルトン。独立した `effectScope` の中で作らないと最初のコンポーネントの unmount で保存まで止まる） |
 | `src/client/__tests__/unit/composables/kyou-change-propagation.test.ts` | ポートで並べた画面のあいだの変更の通知（自分が出した通知は受けない・`reload_list` は、たまった通知の1回の処理につき1回にまとめる） |
 | `src/client/__tests__/unit/composables/kyou-histories-view.test.ts` | 履歴一覧（`related_time` の付け替えが読み直した値を見ること） |

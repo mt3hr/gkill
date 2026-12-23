@@ -71,6 +71,59 @@ describe('推移グラフは点が0個のとき v-sparkline を描かない', ()
     })
 })
 
+// v-sparkline のツールチップは svg に mousemove が届くと出て、mouseleave が届くと消える。
+// 指で押したときは mouseleave が来ないので、画面のほかの場所を押したことを伝えないと出たまま残る
+describe('推移グラフのツールチップは、ほかの場所を押すと消える', () => {
+    async function mount_two_graphs() {
+        const query = new DnoteTrendGraphQuery()
+        query.title = 'trend'
+        const wrappers = [0, 1].map(() => shallowMount(DnoteTrendGraphView, {
+            attachTo: document.body,
+            props: { gkill_api: {}, application_config: {}, editable: false, modelValue: query } as never,
+            global: { stubs: { 'v-sparkline': { template: '<svg class="graph" />' } }, components: { 'v-sparkline': { template: '<svg />' } } },
+        }))
+        const graphs = []
+        for (const wrapper of wrappers) {
+            await (wrapper.vm as unknown as {
+                load_trend_graph: (ac: AbortController, kyous: Array<never>, query: FindKyouQuery, kyou_is_loaded: boolean) => Promise<void>
+            }).load_trend_graph(new AbortController(), [], new FindKyouQuery(), true)
+            await wrapper.vm.$nextTick()
+            const state = { is_shown: false }
+            const svg = wrapper.find('svg').element
+            svg.addEventListener('mousemove', () => { state.is_shown = true })
+            svg.addEventListener('mouseleave', () => { state.is_shown = false })
+            graphs.push({ wrapper, svg, state })
+        }
+        return graphs
+    }
+
+    // 本物のタップと同じ順。touchend が止められたら click は来ない
+    function tap(target: Element): void {
+        const touch = { clientX: 10, clientY: 10 }
+        target.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+        target.dispatchEvent(Object.assign(new Event('touchstart', { bubbles: true, cancelable: true }), { touches: [touch] }))
+        const touchend = Object.assign(new Event('touchend', { bubbles: true, cancelable: true }), { changedTouches: [touch] })
+        target.dispatchEvent(touchend)
+        if (!touchend.defaultPrevented) target.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    }
+
+    it('グラフを押すと出て、別のグラフ・見出し・グラフの外を押すと消える', async () => {
+        const [first, second] = await mount_two_graphs()
+        for (const [name, elsewhere] of [
+            ['別のグラフ', second.svg],
+            ['同じグラフの見出し', first.wrapper.find('h2').element],
+            ['グラフの外', document.body],
+        ] as Array<[string, Element]>) {
+            tap(first.svg)
+            expect(first.state.is_shown, 'グラフを押したのに出ない').toBe(true)
+            tap(elsewhere)
+            expect(first.state.is_shown, `${name}を押しても残っている`).toBe(false)
+        }
+        first.wrapper.unmount()
+        second.wrapper.unmount()
+    })
+})
+
 // 記録の無い日を 0 として描くと、平均や最小値の折れ線が毎回 0 まで落ちる。件数・合計は 0 のまま描く
 describe('推移グラフは、記録の無い期間を集計の種類に合わせて描く', () => {
     function values_of(aggregate_target: DnoteAggregateTarget, chart_type: 'line' | 'bar', values: Array<number | null>): Array<number> {

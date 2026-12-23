@@ -619,8 +619,21 @@ div.v-sheet.v-picker.v-date-picker > .v-picker__header-wrapper {
 }
 
 /* 右クリック（長押し）のメニューが開いている記録（use-kyou-view.ts の is_context_menu_target）。
-   どの記録のメニューかが分かるように枠を付ける。行の高さは変えない */
-.kyou_view_root.kyou_context_menu_target {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: -2px;
+   どの記録のメニューかが分かるように、日時から本文まで記録全体を枠で囲む。行の高さは変えない。
+   記録そのものの outline にすると、本文の v-card（position: relative）が手前に描かれて隠すので、
+   いちばん手前に重ねた要素で描く。クリックは下の記録へ通す */
+.kyou_view_root.kyou_context_menu_target::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 2px solid rgb(var(--v-theme-primary));
+  pointer-events: none;
+}
+
+/* 一覧の行は高さが決まっていて、はみ出した本文は切られる。記録の中身の高さのままだと
+   枠の下の線も切られて見えないので、メニューが開いている間だけ行の高さにそろえる
+   （中身の見え方は変わらない。はみ出すぶんはもともと行が切っている） */
+.kyou_in_list > .kyou_view_root.kyou_context_menu_target {
+  height: 100%;
 }

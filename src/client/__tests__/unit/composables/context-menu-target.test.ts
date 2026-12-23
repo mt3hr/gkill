@@ -60,4 +60,14 @@ describe('記録の行の配線', () => {
         expect(root_tag).toContain('@contextmenu.capture="onRootContextMenu"')
         expect(root_tag).toContain("is_context_menu_target ? 'kyou_context_menu_target'")
     })
+
+    // 枠を記録そのものの outline で描くと、本文の v-card が手前に描かれて隠し、日時の行だけが囲まれて見える
+    test('枠は、本文より手前に重ねた要素で描く', () => {
+        const css = readFileSync(resolve(__dirname, '../../../styles/gkill-global.css'), 'utf-8')
+        const selector = '.kyou_view_root.kyou_context_menu_target::after {'
+        expect(css).toContain(selector)
+        const rule = css.slice(css.indexOf(selector), css.indexOf('}', css.indexOf(selector)))
+        expect(rule).toMatch(/position: absolute;[\s\S]*inset: 0;[\s\S]*z-index: [1-9]/)
+        expect(rule).toContain('pointer-events: none')
+    })
 })

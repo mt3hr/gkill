@@ -1,5 +1,5 @@
 <template>
-  <div class="dnote_trend_graph_view_root" @dragover="dragover" @drop="drop" @click="onGraphClick"
+  <div class="dnote_trend_graph_view_root" ref="graph_root" @dragover="dragover" @drop="drop" @click="onGraphClick"
     @touchstart="onGraphTouchstart" @touchend="onGraphTouchend" @contextmenu.prevent.stop="onContextmenu">
     <!-- ドラッグはタイトルをハンドルにする（スクロール操作と干渉しにくい） -->
     <h2 class="dnote_trend_graph_title" :draggable="effective_draggable" :class="{ draggable: effective_draggable }"
@@ -50,6 +50,7 @@ const model_value = defineModel<DnoteTrendGraphQuery>()
 
 const {
   // Template refs
+  graph_root,
   contextmenu,
   confirm_delete_dnote_trend_graph_dialog,
   edit_dnote_trend_graph_dialog,
