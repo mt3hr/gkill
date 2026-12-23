@@ -137,7 +137,7 @@ test.describe('記録ビュー', () => {
     await settingsButton.click()
     const simpleDialog = page.locator('.gkill-floating-dialog').last()
     await expect(simpleDialog.locator('.simple_application_config_view'), 'シンプルの設定画面が開かない').toBeVisible({ timeout: 30000 })
-    await expect(simpleDialog.locator('button').filter({ hasText: 'ログアウト' }), 'シンプルの設定画面にログアウトがある').toHaveCount(0)
+    await expect(simpleDialog.getByRole('button', { name: 'ログアウト' }), 'シンプルの設定画面にログアウトがある').toHaveCount(0)
     const switched = page.waitForResponse((res) => res.url().includes('/api/update_application_config'), { timeout: 30000 })
     await simpleDialog.locator('.simple_application_config_switch_to_detail_view').click()
     await switched

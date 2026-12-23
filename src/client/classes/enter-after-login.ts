@@ -1,9 +1,24 @@
 'use strict'
 
+import { i18n } from '@/i18n'
 import router from '@/router'
 import { GkillAPI } from '@/classes/api/gkill-api'
+import { GkillMessage } from '@/classes/api/gkill-message'
+import { GkillMessageCodes } from '@/classes/api/message/gkill_message'
 import { GetApplicationConfigRequest } from '@/classes/api/req_res/get-application-config-request'
 import { reset_dialog_history } from '@/classes/use-dialog-history-stack'
+
+/**
+ * ログイン・登録ができてから画面が移るまでに出す「準備中」の通知（ログイン画面と初回登録画面が使う）。
+ * 移るまで数秒かかることがあり、何も言わないと、できたのに画面が変わらないように見える
+ */
+export function build_now_preparing_messages(): Array<GkillMessage> {
+    const message = new GkillMessage()
+    message.message_code = GkillMessageCodes.now_preparing
+    message.message = i18n.global.t('NOW_PREPARING_MESSAGE')
+    message.level = 'info'
+    return [message]
+}
 
 /**
  * ログインで受け取ったセッションを保存し、その利用者の「起動時の画面」へ移る（ログイン画面と初回登録画面が使う）。

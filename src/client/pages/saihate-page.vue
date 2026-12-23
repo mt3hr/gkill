@@ -17,10 +17,13 @@
                     <v-btn v-bind="props" icon="mdi-help-circle-outline" @click="help_dialog?.show()" />
                 </template>
             </v-tooltip>
-            <v-btn dark @click="() => show_confirm_logout_dialog(false)"
-                v-long-press="() => show_confirm_logout_dialog(true)">
-                {{ i18n.global.t("LOGOUT_TITLE") }}
-            </v-btn>
+            <v-tooltip :text="i18n.global.t('LOGOUT_TITLE')">
+                <template v-slot:activator="{ props }">
+                    <v-btn v-bind="props" icon="mdi-logout" :aria-label="i18n.global.t('LOGOUT_TITLE')"
+                        @click="() => show_confirm_logout_dialog(false)"
+                        v-long-press="() => show_confirm_logout_dialog(true)" />
+                </template>
+            </v-tooltip>
         </v-app-bar>
         <v-main class="main">
             <div class="overlay_target">

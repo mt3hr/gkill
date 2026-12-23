@@ -296,18 +296,27 @@ export function useRegisterFirstAccountView(options: {
             default: {
                 // ログイン画面と同じく、前の利用者のデータがこのブラウザに残っていれば消してから入る。
                 // 管理者のセッションの破棄はここより前に済んでいる
-                await props.gkill_api.clear_browser_datas()
-                const session_id = await login_registered_account()
-                if (session_id !== "") {
-                    clear_explicit_logout_mark()
-                    await enter_after_login(session_id)
+                // 画面が移るまで待たせるので「準備中」を出す（出さないと、登録が終わったのに画面が変わらないように見える）
+                emits('updated_is_preparing', true)
+                try {
+                    await props.gkill_api.clear_browser_datas()
+                    const session_id = await login_registered_account()
+                    if (session_id !== "") {
+                        clear_explicit_logout_mark()
+                        await enter_after_login(session_id)
+                        return true
+                    }
+                    await reset_dialog_history()
+                    // ログイン画面は見た目がこの画面とほぼ同じなので、ユーザIDを入れた状態で開く
+                    // (空のまま開くと「登録画面に残った」と見分けにくい)
+                    await router.replace({ path: "/", query: { user_id: user_id.value } })
                     return true
+                } catch (e: unknown) {
+                    // 移れなかった。画面へ戻して、もう一度押せるようにする（登録は済んでいるので、次は移るところからやり直す）
+                    emits('updated_is_preparing', false)
+                    is_submiting.value = false
+                    throw e
                 }
-                await reset_dialog_history()
-                // ログイン画面は見た目がこの画面とほぼ同じなので、ユーザIDを入れた状態で開く
-                // (空のまま開くと「登録画面に残った」と見分けにくい)
-                router.replace({ path: "/", query: { user_id: user_id.value } })
-                return true
             }
         }
     }

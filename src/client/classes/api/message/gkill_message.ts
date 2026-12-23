@@ -30,5 +30,8 @@ export enum GkillMessageCodes {
     copied_text_content = "MSG9000027",
     copied_notification_content = "MSG9000028",
     // 追加した記録を、開いている一覧へその場で挿入できなかったとき（再読込を促す。ADR-0424）
-    reload_needed_for_added_kyou = "MSG9000029"
+    reload_needed_for_added_kyou = "MSG9000029",
+    tag_is_already_attached = "MSG9000030",
+    // ログイン・アカウント登録ができてから、最初の画面へ移るまでのあいだ
+    now_preparing = "MSG9000031"
 }

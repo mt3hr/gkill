@@ -58,7 +58,7 @@ test.describe('Auth Flow Tests (自前のセッション)', () => {
     // ログアウトは最果て(saihate)のアプリバーにある。
     // 以前は「見つかったら押す」形で、見つからなければ何も検証せず成功していた
     await navigateToSettings(page)
-    const logoutButton = page.locator('.v-app-bar button').filter({ hasText: /ログアウト|logout/i }).first()
+    const logoutButton = page.locator('.v-app-bar').getByRole('button', { name: 'ログアウト', exact: true })
     await expect(logoutButton, 'ログアウトボタンが見つからない').toBeVisible({ timeout: 30000 })
     await logoutButton.click()
 

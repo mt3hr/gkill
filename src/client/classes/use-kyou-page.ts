@@ -1,4 +1,3 @@
-import { gkill_page_list } from '@/classes/gkill-page-list'
 import router from '@/router'
 import { GkillAPI } from '@/classes/api/gkill-api'
 import type { GkillError } from '@/classes/api/gkill-error'
@@ -74,7 +73,6 @@ export function useKyouPage() {
 
     // ── Computed ──
     // 画面切替メニューの一覧は classes/gkill-page-list.ts に1つだけ置いてある
-    const page_list = gkill_page_list
 
     // ── Messages ──
     const { push_errors, push_messages } = useGkillMessageFeed()
@@ -317,7 +315,6 @@ export function useKyouPage() {
         opened_dialogs,
 
         // Computed
-        page_list,
 
         // Template event handlers
         navigate_to_page,

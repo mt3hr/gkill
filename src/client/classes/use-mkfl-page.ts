@@ -1,4 +1,3 @@
-import { gkill_page_list } from '@/classes/gkill-page-list'
 import router from '@/router'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
 import { ApplicationConfig } from '@/classes/datas/config/application-config'
@@ -50,7 +49,6 @@ export function useMkflPage() {
 
     // ── Computed ──
     // 画面切替メニューの一覧は classes/gkill-page-list.ts に1つだけ置いてある
-    const page_list = gkill_page_list
 
     // ── beforeunload guard ──
     function handle_before_unload(e: BeforeUnloadEvent) {
@@ -290,7 +288,6 @@ export function useMkflPage() {
         is_loading,
 
         // Computed
-        page_list,
 
         // Methods
         load_application_config,

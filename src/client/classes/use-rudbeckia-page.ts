@@ -16,7 +16,7 @@ import { useConfigStructSync } from '@/classes/use-config-struct-sync'
 import { useScopedEnterForKFTL } from '@/classes/use-scoped-enter-for-kftl'
 import { useScopedCtrlVForClipboard } from '@/classes/use-scoped-ctrl-v-for-clipboard'
 import { build_kyou_dialog_host_handlers } from '@/classes/kyou-view-relay'
-import { gkill_page_list, rudbeckia_page_list } from '@/classes/gkill-page-list'
+import { rudbeckia_page_list } from '@/classes/gkill-page-list'
 import type { RudbeckiaPageKind } from '@/pages/views/rudbeckia-page-kind'
 import { create_kyou_change_bus, type KyouChange } from '@/classes/kyou-change-bus'
 import { new_reload_batch } from '@/classes/kyou-reload'
@@ -113,7 +113,6 @@ export function useRudbeckiaPage() {
     }
 
     // ── Computed ──
-    const page_list = gkill_page_list
     /** FABの「画面」グループ。ポートの中でウィンドウとして開ける4つだけ */
     const screen_list = rudbeckia_page_list
 
@@ -325,7 +324,6 @@ export function useRudbeckiaPage() {
 
         // Computed
         kyou_change_bus,
-        page_list,
         screen_list,
 
         // Methods

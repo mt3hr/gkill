@@ -4,19 +4,8 @@
             <v-btn icon="mdi-menu" :ripple="false" link="false" :style="{ opacity: 0, cursor: 'unset', }"
                 class="d-none d-md-flex" />
             <v-toolbar-title>
-                <div>
-                    <span>{{ i18n.global.t("DASHBOARD_PAGE_TITLE") }}</span>
-                    <v-menu activator="parent">
-                        <v-list>
-                            <v-list-item :key="index" :value="index" v-for="page, index in page_list"
-                                @click="navigate_to_page(page.page_name)">
-                                <v-list-item-title>
-                                    {{ page.app_name }}
-                                </v-list-item-title>
-                            </v-list-item>
-                        </v-list>
-                    </v-menu>
-                </div>
+                <PageSwitchTitle :title="i18n.global.t('DASHBOARD_PAGE_TITLE')"
+                    @requested_navigate_page="navigate_to_page" />
             </v-toolbar-title>
             <v-spacer />
             <v-btn icon @click="go_prev_day()" variant="text">
@@ -193,6 +182,7 @@
 <script lang="ts" setup>
 import { ref, computed, watch, nextTick } from 'vue'
 import { i18n } from '@/i18n'
+import PageSwitchTitle from './page-switch-title.vue'
 import DnoteView from './dnote-view.vue'
 import GPSLogMap from './gps-log-map.vue'
 import KyouListView from './kyou-list-view.vue'
@@ -255,7 +245,6 @@ const {
     // Computed
     is_view_ready,
     panel_height,
-    page_list,
     target_date_start,
     target_date_end,
     date_label,

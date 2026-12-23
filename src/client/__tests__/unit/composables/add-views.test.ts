@@ -206,6 +206,18 @@ describe('useAddTagView', () => {
     expect(errorCalls.length).toBe(0)
   })
 
+  test('すでに付いているタグは付けず、知らせて画面を開いたままにする', async () => {
+    props.gkill_api.get_tags_by_target_id.mockResolvedValue({ tags: [{ id: 'attached-tag', tag: 'Work' }], messages: [], errors: [] })
+    const view = useAddTagView({ props, emits })
+    view.tag_name.value = 'work'
+    await view.confirm_save()
+
+    expect(props.gkill_api.add_tag).not.toHaveBeenCalled()
+    const messages = emits.mock.calls.filter((c: unknown[]) => c[0] === 'received_messages').flatMap(c => c[1] as Array<{ message: string }>)
+    expect(messages.map(message => message.message)).toEqual(['TAG_IS_ALREADY_ATTACHED_MESSAGE'])
+    expect(emits.mock.calls.some((c: unknown[]) => c[0] === 'requested_close_dialog')).toBe(false)
+  })
+
   test('returns expected interface', () => {
     const view = useAddTagView({ props, emits })
     expect(view.tag_name).toBeDefined()

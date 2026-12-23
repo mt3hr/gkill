@@ -18,7 +18,7 @@
             </v-overlay>
         </div>
         <!-- ログイン済みかどうかは LoginView が確かめる。v-if にすると確かめる処理ごと動かなくなるので v-show で隠す -->
-        <LoginView v-show="!is_loading" :gkill_api="gkill_api" :app_content_height="app_content_height"
+        <LoginView v-show="!is_loading" :key="login_view_key" :gkill_api="gkill_api" :app_content_height="app_content_height"
             :app_content_width="app_content_width"
             @received_errors="onReceivedErrors"
             @received_messages="onReceivedMessages"
@@ -49,6 +49,7 @@ const {
     app_content_width,
     gkill_version,
     is_loading,
+    login_view_key,
 
     // Event handlers
     onReceivedErrors,

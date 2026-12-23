@@ -3,20 +3,8 @@
         <v-app-bar :height="app_title_bar_height.valueOf()" class="app_bar" color="app-bar" app flat>
             <v-btn icon="mdi-menu" :ripple="false" link="false" :style="{ opacity: 0, cursor: 'unset', }" />
             <v-toolbar-title>
-                <div>
-                    <span>
-                        {{ i18n.global.t("KYOU_APP_NAME") }}
-                    </span>
-                    <v-menu activator="parent">
-                        <v-list>
-                            <v-list-item :key="index" :value="index" v-for="page, index in page_list"
-                                @click="navigate_to_page(page.page_name)">
-                                <v-list-item-title>
-                                    {{ page.app_name }}</v-list-item-title>
-                            </v-list-item>
-                        </v-list>
-                    </v-menu>
-                </div>
+                <PageSwitchTitle :title="i18n.global.t('KYOU_APP_NAME')"
+                    @requested_navigate_page="navigate_to_page" />
             </v-toolbar-title>
             <v-spacer />
             <v-divider vertical />
@@ -72,6 +60,7 @@ import { ref } from 'vue'
 import { i18n } from '@/i18n'
 import type { GkillError } from '@/classes/api/gkill-error'
 import type { GkillMessage } from '@/classes/api/gkill-message'
+import PageSwitchTitle from './views/page-switch-title.vue'
 import ApplicationConfigDialog from './dialogs/application-config-dialog.vue'
 import HelpDialog from './dialogs/help-dialog.vue'
 import KyouView from './views/kyou-view.vue'
@@ -102,7 +91,6 @@ const {
     opened_dialogs,
 
     // Computed
-    page_list,
 
     // Template event handlers
     navigate_to_page,

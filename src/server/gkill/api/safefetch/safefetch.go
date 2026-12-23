@@ -150,6 +150,17 @@ func NewClient(timeout time.Duration, allowPrivate bool) *http.Client {
 	return newClient(timeout, allowPrivate)
 }
 
+// HTTPStatusError は、接続はできたが 2xx 以外の状態コードが返ったことを表す。
+// 呼び出し側が、理由（サイトが断った・ページが無いなど）を利用者へ伝えるために状態コードを取り出せるようにする。
+type HTTPStatusError struct {
+	URL        string
+	StatusCode int
+}
+
+func (e *HTTPStatusError) Error() string {
+	return fmt.Sprintf("error at http get %s: status = %d", e.URL, e.StatusCode)
+}
+
 // GetCapped は http/https のURLを取得し、maxBytes で本文を打ち切ります。
 // スキーム検査・接続先IP検査・タイムアウトを適用します。
 func GetCapped(urlString string, timeout time.Duration, userAgent string, allowPrivate bool, maxBytes int64) ([]byte, error) {
@@ -186,7 +197,7 @@ func GetCapped(urlString string, timeout time.Duration, userAgent string, allowP
 	// 有用な <title> を返すサイトではタイトルが空になるが、
 	// 「取れなかったものを取れたことにしない」ほうを選んでいる。
 	if res.StatusCode < 200 || res.StatusCode > 299 {
-		return nil, fmt.Errorf("error at http get %s: status = %d", urlString, res.StatusCode)
+		return nil, &HTTPStatusError{URL: urlString, StatusCode: res.StatusCode}
 	}
 
 	// gzip はトランスポートが透過展開するので、これは展開後バイトへの上限になる。

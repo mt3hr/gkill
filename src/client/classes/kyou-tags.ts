@@ -8,10 +8,12 @@
 
 import type { GkillAPI } from '@/classes/api/gkill-api'
 import type { GkillError } from '@/classes/api/gkill-error'
-import type { GkillMessage } from '@/classes/api/gkill-message'
+import { GkillMessage } from '@/classes/api/gkill-message'
+import { GkillMessageCodes } from '@/classes/api/message/gkill_message'
 import type { ApplicationConfig } from '@/classes/datas/config/application-config'
 import { Tag } from '@/classes/datas/tag'
 import { AddTagRequest } from '@/classes/api/req_res/add-tag-request'
+import { GetTagsByTargetIDRequest } from '@/classes/api/req_res/get-tags-by-target-id-request'
 import { UpdateTagRequest } from '@/classes/api/req_res/update-tag-request'
 import delete_gkill_kyou_cache from '@/classes/delete-gkill-cache'
 import { i18n } from '@/i18n'
@@ -162,6 +164,36 @@ export async function add_tags_to_target(
         record_added_tag_history(gkill_api, tag_names)
     }
     return result
+}
+
+/**
+ * すでにある記録へ、まだ付いていないタグだけを付ける（タグの追加画面と、右クリックメニューの「履歴のタグ」）。
+ *
+ * サーバの重複チェックはタグの ID だけを見るので、除かないと同じ名前のタグが2つ付く。大文字と小文字は区別しない
+ * （`parse_tag_names` と同じ）。付いているタグは毎回取得する —— 一覧の行の `attached_tags` は読み込まれていないことがある。
+ * 全部付いていたら何も足さず、付いていることを `messages` で返す。
+ */
+export async function add_unattached_tags_to_target(
+    gkill_api: GkillAPI,
+    application_config: ApplicationConfig,
+    target_id: string,
+    tag_names: Array<string>,
+): Promise<AddTagsResult> {
+    const req = new GetTagsByTargetIDRequest()
+    req.target_id = target_id
+    const res = await gkill_api.get_tags_by_target_id(req)
+    if (res.errors && res.errors.length !== 0) {
+        return { added_tags: [], errors: res.errors, messages: [] }
+    }
+    const attached_names = new Set((res.tags ?? []).map(tag => tag.tag.toLowerCase()))
+    const unattached_names = tag_names.filter(tag_name => !attached_names.has(tag_name.toLowerCase()))
+    if (tag_names.length !== 0 && unattached_names.length === 0) {
+        const message = new GkillMessage()
+        message.message_code = GkillMessageCodes.tag_is_already_attached
+        message.message = i18n.global.t("TAG_IS_ALREADY_ATTACHED_MESSAGE", { tags: tag_names.join(tag_name_join_separator()) })
+        return { added_tags: [], errors: [], messages: [message] }
+    }
+    return add_tags_to_target(gkill_api, application_config, target_id, unattached_names)
 }
 
 /**

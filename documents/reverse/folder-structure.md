@@ -89,7 +89,7 @@ src/client/
 │   ├── shared-mi-page.vue
 │   ├── shared-rykv-page.vue
 │   ├── exported-kyou-page.vue   # HTML 出力したファイルの中で開く画面
-│   ├── views/              # ビューコンポーネント（223ファイル）
+│   ├── views/              # ビューコンポーネント（224ファイル）
 │   └── dialogs/            # ダイアログコンポーネント（125ファイル、browse-zip-contents-dialog.vue 含む）
 ├── i18n.ts                 # i18n設定（ja のみ静的、他6言語は動的import）
 ├── assets/                 # 画像等の静的アセット
@@ -147,7 +147,7 @@ src/server/
     │   ├── gkill_plugin/           # プラグインプロトコル型
     │   │   ├── plugin_manifest.go  # PluginManifest（10フィールド）
     │   │   └── plugin_protocol.go  # PluginRequest / PluginResponse / PluginKyou
-    │   └── gkill_server_api/       # HTTPハンドラ層（236ファイル）
+    │   └── gkill_server_api/       # HTTPハンドラ層（238ファイル）
     │       ├── serve.go            # HTTPサーバー起動・停止
     │       ├── close.go            # サーバー終了処理
     │       ├── gkill_server_api_address.go  # ルート表（108エンドポイント: 107 POST + 1 GET。パス・メソッド・認証区分・ハンドラの定義元）
@@ -376,7 +376,7 @@ src/locales/
 └── de.json    # ドイツ語
 ```
 
-1257キー/言語。フラットなキーバリューJSON形式。フロントエンド（import）とバックエンド（go:embed）で共用されます。
+1264キー/言語。フラットなキーバリューJSON形式。フロントエンド（import）とバックエンド（go:embed）で共用されます。
 
 ### src/tools/ — ユーティリティスクリプト
 

@@ -71,11 +71,11 @@ export function useAddLantanaView(options: {
 
             // 更新がなかったらエラーメッセージを出力する。
             // ここはタグの有無で緩めない —— 気分を動かしていないLantanaは記録として意味を持たないので、
-            // タグだけ書いても「気分が更新されていません」で止めるのが正しい
+            // タグだけ書いても「気分の星を選んでください」で止めるのが正しい
             if (lantana.value.mood === await edit_lantana_flowers.value?.get_mood()) {
                 const error = new GkillError()
                 error.error_code = GkillErrorCodes.lantana_is_no_update
-                error.error_message = i18n.global.t("LANTANA_IS_NO_UPDATE_MESSAGE")
+                error.error_message = i18n.global.t("LANTANA_MOOD_IS_NOT_SELECTED_MESSAGE")
                 const errors = new Array<GkillError>()
                 errors.push(error)
                 emits('received_errors', errors)

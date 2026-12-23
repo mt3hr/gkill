@@ -8,7 +8,7 @@
         <v-card-title class="kftl_title">
             <v-row class="flex-nowrap align-center pa-0 ma-0">
                 <v-col class="pa-0 ma-0 kftl_tab_col">
-                    <v-tabs v-model="active_tab_id_model" :height="tab_bar_height" density="compact" show-arrows
+                    <v-tabs v-model="active_tab_id_model" :height="tab_bar_height" density="compact" :show-arrows="!is_narrow"
                         :center-active="false">
                         <v-tab v-for="tab in tabs" :key="tab.id" :value="tab.id" class="kftl_tab">
                             <span class="kftl_tab_label">{{ tab_label(tab) }}</span>
@@ -29,7 +29,15 @@
                 </v-col>
                 <v-col cols="auto" class="pa-0 ma-0 ml-2">
                     <!-- テンプレートは新しいタブを作るので、送信前の確認ダイアログを出している間は押せないようにする -->
-                    <v-btn dark color="primary" @click="show_kftl_template_dialog"
+                    <!-- スマホの幅では、文字のボタンとタブ列の矢印がタブの場所をほとんど取り、タブ名が読めなくなる -->
+                    <v-tooltip v-if="is_narrow" :text="i18n.global.t('KFTL_TEMPLATE_TITLE')">
+                        <template v-slot:activator="{ props }">
+                            <v-btn v-bind="props" icon="mdi-text-box-multiple-outline" size="small" variant="text"
+                                :aria-label="i18n.global.t('KFTL_TEMPLATE_TITLE')" @click="show_kftl_template_dialog"
+                                :disabled="is_requested_submit || is_tab_locked" />
+                        </template>
+                    </v-tooltip>
+                    <v-btn v-else dark color="primary" @click="show_kftl_template_dialog"
                         :disabled="is_requested_submit || is_tab_locked">{{
                             i18n.global.t("KFTL_TEMPLATE_TITLE") }}</v-btn>
                 </v-col>
@@ -123,6 +131,7 @@ const {
     pending_close_tab_label,
 
     // State
+    is_narrow,
     text_area_content,
     text_area_element_id,
     line_label_datas,
@@ -205,6 +214,9 @@ textarea {
 .kftl_title {
     height: calc(v-bind(title_height_px));
     min-height: calc(v-bind(title_height_px));
+    /* 幅は入力欄にそろえる。決めておかないと、タブが増えたときにカードごとタブの幅の合計まで広がり、
+       「テンプレート」と「保存」が画面の右の外へ出る（タブ列の中で横に送れることにもならない） */
+    width: calc(v-bind(kftl_input_width_px));
     padding: 0 8px;
     line-height: normal;
     display: flex;

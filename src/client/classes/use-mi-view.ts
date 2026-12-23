@@ -1,6 +1,5 @@
 'use strict'
 
-import { gkill_page_list } from '@/classes/gkill-page-list'
 import router from '@/router'
 import { ref } from 'vue'
 import type { MiViewEmits } from '@/pages/views/mi-view-emits'
@@ -41,7 +40,6 @@ export function useMiView(options: {
     const help_dialog = ref<ComponentRef | null>(null)
 
     // 画面切替メニューの一覧は classes/gkill-page-list.ts に1つだけ置いてある
-    const page_list = gkill_page_list
 
     // ── Template event handlers ──
     async function navigate_to_page(page_name: string): Promise<void> {
@@ -138,7 +136,6 @@ export function useMiView(options: {
         help_dialog,
 
         // Computed
-        page_list,
 
         // Template event handlers
         navigate_to_page,

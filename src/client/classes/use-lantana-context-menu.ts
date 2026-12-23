@@ -3,7 +3,7 @@ import { useContextMenuPosition } from '@/classes/use-context-menu-position'
 import { GkillMessageCodes } from '@/classes/api/message/gkill_message'
 import { copy_text } from '@/classes/copy-text'
 import { copy_kyou_content } from '@/classes/kyou-content-text'
-import { add_tags_to_target, parse_tag_names } from '@/classes/kyou-tags'
+import { add_unattached_tags_to_target, parse_tag_names } from '@/classes/kyou-tags'
 import type { LantanaContextMenuProps } from '@/pages/views/lantana-context-menu-props'
 import type { KyouViewEmits } from '@/pages/views/kyou-view-emits'
 
@@ -89,7 +89,7 @@ export function useLantanaContextMenu(options: {
 
     async function execute_add_tag_from_history(tag_value: string): Promise<void> {
         // 追加の手順（IDの発行・キャッシュの削除・履歴への追加し直し）は classes/kyou-tags.ts に集約してある
-        const result = await add_tags_to_target(props.gkill_api, props.application_config, props.kyou.id, parse_tag_names(tag_value))
+        const result = await add_unattached_tags_to_target(props.gkill_api, props.application_config, props.kyou.id, parse_tag_names(tag_value))
         if (result.messages.length !== 0) {
             emits('received_messages', result.messages)
         }

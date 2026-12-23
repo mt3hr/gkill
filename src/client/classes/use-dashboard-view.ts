@@ -1,5 +1,4 @@
 import { i18n } from '@/i18n'
-import { gkill_page_list } from '@/classes/gkill-page-list'
 import router from '@/router'
 import { computed, onUnmounted, ref, type Ref } from 'vue'
 import { GetKyousRequest } from '@/classes/api/req_res/get-kyous-request'
@@ -81,7 +80,6 @@ export function useDashboardView(options: {
 
     // ── Computed ──
     // 画面切替メニューの一覧は classes/gkill-page-list.ts に1つだけ置いてある
-    const page_list = gkill_page_list
 
     const panel_height = computed<number>(() => Math.max(400, props.app_content_height.valueOf() - 350))
 
@@ -679,7 +677,6 @@ export function useDashboardView(options: {
         // Computed
         is_view_ready,
         panel_height,
-        page_list,
         target_date_start,
         target_date_end,
         date_label,

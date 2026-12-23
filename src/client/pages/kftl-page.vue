@@ -3,21 +3,8 @@
         <v-app-bar :height="app_title_bar_height.valueOf()" class="app_bar" color="app-bar" app flat>
             <v-btn icon="mdi-menu" :ripple="false" link="false" :style="{ opacity: 0, cursor: 'unset', }" />
             <v-toolbar-title>
-                <div>
-                    <span>
-                        {{ i18n.global.t("KFTL_APP_NAME") }}
-                    </span>
-                    <v-menu activator="parent">
-                        <v-list>
-                            <!-- 画面切替メニューの一覧は classes/gkill-page-list.ts に1つだけ置いてある -->
-                            <v-list-item :key="index" :value="index" v-for="page, index in gkill_page_list"
-                                @click="async () => { await reset_dialog_history(); router.replace('/' + page.page_name + '?loaded=true') }">
-                                <v-list-item-title>
-                                    {{ page.app_name }}</v-list-item-title>
-                            </v-list-item>
-                        </v-list>
-                    </v-menu>
-                </div>
+                <PageSwitchTitle :title="i18n.global.t('KFTL_APP_NAME')"
+                    @requested_navigate_page="navigate_to_page" />
             </v-toolbar-title>
             <v-spacer />
             <v-divider vertical />
@@ -65,7 +52,7 @@ import { ref } from 'vue'
 import { useTutorialOnStartup } from '@/classes/use-tutorial-on-startup'
 import { i18n } from '@/i18n'
 import router from '@/router'
-import { gkill_page_list } from '@/classes/gkill-page-list'
+import PageSwitchTitle from './views/page-switch-title.vue'
 import ApplicationConfigDialog from './dialogs/application-config-dialog.vue'
 import HelpDialog from './dialogs/help-dialog.vue'
 import TutorialDialog from './dialogs/tutorial-dialog.vue'
@@ -105,6 +92,11 @@ const {
 } = useKftlPage()
 
 useTutorialOnStartup(application_config, tutorial_dialog)
+
+async function navigate_to_page(page_name: string): Promise<void> {
+    await reset_dialog_history()
+    await router.replace('/' + page_name + '?loaded=true')
+}
 </script>
 <style lang="css" scoped>
 .overlay_target {

@@ -10,7 +10,7 @@ Vue Router のルートページ、データ操作用 View コンポーネント
 ```
 pages/
 ├── (ルートページ 16 .vue + 2 .ts)  # Vue Router ルートページ
-├── views/                          # View コンポーネント（223 .vue）
+├── views/                          # View コンポーネント（224 .vue）
 └── dialogs/                        # Dialog コンポーネント（125 .vue）
 ```
 
@@ -70,7 +70,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `shared-mi-page-props.ts` | — | 共有 Mi Props |
 | `shared-rykv-page-props.ts` | — | 共有 Rykv Props |
 
-## views/ — 全 View コンポーネント一覧（223 .vue）
+## views/ — 全 View コンポーネント一覧（224 .vue）
 
 ### データ追加系（24コンポーネント）
 
@@ -257,6 +257,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `mi-columns-view.vue` | Mi のボードの列。普段使う画面と HTML 出力の画面が共有する子（共有ページは使わない） |
 | `rykv-dialog-host.vue` / `rykv-dialog-host-item.vue` | Rykv のダイアログホスト |
 | `ryuu-view.vue` / `ryuu-item-view.vue` | Ryuu |
+| `page-switch-title.vue` | 上のバーの題名と ▾。押すと画面切替のメニューを出す（8画面の共通部品） |
 | `sidebar-header.vue` | サイドバーヘッダー |
 | `gkill-message-feed-view.vue` | 画面右上のエラー / メッセージ表示（全ページ共通。本文・ヒント・`コード · reason`・詳細をコピー） |
 | `foldable-struct.vue` / `rep-struct-element.vue` / `tag-struct-element.vue` | 構造要素 |

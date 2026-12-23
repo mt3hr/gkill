@@ -39,6 +39,7 @@ import { useIDFKyouContextMenu } from '@/classes/use-idf-kyou-context-menu'
 import { useReKyouContextMenu } from '@/classes/use-re-kyou-context-menu'
 import { useMiReKyouContextMenu } from '@/classes/use-mi-re-kyou-context-menu'
 import { useGitCommitLogContextMenu } from '@/classes/use-git-commit-log-context-menu'
+import { usePluginHtmlContextMenu } from '@/classes/use-plugin-html-context-menu'
 import { useAttachedTextContextMenu } from '@/classes/use-attached-text-context-menu'
 import { useAttachedNotificationContextMenu } from '@/classes/use-attached-notification-context-menu'
 
@@ -262,6 +263,40 @@ describe.each(entityMenus)('$name', ({ factory }) => {
     const emits = vi.fn()
     const menu = factory({ props, emits } as never)
     expect(typeof menu.add_tag_from_history).toBe('function')
+  })
+})
+
+// ========== 履歴のタグの付け直し（記録の12種類すべて） ==========
+// サーバの重複チェックはタグの ID だけを見るので、付いているタグを除かないと同じ名前が2つ付く。
+
+const allKyouMenus = [
+  { name: 'useKmemoContextMenu', factory: useKmemoContextMenu },
+  { name: 'usePluginHtmlContextMenu', factory: usePluginHtmlContextMenu },
+  ...entityMenus,
+] as const
+
+describe.each(allKyouMenus)('$name の履歴のタグ', ({ factory }) => {
+  async function add_from_history(tag_value: string) {
+    const props = createMockProps()
+    const gkill_api = props.gkill_api as unknown as ReturnType<typeof createMockGkillAPI>
+    gkill_api.get_tags_by_target_id.mockResolvedValue({ tags: [{ id: 'attached-tag', tag: 'Work' }], messages: [], errors: [] })
+    gkill_api.add_tag.mockImplementation(async (req: { tag: unknown }) => ({ added_tag: req.tag, messages: [], errors: [] }))
+    const emits = vi.fn()
+    const menu = factory({ props, emits } as never) as { add_tag_from_history: (tag_value: string) => Promise<void> }
+    await menu.add_tag_from_history(tag_value)
+    return { added: gkill_api.add_tag.mock.calls.map(call => (call[0] as { tag: { tag: string } }).tag.tag), emits }
+  }
+
+  test('すでに付いているタグは付けず、付いていることを知らせる（大文字と小文字は区別しない）', async () => {
+    const { added, emits } = await add_from_history('work')
+    expect(added).toEqual([])
+    const messages = emits.mock.calls.filter((c: unknown[]) => c[0] === 'received_messages').flatMap(c => c[1] as Array<{ message: string }>)
+    expect(messages.map(message => message.message)).toEqual(['TAG_IS_ALREADY_ATTACHED_MESSAGE'])
+  })
+
+  test('付いていないタグだけを付ける', async () => {
+    const { added } = await add_from_history('Work、読み物')
+    expect(added).toEqual(['読み物'])
   })
 })
 

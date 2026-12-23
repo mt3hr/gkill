@@ -30,6 +30,7 @@ import {
   parse_tag_names,
   tag_name_join_separator,
   add_tags_to_target,
+  add_unattached_tags_to_target,
   remove_attached_tags,
   apply_kyou_tag_changes,
 } from '@/classes/kyou-tags'
@@ -112,6 +113,19 @@ describe('tag_name_join_separator', () => {
       expect(tag_name_join_separator()).toBe(separator)
     }
     i18n.global.locale = 'ja'
+  })
+})
+
+describe('add_unattached_tags_to_target', () => {
+  // 付いているタグが分からないまま足すと、同じ名前が2つ付くことがある
+  test('付いているタグを取得できなければ、足さずにエラーを返す', async () => {
+    const gkill_api = createMockGkillAPI()
+    gkill_api.get_tags_by_target_id.mockResolvedValue({ tags: null, messages: [], errors: [{ error_code: 'ERR', error_message: '失敗' }] })
+
+    const result = await add_unattached_tags_to_target(gkill_api as never, create_application_config(), 'target-kyou-id', ['仕事'])
+
+    expect(gkill_api.add_tag).not.toHaveBeenCalled()
+    expect(result.errors.map(error => error.error_message)).toEqual(['失敗'])
   })
 })
 

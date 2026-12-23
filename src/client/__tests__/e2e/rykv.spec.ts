@@ -65,7 +65,7 @@ test.describe('RYKV Page', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     await expect.poll(list_width, '375px の画面で一覧が画面の幅に合わない').toBe(375)
     // 上のバーの題名。隣の空白と幅を半分ずつ分け合うと、右に空きがあっても「ライフログビ」で切れる
-    const title = page.locator('.app_bar .v-toolbar-title__placeholder')
+    const title = page.locator('.app_bar .page_switch_title_text')
     await expect(title).toHaveText('ライフログビュー')
     const title_cut_width = () => title.evaluate((el) => el.scrollWidth - el.clientWidth)
     for (const width of [360, 412, 600]) {

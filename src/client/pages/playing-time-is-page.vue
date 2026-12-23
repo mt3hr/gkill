@@ -3,20 +3,8 @@
         <v-app-bar :height="app_title_bar_height.valueOf()" class="app_bar" color="app-bar" app flat>
             <v-btn icon="mdi-menu" :ripple="false" link="false" :style="{ opacity: 0, cursor: 'unset', }" />
             <v-toolbar-title>
-                <div>
-                    <span>
-                        {{ i18n.global.t("PLAYING_TIMEIS_APP_NAME") }}
-                    </span>
-                    <v-menu activator="parent">
-                        <v-list>
-                            <v-list-item :key="index" :value="index" v-for="page, index in page_list"
-                                @click="navigate_to_page(page.page_name)">
-                                <v-list-item-title>
-                                    {{ page.app_name }}</v-list-item-title>
-                            </v-list-item>
-                        </v-list>
-                    </v-menu>
-                </div>
+                <PageSwitchTitle :title="i18n.global.t('PLAYING_TIMEIS_APP_NAME')"
+                    @requested_navigate_page="navigate_to_page" />
             </v-toolbar-title>
             <v-spacer />
             <v-divider vertical />
@@ -74,6 +62,7 @@
 import { ref } from 'vue'
 import { useTutorialOnStartup } from '@/classes/use-tutorial-on-startup'
 import { i18n } from '@/i18n'
+import PageSwitchTitle from './views/page-switch-title.vue'
 import ApplicationConfigDialog from './dialogs/application-config-dialog.vue'
 import HelpDialog from './dialogs/help-dialog.vue'
 import TutorialDialog from './dialogs/tutorial-dialog.vue'
@@ -100,7 +89,6 @@ const {
     is_loading,
 
     // Computed
-    page_list,
 
     // Methods
     load_application_config,

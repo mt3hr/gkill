@@ -81,7 +81,7 @@ src/
 │   │   ├── dnote/   #     Dynamic Note (集計・フィルタ)
 │   │   └── kftl/    #     KFTL パーサ
 │   └── pages/       #   Vue ページ・ビュー・ダイアログ
-│       ├── views/   #     View コンポーネント (223個)
+│       ├── views/   #     View コンポーネント (224個)
 │       └── dialogs/ #     Dialog コンポーネント (125個)
 ├── server/          # Go バックエンド
 │   └── gkill/

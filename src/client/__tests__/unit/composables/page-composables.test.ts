@@ -77,6 +77,8 @@ vi.mock('vue-router', () => ({
 import { useLoginPage } from '@/classes/use-login-page'
 import { useSetNewPasswordPage } from '@/classes/use-set-new-password-page'
 import { useRegisterFirstAccountPage } from '@/classes/use-register-first-account-page'
+import { reset_feed_items, useGkillMessageFeed } from '@/classes/use-gkill-message-feed'
+import { GkillMessageCodes } from '@/classes/api/message/gkill_message'
 import { useDashboardPage } from '@/classes/use-dashboard-page'
 import { useSimpleRecordViewPage } from '@/classes/use-simple-record-view-page'
 import { GkillAPI } from '@/classes/api/gkill-api'
@@ -95,6 +97,24 @@ describe('Page Composables', () => {
     const result = factory()
     expect(result).toBeDefined()
     expect(Object.keys(result).length).toBeGreaterThan(0)
+  })
+})
+
+/** 右上に通知した（まだ消えていない）メッセージのコード */
+function shown_message_codes(): Array<string> {
+  return useGkillMessageFeed().feed_items.value.map((item) => item.code)
+}
+
+describe('useRegisterFirstAccountPage の登録が終わってから画面が移るまで', () => {
+  test('プログレスを出し、右上に「準備中」を1回だけ通知する。移れなかったらプログレスを消す', () => {
+    reset_feed_items()
+    const page = useRegisterFirstAccountPage()
+    expect(page.is_preparing.value).toBe(false)
+    page.onUpdatedIsPreparing(true)
+    expect(page.is_preparing.value).toBe(true)
+    page.onUpdatedIsPreparing(false)
+    expect(page.is_preparing.value).toBe(false)
+    expect(shown_message_codes()).toEqual([GkillMessageCodes.now_preparing])
   })
 })
 
@@ -127,12 +147,40 @@ describe('useLoginPage のログイン成功後の遷移', () => {
       vi.mocked(router.replace).mockClear()
 
       const page = useLoginPage()
+      page.onRequestedShowLoginView()
       page.onSuccessedLogin('session-1')
+      // 移るまで1秒以上あるので、プログレスを出し、右上に「準備中」を通知しておく
+      expect(page.is_loading.value).toBe(true)
+      expect(shown_message_codes()).toContain(GkillMessageCodes.now_preparing)
       await vi.advanceTimersByTimeAsync(2000)
 
       expect(api.get_application_config).toHaveBeenCalledTimes(1)
       expect(router.replace).toHaveBeenCalledWith('/simple_record_view')
     } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test('画面を移れなかったときは、ログイン画面を作り直す', async () => {
+    vi.useFakeTimers()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      vi.mocked(GkillAPI.get_instance).mockReturnValue({
+        set_session_id: vi.fn(),
+        get_application_config: vi.fn(async () => ({ application_config: {}, messages: [], errors: [] })),
+        get_default_page_from_cookie: vi.fn(() => 'rykv'),
+      } as unknown as ReturnType<typeof GkillAPI.get_instance>)
+      vi.mocked(router.replace).mockRejectedValueOnce(new Error('failed to load page'))
+
+      const page = useLoginPage()
+      const login_view_key = page.login_view_key.value
+      page.onSuccessedLogin('session-1')
+      await vi.advanceTimersByTimeAsync(2000)
+
+      // 作り直さないと、ログインのボタンが押せないまま残る（問い合わせ中のフラグは成功後に戻さない）
+      expect(page.login_view_key.value).not.toBe(login_view_key)
+    } finally {
+      warn.mockRestore()
       vi.useRealTimers()
     }
   })

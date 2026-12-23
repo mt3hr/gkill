@@ -22,8 +22,13 @@
                         }}</v-btn>
                 </v-col>
                 <v-col cols="auto" class="pa-0 ma-0">
-                    <v-btn dark color="primary" @click="() => logout(false)" v-long-press="() => logout(true)">{{
-                        i18n.global.t("LOGOUT_TITLE") }}</v-btn>
+                    <v-tooltip :text="i18n.global.t('LOGOUT_TITLE')">
+                        <template v-slot:activator="{ props }">
+                            <v-btn v-bind="props" icon="mdi-logout" variant="text" density="comfortable"
+                                :aria-label="i18n.global.t('LOGOUT_TITLE')"
+                                @click="() => logout(false)" v-long-press="() => logout(true)" />
+                        </template>
+                    </v-tooltip>
                 </v-col>
             </v-row>
         </v-card-title>

@@ -10,10 +10,16 @@
         </v-tooltip>
     </v-app-bar>
     <v-main class="main">
-        <RegisterFirstAccountView :app_content_height="app_content_height" :app_content_width="app_content_width"
+        <div class="overlay_target">
+            <v-overlay v-if="is_preparing" :model-value="true" class="align-center justify-center" persistent contained>
+                <v-progress-circular indeterminate color="primary" />
+            </v-overlay>
+        </div>
+        <RegisterFirstAccountView v-show="!is_preparing" :app_content_height="app_content_height" :app_content_width="app_content_width"
             :application_config="new ApplicationConfig()" :gkill_api="gkill_api"
             @received_errors="onReceivedErrors"
-            @received_messages="onReceivedMessages" />
+            @received_messages="onReceivedMessages"
+            @updated_is_preparing="onUpdatedIsPreparing" />
         <HelpDialog screen_name="getting-started" ref="help_dialog" />
         <GkillMessageFeedView />
     </v-main>
@@ -39,14 +45,23 @@ const {
     app_content_height,
     app_content_width,
     gkill_version,
+    is_preparing,
 
     // Event handlers
     onReceivedErrors,
     onReceivedMessages,
+    onUpdatedIsPreparing,
 } = useRegisterFirstAccountPage()
 </script>
 
 <style lang="css" scoped>
+.overlay_target {
+    z-index: -10000;
+    position: absolute;
+    min-height: calc(v-bind('app_content_height.toString().concat("px")'));
+    min-width: v-bind("is_preparing ? 'calc(100vw)' : '0px'");
+}
+
 .main {
     height: calc(100vh - v-bind(app_title_bar_height_px));
     padding-top: v-bind(app_title_bar_height_px);

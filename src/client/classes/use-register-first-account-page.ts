@@ -1,4 +1,5 @@
 import { computed, onMounted, onUnmounted, ref, type Ref } from 'vue'
+import { build_now_preparing_messages } from '@/classes/enter-after-login'
 import { GkillAPI } from '@/classes/api/gkill-api'
 import type { GkillError } from '@/classes/api/gkill-error'
 import type { GkillMessage } from '@/classes/api/gkill-message'
@@ -19,6 +20,8 @@ export function useRegisterFirstAccountPage() {
     const app_content_height: Ref<number> = ref(0)
     const app_content_width: Ref<number> = ref(0)
     const gkill_version: Ref<string> = ref(package_version)
+    // 登録が終わってから画面が移るまで true。登録の欄を隠してプログレスを出す
+    const is_preparing: Ref<boolean> = ref(false)
 
     const { push_errors, push_messages } = useGkillMessageFeed()
 
@@ -50,6 +53,13 @@ export function useRegisterFirstAccountPage() {
         write_messages(messages)
     }
 
+    function onUpdatedIsPreparing(is_preparing_: boolean): void {
+        is_preparing.value = is_preparing_
+        if (is_preparing_) {
+            write_messages(build_now_preparing_messages())
+        }
+    }
+
     // ── Lifecycle ──
     const onResize = () => {
         resize_content()
@@ -76,9 +86,11 @@ export function useRegisterFirstAccountPage() {
         app_content_height,
         app_content_width,
         gkill_version,
+        is_preparing,
 
         // Event handlers
         onReceivedErrors,
         onReceivedMessages,
+        onUpdatedIsPreparing,
     }
 }

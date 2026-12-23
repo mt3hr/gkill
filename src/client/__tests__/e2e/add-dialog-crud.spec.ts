@@ -195,7 +195,7 @@ test.describe('GUI Add Dialog Flows', () => {
   // Lantana は気分値だけの記録で、一覧上の見た目からラベルで特定できない。
   // 気分の花（lantana_icon）をクリックして値を変えてから保存する。
   // use-add-lantana-view.ts の save() は「値が変わっていない」場合
-  // LANTANA_IS_NO_UPDATE_MESSAGE を出して保存しないので、
+  // LANTANA_MOOD_IS_NOT_SELECTED_MESSAGE を出して保存しないので、
   // 開いてすぐ保存しても何も起きない。
   test('Lantanaを気分値を選んで保存できる', async ({ page }) => {
     const dialog = await openAddDialog(page, MENU.addLantana)

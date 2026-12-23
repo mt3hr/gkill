@@ -3,7 +3,7 @@ import { type Ref, ref } from 'vue'
 import { GkillError } from '@/classes/api/gkill-error'
 import { GkillErrorCodes } from '@/classes/api/message/gkill_error'
 import { useConfirmUnknownTag } from '@/classes/use-confirm-unknown-tag'
-import { add_tags_to_target, parse_tag_names } from '@/classes/kyou-tags'
+import { add_unattached_tags_to_target, parse_tag_names } from '@/classes/kyou-tags'
 import type { AddTagViewProps } from '@/pages/views/add-tag-view-props'
 import type { KyouViewEmits } from '@/pages/views/kyou-view-emits'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
@@ -65,12 +65,16 @@ export function useAddTagView(options: {
         try {
             is_requested_submit.value = true
             // 確認ダイアログは非モーダルなので、確認中に入力を書き換えられる。取り直す
-            const result = await add_tags_to_target(props.gkill_api, props.application_config, props.kyou.id, parse_tag_names(tag_name.value))
+            const result = await add_unattached_tags_to_target(props.gkill_api, props.application_config, props.kyou.id, parse_tag_names(tag_name.value))
             if (result.messages.length !== 0) {
                 emits('received_messages', result.messages)
             }
             if (result.errors.length !== 0) {
                 emits('received_errors', result.errors)
+                return
+            }
+            // 全部すでに付いていた。書き直せるように開いたままにする
+            if (result.added_tags.length === 0) {
                 return
             }
             result.added_tags.forEach(added_tag => emits('registered_tag', added_tag))

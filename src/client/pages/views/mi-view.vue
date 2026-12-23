@@ -18,20 +18,8 @@
         @requested_show_kftl_dialog="show_kftl_dialog()"
         @requested_show_save_clipboard_to_file_dialog="show_save_clipboard_to_file_dialog()">
         <template v-slot:app_bar_title>
-            <div>
-                <span>
-                    {{ i18n.global.t("MI_APP_TITLE") }}
-                </span>
-                <v-menu activator="parent">
-                    <v-list>
-                        <v-list-item :key="index" :value="index" v-for="page, index in page_list"
-                            @click="navigate_to_page(page.page_name)">
-                            <v-list-item-title>
-                                {{ page.app_name }}</v-list-item-title>
-                        </v-list-item>
-                    </v-list>
-                </v-menu>
-            </div>
+            <PageSwitchTitle :title="i18n.global.t('MI_APP_TITLE')"
+                @requested_navigate_page="navigate_to_page" />
         </template>
         <template v-slot:app_bar_menu_items>
             <v-list-item prepend-icon="mdi-help-circle-outline" :title="i18n.global.t('TOOLTIP_HELP')"
@@ -182,6 +170,7 @@ import { i18n } from '@/i18n'
 import { Kyou } from '@/classes/datas/kyou'
 import type { GkillError } from '@/classes/api/gkill-error'
 import type { GkillMessage } from '@/classes/api/gkill-message'
+import PageSwitchTitle from './page-switch-title.vue'
 import AddKCDialog from '../dialogs/add-kc-dialog.vue'
 import AddMiDialog from '../dialogs/add-mi-dialog.vue'
 import AddNlogDialog from '../dialogs/add-nlog-dialog.vue'
@@ -218,7 +207,6 @@ const {
     help_dialog,
 
     // Computed
-    page_list,
 
     // Template event handlers
     navigate_to_page,

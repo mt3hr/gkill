@@ -100,10 +100,13 @@ describe('初回登録', () => {
     })
 
     test('管理者のセッションを捨ててから、登録した利用者でログインして最初の画面へ移る', async () => {
-        const { view, calls } = mount()
+        const { view, emits, calls } = mount()
         fill(view)
         expect(await view.try_register_account()).toBe(true)
 
+        // 移るまで待たせるので「準備中」を出す。移り終わる前に消さない
+        expect(emits.mock.calls.map(call => call[0])).toEqual(['received_messages', 'updated_is_preparing'])
+        expect(emits).toHaveBeenLastCalledWith('updated_is_preparing', true)
         expect(calls.slice(-4)).toEqual(['logout', 'logout', 'clear_browser_datas', 'login:testuser'])
         expect(enter_after_login).toHaveBeenCalledWith('session-testuser')
         expect(replace).not.toHaveBeenCalled()
@@ -117,7 +120,17 @@ describe('初回登録', () => {
 
         expect(enter_after_login).not.toHaveBeenCalled()
         expect(replace).toHaveBeenCalledWith({ path: '/', query: { user_id: 'testuser' } })
-        expect(emits.mock.calls.map(call => call[0])).toEqual(['received_messages'])
+        expect(emits.mock.calls.map(call => call[0])).toEqual(['received_messages', 'updated_is_preparing'])
         warn.mockRestore()
+    })
+
+    test('画面を移れなかったときは「準備中」を消し、もう一度押せるようにする', async () => {
+        const { view, emits } = mount()
+        enter_after_login.mockRejectedValueOnce(new Error('failed to load page'))
+        fill(view)
+        await expect(view.try_register_account()).rejects.toThrow('failed to load page')
+
+        expect(emits).toHaveBeenLastCalledWith('updated_is_preparing', false)
+        expect(view.is_submiting.value).toBe(false)
     })
 })

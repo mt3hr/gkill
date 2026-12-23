@@ -3,19 +3,9 @@
         <v-app-bar :height="app_title_bar_height.valueOf()" class="app_bar" color="app-bar" app flat>
             <v-btn icon="mdi-menu" :ripple="false" link="false" :style="{ opacity: 0, cursor: 'unset', }" />
             <v-toolbar-title>
-                <div>
-                    <span>{{ i18n.global.t("RUDBECKIA_PAGE_TITLE") }}</span>
-                    <!-- さいはてと違い、ここからページ遷移できる -->
-                    <v-menu activator="parent">
-                        <v-list>
-                            <v-list-item :key="index" :value="index" v-for="page, index in page_list"
-                                @click="navigate_to_page(page.page_name)">
-                                <v-list-item-title>
-                                    {{ page.app_name }}</v-list-item-title>
-                            </v-list-item>
-                        </v-list>
-                    </v-menu>
-                </div>
+                <!-- さいはてと違い、ここからページ遷移できる -->
+                <PageSwitchTitle :title="i18n.global.t('RUDBECKIA_PAGE_TITLE')"
+                    @requested_navigate_page="navigate_to_page" />
             </v-toolbar-title>
             <v-spacer />
             <v-tooltip :text="i18n.global.t('TOOLTIP_HELP')">
@@ -158,6 +148,7 @@ import { ref } from 'vue'
 import { useTutorialOnStartup } from '@/classes/use-tutorial-on-startup'
 import { i18n } from '@/i18n'
 import { Kyou } from '@/classes/datas/kyou'
+import PageSwitchTitle from './views/page-switch-title.vue'
 import AddKCDialog from './dialogs/add-kc-dialog.vue'
 import AddTimeIsDialog from './dialogs/add-time-is-dialog.vue'
 import AddLantanaDialog from './dialogs/add-lantana-dialog.vue'
@@ -211,7 +202,6 @@ const {
 
     // Computed
     kyou_change_bus,
-    page_list,
     screen_list,
 
     // Methods

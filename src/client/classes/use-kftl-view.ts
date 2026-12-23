@@ -163,6 +163,8 @@ export function useKftlView(options: {
     const is_confirm_unknown_tag_open: Ref<boolean> = ref(false)
 
     // ── Computed ──
+    // スマホの幅。ダイアログで開いたときもあるので、画面ではなくこのビューの幅で見る
+    const is_narrow = computed(() => props.app_content_width < 600)
     const text_area_width_px = computed(() => text_area_width.value.toString().concat("px"))
     const text_area_height_px = computed(() => text_area_height.value.toString().concat("px"))
     const line_label_width_px = computed(() => line_label_width.value.toString().concat("px"))
@@ -976,6 +978,7 @@ export function useKftlView(options: {
         pending_close_tab_label,
 
         // State
+        is_narrow,
         text_area_content,
         text_area_element_id,
         line_label_datas,
