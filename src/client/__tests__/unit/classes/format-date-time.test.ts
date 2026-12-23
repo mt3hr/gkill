@@ -6,7 +6,7 @@ import { i18n } from '../../helpers/setup-i18n'
 // Mock the @/i18n module to use our test i18n instance
 vi.mock('@/i18n', () => ({ i18n }))
 
-import { format_time, format_duration, format_time_of_day, to_single_line, DURATION_LINE_SEPARATOR } from '@/classes/format-date-time'
+import { format_time, format_time_line, format_duration, format_time_of_day, to_single_line, DURATION_LINE_SEPARATOR } from '@/classes/format-date-time'
 
 const HOUR = 60 * 60 * 1000
 const MINUTE = 60 * 1000
@@ -66,6 +66,29 @@ describe('format_time', () => {
     const date = new Date(2025, 5, 1, 23, 59, 59)
     const result = format_time(date)
     expect(result).toContain('23:59:59')
+  })
+})
+
+describe('format_time_line', () => {
+  const this_year = new Date().getFullYear()
+
+  test('見出しと短い日時を、渡した順に1行へ並べる', () => {
+    const start = new Date(this_year, 2, 5, 9, 5, 0)
+    const end = new Date(this_year, 2, 5, 21, 0, 0)
+    expect(format_time_line([['TIMEIS_ROW_START_LABEL', start], ['TIMEIS_ROW_END_LABEL', end]]))
+      .toMatch(/^開始 03\/05\(.\) 09:05　終了 03\/05\(.\) 21:00$/)
+  })
+
+  test('値の無い日時（実行中の打刻の終了など）は飛ばす', () => {
+    const start = new Date(this_year, 2, 5, 9, 5, 0)
+    expect(format_time_line([['TIMEIS_ROW_START_LABEL', start], ['TIMEIS_ROW_END_LABEL', null]]))
+      .toMatch(/^開始 03\/05\(.\) 09:05$/)
+    expect(format_time_line([['TIMEIS_ROW_START_LABEL', undefined]])).toBe('')
+  })
+
+  test('今年でない日時には年を付ける', () => {
+    expect(format_time_line([['TIMEIS_ROW_START_LABEL', new Date(2020, 0, 1, 0, 0, 0)]]))
+      .toBe('開始 2020/01/01(水) 00:00')
   })
 })
 

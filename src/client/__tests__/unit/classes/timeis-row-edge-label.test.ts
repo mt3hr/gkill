@@ -55,4 +55,11 @@ describe('一覧の見た目の決まり', () => {
         const source = read('pages/views/time-is-view.vue')
         expect(source).toContain('timeis_row_edge_label_key')
     })
+
+    test('タスクと打刻は、高さが固定の一覧の行では日時を1行にまとめ、切れたぶんを title で読める', () => {
+        for (const path of ['pages/views/mi-kyou-view.vue', 'pages/views/time-is-view.vue']) {
+            expect(read(path), `${path} の一覧の行が日時を1行にまとめていない`)
+                .toMatch(/v-if="is_fixed_height\(height\)"[^>]*:title="time_line"/)
+        }
+    })
 })

@@ -9,7 +9,7 @@ import type { KyouViewEmits } from '@/pages/views/kyou-view-emits'
 import delete_gkill_kyou_cache from '@/classes/delete-gkill-cache'
 import type { ComponentRef } from '@/classes/component-ref'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
-import { format_short_time } from '@/classes/format-date-time'
+import { format_time_line } from '@/classes/format-date-time'
 import { useDeviceKind } from '@/classes/use-device-kind'
 
 export function useMiKyouView(options: {
@@ -33,14 +33,11 @@ export function useMiKyouView(options: {
         if (!mi) {
             return ''
         }
-        const parts: Array<[string, Date | null | undefined]> = [
+        return format_time_line([
             ['MI_ROW_LIMIT_LABEL', mi.limit_time],
             ['MI_ROW_START_LABEL', mi.estimate_start_time],
             ['MI_ROW_END_LABEL', mi.estimate_end_time],
-        ]
-        return parts
-            .flatMap(([label_key, time]) => time ? [`${i18n.global.t(label_key)} ${format_short_time(time)}`] : [])
-            .join('　')
+        ])
     })
 
     // ── State refs ──

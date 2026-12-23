@@ -27,6 +27,16 @@ export function format_short_time(time: Date): string {
     return `${year}${pad2(time.getMonth() + 1)}/${pad2(time.getDate())}(${format_day_of_week(time)}) ${pad2(time.getHours())}:${pad2(time.getMinutes())}`
 }
 
+/**
+ * 一覧の行に出す、日時をまとめた1行（"開始 12/22(火) 20:00　終了 12/22(火) 21:00"）。値の無い日時は飛ばす。
+ * parts は [見出しの文言のキー, 日時] で、書いた順に並べる
+ */
+export function format_time_line(parts: Array<[string, Date | null | undefined]>): string {
+    return parts
+        .flatMap(([label_key, time]) => time ? [`${i18n.global.t(label_key)} ${format_short_time(time)}`] : [])
+        .join('　')
+}
+
 export function format_number(n: number): string {
     const locale = (i18n.global.locale as unknown as { value: string }).value || i18n.global.locale || 'ja'
     return new Intl.NumberFormat(locale).format(n)

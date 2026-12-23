@@ -242,7 +242,8 @@ test.describe('GUI Edit Dialog Flows', () => {
     await navigateToRykv(page)
     const endedCard = page.locator('.v-card').filter({ hasText: label }).last()
     await expect(endedCard, '終了後のカードが見つからない').toBeVisible({ timeout: 30000 })
-    await expect(endedCard, '終了しても終了日時が表示されない').toContainText('終了日時', { timeout: 15000 })
+    // 一覧の行は、日時を「開始 MM/DD(曜) HH:mm　終了 MM/DD(曜) HH:mm」の1行で出す
+    await expect(endedCard, '終了しても終了日時が表示されない').toContainText(/終了 \d{2}\/\d{2}\(.\) \d{2}:\d{2}/, { timeout: 15000 })
   })
 
   // 項番43: ReKyou編集

@@ -1,7 +1,7 @@
 import { log_unless_aborted } from '@/classes/abort-error'
 import { computed, onMounted, ref } from 'vue'
 import moment from 'moment'
-import { format_duration, to_single_line } from '@/classes/format-date-time'
+import { format_duration, format_time_line, to_single_line } from '@/classes/format-date-time'
 import type { TimeIsViewProps } from '@/pages/views/time-is-view-props'
 import type { KyouViewEmits } from '@/pages/views/kyou-view-emits'
 import type TimeIsContextMenu from '@/pages/views/time-is-context-menu.vue'
@@ -62,6 +62,12 @@ export function useTimeIsView(options: {
         return to_single_line(format_duration(diff))
     })
 
+    /** 一覧の行に出す、日時をまとめた1行（Mi の行と同じ形）。実行中の打刻は開始だけになる */
+    const time_line = computed(() => format_time_line([
+        ['TIMEIS_ROW_START_LABEL', props.kyou.typed_timeis?.start_time],
+        ['TIMEIS_ROW_END_LABEL', props.kyou.typed_timeis?.end_time],
+    ]))
+
     const timeis_row_edge_label_key_value = computed(() =>
         timeis_row_edge_label_key(props.kyou.data_type, props.kyou.typed_timeis?.end_time))
 
@@ -83,6 +89,7 @@ export function useTimeIsView(options: {
     return {
         // State
         duration,
+        time_line,
         timeis_row_edge_label_key: timeis_row_edge_label_key_value,
 
         // Methods

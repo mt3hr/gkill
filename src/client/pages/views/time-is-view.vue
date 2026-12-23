@@ -9,10 +9,14 @@
         <div class="duration" v-if="kyou.typed_timeis && kyou.typed_timeis.start_time && show_timeis_elapsed_time">{{
             duration }}</div>
         <br />
-        <div v-if="kyou.typed_timeis">{{ i18n.global.t("START_DATE_TIME_TITLE") }}：<span>{{
-            format_time(kyou.typed_timeis.start_time) }}</span></div>
-        <div v-if="kyou.typed_timeis && kyou.typed_timeis.end_time">{{ i18n.global.t("END_DATE_TIME_TITLE") }}：<span>{{
-            format_time(kyou.typed_timeis?.end_time) }}</span></div>
+        <!-- 一覧の行は高さが固定なので、日時を1行にまとめる（Mi の行と同じ形）。長くて切れたぶんは title で読める -->
+        <div v-if="is_fixed_height(height)" class="timeis_times_in_list" :title="time_line">{{ time_line }}</div>
+        <template v-else>
+            <div v-if="kyou.typed_timeis">{{ i18n.global.t("START_DATE_TIME_TITLE") }}：<span>{{
+                format_time(kyou.typed_timeis.start_time) }}</span></div>
+            <div v-if="kyou.typed_timeis && kyou.typed_timeis.end_time">{{ i18n.global.t("END_DATE_TIME_TITLE") }}：<span>{{
+                format_time(kyou.typed_timeis?.end_time) }}</span></div>
+        </template>
         <div v-if="kyou.typed_timeis && !kyou.typed_timeis.end_time && show_timeis_elapsed_time">{{
             i18n.global.t("PLAYING_TITLE")
             }}</div>
@@ -42,6 +46,7 @@ import TimeIsContextMenu from './time-is-context-menu.vue'
 import EndTimeIsPlayingDialog from '../dialogs/end-time-is-playing-dialog.vue'
 import { format_time } from '@/classes/format-date-time'
 import { useTimeIsView } from '@/classes/use-time-is-view'
+import { is_fixed_height } from '@/classes/kyou-row-height'
 
 const context_menu = ref<InstanceType<typeof TimeIsContextMenu> | null>(null)
 const end_timeis_playing_dialog = ref<InstanceType<typeof EndTimeIsPlayingDialog> | null>(null)
@@ -51,6 +56,7 @@ const emits = defineEmits<KyouViewEmits>()
 
 const {
     duration,
+    time_line,
     show_context_menu,
     show_end_timeis_dialog,
     timeis_row_edge_label_key,
@@ -59,3 +65,10 @@ const {
 
 defineExpose({ show_context_menu })
 </script>
+<style lang="css" scoped>
+.timeis_times_in_list {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+</style>
