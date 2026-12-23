@@ -18,7 +18,7 @@
 
   <h3>1. Install gkill</h3>
   <ul>
-    <li><strong>Windows</strong>: Run <code>gkill_setup_…exe</code> (no administrator rights are needed). If you choose “Quick install”, an account is created with your Windows user name and you can sign in from this PC without a password (in that case you can skip step “2.” below). Choose “Custom” to decide the account name, password and plugins yourself. When it finishes, gkill opens in your browser. From then on it starts automatically when you sign in to Windows, and you can open it from “gkill” in the Start menu.</li>
+    <li><strong>Windows</strong>: Run <code>gkill_setup_…exe</code> (no administrator rights are needed). If you choose “Quick install”, an account is created with your Windows user name and you can sign in from this PC without a password (in that case you can skip step “2.” below). If you already have an account, for example from the zip version, no new one is created: gkill keeps using it, and the way you sign in stays the same. Choose “Custom” to decide the account name, password and plugins yourself. When it finishes, gkill opens in your browser. From then on it starts automatically when you sign in to Windows, and you can open it from “gkill” in the Start menu.</li>
     <li><strong>Android</strong>: Install the APK and start the app. The first time it starts, allow “All files access” (records are stored in <code>/sdcard/gkill</code>).</li>
     <li><strong>Other</strong>: Start <code>gkill_server</code> and open <code>http://localhost:9999</code> in your browser. To use gkill in its own window, see “Open gkill like an app on a computer” below.</li>
   </ul>
@@ -118,7 +118,7 @@
   <p>The desktop app <code>gkill.exe</code>, which opened in its own window, has been discontinued. You can move to the installer or to <code>gkill_server</code> and keep your records as they are.</p>
   <ol>
     <li>If you have unsaved text in the notepad, save it, then close <code>gkill.exe</code>. Unsaved text and the search conditions of your columns are not carried over to the browser.</li>
-    <li>With the installer, choose “Custom” and enter the same ID you use now in “User ID”. With a different ID, gkill opens with an account that has no records. The existing account is not changed (the password you enter does not replace its password).</li>
+    <li>With the installer, choose “Quick install”. gkill keeps using your current account, and your records, password and way of signing in stay the same. To add plugins at the same time, choose “Custom” (your current ID is already filled in under “User ID”; changing it creates a new account with no records). If you want to sign in without a password, tick “No password on this PC” in <a href="manage-account.html">Account Management</a>.</li>
     <li>With the zip version of <code>gkill_server</code>, run <code>gkill_server migrate</code> before you start it (<code>gkill.exe</code> did this automatically every time it started).</li>
     <li>To use gkill in its own window, install it as an app from the browser, as described in “Open gkill like an app on a computer” above.</li>
     <li>You can delete the old <code>gkill.exe</code> and <code>gkill/lib/base_directory</code> in your home folder (the window parts that <code>gkill.exe</code> used) yourself.</li>

@@ -3,6 +3,7 @@ package common
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
@@ -550,5 +551,201 @@ func TestSetupAIClientsStepRejectsBadInputBeforeAnyChange(t *testing.T) {
 	}
 	if _, err := setupAIClientsStep("", "read"); err != nil {
 		t.Errorf("空（全部外す）を受け付けない: %v", err)
+	}
+}
+
+// addExistingAccount は、setup の前からいた利用者（パスワードあり・フラグなし）を足す。
+func (h *setupTestHome) addExistingAccount(t *testing.T, userID string, enable bool) {
+	t.Helper()
+	ctx := context.Background()
+	dao, err := account.NewAccountDAOSQLite3Impl(ctx, filepath.Join(h.configDir, "account.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = dao.Close(ctx) }()
+	hash := "existing-hash"
+	if _, err := dao.AddAccount(ctx, &account.Account{UserID: userID, IsEnable: enable, PasswordHash: &hash}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// setupStepsWithoutAccounts は、アカウントの API を1本も呼ばない setup の手順。
+var setupStepsWithoutAccounts = []string{"autostart:stop", "migrate", "autostart:register", "autostart:start", "wait"}
+
+// TestRunSetupQuickUsesExistingAccount は、一般の利用者がもういるホームでは、クイックでもアカウントを作らず、
+// パスワードもフラグも変えないことを固定する。以前は Windows の利用者名で新しいアカウントを作り、フラグがそちらにだけ付くので、
+// zip 版などから移った人が、記録の無いアカウントへ自動でログインしていた。
+func TestRunSetupQuickUsesExistingAccount(t *testing.T) {
+	cases := map[string]struct {
+		users      []string
+		wantUserID string
+	}{
+		"Windows の利用者名と違う ID が1人": {[]string{"testuser2"}, "testuser2"},
+		"Windows の利用者名と同じ ID が1人": {[]string{"testuser"}, "testuser"},
+		"2人（どちらの物か決められない）":        {[]string{"testuser2", "testuser3"}, ""},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			h := newSetupTestHome(t)
+			for _, userID := range c.users {
+				h.addExistingAccount(t, userID, true)
+			}
+			opts := h.options(setupAccountQuick, "")
+			// クイックのインストーラーが渡すのはこの形（プラグインは1つも選ばれていない）
+			opts.Plugins = pluginSelectionFromComponents("main")
+			var out strings.Builder
+			if err := runSetup(context.Background(), opts, &out); err != nil {
+				t.Fatalf("runSetup: %v\n%s", err, out.String())
+			}
+			if !slices.Equal(h.events, setupStepsWithoutAccounts) {
+				t.Errorf("アカウントの API を呼んだ\n got  %v\n want %v", h.events, setupStepsWithoutAccounts)
+			}
+			for _, userID := range c.users {
+				a := h.account(t, userID)
+				if a == nil || a.PasswordHash == nil || *a.PasswordHash != "existing-hash" || a.AllowPasswordlessLocalLogin {
+					t.Errorf("今あるアカウント %s が変わった: %+v", userID, a)
+				}
+			}
+			if !slices.Contains(c.users, "testuser") && h.account(t, "testuser") != nil {
+				t.Error("Windows の利用者名のアカウントを作った")
+			}
+			if admin := h.account(t, "admin"); admin.PasswordHash != nil || admin.AllowPasswordlessLocalLogin {
+				t.Errorf("管理者の設定が変わった: %+v", admin)
+			}
+			if got := strings.Contains(out.String(), "\nuser_id: "+c.wantUserID+"\n"); got != (c.wantUserID != "") {
+				t.Errorf("user_id の出力が違う（want %q）:\n%s", c.wantUserID, out.String())
+			}
+		})
+	}
+}
+
+// TestRunSetupQuickIgnoresDisabledUsers は、有効な一般の利用者がいなければ、クイックが今までどおり作ることを固定する。
+func TestRunSetupQuickIgnoresDisabledUsers(t *testing.T) {
+	h := newSetupTestHome(t)
+	h.addExistingAccount(t, "testuser2", false)
+	if err := runSetup(context.Background(), h.options(setupAccountQuick, pluginSelectionNone), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if a := h.account(t, "testuser"); a == nil || !a.AllowPasswordlessLocalLogin {
+		t.Errorf("アカウントが作られていない: %+v", a)
+	}
+}
+
+// TestRunSetupQuickReadsAccountsBeforeMigrate は、移行の前の古い account.db でも、今いる利用者を見つけることを固定する。
+// DAO は古い DB を開かない（ADR-0224）ので、DAO で読むと「誰もいない」か、移行の前に失敗するかになる。
+func TestRunSetupQuickReadsAccountsBeforeMigrate(t *testing.T) {
+	h := newSetupTestHome(t)
+	h.addExistingAccount(t, "testuser2", true)
+	ctx := context.Background()
+	filename := filepath.Join(h.configDir, "account.db")
+	db, err := sql.Open("sqlite", filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 1.1.0 の形に戻す（1.2.0 で足した列を消し、バージョンの行を書き換える）
+	for _, statement := range []string{
+		`ALTER TABLE ACCOUNT DROP COLUMN ALLOW_PASSWORDLESS_LOCAL_LOGIN`,
+		`UPDATE GKILL_META_INFO SET VALUE = '1.1.0' WHERE KEY = 'SCHEMA_VERSION_ACCOUNT'`,
+	} {
+		if _, err := db.ExecContext(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	opts := h.options(setupAccountQuick, "gkill_plugin_alpha")
+	opts.Migrate = func(ctx context.Context, _ io.Writer) error {
+		h.server.record("migrate")
+		defer func() { _ = db.Close() }()
+		return account.MigrateAccount110To120(ctx, db)
+	}
+	if err := runSetup(ctx, opts, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(h.events, setupStepsWithoutAccounts) {
+		t.Errorf("got  %v\nwant %v", h.events, setupStepsWithoutAccounts)
+	}
+	if !pluginInstalled(pluginUserDirIn(h.homeDir, "testuser2"), "gkill_plugin_alpha") {
+		t.Error("プラグインが、今いる利用者に入っていない")
+	}
+}
+
+// TestRunSetupKeepsPluginsOfExistingUser は、初めてのインストール（quick / custom）が、今いる利用者のプラグインと設定を消さないことを固定する。
+// インストーラーの選択の画面は、その利用者に何が入っているかを知らない。選ばれなかったものを外すと、config.json ごと消える。
+func TestRunSetupKeepsPluginsOfExistingUser(t *testing.T) {
+	for _, mode := range []string{setupAccountQuick, setupAccountCustom} {
+		for _, components := range []string{"main", `main,plugins,plugins\gkill_plugin_beta`} {
+			t.Run(mode+" "+components, func(t *testing.T) {
+				h := newSetupTestHome(t)
+				h.addExistingAccount(t, "testuser2", true)
+				userDir := pluginUserDirIn(h.homeDir, "testuser2")
+				alphaDir := filepath.Join(userDir, "gkill_plugin_alpha")
+				if err := os.MkdirAll(alphaDir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				for file, content := range map[string]string{"manifest.json": "old", "config.json": "mine"} {
+					if err := os.WriteFile(filepath.Join(alphaDir, file), []byte(content), 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
+				opts := h.options(mode, "")
+				opts.Plugins = pluginSelectionFromComponents(components)
+				if mode == setupAccountCustom {
+					opts.AccountFile = filepath.Join(t.TempDir(), "account.txt")
+					if err := os.WriteFile(opts.AccountFile, []byte("user_id=testuser2\npassword=\npasswordless_local_login=true\n"), 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if err := runSetup(context.Background(), opts, io.Discard); err != nil {
+					t.Fatal(err)
+				}
+				if got := readFileString(t, filepath.Join(alphaDir, "config.json")); got != "mine" {
+					t.Errorf("config.json が変わった: %q", got)
+				}
+				if got := readFileString(t, filepath.Join(alphaDir, "manifest.json")); got == "old" {
+					t.Error("入っていたプラグインが新しいものに入れ替わっていない")
+				}
+				if got, want := pluginInstalled(userDir, "gkill_plugin_beta"), strings.Contains(components, "beta"); got != want {
+					t.Errorf("gkill_plugin_beta が入っているか = %v, want %v", got, want)
+				}
+			})
+		}
+	}
+}
+
+// TestRunSetupQuickStopsWhenAccountsAreUnreadable は、今あるアカウントを確かめられないとき、何も変えずに止まることを固定する。
+func TestRunSetupQuickStopsWhenAccountsAreUnreadable(t *testing.T) {
+	h := newSetupTestHome(t)
+	if err := os.WriteFile(filepath.Join(h.configDir, "account.db"), []byte(strings.Repeat("not a database ", 100)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := runSetup(context.Background(), h.options(setupAccountQuick, pluginSelectionNone), io.Discard); err == nil {
+		t.Fatal("アカウントを確かめられないのに進んだ")
+	}
+	if len(h.events) != 0 {
+		t.Errorf("確かめられないのに何かを変えた: %v", h.events)
+	}
+}
+
+// TestRunSetupDetectListsGeneralUsers は、インストーラーが読む `setup detect` の行の形と、
+// 新規のホームでは何も出さず何も作らないことを固定する。
+func TestRunSetupDetectListsGeneralUsers(t *testing.T) {
+	h := newSetupTestHome(t)
+	h.addExistingAccount(t, "testuser3", true)
+	h.addExistingAccount(t, "testuser2", true)
+	h.addExistingAccount(t, "testuser4", false)
+	var out strings.Builder
+	if err := runSetupDetect(context.Background(), h.configDir, &out); err != nil {
+		t.Fatal(err)
+	}
+	if want := "user_id=testuser2\nuser_id=testuser3\n"; out.String() != want {
+		t.Errorf("got %q, want %q", out.String(), want)
+	}
+
+	out.Reset()
+	configDir := filepath.Join(t.TempDir(), "configs")
+	if err := runSetupDetect(context.Background(), configDir, &out); err != nil || out.String() != "" {
+		t.Errorf("新規のホームで err = %v, out = %q", err, out.String())
+	}
+	if _, err := os.Stat(configDir); !errors.Is(err, os.ErrNotExist) {
+		t.Error("調べただけで configs フォルダを作った")
 	}
 }

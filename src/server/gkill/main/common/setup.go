@@ -64,7 +64,7 @@ var (
 //  2. ログオン時タスクの登録
 //  3. 同梱プラグインを揃える（サーバが止まっているうちに。動いていると exe を上書きできない）
 //  4. タスクを起動し、サーバが応答するまで待つ
-//  5. アカウントを作る（起動中のサーバの既存 API を呼び出す HTTP クライアント。DB は直接書かない）
+//  5. アカウントを作る（quick は、一般の利用者がもういれば作らない。起動中のサーバの既存 API を呼び出す HTTP クライアント。DB は直接書かない）
 //  6. AI アプリへの登録（--ai_clients を渡されたときだけ。ai_clients.go。ADR-1005）
 //
 // どれも何度実行しても同じ結果になり、修復・更新ではインストールと同じ手順をもう一度通す。順序はここ（Go）が持ち、インストーラーの Pascal には持たせない。
@@ -139,8 +139,38 @@ var SetupCmd = &cobra.Command{
 	},
 }
 
+// setupDetectCmd は、インストーラーが「今あるアカウントを使う」と画面に出すために、一般の利用者を1行ずつ出す。
+var setupDetectCmd = &cobra.Command{
+	Use:           "detect",
+	Short:         "今ある有効な一般の利用者を user_id=<ID> の形で1行ずつ出す（何も変えない）",
+	Args:          cobra.NoArgs,
+	SilenceUsage:  true,
+	SilenceErrors: true,
+	// 状態を見るだけなので、親の PersistentPreRun（ログを開き、ホームにフォルダーを作る）を通さない
+	PersistentPreRun: func(_ *cobra.Command, _ []string) { InitGkillOptions() },
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		err := runSetupDetect(cmd.Context(), filepath.Clean(os.ExpandEnv(gkill_options.ConfigDir)), os.Stdout)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "setup detect に失敗しました: %v\n", err)
+		}
+		return err
+	},
+}
+
+func runSetupDetect(ctx context.Context, configDir string, out io.Writer) error {
+	userIDs, err := account.ListEnabledGeneralUserIDs(ctx, filepath.Join(configDir, "account.db"))
+	if err != nil {
+		return err
+	}
+	for _, userID := range userIDs {
+		fmt.Fprintf(out, "user_id=%s\n", userID)
+	}
+	return nil
+}
+
 func init() {
-	SetupCmd.Flags().StringVar(&setupAccount, "account", setupAccountKeep, "アカウントの作り方: quick（Windows の利用者名で作り、パスワードなしで入れる設定にする） / custom（--account_file の内容で作る） / keep（変えない）")
+	SetupCmd.AddCommand(setupDetectCmd)
+	SetupCmd.Flags().StringVar(&setupAccount, "account", setupAccountKeep, "アカウントの作り方: quick（Windows の利用者名で作り、パスワードなしで入れる設定にする。一般の利用者がもういれば、作らずに今のまま使う） / custom（--account_file の内容で作る） / keep（変えない）")
 	SetupCmd.Flags().StringVar(&setupAccountFile, "account_file", "", "custom の入力（key=value の行。user_id / password / admin_password / passwordless_local_login）。読んだら消す")
 	SetupCmd.Flags().StringVar(&setupPlugins, "plugins", pluginSelectionKeep, "同梱プラグイン: keep（入っているものを入れ替えるだけ） / none（同梱のものを全部外す） / 名前のカンマ区切り（指定したものだけにする）")
 	SetupCmd.Flags().StringVar(&setupComponents, "components", "", "インストーラーで選ばれたコンポーネント（WizardSelectedComponents のまま。plugins\\<名前> だけを取り出し、選ばれたとおりにする）")
@@ -229,18 +259,36 @@ func runSetup(ctx context.Context, opts setupRunOptions, out io.Writer) error {
 		return err
 	}
 
-	// プラグインを揃える先の利用者。新規なら今から作る利用者、keep なら既にいる一般の利用者（ちょうど1人のとき）
-	// keep で利用者を決められないとき（一般の利用者が0人・2人以上）は、プラグインに触らずに続ける。名前を挙げた指定なら止める
+	// 移行の前に読むので、古い形の account.db でも読める関数を使う（読み取り専用。新規のホームでは何も作らない）
+	generalUserIDs, listErr := account.ListEnabledGeneralUserIDs(ctx, filepath.Join(opts.ConfigDir, "account.db"))
+	if listErr != nil && input != nil {
+		// 既にアカウントがあるか分からないまま作ると、別のアカウントで開くようになってしまう
+		return fmt.Errorf("今あるアカウントを確かめられません: %w", listErr)
+	}
+
+	// クイックは、もう一般の利用者がいればアカウントを作らず、設定も変えない。
+	// 作ると、フラグ（ADR-0715）が付くのは新しいほうだけなので、以後は記録の無いアカウントへ自動でログインしてしまう
+	if opts.Account == setupAccountQuick && len(generalUserIDs) != 0 {
+		fmt.Fprintf(out, "今あるアカウント（%s）をそのまま使います（新しいアカウントは作りません）\n", strings.Join(generalUserIDs, ", "))
+		input = nil
+		opts.Plugins = pluginSelectionForExistingUser(opts.Plugins)
+	}
+
+	// プラグインを揃える先の利用者。アカウントを作る・指定されたならその利用者、変えないなら既にいる一般の利用者（ちょうど1人のとき）。
+	// 利用者を決められないとき（一般の利用者が0人・2人以上）は、プラグインに触らずに続ける。名前を挙げた指定なら止める
 	pluginUserID := ""
 	if input != nil {
 		pluginUserID = input.UserID
+		if slices.Contains(generalUserIDs, input.UserID) {
+			opts.Plugins = pluginSelectionForExistingUser(opts.Plugins)
+		}
 	} else {
-		pluginUserID, err = soleGeneralUserID(ctx, opts.ConfigDir)
-		if err != nil {
-			if !opts.Plugins.Keep {
-				return err
-			}
-			pluginUserID = ""
+		err := listErr
+		if err == nil {
+			pluginUserID, err = soleGeneralUserID(generalUserIDs)
+		}
+		if err != nil && !opts.Plugins.Keep {
+			return err
 		}
 	}
 
@@ -479,31 +527,12 @@ func removeSetupAccountFile(path string) {
 	}
 }
 
-// soleGeneralUserID は有効な一般の利用者がちょうど1人ならその ID を返す（保守でのプラグインの入れ替え先）。
-func soleGeneralUserID(ctx context.Context, configDir string) (string, error) {
-	accountDAO, err := account.NewAccountDAOSQLite3Impl(ctx, filepath.Join(configDir, "account.db"))
-	if err != nil {
-		return "", fmt.Errorf("error at create account dao: %w", err)
+// soleGeneralUserID は有効な一般の利用者がちょうど1人ならその ID を返す（既にいる利用者のプラグインを入れ替えるときの相手）。
+func soleGeneralUserID(generalUserIDs []string) (string, error) {
+	if len(generalUserIDs) != 1 {
+		return "", fmt.Errorf("プラグインを入れる利用者を決められません（一般の利用者が %d 人います）。`plugin install <利用者> <名前>` で入れてください", len(generalUserIDs))
 	}
-	defer func() {
-		if err := accountDAO.Close(ctx); err != nil {
-			slog.Log(ctx, gkill_log.Warn, "error at close account dao", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-	accounts, err := accountDAO.GetAllAccounts(ctx)
-	if err != nil {
-		return "", fmt.Errorf("error at get all accounts: %w", err)
-	}
-	found := []string{}
-	for _, a := range accounts {
-		if !a.IsAdmin && a.IsEnable {
-			found = append(found, a.UserID)
-		}
-	}
-	if len(found) != 1 {
-		return "", fmt.Errorf("プラグインを入れる利用者を決められません（一般の利用者が %d 人います）。`plugin install <利用者> <名前>` で入れてください", len(found))
-	}
-	return found[0], nil
+	return generalUserIDs[0], nil
 }
 
 // setupPluginsForUser は利用者のフォルダの同梱プラグインを --plugins に揃える。利用者が決まらない keep は何もしない。

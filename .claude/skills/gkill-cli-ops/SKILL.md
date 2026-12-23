@@ -45,7 +45,7 @@ JSON の読み込みは厳格で、次の指定は**サーバに触る前に exi
 **`migrate [--dry_run]` はサーバを止めて実行する、データ形式の移行。** 起動中サーバの HTTP クライアントではなく、設定 DB を直接扱う唯一のサブコマンド（`main/common/migrate.go` → `dao/migration`）。このホームの待受アドレス（`--address` があればそちら。全インターフェースならループバック）へ TCP で接続できれば、何もせずに止まる。`--dry_run` と「やることなし」は読むだけなので稼働中でも動く。移行の前に、手順が触る設定 DB を `VACUUM INTO` で `$GKILL_HOME/backups/migrate_<元>_to_<新>_<日時>/` へコピー、終わったら `server_config.db` に `DATA_VERSION` を記録する。やることが無ければ何もしないで成功する（Android や配置手順が毎回呼べるように）。**新規のホーム（`server_config.db` が無い）では何も作らない** —— 作ると以後「新規」と判定できず、新規作成時のバージョンの記録が抜ける。サーバ側は `InitGkillServerAPI` が DAO を開く前にバージョンを確かめ、移行が済んでいなければ理由と実行するコマンドを **stderr へ直接**出してから止まる（`gkill_log.Fatal` はログファイルにしか書かないので、それだけだと Android・E2E・コンソールのウィンドウのどれにも理由が見えない）。この確認は `PersistentPreRun` に置かない（`version` はツールが常用するので止めてはいけない）。**デスクトップアプリ版（`main/gkill/main.go`）だけは、Android の APK ラッパと同じく `InitGkillServerAPI` の前に自分で移行する**（`MigrateBeforeAppStart`。中身は `migrate` と同じ入力 `migrateRunOptionsForHome`）。gkill.exe は `-H windowsgui` のコンソールを持たないアプリで、stderr の案内が誰にも見えず、Windows 向け zip には gkill_server.exe も入っていないため。同じ理由で、デスクトップ版の `Run` の中で起動を止めるときは `gkill_log.Fatal` を直接呼ばず `exitWithStartupError`（Windows ではメッセージボックス）を通す（`main/gkill/main_test.go` がソーススキャンで確かめる）。サーバ版は起動時に移行しない。[ADR-0224](../../../documents/adr/0224-data-migration-runs-only-by-explicit-migrate.md)。
 
 **Windows インストーラー（Inno Setup）が呼ぶ `setup` / `autostart` / `plugin` と、起動用 exe `gkill_launcher`。**（ADR-1004、2026-11-30）
-インストーラーの Pascal は画面と呼び出し（コピーする前の `autostart stop`・コピーした後の `setup` 1回・アンインストール時の `autostart unregister`。AI 連携の `ai_clients detect` / `stop` / `remove --managed` は ADR-1005、追加ツールの `install_tools` は ADR-1006、毎日のタスクの `autostart status` / `register_semantic_cache` / `unregister_semantic_cache` は ADR-1007）だけを持ち、処理はここに置く。
+インストーラーの Pascal は画面と呼び出し（今あるアカウントを調べる `setup detect`・コピーする前の `autostart stop`・コピーした後の `setup` 1回・アンインストール時の `autostart unregister`。AI 連携の `ai_clients detect` / `stop` / `remove --managed` は ADR-1005、追加ツールの `install_tools` は ADR-1006、毎日のタスクの `autostart status` / `register_semantic_cache` / `unregister_semantic_cache` は ADR-1007）だけを持ち、処理はここに置く。
 - **`setup` は「止める → `migrate` → タスクの登録 → 同梱プラグインをそろえる → 起動 → 応答を待つ → アカウント」をこの順で行う**（`main/common/setup.go`。順序は `setup_test.go` が固定）。
   - 移行より先に起動すると移行が拒否され、起動より先にプラグインをコピーしないと Windows では exe を上書きできない
   - どれも何度実行しても同じ結果になり、修復・更新はインストールと同じ手順をもう一度通す
@@ -54,6 +54,10 @@ JSON の読み込みは厳格で、次の指定は**サーバに触る前に exi
   - 例外は、初期状態の admin のリセットトークンを account.db から**読む**ところだけ（`reset_password` と同じ扱い）
   - 管理者のセッションは `issueLocalAdminSession`。クイックは admin のパスワードを乱数にして捨てるので、修復で入り直す手段はこれしかない
   - **フラグ（ADR-0715）は、その実行で作ったアカウントにだけ付ける**（修復で、管理者が外したフラグを戻さない）
+  - **クイックは、有効な一般の利用者がもういれば、アカウントを作らず、パスワードもフラグも管理者も変えない**（`runSetup`）。作るとフラグが付くのは新しいほうだけなので、zip 版などから移った人が、以後は記録の無いアカウントへ自動でログインしてしまう
+    - 今いる利用者は、**移行の前に**読み取り専用の `account.ListEnabledGeneralUserIDs` で読む。DAO は古い `account.db` を開かない（ADR-0224）。読めなければ何も変えずに止まる
+    - 相手が今いる利用者のとき（quick・custom とも）、選ばれなかったプラグインを外さない（`pluginSelectionForExistingUser`）。初めてのインストールの選択の画面は何が入っているかを知らないので、外すと config.json ごと消える。外すのは保守の「プラグインを追加・削除する」だけ
+    - インストーラーは `setup detect`（`user_id=<ID>` を1行ずつ。何も作らない）の結果を見せるだけ。使うか作るかを Pascal で決めない
   - カスタムのパスワードは `--account_file`（`key=value`）で受け、読んだら消す。コマンドラインに載せない
   - カスタムでもパスワードなしのフラグ（`passwordless_local_login=true`）を付けるなら `password` は空でよく、クイックと同じく乱数を設定して捨てる。フラグを付けないのに空なら止める（未設定のまま作ると、リセット待ちとしてログインを拒否される。ADR-0715）
 - **`plugin install|uninstall|list <user> ...` は exe と manifest.json だけをコピーし、`config.json`（利用者のプラグイン設定はここにしか無い）を残す。**

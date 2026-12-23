@@ -450,6 +450,7 @@ KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UU
 
 | いつ | 呼ぶもの | 置き場所 |
 |---|---|---|
+| 最初のページを出す直前（新規のインストールで、記録の保存先のフォルダがもうあるとき。`{tmp}` に取り出した exe） | `setup detect` | setup.go |
 | AI 連携のページを出す直前（`ShouldSkipPage`。`{tmp}` に取り出した exe） | `ai_clients detect` | ai_clients.go |
 | 追加ツールのページを出す直前（`ShouldSkipPage`。`{tmp}` に取り出した exe） | `install_tools --list`・`autostart status` | install_tools.go・autostart.go |
 | ファイルをコピーする前（`PrepareToInstall`） | `autostart stop`、続けて `{tmp}` の exe で `ai_clients stop --exe <{app} の exe>` | autostart.go・ai_clients.go |

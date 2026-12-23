@@ -302,6 +302,19 @@ func pluginInstalled(userDir string, name string) bool {
 type pluginSelection struct {
 	Keep  bool
 	Names []string
+	// AddOnly なら、Names に無くても入っている同梱のものは外さずに入れ替える
+	AddOnly bool
+}
+
+// pluginSelectionForExistingUser は、初めてのインストールの選択を、もういる利用者に使える形にする。
+// インストーラーの選択の画面は、その利用者に何が入っているかを知らない（最初は何も選ばれていない。クイックは選ばせない）ので、
+// 選ばれなかったものを外すと、使っていたプラグインと config.json が消えてしまう。足すことと入れ替えることだけをする。
+func pluginSelectionForExistingUser(selection pluginSelection) pluginSelection {
+	if selection.Keep || len(selection.Names) == 0 {
+		return pluginSelection{Keep: true}
+	}
+	selection.AddOnly = true
+	return selection
 }
 
 const (
@@ -330,7 +343,7 @@ func parsePluginSelection(value string) pluginSelection {
 
 // syncBundledPlugins は利用者のフォルダの同梱プラグインを selection に揃える。
 //   - keep: 入っている同梱プラグインの exe と manifest.json を入れ替えるだけ（修復・更新）
-//   - 名前の並び: 挙げたものを入れ（入れ替え）、挙げなかった同梱プラグインは外す
+//   - 名前の並び: 挙げたものを入れ（入れ替え）、挙げなかった同梱プラグインは外す（AddOnly なら外さずに入れ替える）
 //
 // 同梱でないフォルダ（利用者が自分で置いたプラグイン）には、どちらでも触らない。
 func syncBundledPlugins(userDir string, bundled []bundledPlugin, selection pluginSelection) (installed []string, removed []string, err error) {
@@ -346,6 +359,13 @@ func syncBundledPlugins(userDir string, bundled []bundledPlugin, selection plugi
 		if err != nil {
 			return nil, nil, err
 		}
+		if selection.AddOnly {
+			for _, plugin := range bundled {
+				if !slices.Contains(selection.Names, plugin.Name) && pluginInstalled(userDir, plugin.Name) {
+					targets = append(targets, plugin)
+				}
+			}
+		}
 	}
 
 	var errs []error
@@ -356,7 +376,7 @@ func syncBundledPlugins(userDir string, bundled []bundledPlugin, selection plugi
 		}
 		installed = append(installed, plugin.Name)
 	}
-	if !selection.Keep {
+	if !selection.Keep && !selection.AddOnly {
 		for _, plugin := range bundled {
 			if slices.Contains(selection.Names, plugin.Name) {
 				continue

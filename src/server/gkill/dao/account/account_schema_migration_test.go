@@ -1,10 +1,13 @@
 package account
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
+	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/mt3hr/gkill/src/server/gkill/dao/sqlite3impl"
@@ -549,5 +552,57 @@ func TestAllowPasswordlessLocalLoginRoundTrip(t *testing.T) {
 	all, err := dao.GetAllAccounts(ctx)
 	if err != nil || len(all) != 1 || all[0].AllowPasswordlessLocalLogin {
 		t.Fatalf("GetAllAccounts = %+v, %v; want フラグなしの1件", all, err)
+	}
+}
+
+// TestListEnabledGeneralUserIDsReadsOldSchema は、移行の前の 1.0.0・1.1.0 の DB からも、書き換えずに読めることを固定する。
+// インストーラーは移行の前に「もうアカウントがあるか」を見る。
+func TestListEnabledGeneralUserIDsReadsOldSchema(t *testing.T) {
+	ctx := context.Background()
+	for name, filename := range map[string]string{
+		"1.0.0":            newSchema100AccountDB(t, map[string]*string{"testuser": nil}),
+		"1.0.0（バージョンの行なし）": newSchema100AccountDBWithoutVersionRow(t, map[string]*string{"testuser": nil}),
+	} {
+		t.Run(name, func(t *testing.T) {
+			before, err := os.ReadFile(filename)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := ListEnabledGeneralUserIDs(ctx, filename)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(got, []string{"testuser"}) {
+				t.Errorf("got %v", got)
+			}
+			after, err := os.ReadFile(filename)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(before, after) {
+				t.Error("読んだだけで DB が変わった")
+			}
+		})
+	}
+	if _, err := ListEnabledGeneralUserIDs(ctx, newSchema110AccountDB(t)); err != nil {
+		t.Errorf("1.1.0 を読めない: %v", err)
+	}
+}
+
+// TestListEnabledGeneralUserIDsOnFreshHome は、ファイルや表がまだ無ければ空を返し、ファイルを作らないことを固定する。
+func TestListEnabledGeneralUserIDsOnFreshHome(t *testing.T) {
+	ctx := context.Background()
+	filename := filepath.Join(t.TempDir(), "account.db")
+	if got, err := ListEnabledGeneralUserIDs(ctx, filename); err != nil || len(got) != 0 {
+		t.Errorf("ファイルなし: got %v, err %v", got, err)
+	}
+	if _, err := os.Stat(filename); !errors.Is(err, os.ErrNotExist) {
+		t.Error("調べただけで account.db を作った")
+	}
+	if err := os.WriteFile(filename, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ListEnabledGeneralUserIDs(ctx, filename); err != nil || len(got) != 0 {
+		t.Errorf("空のファイル: got %v, err %v", got, err)
 	}
 }

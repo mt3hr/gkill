@@ -749,6 +749,53 @@ ON CONFLICT(KEY) DO UPDATE SET VALUE = excluded.VALUE`
 	return nil
 }
 
+// ListEnabledGeneralUserIDs は account.db から、有効な一般の利用者（管理者でない利用者）の ID を名前順に読む。
+//
+// インストーラー（setup）が、移行（migrate）の前に「もうアカウントがあるか」を確かめるために使う。
+// DAO は古いスキーマの DB を開かない（ErrMigrationRequired）ので使えない。zip 版や gkill.exe から移る人の DB はまさに古い。
+// どのバージョンのスキーマにもある列だけを、読み取り専用の接続で読む（ファイルも表も作らない）。
+// ファイルや表がまだ無いときは、エラーにせず空を返す（新規のホーム）。
+func ListEnabledGeneralUserIDs(ctx context.Context, filename string) ([]string, error) {
+	db, err := sqlite3impl.OpenExistingDBReadOnly(filename)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer sqlite3impl.CloseQuietly(db)
+
+	exists, err := sqlite3impl.TableExists(ctx, db, "ACCOUNT")
+	if err != nil || !exists {
+		return nil, err
+	}
+	listSQL := `SELECT USER_ID, IS_ADMIN, IS_ENABLE FROM ACCOUNT ORDER BY USER_ID`
+	gkill_log.LogSQL(ctx, listSQL)
+	rows, err := db.QueryContext(ctx, listSQL)
+	if err != nil {
+		return nil, fmt.Errorf("error at list general users: %w", err)
+	}
+	defer func() {
+		if err := rows.Close(); err != nil {
+			slog.Log(context.Background(), gkill_log.Debug, "error at defer close rows", "error", fmt.Sprintf("%q", err))
+		}
+	}()
+	userIDs := []string{}
+	for rows.Next() {
+		userID, isAdmin, isEnable := "", false, false
+		if err := rows.Scan(&userID, &isAdmin, &isEnable); err != nil {
+			return nil, fmt.Errorf("error at scan general user: %w", err)
+		}
+		if !isAdmin && isEnable {
+			userIDs = append(userIDs, userID)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error at iterate general users: %w", err)
+	}
+	return userIDs, nil
+}
+
 // AccountSchemaMigrationNeeded は account.db に何らかの移行が要るかを返す（テストと点検用）。
 func AccountSchemaMigrationNeeded(ctx context.Context, db *sql.DB) (bool, error) {
 	if needed, err := Account100To110Needed(ctx, db); err != nil || needed {

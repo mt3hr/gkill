@@ -97,7 +97,7 @@ Windows では次のインストーラーか、`gkill_server.exe` を使う。�
 
 gkill.exe から移る人の手順:
 1. メモ帳の書きかけを保存してから gkill.exe を閉じる（書きかけと列の検索条件はブラウザの保存領域に入っていて、引き継がれない）
-2. インストーラーなら「カスタム」で今と同じユーザ ID を入れる（違う ID だと空のアカウントで開く）。zip の `gkill_server.exe` なら、起動する前に `gkill_server migrate` を実行する（gkill.exe は起動のたびに自動で実行していた）
+2. インストーラーなら「クイックインストール」を選ぶ（今のアカウントをそのまま使う。「カスタム」で違うユーザ ID を入れると、空のアカウントができる）。zip の `gkill_server.exe` なら、起動する前に `gkill_server migrate` を実行する（gkill.exe は起動のたびに自動で実行していた）
 3. 古い `gkill.exe` と `$GKILL_HOME/lib/base_directory`（gkill.exe が Electron を置いていたフォルダ）は手動で消す
 
 ### 3.1a Windows（インストーラー）
@@ -110,6 +110,7 @@ gkill.exe から移る人の手順:
    - 保存先: `%LOCALAPPDATA%\Programs\gkill`（利用者単位。UAC なし）
    - 自動起動: ログオン時タスク `gkill`（ログイン中の Windows 利用者で、ウィンドウを出さない `gkill_launcher.exe` が `gkill_server.exe` を起動する）
    - ファイルをコピーしたあとに、`gkill_server setup` が「止める → migrate → タスクの登録 → プラグイン → 起動 → アカウント → AI 連携」を行う
+   - アカウント: 「クイックインストール」は、有効な一般の利用者がもういれば作らずにそのまま使い、パスワードなしの設定も変えない。いなければ Windows の利用者名で作る。今のアカウントは `gkill_server setup detect` で見られる
    - AI 連携: 入っている AI アプリ（Claude Desktop・Claude Code・ChatGPT/Codex・Antigravity）を選ぶと、その設定に gkill の MCP サーバを登録する（[ADR-1005](../adr/1005-installer-registers-gkill-to-ai-clients.md)）
    - 追加ツール: ffmpeg・vips・意味検索のモデル・画像検索のモデルのうち選んだものを、`setup` の後に `install_tools <名前> --ignore_path` で入れる（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)。どれも最初はチェックなし）。この PC で使える ffmpeg や vips がもうあれば、新規のインストールでは並べない。失敗しても gkill は使える状態で終わる
    - 意味検索用のデータを毎日作る: モデルを選んだときだけ選べて、最初からオン。`autostart register_semantic_cache` で毎日のタスクを登録する（[ADR-1007](../adr/1007-daily-task-prepares-semantic-cache.md)。§9.5）

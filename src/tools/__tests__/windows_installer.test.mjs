@@ -71,7 +71,7 @@ describe('gkill.iss', () => {
       expect(code).not.toContain(forbidden)
     }
     // 外部コマンドとして起動してよいのは gkill_server.exe と、アンインストーラー（保守の画面から）だけ。
-    // {tmp} に取り出した gkill_server.exe（これから入れるバージョン）は、AI 連携のページの detect・追加ツールのページの --list・autostart status と、上書きの前に
+    // {tmp} に取り出した gkill_server.exe（これから入れるバージョン）は、今あるアカウントを調べる setup detect・AI 連携のページの detect・追加ツールのページの --list・autostart status と、上書きの前に
     // AI アプリが起動した gkill を止める ai_clients stop（--exe で {app} の exe を渡す）にだけ使う（設定は何も書かない）
     const execs = [...codeSection(ISS).matchAll(/\b(Exec|ExecAndCaptureOutput|ExecAndLogOutput|ShellExec)\(([^,]*),\s*([^,]*),/g)].map((m) => ({ name: m[1], target: m[2].trim(), params: m[3].trim() }))
     // 起動の書き方が増えて、ここで読み取れなくなっていないか
@@ -79,11 +79,30 @@ describe('gkill.iss', () => {
     expect(execs.map((e) => e.name)).toContain('ExecAndLogOutput')
     for (const { target, params } of execs) {
       if (target === "ExpandConstant('{tmp}\\gkill_server.exe')") {
-        expect(["'ai_clients detect'", "'ai_clients stop --exe '", "'install_tools --list'", "'autostart status'"].some((allowed) => params.startsWith(allowed)), params).toBe(true)
+        expect(["'setup detect'", "'ai_clients detect'", "'ai_clients stop --exe '", "'install_tools --list'", "'autostart status'"].some((allowed) => params.startsWith(allowed)), params).toBe(true)
         continue
       }
       expect(target === "ExpandConstant('{app}\\gkill_server.exe')" || target === "''").toBe(true)
     }
+  })
+
+  test('もうアカウントがあるときは、それをそのまま使うと知らせる（読む行の形が setup detect と合っている）', () => {
+    const code = codeSection(ISS)
+    const setupGo = fs.readFileSync(path.join(COMMON_DIR, 'setup.go'), 'utf8')
+    // 行の形が変わっても Inno のビルドは通り、知らせるページが出なくなるだけで気付けない
+    expect(setupGo).toContain('SetupCmd.AddCommand(setupDetectCmd)')
+    expect(setupGo).toContain('"user_id=%s\\n"')
+    const detect = code.slice(code.indexOf('procedure DetectExistingUsers('), code.indexOf('procedure DetectAIClients('))
+    expect(detect).toContain("'setup detect' + GetHomeArgs('')")
+    expect(detect).toContain("Pos('user_id=', Line) <> 1")
+    // カスタムの入力欄には今の ID を入れておく（Windows の利用者名のまま進むと、別のアカウントができる）
+    expect(detect).toContain('AccountPage.Values[0] := ExistingUsers')
+    // 保守（いつも今のアカウントのまま）と無人実行では出さない
+    const skip = code.slice(code.indexOf('function ShouldSkipPage('), code.indexOf('function NextButtonClick('))
+    expect(skip).toMatch(/if PageID = ExistingPage\.ID then\s+begin\s+\/\/[^\n]*\s+if IsMaintenance or WizardSilent then/)
+    // クイックのときだけ、「インストール準備完了」の一覧にも出す
+    const memo = code.slice(code.indexOf('function UpdateReadyMemo('), code.indexOf('function ArchiveSourcesParams('))
+    expect(memo).toContain("CustomMessage('ExistingMemo')")
   })
 
   test('AI 連携の選択は setup の --ai_clients / --ai_kind で渡し、そのフラグが setup にある', () => {

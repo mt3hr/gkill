@@ -18,7 +18,7 @@
 
   <h3>1. 安装 gkill</h3>
   <ul>
-    <li><strong>Windows</strong>：运行 <code>gkill_setup_…exe</code>（不需要管理员权限）。选择“快速安装”后，会以 Windows 的用户名创建账户，并且从这台电脑无需密码即可进入（此时不需要下面的“2.”）。如果要自己决定账户名、密码和插件，请选择“自定义”。完成后 gkill 会在浏览器中打开。之后登录 Windows 时会自动启动，也可以从开始菜单的“gkill”打开。</li>
+    <li><strong>Windows</strong>：运行 <code>gkill_setup_…exe</code>（不需要管理员权限）。选择“快速安装”后，会以 Windows 的用户名创建账户，并且从这台电脑无需密码即可进入（此时不需要下面的“2.”）。如果已有账户（例如使用 zip 版时创建的），则不会新建，而是继续使用该账户，登录方式也不会改变。如果要自己决定账户名、密码和插件，请选择“自定义”。完成后 gkill 会在浏览器中打开。之后登录 Windows 时会自动启动，也可以从开始菜单的“gkill”打开。</li>
     <li><strong>Android</strong>：安装 APK 后启动应用。首次启动时，请允许“所有文件访问权限”（记录保存在 <code>/sdcard/gkill</code>）。</li>
     <li><strong>其他</strong>：启动 <code>gkill_server</code>，然后在浏览器中打开 <code>http://localhost:9999</code>。想在专用窗口中使用时，请参阅下面的“想在电脑上像应用一样打开”。</li>
   </ul>
@@ -118,7 +118,7 @@
   <p>在专用窗口中打开的桌面版 <code>gkill.exe</code> 已停止提供。记录保持不变，可以迁移到安装程序或 <code>gkill_server</code>。</p>
   <ol>
     <li>如果记事本中有尚未保存的内容，请先保存，再关闭 <code>gkill.exe</code>。尚未保存的内容和各列的搜索条件不会带到浏览器中。</li>
-    <li>使用安装程序时，选择“自定义”，在“用户 ID”中输入与现在相同的 ID。输入不同的 ID 时，会以没有记录的账户打开。已有的账户不会改变（输入的密码也不会替换它的密码）。</li>
+    <li>使用安装程序时，选择“快速安装”。会继续使用现有账户，记录、密码和登录方式都不会改变。如果要同时安装插件，请选择“自定义”（“用户 ID”中已填入现在的 ID；改成不同的 ID 时，会创建没有记录的新账户）。想无需密码进入时，请在<a href="manage-account.html">账户管理</a>中勾选“在本机上无需密码”。</li>
     <li>使用 zip 中的 <code>gkill_server</code> 时，请在启动前运行 <code>gkill_server migrate</code>（<code>gkill.exe</code> 每次启动时都会自动执行）。</li>
     <li>想在专用窗口中使用时，请按照上面的“想在电脑上像应用一样打开”，从浏览器将其安装为应用。</li>
     <li>旧的 <code>gkill.exe</code> 和主文件夹中的 <code>gkill/lib/base_directory</code>（<code>gkill.exe</code> 使用的窗口组件）可以手动删除。</li>

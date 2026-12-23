@@ -14,6 +14,7 @@
 ;   /GKILLTOOLS=ffmpeg|vips|semantic|semantic_image|all|none（all は全部。ダウンロードは約 1.3 GB。none は全部外す）（無人実行で追加ツールをインストール・削除する。書かなければ追加ツールに触らない。画面を出さないときだけ有効）
 ;   /GKILLSEMANTICTASK=on|off（無人実行で、意味検索用のデータを毎日作るタスクを登録する・消す。書かなければ触らない。画面を出さないときだけ有効）
 ;
+; もうアカウントがあるときに出すページは、`gkill_server setup detect` の結果を見せるだけ。そのまま使うと決めるのは setup。
 ; AI 連携（MCP）のページは、`gkill_server ai_clients detect` の結果（入っている AI アプリ）を並べるだけ。登録と解除は setup が行う（ADR-1005）。
 ; 追加ツールのページは、`gkill_server install_tools --list` の結果を並べるだけ。インストールと削除は setup が終わった後の install_tools が行う（ADR-1006）。
 ; 意味検索用のデータを毎日作るタスクも同じページに出し、登録と解除は `gkill_server autostart` が行う（ADR-1007）。
@@ -527,6 +528,34 @@ ko.DeleteDataConfirm=기록 데이터(%1)도 삭제하시겠습니까?%n%n"아�
 es.DeleteDataConfirm=¿Eliminar también sus registros (%1)?%n%nElija No para conservarlos. La eliminación no se puede deshacer.
 fr.DeleteDataConfirm=Supprimer aussi vos enregistrements (%1) ?%n%nChoisissez Non pour les conserver. La suppression est irréversible.
 de.DeleteDataConfirm=Auch Ihre Einträge (%1) löschen?%n%nWählen Sie Nein, um sie zu behalten. Das Löschen kann nicht rückgängig gemacht werden.
+ja.ExistingTitle=今のアカウントをそのまま使います
+en.ExistingTitle=Your current account will be used
+zh.ExistingTitle=将继续使用现有账户
+ko.ExistingTitle=지금 쓰는 계정을 그대로 사용합니다
+es.ExistingTitle=Se usará su cuenta actual
+fr.ExistingTitle=Votre compte actuel sera utilisé
+de.ExistingTitle=Ihr vorhandenes Konto wird verwendet
+ja.ExistingDescription=この PC には、もう gkill のアカウントがあります
+en.ExistingDescription=This PC already has a gkill account
+zh.ExistingDescription=这台电脑上已有 gkill 账户
+ko.ExistingDescription=이 PC에는 이미 gkill 계정이 있습니다
+es.ExistingDescription=Este PC ya tiene una cuenta de gkill
+fr.ExistingDescription=Ce PC a déjà un compte gkill
+de.ExistingDescription=Auf diesem PC gibt es bereits ein gkill-Konto
+ja.ExistingMessage=アカウント: %1%n%n「クイックインストール」では、このアカウントをそのまま使います。新しいアカウントは作りません。記録・パスワード・ログインのしかたも変わりません。%n%n「カスタム」でこれと違う利用者 ID を入れると、新しいアカウントを作ります。
+en.ExistingMessage=Account: %1%n%n"Quick install" keeps using this account. No new account is created, and your records, password and way of logging in stay the same.%n%nIf you choose "Custom" and enter a different user ID, a new account is created.
+zh.ExistingMessage=账户：%1%n%n选择“快速安装”时，将继续使用此账户，不会创建新账户。记录、密码和登录方式也不会改变。%n%n选择“自定义”并输入不同的用户 ID 时，会创建新账户。
+ko.ExistingMessage=계정: %1%n%n"빠른 설치"에서는 이 계정을 그대로 사용합니다. 새 계정은 만들지 않습니다. 기록, 비밀번호, 로그인 방법도 바뀌지 않습니다.%n%n"사용자 지정"에서 이와 다른 사용자 ID를 입력하면 새 계정을 만듭니다.
+es.ExistingMessage=Cuenta: %1%n%nCon «Instalación rápida» se sigue usando esta cuenta. No se crea ninguna cuenta nueva, y sus registros, su contraseña y la forma de iniciar sesión no cambian.%n%nSi elige «Personalizada» y escribe otro ID de usuario, se crea una cuenta nueva.
+fr.ExistingMessage=Compte : %1%n%nAvec « Installation rapide », ce compte continue d'être utilisé. Aucun nouveau compte n'est créé ; vos enregistrements, votre mot de passe et la façon de vous connecter ne changent pas.%n%nSi vous choisissez « Personnalisée » et saisissez un autre identifiant, un nouveau compte est créé.
+de.ExistingMessage=Konto: %1%n%nBei der „Schnellinstallation“ wird dieses Konto weiter verwendet. Es wird kein neues Konto angelegt; Einträge, Passwort und Anmeldung bleiben unverändert.%n%nWenn Sie „Benutzerdefiniert“ wählen und eine andere Benutzer-ID eingeben, wird ein neues Konto angelegt.
+ja.ExistingMemo=アカウント: 今のものをそのまま使う（%1）
+en.ExistingMemo=Account: keep using the current one (%1)
+zh.ExistingMemo=账户：继续使用现有账户（%1）
+ko.ExistingMemo=계정: 지금 쓰는 계정을 그대로 사용(%1)
+es.ExistingMemo=Cuenta: seguir usando la actual (%1)
+fr.ExistingMemo=Compte : continuer avec le compte actuel (%1)
+de.ExistingMemo=Konto: vorhandenes weiter verwenden (%1)
 
 [Types]
 Name: "quick"; Description: "{cm:TypeQuick}"
@@ -582,6 +611,12 @@ var
   IsMaintenance: Boolean;
   LaunchedUninstaller: Boolean;
   UninstallHomeDir: String;
+  // もうアカウントがあるときに、それをそのまま使うと知らせるページ
+  ExistingPage: TOutputMsgMemoWizardPage;
+  // 今ある有効な一般の利用者の ID を「, 」でつないだもの（無ければ空）と、その人数
+  ExistingUsers: String;
+  ExistingUserCount: Integer;
+  ExistingDetected: Boolean;
   AIPage: TInputOptionWizardPage;
   // AIPage の項目の並びと同じ順の、AI アプリの識別子（ai_clients の --clients に渡す名前）
   AIClientIDs: TArrayOfString;
@@ -673,6 +708,9 @@ begin
       MaintenancePage.SelectedValueIndex := MaintIndexAI;
   end;
 
+  // 中身（今あるアカウント）は、ページを出す直前に setup detect で埋める
+  ExistingPage := CreateOutputMsgMemoPage(wpWelcome, CustomMessage('ExistingTitle'), CustomMessage('ExistingDescription'), '', '');
+
   AccountPage := CreateInputQueryPage(wpSelectComponents, CustomMessage('AccountTitle'), CustomMessage('AccountDescription'), '');
   AccountPage.Add(CustomMessage('AccountUserID'), False);
   AccountPage.Add(CustomMessage('AccountPassword'), True);
@@ -735,6 +773,45 @@ begin
   except
     Log('gkill_server.exe を取り出せません: ' + GetExceptionMessage);
   end;
+end;
+
+// 今あるアカウントを、これから入れるバージョンの gkill_server（{tmp} に出す）の setup detect で調べる。1回だけ行う。
+// クイックで作るか・そのまま使うかを決めるのは setup で、ここは知らせることと、カスタムの入力欄に今の ID を入れておくことだけ
+procedure DetectExistingUsers();
+var
+  Output: TExecOutput;
+  ResultCode: Integer;
+  I: Integer;
+  Line: String;
+begin
+  if ExistingDetected then
+    exit;
+  ExistingDetected := True;
+  // 記録の保存先がまだ無い PC では、exe を取り出して調べるまでもない
+  if (not DirExists(GetGkillHomeDir(''))) or (not ExtractServer()) then
+    exit;
+  if (not ExecAndCaptureOutput(ExpandConstant('{tmp}\gkill_server.exe'), 'setup detect' + GetHomeArgs(''),
+      ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, ResultCode, Output)) or (ResultCode <> 0) then
+  begin
+    Log('setup detect に失敗しました');
+    exit;
+  end;
+  for I := 0 to GetArrayLength(Output.StdOut) - 1 do
+  begin
+    Line := Output.StdOut[I];
+    if Pos('user_id=', Line) <> 1 then
+      continue;
+    Line := Copy(Line, Length('user_id=') + 1, Length(Line));
+    if ExistingUserCount > 0 then
+      ExistingUsers := ExistingUsers + ', ';
+    ExistingUsers := ExistingUsers + Line;
+    ExistingUserCount := ExistingUserCount + 1;
+  end;
+  if ExistingUserCount = 0 then
+    exit;
+  ExistingPage.RichEditViewer.Lines.Text := FmtMessage(CustomMessage('ExistingMessage'), [ExistingUsers]);
+  if ExistingUserCount = 1 then
+    AccountPage.Values[0] := ExistingUsers;
 end;
 
 // 入っている AI アプリを、これから入れるバージョンの gkill_server（{tmp} に出す）の detect で調べ、AIPage に並べる。
@@ -918,7 +995,18 @@ end;
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   Result := False;
-  if PageID = AIPage.ID then
+  if PageID = ExistingPage.ID then
+  begin
+    // 保守はいつも今のアカウントのまま。無人実行では見る人がいない
+    if IsMaintenance or WizardSilent then
+      Result := True
+    else
+    begin
+      DetectExistingUsers();
+      Result := ExistingUserCount = 0;
+    end;
+  end
+  else if PageID = AIPage.ID then
   begin
     // 保守では「AI 連携の設定を変える」を選んだときだけ。入っている AI アプリが無ければ出さない
     if IsMaintenance and (MaintenancePage.SelectedValueIndex <> MaintIndexAI) then
@@ -1143,6 +1231,8 @@ begin
     Result := Result + MemoDirInfo + NewLine + NewLine;
   if MemoTypeInfo <> '' then
     Result := Result + MemoTypeInfo + NewLine + NewLine;
+  if (ExistingUserCount > 0) and (WizardSetupType(False) <> 'custom') and (TestParam('GKILLACCOUNTFILE') = '') then
+    Result := Result + FmtMessage(CustomMessage('ExistingMemo'), [ExistingUsers]) + NewLine + NewLine;
   if MemoComponentsInfo <> '' then
     Result := Result + MemoComponentsInfo + NewLine + NewLine;
   if MemoGroupInfo <> '' then
