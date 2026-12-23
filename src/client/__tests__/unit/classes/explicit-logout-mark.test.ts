@@ -42,6 +42,7 @@ import {
 } from '@/classes/explicit-logout-mark'
 import { GkillAPI } from '@/classes/api/gkill-api'
 import { useLoginView } from '@/classes/use-login-view'
+import router from '@/router'
 
 const flush = () => new Promise<void>((r) => setTimeout(r, 0))
 
@@ -231,5 +232,65 @@ describe('ログインの問い合わせ中の表示', () => {
     expect(view.is_logging_in.value).toBe(true)
     expect(await view.try_login('testuser')).toBe(false)
     expect(view.is_logging_in.value).toBe(true)
+  })
+})
+
+// ログイン画面は最初は隠してあり、requested_show_login_view が届くと出る（login-page.vue）。
+// ログイン済みなのに出すと、gkill を開くたびに、起動時の画面へ移るまでログイン画面が見える
+describe('ログイン済みならログイン画面を出さない', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    vi.mocked(router.replace).mockReset()
+  })
+  afterEach(() => localStorage.clear())
+
+  function setup(sessionID: string) {
+    const emits = vi.fn()
+    useLoginView({
+      props: {
+        gkill_api: {
+          get_session_id: vi.fn(() => sessionID),
+          get_default_page_from_cookie: vi.fn(() => 'rykv'),
+          local_auto_login: vi.fn(() => new Promise(() => {})),
+        },
+        app_content_height: 600,
+        app_content_width: 800,
+      } as unknown as Parameters<typeof useLoginView>[0]['props'],
+      emits: emits as unknown as Parameters<typeof useLoginView>[0]['emits'],
+    })
+    return emits
+  }
+
+  test('ログイン済みなら、起動時の画面へ移るだけでログイン画面は出さない', async () => {
+    const emits = setup('session-in-cookie')
+    await flush()
+    expect(router.replace).toHaveBeenCalledWith('/rykv')
+    expect(emits).not.toHaveBeenCalledWith('requested_show_login_view')
+  })
+
+  test('ログイン済みでなければ、setup の中で同期に出す（プログレスを挟まない）', () => {
+    const emits = setup('')
+    expect(emits).toHaveBeenCalledWith('requested_show_login_view')
+    expect(router.replace).not.toHaveBeenCalled()
+  })
+
+  test('起動時の画面へ移れなかったらログイン画面を出し、例外はそのまま投げる', async () => {
+    const error = new Error('chunk load failed')
+    vi.mocked(router.replace).mockRejectedValue(error)
+    // check_logined は setup の中から待たずに呼ばれるので、投げ直した例外は unhandledRejection に届く
+    const existing = process.listeners('unhandledRejection')
+    process.removeAllListeners('unhandledRejection')
+    const on_rejection = vi.fn()
+    process.on('unhandledRejection', on_rejection)
+    try {
+      const emits = setup('session-in-cookie')
+      await flush()
+      await flush()
+      expect(emits).toHaveBeenCalledWith('requested_show_login_view')
+      expect(on_rejection.mock.calls[0]?.[0]).toBe(error)
+    } finally {
+      process.removeListener('unhandledRejection', on_rejection)
+      existing.forEach((listener) => process.on('unhandledRejection', listener))
+    }
   })
 })

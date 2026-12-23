@@ -54,10 +54,18 @@ export function useLoginView(options: {
         const session_id = props.gkill_api.get_session_id()
         const default_page = props.gkill_api.get_default_page_from_cookie()
         if (session_id && session_id !== "" && default_page && default_page !== "") {
-            await reset_dialog_history()
-            router.replace("/" + default_page)
+            // 移り終わるまでログイン画面は隠したまま（login-page.vue がプログレスを出している）
+            try {
+                await reset_dialog_history()
+                await router.replace("/" + default_page)
+            } catch (e) {
+                // 移れなかったときは隠したままにしない（プログレスだけの画面で止まる）。原因は画面右上のエラー表示に出す
+                emits('requested_show_login_view')
+                throw e
+            }
             return
         }
+        emits('requested_show_login_view')
         await try_local_auto_login()
     }
 

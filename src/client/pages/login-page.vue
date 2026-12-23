@@ -1,20 +1,29 @@
 <template>
     <v-app-bar :height="app_title_bar_height.valueOf()" class="app_bar" app color="app-bar" flat>
-        <v-toolbar-title>{{ i18n.global.t("LOGIN_TITLE") }}</v-toolbar-title>
-        <v-spacer />
-        <span class="gkill_version">{{ i18n.global.t("VERSION_TITLE") }}: {{ gkill_version }}</span>
-        <v-tooltip :text="i18n.global.t('TOOLTIP_HELP')">
-            <template v-slot:activator="{ props }">
-                <v-btn v-bind="props" icon="mdi-help-circle-outline" @click="help_dialog?.show()" />
-            </template>
-        </v-tooltip>
+        <template v-if="!is_loading">
+            <v-toolbar-title>{{ i18n.global.t("LOGIN_TITLE") }}</v-toolbar-title>
+            <v-spacer />
+            <span class="gkill_version">{{ i18n.global.t("VERSION_TITLE") }}: {{ gkill_version }}</span>
+            <v-tooltip :text="i18n.global.t('TOOLTIP_HELP')">
+                <template v-slot:activator="{ props }">
+                    <v-btn v-bind="props" icon="mdi-help-circle-outline" @click="help_dialog?.show()" />
+                </template>
+            </v-tooltip>
+        </template>
     </v-app-bar>
     <v-main class="main">
-        <LoginView :gkill_api="gkill_api" :app_content_height="app_content_height"
+        <div class="overlay_target">
+            <v-overlay v-if="is_loading" :model-value="true" class="align-center justify-center" persistent contained>
+                <v-progress-circular indeterminate color="primary" />
+            </v-overlay>
+        </div>
+        <!-- ログイン済みかどうかは LoginView が確かめる。v-if にすると確かめる処理ごと動かなくなるので v-show で隠す -->
+        <LoginView v-show="!is_loading" :gkill_api="gkill_api" :app_content_height="app_content_height"
             :app_content_width="app_content_width"
             @received_errors="onReceivedErrors"
             @received_messages="onReceivedMessages"
-            @successed_login="onSuccessedLogin" />
+            @successed_login="onSuccessedLogin"
+            @requested_show_login_view="onRequestedShowLoginView" />
         <HelpDialog screen_name="login" ref="help_dialog" />
         <GkillMessageFeedView />
     </v-main>
@@ -39,15 +48,24 @@ const {
     app_content_height,
     app_content_width,
     gkill_version,
+    is_loading,
 
     // Event handlers
     onReceivedErrors,
     onReceivedMessages,
     onSuccessedLogin,
+    onRequestedShowLoginView,
 } = useLoginPage()
 </script>
 
 <style lang="css" scoped>
+.overlay_target {
+    z-index: -10000;
+    position: absolute;
+    min-height: calc(v-bind('app_content_height.toString().concat("px")'));
+    min-width: v-bind("is_loading == true ? 'calc(100vw)' : '0px'");
+}
+
 .main {
     height: calc(100vh - v-bind(app_title_bar_height_px));
     padding-top: v-bind(app_title_bar_height_px);

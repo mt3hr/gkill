@@ -98,6 +98,15 @@ describe('Page Composables', () => {
   })
 })
 
+describe('useLoginPage のログイン画面を隠す表示', () => {
+  test('最初は隠しておき、requested_show_login_view が届いたら出す', () => {
+    const page = useLoginPage()
+    expect(page.is_loading.value).toBe(true)
+    page.onRequestedShowLoginView()
+    expect(page.is_loading.value).toBe(false)
+  })
+})
+
 describe('useLoginPage のログイン成功後の遷移', () => {
   // デフォルト画面の Cookie は設定を取得したときにしか書かれない。そのブラウザで初めてログインしたときに
   // 設定を取らずに Cookie を読むと、設定に関係なく rykv へ飛ぶ（新しいアカウントとサンプルが

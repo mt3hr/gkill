@@ -21,6 +21,9 @@ export function useLoginPage() {
     const app_content_height: Ref<number> = ref(0)
     const app_content_width: Ref<number> = ref(0)
     const gkill_version: Ref<string> = ref(package_version)
+    // Cookie を見てログイン済みかどうかを確かめるまで、ログイン画面を隠してプログレスを出す。
+    // ログイン済みなら起動時の画面へ移るまで true のまま（false にすると、開くたびにログイン画面が一瞬見える）
+    const is_loading: Ref<boolean> = ref(true)
 
     const { push_errors, push_messages } = useGkillMessageFeed()
 
@@ -64,6 +67,10 @@ export function useLoginPage() {
         handle_success_login(session_id)
     }
 
+    function onRequestedShowLoginView(): void {
+        is_loading.value = false
+    }
+
     // ── Lifecycle ──
     const onResize = () => {
         resize_content()
@@ -94,10 +101,12 @@ export function useLoginPage() {
         app_content_height,
         app_content_width,
         gkill_version,
+        is_loading,
 
         // Event handlers
         onReceivedErrors,
         onReceivedMessages,
         onSuccessedLogin,
+        onRequestedShowLoginView,
     }
 }
