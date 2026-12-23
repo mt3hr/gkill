@@ -7,7 +7,8 @@
         <template #activator="{ props: menu_props }">
             <v-text-field v-bind="{ ...menu_props, ...$attrs }" ref="text_field" class="date_text_field" :model-value="text"
                 :readonly="disabled" :clearable="clearable" :inputmode="inputmode" :error-messages="error_message"
-                @update:model-value="onInput" @blur="onBlur" @keydown.enter="onEnter" @click:clear="onClear" />
+                @update:model-value="onInput" @focus="select_on_focus" @blur="onBlur"
+                @click="select_on_first_click" @keydown.enter="onEnter" @click:clear="onClear" />
         </template>
         <v-date-picker :model-value="modelValue" @update:model-value="onPick">
             <template v-if="is_show_keyboard_button" #actions>
@@ -38,6 +39,8 @@ const {
     is_show_keyboard_button,
     open_keyboard,
     release_keyboard,
+    select_on_focus,
+    select_on_first_click,
 } = usePickerTextField()
 
 const text = ref(format_date_text(props.modelValue))

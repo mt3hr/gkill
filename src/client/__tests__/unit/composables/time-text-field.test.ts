@@ -74,6 +74,15 @@ describe('TimeTextField', () => {
         expect(wrapper.find('.error').text()).toBe('TIME_TEXT_IS_INVALID_MESSAGE')
     })
 
+    // v-time-picker は開いただけで、秒を除いた時刻を渡してくる。それで値を書き換えると秒が消え、
+    // 打刻の追加ダイアログが「変更あり」になって Esc で閉じなくなる
+    test('ピッカーが今と同じ時・分を渡してきても、秒を消さない', async () => {
+        const wrapper = mount_field('18:45:30')
+        await wrapper.find('button.pick').trigger('click')
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+        expect((wrapper.find('input.field').element as HTMLInputElement).value).toBe('18:45:30')
+    })
+
     test('同じ時刻なら知らせない（"10:00:00" の欄を離れただけで書き換えない）', async () => {
         const wrapper = mount_field('10:00:00')
         await wrapper.find('input.field').trigger('blur')

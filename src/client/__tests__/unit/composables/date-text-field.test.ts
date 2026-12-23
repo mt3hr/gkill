@@ -54,12 +54,12 @@ const stubs = {
     'v-text-field': {
         inheritAttrs: false,
         props: ['modelValue', 'errorMessages', 'inputmode'],
-        emits: ['update:modelValue', 'blur', 'click:clear'],
+        emits: ['update:modelValue', 'focus', 'blur', 'click:clear'],
         methods: {
             focus() { (this as unknown as { $refs: { input: HTMLInputElement } }).$refs.input.focus() },
             blur() { (this as unknown as { $refs: { input: HTMLInputElement } }).$refs.input.blur() },
         },
-        template: '<div><input ref="input" class="field" :inputmode="inputmode" :value="modelValue" @click="$attrs.onClick" @keydown="$attrs.onKeydown" @input="$emit(\'update:modelValue\', $event.target.value)" @blur="$emit(\'blur\')" /><span class="error">{{ errorMessages }}</span><button class="clear" @click="$emit(\'click:clear\')" /></div>',
+        template: '<div><input ref="input" class="field" :inputmode="inputmode" :value="modelValue" @click="$attrs.onClick" @keydown="$attrs.onKeydown" @input="$emit(\'update:modelValue\', $event.target.value)" @focus="$emit(\'focus\', $event)" @blur="$emit(\'blur\')" /><span class="error">{{ errorMessages }}</span><button class="clear" @click="$emit(\'click:clear\')" /></div>',
     },
     'v-date-picker': picker('new Date(2026, 6, 20)'),
     'v-time-picker': picker("'18:45'"),
@@ -177,5 +177,49 @@ describe.each([
         // 欄を離れたら、次に触れたときはまたピッカーだけにする
         await input.trigger('blur')
         expect(input.attributes('inputmode')).toBe('none')
+    })
+
+    /** 選択中の文字。全部選んでいれば、そのまま打つと置き換わる */
+    function selected_text(input: HTMLInputElement): string {
+        return input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0)
+    }
+
+    /** 選択は、ブラウザがクリックの処理（カーソルを置く）を終えたあとの描画で行う */
+    async function click_and_wait(wrapper: ReturnType<typeof mount_picker>): Promise<HTMLInputElement> {
+        const input = wrapper.find('input.field')
+        const element = input.element as HTMLInputElement
+        element.focus()
+        element.setSelectionRange(3, 3) // 押した場所にカーソルが入る
+        await input.trigger('click')
+        await new Promise(resolve => requestAnimationFrame(resolve))
+        return element
+    }
+
+    test('欄に入ると全体が選択され、そのまま打てば置き換わる', async () => {
+        const wrapper = mount_picker()
+        const input = await click_and_wait(wrapper)
+        expect(selected_text(input)).toBe(input.value)
+    })
+
+    test('入っている欄をもう一度押したときは選択し直さない（1文字だけ直せる）', async () => {
+        const wrapper = mount_picker()
+        await click_and_wait(wrapper)
+        const input = await click_and_wait(wrapper)
+        expect(selected_text(input)).toBe('')
+        expect(input.selectionStart).toBe(3)
+    })
+
+    test('スマートフォンでは「キーボードで入力」を押したときに選択する', async () => {
+        is_pc.value = false
+        const wrapper = mount_picker()
+        const input = await click_and_wait(wrapper)
+        expect(selected_text(input), 'ピッカーだけを開いたのに選択している').toBe('')
+
+        await wrapper.find('.picker_keyboard_button').trigger('click')
+        await flushPromises()
+        expect(selected_text(input)).toBe(input.value)
+
+        const input_again = await click_and_wait(wrapper)
+        expect(selected_text(input_again), 'キーボードを出したあとに押し直すと、また全体を選択する').toBe('')
     })
 })

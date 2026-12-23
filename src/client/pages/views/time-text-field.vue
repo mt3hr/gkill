@@ -8,10 +8,11 @@
             <v-text-field v-bind="{ ...menu_props, ...$attrs }" ref="text_field" class="time_text_field" :model-value="text"
                 :readonly="disabled" :inputmode="inputmode"
                 :error-messages="error_message" :hide-details="error_message ? false : hide_details_attr()"
-                @update:model-value="onInput" @blur="onBlur" @keydown.enter="onEnter" @click:clear="onClear" />
+                @update:model-value="onInput" @focus="select_on_focus" @blur="onBlur"
+                @click="select_on_first_click" @keydown.enter="onEnter" @click:clear="onClear" />
         </template>
         <v-time-picker :model-value="modelValue || null" format="24hr" @update:model-value="onPick"
-            @update:minute="is_show_menu = false">
+            @update:minute="onPickMinute">
             <template v-if="is_show_keyboard_button" #actions>
                 <v-btn class="picker_keyboard_button" variant="text" prepend-icon="mdi-keyboard-outline"
                     @click="open_keyboard">{{ i18n.global.t('INPUT_WITH_KEYBOARD_TITLE') }}</v-btn>
@@ -41,6 +42,8 @@ const {
     is_show_keyboard_button,
     open_keyboard,
     release_keyboard,
+    select_on_focus,
+    select_on_first_click,
 } = usePickerTextField()
 
 const text = ref(props.modelValue ?? "")
@@ -97,8 +100,23 @@ function onPick(value: string | null): void {
     if (value === null) {
         return
     }
+    // v-time-picker は開いただけで、秒を除いた今の時刻を渡してくる。書き換えると秒が消えて「変更あり」になる
+    const current = parse_typed_time(props.modelValue ?? "")
+    if (current !== null && current.slice(0, "HH:mm".length) === value) {
+        return
+    }
     error_message.value = ""
     emits('update:modelValue', value)
+}
+
+/** 分まで選び終わった */
+function onPickMinute(): void {
+    is_show_menu.value = false
+    if (error_message.value) {
+        // 読めない文字を打ったあとに、今と同じ時刻をピッカーで選んだ。値は変わらないので、欄の文字だけ戻す
+        text.value = props.modelValue ?? ""
+        error_message.value = ""
+    }
 }
 
 // 空は "" にする。保存側は === "" で「未入力」を判定するので、null を入れてはいけない（ADR-0419）。

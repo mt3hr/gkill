@@ -12,13 +12,13 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
 | Go バックエンド (`server/`) | 2162 | 343 | Go `testing` |
-| フロントエンド ユニット (`client/`) | 2852 | 256 | Vitest |
+| フロントエンド ユニット (`client/`) | 2856 | 256 | Vitest |
 | フロントエンド E2E (`client/`) | 296 | 59 | Playwright |
 | MCP サーバ (`server/gkill/mcp/`) | 1222 | 51 | Go `testing` |
 | ツール (`tools/`) | 310 | 11 | Vitest |
 | Android (`android/`) | 62 | 5 | JUnit 4 |
 | Wear OS (`wear_os/`) | 251 | 21 | JUnit 4 + MockK |
-| **合計** | **7,155** | **746** | （テスト由来の件数） |
+| **合計** | **7,159** | **746** | （テスト由来の件数） |
 
 `src/plugins/` の Go テスト 519件は独立モジュールのため上表（`src/server` 基準の集計）には含まれない。実行は `npm run test_plugins` が担当し、`npm test` からも呼ばれる（[plugins/ABOUT_TEST.md](plugins/ABOUT_TEST.md) 参照）。
 
@@ -71,7 +71,7 @@ npm run verify_docs -- --list
 
 | ディレクトリ | テスト仕様 | 概要 |
 |-------------|-----------|------|
-| `client/` | [client/ABOUT_TEST.md](client/ABOUT_TEST.md) | フロントエンド全体（unit 2852 + E2E 296） |
+| `client/` | [client/ABOUT_TEST.md](client/ABOUT_TEST.md) | フロントエンド全体（unit 2856 + E2E 296） |
 | `client/classes/` | [client/classes/ABOUT_TEST.md](client/classes/ABOUT_TEST.md) | ユーティリティクラス |
 | `client/classes/api/` | [client/classes/api/ABOUT_TEST.md](client/classes/api/ABOUT_TEST.md) | GkillAPI クライアント |
 | `client/classes/datas/` | [client/classes/datas/ABOUT_TEST.md](client/classes/datas/ABOUT_TEST.md) | 36ファイル（データモデル + 横断検証） |
