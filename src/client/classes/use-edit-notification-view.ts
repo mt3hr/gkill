@@ -30,7 +30,6 @@ export function useEditNotificationView(options: {
     const notification_time_string: Ref<string> = ref(moment(props.notification.notification_time).format("HH:mm:ss"))
     const show_kyou: Ref<boolean> = ref(false)
 
-    const show_notification_date_menu = ref(false)
     const show_notification_time_menu = ref(false)
 
     // ── Business logic ──
@@ -141,10 +140,8 @@ export function useEditNotificationView(options: {
         cloned_notification,
         content_value,
         notification_date_typed,
-        notification_date_string,
         notification_time_string,
         show_kyou,
-        show_notification_date_menu,
         show_notification_time_menu,
 
         // Business logic

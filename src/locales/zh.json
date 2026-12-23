@@ -236,6 +236,8 @@
     "MI_END_DATE_TIME_IS_BLANK_MESSAGE": "结束不能只填时间。请同时填写日期（只填日期时为 23:59）",
     "MI_LIMIT_DATE_TIME_IS_BLANK_MESSAGE": "期限不能只填时间。请同时填写日期（只填日期时为 23:59）",
     "TIME_TEXT_IS_INVALID_MESSAGE": "请按 9:30 或 0930 的格式输入时间",
+    "DATE_TEXT_IS_INVALID_MESSAGE": "请按 2026-01-31 或 1/31 的格式（年、月、日的顺序）输入日期",
+    "INPUT_WITH_KEYBOARD_TITLE": "用键盘输入",
     "MI_IS_NO_UPDATE_MESSAGE": "任务未更新",
     "EDIT_LANTANA_TITLE": "编辑心情",
     "LANTANA_DATE_TITLE": "日期",

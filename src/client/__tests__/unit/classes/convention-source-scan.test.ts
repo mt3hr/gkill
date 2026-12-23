@@ -344,53 +344,54 @@ describe('クライアントの規約のソーススキャン', () => {
 
     // 日付・時刻入力を空に戻す手段は、欄の中の ×（Vuetify の clearable）1つに統一してある（ADR-0419）。
     // × を付けてはいけないのは必須の日時欄（related_* / notification_* / timeis_start_*）。
-    // 裏の ref が Ref<Date>（null 不可）で表示 computed に null ガードが無く、
+    // 裏の ref が Ref<Date>（null 不可）で *_date_string の computed に null ガードが無く、
     // 空にすると保存時に *_time_is_blank になる。
     // 表で持つのは、同じ ref 名が「× を付ける画面」と「付けない画面」の両方にありうるため
     // （timeis_start_* は必須、timeis_end_* は任意で、どちらも同じ3ダイアログに並ぶ）
     const clearable_date_time_fields = [
-        'add-mi-re-kyou-view.vue mi_estimate_start_date_string',
+        'add-mi-re-kyou-view.vue mi_estimate_start_date_typed',
         'add-mi-re-kyou-view.vue mi_estimate_start_time_string',
-        'add-mi-re-kyou-view.vue mi_estimate_end_date_string',
+        'add-mi-re-kyou-view.vue mi_estimate_end_date_typed',
         'add-mi-re-kyou-view.vue mi_estimate_end_time_string',
-        'add-mi-re-kyou-view.vue mi_limit_date_string',
+        'add-mi-re-kyou-view.vue mi_limit_date_typed',
         'add-mi-re-kyou-view.vue mi_limit_time_string',
-        'add-mi-view.vue mi_estimate_start_date_string',
+        'add-mi-view.vue mi_estimate_start_date_typed',
         'add-mi-view.vue mi_estimate_start_time_string',
-        'add-mi-view.vue mi_estimate_end_date_string',
+        'add-mi-view.vue mi_estimate_end_date_typed',
         'add-mi-view.vue mi_estimate_end_time_string',
-        'add-mi-view.vue mi_limit_date_string',
+        'add-mi-view.vue mi_limit_date_typed',
         'add-mi-view.vue mi_limit_time_string',
-        'add-time-is-view.vue timeis_end_date_string',
+        'add-time-is-view.vue timeis_end_date_typed',
         'add-time-is-view.vue timeis_end_time_string',
         'calendar-query.vue start_time_string',
         'calendar-query.vue end_time_string',
-        'edit-mi-re-kyou-view.vue mi_estimate_start_date_string',
+        'edit-mi-re-kyou-view.vue mi_estimate_start_date_typed',
         'edit-mi-re-kyou-view.vue mi_estimate_start_time_string',
-        'edit-mi-re-kyou-view.vue mi_estimate_end_date_string',
+        'edit-mi-re-kyou-view.vue mi_estimate_end_date_typed',
         'edit-mi-re-kyou-view.vue mi_estimate_end_time_string',
-        'edit-mi-re-kyou-view.vue mi_limit_date_string',
+        'edit-mi-re-kyou-view.vue mi_limit_date_typed',
         'edit-mi-re-kyou-view.vue mi_limit_time_string',
-        'edit-mi-view.vue mi_estimate_start_date_string',
+        'edit-mi-view.vue mi_estimate_start_date_typed',
         'edit-mi-view.vue mi_estimate_start_time_string',
-        'edit-mi-view.vue mi_estimate_end_date_string',
+        'edit-mi-view.vue mi_estimate_end_date_typed',
         'edit-mi-view.vue mi_estimate_end_time_string',
-        'edit-mi-view.vue mi_limit_date_string',
+        'edit-mi-view.vue mi_limit_date_typed',
         'edit-mi-view.vue mi_limit_time_string',
-        'edit-time-is-view.vue timeis_end_date_string',
+        'edit-time-is-view.vue timeis_end_date_typed',
         'edit-time-is-view.vue timeis_end_time_string',
-        'end-time-is-playing-view.vue timeis_end_date_string',
+        'end-time-is-playing-view.vue timeis_end_date_typed',
         'end-time-is-playing-view.vue timeis_end_time_string',
         'period-of-time-query.vue period_of_time_start_time_string',
         'period-of-time-query.vue period_of_time_end_time_string',
     ]
 
-    // 時刻欄は共通部品 TimeTextField（time-text-field.vue）。属性は中の v-text-field へそのまま渡るので、同じ表で見る
-    const date_time_field_element = /<(?:v-text-field|TimeTextField)\b[\s\S]*?>/g
-    const date_time_bound_ref = /(?::model-value|v-model)="(\w*_(?:date|time)_string)"/
+    // 日付欄は DateTextField（date-text-field.vue。Date を結ぶ）、時刻欄は TimeTextField（time-text-field.vue。文字列を結ぶ）。
+    // v-text-field を直接使うのは、サイドバーの「期間」の日付欄と、見せるだけの欄（打刻終了ダイアログの開始日時）
+    const date_time_field_element = /<(?:v-text-field|DateTextField|TimeTextField)\b[\s\S]*?>/g
+    const date_time_bound_ref = /(?::model-value|v-model)="(\w*_(?:date_string|date_typed|time_string))"/
     const has_clearable = /(?::clearable=|\sclearable[\s>/])/
 
-    /** テンプレートの <v-text-field> のうち、日付・時刻の文字列を結んでいるものを集める */
+    /** テンプレートの入力欄のうち、日付・時刻を結んでいるものを集める */
     function collect_date_time_fields(): Array<{ key: string, element: string }> {
         const found = new Array<{ key: string, element: string }>()
         for (const path of vue_files) {
@@ -415,28 +416,29 @@ describe('クライアントの規約のソーススキャン', () => {
         expect(actual).toEqual([...clearable_date_time_fields].sort())
     })
 
-    it('× を付けた日付・時刻欄は :model-value と @click:clear で結んでいる', () => {
+    // × で空にする処理（日付は null、時刻は ""）は共通部品の中に持つ
+    // （date-text-field.test.ts / time-text-field.test.ts）。v-text-field に直接 × を付けると、
+    // Vuetify が null を書いてしまい、時刻では保存側の === ""（未入力）の判定をすり抜ける
+    it('× を付けた日付・時刻欄は共通部品（DateTextField / TimeTextField）を使っている', () => {
+        const violations = collect_date_time_fields()
+            .filter(field => has_clearable.test(field.element) && field.element.startsWith('<v-text-field'))
+            .map(field => field.key)
+        expect(violations).toEqual([])
+    })
+
+    // 画面ごとに v-menu と v-date-picker を組み立てると、キーボードで打てない欄や、
+    // スマートフォンで画面のキーボードがピッカーに重なる欄が混ざる
+    it('日付・時刻のピッカーを入力欄から開くのは共通部品だけ', () => {
         const violations = new Array<string>()
-        for (const field of collect_date_time_fields()) {
-            if (!has_clearable.test(field.element)) {
+        for (const path of vue_files) {
+            if (['date-text-field.vue', 'time-text-field.vue'].includes(basename(path))) {
                 continue
             }
-            // 時刻欄（TimeTextField）は v-model でよい。× で "" を入れる処理を部品の中に持つ（time-text-field.test.ts）。
-            // 日付欄は Vuetify に null を書かせず、@click:clear で本物の状態を消す
-            if (field.element.startsWith('<TimeTextField')) {
-                continue
-            }
-            if (/\sv-model=/.test(field.element)) {
-                violations.push(`${field.key}: v-model で指定している（日付欄は読み取り専用 computed なので × を押しても消えず、時刻欄には null が入って保存側の === "" 判定で検出できない）`)
-            }
-            const clear = /@click:clear="([^"]*)"/.exec(field.element)
-            if (!clear) {
-                violations.push(`${field.key}: @click:clear が無い（× を押しても本物の状態が消えない）`)
-                continue
-            }
-            const expected = field.key.endsWith('_time_string') ? "= ''" : '= null'
-            if (!clear[1].includes(expected)) {
-                violations.push(`${field.key}: @click:clear が ${expected} を入れていない（${clear[1]}）`)
+            const source = strip_comments(readFileSync(path, 'utf8'))
+            for (const match of source.matchAll(/<v-menu\b(?:(?!<\/v-menu>)[\s\S])*<\/v-menu>/g)) {
+                if (match[0].includes('<v-text-field') && /<v-(?:date|time)-picker\b/.test(match[0])) {
+                    violations.push(to_repo_path(path))
+                }
             }
         }
         expect(violations).toEqual([])
@@ -449,7 +451,7 @@ describe('クライアントの規約のソーススキャン', () => {
     it('日付欄は min-width="160"、ダイアログの時刻欄は 140 で揃っている', () => {
         const violations = new Array<string>()
         for (const field of collect_date_time_fields()) {
-            const is_date = field.key.endsWith('_date_string')
+            const is_date = /_date_(?:string|typed)$/.test(field.key)
             const is_query_sidebar = /-query\.vue /.test(field.key)
             const expected = is_date ? '160' : (is_query_sidebar ? '120' : '140')
             if (!field.element.includes(`min-width="${expected}"`)) {
@@ -510,9 +512,7 @@ describe('クライアントの規約のソーススキャン', () => {
         expect(date_time_bound_ref.exec('<v-text-field :model-value="mi_limit_time_string"')?.[1]).toBe('mi_limit_time_string')
         expect(date_time_bound_ref.exec('<v-text-field v-model="related_date_string"')?.[1]).toBe('related_date_string')
         expect(date_time_bound_ref.exec('<v-text-field v-model="mi_title"')).toBe(null)
-        // 時刻へ null を入れる形（保存側の === "" で判定できない）を見つけられる
-        expect(/@click:clear="([^"]*)"/.exec('@click:clear="mi_limit_time_string = null"')?.[1]?.includes("= ''")).toBe(false)
-        expect(/@click:clear="([^"]*)"/.exec('@click:clear="mi_limit_time_string = \'\'"')?.[1]?.includes("= ''")).toBe(true)
+        expect(date_time_bound_ref.exec('<DateTextField v-model="related_date_typed"')?.[1]).toBe('related_date_typed')
     })
 
     it('rykv-view / mi-view のラッパの指定（ホスト時のショートカット抑止と mi の打刻フォーカス中継）が欠けていない', () => {

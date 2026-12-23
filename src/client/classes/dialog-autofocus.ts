@@ -14,6 +14,9 @@
 /** ダイアログ本文。ここより外（ヘッダ）は探索しない */
 export const DIALOG_BODY_SELECTOR = '.gkill-floating-dialog__body'
 
+/** 日付欄・時刻欄の共通部品（date-text-field.vue / time-text-field.vue） */
+const PICKER_TEXT_FIELD_SELECTOR = '.date_text_field, .time_text_field'
+
 /**
  * 文字を打ち込める input の type。
  * v-select の内部 input は readonly なので type では除外せず readonly で除外する。
@@ -66,16 +69,17 @@ function is_text_entry(element: HTMLElement): boolean {
         return false
     }
     // v-select は input を持つが文字は打ち込めない（Vuetify が inputmode="none" を付ける）。
-    // v-autocomplete / v-combobox は打ち込めるので inputmode は付かず、ここは通る
-    if (element.getAttribute('inputmode') === 'none') {
+    // v-autocomplete / v-combobox は打ち込めるので inputmode は付かず、ここは通る。
+    // 日付欄・時刻欄もスマートフォンでは inputmode="none" になるが、対象に残す。外すと次のタグ欄へ
+    // フォーカスが移り、ダイアログを開いただけで画面のキーボードが出る（use-picker-text-field.ts）
+    if (element.getAttribute('inputmode') === 'none' && !element.closest(PICKER_TEXT_FIELD_SELECTOR)) {
         return false
     }
     return TEXT_INPUT_TYPES.has(element.type.toLowerCase())
 }
 
 function is_enabled(element: HTMLInputElement | HTMLTextAreaElement): boolean {
-    // readonly は「日付ピッカーを開くだけの見せかけの入力欄」でも使われている。
-    // ここにフォーカスするとダイアログを開いた瞬間にピッカーが開いてしまう
+    // readonly は、読み込み中・保存中の欄と、見せるだけの欄（打刻終了ダイアログの開始日時）に付く
     return !element.disabled && !element.readOnly
 }
 

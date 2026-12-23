@@ -236,6 +236,8 @@
     "MI_END_DATE_TIME_IS_BLANK_MESSAGE": "The end cannot be saved with only a time. Enter the date as well (a date alone becomes 23:59)",
     "MI_LIMIT_DATE_TIME_IS_BLANK_MESSAGE": "The due date cannot be saved with only a time. Enter the date as well (a date alone becomes 23:59)",
     "TIME_TEXT_IS_INVALID_MESSAGE": "Enter the time like 9:30 or 0930",
+    "DATE_TEXT_IS_INVALID_MESSAGE": "Enter the date like 2026-01-31 or 1/31 (year, month, day order)",
+    "INPUT_WITH_KEYBOARD_TITLE": "Type with keyboard",
     "MI_IS_NO_UPDATE_MESSAGE": "Task has not been updated",
     "EDIT_LANTANA_TITLE": "Edit Mood",
     "LANTANA_DATE_TITLE": "Date",

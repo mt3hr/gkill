@@ -48,11 +48,8 @@ export function useMiReKyouScheduleFields(options: {
     const mi_limit_date_string: Ref<string> = computed(() => mi_limit_date_typed.value ? moment(mi_limit_date_typed.value).format("YYYY-MM-DD") : "")
     const mi_limit_time_string: Ref<string> = ref("")
 
-    const show_start_date_menu = ref(false)
     const show_start_time_menu = ref(false)
-    const show_end_date_menu = ref(false)
     const show_end_time_menu = ref(false)
-    const show_limit_date_menu = ref(false)
     const show_limit_time_menu = ref(false)
 
     // ── Business logic ──
@@ -184,11 +181,8 @@ export function useMiReKyouScheduleFields(options: {
         mi_limit_date_typed,
         mi_limit_date_string,
         mi_limit_time_string,
-        show_start_date_menu,
         show_start_time_menu,
-        show_end_date_menu,
         show_end_time_menu,
-        show_limit_date_menu,
         show_limit_time_menu,
 
         // Business logic

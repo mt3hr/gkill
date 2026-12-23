@@ -40,17 +40,7 @@
                             <td>
                                 <!-- 空に戻すのは欄の中の ×（clearable）。日付は null、時刻は "" にする
                                      ―― 保存側が === "" で未指定を判定するので、時刻へ null を入れてはいけない（ADR-0419） -->
-                                <v-menu :disabled="is_requested_submit" v-model="show_start_date_menu" :close-on-content-click="false"
-                                    transition="scale-transition" offset-y min-width="auto">
-                                    <template #activator="{ props }">
-                                        <v-text-field :model-value="mi_estimate_start_date_string" :clearable="!is_requested_submit"
-                                            @click:clear="mi_estimate_start_date_typed = null"
-                                            :label="i18n.global.t('MI_START_DATE_TITLE')" readonly v-bind="props"
-                                            min-width="160" />
-                                    </template>
-                                    <v-date-picker v-model="mi_estimate_start_date_typed"
-                                        @update:model-value="show_start_date_menu = false" />
-                                </v-menu>
+                                <DateTextField v-model="mi_estimate_start_date_typed" :disabled="is_requested_submit" :clearable="!is_requested_submit" :label="i18n.global.t('MI_START_DATE_TITLE')" min-width="160" />
                             </td>
                             <td>
                                 <TimeTextField v-model="mi_estimate_start_time_string" :disabled="is_requested_submit" :clearable="!is_requested_submit" :label="i18n.global.t('MI_START_TIME_TITLE')" min-width="140" />
@@ -79,17 +69,7 @@
                     <tbody>
                         <tr>
                             <td>
-                                <v-menu :disabled="is_requested_submit" v-model="show_end_date_menu" :close-on-content-click="false"
-                                    transition="scale-transition" offset-y min-width="auto">
-                                    <template #activator="{ props }">
-                                        <v-text-field :model-value="mi_estimate_end_date_string" :clearable="!is_requested_submit"
-                                            @click:clear="mi_estimate_end_date_typed = null"
-                                            :label="i18n.global.t('MI_END_DATE_TITLE')" readonly v-bind="props"
-                                            min-width="160" />
-                                    </template>
-                                    <v-date-picker v-model="mi_estimate_end_date_typed"
-                                        @update:model-value="show_end_date_menu = false" />
-                                </v-menu>
+                                <DateTextField v-model="mi_estimate_end_date_typed" :disabled="is_requested_submit" :clearable="!is_requested_submit" :label="i18n.global.t('MI_END_DATE_TITLE')" min-width="160" />
                             </td>
                             <td>
                                 <TimeTextField v-model="mi_estimate_end_time_string" :disabled="is_requested_submit" :clearable="!is_requested_submit" :label="i18n.global.t('MI_END_TIME_TITLE')" min-width="140" />
@@ -118,17 +98,7 @@
                     <tbody>
                         <tr>
                             <td>
-                                <v-menu :disabled="is_requested_submit" v-model="show_limit_date_menu" :close-on-content-click="false"
-                                    transition="scale-transition" offset-y min-width="auto">
-                                    <template #activator="{ props }">
-                                        <v-text-field :model-value="mi_limit_date_string" :clearable="!is_requested_submit"
-                                            @click:clear="mi_limit_date_typed = null"
-                                            :label="i18n.global.t('MI_LIMIT_DATE_TITLE')" readonly v-bind="props"
-                                            min-width="160" />
-                                    </template>
-                                    <v-date-picker v-model="mi_limit_date_typed"
-                                        @update:model-value="show_limit_date_menu = false" />
-                                </v-menu>
+                                <DateTextField v-model="mi_limit_date_typed" :disabled="is_requested_submit" :clearable="!is_requested_submit" :label="i18n.global.t('MI_LIMIT_DATE_TITLE')" min-width="160" />
                             </td>
                             <td>
                                 <TimeTextField v-model="mi_limit_time_string" :disabled="is_requested_submit" :clearable="!is_requested_submit" :label="i18n.global.t('MI_LIMIT_TIME_TITLE')" min-width="140" />
@@ -201,6 +171,7 @@
     </v-card>
 </template>
 <script lang="ts" setup>
+import DateTextField from './date-text-field.vue'
 import TimeTextField from './time-text-field.vue'
 import { i18n } from '@/i18n'
 import AddNotificationForAddMiView from './add-notification-for-add-mi-view.vue'
@@ -210,7 +181,6 @@ import NewBoardNameDialog from '../dialogs/new-board-name-dialog.vue'
 import ConfirmUnknownMiBoardDialog from '../dialogs/confirm-unknown-mi-board-dialog.vue'
 import ConfirmUnknownTagDialog from '../dialogs/confirm-unknown-tag-dialog.vue'
 import EditKyouTagsView from './edit-kyou-tags-view.vue'
-import { VDatePicker } from 'vuetify/components'
 import { useAddMiView } from '@/classes/use-add-mi-view'
 
 const props = defineProps<AddMiViewProps>()
@@ -242,18 +212,12 @@ const {
     mi_title,
     mi_board_name,
     mi_estimate_start_date_typed,
-    mi_estimate_start_date_string,
     mi_estimate_start_time_string,
     mi_estimate_end_date_typed,
-    mi_estimate_end_date_string,
     mi_estimate_end_time_string,
     mi_limit_date_typed,
-    mi_limit_date_string,
     mi_limit_time_string,
     notifications,
-    show_start_date_menu,
-    show_end_date_menu,
-    show_limit_date_menu,
 
     // Business logic / template handlers
     update_board_name,

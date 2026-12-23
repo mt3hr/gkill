@@ -52,7 +52,7 @@ src/client/
 │   ├── tag-struct.ts                # タグ階層構造ユーティリティ
 │   ├── long-press.ts                # v-long-press カスタムディレクティブ
 │   ├── looks-like-url.ts            # URL判定ユーティリティ
-│   └── use-*.ts                     # Composition関数群（コンテキストメニュー等、360ファイル）
+│   └── use-*.ts                     # Composition関数群（コンテキストメニュー等、361ファイル）
 ├── assets/                          # 画像等の静的アセット
 ├── __tests__/                       # Vitest ユニットテスト + Playwright E2E
 │   ├── e2e/                        # E2E spec（run-e2e.mjs / free-port.mjs / auth.setup.ts 等を含む）
@@ -208,7 +208,7 @@ MCP 向けの利用者ごとのスキル（`SKILL.md` と付属ファイル。[A
 | **ARIA属性** | `role="dialog"`, `aria-modal="true"`, `aria-labelledby`。参照先は**ダイアログ内の最初の見出し（`h1`～`h6`）**、見出し要素が1つも無ければ `.gkill-floating-dialog__title`（見出しがあれば、その中身が空でもタイトル欄へは戻らない）。選ばれた要素に文字が無ければ `aria-label`（保存キーのハイフンを空白にしたもの）にフォールバックする。タイトル欄は全ダイアログで空（下記）なので、実質「本文の最初の見出し」がダイアログの名前になる |
 | **自動フォーカス** | 開いたときに本文の最初のテキスト入力欄へフォーカスする（`opts.autofocus`、デフォルト true） |
 
-**自動フォーカスの選び方**（`src/client/classes/dialog-autofocus.ts`）: 探索は `.gkill-floating-dialog__body` の中だけ。ヘッダには透過トグルの `v-checkbox` と×ボタンが常に先頭にあるため、ルートから探すと必ずそれを選んでしまう。既に `autofocus` を書いた要素があるダイアログでは何もせず Vuetify に任せる。`readonly`（日付ピッカーの見せかけ入力）・`disabled`・非表示・`v-selection-control` 配下のチェックボックス・`inputmode="none"` の `v-select` は候補から外す。入力欄は内側の `v-if` でデータ待ちのことが多いので、`MutationObserver` で後から表示されるのを2秒だけ監視して、一度だけフォーカスする。自前でフォーカス先を決めているダイアログ（`save-clipboard-to-file-dialog.vue` は保存ボタン）は `autofocus: false` で切る。
+**自動フォーカスの選び方**（`src/client/classes/dialog-autofocus.ts`）: 探索は `.gkill-floating-dialog__body` の中だけ。ヘッダには透過トグルの `v-checkbox` と×ボタンが常に先頭にあるため、ルートから探すと必ずそれを選んでしまう。既に `autofocus` を書いた要素があるダイアログでは何もせず Vuetify に任せる。`readonly`（読み込み中・見せるだけの欄）・`disabled`・非表示・`v-selection-control` 配下のチェックボックス・`inputmode="none"` の `v-select` は候補から外す（日付欄・時刻欄はスマートフォンで `inputmode="none"` になるが候補に残す。外すと次のタグ欄へフォーカスが移り、画面のキーボードが出る）。入力欄は内側の `v-if` でデータ待ちのことが多いので、`MutationObserver` で後から表示されるのを2秒だけ監視して、一度だけフォーカスする。自前でフォーカス先を決めているダイアログ（`save-clipboard-to-file-dialog.vue` は保存ボタン）は `autofocus: false` で切る。
 
 **ヘッダのタイトル欄は空、名前は本文の先頭に**（利用者の指定）: `.gkill-floating-dialog__title` は全ダイアログで空にそろえ、見せたい名前（スキル名・記録の種別など）は本文（`.gkill-floating-dialog__body`）の先頭に置く。新しいダイアログは既存のものをコピーして作るので、1本に中身を入れると以後のダイアログにも広がる（スキル閲覧ダイアログ `browse-skill-files-dialog.vue` だけがスキル名を出していた）。`convention-source-scan.test.ts` の「ダイアログのヘッダのタイトル欄を空にしている」が `pages/dialogs/*.vue` をスキャンして確かめる（タイトル欄を100本以上検出できたことも確かめる。1本も検出できないと「違反なし」で成功してしまうため）。上の `aria-labelledby` が本文の最初の見出しをダイアログの名前にするので、**ダイアログの中の節見出しを h タグにしない**（設定の「検索条件」ダイアログの3セクションは `div.text-subtitle-1`。§11）。
 
@@ -275,7 +275,7 @@ gkill では **Props/Emit パターンのみ** で状態管理を行う。
 | `GkillAPI` シングルトン | バックエンド通信（`GkillAPI.get_instance()`） |
 | Vuetify `useTheme()` | テーマ状態（ライト/ダーク切替） |
 | vue-i18n | ロケール状態 |
-| `use-*.ts` Composition関数 | コンテキストメニュー等の共有ロジック（360ファイル） |
+| `use-*.ts` Composition関数 | コンテキストメニュー等の共有ロジック（361ファイル） |
 
 ### ComponentRef 型
 

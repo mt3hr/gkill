@@ -18,15 +18,7 @@
                     <tbody>
                         <tr>
                             <td>
-                                <v-menu :disabled="is_requested_submit" v-model="show_related_date_menu" :close-on-content-click="false"
-                                    transition="scale-transition" offset-y min-width="auto">
-                                    <template #activator="{ props }">
-                                        <v-text-field v-model="related_date_string" :label="i18n.global.t('KC_DATE_TITLE')"
-                                            readonly v-bind="props" min-width="160" />
-                                    </template>
-                                    <v-date-picker v-model="related_date_typed"
-                                        @update:model-value="show_related_date_menu = false" />
-                                </v-menu>
+                                <DateTextField v-model="related_date_typed" :disabled="is_requested_submit" :label="i18n.global.t('KC_DATE_TITLE')" min-width="160" />
                             </td>
                             <td>
                                 <TimeTextField v-model="related_time_string" :disabled="is_requested_submit" :label="i18n.global.t('KC_TIME_TITLE')" min-width="140" />
@@ -75,13 +67,13 @@
     </v-card>
 </template>
 <script lang="ts" setup>
+import DateTextField from './date-text-field.vue'
 import TimeTextField from './time-text-field.vue'
 import { i18n } from '@/i18n'
 import type { EditKCViewProps } from './edit-kc-view-props'
 import type { KyouViewEmits } from './kyou-view-emits'
 import EditKyouTagsView from './edit-kyou-tags-view.vue'
 import ConfirmUnknownTagDialog from '../dialogs/confirm-unknown-tag-dialog.vue'
-import { VDatePicker } from 'vuetify/components'
 import { useAddKCView } from '@/classes/use-add-kc-view'
 
 const props = defineProps<EditKCViewProps>()
@@ -103,9 +95,7 @@ const {
     title,
     num_value,
     related_date_typed,
-    related_date_string,
     related_time_string,
-    show_related_date_menu,
 
     // Business logic
     reset,
@@ -114,7 +104,6 @@ const {
     save,
 
     // Template event handlers
-    onUpdateRelatedDateMenu: _on_update_related_date_menu,
     onUpdateRelatedTimeMenu: _on_update_related_time_menu,
 
     // Event relay objects

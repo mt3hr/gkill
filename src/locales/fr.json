@@ -236,6 +236,8 @@
     "MI_END_DATE_TIME_IS_BLANK_MESSAGE": "La fin ne peut pas être enregistrée avec l'heure seule. Saisissez aussi la date (une date seule donne 23:59)",
     "MI_LIMIT_DATE_TIME_IS_BLANK_MESSAGE": "L'échéance ne peut pas être enregistrée avec l'heure seule. Saisissez aussi la date (une date seule donne 23:59)",
     "TIME_TEXT_IS_INVALID_MESSAGE": "Saisissez l'heure sous la forme 9:30 ou 0930",
+    "DATE_TEXT_IS_INVALID_MESSAGE": "Saisissez la date sous la forme 2026-01-31 ou 1/31 (dans l'ordre année, mois, jour)",
+    "INPUT_WITH_KEYBOARD_TITLE": "Saisir au clavier",
     "MI_IS_NO_UPDATE_MESSAGE": "La tâche n'a pas été mise à jour",
     "EDIT_LANTANA_TITLE": "Modifier l'humeur",
     "LANTANA_DATE_TITLE": "Date",

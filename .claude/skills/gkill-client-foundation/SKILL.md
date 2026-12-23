@@ -16,7 +16,7 @@ Stack: Vue 3 + Vuetify 4 + Vue Router 5 + vue-i18n 11 + Vite 8 + TypeScript 6 + 
 
 - `router/index.ts` — 14 page routes (login, kftl, mi, rykv, kyou, mkfl, playing, saihate, dashboard, rudbeckia, simple_record_view, set_new_password, register_first_account, shared_page) + 2 redirect-only routes（`/regist_first_account` → `/register_first_account`、`/shared_mi` → `/shared_page`。どちらも query を引き継ぐ）。**旧パスからの移動は redirect で行うこと** ―― コンポーネントの setup から `router.replace` すると、`<script setup>` に top-level await があるページでは初回ナビゲーションが完了しなくなる（`/shared_mi` が実際にそうなっていた。share_id 無しで throw して setup ごと失敗していたため、redirect が一度も実行されず、問題が見つかっていなかった）
 - **画面は `() => import(...)` で開いたときに読み込む**（[ADR-0905](../../../documents/adr/0905-web-assets-lazy-pages-and-cache-headers.md)）。静的 import に戻すと最初に読む JS が 2.8 MB 級に戻る。サーバのバージョンが入れ替わった直後は古いチャンクが読めないので、`main.ts` の `vite:preloadError` → `classes/chunk-load-recovery.ts` が1回だけ読み込み直す（10秒以内の2回目は読み込み直さず例外を出す。消すと入れ替え直後に画面を移れなくなる）。PWA の precache からは mermaid だけが使うチャンクを `vite.config.ts` の `collect_mermaid_only_chunks` が import のつながりで外す —— 名前のパターンを足して外す形に戻さない（mermaid の更新で名前が増えると漏れる）
-- `pages/views/` — 222 view components, `pages/dialogs/` — 125 dialog components (Escape key closes via `useFloatingDialog`), including ZIP contents browser, plugin HTML views (`plugin-html-view.vue`, `plugin-html-context-menu.vue`, `plugin-config-dialog.vue`), and Dnote trend/correlation graph components (client-side aggregation, no server API)
+- `pages/views/` — 223 view components, `pages/dialogs/` — 125 dialog components (Escape key closes via `useFloatingDialog`), including ZIP contents browser, plugin HTML views (`plugin-html-view.vue`, `plugin-html-context-menu.vue`, `plugin-config-dialog.vue`), and Dnote trend/correlation graph components (client-side aggregation, no server API)
 - `classes/api/gkill-api.ts` — Singleton `GkillAPI` class (~4,400 lines), client-side API wrapper
   - **通信をしない派生が2つある。** 共有ページの `GkillAPIForSharedKyou` と、「HTML で出力」したファイルの `GkillAPIForExportedKyou`（前者を継承）。**上書きされていないメソッドは本体の `fetch` を使ってしまう**ので、出力側は `gkill_fetch`（`protected`）を上書きして**1か所で全部の通信を止めている**。メソッドを1本ずつ止める形に戻さないこと —— 本体に API が増えたときに気づかないうちに通信が漏れ、**開いた本人には何も起きず、オフラインの相手の手元でだけ正しく動かなくなる**。出力モードで必ず守る条件は [ADR-0415](../../../documents/adr/0415-exported-view-is-a-separate-flag.md)、テンプレートのビルドは [gkill-build-test](../gkill-build-test/SKILL.md)
 - `classes/cascade-delete-kyou.ts` — cascade delete for Kyou. The attached Tag / Text / Notification and the ReKyou / MiReKyou that reference the Kyou are deleted together with it. **The discovery and the transaction live on the server** (`/api/delete_kyou_cascade` → `usecase.DeleteKyouCascade`, ADR-0636) and MCP's `gkill_delete_kyou` uses the same implementation — do not re-implement the traversal here (it used to live in this file and MCP deleted only the one entry). The server stages everything in one transaction, so either everything is deleted or nothing is; the response's `deleted` lists every `{id, data_type}`. The confirm dialog lists what will be deleted by calling `/api/get_delete_kyou_cascade_targets` (same discovery, no write; ADR-0721) through `find_cascade_delete_targets()` — do not add a dry-run flag to the delete API. This file only clears the Service Worker cache for every deleted id and returns the row ids (root, ReKyou, MiReKyou) as `deleted_ids`. On failure the server's error comes back as-is (depth cap exceeded = ERR000451); an unexpected exception becomes ERR900094 `cascade_delete_failed`, i18n key `FAILED_DELETE_KYOU_NOTHING_DELETED_MESSAGE`
@@ -115,16 +115,25 @@ multipart POST がもう一度届き、そのまま保存すると2件目がで�
 
 **ダイアログのヘッダのタイトル欄は空:** `.gkill-floating-dialog__title` は全ダイアログで空にそろえる（利用者の指定）。見せたい名前は本文の先頭に置く。`convention-source-scan.test.ts` がスキャンで検査する。
 
-**ダイアログの自動フォーカス:** ダイアログを開いたら本文の最初のテキスト入力欄にカーソルが入る。実装は `useFloatingDialog` の `autofocus` オプション（デフォルト true）1箇所で、候補選びは `classes/dialog-autofocus.ts` の純関数 `find_autofocus_target()`。**view 側のあちこちに `autofocus` を書いてはいけない** ―― 入力欄を持つ view はサイドバーやページ直下でも使われるので、ページ読込時にフォーカスを奪う。探索は `.gkill-floating-dialog__body` の中だけ（ヘッダには透過トグルの `v-checkbox` と×が必ず先頭にあり、ルートから探すと必ずそれを選んでしまう）。既に `autofocus` を書いた要素があるダイアログでは何もせず Vuetify に任せる。`readonly`（日付ピッカーの入力欄に見えるだけの欄）・`disabled`・非表示・`.v-selection-control` 配下・`inputmode="none"` の `v-select` は候補から外す（`v-autocomplete` / `v-combobox` は打ち込めるので対象）。入力欄が内側の `v-if` で遅れて現れるダイアログのために `MutationObserver` で2秒だけ見張り、一度フォーカスしたら止める。自前でフォーカス先を決めているダイアログ（`save-clipboard-to-file-dialog` は保存ボタン）は `autofocus: false` で無効にする。
+**ダイアログの自動フォーカス:** ダイアログを開いたら本文の最初のテキスト入力欄にカーソルが入る。実装は `useFloatingDialog` の `autofocus` オプション（デフォルト true）1箇所で、候補選びは `classes/dialog-autofocus.ts` の純関数 `find_autofocus_target()`。**view 側のあちこちに `autofocus` を書いてはいけない** ―― 入力欄を持つ view はサイドバーやページ直下でも使われるので、ページ読込時にフォーカスを奪う。探索は `.gkill-floating-dialog__body` の中だけ（ヘッダには透過トグルの `v-checkbox` と×が必ず先頭にあり、ルートから探すと必ずそれを選んでしまう）。既に `autofocus` を書いた要素があるダイアログでは何もせず Vuetify に任せる。`readonly`（読み込み中・見せるだけの欄）・`disabled`・非表示・`.v-selection-control` 配下・`inputmode="none"` の `v-select` は候補から外す（`v-autocomplete` / `v-combobox` は打ち込めるので対象）。日付欄・時刻欄（`.date_text_field` / `.time_text_field`）はスマートフォンで `inputmode="none"` になるが**候補に残す** ―― 外すと次のタグ欄へフォーカスが移り、ダイアログを開いただけで画面のキーボードが出る。入力欄が内側の `v-if` で遅れて現れるダイアログのために `MutationObserver` で2秒だけ見張り、一度フォーカスしたら止める。自前でフォーカス先を決めているダイアログ（`save-clipboard-to-file-dialog` は保存ボタン）は `autofocus: false` で無効にする。
+
+**日付・時刻の入力欄は共通部品 `DateTextField`（`date-text-field.vue`）と `TimeTextField`（`time-text-field.vue`）で置く。**
+`v-menu` + `v-text-field` + `v-date-picker` を画面ごとに組み立てない（`convention-source-scan.test.ts` が検査する）。守るべき約束:
+- 欄はキーボードでも打てる（`typed-date.ts` / `typed-time.ts`）。読むのは欄を離れたときと Enter だけで、読めなければ値を変えずに理由を出す。
+  **同じ日・同じ時刻なら `update:modelValue` を出さない**（出すと、欄を離れただけで元の値が持っている時刻や秒が消える）
+- **スマートフォンとタブレットでは、欄に触れてもピッカーだけを開き、画面のキーボードを出さない**（`use-picker-text-field.ts`。
+  `is_pc` でないとき `inputmode="none"`）。打つときはピッカーの中の「キーボードで入力」を押す。欄を離れると元に戻る。
+  `readonly` で止めない（外付けのキーボードでも打てなくなる）
+- 必須の日付（`Ref<Date>`）は文字を全部消しても値を変えない。`null` を渡すのは `clearable` を付けた欄だけ
+- 守るテスト: `date-text-field.test.ts` / `time-text-field.test.ts` / `e2e/date-text-field.spec.ts`
 
 **日付・時刻欄を空に戻すのは欄の中の ×（`clearable`）だけ**（[ADR-0419](../../../documents/adr/0419-clear-date-time-fields-with-in-field-x.md)）。
 欄の横に「クリア」ボタンを足さない（「リセット」「現在日時」は横のまま）。守るべき約束:
 - **× は押した欄だけを空にする。** 日付の × は日付だけ、時刻の × は時刻だけ。日付と時刻は「両方空 or 両方入力」でないと
   保存時にエラーになるが、その半端な状態は日付だけ選んでも作れるので、検証がそれを検出する
-- **`v-model` ではなく `:model-value` + `@click:clear` でつなぐ。** `v-model` のままだと**どちらもエラーが出ないまま正しく動かない** ――
-  日付欄の `v-model` 先は読み取り専用の computed（`*_date_string`）なので `clearable` の `model.value = null` が反映されず、
-  時刻欄の `v-model` 先は `Ref<string>` なので `null` が入り、保存側の `=== ""`（未指定）判定を全部通り抜けてしまう。
-  **時刻の `@click:clear` は `''` を入れる**（`null` ではない）
+- **日付・時刻の `v-text-field` に直接 `clearable` を付けない。** 空にする処理は共通部品の中にあり、日付は `null`、**時刻は `''`** を渡す。
+  Vuetify の `clearable` は `null` を書くので、直接つなぐと時刻の `Ref<string>` に `null` が入り、保存側の `=== ""`（未指定）判定を
+  エラーも出ないまま全部通り抜けてしまう
 - **必須の日時欄には付けない**（関連日時・通知日時・TimeIs の開始日時）。元の値が `Ref<Date>` で表示 computed に
   null ガードが無く、空にすると保存時に `*_time_is_blank` になるだけ
 - 例外は `calendar-query.vue`（「期間」）だけで、時刻 ref が最初から `Ref<string | null>` なので `v-model` のままでよい

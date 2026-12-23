@@ -33,7 +33,6 @@ export function useEndTimeIsPlayingView(options: {
 
     const show_start_date_menu = ref(false)
     const show_start_time_menu = ref(false)
-    const show_end_date_menu = ref(false)
     const show_end_time_menu = ref(false)
 
     const show_kyou: Ref<boolean> = ref(false)
@@ -194,11 +193,9 @@ export function useEndTimeIsPlayingView(options: {
         timeis_start_date_string,
         timeis_start_time_string,
         timeis_end_date_typed,
-        timeis_end_date_string,
         timeis_end_time_string,
         show_start_date_menu,
         show_start_time_menu,
-        show_end_date_menu,
         show_end_time_menu,
         show_kyou,
 

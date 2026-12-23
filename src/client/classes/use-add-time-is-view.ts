@@ -45,9 +45,7 @@ export function useAddTimeIsView(options: {
     const timeis_end_date_string: Ref<string> = computed(() => timeis_end_date_typed.value ? moment(timeis_end_date_typed.value).format("YYYY-MM-DD") : "")
     const timeis_end_time_string: Ref<string> = ref("")
 
-    const show_start_date_menu = ref(false)
     const show_start_time_menu = ref(false)
-    const show_end_date_menu = ref(false)
     const show_end_time_menu = ref(false)
 
     // ── Business logic ──
@@ -251,14 +249,10 @@ export function useAddTimeIsView(options: {
         is_requested_submit,
         timeis_title,
         timeis_start_date_typed,
-        timeis_start_date_string,
         timeis_start_time_string,
         timeis_end_date_typed,
-        timeis_end_date_string,
         timeis_end_time_string,
-        show_start_date_menu,
         show_start_time_menu,
-        show_end_date_menu,
         show_end_time_menu,
 
         // Methods

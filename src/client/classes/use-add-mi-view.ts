@@ -77,11 +77,8 @@ export function useAddMiView(options: {
     const mi_limit_time_string: Ref<string> = ref(mi.value && mi.value.limit_time ? moment(mi.value.limit_time).format("HH:mm:ss") : "")
 
     const notifications: Ref<Array<Notification>> = ref(new Array<Notification>())
-    const show_start_date_menu = ref(false)
     const show_start_time_menu = ref(false)
-    const show_end_date_menu = ref(false)
     const show_end_time_menu = ref(false)
-    const show_limit_date_menu = ref(false)
     const show_limit_time_menu = ref(false)
 
     // ── Watchers ──
@@ -472,20 +469,14 @@ export function useAddMiView(options: {
         mi_title,
         mi_board_name,
         mi_estimate_start_date_typed,
-        mi_estimate_start_date_string,
         mi_estimate_start_time_string,
         mi_estimate_end_date_typed,
-        mi_estimate_end_date_string,
         mi_estimate_end_time_string,
         mi_limit_date_typed,
-        mi_limit_date_string,
         mi_limit_time_string,
         notifications,
-        show_start_date_menu,
         show_start_time_menu,
-        show_end_date_menu,
         show_end_time_menu,
-        show_limit_date_menu,
         show_limit_time_menu,
 
         // Business logic / template handlers

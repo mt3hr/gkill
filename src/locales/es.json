@@ -236,6 +236,8 @@
     "MI_END_DATE_TIME_IS_BLANK_MESSAGE": "El fin no se puede guardar solo con la hora. Introduce también la fecha (solo con la fecha queda a las 23:59)",
     "MI_LIMIT_DATE_TIME_IS_BLANK_MESSAGE": "La fecha límite no se puede guardar solo con la hora. Introduce también la fecha (solo con la fecha queda a las 23:59)",
     "TIME_TEXT_IS_INVALID_MESSAGE": "Introduce la hora como 9:30 o 0930",
+    "DATE_TEXT_IS_INVALID_MESSAGE": "Introduce la fecha como 2026-01-31 o 1/31 (en orden año, mes, día)",
+    "INPUT_WITH_KEYBOARD_TITLE": "Escribir con el teclado",
     "MI_IS_NO_UPDATE_MESSAGE": "La tarea no ha sido actualizada",
     "EDIT_LANTANA_TITLE": "Editar estado de ánimo",
     "LANTANA_DATE_TITLE": "Fecha",

@@ -27,16 +27,7 @@
                     <tbody>
                         <tr>
                             <td>
-                                <v-menu :disabled="is_busy" v-model="show_related_date_menu" :close-on-content-click="false"
-                                    transition="scale-transition" offset-y min-width="auto">
-                                    <template #activator="{ props }">
-                                        <v-text-field v-model="related_date_string"
-                                            :label="i18n.global.t('URLOG_DATE_TITLE')" readonly v-bind="props"
-                                            min-width="160" />
-                                    </template>
-                                    <v-date-picker v-model="related_date_typed"
-                                        @update:model-value="show_related_date_menu = false" />
-                                </v-menu>
+                                <DateTextField v-model="related_date_typed" :disabled="is_busy" :label="i18n.global.t('URLOG_DATE_TITLE')" min-width="160" />
                             </td>
                             <td>
                                 <TimeTextField v-model="related_time_string" :disabled="is_busy" :label="i18n.global.t('URLOG_TIME_TITLE')" min-width="140" />
@@ -97,6 +88,7 @@
     </div>
 </template>
 <script lang="ts" setup>
+import DateTextField from './date-text-field.vue'
 import TimeTextField from './time-text-field.vue'
 import { i18n } from '@/i18n'
 import type { EditURLogViewProps } from './edit-ur-log-view-props'
@@ -104,7 +96,6 @@ import type { KyouViewEmits } from './kyou-view-emits'
 import KyouView from './kyou-view.vue'
 import EditKyouTagsView from './edit-kyou-tags-view.vue'
 import ConfirmUnknownTagDialog from '../dialogs/confirm-unknown-tag-dialog.vue'
-import { VDatePicker } from 'vuetify/components'
 import { useEditURLogView } from '@/classes/use-edit-ur-log-view'
 
 const props = defineProps<EditURLogViewProps>()
@@ -122,12 +113,10 @@ const {
     title,
     url,
     related_date_typed,
-    related_date_string,
     related_time_string,
     re_get_urlog_content,
     onChangedReGetURLogContent,
     show_kyou,
-    show_related_date_menu,
     save,
     reset,
     now_to_related_date_time,

@@ -21,7 +21,6 @@ export function useAddNotificationForAddMiView(options: {
     const notification_date_string: Ref<string> = computed(() => moment(notification_date_typed.value).format("YYYY-MM-DD"))
     const notification_time_string: Ref<string> = ref(props.default_notification && props.default_notification.notification_time.getTime() !== new Date(0).getTime() ? moment(props.default_notification.notification_time).format("HH:mm:ss") : "")
 
-    const show_notification_date_menu = ref(false)
     const show_notification_time_menu = ref(false)
     const { is_notification_service_disabled } = useNotificationServiceState(props.gkill_api)
 
@@ -84,9 +83,7 @@ export function useAddNotificationForAddMiView(options: {
         is_notification_service_disabled,
         content_value,
         notification_date_typed,
-        notification_date_string,
         notification_time_string,
-        show_notification_date_menu,
         show_notification_time_menu,
 
         // Methods

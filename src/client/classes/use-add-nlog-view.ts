@@ -63,7 +63,6 @@ export function useAddNlogView(options: {
     const related_date_string: Ref<string> = computed(() => moment(related_date_typed.value).format("YYYY-MM-DD"))
     const related_time_string: Ref<string> = ref(moment().format("HH:mm:ss"))
 
-    const show_related_date_menu = ref(false)
     const show_related_time_menu = ref(false)
 
     // ── Computed ──
@@ -320,9 +319,7 @@ export function useAddNlogView(options: {
         nlog_rows,
         nlog_shop_value,
         related_date_typed,
-        related_date_string,
         related_time_string,
-        show_related_date_menu,
         show_related_time_menu,
 
         // Computed

@@ -26,16 +26,7 @@
                     <tbody>
                         <tr>
                             <td>
-                                <v-menu :disabled="is_busy" v-model="show_start_date_menu" :close-on-content-click="false"
-                                    transition="scale-transition" offset-y min-width="auto">
-                                    <template #activator="{ props }">
-                                        <v-text-field v-model="timeis_start_date_string"
-                                            :label="i18n.global.t('TIMEIS_START_DATE_TITLE')" readonly v-bind="props"
-                                            min-width="160" />
-                                    </template>
-                                    <v-date-picker v-model="timeis_start_date_typed"
-                                        @update:model-value="show_start_date_menu = false" />
-                                </v-menu>
+                                <DateTextField v-model="timeis_start_date_typed" :disabled="is_busy" :label="i18n.global.t('TIMEIS_START_DATE_TITLE')" min-width="160" />
                             </td>
                             <td>
                                 <TimeTextField v-model="timeis_start_time_string" :disabled="is_busy" :label="i18n.global.t('TIMEIS_START_TIME_TITLE')" min-width="140" />
@@ -71,17 +62,7 @@
                             <td>
                                 <!-- 空に戻すのは欄の中の ×（clearable）。日付は null、時刻は "" にする
                                      ―― 保存側が === "" で未指定を判定するので、時刻へ null を入れてはいけない（ADR-0419） -->
-                                <v-menu :disabled="is_busy" v-model="show_end_date_menu" :close-on-content-click="false"
-                                    transition="scale-transition" offset-y min-width="auto">
-                                    <template #activator="{ props }">
-                                        <v-text-field :model-value="timeis_end_date_string" :clearable="!is_busy"
-                                            @click:clear="timeis_end_date_typed = null"
-                                            :label="i18n.global.t('TIMEIS_END_DATE_TITLE')" readonly v-bind="props"
-                                            min-width="160" />
-                                    </template>
-                                    <v-date-picker v-model="timeis_end_date_typed"
-                                        @update:model-value="show_end_date_menu = false" />
-                                </v-menu>
+                                <DateTextField v-model="timeis_end_date_typed" :disabled="is_busy" :clearable="!is_busy" :label="i18n.global.t('TIMEIS_END_DATE_TITLE')" min-width="160" />
                             </td>
                             <td>
                                 <TimeTextField v-model="timeis_end_time_string" :disabled="is_busy" :clearable="!is_busy" :label="i18n.global.t('TIMEIS_END_TIME_TITLE')" min-width="140" />
@@ -144,6 +125,7 @@
     </div>
 </template>
 <script lang="ts" setup>
+import DateTextField from './date-text-field.vue'
 import TimeTextField from './time-text-field.vue'
 import { i18n } from '@/i18n'
 import type { EditTimeIsViewProps } from './edit-time-is-view-props'
@@ -151,7 +133,6 @@ import type { KyouViewEmits } from './kyou-view-emits'
 import KyouView from './kyou-view.vue'
 import EditKyouTagsView from './edit-kyou-tags-view.vue'
 import ConfirmUnknownTagDialog from '../dialogs/confirm-unknown-tag-dialog.vue'
-import { VDatePicker } from 'vuetify/components'
 import { useEditTimeIsView } from '@/classes/use-edit-time-is-view'
 
 const props = defineProps<EditTimeIsViewProps>()
@@ -174,13 +155,9 @@ const {
     show_kyou,
     timeis_title,
     timeis_start_date_typed,
-    timeis_start_date_string,
     timeis_start_time_string,
     timeis_end_date_typed,
-    timeis_end_date_string,
     timeis_end_time_string,
-    show_start_date_menu,
-    show_end_date_menu,
 
     // Business logic
     reset,

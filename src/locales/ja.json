@@ -236,6 +236,8 @@
     "MI_END_DATE_TIME_IS_BLANK_MESSAGE": "終了は、時刻だけでは保存できません。日付も入れてください（日付だけなら 23:59 になります）",
     "MI_LIMIT_DATE_TIME_IS_BLANK_MESSAGE": "期限は、時刻だけでは保存できません。日付も入れてください（日付だけなら 23:59 になります）",
     "TIME_TEXT_IS_INVALID_MESSAGE": "時刻は 9:30 や 0930 の形で入れてください",
+    "DATE_TEXT_IS_INVALID_MESSAGE": "日付は 2026-01-31 や 1/31 の形（年・月・日の順）で入れてください",
+    "INPUT_WITH_KEYBOARD_TITLE": "キーボードで入力",
     "MI_IS_NO_UPDATE_MESSAGE": "タスク情報が更新されていません",
     "EDIT_LANTANA_TITLE": "気分編集",
     "LANTANA_DATE_TITLE": "日付",

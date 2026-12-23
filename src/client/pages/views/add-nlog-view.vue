@@ -46,16 +46,7 @@
                     <tbody>
                         <tr>
                             <td>
-                                <v-menu :disabled="is_requested_submit" v-model="show_related_date_menu" :close-on-content-click="false"
-                                    transition="scale-transition" offset-y min-width="auto">
-                                    <template #activator="{ props }">
-                                        <v-text-field v-model="related_date_string"
-                                            :label="i18n.global.t('NLOG_DATE_TITLE')" readonly v-bind="props"
-                                            min-width="160" />
-                                    </template>
-                                    <v-date-picker v-model="related_date_typed"
-                                        @update:model-value="show_related_date_menu = false" />
-                                </v-menu>
+                                <DateTextField v-model="related_date_typed" :disabled="is_requested_submit" :label="i18n.global.t('NLOG_DATE_TITLE')" min-width="160" />
                             </td>
                             <td>
                                 <TimeTextField v-model="related_time_string" :disabled="is_requested_submit" :label="i18n.global.t('NLOG_TIME_TITLE')" min-width="140" />
@@ -104,13 +95,13 @@
     </v-card>
 </template>
 <script lang="ts" setup>
+import DateTextField from './date-text-field.vue'
 import TimeTextField from './time-text-field.vue'
 import { i18n } from '@/i18n'
 import type { AddNlogViewProps } from './add-nlog-view-props'
 import type { KyouViewEmits } from './kyou-view-emits'
 import EditKyouTagsView from './edit-kyou-tags-view.vue'
 import ConfirmUnknownTagDialog from '../dialogs/confirm-unknown-tag-dialog.vue'
-import { VDatePicker } from 'vuetify/components'
 import { useAddNlogView } from '@/classes/use-add-nlog-view'
 
 const props = defineProps<AddNlogViewProps>()
@@ -132,9 +123,7 @@ const {
     nlog_rows,
     nlog_shop_value,
     related_date_typed,
-    related_date_string,
     related_time_string,
-    show_related_date_menu,
 
     // Computed
     can_delete_row,

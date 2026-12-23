@@ -11,16 +11,7 @@
                     <tbody>
                         <tr>
                             <td>
-                                <v-menu :disabled="is_readonly" v-model="show_notification_date_menu" :close-on-content-click="false"
-                                    transition="scale-transition" offset-y min-width="auto">
-                                    <template #activator="{ props }">
-                                        <v-text-field v-model="notification_date_string"
-                                            :label="i18n.global.t('NOTIFICATION_DATE_TITLE')" readonly v-bind="props"
-                                            min-width="160" />
-                                    </template>
-                                    <v-date-picker v-model="notification_date_typed"
-                                        @update:model-value="show_notification_date_menu = false" />
-                                </v-menu>
+                                <DateTextField v-model="notification_date_typed" :disabled="is_readonly" :label="i18n.global.t('NOTIFICATION_DATE_TITLE')" min-width="160" />
                             </td>
                             <td>
                                 <TimeTextField v-model="notification_time_string" :disabled="is_readonly" :label="i18n.global.t('NOTIFICATION_TIME_TITLE')" min-width="140" />
@@ -42,11 +33,11 @@
     </v-card>
 </template>
 <script lang="ts" setup>
+import DateTextField from './date-text-field.vue'
 import TimeTextField from './time-text-field.vue'
 import { i18n } from '@/i18n'
 import type { KyouViewEmits } from './kyou-view-emits'
 import type { AddNotificationForAddMiViewProps } from './add-notification-for-add-mi-view-props'
-import { VDatePicker } from 'vuetify/components'
 import { useAddNotificationForAddMiView } from '@/classes/use-add-notification-for-add-mi-view'
 
 const props = defineProps<AddNotificationForAddMiViewProps>()
@@ -56,9 +47,7 @@ const {
     // State
     content_value,
     notification_date_typed,
-    notification_date_string,
     notification_time_string,
-    show_notification_date_menu,
 
     // Business logic
     get_notification,

@@ -38,7 +38,6 @@ export function useEditReKyouView(options: {
     const related_time_string: Ref<string> = ref(moment(props.kyou.related_time).format("HH:mm:ss"))
     const show_kyou: Ref<boolean> = ref(true)
 
-    const show_related_date_menu = ref(false)
     const show_related_time_menu = ref(false)
 
     // ── Business logic ──
@@ -253,10 +252,8 @@ export function useEditReKyouView(options: {
         is_busy,
         cloned_kyou,
         related_date_typed,
-        related_date_string,
         related_time_string,
         show_kyou,
-        show_related_date_menu,
         show_related_time_menu,
 
         // Business logic

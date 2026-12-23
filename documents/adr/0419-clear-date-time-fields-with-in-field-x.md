@@ -69,6 +69,8 @@
   `.gkill-field-side-buttons .v-btn` の左右を10pxにして169pxへ詰めてある。
   **ここを戻すとボタン行が折り返す**（縦に嵩んで「コンパクトにする」という狙いが帳消しになる）
 - `CLEAR_TITLE` は検索条件の節単位のクリア（「期間」「時間帯」「キーワード」ほか）で引き続き使う。**「期間」の「クリア」は `VDatePicker` の日付レンジを捨てる唯一の手段**なので撤去できない（日付レンジに × は無い）。
+- **2026-12-24 に、日付・時刻の入力欄はどちらも共通部品になった**（時刻は `time-text-field.vue`、日付は `date-text-field.vue`）。× で空にする処理（日付は `null`、
+  時刻は `''`）は部品の中にあり、画面側は `v-model` で結ぶ。上の `:model-value` + `@click:clear` は、`v-text-field` を直接使っていたころの結び方。
 - i18n キーは増えない。× のラベルは Vuetify の `$vuetify.input.clear` が持つ。
 
 ## Evidence
@@ -80,7 +82,7 @@
 
 ## Related tests
 
-- `src/client/__tests__/unit/classes/convention-source-scan.test.ts` — 「日付・時刻欄の × は表のとおりに付いている」「× を付けた日付・時刻欄は :model-value と @click:clear で結んでいる」「日付・時刻欄の横に「クリア」ボタンを残していない」
+- `src/client/__tests__/unit/classes/convention-source-scan.test.ts` — 「日付・時刻欄の × は表のとおりに付いている」「× を付けた日付・時刻欄は共通部品（DateTextField / TimeTextField）を使っている」「日付・時刻欄の横に「クリア」ボタンを残していない」
 - `src/client/__tests__/unit/composables/query-composables.test.ts` — 「時刻の × で未指定（null）へ戻る」
 - `src/client/__tests__/e2e/rykv-period-of-time.spec.ts` — 「時刻の × で開始時刻だけが未指定へ戻る」
 - `src/client/__tests__/e2e/mi-operations.spec.ts` — 「期限の × は押した欄だけを空にし、横に「クリア」ボタンが無い」

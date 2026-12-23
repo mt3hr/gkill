@@ -5,12 +5,18 @@
     <v-menu v-model="is_show_menu" :disabled="disabled" :close-on-content-click="false"
         transition="scale-transition" offset-y min-width="auto">
         <template #activator="{ props: menu_props }">
-            <v-text-field v-bind="{ ...menu_props, ...$attrs }" class="time_text_field" :model-value="text" :readonly="disabled"
+            <v-text-field v-bind="{ ...menu_props, ...$attrs }" ref="text_field" class="time_text_field" :model-value="text"
+                :readonly="disabled" :inputmode="inputmode"
                 :error-messages="error_message" :hide-details="error_message ? false : hide_details_attr()"
-                @update:model-value="onInput" @blur="commit" @keydown.enter="commit" @click:clear="onClear" />
+                @update:model-value="onInput" @blur="onBlur" @keydown.enter="onEnter" @click:clear="onClear" />
         </template>
         <v-time-picker :model-value="modelValue || null" format="24hr" @update:model-value="onPick"
-            @update:minute="is_show_menu = false" />
+            @update:minute="is_show_menu = false">
+            <template v-if="is_show_keyboard_button" #actions>
+                <v-btn class="picker_keyboard_button" variant="text" prepend-icon="mdi-keyboard-outline"
+                    @click="open_keyboard">{{ i18n.global.t('INPUT_WITH_KEYBOARD_TITLE') }}</v-btn>
+            </template>
+        </v-time-picker>
     </v-menu>
 </template>
 
@@ -18,6 +24,7 @@
 import { ref, useAttrs, watch } from 'vue'
 import { i18n } from '@/i18n'
 import { parse_typed_time } from '@/classes/typed-time'
+import { usePickerTextField } from '@/classes/use-picker-text-field'
 import type { TimeTextFieldProps } from './time-text-field-props'
 import type { TimeTextFieldEmits } from './time-text-field-emits'
 
@@ -27,7 +34,15 @@ const props = defineProps<TimeTextFieldProps>()
 const emits = defineEmits<TimeTextFieldEmits>()
 const attrs = useAttrs()
 
-const is_show_menu = ref(false)
+const {
+    text_field,
+    is_show_menu,
+    inputmode,
+    is_show_keyboard_button,
+    open_keyboard,
+    release_keyboard,
+} = usePickerTextField()
+
 const text = ref(props.modelValue ?? "")
 const error_message = ref("")
 
@@ -65,6 +80,17 @@ function commit(): void {
     }
     text.value = parsed
     emits('update:modelValue', parsed)
+}
+
+// 打ち終わったのでピッカーを閉じる。開いたままだと、欄の下に出る理由で欄の位置が動き、ピッカーが欄に重なる
+function onEnter(): void {
+    commit()
+    is_show_menu.value = false
+}
+
+function onBlur(): void {
+    release_keyboard()
+    commit()
 }
 
 function onPick(value: string | null): void {

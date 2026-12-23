@@ -28,7 +28,6 @@ export function useAddNotificationView(options: {
     const notification_date_string: Ref<string> = computed(() => moment(notification_date_typed.value).format("YYYY-MM-DD"))
     const notification_time_string: Ref<string> = ref("")
 
-    const show_notification_date_menu = ref(false)
     const show_notification_time_menu = ref(false)
     const { is_notification_service_disabled } = useNotificationServiceState(props.gkill_api)
 
@@ -103,10 +102,6 @@ export function useAddNotificationView(options: {
     }
 
     // ── Template event handlers ──
-    function onCloseDateMenu(): void {
-        show_notification_date_menu.value = false
-    }
-
     function onCloseTimeMenu(): void {
         show_notification_time_menu.value = false
     }
@@ -139,9 +134,7 @@ export function useAddNotificationView(options: {
         show_kyou,
         content_value,
         notification_date_typed,
-        notification_date_string,
         notification_time_string,
-        show_notification_date_menu,
         show_notification_time_menu,
 
         // Business logic
@@ -149,7 +142,6 @@ export function useAddNotificationView(options: {
         reset_notification_date_time,
 
         // Template event handlers
-        onCloseDateMenu,
         onCloseTimeMenu,
 
         // Event relay objects

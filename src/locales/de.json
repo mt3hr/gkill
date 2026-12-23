@@ -236,6 +236,8 @@
     "MI_END_DATE_TIME_IS_BLANK_MESSAGE": "Das Ende kann nicht nur mit einer Uhrzeit gespeichert werden. Geben Sie auch das Datum ein (nur ein Datum ergibt 23:59)",
     "MI_LIMIT_DATE_TIME_IS_BLANK_MESSAGE": "Die Fälligkeit kann nicht nur mit einer Uhrzeit gespeichert werden. Geben Sie auch das Datum ein (nur ein Datum ergibt 23:59)",
     "TIME_TEXT_IS_INVALID_MESSAGE": "Geben Sie die Uhrzeit wie 9:30 oder 0930 ein",
+    "DATE_TEXT_IS_INVALID_MESSAGE": "Geben Sie das Datum wie 2026-01-31 oder 1/31 ein (Reihenfolge Jahr, Monat, Tag)",
+    "INPUT_WITH_KEYBOARD_TITLE": "Mit Tastatur eingeben",
     "MI_IS_NO_UPDATE_MESSAGE": "Aufgabe wurde nicht aktualisiert",
     "EDIT_LANTANA_TITLE": "Stimmung bearbeiten",
     "LANTANA_DATE_TITLE": "Datum",

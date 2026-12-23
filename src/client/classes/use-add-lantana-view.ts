@@ -41,7 +41,6 @@ export function useAddLantanaView(options: {
     const related_date_typed: Ref<Date> = ref(moment().toDate())
     const related_date_string: Ref<string> = computed(() => moment(related_date_typed.value).format("YYYY-MM-DD"))
     const related_time_string: Ref<string> = ref(moment().format("HH:mm:ss"))
-    const show_related_date_menu = ref(false)
     const show_related_time_menu = ref(false)
 
     // ── Business logic ──
@@ -205,10 +204,6 @@ export function useAddLantanaView(options: {
     const crudRelayHandlers = build_kyou_view_relay(emits)
 
     // ── Template event handlers ──
-    function onCloseDateMenu(): void {
-        show_related_date_menu.value = false
-    }
-
     function onCloseTimeMenu(): void {
         show_related_time_menu.value = false
     }
@@ -228,9 +223,7 @@ export function useAddLantanaView(options: {
         is_requested_submit,
         mood,
         related_date_typed,
-        related_date_string,
         related_time_string,
-        show_related_date_menu,
         show_related_time_menu,
 
         // Business logic
@@ -240,7 +233,6 @@ export function useAddLantanaView(options: {
         reset,
 
         // Template event handlers
-        onCloseDateMenu,
         onCloseTimeMenu,
 
         // Event relay objects

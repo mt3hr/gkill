@@ -236,6 +236,8 @@
     "MI_END_DATE_TIME_IS_BLANK_MESSAGE": "종료는 시각만으로는 저장할 수 없습니다. 날짜도 입력해 주세요 (날짜만 입력하면 23:59가 됩니다)",
     "MI_LIMIT_DATE_TIME_IS_BLANK_MESSAGE": "기한은 시각만으로는 저장할 수 없습니다. 날짜도 입력해 주세요 (날짜만 입력하면 23:59가 됩니다)",
     "TIME_TEXT_IS_INVALID_MESSAGE": "시각은 9:30이나 0930 형식으로 입력해 주세요",
+    "DATE_TEXT_IS_INVALID_MESSAGE": "날짜는 2026-01-31이나 1/31 형식(연·월·일 순서)으로 입력해 주세요",
+    "INPUT_WITH_KEYBOARD_TITLE": "키보드로 입력",
     "MI_IS_NO_UPDATE_MESSAGE": "작업이 갱신되지 않았습니다",
     "EDIT_LANTANA_TITLE": "기분 편집",
     "LANTANA_DATE_TITLE": "날짜",

@@ -3,7 +3,7 @@
  *
  * 「本文の最初の入力欄」を素直に取ると事故る箇所が実際にいくつもある:
  * ヘッダの透過トグル (v-checkbox) が DOM 順で本文より前にあり、
- * 日付欄は readonly の見せかけ入力 (フォーカスするとピッカーが開く)、
+ * 読み込み中や見せるだけの欄は readonly、
  * 検索条件のキーワード欄は v-show の内側、v-select の input は打ち込めない。
  * 実行時に「関係のない欄にフォーカスが当たる」ことでしか気づけないのでここで固定する。
  */
@@ -71,7 +71,7 @@ describe('find_autofocus_target', () => {
     })
 
     it.each([
-        { name: 'readonly の日付欄（フォーカスするとピッカーが開く）', html: '<input type="text" readonly id="skip">' },
+        { name: 'readonly の欄（読み込み中・見せるだけ）', html: '<input type="text" readonly id="skip">' },
         { name: 'disabled', html: '<input type="text" disabled id="skip">' },
         { name: 'v-show で隠れた欄', html: '<div style="display: none;"><input type="text" id="skip"></div>' },
         { name: 'visibility: hidden', html: '<div style="visibility: hidden;"><input type="text" id="skip"></div>' },
@@ -84,6 +84,13 @@ describe('find_autofocus_target', () => {
     ])('$name は飛ばして次の欄を選ぶ', ({ html }) => {
         const root = mount_dialog(`${html}<input type="text" id="wanted">`)
         expect(find_autofocus_target(root)?.id).toBe('wanted')
+    })
+
+    // スマートフォンの日付欄・時刻欄は inputmode="none"。飛ばすと次のタグ欄にフォーカスが移り、
+    // ダイアログを開いただけで画面のキーボードが出る
+    it.each(['date_text_field', 'time_text_field'])('%s は inputmode="none" でも対象', (class_name) => {
+        const root = mount_dialog(`<div class="${class_name}"><input type="text" inputmode="none" id="picker"></div><input type="text" id="tag">`)
+        expect(find_autofocus_target(root)?.id).toBe('picker')
     })
 
     it('候補が無ければ null（確認ダイアログなど）', () => {

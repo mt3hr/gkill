@@ -44,7 +44,6 @@ export function useAddKCView(options: {
     const related_date_string: Ref<string> = computed(() => moment(related_date_typed.value).format("YYYY-MM-DD"))
     const related_time_string: Ref<string> = ref(moment(kc.value.related_time).format("HH:mm:ss"))
 
-    const show_related_date_menu = ref(false)
     const show_related_time_menu = ref(false)
 
     // ── Business logic ──
@@ -225,10 +224,6 @@ export function useAddKCView(options: {
     // ── CRUD relay handlers ──
     const crudRelayHandlers = build_kyou_view_relay(emits)
 
-    function onUpdateRelatedDateMenu(value: boolean): void {
-        show_related_date_menu.value = value
-    }
-
     function onUpdateRelatedTimeMenu(value: boolean): void {
         show_related_time_menu.value = value
     }
@@ -250,9 +245,7 @@ export function useAddKCView(options: {
         title,
         num_value,
         related_date_typed,
-        related_date_string,
         related_time_string,
-        show_related_date_menu,
         show_related_time_menu,
 
         // Business logic
@@ -262,7 +255,6 @@ export function useAddKCView(options: {
         save,
 
         // Template event handlers
-        onUpdateRelatedDateMenu,
         onUpdateRelatedTimeMenu,
 
         // Event relay objects

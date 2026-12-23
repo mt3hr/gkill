@@ -10,7 +10,7 @@ Vue Router のルートページ、データ操作用 View コンポーネント
 ```
 pages/
 ├── (ルートページ 16 .vue + 2 .ts)  # Vue Router ルートページ
-├── views/                          # View コンポーネント（222 .vue）
+├── views/                          # View コンポーネント（223 .vue）
 └── dialogs/                        # Dialog コンポーネント（125 .vue）
 ```
 
@@ -70,7 +70,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `shared-mi-page-props.ts` | — | 共有 Mi Props |
 | `shared-rykv-page-props.ts` | — | 共有 Rykv Props |
 
-## views/ — 全 View コンポーネント一覧（222 .vue）
+## views/ — 全 View コンポーネント一覧（223 .vue）
 
 ### データ追加系（24コンポーネント）
 
@@ -237,7 +237,8 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | コンポーネント | 説明 |
 |--------------|------|
 | `kftl-view.vue` / `kftl-line-label.vue` / `kftl-template-view.vue` | KFTL エディタ。`kftl-view.vue` はタブのホストも兼ね、**アクティブなタブ1枚だけ**を描画する（`v-window` で全タブを同時マウントすると、非表示の textarea の `clientWidth` が0になって行ラベルの行数が NaN になる）。タブ列はタイトル行に同居させ、テキストエリアの縦幅を削らない |
-| `time-text-field.vue` | 時刻欄の共通部品（23画面）。時計から選ぶほか、キーボードで `9:30`・`930`・`9` と打てる。読めない文字は値を変えずに理由を出し、× で空にする（`classes/typed-time.ts`） |
+| `date-text-field.vue` | 日付欄の共通部品（21画面）。カレンダーから選ぶほか、キーボードで `2026-01-31`・`1/31`・`0131` と打てる（`classes/typed-date.ts`）。空にできるのは × を付けた欄だけ。スマートフォンでの動きは `time-text-field.vue` と同じ |
+| `time-text-field.vue` | 時刻欄の共通部品（23画面）。時計から選ぶほか、キーボードで `9:30`・`930`・`9` と打てる。読めない文字は値を変えずに理由を出し、× で空にする（`classes/typed-time.ts`）。スマートフォンではピッカーだけを開き、画面のキーボードは「キーボードで入力」を押したときだけ出す（`classes/use-picker-text-field.ts`） |
 | `kftl-dialog-host.vue` | メモ帳ダイアログの複数枚化。`show()` を呼ぶたびに1枚増える（配列に push して開くのは `rykv-dialog-host` と同じ形）。5画面はこれを1個置くだけでよい |
 | `mkfl-view.vue` | Mkfl ビュー |
 | `mi-kyou-count-calendar.vue` | Mi 件数カレンダー（検索条件に合致する日毎の件数表示） |

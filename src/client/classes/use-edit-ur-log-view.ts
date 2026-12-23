@@ -42,7 +42,6 @@ export function useEditURLogView(options: {
     const re_get_urlog_content: Ref<boolean> = ref(false)
     let is_re_get_chosen_by_user = false
     const show_kyou: Ref<boolean> = ref(false)
-    const show_related_date_menu = ref(false)
     const show_related_time_menu = ref(false)
 
     // ── CRUD relay handlers ──
@@ -300,11 +299,9 @@ export function useEditURLogView(options: {
         title,
         url,
         related_date_typed,
-        related_date_string,
         related_time_string,
         re_get_urlog_content,
         show_kyou,
-        show_related_date_menu,
         show_related_time_menu,
 
         // Methods

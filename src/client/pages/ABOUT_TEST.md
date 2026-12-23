@@ -2,7 +2,7 @@
 
 ## 概要
 
-ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、58 specファイル294テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
+ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、59 specファイル296テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
 
 ## E2E の書き方の規約
 
@@ -50,7 +50,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | 「タグ追加」を部分一致で探すと先に並ぶ「タグ履歴から追加」に当たる | `MENU` 定数は前後の空白だけ許した完全一致にしてある |
 | 各Editビューは「値が変わっていない」と `*_IS_NO_UPDATE_MESSAGE` を出して保存しない（リクエストも送らない） | 開いてそのまま保存するテストは書けない。必ず1項目変えてから保存する |
 | 新しいタグを含む保存は確認ダイアログを挟む（KFTL送信・タグ追加ダイアログの両方） | `confirmUnknownTagIfShown` が `submitKftlText` と `clickDialogButton` から呼ばれる |
-| 通知の時刻欄は readonly で、v-time-picker から選ばないと保存が通らない | `pickNotificationTime` |
+| 通知の時刻欄は最初は空で、時刻を入れないと保存が通らない | `pickNotificationTime` |
 | リポストはコンテキストメニューを押しただけでは作られず、確認ダイアログで確定が要る | `clickDialogButton(page, MENU.rekyou)` |
 | TimeIs の終了ボタンは通常のライフログ・タスク・実行中画面で利用できるが、共有・HTML出力では表示しない。終了ダイアログの確定ボタンは「保存」ではなく「終了」 | 終了操作のE2Eは Playing へ遷移して対象を絞ってから操作する |
 | KFTL の `、、` は以降の行をすべてテキスト本文として取り込む | 記録＋テキストを作りたい場合はコンテキストメニューでテキストを付ける |
@@ -75,7 +75,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 
 ## テストファイル一覧
 
-### E2E テスト（58 specファイル, 294テスト宣言）
+### E2E テスト（59 specファイル, 296テスト宣言）
 
 #### ページ表示・ナビゲーション系（16ファイル）
 
@@ -142,6 +142,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/kftl-tabs.spec.ts` | メモ帳のタブ（追加・切替・閉じる・localStorage への保存）と、IMEで確定してから改行したときの保存マーカー。**IME は CDP の `Input.imeSetComposition` でしか再現できない**（`pressSequentially` は中間の本文を必ず観測してしまい常に成功する） |
 | `src/client/__tests__/e2e/kftl-multi-dialog.spec.ts` | メモ帳ウィンドウを複数枚開く。タブの一覧と中身は共有シングルトン、「いま映しているタブ」だけがウィンドウごと |
 | `src/client/__tests__/e2e/dialog-autofocus.spec.ts` | ダイアログを開いたら最初のテキスト入力欄にカーソルが載ること（選び方の判定そのものは `unit/classes/dialog-autofocus.test.ts`） |
+| `src/client/__tests__/e2e/date-text-field.spec.ts` | 日付欄・時刻欄。PC では打った日付が入り、Enter でカレンダーが閉じ、開き直すとその月になること。スマートフォンでは、ダイアログを開いても欄に触れても画面のキーボードが出ず（`inputmode="none"`）、「キーボードで入力」を押したときだけ打てること |
 | `src/client/__tests__/e2e/sample-data-smoke.spec.ts` | 配布サンプルデータの起動スモーク。run-e2e.mjs がサンプルデータのコピーを home にした gkill_server を別ポートで起動し（URL は `GKILL_E2E_SAMPLE_URL`）、embed 配信のフロントエンドを開いただけで（入力なしで）`gkill_sample_data` として自動ログインされ（同じ PC からの自動ログイン。ADR-0715）、rykv に記録が出ること |
 | `src/client/__tests__/e2e/semantic-search.spec.ts` | 意味検索（ADR-0118）の画面から作成コマンドまでのつながり。モデルの無い本体の環境では「意味」が出ず And / Or の2択だけなこと（「意味」の列が残っていても同じで、同じ文のワード検索になる）、サンプル用のサーバ（run-e2e.mjs が `GKILL_E2E_SAMPLE_HOME` に試験用の小さなモデルを置く）では3択になり、作る前は未作成の件数が出て0件、`generate_semantic_cache` の後は記録が出て、期間の条件で先に絞り込まれること、And へ戻すとワード検索に戻ること、mi でも同じこと。「類似」に URL を貼って探せ、無い ID では0件になること、右クリックの「類似検索」が、ライフログビューでは右端の列、タスクと単独の記録の画面ではダイアログで開き、見つかった記録からもう一度探せること（PC とスマートフォンの幅）、意味・類似の列が自動で近い順になること（ADR-0128）、関連情報の「内容が似ている」が選んだ記録を起点にすること（ADR-0126）。**モデルの重みは乱数なので「近い記録が出ること」は確かめない** |
 | `src/client/__tests__/e2e/search-logic-toggle.spec.ts` | And / Or の切り替え（rykv のキーワード・タグ・状況のワード・状況タグ、mi のキーワード・タグ）。選んだほうが検索条件に入って送られること、同じほうをもう一度押しても外れないこと |
@@ -150,7 +151,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/plugin-config.spec.ts` | プラグイン設定の導線（ADR-0714）: 管理者は設定 → サーバ設定 → アカウント管理 → 行の「プラグイン設定」で5枚目のダイアログまで開いて「プラグインはまだありません」が出ること、一般利用者には設定画面に「サーバ設定」ボタンが出ないこと |
 | `src/client/__tests__/e2e/user-content-sandbox.spec.ts` | 取り込んだ HTML ファイルを `/files/` で開くと、中のスクリプトは動くが `document.cookie` と `localStorage` は例外になること（ADR-0711。CSP は `sandbox allow-scripts allow-downloads allow-modals` で `allow-same-origin` 無し）。合成の HTML を `/api/upload_files` で `Files` rep へ上げて開く。拡張子ごとのヘッダの値は Go の `handle_file_serve_test.go` / `handle_zip_cache_file_serve_test.go` が固定する |
 
-### Composable ユニットテスト（94ファイル）
+### Composable ユニットテスト（95ファイル）
 
 | ファイル | テスト内容 |
 |---------|-----------|
@@ -223,6 +224,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/rudbeckia-page-dialog-host.test.ts` | ポートの画面ウィンドウの一覧を持つホスト。同じ種類が上限に達したら、その種類で最後に開いた1枚を（ref 配列の添字ではなく）ダイアログの id で引いて前へ出すこと |
 | `src/client/__tests__/unit/composables/discard-changes-guard.test.ts` | 追加・編集のダイアログを閉じる前の確認（`useDiscardChangesGuard`）。触らずに閉じるときは確認しない、値を変えたら確認を出して閉じない、元に戻せば確認しない、ヘッダーの「透明」は見ない、23画面の配線（ADR-0429） |
 | `src/client/__tests__/unit/composables/time-text-field.test.ts` | 時刻欄の共通部品（`time-text-field.vue`）と打った文字の読み方（`parse_typed_time`）。9・930・9:30・全角を受け付け、読めない文字は値を変えずに理由を出し、× は `""` を渡すこと |
+| `src/client/__tests__/unit/composables/date-text-field.test.ts` | 日付欄の共通部品（`date-text-field.vue`）と打った文字の読み方（`parse_typed_date`）。同じ日なら知らせない、必須の欄は消しても値を変えない、× の欄は `null` を渡すこと。日付欄と時刻欄の両方で、スマートフォンでは `inputmode="none"` になり「キーボードで入力」を押したときだけ打てること |
 | `src/client/__tests__/unit/composables/context-menu-target.test.ts` | 右クリック（長押し）のメニューが開いている記録の印（`useContextMenuTarget`）。次にどこかを押すか Escape で外れること。記録全体を包む要素が、伝わる前の段階（capture）で右クリックを受けること（本文の部品が自分でメニューを開くため） |
 | `src/client/__tests__/unit/composables/kftl-tab-store.test.ts` | メモ帳のタブを持つ共有ストア（モジュールシングルトン。独立した `effectScope` の中で作らないと最初のコンポーネントの unmount で保存まで止まる） |
 | `src/client/__tests__/unit/composables/kyou-change-propagation.test.ts` | ポートで並べた画面のあいだの変更の通知（自分が出した通知は受けない・`reload_list` は、たまった通知の1回の処理につき1回にまとめる） |
