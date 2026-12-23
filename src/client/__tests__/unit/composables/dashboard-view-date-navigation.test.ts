@@ -41,7 +41,6 @@ vi.mock('@/classes/kyou-reload', () => ({
     new_reload_batch: vi.fn(() => 0),
     refresh_kyou: vi.fn().mockResolvedValue(null),
     refresh_kyou_in_list: vi.fn().mockResolvedValue(undefined),
-    build_mi_reload_query: vi.fn((query: unknown) => query),
 }))
 
 import { createApp, defineComponent, h, reactive } from 'vue'

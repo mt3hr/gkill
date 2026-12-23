@@ -70,7 +70,35 @@ describe('Kyou.reload が最新版からコピーするメタ情報', () => {
     await kyou.reload(true)
 
     expect(kyou.related_time.getTime()).toBe(old_time.getTime())
+    expect(kyou.data_type).toBe('timeis_end')
     expect(kyou.rep_name).toBe('RepB')
+  })
+
+  // 種類まで最新版のものにすると、別の記録を追加して行が描き直されただけで「終了」が「開始」に変わる
+  test('タスクの行は種類を保ち、チェックの行は更新日時・作成の行は作成日時を表示する', async () => {
+    const latest = await make_latest('mi_limit')
+    latest.create_time = old_time
+    mockApi.get_kyou = vi.fn().mockResolvedValue({ errors: [], kyou_histories: [latest] })
+    const check_row = await make_kyou('mi_check')
+    const create_row = await make_kyou('mirekyou_create')
+
+    await check_row.reload(true)
+    expect(check_row.data_type).toBe('mi_check')
+    expect(check_row.related_time.getTime()).toBe(new_time.getTime())
+
+    latest.data_type = 'mirekyou_check'
+    await create_row.reload(true)
+    expect(create_row.data_type).toBe('mirekyou_create')
+    expect(create_row.related_time.getTime()).toBe(old_time.getTime())
+  })
+
+  test('種類がまだ分からない記録には、最新版の種類を入れる', async () => {
+    const kyou = await make_kyou('')
+    mockApi.get_kyou = vi.fn().mockResolvedValue({ errors: [], kyou_histories: [await make_latest('timeis_start')] })
+
+    await kyou.reload(true)
+
+    expect(kyou.data_type).toBe('timeis_start')
   })
 
   test('取得に失敗したら何も書き換えない', async () => {

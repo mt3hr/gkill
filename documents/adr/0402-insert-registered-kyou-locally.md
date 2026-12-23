@@ -46,6 +46,9 @@ KFTL は送信全体を tx で包むが、**tx 中の `add_*` は `added_kyou` �
 **2026-12-13 追記:** 判定できない列と、引き直せなかったとき（`requested_reload_list`）の再検索は、[ADR-0424](0424-do-not-research-columns-on-added-kyou.md) でやめた。
 いまは再検索せず、再読込を促す通知を出す。その場で差し込む処理そのものはこの ADR のまま。
 
+**2026-12-24 追記:** 記録を**更新**したときも、打刻とタスク（MiReKyou を含む）は同じ組み立て方で一覧の行を作り直す（`replace_kyou_rows`）。
+詳しくは [ADR-0424](0424-do-not-research-columns-on-added-kyou.md) の同じ日の追記。
+
 ## Evidence
 
 実測なし — 構造からの判断（数十万件規模の再検索を、1件の判定に置き換える）。

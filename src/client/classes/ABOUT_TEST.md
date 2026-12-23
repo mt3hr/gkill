@@ -76,6 +76,7 @@ Vitest
 | `src/client/__tests__/unit/classes/kyou-card-text.test.ts` | 記録のカードの右上に種類の名前を出すこと（git・ファイルのフォルダ・プラグインは保管場所の名前のまま。`kyou-kind-name.ts`）と、行の数と記録の件数が違うときだけ一覧の件数に両方を出すこと（`kyou-count.ts`） |
 | `src/client/__tests__/unit/classes/exported-kyou-payload.test.ts` | 「HTML で出力」したファイルへ埋め込まれた JSON からのインスタンス生成。データクラスへ詰め替えて日時を `Date` へ戻すこと、列が `kyou_ids` の参照から本体へ解決されること（列をまたいで同じ記録を指すこと）、項目が欠けていても空で埋めること |
 | `src/client/__tests__/unit/classes/export-i18n.test.ts` | 出力 HTML の中のロケール（`export-i18n.ts`）。7言語だけを受け入れ（`is_supported_locale`）、ja・未対応のロケール・不正なメッセージでは埋め込みを適用しない（`apply_baked_locale`）。出力 HTML は通信をしないので、ja 以外のメッセージは埋め込みから読む |
+| `src/client/__tests__/unit/classes/kyou-row-refresh.test.ts` | 記録を更新したときの一覧の行の作り直し: 打刻の「終了」の行が「開始」に変わらない・終了すると「終了」の行が増える・非 Mi の列のタスクは再検索したときと同じ1行・条件に合わなくなった行は消さない |
 | `src/client/__tests__/unit/classes/kyou-local-insert-mi-parity.test.ts` | 上の mi 部分がサーバ側 `find_filter_mi_test.go` と同じ答えを出すこと（対で維持する） |
 | `src/client/__tests__/unit/classes/foldable-struct-check.test.ts` | チェック状態をツリーへ単一スキャンで適用すること（旧実装との等価性） |
 | `src/client/__tests__/unit/classes/use-context-menu-position.test.ts` | コンテキストメニューの表示位置（Vuetify の実測配置へ委ねるための状態管理） |

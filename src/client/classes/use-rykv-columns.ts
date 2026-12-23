@@ -17,7 +17,7 @@ import type { GkillError } from '@/classes/api/gkill-error'
 import type { GkillMessage } from '@/classes/api/gkill-message'
 import { Tag } from '@/classes/datas/tag'
 import delete_gkill_kyou_cache from '@/classes/delete-gkill-cache'
-import { build_mi_reload_query, new_reload_batch, refresh_kyou, refresh_kyou_in_list } from '@/classes/kyou-reload'
+import { new_reload_batch, refresh_kyou, refresh_kyou_in_list } from '@/classes/kyou-reload'
 import { useRegisteredKyouLocalInsert } from '@/classes/use-registered-kyou-local-insert'
 import { useRegisteredTagColumnFilter } from '@/classes/use-registered-tag-column-filter'
 import { take_reload_needed_messages } from '@/classes/reload-needed-notice'
@@ -26,7 +26,7 @@ import type { OpenedRykvDialog, RykvDialogKind, RykvDialogPayload } from '@/page
 import type { ComponentRef } from '@/classes/component-ref'
 import { effective_kyou_sort_type, KyouSortType } from '@/classes/api/find_query/kyou-sort-type'
 import { type SemanticScores, sort_kyous_in_place, to_sorted_kyous } from '@/classes/kyou-sort'
-import { remove_kyou_from_list_by_id } from '@/classes/kyou-local-insert'
+import { reload_query_of, remove_kyou_from_list_by_id, to_refreshed_row } from '@/classes/kyou-local-insert'
 import { collect_all_tag_names, reconcile_saved_column_tags } from '@/classes/saved-column-tag-reconcile'
 import { replace_unusable_semantic_text } from '@/classes/semantic-text-fallback'
 import { build_similar_kyous_column_query } from '@/classes/similar-kyous-query'
@@ -352,21 +352,17 @@ export function useRykvColumns(options: {
         emits('deleted_kyou', deleted_kyou)
     }
 
-    // 対象の Kyou が載っている列の検索条件を、Mi の再取得用に整えて返す。
+    // 対象の Kyou が載っている列の検索条件を返す。
     // focused_kyou と opened_dialogs は自分がどの列由来か知らないので、
-    // 列を総当たりして最初に見つかったものを使う。
-    //
-    // mi の対になる関数は `find_column_query_for(kyou_id)`（use-mi-columns.ts）。
-    // あちらは列のクエリが最初から Mi 用なので、そのまま返して data_type も取らない。
-    // rykv の列のクエリは for_mi=false なので、ここで build_mi_reload_query を通す。
-    function find_reload_query_for(kyou_id: string, data_type: string): FindKyouQuery | undefined {
+    // 列を総当たりして最初に見つかったものを使う（mi の対になる関数も同じ形）。
+    function find_column_query_for(kyou_id: string): FindKyouQuery | undefined {
         // ダイアログを開くたび・フォーカスKyouを取り直すたびに列を総当たりするので、
         // 元の配列を読む(リアクティブProxy越しだと1要素ごとにProxyを作ることになる)。
         for (let i = 0; i < match_kyous_list.value.length; i++) {
             const raw_list = toRaw(match_kyous_list.value[i])
             for (let j = 0; j < raw_list.length; j++) {
                 if (raw_list[j].id === kyou_id) {
-                    return build_mi_reload_query(querys.value[i], data_type)
+                    return querys.value[i]
                 }
             }
         }
@@ -410,27 +406,36 @@ export function useRykvColumns(options: {
                 // 列が再検索されていれば match_kyous_list[i] は別の配列になっており、
                 // ここで保持している target_list は誰も見ていないので書いても無害。
                 // 書き戻す位置は refresh_kyou_in_list が await のあとにidで取り直す。
-                column_reloads.push(refresh_kyou_in_list(target_list, kyou, {
-                    requested_at: requested_at,
-                    query: (kyou_in_list) => build_mi_reload_query(column_query, kyou_in_list.data_type),
-                }))
+                // 列の条件を渡すと、打刻の終了や予定の変更で行の数・日時が変わったとき、
+                // 並び順の位置へ入れ直す（再検索しない。ADR-0424）
+                const reload_column = async (): Promise<void> => {
+                    const is_changed = await refresh_kyou_in_list(target_list, kyou, {
+                        requested_at: requested_at,
+                        column_query: column_query,
+                    })
+                    if (is_changed) {
+                        refresh_column_dependents(column_query.query_id)
+                    }
+                }
+                column_reloads.push(reload_column())
             }
             await Promise.all(column_reloads)
         })();
         (async (): Promise<void> => {
             if (focused_kyou.value && focused_kyou.value.id === kyou.id) {
-                const reload_query = find_reload_query_for(kyou.id, focused_kyou.value.data_type)
-                const refreshed = await refresh_kyou(kyou, reload_query, requested_at)
+                const previous = focused_kyou.value
+                const column_query = find_column_query_for(kyou.id)
+                const refreshed = await refresh_kyou(kyou, reload_query_of(column_query), requested_at)
                 if (refreshed) {
-                    focused_kyou.value = refreshed
+                    focused_kyou.value = to_refreshed_row(refreshed, previous, column_query)
                 }
             }
         })();
         (async (): Promise<void> => {
             const target_dialogs = opened_dialogs.value.filter(dialog => dialog.kyou.id === kyou.id)
             const dialog_reloads = target_dialogs.map(async (target_dialog): Promise<void> => {
-                const reload_query = find_reload_query_for(kyou.id, target_dialog.kyou.data_type)
-                const refreshed = await refresh_kyou(kyou, reload_query, requested_at)
+                const column_query = find_column_query_for(kyou.id)
+                const refreshed = await refresh_kyou(kyou, reload_query_of(column_query), requested_at)
                 if (!refreshed) {
                     return
                 }
@@ -440,7 +445,10 @@ export function useRykvColumns(options: {
                 if (current_index === -1) {
                     return
                 }
-                opened_dialogs.value[current_index] = { ...opened_dialogs.value[current_index], kyou: refreshed }
+                opened_dialogs.value[current_index] = {
+                    ...opened_dialogs.value[current_index],
+                    kyou: to_refreshed_row(refreshed, target_dialog.kyou, column_query),
+                }
             })
             await Promise.all(dialog_reloads)
         })();
@@ -469,18 +477,21 @@ export function useRykvColumns(options: {
         querys: querys,
         match_kyous_list: match_kyous_list,
         onReloadNeeded: () => notify_reload_needed(),
-        onColumnMutated: (query_id: string) => {
-            const column_index = querys.value.findIndex(query => query.query_id === query_id)
-            if (column_index === -1 || column_index !== focused_column_index.value) {
-                return
-            }
-            if (is_focused_kyous_list_used()) {
-                update_focused_kyous_list(column_index)
-            }
-            // Dnoteは命令的にreloadするので、配列を変更しただけでは更新されない
-            reload_dnote_for_column(column_index)
-        },
+        onColumnMutated: (query_id: string) => refresh_column_dependents(query_id),
     })
+
+    // 列の行が増減・移動したあとに、その列を使っている件数カレンダーと Dnote を更新する
+    function refresh_column_dependents(query_id: string): void {
+        const column_index = querys.value.findIndex(query => query.query_id === query_id)
+        if (column_index === -1 || column_index !== focused_column_index.value) {
+            return
+        }
+        if (is_focused_kyous_list_used()) {
+            update_focused_kyous_list(column_index)
+        }
+        // Dnoteは命令的にreloadするので、配列を変更しただけでは更新されない
+        reload_dnote_for_column(column_index)
+    }
 
     // 利用者がその場で作った新しいタグを、開いている列の検索条件へ足す。
     // デフォルトクエリは「絞らない」を tags の具体的な一覧にして保存するので、

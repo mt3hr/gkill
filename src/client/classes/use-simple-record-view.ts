@@ -19,7 +19,7 @@ import type { SimpleRecordViewProps } from '@/pages/views/simple-record-view-pro
 import type { SimpleRecordViewEmits } from '@/pages/views/simple-record-view-emits'
 import { build_kyou_dialog_host_handlers } from '@/classes/kyou-view-relay'
 import { new_reload_batch, refresh_kyou, refresh_kyou_in_list } from '@/classes/kyou-reload'
-import { remove_kyou_from_list_by_id } from '@/classes/kyou-local-insert'
+import { remove_kyou_from_list_by_id, to_refreshed_row } from '@/classes/kyou-local-insert'
 import { useRegisteredKyouLocalInsert } from '@/classes/use-registered-kyou-local-insert'
 import { useScopedEnterForKFTL } from '@/classes/use-scoped-enter-for-kftl'
 import { useScopedCtrlVForClipboard } from '@/classes/use-scoped-ctrl-v-for-clipboard'
@@ -219,13 +219,14 @@ export function useSimpleRecordView(options: {
         const requested_at = new_reload_batch()
         const list = match_kyous_list.value[0]
         if (list) {
-            await refresh_kyou_in_list(list, kyou, { requested_at: requested_at })
+            // 条件を渡すと、打刻の終了などで行の数・日時が変わったとき、並び順の位置へ入れ直す（ADR-0424）
+            await refresh_kyou_in_list(list, kyou, { requested_at: requested_at, column_query: querys.value[0] })
         }
         for (let i = 0; i < opened_dialogs.value.length; i++) {
             if (opened_dialogs.value[i].kyou.id === kyou.id) {
                 const refreshed = await refresh_kyou(kyou, undefined, requested_at)
                 if (refreshed) {
-                    opened_dialogs.value[i] = { ...opened_dialogs.value[i], kyou: refreshed }
+                    opened_dialogs.value[i] = { ...opened_dialogs.value[i], kyou: to_refreshed_row(refreshed, opened_dialogs.value[i].kyou, querys.value[0]) }
                 }
             }
         }

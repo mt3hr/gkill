@@ -29,7 +29,6 @@ vi.mock('@/classes/use-dialog-history-stack', () => ({
 vi.mock('@/classes/use-scoped-enter-for-kftl', () => ({ useScopedEnterForKFTL: vi.fn() }))
 vi.mock('@/classes/use-scoped-ctrl-v-for-clipboard', () => ({ useScopedCtrlVForClipboard: vi.fn() }))
 vi.mock('@/classes/kyou-reload', () => ({
-  build_mi_reload_query: vi.fn((query: unknown) => query),
   new_reload_batch: vi.fn(() => 0),
   refresh_kyou: vi.fn().mockResolvedValue(null),
   refresh_kyou_in_list: vi.fn().mockResolvedValue(undefined),

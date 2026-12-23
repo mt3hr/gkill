@@ -15,8 +15,7 @@ vi.mock('@/classes/delete-gkill-cache', () => ({
 }))
 
 import delete_gkill_kyou_cache from '@/classes/delete-gkill-cache'
-import { build_mi_reload_query, is_kyou_reloading, new_reload_batch, refresh_kyou, refresh_kyou_in_list } from '@/classes/kyou-reload'
-import { MiSortType } from '@/classes/api/find_query/mi-sort-type'
+import { is_kyou_reloading, new_reload_batch, refresh_kyou, refresh_kyou_in_list } from '@/classes/kyou-reload'
 import type { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import type { Kyou, LoadAttachedDatasOptions } from '@/classes/datas/kyou'
 
@@ -41,6 +40,7 @@ interface FakeKyouOptions {
 function make_kyou(id: string, calls: Array<string>, options?: FakeKyouOptions) {
     const kyou = {
         id: id,
+        data_type: 'kmemo',
         is_typed_data_loaded: true,
         is_attached_tags_loaded: true,
         // 一覧の行は実行中TimeIsを読まない（show_attached_timeis=false）のがデフォルト
@@ -318,52 +318,5 @@ describe('refresh_kyou_in_list', () => {
         await refresh_kyou_in_list(list, as_kyou(target))
 
         expect(list[0]).toBe(as_kyou(target))
-    })
-
-    it('クエリを関数で渡すとリスト内の要素から導出できる', async () => {
-        const calls = new Array<string>()
-        const target = make_kyou('kyou-1', calls)
-        const list = [as_kyou(target)]
-        let resolved_with: Kyou | null = null
-
-        await refresh_kyou_in_list(list, as_kyou(target), {
-            query: (kyou_in_list) => { resolved_with = kyou_in_list; return undefined },
-        })
-
-        expect(resolved_with).toBe(as_kyou(target))
-    })
-})
-
-describe('build_mi_reload_query', () => {
-    function make_query(): FindKyouQuery {
-        const query = {
-            for_mi: false,
-            mi_sort_type: MiSortType.estimate_start_time,
-            clone(): FindKyouQuery {
-                return make_query()
-            },
-        }
-        return query as unknown as FindKyouQuery
-    }
-
-    it('mi以外のdata_typeではクエリを作らない', () => {
-        expect(build_mi_reload_query(make_query(), 'kmemo_create')).toBeUndefined()
-    })
-
-    it('mi_* から並び順を決める', () => {
-        expect(build_mi_reload_query(make_query(), 'mi_start')?.mi_sort_type).toBe(MiSortType.estimate_start_time)
-        expect(build_mi_reload_query(make_query(), 'mi_end')?.mi_sort_type).toBe(MiSortType.estimate_end_time)
-        expect(build_mi_reload_query(make_query(), 'mi_limit')?.mi_sort_type).toBe(MiSortType.limit_time)
-        expect(build_mi_reload_query(make_query(), 'mi_create')?.mi_sort_type).toBe(MiSortType.create_time)
-    })
-
-    // mirekyou を mi より先に判定しないと "rekyou_start" がプレフィックスとして残る
-    it('mirekyou_* も mi_* と同じ並び順になる', () => {
-        expect(build_mi_reload_query(make_query(), 'mirekyou_limit')?.mi_sort_type).toBe(MiSortType.limit_time)
-        expect(build_mi_reload_query(make_query(), 'mirekyou_end')?.mi_sort_type).toBe(MiSortType.estimate_end_time)
-    })
-
-    it('for_mi を立てる', () => {
-        expect(build_mi_reload_query(make_query(), 'mi_create')?.for_mi).toBe(true)
     })
 })

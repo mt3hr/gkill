@@ -27,7 +27,6 @@ vi.mock('@/classes/kyou-reload', () => ({
     refresh_kyou: vi.fn(),
     refresh_kyou_in_list: vi.fn().mockResolvedValue(undefined),
     new_reload_batch: vi.fn(() => 0),
-    build_mi_reload_query: vi.fn((query: unknown) => query),
 }))
 
 import { ref, toRaw } from 'vue'

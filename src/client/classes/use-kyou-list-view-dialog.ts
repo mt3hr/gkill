@@ -12,6 +12,7 @@ import type { OpenedRykvDialog, RykvDialogKind, RykvDialogPayload } from '@/page
 import { is_in_similar_kyous_column_view } from '@/classes/similar-kyous-column'
 import { build_kyou_dialog_relay } from '@/classes/kyou-view-relay'
 import { new_reload_batch, refresh_kyou, refresh_kyou_in_list } from '@/classes/kyou-reload'
+import { to_refreshed_row } from '@/classes/kyou-local-insert'
 import { close_dialog_via_history, close_dialogs_above, useDialogHistoryStack } from '@/classes/use-dialog-history-stack'
 
 export function useKyouListViewDialog(options: {
@@ -91,7 +92,7 @@ export function useKyouListViewDialog(options: {
     function replace_opened_dialog_kyou(dialog_id: string, kyou: Kyou): void {
         for (let i = 0; i < opened_dialogs.value.length; i++) {
             if (opened_dialogs.value[i].id === dialog_id) {
-                opened_dialogs.value[i] = { ...opened_dialogs.value[i], kyou: kyou }
+                opened_dialogs.value[i] = { ...opened_dialogs.value[i], kyou: to_refreshed_row(kyou, opened_dialogs.value[i].kyou) }
                 return
             }
         }

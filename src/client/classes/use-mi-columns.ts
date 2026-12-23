@@ -375,10 +375,8 @@ export function useMiColumns(options: {
     // focused_kyou と opened_dialogs は自分がどの列由来か知らないので、
     // 列を総当たりして最初に見つかったものを使う。
     //
-    // rykv の対になる関数は `find_reload_query_for(kyou_id, data_type)` で、
-    // あちらは列のクエリが Mi 用ではない（for_mi=false）ため
-    // `build_mi_reload_query` で for_mi / mi_sort_type を足してから返す。
-    // mi の列のクエリは最初から Mi 用なので、ここは列のクエリをそのまま返す。
+    // rykv の対になる関数も同じ形。ただし mi の列は for_mi なので、再取得のときに列の並び順の日時へ
+    // 直される（Kyou.reload）。rykv の列は行の種類ごとに組み立て直す（replace_kyou_rows）。
     //
     // スキャンは元の配列に対して行う。match_kyous_list は deep なリアクティブ ref なので、
     // そのまま `.some()` すると1要素ごとに track と Proxy 生成が走る
@@ -432,10 +430,13 @@ export function useMiColumns(options: {
                 // 列が再検索されていれば match_kyous_list[i] は別の配列になっており、
                 // ここで保持している target_list は誰も見ていないので書いても無害。
                 // 書き戻す位置は refresh_kyou_in_list が await のあとにidで取り直す。
-                column_reloads.push(refresh_kyou_in_list(target_list, kyou, {
-                    requested_at: requested_at,
-                    query: column_query,
-                }))
+                const reload_column = async (): Promise<void> => {
+                    await refresh_kyou_in_list(target_list, kyou, {
+                        requested_at: requested_at,
+                        column_query: column_query,
+                    })
+                }
+                column_reloads.push(reload_column())
             }
             await Promise.all(column_reloads)
         })();

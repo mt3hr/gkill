@@ -42,10 +42,7 @@ function build_refresh_group_key(query: FindKyouQuery): string {
 /**
  * 再取得に使うクエリ。
  *
- * `build_mi_reload_query` は使わない ―― あれは「既存行の data_type から
- * その列のソート種別を復元する」ための関数で、新規Kyouには列の mi_sort_type を
- * そのまま使うのが正しい。
- * 非mi列でクエリを渡すと `Kyou.reload` が `load_typed_mi()` を無条件に呼ぶため、
+ * 渡すのは mi の列だけ。非mi列でクエリを渡すと `Kyou.reload` が `load_typed_mi()` を無条件に呼ぶため、
  * kmemoに対して無駄な `/api/get_mi` が送られるうえ、rykv列に載るmiの related_time を
  * その列にとって誤った値へ書き換えてしまう。
  */

@@ -15,7 +15,7 @@ import { effective_kyou_sort_type, KyouSortType } from '@/classes/api/find_query
 import { compare_kyous } from '@/classes/kyou-sort'
 
 /**
- * 追加されたKyouを、列を再検索せずに正しい位置へ挿入するための判定と整列。
+ * 追加・更新されたKyouを、列を再検索せずに正しい位置へ入れるための判定と整列。
  *
  * `/api/get_kyou` はIDでの取得だけでFindQueryを受けないので、
  * 「その列の絞り込みに一致するか」はクライアントで判定するしかない。
@@ -691,6 +691,156 @@ export function decide_local_insert(kyou: Kyou, query: FindKyouQuery): LocalInse
         return { kind: 'skip' }
     }
     return { kind: 'insert', rows: [kyou] }
+}
+
+// ── Refresh ──
+
+/**
+ * 再取得に使う検索条件。for_mi の列だけが、並び順（`mi_sort_type`）で日時を決めるために使う。
+ * ほかの列では渡さない ―― 渡すと `Kyou.reload` が打刻やメモにも Mi の取得を送る。
+ */
+export function reload_query_of(column_query: FindKyouQuery | undefined): FindKyouQuery | undefined {
+    return column_query?.for_mi ? column_query : undefined
+}
+
+/** 1件の記録が、種類（打刻の開始・終了、Mi の作成・チェックなど）ごとに違う日時の行で出る種別か */
+function has_row_kinds(data_type: string): boolean {
+    return is_mi_data_type(data_type) || data_type.startsWith('timeis')
+}
+
+/**
+ * 取り直した記録を、一覧に出ていた行（row）と同じ種類の行にする。`kyou` を書き換える。
+ * その種類の日時が無くなっていたら（終了日時や期限を消したとき）、必ずある種類（打刻は開始、Mi は作成）の行にする。
+ * 型付きデータを読めていないときは日時が分からないので、出ていた行の日時を残す。
+ */
+function align_to_row_kind(kyou: Kyou, row: Kyou): void {
+    kyou.data_type = row.data_type
+    if (row.data_type.startsWith('timeis')) {
+        const timeis = kyou.typed_timeis
+        if (!timeis) {
+            kyou.related_time = row.related_time
+        } else if (row.data_type === 'timeis_end' && timeis.end_time !== null) {
+            kyou.related_time = timeis.end_time
+        } else {
+            kyou.data_type = 'timeis_start'
+            kyou.related_time = timeis.start_time
+        }
+        return
+    }
+    const task = get_typed_task(kyou)
+    if (!task) {
+        kyou.related_time = row.related_time
+        return
+    }
+    const projection = collect_mi_projection_times(task)
+        .find(candidate => row.data_type.endsWith(MI_PROJECTION_SUFFIXES[candidate.included_key]))
+    if (projection && projection.time !== null) {
+        kyou.related_time = projection.time
+        return
+    }
+    kyou.data_type = is_mi_re_kyou_data_type(row.data_type) ? 'mirekyou_create' : 'mi_create'
+    kyou.related_time = task.create_time
+}
+
+/**
+ * 取り直した記録が列に出る行を、追加したとき（`decide_local_insert`）と同じ決まりで組み立てる。
+ * 組み立てられないときは null。列の条件を画面側で判定できないときと、条件に合わなくなったときがある
+ * （どちらも、出ている行を消さずに中身だけ新しくする。ADR-0424）。
+ */
+function build_column_rows(refreshed: Kyou, column_query: FindKyouQuery | undefined): Array<Kyou> | null {
+    if (!column_query) {
+        return null
+    }
+    const kyou = refreshed.clone()
+    if (kyou.data_type.startsWith('timeis') && kyou.typed_timeis) {
+        // decide_local_insert は開始の行を受け取る。取り直した記録は、もとの行の種類を保っている
+        kyou.data_type = 'timeis_start'
+        kyou.related_time = kyou.typed_timeis.start_time
+    }
+    const decision = decide_local_insert(kyou, column_query)
+    return decision.kind === 'insert' ? decision.rows : null
+}
+
+/** 種類を保ったまま、中身だけ新しくした行 */
+function build_aligned_row(refreshed: Kyou, row: Kyou): Kyou {
+    const next_row = refreshed.clone()
+    align_to_row_kind(next_row, row)
+    return next_row
+}
+
+/**
+ * 一覧に出ている記録（同じ id の行すべて）を、取り直した記録で差し替える。
+ * 行の数か位置が変わったら true。行が無ければ何もしない。
+ *
+ * 打刻と Mi は、終了・予定・更新で行の数と日時が変わるので、`column_query` を渡した一覧では行を組み立て直して
+ * 並び順の位置へ入れる。位置が変わらない行は、その場で差し替える。
+ * それ以外の記録と、for_mi 列（並び順の日時は `Kyou.reload` が決めている）は、同じ位置で差し替えるだけ。
+ *
+ * **in-place で splice すること**（理由は `insert_kyou_rows_sorted`）。
+ */
+export function replace_kyou_rows(list: Array<Kyou>, refreshed: Kyou, column_query?: FindKyouQuery): boolean {
+    // スキャンは元の配列に対して行う（理由は insert_kyou_rows_sorted）。書き込みは必ず list に対して行うこと
+    const raw_list = toRaw(list)
+    const indexes = new Array<number>()
+    for (let i = 0; i < raw_list.length; i++) {
+        if (raw_list[i].id === refreshed.id) {
+            indexes.push(i)
+        }
+    }
+    if (indexes.length === 0) {
+        return false
+    }
+    if (!has_row_kinds(refreshed.data_type) || column_query?.for_mi) {
+        // 同じインスタンスを複数の行に置くと、あとの load_typed_datas 等で副作用が出る
+        indexes.forEach(index => list.splice(index, 1, refreshed.clone()))
+        return false
+    }
+
+    const column_rows = build_column_rows(refreshed, column_query)
+    if (column_query && column_rows) {
+        const next_rows = indexes.map(index => column_rows.find(row =>
+            row.data_type === raw_list[index].data_type
+            && compare_kyou_for_query(row, raw_list[index], column_query) === 0))
+        const stays_in_place = indexes.length === column_rows.length && next_rows.every(row => row !== undefined)
+        if (!stays_in_place) {
+            remove_kyou_from_list_by_id(list, refreshed.id)
+            insert_kyou_rows_sorted(list, column_rows, column_query)
+            return true
+        }
+        next_rows.forEach((row, i) => list.splice(indexes[i], 1, row as Kyou))
+        return false
+    }
+
+    let is_removed = false
+    const has_start_row = indexes.some(index => raw_list[index].data_type === 'timeis_start')
+    // 後ろから見るので、取り除いてもまだ見ていない側の位置はずれない
+    for (const index of indexes.reverse()) {
+        const next_row = build_aligned_row(refreshed, raw_list[index])
+        const lost_end_time = raw_list[index].data_type === 'timeis_end' && next_row.data_type === 'timeis_start'
+        if (lost_end_time && has_start_row) {
+            // 終了日時を消した打刻。開始の行がもう出ているので、開始の行を2つにしない
+            list.splice(index, 1)
+            is_removed = true
+            continue
+        }
+        list.splice(index, 1, next_row)
+    }
+    return is_removed
+}
+
+/**
+ * 一覧の外（詳細・ダイアログ）に出している1行を、取り直した記録で差し替えるときの新しい行。
+ * `column_query` には、その行が載っていた列の条件を渡す（分からなければ省く）。
+ */
+export function to_refreshed_row(refreshed: Kyou, previous: Kyou, column_query?: FindKyouQuery): Kyou {
+    if (!has_row_kinds(refreshed.data_type) || column_query?.for_mi) {
+        return refreshed
+    }
+    const column_rows = build_column_rows(refreshed, column_query)
+    if (column_rows) {
+        return column_rows.find(row => row.data_type === previous.data_type) ?? column_rows[0]
+    }
+    return build_aligned_row(refreshed, previous)
 }
 
 /**

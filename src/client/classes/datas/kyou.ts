@@ -72,6 +72,16 @@ export type LoadAttachedDatasOptions = {
     include_timeis?: boolean
 }
 
+/**
+ * どちらも、1件の記録が種類（開始・終了など）ごとに別の行になる、同じ種別の記録か。
+ * mirekyou は mi で始まるので、必ず先に見る
+ */
+function is_same_multi_row_family(data_type: string, latest_data_type: string): boolean {
+    const family = ["timeis", "mirekyou", "mi"].find(prefix => data_type.startsWith(prefix))
+    const latest_family = ["timeis", "mirekyou", "mi"].find(prefix => latest_data_type.startsWith(prefix))
+    return family !== undefined && family === latest_family
+}
+
 export class Kyou extends InfoBase {
     is_deleted: boolean
     image_source: string
@@ -654,14 +664,24 @@ export class Kyou extends InfoBase {
         // 出力順で決まる1行を返すので、無条件にコピーすると終了の行が開始時刻に変わってしまい、Mi を更新すると日時の表示が間違う
         // （それで 2026-05 に代入ごと外したが、そのせいでメモ等の関連日時を編集しても一覧の日時が古いままだった）。
         // Mi の並び替え用の関連日時は、下の query の分岐が型別データから決め直す。
+        // **行の種類も、同じ理由で最新版のものに置き換えない。** 置き換えると、行を描き直しただけで「終了」が「開始」に変わる。
+        // 終了・期限などの日時は型付きデータを読まないと分からないので、行を差し替える側
+        // （kyou-local-insert.ts の replace_kyou_rows / to_refreshed_row）が決め直す。
+        const keeps_row_kind = is_same_multi_row_family(this.data_type, latest_kyou.data_type)
         if (latest_kyou.data_type === this.data_type) {
             this.related_time = latest_kyou.related_time
+        } else if (keeps_row_kind && this.data_type.endsWith("_check")) {
+            this.related_time = latest_kyou.update_time
+        } else if (keeps_row_kind && this.data_type.endsWith("_create")) {
+            this.related_time = latest_kyou.create_time
         }
         this.is_deleted = latest_kyou.is_deleted
         this.id = latest_kyou.id
         this.rep_name = latest_kyou.rep_name
         this.update_time = latest_kyou.update_time
-        this.data_type = latest_kyou.data_type
+        if (!keeps_row_kind) {
+            this.data_type = latest_kyou.data_type
+        }
         this.create_time = latest_kyou.create_time
         this.create_app = latest_kyou.create_app
         this.create_device = latest_kyou.create_device

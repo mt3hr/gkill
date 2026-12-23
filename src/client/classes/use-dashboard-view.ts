@@ -296,7 +296,7 @@ export function useDashboardView(options: {
         const requested_at = requested_at_arg ?? new_reload_batch()
         await refresh_kyou_in_list(mi_kyous.value, kyou, {
             requested_at: requested_at,
-            query: mi_kyou_query.value,
+            column_query: mi_kyou_query.value,
             replace: (next_list) => { mi_kyous.value = next_list },
         })
         // こちらは replace を渡さない（デフォルトの in-place splice）。

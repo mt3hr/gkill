@@ -45,7 +45,6 @@ vi.mock('@/classes/kyou-reload', () => ({
     new_reload_batch: vi.fn(),
     refresh_kyou: vi.fn(),
     refresh_kyou_in_list: vi.fn(),
-    build_mi_reload_query: vi.fn((query: unknown) => query),
 }))
 
 import { createApp, defineComponent, h, reactive } from 'vue'
@@ -69,7 +68,7 @@ const refresh_kyou_in_list_mock = vi.mocked(refresh_kyou_in_list)
 
 interface RefreshInListOptions {
     requested_at?: number
-    query?: unknown
+    column_query?: unknown
     replace?: (next_list: Array<Kyou>) => void
 }
 
@@ -463,7 +462,7 @@ describe('reload_kyou', () => {
         await view.reload_kyou(make_kyou('kyou-1', 'mi_create'))
 
         const options = refresh_kyou_in_list_mock.mock.calls[0][2] as RefreshInListOptions
-        const query = options.query as FindKyouQuery
+        const query = options.column_query as FindKyouQuery
         expect(query, 'Mi リストの再取得に検索条件を渡していない').toBeTruthy()
         expect(query.for_mi).toBe(true)
     })

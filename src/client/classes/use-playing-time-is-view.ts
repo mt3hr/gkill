@@ -18,7 +18,7 @@ import { new_reload_batch, refresh_kyou, refresh_kyou_in_list } from '@/classes/
 import type { KyouChange } from '@/classes/kyou-change-bus'
 import { useKyouChangeSubscriber } from '@/classes/use-kyou-change-subscriber'
 import type { ComponentRef } from '@/classes/component-ref'
-import { remove_kyou_from_list_by_id } from '@/classes/kyou-local-insert'
+import { remove_kyou_from_list_by_id, to_refreshed_row } from '@/classes/kyou-local-insert'
 import type { Text } from '@/classes/datas/text'
 import type { Notification } from '@/classes/datas/notification'
 
@@ -138,14 +138,14 @@ export function usePlayingTimeIsView(options: {
         if (focused_kyou.value && focused_kyou.value.id === kyou.id) {
             const refreshed = await refresh_kyou(kyou, undefined, requested_at)
             if (refreshed) {
-                focused_kyou.value = refreshed
+                focused_kyou.value = to_refreshed_row(refreshed, focused_kyou.value)
             }
         }
         for (let i = 0; i < opened_dialogs.value.length; i++) {
             if (opened_dialogs.value[i].kyou.id === kyou.id) {
                 const refreshed = await refresh_kyou(kyou, undefined, requested_at)
                 if (refreshed) {
-                    opened_dialogs.value[i] = { ...opened_dialogs.value[i], kyou: refreshed }
+                    opened_dialogs.value[i] = { ...opened_dialogs.value[i], kyou: to_refreshed_row(refreshed, opened_dialogs.value[i].kyou) }
                 }
             }
         }

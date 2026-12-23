@@ -97,6 +97,17 @@ dev で未完了のタスクを足すと差し込み直後は2行、再検索す
 Mi と違って代表の1行にまとめないのは、サーバの検索結果でも2行のまま出るため。
 終了時刻が分からない（型付きデータが読めない）ときは、従来どおり判定できないものとして通知を出す。
 
+**2026-12-24 追記:** 記録を**更新**したときも、打刻とタスク（MiReKyou も）は追加と同じ組み立て方で行を作り直すようにした（`kyou-local-insert.ts` の `replace_kyou_rows`）。
+それまでは、取り直した記録で今ある行をそのまま置き換えていた。1件が複数の行になる種類では、これで3つの食い違いが起きていた。
+
+- 打刻の取り直しは常に開始の行（`timeis_start`）を返すので、別の記録を足しただけで「終了」の行が「開始」に変わる
+- 実行中の打刻を終了しても、終了の行は再読込するまで出ない
+- 予定のない未完了のタスクは、編集の直後だけ作成日時で出て、再読込すると更新日時に変わる
+
+更新では、列の条件に合わなくなった行や、条件を判定できない列の行を**消さない**。種類を保ったまま中身だけ差し替える
+（編集した記録が目の前から消えると、消えた理由が分からない）。再検索も通知もしない。行の数か位置が変わったときは、件数カレンダーと Dnote を手元の記録で更新し直す。
+編集したタスクは、非 Mi の列では更新日時の位置へ動く。再読込したあとの位置と同じ。
+
 ## Evidence
 
 実測なし — 利用者の判断と、構造からの判断（追加1件ごとのフル検索を、1件の判定と通知に置き換える）。
@@ -104,6 +115,7 @@ Mi と違って代表の1行にまとめないのは、サーバの検索結果�
 ## Related tests
 
 - `src/client/__tests__/unit/classes/reload-needed-notice.test.ts`
+- `src/client/__tests__/unit/classes/kyou-row-refresh.test.ts`（更新したときの行の作り直し）
 - `src/client/__tests__/unit/classes/kyou-local-insert.test.ts`（打刻がどの行として出るか・rep とタグで外れる記録・非 Mi の列へ Mi を代表の1行で差し込む）
 - `src/server/gkill/api/find_filter_mi_test.go`（`TestReplaceLatestKyouInfos_NonMiColumnCollapsesMiToRepresentative`。サーバ側の代表の選び方）
 - `src/client/__tests__/unit/composables/registered-kyou-local-insert.test.ts`（rykv・mi 両方。再検索しない・通知は1回の追加につき1件）

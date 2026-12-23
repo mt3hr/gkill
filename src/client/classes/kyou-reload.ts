@@ -4,8 +4,8 @@
 import { reactive, toRaw } from 'vue'
 import type { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import type { Kyou } from '@/classes/datas/kyou'
-import { MiSortType } from '@/classes/api/find_query/mi-sort-type'
 import delete_gkill_kyou_cache from '@/classes/delete-gkill-cache'
+import { reload_query_of, replace_kyou_rows } from '@/classes/kyou-local-insert'
 
 /**
  * Kyou 1件を最新化する唯一の手順。
@@ -24,27 +24,25 @@ import delete_gkill_kyou_cache from '@/classes/delete-gkill-cache'
  *   4. `load_all(query, true)` で種別データと添付データを強制的に取り直す
  */
 
-// ── Query resolution ──
-
-export type KyouReloadQuery = FindKyouQuery | undefined
-
-/**
- * 再取得に使うクエリ。
- * rykv だけは「列のクエリ × リスト要素の data_type」から導出する必要があるので、
- * 値ではなく関数も受け取れるようにしている。
- */
-export type KyouReloadQueryResolver = KyouReloadQuery | ((kyou_in_list: Kyou) => KyouReloadQuery)
+// ── Options ──
 
 export interface RefreshKyouInListOptions {
-    query?: KyouReloadQueryResolver
+    /**
+     * その一覧の検索条件。
+     *
+     * 打刻と Mi は、終了・予定・更新で行の数と日時が変わる。渡すと、取り直した記録から行を組み立て直して
+     * 並び順の位置へ入れる（ADR-0424）。渡さない一覧は、出ている行の種類を保って中身だけ差し替える。
+     * for_mi の条件は、並び順の日時を決めるために再取得にも使う。
+     */
+    column_query?: FindKyouQuery
     /**
      * 取り直した Kyou をリストへ書き戻す方法。
      *
      * 省略時は元の配列を in-place で splice する。
      * `KyouListViewDialog` / `UploadFileView` は `model_value` が親の配列そのものなので
      * in-place でないと親と縁が切れる。
-     * 逆に rykv / mi / playing / shared-mi は `Ref<Array<...>>` への copy-on-write で
-     * リアクティブな更新を使っていないので、そちらは `replace` を渡すこと。
+     * rykv / mi の列も in-place（focused_kyous_list が同じ配列を指している）。
+     * 配列そのものを `Ref` に持ち、ほかから指されていない画面（dashboard / playing / shared-mi）だけ `replace` を渡す。
      */
     replace?: (next_list: Array<Kyou>) => void
     /**
@@ -53,34 +51,6 @@ export interface RefreshKyouInListOptions {
      * それらに同じ値を渡すと1回の通信にまとまる。
      */
     requested_at?: number
-}
-
-/**
- * Mi の並び順はクエリの `mi_sort_type` で決まるので、再取得にも同じ条件を渡す必要がある。
- * mi 以外の data_type では undefined を返す（クエリなしで引く）。
- */
-export function build_mi_reload_query(base_query: FindKyouQuery, data_type: string): FindKyouQuery | undefined {
-    if (!data_type.startsWith("mi")) {
-        return undefined
-    }
-    const query = base_query.clone()
-    query.for_mi = true
-    // MiReKyouはmirekyou_*で来るのでプレフィックスを外して同じ扱いにする
-    const suffix = data_type.startsWith("mirekyou_") ? data_type.slice("mirekyou_".length) : data_type.slice("mi_".length)
-    switch (suffix) {
-        case "start": query.mi_sort_type = MiSortType.estimate_start_time; break
-        case "end": query.mi_sort_type = MiSortType.estimate_end_time; break
-        case "limit": query.mi_sort_type = MiSortType.limit_time; break
-        default: query.mi_sort_type = MiSortType.create_time; break
-    }
-    return query
-}
-
-function resolve_query(resolver: KyouReloadQueryResolver | undefined, kyou_in_list: Kyou): KyouReloadQuery {
-    if (typeof resolver === 'function') {
-        return resolver(kyou_in_list)
-    }
-    return resolver
 }
 
 // ── In-flight coalescing ──
@@ -258,58 +228,30 @@ export async function refresh_kyou(kyou: Kyou, query?: FindKyouQuery, requested_
 /**
  * リスト内の同じ id の Kyou を最新化して差し替える。
  * id が一致する要素が無ければ何もしない（リクエストも飛ばさない）。
+ *
+ * @returns 行の数か位置が変わったら true（打刻の終了で終了の行が増えた、など）
  */
-export async function refresh_kyou_in_list(list: Array<Kyou>, kyou: Kyou, options?: RefreshKyouInListOptions): Promise<void> {
+export async function refresh_kyou_in_list(list: Array<Kyou>, kyou: Kyou, options?: RefreshKyouInListOptions): Promise<boolean> {
     // スキャンは元の配列に対して行う。listはdeepなref配下のリアクティブProxyなので、
-    // list[i] をそのまま読むと1要素ごとに track と toReactive が走り、
-    // 要素ぶんのProxyを確保する(数十万件の列では影響が大きい)。読み取りだけなので結果は同じ。
-    // ★書き戻し(splice)は必ずリアクティブな list に対して行うこと。
-    const raw_list = toRaw(list)
-    let first_index = -1
-    for (let i = 0; i < raw_list.length; i++) {
-        if (raw_list[i].id === kyou.id) {
-            first_index = i
-            break
-        }
-    }
-    if (first_index === -1) {
-        return
+    // そのまま読むと1要素ごとに track と toReactive が走り、
+    // 要素ぶんのProxyを確保する(数十万件の列では影響が大きい)。読み取りだけなので結果は同じ
+    if (!toRaw(list).some(row => row.id === kyou.id)) {
+        return false
     }
 
-    const query = resolve_query(options?.query, raw_list[first_index])
-    const refreshed = await refresh_kyou(kyou, query, options?.requested_at)
+    const refreshed = await refresh_kyou(kyou, reload_query_of(options?.column_query), options?.requested_at)
     if (!refreshed) {
-        return
+        return false
     }
 
-    // 書き戻す位置は**awaitのあとに取り直す**。
+    // 書き戻す位置は**awaitのあとに取り直す**（replace_kyou_rows が id で探す）。
     // 待っている間に1件だけの挿入や削除でリストが動きうるので、
-    // 待つ前のインデックスで splice すると別の行を上書きする。idで取り直せばずれない。
-    const raw_list_after_await = toRaw(list)
-    // 同一インスタンスを複数行に置くとあとのload_typed_datas等で副作用が出るのでクローンする
-    let used_refreshed = false
-    const next_kyou_for = (): Kyou => {
-        if (used_refreshed) {
-            return refreshed.clone()
-        }
-        used_refreshed = true
-        return refreshed
-    }
-
+    // 待つ前のインデックスで splice すると別の行を上書きする
     if (options?.replace) {
         const next_list = [...list]
-        for (let i = 0; i < next_list.length; i++) {
-            if (next_list[i].id === kyou.id) {
-                next_list[i] = next_kyou_for()
-            }
-        }
+        const is_changed = replace_kyou_rows(next_list, refreshed, options.column_query)
         options.replace(next_list)
-        return
+        return is_changed
     }
-
-    for (let i = 0; i < raw_list_after_await.length; i++) {
-        if (raw_list_after_await[i].id === kyou.id) {
-            list.splice(i, 1, next_kyou_for())
-        }
-    }
+    return replace_kyou_rows(list, refreshed, options?.column_query)
 }
