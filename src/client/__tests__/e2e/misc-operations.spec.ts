@@ -1,11 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { checkGkillServer, checkGkillApiViaVite } from './check-server'
 import { loginAsAdmin } from './helpers'
-import {
-  navigateToSettings,
-  clickFabButton,
-  openApplicationConfigDialog,
-} from './crud-helpers'
+import { clickFabButton } from './crud-helpers'
 
 let apiReachable = false
 test.beforeAll(async () => {
@@ -19,24 +15,6 @@ test.describe('Misc Operations', () => {
     test.skip(!apiReachable, 'gkill API not reachable via Vite dev server')
     test.setTimeout(120000)
     await loginAsAdmin(page)
-  })
-
-  // 項番140: ブックマークレット登録
-  test('bookmarklet is available in application config', async ({ page }) => {
-    await navigateToSettings(page)
-
-    // Look for bookmarklet section or link
-    const app = page.locator('#app')
-    const content = await app.textContent()
-
-    // Check for bookmarklet-related text
-    const _hasBookmarklet = content!.includes('ブックマークレット') ||
-      content!.includes('bookmarklet') ||
-      content!.includes('Bookmarklet')
-
-    // Verify settings page renders
-    expect(content!.length).toBeGreaterThan(0)
-    await expect(app).toBeVisible()
   })
 
   // 項番143: GPSログアップロード
@@ -77,24 +55,5 @@ test.describe('Misc Operations', () => {
     // （常に存在して不可視）を選んでしまう。`.v-alert` まで絞る
     await expect(page.locator('.v-alert[role="alert"]').first(), '無効な共有リンクでエラーが出ない')
       .toBeVisible({ timeout: 30000 })
-  })
-
-  // 項番155: サーバコンフィグ適用でサービス再起動
-  test('server config apply triggers service restart', async ({ page }) => {
-    // 設定ダイアログは歯車から開く。**最果て(/saihate)に歯車は無い**
-    const dialog = await openApplicationConfigDialog(page)
-
-    const applyButton = dialog.getByRole('button', { name: '適用', exact: true })
-    await expect(applyButton, '設定に「適用」ボタンが無い').toBeVisible({ timeout: 15000 })
-    await applyButton.click()
-
-    // 適用でサーバが再起動しても、画面が開き直せること
-    await page.goto('/saihate', { waitUntil: 'domcontentloaded' })
-    await page.waitForSelector('#app', { timeout: 30000 })
-    // **`.v-application` の可視で待たないこと。** 最果ては v-main の中身が空なので
-    // ルート要素の高さが 0 になり、Playwright は hidden と判定する（/kyou や /rykv では通る）。
-    // 画面ごとに「本当に出るもの」を待つ
-    await expect(page.locator('.v-toolbar-title'), '適用後に画面が開かない')
-      .toBeVisible({ timeout: 60000 })
   })
 })

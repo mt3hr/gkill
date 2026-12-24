@@ -198,6 +198,27 @@ class MainActivityUnitTest {
     }
 
     /**
+     * 旧データの複製に失敗したら、案内を出してそこで止まり、保存先の作成・migrate・サーバの起動へ進まない。
+     * 進むと空の保存先に新しいデータが作られ、次の起動では「中身あり」と見なされて旧データが二度と複製されない。
+     */
+    @Test
+    fun startGkillServer_stopsWhenOldDataCopyFails() {
+        val code = mainActivityCode()
+        val start = blockAfter(code, "private fun startGkillServer()")
+        val copyFailed = blockAfter(start, "if (!migrateAppPrivateHome(gkillHomeDir))")
+        assertTrue("失敗を画面で知らせること: $copyFailed", copyFailed.contains("R.string.toast_copy_old_data_failed"))
+        assertTrue("失敗したらスレッドを抜けること: $copyFailed", copyFailed.endsWith("return@Thread"))
+        assertTrue(
+            "保存先を作るのは複製の後: $start",
+            start.indexOf("migrateAppPrivateHome(") < start.indexOf("gkillHomeDir.mkdirs()")
+        )
+
+        val copy = blockAfter(code, "private fun migrateAppPrivateHome(")
+        val onError = blockAfter(copy, "catch (e: Exception)")
+        assertTrue("複製の例外は false で返すこと: $onError", onError.endsWith("false"))
+    }
+
+    /**
      * 移行の途中で Activity が作り直されても、killExistingGkillServer が migrate を kill -9 しないこと。
      */
     @Test

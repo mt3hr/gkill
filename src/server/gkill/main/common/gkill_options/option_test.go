@@ -6,78 +6,27 @@ import (
 	"time"
 )
 
-func TestDefaultGkillHomeDir(t *testing.T) {
-	if GkillHomeDir == "" {
-		t.Error("GkillHomeDir should not be empty")
-	}
-	if GkillHomeDir != "$HOME/gkill" {
-		t.Errorf("GkillHomeDir = %q, want $HOME/gkill", GkillHomeDir)
-	}
-}
-
-func TestDefaultConfigDir(t *testing.T) {
-	if ConfigDir != "$HOME/gkill/configs" {
-		t.Errorf("ConfigDir = %q, want $HOME/gkill/configs", ConfigDir)
-	}
-}
-
-func TestDefaultCacheDir(t *testing.T) {
-	if CacheDir != "$HOME/gkill/caches" {
-		t.Errorf("CacheDir = %q, want $HOME/gkill/caches", CacheDir)
-	}
-}
-
-func TestDefaultLogDir(t *testing.T) {
-	if LogDir != "$HOME/gkill/logs" {
-		t.Errorf("LogDir = %q, want $HOME/gkill/logs", LogDir)
-	}
-}
-
-func TestDefaultSkillsDir(t *testing.T) {
-	if SkillsDir != "$HOME/gkill/skills" {
-		t.Errorf("SkillsDir = %q, want $HOME/gkill/skills", SkillsDir)
-	}
-}
-
-func TestDefaultToolsDir(t *testing.T) {
-	if ToolsDir != "$HOME/gkill/tools" {
-		t.Errorf("ToolsDir = %q, want $HOME/gkill/tools", ToolsDir)
-	}
-}
-
-func TestDefaultIsCacheInMemory(t *testing.T) {
-	if !IsCacheInMemory {
-		t.Error("IsCacheInMemory should default to true")
-	}
-}
-
-func TestDefaultDisableTLSForce(t *testing.T) {
-	if DisableTLSForce {
-		t.Error("DisableTLSForce should default to false")
-	}
-}
-
-func TestDefaultGoroutinePool(t *testing.T) {
-	if GoroutinePool != runtime.NumCPU() {
-		t.Errorf("GoroutinePool = %d, want %d", GoroutinePool, runtime.NumCPU())
-	}
-}
-
-func TestDefaultCacheClearCountLimit(t *testing.T) {
-	if CacheClearCountLimit != 3000 {
-		t.Errorf("CacheClearCountLimit = %d, want 3000", CacheClearCountLimit)
-	}
-}
-
-func TestDefaultCacheUpdateDuration(t *testing.T) {
-	if CacheUpdateDuration != 1*time.Minute {
-		t.Errorf("CacheUpdateDuration = %v, want 1m", CacheUpdateDuration)
-	}
-}
-
-func TestDefaultServerAddress(t *testing.T) {
-	if ServerAddress != "" {
-		t.Errorf("ServerAddress = %q, want empty", ServerAddress)
+func TestDefaults(t *testing.T) {
+	for _, tt := range []struct {
+		name      string
+		got, want any
+	}{
+		{"GkillHomeDir", GkillHomeDir, "$HOME/gkill"},
+		{"ConfigDir", ConfigDir, "$HOME/gkill/configs"},
+		{"CacheDir", CacheDir, "$HOME/gkill/caches"},
+		{"LogDir", LogDir, "$HOME/gkill/logs"},
+		{"SkillsDir", SkillsDir, "$HOME/gkill/skills"},
+		{"ToolsDir", ToolsDir, "$HOME/gkill/tools"},
+		{"IsCacheInMemory", IsCacheInMemory, true},
+		{"DisableTLSForce", DisableTLSForce, false},
+		{"GoroutinePool", GoroutinePool, runtime.NumCPU()},
+		{"CacheClearCountLimit", CacheClearCountLimit, int64(3000)},
+		{"CacheUpdateDuration", CacheUpdateDuration, time.Minute},
+		{"ServerAddress", ServerAddress, ""},
+	} {
+		if tt.got != tt.want {
+			t.Errorf("%s = %v, want %v", tt.name, tt.got, tt.want)
+		}
 	}
 }
 

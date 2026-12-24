@@ -4,6 +4,7 @@ import { loginAsAdmin } from './helpers'
 import {
   submitKftlText, navigateToRykv,
   makeUniqueLabel, waitForKyouByText, searchByKeyword,
+  clickFabButton, clickContextMenuItem, MENU,
 } from './crud-helpers'
 
 /**
@@ -166,6 +167,47 @@ test.describe('Dialog History Invariants', () => {
 
     // 遷移が実行されること (会計バグがあると /rykv のまま止まる)
     await page.waitForURL(/\/mi/, { timeout: 15000 })
+  })
+
+  // 閉じ方（×・Escape・戻る）はそれぞれ別の道を通るので、1つでもつなぎ忘れると、そこだけ入力が消える
+  test('入力した内容があるまま閉じようとすると、× でも Escape でも戻るでも、閉じる前に確認する', async ({ page }) => {
+    await navigateToRykv(page)
+    const dialogs = page.locator('.gkill-floating-dialog')
+    const confirm = page.locator('.confirm-discard-changes-dialog')
+    const add_dialog = page.locator('.gkill-floating-dialog:not(.confirm-discard-changes-dialog)')
+    const open_add_dialog = async (): Promise<void> => {
+      await clickFabButton(page)
+      await clickContextMenuItem(page, MENU.addURLog)
+      await expect(add_dialog, 'ブックマークの追加ダイアログが開かない').toHaveCount(1, { timeout: 15000 })
+    }
+    const url_field = add_dialog.locator('.v-text-field input').first()
+
+    // 何も入力していなければ、確認せずに閉じる
+    await open_add_dialog()
+    await page.keyboard.press('Escape')
+    await expect(dialogs, '何も入力していないのに閉じない').toHaveCount(0, { timeout: 15000 })
+
+    await open_add_dialog()
+    await url_field.click()
+    await url_field.fill('https://example.com/unsaved')
+
+    const close_ways: Array<[string, () => Promise<unknown>]> = [
+      ['×', () => add_dialog.locator('.gkill-floating-dialog__header button:has(.mdi-close)').first().click()],
+      ['Escape', () => page.keyboard.press('Escape')],
+      ['戻る', () => page.goBack({ waitUntil: 'commit' })],
+    ]
+    for (const [name, close] of close_ways) {
+      await close()
+      await expect(confirm, `${name} で閉じようとしたのに確認が出ない`).toBeVisible({ timeout: 15000 })
+      await confirm.getByRole('button', { name: '編集を続ける', exact: true }).click()
+      await expect(confirm, `${name} のあと、確認が閉じない`).toHaveCount(0, { timeout: 15000 })
+      await expect(url_field, `${name} のあと、入力した内容が消えた`).toHaveValue('https://example.com/unsaved')
+    }
+
+    await add_dialog.locator('.gkill-floating-dialog__header button:has(.mdi-close)').first().click()
+    await confirm.locator('.confirm-discard-changes-dialog__discard').click()
+    await expect(dialogs, '「保存せずに閉じる」を押しても閉じない').toHaveCount(0, { timeout: 15000 })
+    expect(page.url(), 'ダイアログと一緒にページまで戻った').toContain('/rykv')
   })
 
   /**

@@ -43,18 +43,18 @@ describe('parse_typed_time', () => {
 const stubs = {
     'v-menu': { template: '<div><slot name="activator" :props="{}" /><slot /></div>' },
     'v-text-field': {
-        props: ['modelValue', 'errorMessages'],
+        props: ['modelValue', 'errorMessages', 'hideDetails'],
         emits: ['update:modelValue', 'blur', 'click:clear'],
-        template: '<div><input class="field" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" @blur="$emit(\'blur\')" /><span class="error">{{ errorMessages }}</span><button class="clear" @click="$emit(\'click:clear\')" /></div>',
+        template: '<div><input class="field" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" @blur="$emit(\'blur\')" /><span class="error">{{ errorMessages }}</span><span class="hide_details">{{ String(hideDetails) }}</span><button class="clear" @click="$emit(\'click:clear\')" /></div>',
     },
     'v-time-picker': {
-        emits: ['update:modelValue'],
-        template: '<button class="pick" @click="$emit(\'update:modelValue\', \'18:45\')" />',
+        emits: ['update:modelValue', 'update:minute'],
+        template: '<div><button class="pick" @click="$emit(\'update:modelValue\', \'18:45\')" /><button class="pick_minute" @click="$emit(\'update:minute\', 45)" /></div>',
     },
 }
 
-function mount_field(model_value: string | null) {
-    return mount(TimeTextField, { props: { modelValue: model_value }, global: { stubs } })
+function mount_field(model_value: string | null, attrs: Record<string, unknown> = {}) {
+    return mount(TimeTextField, { props: { modelValue: model_value }, attrs: attrs, global: { stubs } })
 }
 
 describe('TimeTextField', () => {
@@ -93,6 +93,52 @@ describe('TimeTextField', () => {
         const wrapper = mount_field('10:00')
         await wrapper.find('button.clear').trigger('click')
         expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([''])
+    })
+
+    test('Enter でも確定する。読めない文字なら理由を出す', async () => {
+        const wrapper = mount_field('10:00')
+        const input = wrapper.find('input.field')
+        await input.setValue('930')
+        await input.trigger('keydown', { key: 'Enter' })
+        expect(wrapper.emitted('update:modelValue')).toEqual([['09:30']])
+
+        await input.setValue('9時')
+        await input.trigger('keydown', { key: 'Enter' })
+        expect(wrapper.emitted('update:modelValue')).toEqual([['09:30']])
+        expect(wrapper.find('.error').text()).toBe('TIME_TEXT_IS_INVALID_MESSAGE')
+    })
+
+    // 値が変わらないので親からは何も届かない。欄の側で戻さないと、読めない文字と理由が残る
+    test('読めない文字を打ったあと、ピッカーで今と同じ時刻を選んだら、欄の文字と理由を元に戻す', async () => {
+        const wrapper = mount_field('18:45:30')
+        await wrapper.find('input.field').setValue('25:00')
+        await wrapper.find('input.field').trigger('blur')
+        expect(wrapper.find('.error').text()).toBe('TIME_TEXT_IS_INVALID_MESSAGE')
+
+        await wrapper.find('button.pick').trigger('click')
+        await wrapper.find('button.pick_minute').trigger('click')
+
+        expect((wrapper.find('input.field').element as HTMLInputElement).value).toBe('18:45:30')
+        expect(wrapper.find('.error').text()).toBe('')
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    })
+
+    // hide-details を付けたままだと、v-text-field は理由の行ごと出さない
+    test.each([
+        ['hide-details だけ', { 'hide-details': '' }, 'true'],
+        ['hide-details="auto"', { 'hide-details': 'auto' }, 'auto'],
+        ['hide-details なし', {}, 'undefined'],
+    ])('%s の欄でも、読めないときは理由を出す', async (_name, attrs, normal) => {
+        const wrapper = mount_field('10:00', attrs)
+        expect(wrapper.find('.hide_details').text()).toBe(normal)
+
+        await wrapper.find('input.field').setValue('25:00')
+        await wrapper.find('input.field').trigger('blur')
+        expect(wrapper.find('.hide_details').text()).toBe('false')
+
+        await wrapper.find('input.field').setValue('11:00')
+        await wrapper.find('input.field').trigger('blur')
+        expect(wrapper.find('.hide_details').text(), '直したら元の指定に戻す').toBe(normal)
     })
 
     test('ピッカーで選んだ時刻も渡す', async () => {

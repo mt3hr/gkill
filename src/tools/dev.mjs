@@ -8,6 +8,7 @@
  */
 import { spawn } from 'node:child_process'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const DEFAULT_TARGET = 'http://localhost:9999'
 const API_OPTIONS = ['--api', '--api-target']
@@ -19,7 +20,7 @@ const API_OPTIONS = ['--api', '--api-target']
  *   example.com     -> http://example.com
  *   https://host    -> そのまま
  */
-function normalizeTarget(value) {
+export function normalizeTarget(value) {
   const raw = String(value ?? '').trim()
   if (raw === '') {
     return null
@@ -45,58 +46,79 @@ function normalizeTarget(value) {
   }
 }
 
-// --api=<value> / --api <value> を取り除きつつ値を取り出す。最後に指定されたものを採用する
-const argv = process.argv.slice(2)
-const viteArgs = []
-let apiArg = null
+/**
+ * --api=<value> / --api <value> を取り除きつつ値を取り出す。最後に指定されたものを採用する。
+ * 指定が無ければ apiArg は null
+ */
+export function parseDevArgs(argv) {
+  const viteArgs = []
+  let apiArg = null
 
-for (let i = 0; i < argv.length; i++) {
-  const arg = argv[i]
-  const matched = API_OPTIONS.find((name) => arg === name || arg.startsWith(`${name}=`))
-  if (!matched) {
-    viteArgs.push(arg)
-    continue
-  }
-  if (arg === matched) {
-    apiArg = argv[++i] ?? ''
-  } else {
-    apiArg = arg.slice(matched.length + 1)
-  }
-}
-
-let target = process.env.GKILL_API_PROXY_TARGET || DEFAULT_TARGET
-if (apiArg !== null) {
-  const normalized = normalizeTarget(apiArg)
-  if (!normalized) {
-    console.error(`[dev] 接続先として解釈できません: "${apiArg}"`)
-    console.error('[dev] 例: --api=http://127.0.0.1:19999 / --api=19999 / --api=example.com:9999')
-    process.exit(1)
-  }
-  target = normalized
-}
-
-console.log(`[dev] API proxy target: ${target}`)
-
-// シェル経由 (npx) だとWindowsでkillが子プロセスに届かないのでnodeで直接起動する
-const viteBin = path.join(process.cwd(), 'node_modules', 'vite', 'bin', 'vite.js')
-const vite = spawn(process.execPath, [viteBin, ...viteArgs], {
-  stdio: 'inherit',
-  env: { ...process.env, GKILL_API_PROXY_TARGET: target },
-})
-
-for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.on(signal, () => {
-    if (vite.exitCode === null) {
-      vite.kill(signal)
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]
+    const matched = API_OPTIONS.find((name) => arg === name || arg.startsWith(`${name}=`))
+    if (!matched) {
+      viteArgs.push(arg)
+      continue
     }
+    if (arg === matched) {
+      apiArg = argv[++i] ?? ''
+    } else {
+      apiArg = arg.slice(matched.length + 1)
+    }
+  }
+  return { viteArgs, apiArg }
+}
+
+function main(argv) {
+  const { viteArgs, apiArg } = parseDevArgs(argv)
+
+  let target = process.env.GKILL_API_PROXY_TARGET || DEFAULT_TARGET
+  if (apiArg !== null) {
+    const normalized = normalizeTarget(apiArg)
+    if (!normalized) {
+      console.error(`[dev] 接続先として解釈できません: "${apiArg}"`)
+      console.error('[dev] 例: --api=http://127.0.0.1:19999 / --api=19999 / --api=example.com:9999')
+      process.exit(1)
+    }
+    target = normalized
+  }
+
+  console.log(`[dev] API proxy target: ${target}`)
+
+  // シェル経由 (npx) だとWindowsでkillが子プロセスに届かないのでnodeで直接起動する
+  const viteBin = path.join(process.cwd(), 'node_modules', 'vite', 'bin', 'vite.js')
+  const vite = spawn(process.execPath, [viteBin, ...viteArgs], {
+    stdio: 'inherit',
+    env: { ...process.env, GKILL_API_PROXY_TARGET: target },
+  })
+
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.on(signal, () => {
+      if (vite.exitCode === null) {
+        vite.kill(signal)
+      }
+    })
+  }
+
+  vite.on('error', (e) => {
+    console.error(`[dev] Viteの起動に失敗しました: ${e.message}`)
+    process.exit(1)
+  })
+
+  vite.on('exit', (code, signal) => {
+    process.exit(code ?? (signal ? 1 : 0))
   })
 }
 
-vite.on('error', (e) => {
-  console.error(`[dev] Viteの起動に失敗しました: ${e.message}`)
-  process.exit(1)
-})
+// テストから import できるよう、直接実行されたときだけ動かす（Windows はドライブ文字が大文字のことも小文字のこともある）
+function isDirectRun() {
+  if (!process.argv[1]) return false
+  const a = path.resolve(process.argv[1])
+  const b = fileURLToPath(import.meta.url)
+  return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b
+}
 
-vite.on('exit', (code, signal) => {
-  process.exit(code ?? (signal ? 1 : 0))
-})
+if (isDirectRun()) {
+  main(process.argv.slice(2))
+}

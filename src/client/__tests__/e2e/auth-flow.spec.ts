@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { checkGkillServer, checkGkillApiViaVite } from './check-server'
 import { loginAsAdmin, loginAsE2EUser, openLoginPage } from './helpers'
-import { navigateToSettings, navigateToRykv } from './crud-helpers'
+import { navigateToSaihate, navigateToRykv } from './crud-helpers'
 
 let apiReachable = false
 test.beforeAll(async () => {
@@ -57,7 +57,7 @@ test.describe('Auth Flow Tests (自前のセッション)', () => {
 
     // ログアウトは最果て(saihate)のアプリバーにある。
     // 以前は「見つかったら押す」形で、見つからなければ何も検証せず成功していた
-    await navigateToSettings(page)
+    await navigateToSaihate(page)
     const logoutButton = page.locator('.v-app-bar').getByRole('button', { name: 'ログアウト', exact: true })
     await expect(logoutButton, 'ログアウトボタンが見つからない').toBeVisible({ timeout: 30000 })
     await logoutButton.click()

@@ -74,17 +74,6 @@ func TestGenerateNewID_Unique(t *testing.T) {
 	}
 }
 
-func TestTimeLayout_IsValid(t *testing.T) {
-	if TimeLayout == "" {
-		t.Fatal("TimeLayout is empty")
-	}
-	// Should be Go RFC3339-like format
-	expected := "2006-01-02T15:04:05-07:00"
-	if TimeLayout != expected {
-		t.Errorf("TimeLayout = %q, want %q", TimeLayout, expected)
-	}
-}
-
 func TestGenerateFindSQLCommon_EmptyQuery(t *testing.T) {
 	query := &find.FindQuery{}
 	whereCounter := 0

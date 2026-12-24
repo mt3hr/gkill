@@ -2,13 +2,18 @@ package gkill_server_api
 
 import (
 	"context"
+	"errors"
 	"maps"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/mt3hr/gkill/src/server/gkill/api/find"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
 	"github.com/mt3hr/gkill/src/server/gkill/dao"
@@ -154,5 +159,124 @@ func TestReloadRepositoriesClearsUnusedCacheLedger(t *testing.T) {
 	}
 	if _, err := os.Stat(thumb); err != nil {
 		t.Error("作り直されたサムネイルが、前の日付のせいで消えた")
+	}
+}
+
+// isUnusedCacheScheduleRunning は、整理を待っている goroutine があるかを返す。
+func isUnusedCacheScheduleRunning() bool {
+	stacks := make([]byte, 1<<20)
+	for {
+		n := runtime.Stack(stacks, true)
+		if n < len(stacks) {
+			return strings.Contains(string(stacks[:n]), "runUnusedCacheSchedule(")
+		}
+		stacks = make([]byte, 2*len(stacks))
+	}
+}
+
+// 設定の変更でサーバを作り直すときは、ctx は終わらず、HTTP サーバだけを止める。そのときも整理が終わること。
+func TestServeStopsUnusedCacheScheduleOnShutdown(t *testing.T) {
+	gkillAPI, cleanup := setupTestGkillServerAPI(t)
+	defer cleanup()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	origAddress := gkill_options.ServerAddress
+	defer func() { gkill_options.ServerAddress = origAddress }()
+	gkill_options.ServerAddress = listener.Addr().String() // 空いているポート
+	if err := listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	waitFor := func(what string, isDone func() bool) {
+		t.Helper()
+		for deadline := time.Now().Add(30 * time.Second); !isDone(); time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatal(what)
+			}
+		}
+	}
+	waitFor("前のテストの整理が残っている", func() bool { return !isUnusedCacheScheduleRunning() })
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	served := make(chan error, 1)
+	go func() { served <- gkillAPI.Serve(ctx) }()
+	waitFor("サーバが起動しない", func() bool {
+		response, err := http.Get("http://" + gkill_options.ServerAddress + "/")
+		if err != nil {
+			return false
+		}
+		_ = response.Body.Close()
+		return true
+	})
+	waitFor("サーバが動いているのに整理が始まらない", isUnusedCacheScheduleRunning)
+
+	gkillAPI.ShutdownHTTPServer()
+	select {
+	case err := <-served:
+		if !errors.Is(err, http.ErrServerClosed) {
+			t.Errorf("Serve = %v, want %v", err, http.ErrServerClosed)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("Serve が終わらない")
+	}
+	if ctx.Err() != nil {
+		t.Fatal("ctx が終わっている（このテストの前提が崩れている）")
+	}
+	waitFor("サーバを止めても整理が残っている", func() bool { return !isUnusedCacheScheduleRunning() })
+}
+
+// 使われなくなった意味検索のデータの整理は、全部の記録を対象に、頼まれたときだけ行う。
+func TestSemanticPendingTextsRemovesUnusedOnlyWhenAsked(t *testing.T) {
+	s := newSemanticTestServer(t, true)
+	addTestKmemoWithRelatedTime(t, s.tsURL, s.sessionID, "残すメモ", semanticTestNow)
+	addTestKmemoWithRelatedTime(t, s.tsURL, s.sessionID, "データを作らないメモ", semanticTestNow)
+	s.addVectors("検索文", map[string]float64{"残すメモ": 0.9})
+	// どの記録のものでもない文のデータを足す
+	unused := &req_res.AddSemanticVectorsRequest{SessionID: s.sessionID, LocaleName: "en", ModelVersion: tinySemanticModelVersion, Vectors: []req_res.SemanticVector{
+		{Key: semantic_search.KeyOfText("どの記録にも無い文"), Vector: semantic_search.EncodeVector(vectorWithSimilarity(s.embedQuery("検索文"), 0.5))},
+	}}
+	if status := s.post("/api/add_semantic_vectors", unused, &req_res.AddSemanticVectorsResponse{}); status != http.StatusOK {
+		t.Fatalf("add semantic vectors: status = %d", status)
+	}
+	cacheDir, err := semantic_search.CacheDir("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func() string {
+		t.Helper()
+		b, err := os.ReadFile(filepath.Join(cacheDir, "vectors.bin"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	before := read()
+	for _, tt := range []struct {
+		name         string
+		query        *find.FindQuery
+		removeUnused bool
+		wantChanged  bool
+	}{
+		{"頼まれていない", nil, false, false},
+		// 一部の記録だけを見ているので、残りを「使われていない」としてはいけない
+		{"検索条件つき", &find.FindQuery{Tags: []string{"TagA"}}, true, false},
+		{"全部の記録", nil, true, true},
+	} {
+		response := req_res.GetSemanticPendingTextsResponse{}
+		status := s.post("/api/get_semantic_pending_texts", &req_res.GetSemanticPendingTextsRequest{
+			SessionID: s.sessionID, LocaleName: "en", ModelVersion: tinySemanticModelVersion, Query: tt.query, RemoveUnused: tt.removeUnused,
+		}, &response)
+		// 使われなくなってすぐには消さず、日付だけを付ける（30日後に消えることは semantic_search のテストで見ている）
+		if status != http.StatusOK || len(response.Errors) != 0 || response.RemovedCount != 0 {
+			t.Errorf("%s: status = %d response = %+v", tt.name, status, response)
+		}
+		if isChanged := read() != before; isChanged != tt.wantChanged {
+			t.Errorf("%s: データが変わった = %v, want %v", tt.name, isChanged, tt.wantChanged)
+		}
+	}
+	if got := s.pending(nil, 0); got.TotalCount != 1 {
+		t.Errorf("整理した後の未作成 = %d 件, want 1 件", got.TotalCount)
 	}
 }

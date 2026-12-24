@@ -217,14 +217,10 @@ export async function navigateToPlaying(page: Page): Promise<void> {
 }
 
 /**
- * 最果て(saihate)へ移動する。
- *
- * **ここに ApplicationConfig の設定ダイアログは無い。** 最果てのアプリバーにあるのは
- * 再読込・ヘルプ・ログアウトだけで、設定の歯車(mdi-cog)は kftl / kyou / mkfl / playing /
- * rudbeckia / dashboard / mi / rykv にある。設定を開きたいときは
- * openApplicationConfigDialog() を使うこと（名前が Settings なので取り違えやすい）。
+ * 最果て(saihate)へ移動する。アプリバーに再読込・ヘルプ・ログアウトがある。
+ * 設定の歯車は無いので、設定を開きたいときは openApplicationConfigDialog() を使うこと。
  */
-export async function navigateToSettings(page: Page): Promise<void> {
+export async function navigateToSaihate(page: Page): Promise<void> {
   await navigateTo(page, '/saihate')
 }
 

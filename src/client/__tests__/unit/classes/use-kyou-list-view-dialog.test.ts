@@ -37,12 +37,14 @@ function make_kyou(id: string): Kyou {
     return kyou as unknown as Kyou
 }
 
-function build_dialog(options?: { host_rykv_dialogs?: boolean, kyous?: Array<Kyou>, navigate_similar?: (kyou: Kyou) => void }) {
+function build_dialog(options?: { host_rykv_dialogs?: boolean, kyous?: Array<Kyou>, navigate_similar?: (kyou: Kyou) => void, dialog_ids?: Array<string> }) {
+    // 開いた順に渡す。足りなければ固定の ID にする
+    const dialog_ids = [...(options?.dialog_ids ?? [])]
     const emits = vi.fn() as unknown as KyouListViewEmits & ReturnType<typeof vi.fn>
     const model_value: Ref<Array<Kyou> | undefined> = ref(options?.kyous ?? [])
     const props = {
         application_config: {},
-        gkill_api: { generate_uuid: vi.fn(() => 'dialog-uuid') },
+        gkill_api: { generate_uuid: vi.fn(() => dialog_ids.shift() ?? 'dialog-uuid') },
         highlight_targets: [],
         list_height: 400,
         enable_context_menu: true,
@@ -161,6 +163,47 @@ describe('useKyouListViewDialog rykvダイアログのホスト', () => {
 
         expect(refresh_kyou_mock).not.toHaveBeenCalled()
         expect(dialog.opened_dialogs.value[0].kyou.id).toBe('kyou-1')
+    })
+
+    // サーバの get_kyou は打刻を必ず開始の行で返すので、そのまま差し替えると日時が開始の日時に変わる
+    it('取得し直しても、開いているダイアログの打刻の「終了」を「開始」に変えず、ほかの記録のダイアログは触らない', async () => {
+        const start_time = new Date(2024, 0, 1, 9, 0, 0)
+        const old_end_time = new Date(2024, 0, 1, 10, 0, 0)
+        const new_end_time = new Date(2024, 0, 1, 11, 0, 0)
+        const make_timeis_row = (data_type: string, related_time: Date, end_time: Date): Kyou => {
+            const row = { id: 'timeis-1', data_type, related_time, typed_timeis: { start_time, end_time } }
+            return { ...row, clone: () => make_timeis_row(data_type, related_time, end_time) } as unknown as Kyou
+        }
+        refresh_kyou_mock.mockResolvedValue(make_timeis_row('timeis_start', start_time, new_end_time))
+        const { dialog } = build_dialog({ dialog_ids: ['dialog-end', 'dialog-other'] })
+        dialog.open_rykv_dialog('kyou', make_timeis_row('timeis_end', old_end_time, old_end_time))
+        dialog.open_rykv_dialog('kyou', make_kyou('kyou-other'))
+
+        await dialog.reload_kyou({ id: 'timeis-1' } as unknown as Kyou)
+
+        const [end_dialog, other_dialog] = dialog.opened_dialogs.value
+        expect(end_dialog.id).toBe('dialog-end')
+        expect(end_dialog.kyou.data_type).toBe('timeis_end')
+        expect(end_dialog.kyou.related_time).toEqual(new_end_time)
+        expect(other_dialog.kyou.id).toBe('kyou-other')
+        expect(refresh_kyou_mock).toHaveBeenCalledTimes(1)
+    })
+
+    it('取得し直している間に閉じたダイアログは戻さず、残ったダイアログの中身を取り違えない', async () => {
+        const kyou = make_kyou('kyou-1')
+        let finish_refresh: (refreshed: Kyou) => void = () => { }
+        refresh_kyou_mock.mockReturnValue(new Promise<Kyou>((resolve) => { finish_refresh = resolve }))
+        const { dialog } = build_dialog({ dialog_ids: ['dialog-1', 'dialog-2'] })
+        dialog.open_rykv_dialog('kyou', kyou)
+        dialog.open_rykv_dialog('kyou', make_kyou('kyou-2'))
+
+        const reload = dialog.reload_kyou(kyou)
+        await Promise.resolve()
+        dialog.close_rykv_dialog('dialog-1')
+        finish_refresh(make_kyou('kyou-1'))
+        await reload
+
+        expect(dialog.opened_dialogs.value.map(opened => [opened.id, opened.kyou.id])).toEqual([['dialog-2', 'kyou-2']])
     })
 
     it('類似検索の一覧の中で「類似検索」を選んだら、ダイアログを足さずに次の一覧へ進む', async () => {

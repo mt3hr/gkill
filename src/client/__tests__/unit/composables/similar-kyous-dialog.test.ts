@@ -144,6 +144,38 @@ describe('useSimilarKyousDialog', () => {
         expect(requests).toHaveLength(3)
     })
 
+    test('通信が例外で失敗したら、読み込み中の表示を消して例外を外へ出す（main.ts がエラーを表示する）', async () => {
+        // 外へ出た例外は Vitest が失敗として数えるので、このテストの間だけ受け取る側を差し替える
+        const original_listeners = process.listeners('unhandledRejection')
+        const rejected = vi.fn()
+        process.removeAllListeners('unhandledRejection')
+        process.on('unhandledRejection', rejected)
+        try {
+            const error = new Error('通信の失敗（テスト用）')
+            const { dialog, list_view } = create_dialog(() => Promise.reject(error))
+            await dialog.show()
+            await flush()
+            expect(list_view.set_loading.mock.calls).toEqual([[true], [false]])
+            expect(rejected.mock.calls.map(call => call[0])).toEqual([error])
+            expect(dialog.current_page.value.kyous, '見つからなかった扱いにしない').toBeNull()
+            expect(dialog.current_page.value.message).toBe('')
+        } finally {
+            process.removeAllListeners('unhandledRejection')
+            original_listeners.forEach(listener => process.on('unhandledRejection', listener))
+        }
+    })
+
+    test('次の記録へ進んで中断した検索は、エラーにせず、次の検索の読み込み中の表示を消さない', async () => {
+        const { dialog, list_view } = create_dialog(req => new Promise((_resolve, reject) => {
+            req.abort_controller!.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+        }))
+        await dialog.show()
+        await flush()
+        dialog.navigate(make_kyou('b'))
+        await flush()
+        expect(list_view.set_loading.mock.calls).toEqual([[true], [true]])
+    })
+
     test('記録が消えたら、それが載っていた前の一覧は、戻ったときに探し直す', async () => {
         const { dialog, requests, emits } = create_dialog()
         await dialog.show()

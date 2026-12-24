@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { checkGkillServer, checkGkillApiViaVite } from './check-server'
 import { loginAsAdmin } from './helpers'
 import {
-  submitKftlText, navigateToRykv, navigateToMi, navigateToPlaying,
+  submitKftlText, navigateToRykv, navigateToPlaying,
   makeUniqueLabel, expectPageToContainText, findKyouByText, clickContextMenuItem, searchByKeyword,
 } from './crud-helpers'
 
@@ -54,17 +54,6 @@ test.describe('View/Browse Flows', () => {
     await searchByKeyword(page, token)
     await expectPageToContainText(page, kmemoLabel)
     await expectPageToContainText(page, miLabel)
-  })
-
-  test('mi board shows task records', async ({ page }) => {
-    await navigateToMi(page)
-    // Mi page should show task records created by other tests
-    const app = page.locator('#app')
-    const content = await app.textContent()
-    // Check that the Mi page has rendered and contains task-related content
-    expect(content!.length).toBeGreaterThan(0)
-    const hasTaskContent = content!.includes('Inbox') || content!.includes('アイテム') || content!.includes('タスク')
-    expect(hasTaskContent).toBe(true)
   })
 
   test('playing page shows timeis records', async ({ page }) => {

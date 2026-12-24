@@ -98,6 +98,28 @@ describe('DateTextField', () => {
         expect(wrapper.find('.error').text()).toBe('DATE_TEXT_IS_INVALID_MESSAGE')
     })
 
+    test('Enter でも確定する。読めない文字なら理由を出す', async () => {
+        const wrapper = mount_field(new Date(2026, 0, 1))
+        const input = wrapper.find('input.field')
+        await input.setValue('2026/1/31')
+        await input.trigger('keydown', { key: 'Enter' })
+        expect(emitted_dates(wrapper)).toEqual(['2026-01-31'])
+
+        await input.setValue('2026-02-30')
+        await input.trigger('keydown', { key: 'Enter' })
+        expect(emitted_dates(wrapper)).toEqual(['2026-01-31'])
+        expect(wrapper.find('.error').text()).toBe('DATE_TEXT_IS_INVALID_MESSAGE')
+    })
+
+    test('読めない文字を打ったあと、ピッカーで今と同じ日を選んだら、欄の文字と理由を元に戻す', async () => {
+        const wrapper = mount_field(new Date(2026, 6, 20))
+        await wrapper.find('input.field').setValue('2026-02-30')
+        await wrapper.find('input.field').trigger('blur')
+        await wrapper.find('button.pick').trigger('click')
+        expect((wrapper.find('input.field').element as HTMLInputElement).value).toBe('2026-07-20')
+        expect(wrapper.find('.error').text()).toBe('')
+    })
+
     test('同じ日なら知らせない（元の値が持っている時刻を消さない）', async () => {
         const wrapper = mount_field(new Date(2026, 0, 1, 12, 30))
         await wrapper.find('input.field').setValue('20260101')

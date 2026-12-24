@@ -8,8 +8,12 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -17,6 +21,10 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
+	"github.com/mt3hr/gkill/src/server/gkill/cli_lang"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/account"
+	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
+	"github.com/mt3hr/gkill/src/server/gkill/semantic_engine"
 )
 
 // fakeSemanticServer は、未作成の文を渡してベクトルを受け取るモックのサーバ。
@@ -272,5 +280,109 @@ func TestBuildQueryRuleSharesValidationWithAddTag(t *testing.T) {
 		if _, err := parseQueryRulesJSON([]byte(raw), "x", buildQueryRule); err == nil {
 			t.Errorf("%s should fail", raw)
 		}
+	}
+}
+
+// 計算できない文が1つあっても、残りの文は作る。その文は未作成のまま残るが、同じ回に計算し直さず、失敗にもしない。
+func TestGenerateSemanticCacheSkipsRejectedText(t *testing.T) {
+	fake, generator, out := newFakeSemanticServer(t, 10, 4)
+	embed := generator.embed
+	rejected := atomic.Int32{}
+	generator.embed = func(ctx context.Context, text string) ([]float32, error) {
+		if text == "文 001" {
+			rejected.Add(1)
+			return nil, fmt.Errorf("%w: too long", semantic_engine.ErrRejected)
+		}
+		return embed(ctx, text)
+	}
+	if err := generator.run(t.Context(), nil); err != nil {
+		t.Fatalf("1文だけ計算できないとき: err = %v, want nil（出力 %q）", err, out)
+	}
+	if _, exist := fake.stored["001"]; exist || len(fake.stored) != 9 || generator.computedCount != 9 {
+		t.Errorf("保存 %d 件 計算 %d 件, want 001 を除く 9 件", len(fake.stored), generator.computedCount)
+	}
+	if got := rejected.Load(); got != 1 {
+		t.Errorf("計算できない文を %d 回計算した, want 1 回", got)
+	}
+}
+
+// 引数の誤りは、サーバの設定やモデルを見る前に分かる。
+func TestRunGenerateSemanticCacheRejectsBadArguments(t *testing.T) {
+	defer cli_lang.SetJapaneseForTest(true)()
+	origConfigDir := gkill_options.ConfigDir
+	gkill_options.ConfigDir = filepath.Join(t.TempDir(), "configs")
+	t.Cleanup(func() {
+		gkill_options.ConfigDir = origConfigDir
+		semanticCacheMaxMinutes, semanticCacheKinds, semanticCacheImageDevice, semanticCacheRulesFileArgs = 0, nil, semanticImageDeviceAuto, nil
+	})
+	emptyRules := filepath.Join(t.TempDir(), "rules.json")
+	if err := os.WriteFile(emptyRules, []byte(`[]`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name    string
+		args    []string
+		minutes int
+		kinds   []string
+		device  string
+		rules   []string
+		want    string
+	}{
+		{name: "利用者が無い", device: "auto", want: "user_id"},
+		{name: "時間がマイナス", args: []string{"testuser"}, minutes: -1, device: "auto", want: "--max_minutes"},
+		{name: "未対応の種類", args: []string{"testuser"}, kinds: []string{"text", "video"}, device: "auto", want: `"video"`},
+		{name: "未対応の装置", args: []string{"testuser"}, device: "gpu", want: `"gpu"`},
+		{name: "ルールのファイルが無い", args: []string{"testuser"}, device: "auto", rules: []string{emptyRules + ".missing"}, want: "rules.json.missing"},
+		{name: "ルールが0件", args: []string{"testuser"}, device: "auto", rules: []string{emptyRules}, want: "0件"},
+	} {
+		semanticCacheMaxMinutes, semanticCacheKinds, semanticCacheImageDevice, semanticCacheRulesFileArgs = tt.minutes, tt.kinds, tt.device, tt.rules
+		out := &bytes.Buffer{}
+		err := runGenerateSemanticCache(t.Context(), out, tt.args)
+		if err == nil || !strings.Contains(err.Error(), tt.want) || out.Len() != 0 {
+			t.Errorf("%s: err = %v, want %s を含むエラー（出力 %q）", tt.name, err, tt.want, out)
+		}
+	}
+	if _, err := os.Stat(gkill_options.ConfigDir); !os.IsNotExist(err) {
+		t.Errorf("引数が誤っているのに設定のフォルダに触った: %v", err)
+	}
+}
+
+// モデルが無ければ、入れ方を添えて失敗する。意味検索を使わない設定なら、モデルが無くても失敗にしない。
+func TestRunGenerateSemanticCacheWithoutModel(t *testing.T) {
+	defer cli_lang.SetJapaneseForTest(true)()
+	newHomeForCacheCommand(t)
+	origDisable := gkill_options.DisableSemantic
+	t.Cleanup(func() { gkill_options.DisableSemantic = origDisable })
+
+	gkill_options.DisableSemantic = false
+	err := runGenerateSemanticCache(t.Context(), &bytes.Buffer{}, []string{"admin"})
+	if err == nil || !strings.Contains(err.Error(), "gkill_server install_tools semantic") {
+		t.Errorf("モデルが無いとき = %v, want 入れ方の案内", err)
+	}
+	gkill_options.DisableSemantic = true
+	out := &bytes.Buffer{}
+	if err := runGenerateSemanticCache(t.Context(), out, []string{"admin"}); err != nil || !strings.Contains(out.String(), "使わない設定") {
+		t.Errorf("使わない設定のとき = %v（出力 %q）", err, out)
+	}
+}
+
+// all は、無効にしたアカウントを含まない（ログインできないので、含めるとそのたびに失敗になる）。
+func TestEnabledUserIDsSkipsDisabledAccounts(t *testing.T) {
+	dir := newMCPLocalSessionTestConfigDir(t,
+		&account.Account{UserID: "testuser2", IsEnable: true},
+		&account.Account{UserID: "testuser_disabled", IsEnable: false},
+		&account.Account{UserID: "testuser1", IsEnable: true},
+	)
+	got, err := enabledUserIDs(t.Context(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, userID := range []string{"testuser1", "testuser2"} {
+		if !slices.Contains(got, userID) {
+			t.Errorf("使えるアカウント %s が無い: %v", userID, got)
+		}
+	}
+	if slices.Contains(got, "testuser_disabled") || !slices.IsSorted(got) {
+		t.Errorf("all の対象 = %v, want 使えるアカウントだけを名前の順に", got)
 	}
 }

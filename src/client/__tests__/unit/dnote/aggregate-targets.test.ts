@@ -17,6 +17,11 @@ import AggregateSumKCNumValue from '@/classes/dnote/dnote-aggregate-target/aggre
 import AggregateAverageLantanaMood from '@/classes/dnote/dnote-aggregate-target/aggregate-average-lantana-mood'
 import AggregateAverageNlogAmount from '@/classes/dnote/dnote-aggregate-target/aggregate-average-nlog-amount'
 import AggregateSumGitCommitLogCodeCount from '@/classes/dnote/dnote-aggregate-target/aggregate-sum-git-commit-log-code-count'
+import AggregateSumGitCommitLogCodeAdditionCount from '@/classes/dnote/dnote-aggregate-target/aggregate-sum-git-commit-log-code-addition-count'
+import AggregateSumGitCommitLogCodeDeletionCount from '@/classes/dnote/dnote-aggregate-target/aggregate-sum-git-commit-log-code-deletion-count'
+import AggregateAverageGitCommitLogCodeCount from '@/classes/dnote/dnote-aggregate-target/aggregate-average-git-commit-log-code-count'
+import AggregateAverageGitCommitLogCodeAdditionCount from '@/classes/dnote/dnote-aggregate-target/aggregate-average-git-commit-log-code-addition-count'
+import AggregateAverageGitCommitLogCodeDeletionCount from '@/classes/dnote/dnote-aggregate-target/aggregate-average-git-commit-log-code-deletion-count'
 import AggregateAverageTimeIsStartTime from '@/classes/dnote/dnote-aggregate-target/aggregate-average-timeis-start-time'
 import AggregateAverageTimeIsEndTime from '@/classes/dnote/dnote-aggregate-target/aggregate-average-timeis-end-time'
 import AggregateAverageKCNumValue from '@/classes/dnote/dnote-aggregate-target/aggregate-average-kc-num-value'
@@ -185,6 +190,41 @@ describe('AggregateSumGitCommitLogCodeCount', () => {
     val = await target.append_aggregate_element_value(val, k2, emptyQuery)
     // (10-5) + (20-3) = 5 + 17 = 22
     expect(val).toBe(22)
+  })
+})
+
+describe('Git の追加・削除の行数の合計と平均', () => {
+  // Git 以外の記録は、足さず、平均の件数にも数えない
+  const kyous = [
+    asKyou(makeKyouWithGitCommitLog('commit1', 30, 10)),
+    asKyou(makeKyouWithKmemo('Git ではない記録')),
+    asKyou(makeKyouWithGitCommitLog('commit2', 50, 20)),
+  ]
+
+  async function aggregate(target: { append_aggregate_element_value: (value: unknown, kyou: never, query: never) => Promise<unknown>, result_to_string: (value: unknown) => Promise<string> }) {
+    let value: unknown = null
+    for (const kyou of kyous) {
+      value = await target.append_aggregate_element_value(value, kyou as never, emptyQuery)
+    }
+    return target.result_to_string(value)
+  }
+
+  test('追加の合計', async () => {
+    expect(await aggregate(new AggregateSumGitCommitLogCodeAdditionCount())).toBe('80')
+  })
+
+  test('削除の合計', async () => {
+    // 削除は減った行なので、合計も平均も負の数で返す
+    expect(await aggregate(new AggregateSumGitCommitLogCodeDeletionCount())).toBe('-30')
+  })
+
+  test.each([
+    ['増えた行数（追加 - 削除）の平均', new AggregateAverageGitCommitLogCodeCount(), 25],
+    ['追加の平均', new AggregateAverageGitCommitLogCodeAdditionCount(), 40],
+    ['削除の平均', new AggregateAverageGitCommitLogCodeDeletionCount(), -15],
+  ])('%s', async (_name, target, expected) => {
+    expect(Number(await aggregate(target))).toBe(expected)
+    expect(Number(await target.result_to_string(null)), '1件も無いとき').toBe(0)
   })
 })
 

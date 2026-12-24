@@ -122,6 +122,9 @@ test.describe('mi HTML export', () => {
     const saved_url = pathToFileURL(saved).href
 
     // 守ることは「通信をしない」。この要求は include_map: false なので出てよい先は1つも無い
+    // 先にアプリの画面を離れる。残したまま数え始めると、アプリが遅れて送る通信
+    // （Service Worker の準備を待ってから送る通知の公開鍵の取得）を、出力した HTML の通信として数えてしまう
+    await page.goto('about:blank')
     const network_attempts: Array<string> = []
     await page.route(/^https?:\/\//, (route) => {
       network_attempts.push(route.request().url())

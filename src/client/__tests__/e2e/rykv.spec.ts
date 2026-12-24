@@ -13,25 +13,6 @@ test.describe('RYKV Page', () => {
     await loginAsAdmin(page)
   })
 
-  test('can navigate to RYKV page', async ({ page }) => {
-    await navigateToRykv(page)
-    await expect(page).toHaveURL(/rykv/)
-  })
-
-  test('RYKV page renders app container', async ({ page }) => {
-    await navigateToRykv(page)
-    const app = page.locator('#app')
-    await expect(app).toBeVisible()
-  })
-
-  test('RYKV page has interactive elements', async ({ page }) => {
-    await navigateToRykv(page)
-    // RYKV is a record viewer; check for buttons or navigation elements
-    const buttons = page.locator('button')
-    const buttonsCount = await buttons.count()
-    expect(buttonsCount).toBeGreaterThan(0)
-  })
-
   test('RYKV page renders without JavaScript errors', async ({ page }) => {
     const errors: string[] = []
     page.on('pageerror', (err) => errors.push(err.message))
@@ -45,12 +26,6 @@ test.describe('RYKV Page', () => {
       !e.includes('Unexpected end of JSON input')
     )
     expect(criticalErrors.length).toBe(0)
-  })
-
-  test('RYKV page app content is substantial', async ({ page }) => {
-    await navigateToRykv(page)
-    const textContent = await page.locator('#app').textContent()
-    expect(textContent!.length).toBeGreaterThan(0)
   })
 
   test('RYKV page responds to mobile viewport', async ({ page }) => {

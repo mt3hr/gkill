@@ -33,7 +33,7 @@ vi.mock('@/classes/kyou-reload', () => ({
 // 本番同様に gkill-api を先に評価させる(mi-re-kyou-view.test.ts と同じ事情)
 import '@/classes/api/gkill-api'
 import { useRykvColumns } from '@/classes/use-rykv-columns'
-import { refresh_kyou_in_list } from '@/classes/kyou-reload'
+import { refresh_kyou, refresh_kyou_in_list } from '@/classes/kyou-reload'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import type { RykvColumnsViewProps } from '@/pages/views/rykv-columns-view-props'
 import type { RykvColumnsViewEmits } from '@/pages/views/rykv-columns-view-emits'
@@ -456,6 +456,38 @@ describe('useRykvColumns 列×検索ルーティング', () => {
     expect(vi.mocked(refresh_kyou_in_list)).toHaveBeenCalledTimes(2)
     const requested_ats = vi.mocked(refresh_kyou_in_list).mock.calls.map((call) => (call[2] as { requested_at: number }).requested_at)
     expect(requested_ats[0]).toBe(requested_ats[1])
+  })
+
+  // サーバの get_kyou は打刻を必ず開始の行で返す。そのまま差し替えると、詳細やダイアログに出している
+  // 「終了」の行が「開始」に変わる（mi-view-search-routing.test.ts の同名テストと対）
+  test('reload_kyou は、詳細とダイアログに出している打刻の「終了」を「開始」に変えない', async () => {
+    const { view } = createView()
+    const query_a = makeColumnQuery('col-a')
+    const query_b = makeColumnQuery('col-b')
+    setupColumns(view, [query_a, query_b], [[], []])
+    const start_time = new Date(2024, 0, 1, 9, 0, 0)
+    const end_time = new Date(2024, 0, 1, 10, 0, 0)
+    const make_timeis_row = (data_type: string, related_time: Date): Kyou => {
+      const row = { id: 'timeis-1', data_type, related_time, typed_timeis: { start_time, end_time } }
+      return { ...row, clone: () => make_timeis_row(data_type, related_time) } as unknown as Kyou
+    }
+    vi.mocked(refresh_kyou).mockImplementation(async () => make_timeis_row('timeis_start', start_time))
+    vi.mocked(refresh_kyou_in_list).mockClear()
+    vi.mocked(refresh_kyou_in_list).mockResolvedValue(false)
+    view.focused_kyou.value = make_timeis_row('timeis_end', end_time)
+    view.open_rykv_dialog('kyou', make_timeis_row('timeis_end', end_time))
+
+    view.reload_kyou({ id: 'timeis-1' } as unknown as Kyou)
+    await flushAsync()
+
+    for (const row of [view.focused_kyou.value as Kyou, view.opened_dialogs.value[0].kyou]) {
+      expect(row.data_type).toBe('timeis_end')
+      expect(row.related_time).toEqual(end_time)
+    }
+    // 一覧の行の種類は refresh_kyou_in_list が列の条件から決める。それぞれの列の条件を渡していること
+    const passed_query_ids = vi.mocked(refresh_kyou_in_list).mock.calls
+      .map((call) => call[2]?.column_query?.query_id)
+    expect(passed_query_ids).toEqual(['col-a', 'col-b'])
   })
 
   test('フォーカス列以外の検索完了はカレンダー(focused_kyous_list)を差し替えない', async () => {

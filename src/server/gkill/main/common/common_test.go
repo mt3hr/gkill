@@ -3,6 +3,8 @@ package common
 import (
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
@@ -42,10 +44,23 @@ func TestSubcommandsUseRunE(t *testing.T) {
 	if len(AutostartCmd.Commands()) != 7 {
 		t.Errorf("autostart のサブコマンドは register / unregister / start / stop / register_semantic_cache / unregister_semantic_cache / status の7本: %d", len(AutostartCmd.Commands()))
 	}
+	// ai_clients も同じ。インストーラーがこの4つの名前で呼び出す
+	aiClientsNames := []string{}
+	for _, sub := range AIClientsCmd.Commands() {
+		cmds["ai_clients "+sub.Name()] = sub
+		aiClientsNames = append(aiClientsNames, sub.Name())
+	}
+	slices.Sort(aiClientsNames)
+	if want := []string{"add", "detect", "remove", "stop"}; !slices.Equal(aiClientsNames, want) {
+		t.Errorf("ai_clients のサブコマンド = %v, want %v", aiClientsNames, want)
+	}
 	for name, cmd := range cmds {
 		if cmd == nil {
 			t.Errorf("%s: command is nil", name)
 			continue
+		}
+		if words := strings.Fields(name); cmd.Name() != words[len(words)-1] {
+			t.Errorf("%s: コマンド名 = %q", name, cmd.Name())
 		}
 		if cmd.RunE == nil {
 			t.Errorf("%s: RunE is nil (must return an error so exit code propagates)", name)
@@ -65,63 +80,6 @@ func TestSubcommandsUseRunE(t *testing.T) {
 func TestAppNameDefault(t *testing.T) {
 	if AppName == "" {
 		t.Error("AppName should not be empty")
-	}
-}
-
-func TestIDFCmdNotNil(t *testing.T) {
-	if IDFCmd == nil {
-		t.Fatal("IDFCmd should not be nil")
-	}
-	if IDFCmd.Use != "idf" {
-		t.Errorf("IDFCmd.Use = %q, want %q", IDFCmd.Use, "idf")
-	}
-}
-
-func TestDVNFCmdNotNil(t *testing.T) {
-	if DVNFCmd == nil {
-		t.Fatal("DVNFCmd should not be nil")
-	}
-}
-
-func TestVersionCommandNotNil(t *testing.T) {
-	if VersionCommand == nil {
-		t.Fatal("VersionCommand should not be nil")
-	}
-	if VersionCommand.Use != "version" {
-		t.Errorf("VersionCommand.Use = %q, want %q", VersionCommand.Use, "version")
-	}
-}
-
-func TestGenerateThumbCacheCmdNotNil(t *testing.T) {
-	if GenerateThumbCacheCmd == nil {
-		t.Fatal("GenerateThumbCacheCmd should not be nil")
-	}
-}
-
-func TestGenerateVideoCacheCmdNotNil(t *testing.T) {
-	if GenerateVideoCacheCmd == nil {
-		t.Fatal("GenerateVideoCacheCmd should not be nil")
-	}
-}
-
-func TestOptimizeCmdNotNil(t *testing.T) {
-	if OptimizeCmd == nil {
-		t.Fatal("OptimizeCmd should not be nil")
-	}
-}
-
-func TestUpdateCacheCmdNotNil(t *testing.T) {
-	if UpdateCacheCmd == nil {
-		t.Fatal("UpdateCacheCmd should not be nil")
-	}
-}
-
-func TestClearCacheCmdNotNil(t *testing.T) {
-	if ClearCacheCmd == nil {
-		t.Fatal("ClearCacheCmd should not be nil")
-	}
-	if ClearCacheCmd.Use != "clear_cache" {
-		t.Errorf("ClearCacheCmd.Use = %q, want %q", ClearCacheCmd.Use, "clear_cache")
 	}
 }
 

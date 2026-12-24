@@ -16,24 +16,20 @@ test.describe('MKFL Page', () => {
     await loginAsAdmin(page)
   })
 
-  test('can navigate to MKFL page', async ({ page }) => {
+  test('このページで打刻を始めると、下の実行中の一覧に出る', async ({ page }) => {
+    test.setTimeout(120000)
+    const label = makeUniqueLabel('mkfl_start')
     await page.goto('/mkfl', { waitUntil: 'domcontentloaded' })
-    await page.waitForSelector('#app', { timeout: 15000 })
-    await expect(page).toHaveURL(/mkfl/)
-  })
+    const textarea = page.locator('textarea.kftl_text_area')
+    await expect(textarea, '本文の欄が出ない').toBeVisible({ timeout: 30000 })
+    const save_button = page.locator('button').filter({ hasText: /^\s*保存\s*$/ }).first()
+    await expect(save_button).toBeEnabled({ timeout: 30000 })
 
-  test('MKFL page renders app container', async ({ page }) => {
-    await page.goto('/mkfl', { waitUntil: 'domcontentloaded' })
-    await page.waitForSelector('#app', { timeout: 15000 })
-    const app = page.locator('#app')
-    await expect(app).toBeVisible()
-  })
+    await textarea.fill(`ーた\n${label}`)
+    await save_button.click()
 
-  test('MKFL page has interactive elements', async ({ page }) => {
-    await page.goto('/mkfl', { waitUntil: 'domcontentloaded' })
-    await page.waitForSelector('#app', { timeout: 15000 })
-    // 固定sleepではなく、ボタンが1つでも描かれるのを待つ
-    await expect(page.locator('button').first(), '操作できるボタンが1つも無い')
+    await expect(textarea, '保存しても本文が残っている').toHaveValue('', { timeout: 30000 })
+    await expect(page.locator('.kyou_list_view').getByText(label).first(), '始めた打刻が実行中の一覧に出ない')
       .toBeVisible({ timeout: 30000 })
   })
 })

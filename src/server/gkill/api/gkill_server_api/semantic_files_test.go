@@ -1,6 +1,7 @@
 package gkill_server_api
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -315,6 +317,196 @@ func TestSemanticFiles(t *testing.T) {
 		if code := s.post("/api/add_semantic_files", map[string]any{"session_id": s.sessionID, "files": []any{bad}}, &added); code != http.StatusBadRequest {
 			t.Errorf("%s: status = %d, want 400", name, code)
 		}
+	}
+}
+
+// TestSemanticPendingFilesOnlyFromSameComputer は、ファイルの場所を、同じ PC から直接来た要求にだけ返すことを見る。
+// 「ローカルアクセスのみ許可」を外していても、LAN の別の端末やトンネル越しには渡さない。
+func TestSemanticPendingFilesOnlyFromSameComputer(t *testing.T) {
+	s := newSemanticTestServer(t, true)
+	setLocalOnlyAccessForTest(t, s.gkillAPI, false)
+	s.upload("report.txt", []byte("first"))
+	body, err := json.Marshal(map[string]any{"session_id": s.sessionID, "locale_name": "en", "kind": "document"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name       string
+		remoteAddr string
+		header     string
+		isAccepted bool
+	}{
+		{"同じ PC", "127.0.0.1:50000", "", true},
+		{"同じ PC（IPv6）", "[::1]:50000", "", true},
+		{"LAN の別の端末", "192.0.2.10:50000", "", false},
+		{"プロキシ経由", "127.0.0.1:50000", "X-Forwarded-For", false},
+		{"トンネル経由", "127.0.0.1:50000", "Cf-Connecting-Ip", false},
+	} {
+		request := httptest.NewRequest(http.MethodPost, "/api/get_semantic_pending_files", bytes.NewReader(body))
+		request.RemoteAddr = tt.remoteAddr
+		if tt.header != "" {
+			request.Header.Set(tt.header, "127.0.0.1")
+		}
+		recorder := httptest.NewRecorder()
+		s.gkillAPI.GkillDAOManager.GetRouter().ServeHTTP(recorder, request)
+		response := req_res.GetSemanticPendingFilesResponse{}
+		if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		if tt.isAccepted {
+			if recorder.Code != http.StatusOK || len(response.Files) != 1 {
+				t.Errorf("%s: status = %d files = %+v, want 200 で1件", tt.name, recorder.Code, response.Files)
+			}
+			continue
+		}
+		if recorder.Code != http.StatusBadRequest || len(response.Errors) != 1 || response.Errors[0].ErrorCode != message.InvalidSemanticRequestDataError {
+			t.Errorf("%s: status = %d errors = %+v, want 400 の %s", tt.name, recorder.Code, response.Errors, message.InvalidSemanticRequestDataError)
+		}
+		if len(response.Files) != 0 || response.TotalCount != 0 || strings.Contains(recorder.Body.String(), "report.txt") {
+			t.Errorf("%s: 断ったのにファイルの場所か数を返している: %s", tt.name, recorder.Body)
+		}
+	}
+}
+
+// TestSemanticPendingFilesFollowsFileChanges は、調べた後に大きさか更新日時が変わったファイルだけを、もう一度返すことを見る。
+func TestSemanticPendingFilesFollowsFileChanges(t *testing.T) {
+	s := newSemanticTestServer(t, true)
+	changed := s.upload("changed.txt", []byte("first"))
+	s.upload("same.txt", []byte("first"))
+	documents := map[string]any{"kind": "document"}
+	add := func(wantCount int) req_res.SemanticPendingFile {
+		t.Helper()
+		pending := s.pendingFiles(documents)
+		if pending.TotalCount != wantCount || len(pending.Files) != wantCount {
+			t.Fatalf("pending files = %+v, want %d 件", pending, wantCount)
+		}
+		files := []map[string]any{}
+		target := req_res.SemanticPendingFile{}
+		for _, file := range pending.Files {
+			files = append(files, map[string]any{"id": file.ID, "kind": "document", "size": file.Size, "mod_time": file.ModTime, "status": "empty"})
+			if file.ID == changed {
+				target = file
+			}
+		}
+		s.postOK("/api/add_semantic_files", map[string]any{"files": files}, &req_res.AddSemanticFilesResponse{})
+		if again := s.pendingFiles(documents); again.TotalCount != 0 {
+			t.Fatalf("調べた直後の pending files = %+v, want 0 件", again)
+		}
+		return target
+	}
+	file := add(2)
+
+	// 更新日時は同じで、大きさだけが違う
+	if err := os.WriteFile(file.Path, []byte("first and second"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(file.Path, file.ModTime, file.ModTime); err != nil {
+		t.Fatal(err)
+	}
+	if resized := add(1); resized.ID != changed || resized.Size == file.Size || !resized.ModTime.Equal(file.ModTime) {
+		t.Errorf("大きさを変えた後 = %+v（前は %+v）", resized, file)
+	}
+
+	// 大きさは同じで、更新日時だけが違う
+	if err := os.Chtimes(file.Path, file.ModTime, file.ModTime.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if touched := add(1); touched.ID != changed || !touched.ModTime.Equal(file.ModTime.Add(time.Hour)) {
+		t.Errorf("更新日時を変えた後 = %+v", touched)
+	}
+
+	// 読めなくなったファイル（外したディスクなど）は飛ばす
+	if err := os.Remove(file.Path); err != nil {
+		t.Fatal(err)
+	}
+	if removed := s.pendingFiles(map[string]any{"kind": "document", "retry_failed": true}); removed.TotalCount != 0 {
+		t.Errorf("無くなったファイルが返っている: %+v", removed)
+	}
+}
+
+// TestSemanticPendingFilesConditions は、最近の日数・検索条件・件数の上限で絞れることを見る。
+func TestSemanticPendingFilesConditions(t *testing.T) {
+	s := newSemanticTestServer(t, true)
+	old := s.upload("old.txt", []byte("old"))
+	recentResponse := req_res.UploadFilesResponse{}
+	s.postOK("/api/upload_files", map[string]any{
+		"target_rep_name": writableDirectoryRepName(t, s.tsURL, s.sessionID), "conflict_behavior": req_res.Rename,
+		"files": []map[string]any{{"file_name": "recent.txt", "data_base64": base64.StdEncoding.EncodeToString([]byte("recent")), "last_modified": time.Now().Add(-time.Hour)}},
+	}, &recentResponse)
+	recent := recentResponse.UploadedKyous[0].ID
+
+	for _, tt := range []struct {
+		name      string
+		request   map[string]any
+		wantIDs   []string
+		wantTotal int
+	}{
+		{"条件なし（新しい記録のものから）", map[string]any{}, []string{recent, old}, 2},
+		{"最近の1日", map[string]any{"recent_days": 1}, []string{recent}, 1},
+		{"1件まで。全部の数は変わらない", map[string]any{"limit": 1}, []string{recent}, 2},
+		{"検索条件", map[string]any{"query": &find.FindQuery{IDs: []string{old}}}, []string{old}, 1},
+		{"検索条件と最近の1日", map[string]any{"query": &find.FindQuery{IDs: []string{old}}, "recent_days": 1}, []string{}, 0},
+		// 当てはまる記録が1件も無いときに、「全部の記録」として扱わない
+		{"当てはまる記録が無い検索条件", map[string]any{"query": &find.FindQuery{Tags: []string{"TagB"}}}, []string{}, 0},
+	} {
+		tt.request["kind"] = "document"
+		got := s.pendingFiles(tt.request)
+		ids := []string{}
+		for _, file := range got.Files {
+			ids = append(ids, file.ID)
+		}
+		if !slices.Equal(ids, tt.wantIDs) || got.TotalCount != tt.wantTotal {
+			t.Errorf("%s: %v 全部で %d 件, want %v 全部で %d 件", tt.name, ids, got.TotalCount, tt.wantIDs, tt.wantTotal)
+		}
+	}
+
+	// 一部だけを調べたときの数で、全部を数えたときの残りの数を置き換えない
+	status := req_res.GetSemanticStatusResponse{}
+	s.postOK("/api/get_semantic_status", map[string]any{}, &status)
+	if len(status.Works) != 1 || status.Works[0].Kind != "document" || status.Works[0].RemainingCount != 2 {
+		t.Errorf("進み具合 = %+v, want document の残り2件", status.Works)
+	}
+}
+
+// TestSemanticLongFileIsPenalized は、同じ近さなら、部分の多いファイルが短いファイルより下になることを見る
+// （部分が多いほど、偶然近い部分が見つかりやすい）。
+func TestSemanticLongFileIsPenalized(t *testing.T) {
+	s := newSemanticTestServer(t, true)
+	const query, parts = "検索文", 100
+	short, long := s.upload("short.txt", []byte("short")), s.upload("long.txt", []byte("long"))
+	queryVector := s.embedQuery(query)
+	files, vectors := []map[string]any{}, []req_res.SemanticVector{}
+	for _, file := range s.pendingFiles(map[string]any{"kind": "document"}).Files {
+		count := map[string]int{short: 1, long: parts}[file.ID]
+		segments := []map[string]any{}
+		for i := range count {
+			key := semantic_search.KeyOfText(fmt.Sprint(file.ID, i))
+			segments = append(segments, map[string]any{"target": "file", "key": key, "locator": fmt.Sprintf("page:%d", i+1)})
+			// どちらのファイルも、いちばん近い部分の近さは同じ
+			similarity := 0.5
+			if i == count-1 {
+				similarity = 0.9
+			}
+			vectors = append(vectors, req_res.SemanticVector{Key: key, Vector: semantic_search.EncodeVector(vectorWithSimilarity(queryVector, similarity))})
+		}
+		files = append(files, map[string]any{"id": file.ID, "kind": "document", "size": file.Size, "mod_time": file.ModTime, "status": "ok", "segments": segments})
+	}
+	s.postOK("/api/add_semantic_files", map[string]any{"files": files}, &req_res.AddSemanticFilesResponse{})
+	request := &req_res.AddSemanticVectorsRequest{SessionID: s.sessionID, ModelVersion: tinySemanticModelVersion, Vectors: vectors}
+	if status := s.post("/api/add_semantic_vectors", request, &req_res.AddSemanticVectorsResponse{}); status != http.StatusOK {
+		t.Fatalf("add vectors = %d", status)
+	}
+
+	found := s.find(semanticQuery(query))
+	want := 0.004 * math.Log(parts)
+	if got := found.SemanticScores[short] - found.SemanticScores[long]; math.Abs(got-want) > 0.002 {
+		t.Errorf("近さ = 短い %v・長い %v（差 %v）, want 差 %v", found.SemanticScores[short], found.SemanticScores[long], got, want)
+	}
+	if got := found.SemanticScores[short]; math.Abs(got-0.9) > 0.01 {
+		t.Errorf("短いファイルの近さ = %v, want 差し引かずに 0.9", got)
+	}
+	if got := found.SemanticLocations[long].Locator; got != fmt.Sprintf("page:%d", parts) {
+		t.Errorf("長いファイルの場所 = %q, want いちばん近い page:%d", got, parts)
 	}
 }
 

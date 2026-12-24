@@ -72,24 +72,25 @@ const KNOWN_FLAGS = ['--all', '--required', '--update-baseline', '--reuse-db']
 
 // ── 引数 ───────────────────────────────────────────────────────────────
 
-const argv = process.argv.slice(2)
-const flags = new Set(argv.filter((a) => a.startsWith('--')))
-const requested = argv.filter((a) => !a.startsWith('--'))
+/** 未対応のオプション・言語があれば error に理由を入れて返す */
+export function parseArgs(argv) {
+  const flags = new Set(argv.filter((a) => a.startsWith('--')))
+  const requested = argv.filter((a) => !a.startsWith('--'))
 
-const unknownFlag = [...flags].find((f) => !KNOWN_FLAGS.includes(f))
-if (unknownFlag) {
-  console.error(`未対応のオプション: ${unknownFlag}（${KNOWN_FLAGS.join(' / ')} のみ）`)
-  process.exit(1)
+  const unknownFlag = [...flags].find((f) => !KNOWN_FLAGS.includes(f))
+  if (unknownFlag) {
+    return { error: `未対応のオプション: ${unknownFlag}（${KNOWN_FLAGS.join(' / ')} のみ）` }
+  }
+
+  const unknownLang = requested.find((l) => !Object.hasOwn(LANGUAGES, l))
+  if (unknownLang) {
+    return { error: `未対応の言語: ${unknownLang}（${Object.keys(LANGUAGES).join(' / ')} のみ）` }
+  }
+
+  const languages =
+    requested.length > 0 ? requested : flags.has('--all') ? Object.keys(LANGUAGES) : DEFAULT_LANGUAGES
+  return { flags, languages }
 }
-
-const unknownLang = requested.find((l) => !(l in LANGUAGES))
-if (unknownLang) {
-  console.error(`未対応の言語: ${unknownLang}（${Object.keys(LANGUAGES).join(' / ')} のみ）`)
-  process.exit(1)
-}
-
-const languages =
-  requested.length > 0 ? requested : flags.has('--all') ? Object.keys(LANGUAGES) : DEFAULT_LANGUAGES
 
 // ── 小道具 ─────────────────────────────────────────────────────────────
 
@@ -220,8 +221,7 @@ function fingerprintOf(result, ruleId, file) {
   return `${ruleId}|${file}|L${line}`
 }
 
-function readSarif(sarifPath, lang) {
-  const sarif = JSON.parse(fs.readFileSync(sarifPath, 'utf8'))
+export function parseSarif(sarif, lang) {
   const findings = []
   for (const sarifRun of sarif.runs ?? []) {
     const rules = sarifRun.tool?.driver?.rules ?? []
@@ -252,21 +252,46 @@ function loadBaseline() {
   return parsed.findings ?? []
 }
 
+// 記録する指摘の一覧を作る。
 // 実行するたびに diff が出ないよう、時刻のような毎回変わる値は入れず指標順に並べて書く。
 //
 // **今回実行した言語ぶんだけを差し替える。** `npm run codeql -- go --update-baseline` で
 // 全体を書き直すと、実行していない javascript-typescript / java-kotlin の記録が
 // 気づかないうちに消え、次に全言語で実行したとき「新しい指摘」として一斉に失敗になる。
 // 言語が判別できない古い記録（lang 無し）は残す。全言語を回したときだけ全面的に作り直す。
-function saveBaseline(findings, ranLanguages) {
+export function mergeBaseline(previous, findings, ranLanguages) {
   const ran = new Set(ranLanguages)
   const isFullRun = Object.keys(LANGUAGES).every((l) => ran.has(l))
-  let kept = []
-  if (!isFullRun && isFile(BASELINE_FILE)) {
-    const previous = JSON.parse(fs.readFileSync(BASELINE_FILE, 'utf8')).findings ?? []
-    kept = previous.filter((f) => !ran.has(f.lang))
-  }
+  const kept = isFullRun ? [] : previous.filter((f) => !ran.has(f.lang))
+  return [...kept, ...findings]
+    .sort((a, b) => a.fingerprint.localeCompare(b.fingerprint))
+    .map((f) => ({
+      fingerprint: f.fingerprint,
+      lang: f.lang,
+      rule: f.rule,
+      file: f.file,
+      message: f.message,
+    }))
+}
 
+/**
+ * 今回の結果を、記録してある指摘と比べる。
+ * fresh は記録に無い指摘（あれば失敗にする）、gone は記録にあるのに今回出なかった指摘。
+ *
+ * gone は実行した言語ぶんだけ数える。
+ * 実行していない言語の記録まで数えると、単一言語で実行するたびに必ず出て意味を失う。
+ */
+export function compareWithBaseline(all, baselineEntries, ranLanguages) {
+  const known = new Set(baselineEntries.map((f) => f.fingerprint))
+  const seen = new Set(all.map((f) => f.fingerprint))
+  const ran = new Set(ranLanguages)
+  return {
+    fresh: all.filter((f) => !known.has(f.fingerprint)),
+    gone: baselineEntries.filter((f) => ran.has(f.lang) && !seen.has(f.fingerprint)),
+  }
+}
+
+function saveBaseline(findings, ranLanguages) {
   const body = {
     note: [
       'npm run codeql が「既知」として扱う指摘の一覧。ここに無い指摘が出たら失敗する。',
@@ -274,15 +299,7 @@ function saveBaseline(findings, ranLanguages) {
       '更新するときは npm run codeql -- --update-baseline。',
       'lang は記録した言語。指定した言語ぶんだけが差し替わる。',
     ].join(' '),
-    findings: [...kept, ...findings]
-      .sort((a, b) => a.fingerprint.localeCompare(b.fingerprint))
-      .map((f) => ({
-        fingerprint: f.fingerprint,
-        lang: f.lang,
-        rule: f.rule,
-        file: f.file,
-        message: f.message,
-      })),
+    findings: mergeBaseline(loadBaseline() ?? [], findings, ranLanguages),
   }
   fs.mkdirSync(path.dirname(BASELINE_FILE), { recursive: true })
   fs.writeFileSync(BASELINE_FILE, JSON.stringify(body, null, 2) + '\n')
@@ -301,7 +318,12 @@ function printFindings(title, findings) {
 
 // ── 本体 ───────────────────────────────────────────────────────────────
 
-function main() {
+function main(argv) {
+  const { error, flags, languages } = parseArgs(argv)
+  if (error) {
+    console.error(error)
+    return 1
+  }
   if (!isFile(CONFIG_FILE)) {
     console.error(`CodeQL の設定ファイルが見つからない: ${path.relative(ROOT, CONFIG_FILE)}`)
     return 1
@@ -361,7 +383,7 @@ function main() {
       console.error(`❌ 解析に失敗した: ${lang}`)
       return 1
     }
-    all.push(...readSarif(sarifPath, lang))
+    all.push(...parseSarif(JSON.parse(fs.readFileSync(sarifPath, 'utf8')), lang))
     console.log(`   SARIF: ${sarifPath}`)
   }
 
@@ -381,13 +403,7 @@ function main() {
     return 0
   }
 
-  const known = new Set(baselineEntries.map((f) => f.fingerprint))
-  const fresh = all.filter((f) => !known.has(f.fingerprint))
-  const seen = new Set(all.map((f) => f.fingerprint))
-  // 「今回出なかった」は実行した言語ぶんだけ数える。
-  // 実行していない言語の記録まで数えると、単一言語で実行するたびに必ず出て意味を失う。
-  const ran = new Set(languages)
-  const gone = baselineEntries.filter((f) => ran.has(f.lang) && !seen.has(f.fingerprint))
+  const { fresh, gone } = compareWithBaseline(all, baselineEntries, languages)
 
   if (gone.length > 0) {
     console.log(`\n✅ ベースラインにあって今回出なかった指摘: ${gone.length}件（直ったなら --update-baseline で減らす）`)
@@ -402,4 +418,14 @@ function main() {
   return 0
 }
 
-process.exit(main())
+// テストから import できるよう、直接実行されたときだけ動かす（Windows はドライブ文字が大文字のことも小文字のこともある）
+function isDirectRun() {
+  if (!process.argv[1]) return false
+  const a = path.resolve(process.argv[1])
+  const b = fileURLToPath(import.meta.url)
+  return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b
+}
+
+if (isDirectRun()) {
+  process.exit(main(process.argv.slice(2)))
+}

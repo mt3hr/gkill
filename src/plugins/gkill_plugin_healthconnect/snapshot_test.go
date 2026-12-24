@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -160,5 +161,102 @@ func TestMissingSourceKeepsIngestedSnapshots(t *testing.T) {
 	}
 	if got := dailyValue(recordsOf(t, c, pluginDir), seriesSteps, "2024-01-01"); got != "10000" {
 		t.Errorf("歩数 = %q, want 10000（消さない）", got)
+	}
+}
+
+// 取り込み元を2つ指定していて片方だけが見つからない回は、その取り込み元の書き出しも「消えた」とみなして消す。
+// ADR-0325 で変えずに残した動作で、望ましい動作としてではなく、気づかずに変わらないように見ている。
+// つなぎ直せば読み直して元に戻る（記録の ID も同じ）。
+func TestOneOfTwoSourcesMissingDropsItsRecordsUntilItComesBack(t *testing.T) {
+	root := t.TempDir()
+	pluginDir := t.TempDir()
+	c := newTestCache(t, pluginDir)
+	ingests := countIngests(t)
+	writeExport(t, filepath.Join(root, "inside"), "HealthConnect_TestPhone_20240101", stepsExport(t, map[string]int{"2024-01-01": 1000}), testExportTime)
+	writeExport(t, filepath.Join(root, "external"), "HealthConnect_TestPhone_20240108", stepsExport(t, map[string]int{"2024-01-02": 2000}), testExportTime.AddDate(0, 0, 7))
+	patterns := []string{filepath.ToSlash(filepath.Join(root, "inside", "HealthConnect_*")), filepath.ToSlash(filepath.Join(root, "external", "HealthConnect_*"))}
+	build := func() map[string]recordRow {
+		t.Helper()
+		if err := c.build(pluginDir, pluginConfig{Patterns: patterns, Source: sdk.ExpandSourcePatterns(patterns)}, false); err != nil {
+			t.Fatalf("build: %v", err)
+		}
+		return recordsOf(t, c, pluginDir)
+	}
+	before := build()
+	if first, second := dailyValue(before, seriesSteps, "2024-01-01"), dailyValue(before, seriesSteps, "2024-01-02"); first != "1000" || second != "2000" {
+		t.Fatalf("歩数 = %q・%q, want 1000・2000", first, second)
+	}
+
+	if err := os.Rename(filepath.Join(root, "external"), filepath.Join(root, "unplugged")); err != nil {
+		t.Fatal(err)
+	}
+	missing := build()
+	if first, second := dailyValue(missing, seriesSteps, "2024-01-01"), dailyValue(missing, seriesSteps, "2024-01-02"); first != "1000" || second != "" {
+		t.Errorf("片方が見つからないとき = %q・%q, want 残っているほうの 1000 だけ", first, second)
+	}
+	if stats := c.Stats(pluginDir); len(stats.Snapshots) != 1 || len(stats.Problems) != 1 {
+		t.Errorf("書き出し = %+v・注意 = %+v, want 1つずつ（設定画面で気づける）", stats.Snapshots, stats.Problems)
+	}
+
+	if err := os.Rename(filepath.Join(root, "unplugged"), filepath.Join(root, "external")); err != nil {
+		t.Fatal(err)
+	}
+	if after := build(); !reflect.DeepEqual(after, before) {
+		t.Errorf("つなぎ直した後 = %+v, want %+v", after, before)
+	}
+	if *ingests != 3 {
+		t.Errorf("読んだ回数 = %d, want 3（戻ってきた書き出しだけを読み直す）", *ingests)
+	}
+}
+
+// キャッシュのバージョンが変わったら、要る分だけを作り直す。作り直した後は、また何も読まない。
+func TestCacheVersionChangeRebuilds(t *testing.T) {
+	for _, tt := range []struct {
+		key         string
+		wantIngests int
+	}{
+		{"schema_version", 1},   // 表の形: 表を作り直して読み直す
+		{"ingest_version", 1},   // 書き出しの読み方: 読み直す
+		{"registry_version", 0}, // 名前・換算・桁: 読み直さず、集計だけをやり直す
+	} {
+		t.Run(tt.key, func(t *testing.T) {
+			root := t.TempDir()
+			pluginDir := t.TempDir()
+			c := newTestCache(t, pluginDir)
+			ingests := countIngests(t)
+			writeExport(t, root, "HealthConnect_TestPhone_20240101", stepsExport(t, map[string]int{"2024-01-01": 10000}), testExportTime)
+			build := func(c *cache) string {
+				t.Helper()
+				if err := buildFrom(t, c, pluginDir, root, false); err != nil {
+					t.Fatalf("build: %v", err)
+				}
+				return dailyValue(recordsOf(t, c, pluginDir), seriesSteps, "2024-01-01")
+			}
+			if got := build(c); got != "10000" {
+				t.Fatalf("歩数 = %q, want 10000", got)
+			}
+			// 前のバージョンが作った記録の代わり。バージョンが同じなら、このまま残る
+			if _, err := c.conn().Exec(`UPDATE record SET num_value = '1'`); err != nil {
+				t.Fatal(err)
+			}
+			if got := build(c); got != "1" || *ingests != 1 {
+				t.Fatalf("バージョンが同じとき = %q（読んだ回数 %d）, want 作り直さない", got, *ingests)
+			}
+
+			c.setMeta(tt.key, "0")
+			// プラグインを入れ替えた後の起動と同じく、開き直す
+			if err := c.conn().Close(); err != nil {
+				t.Fatal(err)
+			}
+			reopened := newTestCache(t, pluginDir)
+			*ingests = 0
+			if got := build(reopened); got != "10000" || *ingests != tt.wantIngests {
+				t.Errorf("作り直した後 = %q（読んだ回数 %d）, want 10000（%d）", got, *ingests, tt.wantIngests)
+			}
+			*ingests = 0
+			if got := build(reopened); got != "10000" || *ingests != 0 {
+				t.Errorf("もう一度作るとき = %q（読んだ回数 %d）, want 何も読まない", got, *ingests)
+			}
+		})
 	}
 }

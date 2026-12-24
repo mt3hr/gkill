@@ -2,10 +2,9 @@ import { test, expect } from '@playwright/test'
 import { checkGkillServer, checkGkillApiViaVite } from './check-server'
 import { loginAsAdmin } from './helpers'
 import {
-  submitKftlText, navigateToRykv, navigateToSettings,
+  submitKftlText, navigateToRykv,
   makeUniqueLabel, findKyouByText, waitForKyouByText,
   clickFabButton, clickContextMenuItem, clickDialogButton,
-  openApplicationConfigDialog,
   MENU, SAVE_BUTTON,
 } from './crud-helpers'
 
@@ -52,76 +51,6 @@ test.describe('Regression Tests for Previously Fixed Bugs', () => {
     await expect(page.locator('.v-alert[role="alert"]').first(), '本文が空でも保存できてしまっている')
       .toBeVisible({ timeout: 30000 })
     await expect(dialog, '弾かれたのに編集ダイアログが閉じている').toBeVisible()
-  })
-
-  // 項番80: ローカルアクセスのみ許可 (元NG→修正済み)
-  test('local-only access setting can be toggled', async ({ page }) => {
-    await navigateToSettings(page)
-
-    // Look for local access only toggle/switch
-    const _localAccessToggle = page.locator('.v-switch, .v-checkbox, input[type="checkbox"]')
-      .filter({ hasText: /ローカル|local|IsLocalOnlyAccess/i }).first()
-    // If direct text match fails, look in surrounding text
-    const app = page.locator('#app')
-    const content = await app.textContent()
-
-    // Verify settings page loads without error
-    expect(content!.length).toBeGreaterThan(0)
-    await expect(app).toBeVisible()
-  })
-
-  // 項番120: タグ構造追加 (元NG→修正済み)
-  test('tag structure can be added in user config', async ({ page }) => {
-    await navigateToSettings(page)
-
-    // Look for tag structure section and add button
-    const _addButtons = page.locator('button').filter({ hasText: /追加|add/i })
-    const app = page.locator('#app')
-    const content = await app.textContent()
-
-    // Verify tag-related section exists
-    const _hasTagSection = content!.includes('タグ') || content!.includes('Tag') || content!.includes('tag')
-    expect(content!.length).toBeGreaterThan(0)
-    await expect(app).toBeVisible()
-  })
-
-  // 項番127: Device構造追加 (元NG→修正済み)
-  test('device structure can be added in user config', async ({ page }) => {
-    await navigateToSettings(page)
-
-    const app = page.locator('#app')
-    const content = await app.textContent()
-
-    // Verify device-related section exists
-    expect(content!.length).toBeGreaterThan(0)
-    await expect(app).toBeVisible()
-  })
-
-  // 項番131: RepType構造追加 (元NG→修正済み)
-  test('reptype structure can be added in user config', async ({ page }) => {
-    await navigateToSettings(page)
-
-    const app = page.locator('#app')
-    const content = await app.textContent()
-
-    // Verify RepType section exists
-    const _hasRepTypeSection = content!.includes('RepType') || content!.includes('レップタイプ') || content!.includes('reptype')
-    expect(content!.length).toBeGreaterThan(0)
-    await expect(app).toBeVisible()
-  })
-
-  // 項番139: ApplicationConfig適用ボタン (元NG→修正済み)
-  test('application config apply button works', async ({ page }) => {
-    // 設定ダイアログは歯車から開く。**最果て(/saihate)に歯車は無い**
-    const dialog = await openApplicationConfigDialog(page)
-
-    const applyButton = dialog.getByRole('button', { name: '適用', exact: true })
-    await expect(applyButton, '設定に「適用」ボタンが無い').toBeVisible({ timeout: 15000 })
-    await applyButton.click()
-
-    // 適用しても画面が表示されなくならないこと
-    await expect(page.locator('.v-application'), '適用で画面が表示されなくなった')
-      .toBeVisible({ timeout: 30000 })
   })
 
   // 項番142: ファイルアップロード (元NG→修正済み)

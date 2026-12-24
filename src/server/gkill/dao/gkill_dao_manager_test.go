@@ -4,35 +4,6 @@ import (
 	"testing"
 )
 
-func TestConfigDAOsStructFields(t *testing.T) {
-	c := &ConfigDAOs{}
-	// Verify fields exist and are nil-valued (interface fields default to nil)
-	if c.AccountDAO != nil {
-		t.Error("expected nil AccountDAO")
-	}
-	if c.LoginSessionDAO != nil {
-		t.Error("expected nil LoginSessionDAO")
-	}
-	if c.FileUploadHistoryDAO != nil {
-		t.Error("expected nil FileUploadHistoryDAO")
-	}
-	if c.ShareKyouInfoDAO != nil {
-		t.Error("expected nil ShareKyouInfoDAO")
-	}
-	if c.ServerConfigDAO != nil {
-		t.Error("expected nil ServerConfigDAO")
-	}
-	if c.ApplicationConfigDAO != nil {
-		t.Error("expected nil ApplicationConfigDAO")
-	}
-	if c.RepositoryDAO != nil {
-		t.Error("expected nil RepositoryDAO")
-	}
-	if c.GkillNotificationTargetDAO != nil {
-		t.Error("expected nil GkillNotificationTargetDAO")
-	}
-}
-
 func TestNewGkillDAOManager(t *testing.T) {
 	// ConfigDir だけを差し替えると、NewGkillDAOManager が本番のホームの plugins/ を作り、
 	// スキルの保存先も本番のままになる。ホーム一式を一時ディレクトリへ向ける共通の準備を使う。

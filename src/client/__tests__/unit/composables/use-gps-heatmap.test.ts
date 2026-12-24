@@ -167,6 +167,71 @@ describe('useGPSHeatmap', () => {
         expect(get_gps_log.mock.calls.length).toBeGreaterThan(first)
     })
 
+    it('開始だけ決めたら今日の終わりまで、終わりだけ決めたら一覧のいちばん古い記録から', async () => {
+        state.kyous = [kyou_at(new Date(2026, 3, 10, 8)), kyou_at(new Date(2026, 4, 1))]
+        state.start = new Date(2026, 2, 1)
+        state.end = null
+        const heatmap = build()
+        await settle()
+        expect(heatmap.period.value).toEqual({
+            start: new Date(2026, 2, 1).getTime(),
+            end: new Date(2026, 5, 15, 23, 59, 59, 999).getTime(),
+        })
+
+        state.start = null
+        state.end = new Date(2026, 4, 31, 23, 59, 59, 999)
+        await settle()
+        expect(heatmap.period.value).toEqual({
+            start: new Date(2026, 3, 10, 8).getTime(),
+            end: new Date(2026, 4, 31, 23, 59, 59, 999).getTime(),
+        })
+    })
+
+    it('期間も記録も無ければ、取りに行かずに空の結果を出す', async () => {
+        state.start = null
+        state.end = null
+        const heatmap = build()
+        await settle()
+        expect(heatmap.period.value).toBeNull()
+        expect(get_gps_log).not.toHaveBeenCalled()
+        expect(heatmap.result.value).toMatchObject({ cells: [], max_count: 0 })
+        expect(heatmap.is_calculating.value).toBe(false)
+    })
+
+    it('通信が例外で失敗したら、失敗として出す。条件を変えると消えて、取り直す', async () => {
+        const console_error = vi.spyOn(console, 'error').mockImplementation(() => { })
+        get_gps_log.mockRejectedValueOnce(new Error('通信の失敗（テスト用）'))
+        const heatmap = build()
+        await settle()
+        expect(heatmap.is_failed.value).toBe(true)
+        expect(heatmap.is_calculating.value).toBe(false)
+        expect(heatmap.result.value).toBeNull()
+        expect(errors, 'サーバが返したエラーではないので、画面の右上には出さない').toEqual([])
+        expect(console_error).toHaveBeenCalledTimes(1)
+
+        state.end = new Date(2026, 0, 31, 23, 59, 59, 999)
+        await settle()
+        expect(heatmap.is_failed.value).toBe(false)
+        expect(heatmap.result.value).toMatchObject({ mode: 'visit', max_count: 1 })
+        console_error.mockRestore()
+    })
+
+    it('途中で切り替えて中断した取得は、失敗として出さない', async () => {
+        const console_error = vi.spyOn(console, 'error').mockImplementation(() => { })
+        get_gps_log.mockImplementationOnce((req: GetGPSLogRequest) => new Promise((_resolve, reject) => {
+            req.abort_controller.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+        }))
+        const heatmap = build()
+        await settle()
+        state.end = new Date(2026, 0, 31, 23, 59, 59, 999)
+        await settle()
+        expect(heatmap.is_failed.value).toBe(false)
+        expect(heatmap.is_calculating.value).toBe(false)
+        expect(heatmap.result.value).toMatchObject({ mode: 'visit', max_count: 1 })
+        expect(console_error).not.toHaveBeenCalled()
+        console_error.mockRestore()
+    })
+
     it('エラーが返ったら止めて、そのことを出す', async () => {
         const error = new GkillError()
         get_gps_log.mockResolvedValue({ errors: [error], messages: [], gps_logs: [] })

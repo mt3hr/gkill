@@ -7,24 +7,24 @@ test.beforeAll(async () => {
 })
 
 test.describe('Set New Password Page', () => {
-  test('can navigate to set new password page', async ({ page }) => {
-    await page.goto('/set_new_password', { waitUntil: 'domcontentloaded' })
-    await page.waitForSelector('#app', { timeout: 15000 })
+  // 送ったあとの動きは set-new-password-view.test.ts が見る。サーバはこの API をログインと同じ回数制限に
+  // 数えるので、ここから送ると、並んで走るログインのテストまで断られる
+  test('リンクの利用者が入っていて、確認用が違うと、送らずに理由を出す', async ({ page }) => {
+    const sent: string[] = []
+    page.on('request', (request) => sent.push(request.url()))
+    await page.goto('/set_new_password?user_id=testuser&reset_token=dummy_token', { waitUntil: 'domcontentloaded' })
+
+    const user_id = page.getByRole('textbox', { name: 'ユーザID' })
+    await expect(user_id, 'リンクの利用者が入っていない').toHaveValue('testuser', { timeout: 30000 })
+    await expect(user_id, 'ほかの利用者に書き換えられる').not.toBeEditable()
+
+    await page.locator('input[name="new-password"]').fill('testuser-password')
+    await page.locator('input[name="retype-password"]').fill('testuser-passwarf')
+    await page.locator('button.login_button').click()
+
+    await expect(page.locator('.v-alert[role="alert"]').first(), '違っていることを知らせていない')
+      .toContainText('一致しません', { timeout: 15000 })
     await expect(page).toHaveURL(/set_new_password/)
-  })
-
-  test('set new password page renders app container', async ({ page }) => {
-    await page.goto('/set_new_password', { waitUntil: 'domcontentloaded' })
-    await page.waitForSelector('#app', { timeout: 15000 })
-    const app = page.locator('#app')
-    await expect(app).toBeVisible()
-  })
-
-  test('set new password page has password input fields', async ({ page }) => {
-    await page.goto('/set_new_password', { waitUntil: 'domcontentloaded' })
-    await page.waitForSelector('#app', { timeout: 15000 })
-    // Password change page should have input fields for new password
-    await expect(page.locator('input').first(), 'パスワードの入力欄が描かれない')
-      .toBeVisible({ timeout: 30000 })
+    expect(sent.filter((url) => url.includes('/api/set_new_password')), '違うのに送っている').toEqual([])
   })
 })

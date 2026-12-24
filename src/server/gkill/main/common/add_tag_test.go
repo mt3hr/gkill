@@ -22,13 +22,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 )
 
-func TestAddTagCmdNotNil(t *testing.T) {
-	if AddTagCmd == nil {
-		t.Fatal("AddTagCmd should not be nil")
-	}
-	if AddTagCmd.Use != "add_tag" {
-		t.Errorf("AddTagCmd.Use = %q, want %q", AddTagCmd.Use, "add_tag")
-	}
+func TestAddTagCmdFlags(t *testing.T) {
 	for _, flagName := range []string{"rule", "rules_file", "dry_run"} {
 		if AddTagCmd.Flags().Lookup(flagName) == nil {
 			t.Errorf("flag --%s should be defined", flagName)

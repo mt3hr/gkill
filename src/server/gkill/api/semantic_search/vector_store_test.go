@@ -96,7 +96,6 @@ func TestVectorStoreAppendsAndReopens(t *testing.T) {
 	}
 }
 
-// 書いている途中で電源が落ちると末尾が切れる。残った分を使い、次に足すときに続きから書く。
 // snapshot は、ロックを放した後に読むためのもの。足している最中に読んでも止まらず、中身も変わらない
 // （対応表を共有していたころは、Go がプログラムごと終了させていた）。
 func TestVectorStoreSnapshotIsReadableWhileAdding(t *testing.T) {
@@ -124,6 +123,7 @@ func TestVectorStoreSnapshotIsReadableWhileAdding(t *testing.T) {
 	}
 }
 
+// 書いている途中で電源が落ちると末尾が切れる。残った分を使い、次に足すときに続きから書く。
 func TestVectorStoreRecoversFromBrokenFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), vectorsFileNames[spaceText])
 	store := openTestStore(t, path, "v1")

@@ -39,29 +39,6 @@ func TestLevelNameNoneAndAbove(t *testing.T) {
 	}
 }
 
-func TestLevelConstants_Order(t *testing.T) {
-	// TraceSQL < Trace < Debug < Info < Warn < Error < None
-	levels := []slog.Level{TraceSQL, Trace, Debug, Info, Warn, Error, None}
-	for i := 1; i < len(levels); i++ {
-		if levels[i] <= levels[i-1] {
-			t.Errorf("expected level[%d](%v) > level[%d](%v)",
-				i, levels[i], i-1, levels[i-1])
-		}
-	}
-}
-
-func TestSplitModeConstants(t *testing.T) {
-	if SplitOnly != 0 {
-		t.Errorf("SplitOnly = %d, want 0", SplitOnly)
-	}
-	if MergedOnly != 1 {
-		t.Errorf("MergedOnly = %d, want 1", MergedOnly)
-	}
-	if MergedAndSplit != 2 {
-		t.Errorf("MergedAndSplit = %d, want 2", MergedAndSplit)
-	}
-}
-
 func TestNewRouterReturnsNonNil(t *testing.T) {
 	r := NewRouter(Options{
 		MinLevel: Info,

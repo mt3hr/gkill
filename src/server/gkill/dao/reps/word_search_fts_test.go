@@ -517,6 +517,89 @@ func TestWordSearchFTS_FallsBackWhenIndexFails(t *testing.T) {
 	}
 }
 
+// 索引を引くのを長く待たされるとき（裏の作り直しが接続を使っているとき）は、待つのをやめて元の検索に戻り、結果が変わらないこと。
+func TestWordSearchFTS_FallsBackWhenIndexIsBusy(t *testing.T) {
+	fixture := wordSearchFTSFixtures()[0]
+	rep := fixture.newRep(t)
+	seedWordSearchFTS(t, fixture, rep, 0, 60)
+	query := wordSearchFTSQueries()["3文字"]
+	want := wordSearchFTSResultKeys(t, rep, query)
+	fts := attachTestWordSearchFTS(t, rep, openTestWordSearchFTSMemoryDB(t, "KMEMO"), "KMEMO")
+
+	// メモリの索引の接続は1本だけなので、使ったままにすると、索引を引く側が待たされる
+	conn, err := fts.ftsDB.Conn(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	release := sync.OnceFunc(func() { _ = conn.Close() })
+	defer release()
+	before := fts.appliedCount.Load()
+	found := make(chan int, 1)
+	go func() {
+		result, err := rep.(Repository).FindKyous(context.Background(), query)
+		if err != nil {
+			t.Errorf("FindKyous: %v", err)
+		}
+		found <- len(result)
+	}()
+	select {
+	case got := <-found:
+		if got != len(want) || got == 0 {
+			t.Errorf("索引を引けないとき: %d 件, want %d 件", got, len(want))
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("索引の接続が空くまで検索が終わらない")
+	}
+	if got := fts.appliedCount.Load(); got != before {
+		t.Errorf("引けなかった索引で絞ったことになっている: %d 回", got-before)
+	}
+
+	// 空けば、また索引を使う
+	release()
+	if got := wordSearchFTSResultKeys(t, rep, query); !slices.Equal(got, want) || fts.appliedCount.Load() == before {
+		t.Errorf("接続が空いた後: %d 件（索引を使った回数 %d）, want %d 件で索引を使う", len(got), fts.appliedCount.Load()-before, len(want))
+	}
+}
+
+// 候補が多すぎる語（よく出てくる語）では索引で絞らず、元の検索のままにする。境目の前後で結果が欠けないこと。
+func TestWordSearchFTS_FallsBackWhenTooManyCandidates(t *testing.T) {
+	fixture := wordSearchFTSFixtures()[0]
+	rep := fixture.newRep(t)
+	add := func(i int) {
+		t.Helper()
+		if err := fixture.add(context.Background(), rep, fmt.Sprintf("fts-%08d", i), fmt.Sprintf("よく出る語 %d", i), "1", wordSearchFTSBaseTime.Add(time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range wordSearchFTSMinCandidateCap {
+		add(i)
+	}
+	fts := attachTestWordSearchFTS(t, rep, openTestWordSearchFTSMemoryDB(t, "KMEMO"), "KMEMO")
+	query := makeDefaultFindQuery()
+	query.Words, query.WordsAnd = []string{"よく出る語"}, true
+
+	for _, tt := range []struct {
+		name        string
+		count       int
+		wantApplied int64
+	}{
+		{"上限ちょうど", wordSearchFTSMinCandidateCap, 1},
+		{"上限より1件多い", wordSearchFTSMinCandidateCap + 1, 0},
+	} {
+		if tt.count > wordSearchFTSMinCandidateCap {
+			add(wordSearchFTSMinCandidateCap)
+			waitWordSearchFTSBuilt(t, fts)
+		}
+		before := fts.appliedCount.Load()
+		if got := wordSearchFTSResultKeys(t, rep, query); len(got) != tt.count {
+			t.Errorf("%s: %d 件, want %d 件", tt.name, len(got), tt.count)
+		}
+		if got := fts.appliedCount.Load() - before; got != tt.wantApplied {
+			t.Errorf("%s: 索引で絞った回数 = %d, want %d", tt.name, got, tt.wantApplied)
+		}
+	}
+}
+
 // ディスクの索引のファイルが壊れていても、消して作り直して使えること。
 func TestWordSearchFTS_BrokenFileIsRecreated(t *testing.T) {
 	fixture := wordSearchFTSFixtures()[0]

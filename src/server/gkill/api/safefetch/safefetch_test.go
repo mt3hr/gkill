@@ -127,6 +127,43 @@ func TestGetCapped_RejectsScheme(t *testing.T) {
 	}
 }
 
+// リダイレクト先も、最初の URL と同じ検査を通ること。外のサイトが自由に決められるので、
+// ここが通ると、許していないアドレスや手元のファイルの中身を取れてしまう。
+func TestGetCapped_ChecksRedirectTarget(t *testing.T) {
+	var location string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/moved" {
+			_, _ = w.Write([]byte("moved body"))
+			return
+		}
+		http.Redirect(w, r, location, http.StatusFound)
+	}))
+	defer server.Close()
+
+	for name, tc := range map[string]struct {
+		location string
+		wantErr  string
+	}{
+		"許しているアドレス":       {"/moved", ""},
+		"クラウドのメタデータのアドレス": {"http://169.254.169.254/latest/meta-data/", "blocked request to disallowed address"},
+		"IPv6 に埋め込んだアドレス": {"http://[64:ff9b::a9fe:a9fe]/", "blocked request to disallowed address"},
+		"手元のファイル":         {"file:///etc/passwd", "unsupported protocol scheme"},
+		"ftp":             {"ftp://example.com/a", "unsupported protocol scheme"},
+	} {
+		location = tc.location
+		b, err := GetCapped(server.URL, 0, "", true, DefaultMaxBodyBytes)
+		if tc.wantErr == "" {
+			if err != nil || string(b) != "moved body" {
+				t.Errorf("%s: 本文 = %q, %v", name, b, err)
+			}
+			continue
+		}
+		if err == nil || !strings.Contains(err.Error(), tc.wantErr) || b != nil {
+			t.Errorf("%s: 本文 = %q, エラー = %v, want %q を含むエラー", name, b, err, tc.wantErr)
+		}
+	}
+}
+
 func TestGetCapped_EnforcesSizeCap(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(bytes.Repeat([]byte("x"), 1000))

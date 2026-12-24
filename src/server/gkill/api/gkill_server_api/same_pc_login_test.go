@@ -277,3 +277,48 @@ func TestIssueLoginSession_LocalAppUserRequiresTrustedLocalRequest(t *testing.T)
 		})
 	}
 }
+
+// 自動ログインの回数の上限は、手動のログインと別に数える。ログイン画面を開くたびに自動で走るので、
+// 同じ枠だと、画面を何度か開いただけで正しいパスワードでも入れなくなる。
+func TestLocalAutoLoginRateLimitIsSeparateFromLogin(t *testing.T) {
+	ts, gkillAPI, cleanup := setupTestRouter(t)
+	defer cleanup()
+	addPasswordlessAccount(t, gkillAPI, "testuser", false)
+
+	// 手動の枠（10回）より多く自動ログインしても、手動でログインできる
+	for i := range gkillAPI.loginRateLimiter.limit + 1 {
+		if resp := localAutoLogin(t, ts.URL, nil); len(resp.Errors) != 0 || resp.SessionID == "" {
+			t.Fatalf("%d 回目の自動ログイン: %+v", i+1, resp.Errors)
+		}
+	}
+	if resp := passwordlessLogin(t, ts.URL, "testuser", nil); len(resp.Errors) != 0 || resp.SessionID == "" {
+		t.Fatalf("自動ログインの後に手動でログインできない: %+v", resp.Errors)
+	}
+
+	// 手動の枠を使い切っても、自動ログインはできる
+	isLimited := func(errors message.GkillErrors) bool {
+		return len(errors) == 1 && errors[0].ErrorCode == message.LoginRateLimitError
+	}
+	for range gkillAPI.loginRateLimiter.limit {
+		if resp := passwordlessLogin(t, ts.URL, "testuser_unknown", nil); len(resp.Errors) == 0 || isLimited(resp.Errors) {
+			t.Fatalf("上限の前の手動ログイン: %+v", resp.Errors)
+		}
+	}
+	if resp := passwordlessLogin(t, ts.URL, "testuser", nil); !isLimited(resp.Errors) {
+		t.Fatalf("手動ログインが上限で止まらない: %+v", resp.Errors)
+	}
+	if resp := localAutoLogin(t, ts.URL, nil); len(resp.Errors) != 0 || resp.SessionID == "" {
+		t.Fatalf("手動の枠を使い切ったら自動ログインもできなくなった: %+v", resp.Errors)
+	}
+
+	// 自動ログインにも、別の上限がある。同じ PC でない要求は数えない
+	limiter := gkillAPI.localAutoLoginRateLimiter
+	for limiter.allow("127.0.0.1") {
+	}
+	if resp := localAutoLogin(t, ts.URL, nil); !isLimited(resp.Errors) || resp.SessionID != "" {
+		t.Fatalf("自動ログインが上限で止まらない: %+v", resp)
+	}
+	if resp := localAutoLogin(t, ts.URL, map[string]string{"Sec-Fetch-Site": ""}); len(resp.Errors) != 0 {
+		t.Fatalf("自動ログインの対象でない要求までエラーになる: %+v", resp.Errors)
+	}
+}

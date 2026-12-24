@@ -159,3 +159,39 @@ func TestRenderConfigHTML(t *testing.T) {
 		}
 	}
 }
+
+// 構築の失敗は設定画面に出るように残し、次に成功したら消す。
+func TestBuildErrorIsKeptUntilNextSuccess(t *testing.T) {
+	root := t.TempDir()
+	pluginDir := t.TempDir()
+	c := newTestCache(t, pluginDir)
+	dir := filepath.Join(root, "HealthConnect_TestPhone_20240101")
+	writeExportZip(t, dir, "export.zip", exportDBName, []byte("not a database but long enough"), testExportTime)
+	err := buildFrom(t, c, pluginDir, root, false)
+	if err == nil {
+		t.Fatal("読めない書き出しがあるのにエラーにならない")
+	}
+	// 1つ読めないだけなら最後まで進んでいるので、進み具合は「取り込み中」のままにしない
+	if stats := c.Stats(pluginDir); stats.BuildError != err.Error() || stats.BuildState != "idle" {
+		t.Errorf("失敗の後 = %q・%q, want %q・idle", stats.BuildError, stats.BuildState, err)
+	}
+
+	writeExportZip(t, dir, "export.zip", exportDBName, stepsExport(t, map[string]int{"2024-01-01": 10000}), testExportTime)
+	if err := buildFrom(t, c, pluginDir, root, false); err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	if stats := c.Stats(pluginDir); stats.BuildError != "" || stats.BuildState != "idle" {
+		t.Errorf("成功の後 = %q・%q, want エラーなし・idle", stats.BuildError, stats.BuildState)
+	}
+
+	// 途中で止まったときは、進み具合もエラーにする
+	if _, err := c.conn().Exec(`DROP TABLE dirty_key`); err != nil {
+		t.Fatal(err)
+	}
+	if err := buildFrom(t, c, pluginDir, root, false); err == nil {
+		t.Fatal("表が無いのにエラーにならない")
+	}
+	if stats := c.Stats(pluginDir); stats.BuildError == "" || stats.BuildState != "error" {
+		t.Errorf("途中で止まった後 = %q・%q, want エラーの文・error", stats.BuildError, stats.BuildState)
+	}
+}
