@@ -35,13 +35,15 @@ var MigrateCmd = &cobra.Command{
 	SilenceUsage:  true,
 	SilenceErrors: true,
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		err := runMigrate(cmd.Context(), migrateRunOptionsForHome(migrateDryRun), os.Stdout)
+		err := runMigrate(cmd.Context(), migrateRunOptionsForHome(migrateDryRun), cmd.OutOrStdout())
 		if err != nil {
 			// main の gkill_log.Fatal はログファイルにしか書かない（--log none なら何も残らない）。
 			// 「サーバを止めて」「バックアップはここ」は打った人が読む必要があるので、stderr にも出す
 			fmt.Fprintf(os.Stderr, cli_lang.Text("migrate に失敗しました: %v\n", "migrate failed: %v\n"), err)
+			return err
 		}
-		return err
+		noteWriteFilesOutsideHome(cmd.Context(), filepath.Clean(os.ExpandEnv(gkill_options.ConfigDir)), cmd.OutOrStdout())
+		return nil
 	},
 }
 
@@ -100,6 +102,33 @@ func runMigrate(ctx context.Context, opts migrateRunOptions, out io.Writer) erro
 		Now:           opts.Now,
 		DryRun:        opts.DryRun,
 	}, out)
+}
+
+// noteWriteFilesOutsideHome は、記録の書き込み先がホームの外を指していれば、件数とパスを知らせる。
+//
+// 復元したバックアップでは、「移行することはありません」と出たあとに試しに記録すると、元のデータへ書き込む。
+// 起動時にも知らせる（warnWriteRepositoriesOutsideHome）が、ウィンドウの無い起動では誰にも見えないので、
+// 復元したあとに必ず打つ migrate でも知らせる。利用者がわざと外を選んでいることもあるので、失敗にはしない（ADR-0233）。
+// runMigrate の中では出さない。インストーラーの setup も runMigrate を呼び、進み具合の表示に使っている。
+func noteWriteFilesOutsideHome(ctx context.Context, configDir string, out io.Writer) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	files, err := migration.WriteFilesOutsideHome(ctx, configDir)
+	if err != nil {
+		// 移行は済んでいる。知らせるための読み取りの失敗で、migrate を失敗にしない
+		slog.Log(ctx, gkill_log.Warn, "error at find write files outside of gkill home", "error", fmt.Sprintf("%q", err))
+		return
+	}
+	if len(files) == 0 {
+		return
+	}
+	fmt.Fprintf(out, cli_lang.Text(
+		"注意: 記録の書き込み先のうち %d 件が、このホームの外を指しています。migrate は書き換えません。バックアップを復元して試しているときは、このまま起動して記録すると、元のデータに書き込みます。\n",
+		"Note: %d of the places records are written to are outside this home. migrate does not change them. If you are trying out a restored backup, starting gkill and adding records as it is writes to the original data.\n"), len(files))
+	for _, file := range files {
+		fmt.Fprintf(out, "  %s\n", file)
+	}
 }
 
 // localServerIsListening は server_config.db の待受アドレス（--address があればそちら）へ TCP で繋いでみる。

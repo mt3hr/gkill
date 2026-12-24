@@ -38,7 +38,8 @@
                 </v-btn>
             </div>
 
-            <v-calendar :day-format="calendar_day_format" :width="350" :model-value="date"
+            <!-- 日付の丸は幅が狭く、1日に月の名前も付けると切れる。月は上の見出しに出ている -->
+            <v-calendar :day-format="calendar_day_format" :show-month-on-first="false" :width="350" :model-value="date"
                 @update:model-value="(updated_date: string) => { date = new Date(updated_date) }"
                 ref="kyou_counter_calendar" :events="events" @wheel.prevent.stop="onWheel">
                 <template v-slot:event="{ event }">

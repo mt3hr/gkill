@@ -95,6 +95,22 @@ test.describe('Mi (Task) Operations', () => {
     await expectPageToContainText(page, label)
   })
 
+  // 行の高さは固定で overflow:hidden なので、見出しの行が高くなると日時の下が切れて見えなくなる
+  test('一覧の行に、日時の文字が下まで収まる', async ({ page }) => {
+    const label = makeUniqueLabel('mi_row_time')
+    await submitKftlText(page, `ーみ\n${label}\n\n2026-01-01 09:00:00`)
+    await navigateToMi(page)
+    await searchByKeyword(page, label)
+
+    const row = page.locator('.kyou_in_list').filter({ hasText: label }).first()
+    await expect(row.locator('.mi_times_in_list'), '日時が行に出ていない').toContainText('09:00')
+    const rest = await row.evaluate((el) => {
+      const row_rect = el.getBoundingClientRect()
+      return row_rect.bottom - el.querySelector('.mi_times_in_list')!.getBoundingClientRect().bottom
+    })
+    expect(rest, `日時の文字が行の下からはみ出している (${rest}px)`).toBeGreaterThanOrEqual(0)
+  })
+
   // 項番74: タスク完了状態編集
   test('タスクのチェックボックスで完了状態を切り替えられる', async ({ page }) => {
     const label = makeUniqueLabel('mi_complete')

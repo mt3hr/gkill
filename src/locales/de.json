@@ -513,6 +513,7 @@
     "RESET_SET_ADMIN_PASSWORD_MESSAGE": "Bitte setzen Sie das Admin-Passwort",
     "NOTIFICATION_TIME_IS_BLANK_MESSAGE": "Geben Sie sowohl das Datum als auch die Uhrzeit der Benachrichtigung ein",
     "NOTIFICATION_SERVICE_IS_DISABLED_MESSAGE": "„Benachrichtigungsdienst aktivieren“ ist in den Servereinstellungen ausgeschaltet. Gespeicherte Benachrichtigungen werden nicht zugestellt.",
+    "NOTIFICATION_PERMISSION_IS_DENIED_MESSAGE": "Benachrichtigungen von gkill sind in diesem Browser nicht erlaubt und werden hier nicht zugestellt. Erlauben Sie sie in den Browsereinstellungen.",
     "DNOTE_GETTING_DATA": "Daten werden abgerufen",
     "DNOTE_CALCURATING": "Aggregation läuft",
     "DNOTE_PLEASE_WAIT_MESSAGE": "Bitte warten...",

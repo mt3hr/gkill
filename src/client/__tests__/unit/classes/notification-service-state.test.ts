@@ -6,7 +6,7 @@
  */
 import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { describe, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 // リクエストの型と gkill-api は互いに読み込み合っている。設定の型から先に読まないと、継承元が未定義のまま読み込みに失敗する
 import '@/classes/datas/config/application-config'
 import { useNotificationServiceState } from '@/classes/use-notification-service-state'
@@ -24,6 +24,31 @@ describe('useNotificationServiceState', () => {
         const { is_notification_service_disabled } = useNotificationServiceState({ get_gkill_notification_public_key } as unknown as GkillAPI)
         await new Promise(done => setTimeout(done))
         expect(is_notification_service_disabled.value).toBe(expected)
+    })
+})
+
+describe('このブラウザが通知を拒否しているか', () => {
+    afterEach(() => vi.unstubAllGlobals())
+
+    const gkill_api = { get_gkill_notification_public_key: vi.fn().mockResolvedValue({ gkill_notification_public_key: 'key', errors: [], messages: [] }) } as unknown as GkillAPI
+
+    test.each([
+        ['拒否されている', { permission: 'denied' }, true],
+        ['許可されている', { permission: 'granted' }, false],
+        ['まだ聞かれていない', { permission: 'default' }, false],
+        ['通知の仕組みが無い', undefined, false],
+    ])('%s', (_label, notification, expected) => {
+        vi.stubGlobal('Notification', notification)
+        expect(useNotificationServiceState(gkill_api).is_notification_permission_denied.value).toBe(expected)
+    })
+
+    test.each(['add-notification-view.vue', 'add-notification-for-add-mi-view.vue'])('%s は、サーバ側がオフでないときに知らせる', (name) => {
+        const source = readFileSync(resolve(classes_dir, '../pages/views', name), 'utf8')
+        const alerts = [...source.matchAll(/<v-alert (v-(?:else-)?if="\w+")[^>]*>\s*\{\{ i18n\.global\.t\("(\w+)"\) \}\}/g)].map(m => [m[1], m[2]])
+        expect(alerts).toEqual([
+            ['v-if="is_notification_service_disabled"', 'NOTIFICATION_SERVICE_IS_DISABLED_MESSAGE'],
+            ['v-else-if="is_notification_permission_denied"', 'NOTIFICATION_PERMISSION_IS_DENIED_MESSAGE'],
+        ])
     })
 })
 

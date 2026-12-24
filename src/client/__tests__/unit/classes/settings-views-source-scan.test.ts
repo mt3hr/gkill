@@ -42,6 +42,35 @@ function find_function_body(source: string, name: string): string | null {
     return source.match(pattern)?.[1] ?? null
 }
 
+describe('設定画面の表の並び', () => {
+    test('アプリケーション設定の意味検索の2行は、最初の表の最後（構造のボタンの表の手前）にある', () => {
+        const source = read_view('application-config-view.vue')
+        const map_key = source.indexOf('GOOGLE_MAP_API_KEY_TITLE')
+        const min_score = source.indexOf('SEMANTIC_MIN_SCORE_TITLE')
+        const status = source.indexOf('<SemanticStatusView')
+        const structs = source.indexOf('EDIT_TAG_STRUCT_TITLE')
+        expect(Math.min(map_key, min_score, status, structs)).toBeGreaterThan(0)
+        expect([map_key, min_score, status, structs]).toEqual([map_key, min_score, status, structs].sort((a, b) => a - b))
+        expect(source.slice(map_key, status), '別の表へ移っている').not.toContain('</tbody>')
+        expect(source.slice(status, structs), '構造のボタンと同じ表に入っている').toContain('</tbody>')
+    })
+
+    test('サーバ設定のチェックボックスと意味検索の状態は、2列ぶんの幅を使う', () => {
+        const source = read_view('server-config-view.vue')
+        for (const content of [
+            '<v-checkbox v-model="server_config.is_local_only_access"',
+            '<v-checkbox v-model="server_config.use_gkill_notification"',
+            '<v-checkbox v-model="server_config.disable_semantic"',
+            '<SemanticStatusView',
+            '<v-checkbox v-model="server_config.is_fts_cache_in_memory"',
+            '<v-checkbox v-model="server_config.fetch_urlog_favicon"',
+        ]) {
+            const before = source.slice(0, source.indexOf(content)).trimEnd()
+            expect(before.endsWith('<td colspan="2">'), `${content} が左の列だけで折り返す`).toBe(true)
+        }
+    })
+})
+
 describe('ボードのコンテキストメニューの「編集」', () => {
     test('メニューは requested_edit_mi_board を emit し、編集ビューがそれを編集ダイアログへ繋ぐ', () => {
         const menu = read_view('mi-board-struct-context-menu.vue')

@@ -3,6 +3,8 @@
  * use-kyou-count-calendar.ts と対称実装なので、is_activeゲートと
  * 日付キーのネイティブ化互換を同様に固定する（kyou-count-calendar.test.ts の mi 用）。
  */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { createApp, defineComponent, h, nextTick, reactive } from 'vue'
 import '@/classes/api/gkill-api'
@@ -198,5 +200,12 @@ describe('useMiKyouCountCalendar の日付ピッカー', () => {
         const time = emitted[0].args[0] as Date
         expect(time.getTime()).toBe(new Date(2016, 4, 15, 0, 0, 0).getTime())
         app.unmount()
+    })
+})
+
+describe('件数カレンダーの日付', () => {
+    it('1日に月の名前を付けない（日付の丸に収まらず「12月1」で切れる）', () => {
+        const source = readFileSync(resolve(__dirname, '../../../pages/views/mi-kyou-count-calendar.vue'), 'utf8')
+        expect(source.match(/<v-calendar [^>]*>/)?.[0]).toContain(':show-month-on-first="false"')
     })
 })

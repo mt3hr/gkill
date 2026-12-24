@@ -2,7 +2,7 @@
 
 ## 概要
 
-ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、59 specファイル296テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
+ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、59 specファイル298テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
 
 ## E2E の書き方の規約
 
@@ -75,7 +75,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 
 ## テストファイル一覧
 
-### E2E テスト（59 specファイル, 296テスト宣言）
+### E2E テスト（59 specファイル, 298テスト宣言）
 
 #### ページ表示・ナビゲーション系（16ファイル）
 
@@ -119,7 +119,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 |---------|-----------|
 | `src/client/__tests__/e2e/auth-flow.spec.ts` | ログアウト、パスワード未設定ログイン不可、Rep全チェック確認 |
 | `src/client/__tests__/e2e/search-and-summary.spec.ts` | RYKV/Mi キーワード検索、D-note サマリトグル |
-| `src/client/__tests__/e2e/mi-operations.spec.ts` | タスクボード間移動、完了状態切替、サイドバーからの共有管理ダイアログ、期限の日付・時刻欄の × が押した欄だけを空にすること（横に「クリア」ボタンが無いこと・空の欄には × が出ないこと・時刻の × で日付が消えないこと・× ではピッカーが開かないこと。ADR-0419） |
+| `src/client/__tests__/e2e/mi-operations.spec.ts` | タスクボード間移動、一覧の行に日時の文字が下まで収まること、完了状態切替、サイドバーからの共有管理ダイアログ、期限の日付・時刻欄の × が押した欄だけを空にすること（横に「クリア」ボタンが無いこと・空の欄には × が出ないこと・時刻の × で日付が消えないこと・× ではピッカーが開かないこと。ADR-0419） |
 | `src/client/__tests__/e2e/settings-crud.spec.ts` | 設定ページ各セクション表示確認 |
 | `src/client/__tests__/e2e/server-config-crud.spec.ts` | サーバ設定機能テスト（プロファイル/TLS/アカウント/Rep管理） |
 | `src/client/__tests__/e2e/user-config-crud.spec.ts` | ユーザ設定機能テスト（API/画像/ボード名/構造CRUD） |
@@ -139,7 +139,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/rykv-period-of-time.spec.ts` | rykv サイドバーの「時間帯」の曜日ボタン。チェック直後は全曜日（`[]` の0件指定ではない）で検索して記録が消えないこと、1つ押せばその曜日だけになり今日以外の曜日では今日の記録が消えること、全曜日を指定した条件を読み戻しても、ローカルの未選択が全選択に変わらないこと、選択が塗りつぶし（`v-btn--variant-flat`）・未選択が枠線で `aria-pressed` が付くこと。あわせて時刻欄の × （`clearable`）で開始時刻だけが未指定へ戻ること、空の欄には × が出ないこと、× ではピッカーが開かないこと（ADR-0419） |
 | `src/client/__tests__/e2e/rykv-calendar-period.spec.ts` | サイドバーの「期間」（旧「日付」）。メニュー名が「期間」で旧名が残っていないこと、時刻を入れなければ条件が日の境界ちょうど（00:00:00.000 / 23:59:59.999。ここが変わると保存済みの全列の結果がエラーも出ずにずれる）になること、時刻ピッカーで入れた時刻が秒まで条件に入り、変更していない側は動かないこと、クリアで未指定へ戻ること、mi 側にも同じ欄が出ること（`calendar-query.vue` は rykv と共有） |
 | `src/client/__tests__/e2e/column-view-initial-load.spec.ts` | 初期検索の完了を待たずに画面を見せること。準備完了の目安はルート要素の `data-gkill-view-ready`（全画面オーバーレイを待つセレクタでは、出る前に `toBeHidden` が成功してしまう時間ができる） |
-| `src/client/__tests__/e2e/kftl-tabs.spec.ts` | メモ帳のタブ（追加・切替・閉じる・localStorage への保存）と、IMEで確定してから改行したときの保存マーカー。**IME は CDP の `Input.imeSetComposition` でしか再現できない**（`pressSequentially` は中間の本文を必ず観測してしまい常に成功する） |
+| `src/client/__tests__/e2e/kftl-tabs.spec.ts` | メモ帳のタブ（追加・切替・閉じる・localStorage への保存・スマートフォンの幅でも「＋」を押せて名前の先頭と × が見えること）と、IMEで確定してから改行したときの保存マーカー。**IME は CDP の `Input.imeSetComposition` でしか再現できない**（`pressSequentially` は中間の本文を必ず観測してしまい常に成功する） |
 | `src/client/__tests__/e2e/kftl-multi-dialog.spec.ts` | メモ帳ウィンドウを複数枚開く。タブの一覧と中身は共有シングルトン、「いま映しているタブ」だけがウィンドウごと |
 | `src/client/__tests__/e2e/dialog-autofocus.spec.ts` | ダイアログを開いたら最初のテキスト入力欄にカーソルが載ること（選び方の判定そのものは `unit/classes/dialog-autofocus.test.ts`） |
 | `src/client/__tests__/e2e/date-text-field.spec.ts` | 日付欄・時刻欄。PC では打った日付が入り、Enter でカレンダーが閉じ、開き直すとその月になること。スマートフォンでは、ダイアログを開いても欄に触れても画面のキーボードが出ず（`inputmode="none"`）、「キーボードで入力」を押したときだけ打てること |
@@ -155,7 +155,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 
 | ファイル | テスト内容 |
 |---------|-----------|
-| `src/client/__tests__/unit/composables/add-views.test.ts` | Mi, Tag, Nlog, URLog, Lantana, TimeIs, KC の追加ビュー Composable |
+| `src/client/__tests__/unit/composables/add-views.test.ts` | Mi, Tag, Nlog, URLog, Lantana, TimeIs, KC の追加ビュー Composable。必須の欄のエラーは保存を押したあとだけ欄の下に出し、入力・リセット・行の追加で消えること（Text・Notification も含む8画面〔コード由来〕） |
 | `src/client/__tests__/unit/composables/edit-views.test.ts` | Kmemo, Mi, Nlog, URLog, TimeIs, Lantana, KC の編集ビュー Composable |
 | `src/client/__tests__/unit/composables/tx-bundle-views.test.ts` | tx でまとめる保存経路のうち直接テストが無かった5画面（リポスト作成・リポストタスク追加/編集・リポスト編集・ファイル記録の編集）。書き込み（tx_id 付き）→ commit_tx → registered_kyou / updated_kyou の順、失敗時は discard_tx して何も emit しないこと、変更なしは何も書かないこと |
 | `src/client/__tests__/unit/composables/shared-mi-view-dialog.test.ts` | 共有ページのダイアログホスト。開いた直後に取り直さないこと（rykv / mi / dashboard と同じ決まり）、closed で該当ダイアログだけ閉じること。最後の予定より後の日・0件・途中の日を押したときの一覧の移動 |
@@ -180,7 +180,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/use-gps-heatmap.test.ts` | 地図のヒートマップ（訪問・記録）の取得と集計。1か月ずつの取得、途中で切り替えたときの中断と古い結果を出さないこと、検索条件の期間と一覧からの期間の決め方、記録の無い月は取らないこと（ADR-0426） |
 | `src/client/__tests__/unit/classes/gps-heatmap.test.ts` | ヒートマップの数え方。滞在 4分59秒／5分、離脱 29分／30分、通り過ぎただけ、位置情報の途切れ、月またぎ、記録の前後15分、マスの境目、色の濃さ |
 | `src/client/__tests__/unit/composables/exported-kyou-page.test.ts` | 「HTML で出力」した画面の入口。HTML 自身へ埋め込まれた JSON（`<script type="application/json">`）から読むこと、`screen` フラグ（rykv / mi）の読み分け（フラグが mi ならボードツリーも組む・フラグが無ければ rykv）、サイドバーのツリーを、埋め込んだ記録とチェック済みの項目だけで組み直すこと、埋め込みが無い・`{}` だけ・不正な JSON のいずれでも例外を投げず「記録が含まれていません」側の表示になること、ロケールの埋め込みが無い／不正でもエラーにならないこと |
-| `src/client/__tests__/unit/composables/kyou-count-calendar.test.ts` | Kyou件数カレンダー Composable |
+| `src/client/__tests__/unit/composables/kyou-count-calendar.test.ts` | Kyou件数カレンダー Composable。日付のセルに月の名前を付けないこと |
 | `src/client/__tests__/unit/composables/kyou-calendar-view.test.ts` | 件数カレンダーの「カレンダー表示」の Composable。表示範囲ぶんを1回でまとめて取得し、同じ記録の複数の行をまとめること、取得済みのものは取り直さず増えた分だけ取得すること、隠れている間は取得せず表示時に追いつくこと、月表示では点の記録の本文を取得しないこと、スマホ幅は日表示から始めること、予定やチップのクリックは列をその記録まで送るだけでダブルクリックで Kyou 詳細ダイアログを開くこと（まとめたチップのメニューはダブルクリックのときだけ閉じる）、取得エラーを emit してキャッシュしないこと |
 | `src/client/__tests__/unit/composables/calendar-scroll-to-kyou.test.ts` | 件数カレンダーのカレンダー表示で押した記録まで列をスクロールする処理のつながり（`onCalendarRequestedScrollToKyou`）。rykv・mi の両方の列で、フォーカス列の一覧の既存の `scroll_to_kyou` へ押した記録を渡すこと、フォーカスしていない列は動かさないこと、初期化前は何もしないこと |
 | `src/client/__tests__/unit/composables/overlay-and-ur-log-view.test.ts` | オーバーレイ表示と URLog ビュー Composable |
@@ -208,7 +208,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/dashboard-view-reload.test.ts` | useDashboardView の再読込（`registered_kyou` は取り直さず Mi リストと Dnote の記録へ挿入し、Dnote の集計し直しはまとめること、挿入できないときは再読込を促すこと、日付変更と初回ロードの共通化）と、ダイアログを開いた直後に取り直さないこと（rykv / mi の initial-load テストにも同じテストがある）。設定した検索条件の欄が全部、集計の条件に入り、ワードは語へ分けて送ること（ADR-0119） |
 | `src/client/__tests__/unit/composables/dnote-correlation-graph-crud.test.ts` | 相関グラフの CRUD 導線がトレンドグラフと同じ形で端まで繋がっていること |
 | `src/client/__tests__/unit/composables/dnote-relay-chain.test.ts` | Dnote の中継チェーンが `requested_reload_kyou` を親まで通すこと（タグ/テキスト/通知の変更はこれしか信号を出さない） |
-| `src/client/__tests__/unit/composables/dnote-editable-and-trend-hover.test.ts` | 推移グラフは点が0個のとき v-sparkline を描かないこと（Vuetify は点が無くてもホバーで currentIndex=0 を設定し `points[0].value` でエラーになる。集計前・読み込み中・編集画面で起きていた）、編集画面（editable）の Dnote は読み込み中のオーバーレイを出さず reload でも集計を呼ばないこと（editable でなければ集計する対照つき） |
+| `src/client/__tests__/unit/composables/dnote-editable-and-trend-hover.test.ts` | 推移グラフは点が1つなら v-sparkline の代わりに「日付: 値」を文字で出すこと（Vuetify は1点を横線にする）、点が0個のとき v-sparkline を描かないこと（Vuetify は点が無くてもホバーで currentIndex=0 を設定し `points[0].value` でエラーになる。集計前・読み込み中・編集画面で起きていた）、編集画面（editable）の Dnote は読み込み中のオーバーレイを出さず reload でも集計を呼ばないこと（editable でなければ集計する対照つき） |
 | `src/client/__tests__/unit/composables/edit-kyou-tags-view.test.ts` | 追加/編集画面に埋め込むタグ欄。値を集めるだけで登録は親の `save()` が行う |
 | `src/client/__tests__/unit/composables/edit-mi-board-struct-view.test.ts` | Mi のボード構造の編集（削除のためにツリーをたどる処理が「子で true が返ったら親が splice」の形になっていること） |
 | `src/client/__tests__/unit/composables/edit-saved-find-query-dialog.test.ts` | 設定の「検索条件」ダイアログ（実行中の「カスタマイズする」チェックの3状態の扱い、適用で変更したセクションだけを渡すこと） |

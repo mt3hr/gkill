@@ -513,6 +513,7 @@
     "RESET_SET_ADMIN_PASSWORD_MESSAGE": "请设置管理员账户密码",
     "NOTIFICATION_TIME_IS_BLANK_MESSAGE": "请同时输入通知日期和时间",
     "NOTIFICATION_SERVICE_IS_DISABLED_MESSAGE": "服务器设置中的“启用通知服务”已关闭，即使保存也不会收到通知。",
+    "NOTIFICATION_PERMISSION_IS_DENIED_MESSAGE": "此浏览器未允许 gkill 的通知，因此此浏览器不会收到通知。请在浏览器设置中允许。",
     "DNOTE_GETTING_DATA": "正在获取数据",
     "DNOTE_CALCURATING": "正在汇总",
     "DNOTE_PLEASE_WAIT_MESSAGE": "请稍候...",

@@ -513,6 +513,7 @@
     "RESET_SET_ADMIN_PASSWORD_MESSAGE": "Por favor, establezca la contraseña de la cuenta de administrador",
     "NOTIFICATION_TIME_IS_BLANK_MESSAGE": "Introduzca tanto la fecha como la hora de la notificación",
     "NOTIFICATION_SERVICE_IS_DISABLED_MESSAGE": "«Habilitar servicio de notificación» está desactivado en la configuración del servidor, por lo que no recibirá avisos aunque los guarde.",
+    "NOTIFICATION_PERMISSION_IS_DENIED_MESSAGE": "Las notificaciones de gkill no están permitidas en este navegador, por lo que no llegarán aquí. Permítalas en la configuración del navegador.",
     "DNOTE_GETTING_DATA": "Obteniendo datos",
     "DNOTE_CALCURATING": "Agregando",
     "DNOTE_PLEASE_WAIT_MESSAGE": "Por favor espere...",

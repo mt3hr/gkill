@@ -14,7 +14,7 @@
             </v-row>
         </v-card-title>
         <v-textarea v-model="text_value" :label="i18n.global.t('TEXT_TITLE')"
-            :rules="[(v: string) => !!v || i18n.global.t('REQUIRED_FIELD_MESSAGE')]"
+            :error-messages="text_errors"
             :readonly="is_requested_submit" />
         <v-row class="pa-0 ma-0 gkill-dialog-actions">
             <v-spacer />
@@ -56,6 +56,9 @@ const {
     is_requested_submit,
     show_kyou,
     text_value,
+
+    // Computed
+    text_errors,
 
     // Methods
     save,

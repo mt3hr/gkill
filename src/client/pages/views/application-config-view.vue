@@ -101,22 +101,6 @@
                             <v-text-field type="number" min="-1" v-model="rykv_default_period" />
                         </td>
                     </tr>
-                    <tr v-if="cloned_application_config.is_semantic_search_available">
-                        <td>
-                            {{ i18n.global.t("SEMANTIC_MIN_SCORE_TITLE") }}
-                        </td>
-                        <td>
-                            <v-text-field class="application_config_semantic_min_score" type="number" min="-1" max="1"
-                                step="0.01" v-model="semantic_min_score_text" persistent-placeholder
-                                :placeholder="cloned_application_config.default_semantic_min_score.toString()" />
-                        </td>
-                    </tr>
-                    <tr v-if="cloned_application_config.is_semantic_search_available">
-                        <td colspan="2">
-                            <SemanticStatusView :application_config="application_config" :gkill_api="gkill_api"
-                                @received_errors="(errors: Array<GkillError>) => emits('received_errors', errors)" />
-                        </td>
-                    </tr>
                     <tr>
                         <td>
                             <v-tooltip :text="i18n.global.t('TOOLTIP_DISPLAY_MODE')" max-width="360">
@@ -196,6 +180,22 @@
                         </td>
                         <td>
                             <v-text-field v-model="google_map_api_key"></v-text-field>
+                        </td>
+                    </tr>
+                    <tr v-if="cloned_application_config.is_semantic_search_available">
+                        <td>
+                            {{ i18n.global.t("SEMANTIC_MIN_SCORE_TITLE") }}
+                        </td>
+                        <td>
+                            <v-text-field class="application_config_semantic_min_score" type="number" min="-1" max="1"
+                                step="0.01" v-model="semantic_min_score_text" persistent-placeholder
+                                :placeholder="cloned_application_config.default_semantic_min_score.toString()" />
+                        </td>
+                    </tr>
+                    <tr v-if="cloned_application_config.is_semantic_search_available">
+                        <td colspan="2">
+                            <SemanticStatusView :application_config="application_config" :gkill_api="gkill_api"
+                                @received_errors="(errors: Array<GkillError>) => emits('received_errors', errors)" />
                         </td>
                     </tr>
                 </tbody>

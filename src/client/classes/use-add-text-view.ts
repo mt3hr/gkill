@@ -1,4 +1,4 @@
-import { ref, type Ref } from 'vue'
+import { computed, ref, type Ref } from 'vue'
 import { i18n } from '@/i18n'
 import { Text } from '@/classes/datas/text'
 import { AddTextRequest } from '@/classes/api/req_res/add-text-request'
@@ -7,6 +7,7 @@ import { GkillErrorCodes } from '@/classes/api/message/gkill_error'
 import delete_gkill_kyou_cache from '@/classes/delete-gkill-cache'
 import type { AddTextViewProps } from '@/pages/views/add-text-view-props'
 import type { KyouViewEmits } from '@/pages/views/kyou-view-emits'
+import { useRequiredFieldMessage } from '@/classes/use-required-field-message'
 
 export function useAddTextView(options: {
     props: AddTextViewProps,
@@ -17,11 +18,16 @@ export function useAddTextView(options: {
 
     // ── State refs ──
     const is_requested_submit = ref(false)
+    const required_field = useRequiredFieldMessage()
     const show_kyou: Ref<boolean> = ref(false)
     const text_value: Ref<string> = ref("")
 
+    // ── Computed ──
+    const text_errors = computed(() => required_field.required_errors(text_value.value))
+
     // ── Methods ──
     async function save(): Promise<void> {
+        required_field.begin_showing()
         try {
             is_requested_submit.value = true
             // 値がなかったらエラーメッセージを出力する
@@ -77,6 +83,9 @@ export function useAddTextView(options: {
         is_requested_submit,
         show_kyou,
         text_value,
+
+        // Computed
+        text_errors,
 
         // Methods
         save,

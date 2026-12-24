@@ -15,6 +15,7 @@ import { fetch_committed_kyou, run_in_tx } from '@/classes/gkill-tx'
 import type { GkillMessage } from '@/classes/api/gkill-message'
 import type { Tag } from '@/classes/datas/tag'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
+import { useRequiredFieldMessage } from '@/classes/use-required-field-message'
 
 export function useAddTimeIsView(options: {
     props: EditTimeIsViewProps,
@@ -30,6 +31,7 @@ export function useAddTimeIsView(options: {
 
     // ── State refs ──
     const is_requested_submit = ref(false)
+    const required_field = useRequiredFieldMessage()
 
     const timeis: Ref<TimeIs> = ref(((): TimeIs => {
         const timeis = new TimeIs()
@@ -48,6 +50,9 @@ export function useAddTimeIsView(options: {
     const show_start_time_menu = ref(false)
     const show_end_time_menu = ref(false)
 
+    // ── Computed ──
+    const timeis_title_errors = computed(() => required_field.required_errors(timeis_title.value))
+
     // ── Business logic ──
     function reset(): void {
         timeis_title.value = (timeis.value.title)
@@ -56,6 +61,7 @@ export function useAddTimeIsView(options: {
         timeis_end_date_typed.value = null
         timeis_end_time_string.value = ""
         kyou_tags_view.value?.reset()
+        required_field.stop_showing()
     }
 
     function reset_start_date_time(): void {
@@ -79,6 +85,7 @@ export function useAddTimeIsView(options: {
     }
 
     async function save(): Promise<void> {
+        required_field.begin_showing()
         try {
             is_requested_submit.value = true
             // データがちゃんとあるか確認。なければエラーメッセージを出力する
@@ -254,6 +261,9 @@ export function useAddTimeIsView(options: {
         timeis_end_time_string,
         show_start_time_menu,
         show_end_time_menu,
+
+        // Computed
+        timeis_title_errors,
 
         // Methods
         save,

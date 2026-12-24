@@ -9,16 +9,16 @@
         </v-card-title>
         <!-- メモ帳（KFTL）の支出と同じ並び: 店名を1つ書き、品名と金額の組を行で増やす。1行が1件の支出になる -->
         <v-text-field v-if="nlog" v-model="nlog_shop_value" :label="i18n.global.t('NLOG_SHOP_NAME_TITLE')"
-            :readonly="is_requested_submit" />
+            :readonly="is_requested_submit" :error-messages="shop_errors" />
         <v-row v-for="(row, index) in nlog_rows" :key="row.row_key" class="pa-0 ma-0 add_nlog_row">
             <v-col class="pa-0 ma-0">
                 <v-text-field v-model="row.title" :label="i18n.global.t('NLOG_TITLE_TITLE')"
                     :readonly="is_requested_submit"
-                    :rules="[(v: string) => !!v || i18n.global.t('REQUIRED_FIELD_MESSAGE')]" />
+                    :error-messages="row_title_errors(row)" />
             </v-col>
             <v-col cols="4" class="pa-0 ma-0 pl-2">
                 <v-text-field v-model="row.amount" type="number" :label="i18n.global.t('NLOG_AMOUNT_TITLE')"
-                    :readonly="is_requested_submit" />
+                    :readonly="is_requested_submit" :error-messages="row_amount_errors(row)" />
             </v-col>
             <v-col cols="auto" class="pa-0 ma-0 gkill-field-side-buttons">
                 <v-btn icon="mdi-delete" size="small" variant="text" color="secondary"
@@ -127,6 +127,9 @@ const {
 
     // Computed
     can_delete_row,
+    shop_errors,
+    row_title_errors,
+    row_amount_errors,
 
     // Business logic / template handlers
     save,

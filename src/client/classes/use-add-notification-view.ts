@@ -13,6 +13,7 @@ import type { Text } from '@/classes/datas/text'
 import { Notification } from '@/classes/datas/notification'
 import type { GkillMessage } from '@/classes/api/gkill-message'
 import type { Kyou } from '@/classes/datas/kyou'
+import { useRequiredFieldMessage } from '@/classes/use-required-field-message'
 
 export function useAddNotificationView(options: {
     props: AddNotificationViewProps,
@@ -22,6 +23,7 @@ export function useAddNotificationView(options: {
 
     // ── State refs ──
     const is_requested_submit = ref(false)
+    const required_field = useRequiredFieldMessage()
     const show_kyou: Ref<boolean> = ref(false)
     const content_value: Ref<string> = ref("")
     const notification_date_typed: Ref<Date> = ref(new Date(Date.now()))
@@ -29,10 +31,14 @@ export function useAddNotificationView(options: {
     const notification_time_string: Ref<string> = ref("")
 
     const show_notification_time_menu = ref(false)
-    const { is_notification_service_disabled } = useNotificationServiceState(props.gkill_api)
+    const { is_notification_service_disabled, is_notification_permission_denied } = useNotificationServiceState(props.gkill_api)
+
+    // ── Computed ──
+    const content_errors = computed(() => required_field.required_errors(content_value.value))
 
     // ── Business logic ──
     async function save(): Promise<void> {
+        required_field.begin_showing()
         try {
             is_requested_submit.value = true
             // 日時必須入力チェック
@@ -130,12 +136,16 @@ export function useAddNotificationView(options: {
     return {
         // State
         is_notification_service_disabled,
+        is_notification_permission_denied,
         is_requested_submit,
         show_kyou,
         content_value,
         notification_date_typed,
         notification_time_string,
         show_notification_time_menu,
+
+        // Computed
+        content_errors,
 
         // Business logic
         save,

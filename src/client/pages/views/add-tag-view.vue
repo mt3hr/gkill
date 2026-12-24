@@ -14,7 +14,7 @@
             </v-row>
         </v-card-title>
         <v-text-field v-model="tag_name" :label="i18n.global.t('TAG_TITLE')"
-            :readonly="is_requested_submit" :rules="[(v: string) => !!v || i18n.global.t('REQUIRED_FIELD_MESSAGE')]" />
+            :readonly="is_requested_submit" :error-messages="tag_name_errors" />
         <v-row class="pa-0 ma-0 gkill-dialog-actions">
             <v-spacer />
             <v-col cols="auto" class="pa-0 ma-0">
@@ -65,6 +65,9 @@ const {
     is_requested_submit,
     show_kyou,
     tag_name,
+
+    // Computed
+    tag_name_errors,
 
     // Business logic / template handlers
     save,

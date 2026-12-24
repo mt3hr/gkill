@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/mt3hr/gkill/src/server/gkill/dao/migration"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/user_config"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 	_ "modernc.org/sqlite"
 )
@@ -184,6 +186,86 @@ func TestMigrateForHomeMakesPendingHomeStartable(t *testing.T) {
 	}
 	if _, err := migration.CheckBeforeStart(context.Background(), configDir); err != nil {
 		t.Errorf("移行したのに起動を拒否された: %v", err)
+	}
+}
+
+// 復元したバックアップの設定が元のホームを指したままなら、migrate の終わりに件数とパスを知らせる。
+// 「最新です」と --dry_run のどちらでも出す（データの形式が最新のバックアップを復元した人が一番困る）。
+func TestMigrateCmdNotesWriteFilesOutsideHome(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	homeDir := filepath.Join(root, "restored")
+	configDir := filepath.Join(homeDir, "configs")
+	savedConfigDir, savedHomeDir, savedDryRun := gkill_options.ConfigDir, gkill_options.GkillHomeDir, migrateDryRun
+	t.Cleanup(func() {
+		gkill_options.ConfigDir, gkill_options.GkillHomeDir, migrateDryRun = savedConfigDir, savedHomeDir, savedDryRun
+		MigrateCmd.SetOut(nil)
+	})
+	gkill_options.ConfigDir = configDir
+	gkill_options.GkillHomeDir = homeDir
+	t.Setenv("GKILL_HOME", homeDir)
+
+	run := func(dryRun bool) string {
+		t.Helper()
+		migrateDryRun = dryRun
+		out := &bytes.Buffer{}
+		MigrateCmd.SetOut(out)
+		if err := MigrateCmd.RunE(MigrateCmd, nil); err != nil {
+			t.Fatalf("migrate failed: %v\n%s", err, out.String())
+		}
+		return out.String()
+	}
+
+	const note = "このホームの外を指しています"
+	if got := run(false); strings.Contains(got, note) {
+		t.Errorf("新しいホームで知らせた:\n%s", got)
+	}
+	if _, err := os.Stat(configDir); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("新しいホームに configs を作った: %v", err)
+	}
+
+	if err := os.MkdirAll(configDir, 0o755); err != nil {
+		t.Fatalf("MkdirAll failed: %v", err)
+	}
+	serverConfigDAO, err := server_config.NewServerConfigDAOSQLite3Impl(ctx, filepath.Join(configDir, migration.ServerConfigDBName))
+	if err != nil {
+		t.Fatalf("NewServerConfigDAOSQLite3Impl failed: %v", err)
+	}
+	if _, err := serverConfigDAO.AddServerConfig(ctx, &server_config.ServerConfig{Device: "TestPC", EnableThisDevice: true, UserDataDirectory: "$GKILL_HOME/datas"}); err != nil {
+		t.Fatalf("AddServerConfig failed: %v", err)
+	}
+	if err := serverConfigDAO.Close(ctx); err != nil {
+		t.Fatalf("Close failed: %v", err)
+	}
+	original := filepath.Join(root, "gkill", "datas", "testuser", "Kmemo.db")
+	repositoryDAO, err := user_config.NewRepositoryDAOSQLite3Impl(ctx, filepath.Join(configDir, "user_config.db"))
+	if err != nil {
+		t.Fatalf("NewRepositoryDAOSQLite3Impl failed: %v", err)
+	}
+	if err := repositoryDAO.Close(ctx); err != nil {
+		t.Fatalf("Close failed: %v", err)
+	}
+	// AddRepository は種類ごとに書き込み先が1つずつそろっていることを確かめるので、1件だけの設定は直接書く
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(configDir, "user_config.db"))
+	if err != nil {
+		t.Fatalf("failed to open db: %v", err)
+	}
+	_, err = db.ExecContext(ctx, `INSERT INTO REPOSITORY VALUES ('outside', 'testuser', 'TestPC', 'kmemo', ?, 1, 1, 0, 1)`, original)
+	if closeErr := db.Close(); closeErr != nil {
+		t.Fatalf("Close failed: %v", closeErr)
+	}
+	if err != nil {
+		t.Fatalf("insert repository failed: %v", err)
+	}
+	if err := migration.RecordCurrentDataVersion(ctx, configDir); err != nil {
+		t.Fatalf("RecordCurrentDataVersion failed: %v", err)
+	}
+
+	for _, dryRun := range []bool{false, true} {
+		got := run(dryRun)
+		if !strings.Contains(got, "1 件が、"+note) || !strings.Contains(got, original) {
+			t.Errorf("--dry_run=%v で件数とパスを知らせない:\n%s", dryRun, got)
+		}
 	}
 }
 

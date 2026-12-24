@@ -227,6 +227,34 @@ test.describe('KFTL Tabs', () => {
     await expect(textarea).toHaveValue(keep)
   })
 
+  // 「＋」をタブ列の中に置くと、名前の長いタブに押し出されて列の外へ出て、押せなくなる
+  for (const width of [360, 375, 390, 400, 412]) {
+    test(`幅 ${width}px でも「＋」を押せて、タブの名前の先頭と × が見える`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 780 })
+      await openKftl(page)
+      const textarea = page.locator(TEXT_AREA)
+      const label = makeUniqueLabel('narrow').concat('あ'.repeat(40))
+      await textarea.fill(label)
+      await expect(page.locator(TAB).first()).toContainText('narrow')
+
+      // 名前の先頭と × が、どちらもタブ列の見えている範囲に入っていること
+      const layout = await page.locator(TAB).first().evaluate((tab) => {
+        const column = tab.closest('.kftl_tab_col')!.getBoundingClientRect()
+        const content = tab.querySelector('.v-btn__content')!.getBoundingClientRect()
+        const close = tab.querySelector('.kftl_tab_close')!.getBoundingClientRect()
+        return { left: content.left - column.left, right: column.right - close.right, close_width: close.width }
+      })
+      expect(layout.left, '名前の先頭が左へ隠れている').toBeGreaterThanOrEqual(-1)
+      expect(layout.right, '× が右へ隠れている').toBeGreaterThanOrEqual(-1)
+      expect(layout.close_width).toBeGreaterThan(0)
+
+      // click はボタンの中央がほかの要素に覆われていると失敗する。2枚目を足したあとも押せること
+      await addTab(page)
+      await addTab(page)
+      await expect(page.locator(TAB)).toHaveCount(3)
+    })
+  }
+
   test('リロードしてもタブが復元される', async ({ page }) => {
     await openKftl(page)
     const first = makeUniqueLabel('reload_first')

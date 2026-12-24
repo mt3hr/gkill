@@ -7,7 +7,7 @@
 | Sources | [ADR-0224](0224-data-migration-runs-only-by-explicit-migrate.md)（移行の仕組み）。`.claude/skills/gkill-go-backend/SKILL.md`「DAO は開いた瞬間に移行しない」 |
 | Supersedes | なし |
 | Superseded-by | なし |
-| Anchors | `src/server/gkill/main/common/gkill_options/home_path.go` / `src/server/gkill/api/gkill_server_api/utils.go`（`initializeNewUserReps`）/ `src/server/gkill/dao/migration/step_0003_home_relative_paths.go` / `src/server/gkill/main/common/warn_outside_home.go` |
+| Anchors | `src/server/gkill/main/common/gkill_options/home_path.go` / `src/server/gkill/api/gkill_server_api/utils.go`（`initializeNewUserReps`）/ `src/server/gkill/dao/migration/step_0003_home_relative_paths.go` / `src/server/gkill/main/common/warn_outside_home.go` / `src/server/gkill/dao/migration/write_files_outside_home.go` |
 
 ## Context
 
@@ -23,6 +23,8 @@
 - 既にある設定は `migrate` の手順 2→3 で書き直す。直すのは、この端末の設定で、今のホームの中を指しているものだけ。
 - ホームの外を指すものは書き直さない。利用者が選んだ保存先か、復元した設定が指す元のホームかを、設定からは見分けられない。
 - 起動したとき、書き込み先がホームの外にあれば標準エラーとログに出す。起動は止めない。
+- `migrate` も、終わったときに同じ条件で数え、件数とパスを標準出力に出す。「データは最新です」と `--dry_run` のときも出し、`migrate` の成否は変えない。
+  `migrate` をすれば復元した設定も直ると思われやすいのに、書き直さなかったことが表示から分からなかった。
 - この手順は、記録されたデータのバージョンが 3 以上なら「やることなし」と答える。ほかの手順は毎回データを見て決める（ADR-0224）が、
   絶対パスのままでも gkill は動くので、移行後に利用者が設定画面で絶対パスを書いても起動を拒否しない。
 
@@ -48,5 +50,7 @@
 
 - `src/server/gkill/api/gkill_server_api/restored_home_test.go`
 - `src/server/gkill/dao/migration/step_0003_home_relative_paths_test.go`
+- `src/server/gkill/dao/migration/write_files_outside_home_test.go`
+- `src/server/gkill/main/common/migrate_test.go`
 - `src/server/gkill/main/common/gkill_options/home_path_test.go`
 - `src/server/gkill/main/common/warn_outside_home_test.go`

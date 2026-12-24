@@ -13,7 +13,7 @@
             </v-row>
         </v-card-title>
         <v-text-field class="input text" type="text" v-model="mi_title" :label="i18n.global.t('MI_TITLE_TITLE')"
-            :readonly="is_requested_submit" :rules="[(v: string) => !!v || i18n.global.t('REQUIRED_FIELD_MESSAGE')]" />
+            :readonly="is_requested_submit" :error-messages="mi_title_errors" />
         <table>
             <tbody>
                 <tr>
@@ -218,6 +218,9 @@ const {
     mi_limit_date_typed,
     mi_limit_time_string,
     notifications,
+
+    // Computed
+    mi_title_errors,
 
     // Business logic / template handlers
     update_board_name,

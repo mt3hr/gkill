@@ -1,5 +1,5 @@
 import { i18n } from '@/i18n'
-import { type Ref, ref } from 'vue'
+import { computed, type Ref, ref } from 'vue'
 import { GkillError } from '@/classes/api/gkill-error'
 import { GkillErrorCodes } from '@/classes/api/message/gkill_error'
 import { useConfirmUnknownTag } from '@/classes/use-confirm-unknown-tag'
@@ -7,6 +7,7 @@ import { add_unattached_tags_to_target, parse_tag_names } from '@/classes/kyou-t
 import type { AddTagViewProps } from '@/pages/views/add-tag-view-props'
 import type { KyouViewEmits } from '@/pages/views/kyou-view-emits'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
+import { useRequiredFieldMessage } from '@/classes/use-required-field-message'
 
 export function useAddTagView(options: {
     props: AddTagViewProps,
@@ -19,12 +20,17 @@ export function useAddTagView(options: {
 
     // ── State refs ──
     const is_requested_submit = ref(false)
+    const required_field = useRequiredFieldMessage()
     // 何にタグを付けるのかが見えないと迷うので、対象の記録は最初から見せる
     const show_kyou: Ref<boolean> = ref(true)
     const tag_name: Ref<string> = ref("")
 
+    // ── Computed ──
+    const tag_name_errors = computed(() => required_field.required_errors(tag_name.value))
+
     // ── Business logic ──
     async function save(): Promise<void> {
+        required_field.begin_showing()
         try {
             is_requested_submit.value = true
             // 値がなかったらエラーメッセージを出力する
@@ -103,6 +109,9 @@ export function useAddTagView(options: {
         is_requested_submit,
         show_kyou,
         tag_name,
+
+        // Computed
+        tag_name_errors,
 
         // Business logic / template handlers
         save,

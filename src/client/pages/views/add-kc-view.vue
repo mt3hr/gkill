@@ -9,9 +9,9 @@
             </v-row>
         </v-card-title>
         <v-text-field v-model="title" :label="i18n.global.t('KC_TITLE_TITLE')"
-            :readonly="is_requested_submit" :rules="[(v: string) => !!v || i18n.global.t('REQUIRED_FIELD_MESSAGE')]" />
+            :readonly="is_requested_submit" :error-messages="title_errors" />
         <v-text-field type="number" v-model="num_value" :label="i18n.global.t('KC_NUM_VALUE_TITLE')"
-            :readonly="is_requested_submit" />
+            :readonly="is_requested_submit" :error-messages="num_value_errors" />
         <v-row class="pa-0 ma-0">
             <v-col cols="auto" class="pa-0 ma-0">
                 <table>
@@ -96,6 +96,10 @@ const {
     num_value,
     related_date_typed,
     related_time_string,
+
+    // Computed
+    title_errors,
+    num_value_errors,
 
     // Business logic
     reset,

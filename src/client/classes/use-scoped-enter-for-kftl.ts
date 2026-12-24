@@ -20,6 +20,11 @@ function is_button_like(el: Element | null): boolean {
     return !!el.closest('button, [type="button"], [type="submit"], [role="button"], .v-btn');
 }
 
+function is_inside_link(el: Element | null): boolean {
+    if (!el) return false;
+    return !!el.closest('a[href]');
+}
+
 function is_any_blocking_modal_open(): boolean {
     // ツールチップ/メニュー類は無視して、実モーダルっぽいものだけブロック
     const overlays = Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]:not(.kyou_dialog)'));
@@ -66,6 +71,11 @@ export function useScopedEnterForKFTL(
             const target = e.target as Element | null;
             if (is_text_input(target) || is_text_input(document.activeElement)) {
                 if (debug) console.debug('[KFTL] text input focused');
+                return;
+            }
+            // Tab で選んだリンクの Enter は、ブラウザに任せてリンクを開かせる
+            if (is_inside_link(target) || is_inside_link(document.activeElement)) {
+                if (debug) console.debug('[KFTL] link focused');
                 return;
             }
             if (

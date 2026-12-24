@@ -22,7 +22,7 @@ export function useAddNotificationForAddMiView(options: {
     const notification_time_string: Ref<string> = ref(props.default_notification && props.default_notification.notification_time.getTime() !== new Date(0).getTime() ? moment(props.default_notification.notification_time).format("HH:mm:ss") : "")
 
     const show_notification_time_menu = ref(false)
-    const { is_notification_service_disabled } = useNotificationServiceState(props.gkill_api)
+    const { is_notification_service_disabled, is_notification_permission_denied } = useNotificationServiceState(props.gkill_api)
 
     // ── Methods ──
     async function get_notification(): Promise<Notification | null> {
@@ -81,6 +81,7 @@ export function useAddNotificationForAddMiView(options: {
     return {
         // State
         is_notification_service_disabled,
+        is_notification_permission_denied,
         content_value,
         notification_date_typed,
         notification_time_string,

@@ -3,6 +3,9 @@
         <v-alert v-if="is_notification_service_disabled" type="warning" variant="tonal" class="mb-2" density="compact">
             {{ i18n.global.t("NOTIFICATION_SERVICE_IS_DISABLED_MESSAGE") }}
         </v-alert>
+        <v-alert v-else-if="is_notification_permission_denied" type="warning" variant="tonal" class="mb-2" density="compact">
+            {{ i18n.global.t("NOTIFICATION_PERMISSION_IS_DENIED_MESSAGE") }}
+        </v-alert>
         <v-textarea v-model="content_value" :label="i18n.global.t('NOTIFICATION_CONTENT_TITLE')"
             :readonly="is_readonly" />
         <v-row class="pa-0 ma-0">
@@ -54,6 +57,7 @@ const {
     reset_notification_date_time,
     reset_notification,
     is_notification_service_disabled,
+    is_notification_permission_denied,
 } = useAddNotificationForAddMiView({ props, emits })
 
 defineExpose({ get_notification })

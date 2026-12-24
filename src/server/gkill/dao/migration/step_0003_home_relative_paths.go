@@ -77,17 +77,11 @@ func findHomePathChanges(ctx context.Context, configDir string) ([]homePathChang
 		if err != nil || !exists {
 			return false, err
 		}
-		rows, err := queryStrings(ctx, db, `SELECT DEVICE, VALUE FROM SERVER_CONFIG WHERE KEY = 'ENABLE_THIS_DEVICE'`, 2)
+		device, err = readEnabledDevice(ctx, db)
 		if err != nil {
 			return false, err
 		}
-		for _, row := range rows {
-			// 真偽値は、書いた時期によって 1 / 1.0 / true のどれかで入っている
-			if row[1] == "1" || row[1] == "1.0" || strings.EqualFold(row[1], "true") {
-				device = row[0]
-			}
-		}
-		rows, err = queryStrings(ctx, db, `SELECT KEY, VALUE FROM SERVER_CONFIG WHERE DEVICE = ? AND KEY IN ('USER_DATA_DIRECTORY', 'TLS_CERT_FILE', 'TLS_KEY_FILE')`, 2, device)
+		rows, err := queryStrings(ctx, db, `SELECT KEY, VALUE FROM SERVER_CONFIG WHERE DEVICE = ? AND KEY IN ('USER_DATA_DIRECTORY', 'TLS_CERT_FILE', 'TLS_KEY_FILE')`, 2, device)
 		if err != nil {
 			return false, err
 		}
@@ -130,6 +124,26 @@ func findHomePathChanges(ctx context.Context, configDir string) ([]homePathChang
 		return nil, err
 	}
 	return changes, nil
+}
+
+// readEnabledDevice は、SERVER_CONFIG からこの端末の名前を読む。無ければ空文字を返す。
+func readEnabledDevice(ctx context.Context, db *sql.DB) (string, error) {
+	rows, err := queryStrings(ctx, db, `SELECT DEVICE, VALUE FROM SERVER_CONFIG WHERE KEY = 'ENABLE_THIS_DEVICE'`, 2)
+	if err != nil {
+		return "", err
+	}
+	device := ""
+	for _, row := range rows {
+		if isTrueValue(row[1]) {
+			device = row[0]
+		}
+	}
+	return device, nil
+}
+
+// isTrueValue は、文字列として読んだ真偽値が真かを返す。書いた時期によって 1 / 1.0 / true のどれかで入っている。
+func isTrueValue(value string) bool {
+	return value == "1" || value == "1.0" || strings.EqualFold(value, "true")
 }
 
 // queryStrings は query の結果を、全部の列を文字列として読んで返す。NULL は空文字にする。

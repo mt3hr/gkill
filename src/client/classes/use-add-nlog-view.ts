@@ -16,6 +16,7 @@ import { fetch_committed_kyou, run_in_tx } from '@/classes/gkill-tx'
 import type { Tag } from '@/classes/datas/tag'
 import type { Kyou } from '@/classes/datas/kyou'
 import { parse_nlog_amount, type NlogKind } from '@/classes/nlog-amount'
+import { useRequiredFieldMessage } from '@/classes/use-required-field-message'
 
 /**
  * 支出の入力の1行（品名と金額の組）。メモ帳（KFTL）の支出と同じく、店名と日時は全行で共有し、
@@ -45,6 +46,7 @@ export function useAddNlogView(options: {
 
     // ── State refs ──
     const is_requested_submit = ref(false)
+    const required_field = useRequiredFieldMessage()
 
     const nlog: Ref<Nlog> = ref((() => {
         const nlog = new Nlog()
@@ -68,10 +70,22 @@ export function useAddNlogView(options: {
     // ── Computed ──
     // 最後の1行は消せない（0行では何も保存できない）
     const can_delete_row = computed(() => nlog_rows.value.length > 1)
+    const shop_errors = computed(() => required_field.required_errors(nlog_shop_value.value))
+
+    function row_title_errors(row: AddNlogRowInput): Array<string> {
+        return required_field.required_errors(row.title)
+    }
+
+    function row_amount_errors(row: AddNlogRowInput): Array<string> {
+        const amount = parse_nlog_amount(row.amount, row.kind)
+        return required_field.field_errors(amount.ok ? "" : amount.message_key)
+    }
 
     // ── Business logic ──
     function add_row(): void {
         nlog_rows.value.push(new_row())
+        // 足したばかりの空の行を、書く前からエラーにしない
+        required_field.stop_showing()
     }
 
     function delete_row(index: number): void {
@@ -116,6 +130,7 @@ export function useAddNlogView(options: {
     }
 
     async function save(): Promise<void> {
+        required_field.begin_showing()
         try {
             is_requested_submit.value = true
             // データがちゃんとあるか確認。なければエラーメッセージを出力する
@@ -294,6 +309,7 @@ export function useAddNlogView(options: {
         related_date_typed.value = (moment().toDate())
         related_time_string.value = (moment().format("HH:mm:ss"))
         kyou_tags_view.value?.reset()
+        required_field.stop_showing()
     }
 
     // ── CRUD relay handlers ──
@@ -324,6 +340,9 @@ export function useAddNlogView(options: {
 
         // Computed
         can_delete_row,
+        shop_errors,
+        row_title_errors,
+        row_amount_errors,
 
         // Business logic / template handlers
         save,

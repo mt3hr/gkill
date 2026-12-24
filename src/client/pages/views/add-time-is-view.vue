@@ -9,7 +9,7 @@
             </v-row>
         </v-card-title>
         <v-text-field class="input text" type="text" v-model="timeis_title" :label="i18n.global.t('TIMEIS_TITLE_TITLE')"
-            :readonly="is_requested_submit" :rules="[(v: string) => !!v || i18n.global.t('REQUIRED_FIELD_MESSAGE')]" />
+            :readonly="is_requested_submit" :error-messages="timeis_title_errors" />
         <v-row class="pa-0 ma-0">
             <v-col cols="auto" class="pa-0 ma-0">
                 <table>
@@ -130,6 +130,9 @@ const {
     timeis_start_time_string,
     timeis_end_date_typed,
     timeis_end_time_string,
+
+    // Computed
+    timeis_title_errors,
 
     // Methods
     save,

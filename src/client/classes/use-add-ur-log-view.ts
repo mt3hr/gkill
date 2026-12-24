@@ -15,6 +15,7 @@ import { fetch_committed_kyou, run_in_tx } from '@/classes/gkill-tx'
 import type { GkillMessage } from '@/classes/api/gkill-message'
 import type { Tag } from '@/classes/datas/tag'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
+import { useRequiredFieldMessage } from '@/classes/use-required-field-message'
 
 export function useAddURLogView(options: {
     props: EditURLogViewProps,
@@ -30,6 +31,7 @@ export function useAddURLogView(options: {
 
     // ── State refs ──
     const is_requested_submit = ref(false)
+    const required_field = useRequiredFieldMessage()
 
     const urlog: Ref<URLog> = ref((() => {
         const urlog = new URLog()
@@ -44,6 +46,9 @@ export function useAddURLogView(options: {
 
     const show_related_time_menu = ref(false)
 
+    // ── Computed ──
+    const url_errors = computed(() => required_field.required_errors(url.value))
+
     // ── Business logic ──
     function reset(): void {
         title.value = urlog.value.title
@@ -51,9 +56,11 @@ export function useAddURLogView(options: {
         related_date_typed.value = moment(urlog.value.related_time).toDate()
         related_time_string.value = moment(urlog.value.related_time).format("HH:mm:ss")
         kyou_tags_view.value?.reset()
+        required_field.stop_showing()
     }
 
     async function save(): Promise<void> {
+        required_field.begin_showing()
         try {
             is_requested_submit.value = true
             // データがちゃんとあるか確認。なければエラーメッセージを出力する
@@ -223,6 +230,9 @@ export function useAddURLogView(options: {
         related_date_typed,
         related_time_string,
         show_related_time_menu,
+
+        // Computed
+        url_errors,
 
         // Business logic
         reset,

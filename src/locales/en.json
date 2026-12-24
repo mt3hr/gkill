@@ -513,6 +513,7 @@
     "RESET_SET_ADMIN_PASSWORD_MESSAGE": "Please set the admin account password",
     "NOTIFICATION_TIME_IS_BLANK_MESSAGE": "Enter both the notification date and time",
     "NOTIFICATION_SERVICE_IS_DISABLED_MESSAGE": "“Enable Notification Service” is off in the server settings, so notifications will not be delivered even if you save them.",
+    "NOTIFICATION_PERMISSION_IS_DENIED_MESSAGE": "Notifications from gkill are not allowed in this browser, so they will not be delivered here. Allow them in the browser settings.",
     "DNOTE_GETTING_DATA": "Fetching data",
     "DNOTE_CALCURATING": "Aggregating",
     "DNOTE_PLEASE_WAIT_MESSAGE": "Please wait...",

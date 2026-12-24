@@ -18,7 +18,7 @@
                                 :aria-label="i18n.global.t('KFTL_TAB_CLOSE_TITLE')"
                                 @click.stop.prevent="request_close_tab(tab.id)" />
                         </v-tab>
-                        <v-tooltip :text="i18n.global.t('KFTL_TAB_ADD_TITLE')">
+                        <v-tooltip v-if="!is_narrow" :text="i18n.global.t('KFTL_TAB_ADD_TITLE')">
                             <template v-slot:activator="{ props }">
                                 <v-btn v-bind="props" icon="mdi-plus" size="small" variant="text"
                                     class="align-self-center ml-1 kftl_tab_add" :disabled="is_tab_locked"
@@ -26,6 +26,15 @@
                             </template>
                         </v-tooltip>
                     </v-tabs>
+                </v-col>
+                <!-- スマホの幅では、タブ列の中に置くとタブに押し出されて見えなくなるので、タブ列の外に置く -->
+                <v-col v-if="is_narrow" cols="auto" class="pa-0 ma-0">
+                    <v-tooltip :text="i18n.global.t('KFTL_TAB_ADD_TITLE')">
+                        <template v-slot:activator="{ props }">
+                            <v-btn v-bind="props" icon="mdi-plus" size="small" variant="text" class="kftl_tab_add"
+                                :disabled="is_tab_locked" @click="add_tab" />
+                        </template>
+                    </v-tooltip>
                 </v-col>
                 <v-col cols="auto" class="pa-0 ma-0 ml-2">
                     <!-- テンプレートは新しいタブを作るので、送信前の確認ダイアログを出している間は押せないようにする -->
@@ -233,12 +242,15 @@ textarea {
 .kftl_tab_col {
     min-width: 0;
     overflow: hidden;
+    /* .kftl_tab の max-width がこの列の幅（cqw）を見る */
+    container-type: inline-size;
 }
 
 /* v-tabs のデフォルトは大文字化。半角英数のタブ名が変わってしまうので戻す */
 .kftl_tab {
     min-width: 88px;
-    max-width: 180px;
+    /* タブ列より広いと、名前の先頭か × のどちらかが列の外に出る */
+    max-width: min(180px, 100cqw);
     text-transform: none;
 }
 

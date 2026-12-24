@@ -2,12 +2,12 @@
     <v-card elevation="0" @contextmenu.prevent="show_context_menu" :width="width" :height="height" :draggable="effective_draggable"
         @dragstart="(e: DragEvent) => onDragStart(e)">
         <div v-if="kyou.typed_mi" class="mi_head">
-            <!-- 高さの低い行（ボードの列）では、下の日時の行が収まるようにチェックボックスを詰める -->
+            <!-- 高さの低い行（ボードの列）では、下の日時の行が収まるように、チェックボックスとボード名の上下を詰める -->
             <v-checkbox class="mi_check" v-model="is_checked_mi" hide-details @click="clicked_mi_check()"
                 :density="is_row_height(height) ? 'compact' : 'default'"
                 :readonly="is_requested_submit || is_readonly_mi_check" />
             <div class="py-1 mi_title" :class="{ mi_title_checked: is_checked_mi, mi_title_in_list: is_fixed_height(height) }" :title="kyou.typed_mi.title">{{ kyou.typed_mi.title }}</div>
-            <v-card-title class="mi_board">
+            <v-card-title class="mi_board" :class="{ mi_board_in_row: is_row_height(height) }">
                 <div class="py-1 mi_board_name">{{ kyou.typed_mi.board_name }}</div>
             </v-card-title>
         </div>
@@ -100,6 +100,12 @@ defineExpose({ show_context_menu })
 
 .mi_board {
     flex: 0 0 auto;
+}
+
+/* v-card-title の上下の余白があると、見出しの行が高くなり、日時の行の下が切れる */
+.mi_board_in_row {
+    padding-top: 0;
+    padding-bottom: 0;
 }
 
 /* 完了したタスクは題名に打ち消し線を引く。チェックボックスだけでは一覧で見分けにくい */

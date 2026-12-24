@@ -42,19 +42,19 @@
                         </td>
                     </tr>
                     <tr>
-                        <td>
+                        <td colspan="2">
                             <v-checkbox v-model="server_config.is_local_only_access" hide-detail
                                 :label="i18n.global.t('USE_LOCAL_ACCSESS_ONLY_TITLE')" />
                         </td>
                     </tr>
                     <tr>
-                        <td>
+                        <td colspan="2">
                             <v-checkbox v-model="server_config.use_gkill_notification" hide-detail
                                 :label="i18n.global.t('USE_GKILL_NOTIFICATION_TITLE')" />
                         </td>
                     </tr>
                     <tr>
-                        <td>
+                        <td colspan="2">
                             <v-checkbox v-model="server_config.disable_semantic" class="disable_semantic_checkbox"
                                 :disabled="server_config.is_semantic_disabled_by_option"
                                 :hint="i18n.global.t('SEMANTIC_DISABLED_BY_OPTION_MESSAGE')"
@@ -64,20 +64,20 @@
                         </td>
                     </tr>
                     <tr>
-                        <td>
+                        <td colspan="2">
                             <SemanticStatusView :application_config="application_config" :gkill_api="gkill_api"
                                 @received_errors="(errors: Array<GkillError>) => emits('received_errors', errors)" />
                         </td>
                     </tr>
                     <tr>
-                        <td>
+                        <td colspan="2">
                             <v-checkbox v-model="server_config.is_fts_cache_in_memory" class="is_fts_cache_in_memory_checkbox"
                                 :hint="i18n.global.t('FTS_CACHE_IN_MEMORY_HINT')" persistent-hint
                                 :label="i18n.global.t('FTS_CACHE_IN_MEMORY_TITLE')" />
                         </td>
                     </tr>
                     <tr>
-                        <td>
+                        <td colspan="2">
                             <v-checkbox v-model="server_config.fetch_urlog_favicon" class="fetch_urlog_favicon_checkbox"
                                 :hint="i18n.global.t('FETCH_URLOG_FAVICON_HINT')" persistent-hint
                                 :label="i18n.global.t('FETCH_URLOG_FAVICON_TITLE')" />

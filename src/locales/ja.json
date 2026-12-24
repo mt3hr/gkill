@@ -513,6 +513,7 @@
     "RESET_SET_ADMIN_PASSWORD_MESSAGE": "管理アカウントのパスワードを設定してください",
     "NOTIFICATION_TIME_IS_BLANK_MESSAGE": "通知は日付と時刻の両方を入れてください",
     "NOTIFICATION_SERVICE_IS_DISABLED_MESSAGE": "サーバ設定で「通知サービス有効」がオフのため、保存しても通知は届きません。",
+    "NOTIFICATION_PERMISSION_IS_DENIED_MESSAGE": "このブラウザでは gkill の通知が許可されていないため、このブラウザには通知が届きません。ブラウザの設定で許可してください。",
     "DNOTE_GETTING_DATA": "データ取得中",
     "DNOTE_CALCURATING": "集計中",
     "DNOTE_PLEASE_WAIT_MESSAGE": "しばらくお待ち下さい・・・",

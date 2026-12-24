@@ -513,6 +513,7 @@
     "RESET_SET_ADMIN_PASSWORD_MESSAGE": "관리자 계정 비밀번호를 설정해 주세요",
     "NOTIFICATION_TIME_IS_BLANK_MESSAGE": "알림 날짜와 시각을 모두 입력해 주세요",
     "NOTIFICATION_SERVICE_IS_DISABLED_MESSAGE": "서버 설정에서 \"알림 서비스 활성화\"이 꺼져 있어 저장해도 알림이 오지 않습니다.",
+    "NOTIFICATION_PERMISSION_IS_DENIED_MESSAGE": "이 브라우저에서 gkill 알림이 허용되지 않아 이 브라우저에는 알림이 오지 않습니다. 브라우저 설정에서 허용해 주세요.",
     "DNOTE_GETTING_DATA": "데이터 가져오는 중",
     "DNOTE_CALCURATING": "집계 중",
     "DNOTE_PLEASE_WAIT_MESSAGE": "잠시 기다려 주세요...",

@@ -47,13 +47,18 @@ const client_code_hint_message_ids: Readonly<Record<string, string>> = Object.fr
     [GkillErrorCodes.unexpected_client_error]: 'ERROR_HINT_UNEXPECTED_CLIENT_ERROR',
 })
 
+// サーバが返すエラーのうち、error_kind のヒントを出さないもの。
+// ERR000416 はメモ帳の書き間違い（Go の SubmitKFTLTextInvalidInputError）。何行目をどう直すかが本文に
+// 出ているので、入力エラー一般の「画面を読み込み直して…」を足すと、直し方を取り違えさせる
+const no_hint_server_codes: ReadonlySet<string> = new Set(['ERR000416'])
+
 export const reason_tokens: ReadonlyArray<string> = Object.freeze(Object.keys(reason_hint_message_ids))
 export const error_kind_tokens: ReadonlyArray<string> = Object.freeze([...Object.keys(kind_hint_message_ids), 'auth'])
 
 /**
  * ヒント文の i18n キーを返す。無ければ空文字。
  *
- * 優先順: reason → クライアント生成コード → error_kind。
+ * 優先順: reason → クライアント生成コード → error_kind（no_hint_server_codes のコードでは出さない）。
  * error_kind が空（クライアントの入力検証など）ならヒントは無い。
  */
 export function error_hint_message_id(error: { error_code?: string, error_kind?: string, reason?: string }): string {
@@ -64,6 +69,9 @@ export function error_hint_message_id(error: { error_code?: string, error_kind?:
     const code = error.error_code ?? ''
     if (code !== '' && code in client_code_hint_message_ids) {
         return client_code_hint_message_ids[code]
+    }
+    if (no_hint_server_codes.has(code)) {
+        return ''
     }
     const kind = error.error_kind ?? ''
     if (kind !== '' && kind in kind_hint_message_ids) {

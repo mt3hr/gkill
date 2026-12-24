@@ -34,6 +34,8 @@ import { useAddURLogView } from '@/classes/use-add-ur-log-view'
 import { useAddLantanaView } from '@/classes/use-add-lantana-view'
 import { useAddTimeIsView } from '@/classes/use-add-time-is-view'
 import { useAddKCView } from '@/classes/use-add-kc-view'
+import { useAddTextView } from '@/classes/use-add-text-view'
+import { useAddNotificationView } from '@/classes/use-add-notification-view'
 import { GkillErrorCodes } from '@/classes/api/message/gkill_error'
 
 function createBaseProps() {
@@ -803,5 +805,100 @@ describe('useAddKCView', () => {
     const view = useAddKCView({ props, emits })
     expect(typeof view.save).toBe('function')
     expect(typeof view.reset).toBe('function')
+  })
+})
+
+// ========== 必須の欄 ==========
+
+// 欄を離れただけで「必須です」と出ると、書いている途中の画面が赤くなる
+describe('必須の欄のエラーは、保存を押したあとだけ欄の下に出る', () => {
+  type Field = { errors: () => Array<string>, input: () => void, message?: string }
+  type Opened = { view: { save: () => Promise<void>, reset?: () => void }, fields: Array<Field> }
+  const REQUIRED = 'REQUIRED_FIELD_MESSAGE'
+
+  function open(name: string): Opened {
+    const props = { ...createBaseProps(), kyou: { id: 'target-kyou-id' } } as never
+    const emits = vi.fn() as never
+    switch (name) {
+      case 'タスク': {
+        ;(props as { gkill_api: { get_mi_board_list: ReturnType<typeof vi.fn> } }).gkill_api.get_mi_board_list.mockResolvedValue({ boards: [], messages: [], errors: [] })
+        const view = useAddMiView({ props, emits })
+        return { view, fields: [{ errors: () => view.mi_title_errors.value, input: () => { view.mi_title.value = 'a' } }] }
+      }
+      case 'タグ': {
+        const view = useAddTagView({ props, emits })
+        return { view, fields: [{ errors: () => view.tag_name_errors.value, input: () => { view.tag_name.value = 'a' } }] }
+      }
+      case 'テキスト': {
+        const view = useAddTextView({ props, emits })
+        return { view, fields: [{ errors: () => view.text_errors.value, input: () => { view.text_value.value = 'a' } }] }
+      }
+      case '通知': {
+        const view = useAddNotificationView({ props, emits })
+        return { view, fields: [{ errors: () => view.content_errors.value, input: () => { view.content_value.value = 'a' } }] }
+      }
+      case '打刻': {
+        const view = useAddTimeIsView({ props, emits })
+        return { view, fields: [{ errors: () => view.timeis_title_errors.value, input: () => { view.timeis_title.value = 'a' } }] }
+      }
+      case 'ブックマーク': {
+        const view = useAddURLogView({ props, emits })
+        return { view, fields: [{ errors: () => view.url_errors.value, input: () => { view.url.value = 'https://example.com/' } }] }
+      }
+      case '数値': {
+        const view = useAddKCView({ props, emits })
+        return {
+          view, fields: [
+            { errors: () => view.title_errors.value, input: () => { view.title.value = 'a' } },
+            { errors: () => view.num_value_errors.value, input: () => { view.num_value.value = '64.2' }, message: 'KC_NUM_VALUE_IS_BLANK_MESSAGE' },
+          ],
+        }
+      }
+      default: {
+        const view = useAddNlogView({ props, emits })
+        const row = () => view.nlog_rows.value[0]
+        return {
+          view: { save: view.save }, fields: [
+            { errors: () => view.shop_errors.value, input: () => { view.nlog_shop_value.value = 'a' } },
+            { errors: () => view.row_title_errors(row()), input: () => { row().title = 'a' } },
+            { errors: () => view.row_amount_errors(row()), input: () => { row().amount = '100' }, message: 'NLOG_AMOUNT_IS_BLANK_MESSAGE' },
+          ],
+        }
+      }
+    }
+  }
+
+  test.each(['タスク', 'タグ', 'テキスト', '通知', '打刻', 'ブックマーク', '数値', '支出'])('%s', async (name) => {
+    const { view, fields } = open(name)
+    for (const field of fields) {
+      expect(field.errors(), '保存を押す前から出ている').toEqual([])
+    }
+    await view.save()
+    for (const field of fields) {
+      expect(field.errors()).toEqual([field.message ?? REQUIRED])
+      field.input()
+      expect(field.errors(), '入力したのに消えない').toEqual([])
+    }
+  })
+
+  test.each(['タスク', '打刻', 'ブックマーク', '数値'])('%s: リセットすると消える', async (name) => {
+    const { view, fields } = open(name)
+    await view.save()
+    view.reset?.()
+    for (const field of fields) {
+      expect(field.errors()).toEqual([])
+    }
+  })
+
+  test('支出: 小数の金額は整数で書くよう出し、行を足した直後は空の行をエラーにしない', async () => {
+    const view = useAddNlogView({ props: createBaseProps() as never, emits: vi.fn() as never })
+    view.nlog_rows.value[0].amount = '1.5'
+    await view.save()
+    expect(view.row_amount_errors(view.nlog_rows.value[0])).toEqual(['NLOG_AMOUNT_IS_NOT_INTEGER_MESSAGE'])
+
+    view.add_row()
+    expect(view.row_title_errors(view.nlog_rows.value[1])).toEqual([])
+    await view.save()
+    expect(view.row_title_errors(view.nlog_rows.value[1])).toEqual([REQUIRED])
   })
 })

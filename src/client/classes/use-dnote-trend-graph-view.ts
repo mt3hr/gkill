@@ -79,10 +79,6 @@ export function useDnoteTrendGraphView(options: {
     // VSparklineはfalsyなラベルを値にフォールバックするため、非表示位置は空白文字にする
     const sparkline_labels = computed(() => {
         const points = drawn_points.value
-        // 1点のみの場合、VSparklineは点を複製して2点にするため2つ目のラベルを埋める
-        if (points.length === 1) {
-            return [points[0].label, " "]
-        }
         const stride = Math.ceil(points.length / 6)
         return points.map((point, i) => {
             if (i === points.length - 1) return point.label
@@ -108,25 +104,31 @@ export function useDnoteTrendGraphView(options: {
         return Math.max(0, ...values)
     })
 
+    /** 点の説明「日付: 値」 */
+    function format_point(point: DnoteTrendPoint): string {
+        const value_string = !point.has_value && !is_zero_based.value
+            ? i18n.global.t('NO_RESULTS_MESSAGE')
+            : to_single_line(point.value_string !== "" ? point.value_string : point.value.toString())
+        let label = point.label
+        // 日単位のときは曜日も表示する
+        if (model_value.value?.granularity === 'day') {
+            const [year, month, date] = point.bucket_key.split('-').map(Number)
+            label = `${point.label}(${format_day_of_week(new Date(year, month - 1, date))})`
+        }
+        return `${label}: ${value_string}`
+    }
+
     const sparkline_tooltip = computed(() => ({
         titleFormat: (item: { index: number, value: number }) => {
-            // VSparklineは1点のとき点を複製するため、indexが範囲外になり得る。クランプして必ず表示する
-            const point = drawn_points.value[Math.min(item.index, drawn_points.value.length - 1)]
-            if (!point) return ""
-            const value_string = !point.has_value && !is_zero_based.value
-                ? i18n.global.t('NO_RESULTS_MESSAGE')
-                : to_single_line(point.value_string !== "" ? point.value_string : point.value.toString())
-            let label = point.label
-            // 日単位のときは曜日も表示する
-            if (model_value.value?.granularity === 'day') {
-                const [year, month, date] = point.bucket_key.split('-').map(Number)
-                label = `${point.label}(${format_day_of_week(new Date(year, month - 1, date))})`
-            }
-            return `${label}: ${value_string}`
+            const point = drawn_points.value[item.index]
+            return point ? format_point(point) : ""
         },
     }))
 
     const is_all_empty = computed(() => drawn_points.value.length === 0 || drawn_points.value.every((point) => point.match_kyous.length === 0))
+
+    // VSparkline は点が1つだと同じ点を複製して横線を引くので、同じ値が続いたように見える。グラフの代わりに文字で出す
+    const single_point_text = computed(() => drawn_points.value.length === 1 && !is_all_empty.value ? format_point(drawn_points.value[0]) : "")
 
     // ── Business logic ──
     async function load_trend_graph(
@@ -322,6 +324,7 @@ export function useDnoteTrendGraphView(options: {
         sparkline_max,
         sparkline_tooltip,
         is_all_empty,
+        single_point_text,
 
         // Business logic
         load_trend_graph,

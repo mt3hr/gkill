@@ -29,6 +29,7 @@ import { ref } from 'vue'
 import type DnoteAggregateTarget from '@/classes/dnote/dnote-aggregate-target'
 import AggregateAverageLantanaMood from '@/classes/dnote/dnote-aggregate-target/aggregate-average-lantana-mood'
 import AggregateCountKyou from '@/classes/dnote/dnote-aggregate-target/aggregate-count-kyou'
+import { DnoteTrendAggregator } from '@/classes/dnote/dnote-trend-aggregator'
 import { useDnoteTrendGraphView } from '@/classes/use-dnote-trend-graph-view'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import { useDnoteView } from '@/classes/use-dnote-view'
@@ -38,6 +39,14 @@ import type { DnoteEmits } from '@/pages/views/dnote-emits'
 import type { EditDnoteDialogProps } from '@/pages/dialogs/edit-dnote-dialog-props'
 import type { EditDnoteDialogEmits } from '@/pages/dialogs/edit-dnote-dialog-emits'
 import type { ComponentRef } from '@/classes/component-ref'
+
+/** 日ごとの点が3つできる検索条件。点が1つだと v-sparkline を描かない */
+function make_three_days_query(): FindKyouQuery {
+    const query = new FindKyouQuery()
+    query.calendar_start_time = new Date(2026, 0, 1, 0, 0, 0)
+    query.calendar_end_time = new Date(2026, 0, 3, 23, 59, 59)
+    return query
+}
 
 function mount_trend_graph_view() {
     const query = new DnoteTrendGraphQuery()
@@ -60,8 +69,7 @@ describe('推移グラフは点が0個のとき v-sparkline を描かない', ()
             load_trend_graph: (ac: AbortController, kyous: Array<never>, query: FindKyouQuery, kyou_is_loaded: boolean) => Promise<void>
             reset: () => Promise<void>
         }
-        // 検索範囲が無く Kyou も無いときは今日のバケット1つになる（dnote-trend-aggregator.ts）
-        await exposed.load_trend_graph(new AbortController(), [], new FindKyouQuery(), true)
+        await exposed.load_trend_graph(new AbortController(), [], make_three_days_query(), true)
         await wrapper.vm.$nextTick()
         expect(wrapper.find('v-sparkline').exists(), '点があるのに v-sparkline を描いていない').toBe(true)
 
@@ -86,7 +94,7 @@ describe('推移グラフのツールチップは、ほかの場所を押すと�
         for (const wrapper of wrappers) {
             await (wrapper.vm as unknown as {
                 load_trend_graph: (ac: AbortController, kyous: Array<never>, query: FindKyouQuery, kyou_is_loaded: boolean) => Promise<void>
-            }).load_trend_graph(new AbortController(), [], new FindKyouQuery(), true)
+            }).load_trend_graph(new AbortController(), [], make_three_days_query(), true)
             await wrapper.vm.$nextTick()
             const state = { is_shown: false }
             const svg = wrapper.find('svg').element
@@ -152,6 +160,46 @@ describe('推移グラフは、記録の無い期間を集計の種類に合わ�
     })
     it('値が1つも無ければ何も描かない', () => {
         expect(values_of(new AggregateAverageLantanaMood(), 'line', [null, null])).toEqual([])
+    })
+})
+
+// v-sparkline は点が1つだと同じ点を複製して横線を引くので、同じ値が続いたように見える
+describe('推移グラフは、点が1つだけなら文字で出す', () => {
+    async function mount_with_points(chart_type: 'line' | 'bar', points: Array<{ value: number, count: number }>) {
+        const query = new DnoteTrendGraphQuery()
+        query.chart_type = chart_type
+        query.aggregate_target = new AggregateCountKyou()
+        const wrapper = shallowMount(DnoteTrendGraphView, {
+            props: { gkill_api: {}, application_config: {}, editable: false, modelValue: query } as never,
+        })
+        const aggregate_trend = vi.spyOn(DnoteTrendAggregator.prototype, 'aggregate_trend').mockResolvedValue(points.map(({ value, count }, index) => ({
+            bucket_key: `2026-01-0${index + 1}`, label: `1/${index + 1}`, value, has_value: count !== 0, value_string: '', match_kyous: new Array(count).fill({}),
+        })))
+        await (wrapper.vm as unknown as {
+            load_trend_graph: (ac: AbortController, kyous: Array<never>, query: FindKyouQuery, kyou_is_loaded: boolean) => Promise<void>
+        }).load_trend_graph(new AbortController(), [], new FindKyouQuery(), true)
+        aggregate_trend.mockRestore()
+        await wrapper.vm.$nextTick()
+        return wrapper
+    }
+
+    it.each(['line', 'bar'] as const)('%s: 1点なら v-sparkline を描かず、日付と値を出す', async (chart_type) => {
+        const wrapper = await mount_with_points(chart_type, [{ value: 3, count: 3 }])
+        expect(wrapper.find('v-sparkline').exists()).toBe(false)
+        expect(wrapper.find('.dnote_trend_graph_single_point').text()).toMatch(/^1\/1\(.+\): 3$/)
+    })
+
+    it('2点なら v-sparkline を描き、文字は出さない', async () => {
+        const wrapper = await mount_with_points('line', [{ value: 3, count: 3 }, { value: 1, count: 1 }])
+        expect(wrapper.find('v-sparkline').exists()).toBe(true)
+        expect(wrapper.find('.dnote_trend_graph_single_point').exists()).toBe(false)
+    })
+
+    it('1点でも記録が無ければ、点の文字は出さない（「対象なし」だけになる）', async () => {
+        const wrapper = await mount_with_points('line', [{ value: 0, count: 0 }])
+        expect(wrapper.find('v-sparkline').exists()).toBe(false)
+        expect(wrapper.find('.dnote_trend_graph_single_point').exists()).toBe(false)
+        expect(wrapper.find('.text-grey').exists()).toBe(true)
     })
 })
 

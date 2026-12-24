@@ -22,6 +22,7 @@ import { add_tags_to_target, record_added_tag_history } from '@/classes/kyou-tag
 import { fetch_committed_kyou, run_in_tx } from '@/classes/gkill-tx'
 import type { Tag } from '@/classes/datas/tag'
 import { sort_mi_board_names_by_config_order } from '@/classes/mi-board-names'
+import { useRequiredFieldMessage } from '@/classes/use-required-field-message'
 
 export function useAddMiView(options: {
     props: AddMiViewProps,
@@ -42,6 +43,7 @@ export function useAddMiView(options: {
 
     // ── State refs ──
     const is_requested_submit = ref(false)
+    const required_field = useRequiredFieldMessage()
 
     const id: Ref<string> = ref(props.gkill_api.generate_uuid())
     const kyou: Ref<Kyou> = computed(() => {
@@ -80,6 +82,9 @@ export function useAddMiView(options: {
     const show_start_time_menu = ref(false)
     const show_end_time_menu = ref(false)
     const show_limit_time_menu = ref(false)
+
+    // ── Computed ──
+    const mi_title_errors = computed(() => required_field.required_errors(mi_title.value))
 
     // ── Watchers ──
     watch(() => props.application_config, () => load_mi_board_names())
@@ -149,9 +154,11 @@ export function useAddMiView(options: {
         mi_limit_time_string.value = mi.value && mi.value.limit_time ? moment(mi.value.limit_time).format("HH:mm:ss") : ""
         notifications.value.splice(0)
         kyou_tags_view.value?.reset()
+        required_field.stop_showing()
     }
 
     async function save(): Promise<void> {
+        required_field.begin_showing()
         await do_save(false, false)
     }
 
@@ -478,6 +485,9 @@ export function useAddMiView(options: {
         show_start_time_menu,
         show_end_time_menu,
         show_limit_time_menu,
+
+        // Computed
+        mi_title_errors,
 
         // Business logic / template handlers
         load_mi_board_names,

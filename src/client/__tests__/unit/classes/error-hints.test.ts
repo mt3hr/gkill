@@ -68,6 +68,14 @@ describe('error-hints', () => {
     expect(error_hint_message_id({})).toBe('')
   })
 
+  // 何行目をどう直すかが本文に出ているのに「読み込み直して最新版で」と足すと、直し方を取り違えさせる
+  test('メモ帳の書き間違い（ERR000416）にはヒントを出さず、ほかの入力エラーには出す', () => {
+    const go_codes = readFileSync('src/server/gkill/api/message/error_codes.go', 'utf-8')
+    expect(go_codes, 'Go 側のコードが変わった').toMatch(/SubmitKFTLTextInvalidInputError\s*=\s*"ERR000416"/)
+    expect(error_hint_message_id({ error_code: 'ERR000416', error_kind: 'input' })).toBe('')
+    expect(error_hint_message_id({ error_code: 'ERR000001', error_kind: 'input' })).toBe('ERROR_HINT_KIND_INPUT')
+  })
+
   test('クライアント生成のコードは自分のヒントを持つ', () => {
     expect(error_hint_message_id({ error_code: GkillErrorCodes.bad_response, error_kind: 'server' })).toBe('ERROR_HINT_BAD_RESPONSE')
     expect(error_hint_message_id({ error_code: GkillErrorCodes.unexpected_client_error })).toBe('ERROR_HINT_UNEXPECTED_CLIENT_ERROR')

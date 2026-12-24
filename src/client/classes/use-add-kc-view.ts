@@ -16,6 +16,7 @@ import type { GkillMessage } from '@/classes/api/gkill-message'
 import type { Tag } from '@/classes/datas/tag'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
 import { parse_kc_num_value } from '@/classes/kc-num-value'
+import { useRequiredFieldMessage } from '@/classes/use-required-field-message'
 
 export function useAddKCView(options: {
     props: EditKCViewProps,
@@ -31,6 +32,7 @@ export function useAddKCView(options: {
 
     // ── State refs ──
     const is_requested_submit = ref(false)
+    const required_field = useRequiredFieldMessage()
 
     const kc: Ref<KC> = ref(((): KC => {
         const kc = new KC()
@@ -46,6 +48,10 @@ export function useAddKCView(options: {
 
     const show_related_time_menu = ref(false)
 
+    // ── Computed ──
+    const title_errors = computed(() => required_field.required_errors(title.value))
+    const num_value_errors = computed(() => required_field.field_errors(parse_kc_num_value(num_value.value) === null ? "KC_NUM_VALUE_IS_BLANK_MESSAGE" : ""))
+
     // ── Business logic ──
     function reset(): void {
         title.value = (kc.value.title)
@@ -53,6 +59,7 @@ export function useAddKCView(options: {
         related_date_typed.value = (moment(kc.value.related_time).toDate())
         related_time_string.value = (moment(kc.value.related_time).format("HH:mm:ss"))
         kyou_tags_view.value?.reset()
+        required_field.stop_showing()
     }
 
     function reset_related_date_time(): void {
@@ -66,6 +73,7 @@ export function useAddKCView(options: {
     }
 
     async function save(): Promise<void> {
+        required_field.begin_showing()
         try {
             is_requested_submit.value = true
             // データがちゃんとあるか確認。なければエラーメッセージを出力する
@@ -247,6 +255,10 @@ export function useAddKCView(options: {
         related_date_typed,
         related_time_string,
         show_related_time_menu,
+
+        // Computed
+        title_errors,
+        num_value_errors,
 
         // Business logic
         reset,

@@ -9,7 +9,7 @@ Vue コンポーネント（`pages/`）から使用されるロジック層。
 
 ```
 classes/
-├── (ルートファイル 438個)        # use-*.ts Composable + ユーティリティ
+├── (ルートファイル 439個)        # use-*.ts Composable + ユーティリティ
 ├── api/                        # GkillAPI クライアント → api/README.md
 ├── datas/                      # データモデル → datas/README.md
 ├── dnote/                      # Dynamic Note システム → dnote/README.md
@@ -190,7 +190,7 @@ Vue 3 の Composable パターン（`use-*.ts`）でコンポーネントのロ�
 |---------|------|
 | `use-save-clipboard-to-file-dialog.ts` | クリップボード内容ファイル保存ダイアログロジック |
 | `use-scoped-ctrl-v-for-clipboard.ts` | Ctrl+V キーボードショートカットハンドラ（rykv/mi/playing 画面でクリップボード保存） |
-| `use-scoped-enter-for-kftl.ts` | Enter キーショートカットハンドラ（KFTL ダイアログ起動） |
+| `use-scoped-enter-for-kftl.ts` | Enter キーショートカットハンドラ（KFTL ダイアログ起動）。リンクの上ではブラウザに任せる |
 | `use-dialog-history-stack.ts` | ダイアログ履歴スタック管理（バック操作・Escape キー対応） |
 | `use-delayed-loading.ts` | 読み込み中表示の遅延（速く終わった読み込みでインジケータを明滅させない） |
 | `use-device-kind.ts` | 端末種別（PC / タブレット / スマートフォン）とタッチの有無。ドラッグ&ドロップの可否は `is_pc` で判断する。モジュールレベルのシングルトン |
@@ -230,7 +230,7 @@ Vue 3 の Composable パターン（`use-*.ts`）でコンポーネントのロ�
 | `kyou-kind-name.ts` | 記録の種類の表示名と、カードの右上に出す名前。git・ファイルのフォルダ・プラグインは保管場所の名前のまま出す |
 | `kyou-count.ts` | 一覧の件数の表示。終わった打刻は2行で出るので、行の数と記録の件数が違うときだけ両方を出す |
 | `use-clamp-text-to-row.ts` | 高さが固定の一覧の行に収まる行数を数え、はみ出す本文の最後に続きの記号を出す |
-| `use-notification-service-state.ts` | サーバ設定の通知サービスがオフかどうか。通知を付ける画面が「保存しても届かない」と知らせるのに使う |
+| `use-notification-service-state.ts` | サーバ設定の通知サービスがオフかどうかと、このブラウザが通知を拒否しているか。通知を付ける画面が「保存しても届かない」と知らせるのに使う |
 | `cookie-store.d.ts` | Cookie Store API 型定義 |
 
 `KyouViewEmits` の21イベントのうち、ビュー層は18件を中継する。`requested_close_dialog` はダイアログが自分で `hide()` に繋ぐため中継しない。`focused_kyou` / `clicked_kyou` はビュー層が発火源で、入れ子の KyouView で2回発火するためダイアログ層（`build_kyou_dialog_relay`、18+2＝20件）だけが中継する。イベント名はマップ型 + `satisfies` + `Exclude` で漏れがないかを型検査で確かめており、型に足して配列に足し忘れるとビルドが失敗する。
