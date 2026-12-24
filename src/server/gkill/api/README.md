@@ -2,7 +2,7 @@
 
 ## 概要
 
-HTTP API の共通基盤とハンドラ層。全エンドポイントは POST メソッドで `/api/` パス配下に配置される。
+HTTP API の共通基盤とハンドラ層。エンドポイントは `/api/` パス配下に配置され、メソッドは POST（ブックマークレットの導入ページだけ GET）。
 コンパイル済み Vue 3 SPA を `//go:embed` ディレクティブでバイナリに埋め込み、ルート `/` で配信する。
 ハンドラの実装は `gkill_server_api/` サブパッケージに集約されている。
 
@@ -14,13 +14,16 @@ api/
 ├── find_filter.go               # 検索フィルタロジック
 ├── find_filter_helpers.go       # 検索フィルタヘルパー
 ├── find_kyou_context.go         # Kyou 検索コンテキスト
+├── find_filter_data_types.go    # data_types で、検索する rep を減らす
+├── find_kyous_stat.go           # 検索の処理ごとの所要時間のログ
+├── kyou_sort.go                 # 記録の並べ替えと、意味検索の選び方
 ├── gkill_version_data.go        # バージョンデータ構造体
 ├── version.go                   # バージョン情報
 ├── *_test.go                    # 検索フィルタ・rep名絞り込みなどのテスト（21ファイル）
-├── gkill_server_api/            # HTTP ハンドラ（238ファイル）
+├── gkill_server_api/            # HTTP ハンドラ（239ファイル）
 │   ├── gkill_server_api.go      # GkillServerAPI 構造体定義
 │   ├── gkill_server_api_address.go # エンドポイントアドレス定義
-│   ├── serve.go                 # gorilla/mux ルーター設定・ルート表 apiRoutes() の全99ルートを登録
+│   ├── serve.go                 # gorilla/mux ルーター設定・ルート表 apiRoutes() の全108ルートを登録
 │   ├── close.go                 # サーバ終了処理
 │   ├── auth.go                  # 認証処理
 │   ├── auth_context.go          # 認証コンテキスト
@@ -30,7 +33,7 @@ api/
 │   ├── web_push.go              # Web Push 通知
 │   ├── gkill_server_api_access_log.go # アクセスログ
 │   ├── gkill_server_api_rate_limit.go # レートリミット
-│   └── handle_*.go              # 各エンドポイントのハンドラ（139ファイル。うちテスト30）
+│   └── handle_*.go              # 各エンドポイントのハンドラ（140ファイル。うちテスト31）
 ├── find/                        # 検索クエリ型定義
 ├── find_word/                   # ワード検索の Go 側判定（本体とプラグイン SDK が共用。標準ライブラリのみ）
 ├── gkill_plugin/                # プラグイン通信プロトコル型
@@ -39,6 +42,7 @@ api/
 ├── message/                     # エラー/メッセージコード
 ├── req_res/                     # Request/Response 構造体 → req_res/README.md 参照
 ├── safefetch/                   # SSRF 対策付き HTTP 取得ヘルパ
+├── testdata/                    # テスト用のデータ（並び順の表。画面側のテストと共用）
 ├── semantic_search/             # 意味検索（対象の文の取り出し・近い記録への絞り込み・ベクトルの保存。ADR-0118）
 └── embed/                       # ビルド生成物（.gitignore 対象）
 ```
@@ -60,12 +64,12 @@ api/
 
 ## サブディレクトリ
 
-### `gkill_server_api/`（238ファイル）— HTTP ハンドラ
+### `gkill_server_api/`（239ファイル）— HTTP ハンドラ
 
 詳細は [gkill_server_api/README.md](gkill_server_api/README.md) を参照。
 
 `GkillServerAPI` 構造体に全ハンドラメソッドを集約。gorilla/mux で全108エンドポイントを登録する。
-handle_*.go は139ファイル（実装109 + テスト30）で、1ハンドラ1ファイルとして分割されている。
+handle_*.go は140ファイル（実装109 + テスト31）で、1ハンドラ1ファイルとして分割されている。
 ビジネスロジックは `usecase/` 層に委譲し、ハンドラは HTTP リクエスト/レスポンスの変換に専念する。
 
 ### `find/`（14ファイル）— 検索クエリ型定義
@@ -76,6 +80,7 @@ handle_*.go は139ファイル（実装109 + テスト30）で、1ハンドラ1�
 |---------|------|
 | `find_query.go` | `FindQuery` 構造体 — 検索条件（50フィールド: キーワード、日付範囲、タグ、データ型等。値がnullなら未使用）と、検索語の正規化 `WithNormalizedWords` |
 | `find_query_legacy_json.go` | 旧形式（`use_*` フラグ入り）JSON を新形式へ書き換える移行ウォーカー |
+| `client_find_query_json.go` | `ParseClientFindQueryJSON` — 画面が保存した検索条件を読む（ADR-0119） |
 | `period_of_time.go` | 時間帯フィルタの秒値正規化ヘルパー |
 | `rep_types.go` | `KyouRepTypes` — `RepTypes` が受け付ける値の一覧 |
 | `data_types.go` | `EntityDataTypeProjections` — エンティティ名 → 検索結果での data_type 名の対応表（定義はここだけ） |
@@ -85,6 +90,7 @@ handle_*.go は139ファイル（実装109 + テスト30）で、1ハンドラ1�
 | `week_of_days.go` | 曜日フィルタ enum |
 | `find_query_test.go` | JSON シリアライズ・デシリアライズテスト |
 | `find_query_legacy_json_test.go` | 旧形式 JSON 移行のテスト |
+| `client_find_query_json_test.go` | 画面が保存した検索条件の読み取りのテスト |
 | `period_of_time_test.go` | 時間帯フィルタの秒値正規化のテスト |
 
 ### `find_word/`（2ファイル）— ワード検索の Go 側判定
@@ -119,7 +125,7 @@ handle_*.go は139ファイル（実装109 + テスト30）で、1ハンドラ1�
 | `gkill_error_test.go` | `EnsureNotEmpty` のテスト |
 | `gkill_message.go` | `GkillMessage` 構造体 — API メッセージレスポンス用 |
 | `error_codes.go` | エラーコード定数（441定数、ERR000001〜ERR000482・欠番41。うち37は存在しないエンドポイントのコードを 2026-09-14 に削除したもの。ADR-0709） |
-| `message_codes.go` | メッセージコード定数（99定数、MSG000001〜MSG000101・欠番7） |
+| `message_codes.go` | メッセージコード定数（99定数、MSG000001〜MSG000106・欠番7） |
 | `http_status.go` | エラーコード → HTTP ステータス対応表（`HTTPStatusOf` / `HTTPStatusForErrors`） |
 | `http_status_test.go` | 全エラーコードが対応表に載っていることのソーススキャンテスト |
 | `message_test.go` | コード形式テスト |
@@ -145,7 +151,7 @@ handle_*.go は139ファイル（実装109 + テスト30）で、1ハンドラ1�
 | `safefetch.go` | `GetCapped`（scheme 検査・接続先 IP 検証・サイズ上限）、`LooksLikeSupportedImage` / `CheckImageDimensions`。利用者入力由来の URL 取得はここを通す |
 | `safefetch_test.go` | SSRF 防御・サイズ上限・画像判定のテスト |
 
-### `semantic_search/`（17ファイル）— 意味検索
+### `semantic_search/`（20ファイル）— 意味検索
 
 | ファイル | 説明 |
 |---------|------|
@@ -159,12 +165,10 @@ handle_*.go は139ファイル（実装109 + テスト30）で、1ハンドラ1�
 | `image_model.go` | 画像を探す2つめのモデルの起動と、使い終わったときの停止（ADR-0123） |
 | `enabled.go` | 意味検索を使う設定かの判定（ADR-0122） |
 | `cache_status.go` | 「意味検索の状態」に出す値（モデル・作った数・残り・大きさ） |
-| `select_matches_test.go` | 複数の対象を一緒に探したときの並べ方のテスト |
-| `semantic_scale_bench_test.go` | 件数を変えて時間を測るベンチ |
 | `shared_model.go` | モデルを使うときに読み込み、10 分使わなければ解放する |
 | `report.go` | 検索1回ぶんの報告（状態・未作成の記録の数・記録ごとの近さ・モデルを使えなかったか）を context で応答まで渡す |
 | `vector_store.go` | `caches/semantic_cache/{user_id}/vectors.bin` の読み書き（追記・不要なデータの削除・破損したときの作り直し） |
-| `vector_store_test.go` | 上のテスト |
+| `*_test.go`（6ファイル） | テスト。`semantic_scale_bench_test.go` は件数を変えて時間を測るベンチ |
 
 モデルの計算は [`gkill/semantic/`](../semantic/)、モデルの場所は `gkill/external_tools`。設計は [ADR-0118](../../../../documents/adr/0118-semantic-search-runs-in-process.md)。
 
@@ -172,7 +176,7 @@ handle_*.go は139ファイル（実装109 + テスト30）で、1ハンドラ1�
 
 全エンドポイントは `/api/` 配下に配置（POST 中心、一部 GET）。定義元は `gkill_server_api/gkill_server_api_address.go` のルート表 `apiRoutes()` で、`serve.go` の `registerAPIRoutes` が gorilla/mux へそのまま登録する（テストハーネスも同じ表を使う。ADR-0709）。Service Worker（`/serviceWorker.js`、GET）だけは API ではなく、`router.PathPrefix` で別途配信している。
 
-### 認証系（5エンドポイント）
+### 認証系（6エンドポイント）
 
 | エンドポイント | 説明 |
 |---------------|------|
@@ -181,6 +185,7 @@ handle_*.go は139ファイル（実装109 + テスト30）で、1ハンドラ1�
 | `ResetPassword` | パスワードリセット |
 | `SetNewPassword` | 新パスワード設定 |
 | `AddAccount` | アカウント追加 |
+| `LocalAutoLogin` | 同じ PC のブラウザでログイン画面を開いたときの自動ログイン（ADR-0715） |
 
 ### データ追加系（12エンドポイント）
 
@@ -199,7 +204,7 @@ handle_*.go は139ファイル（実装109 + テスト30）で、1ハンドラ1�
 | `AddRekyou` | ReKyou（リポスト） |
 | `AddMiReKyou` | MiReKyou（既存記録のタスク化。タイトルを持たず target_id で元の Kyou を指す） |
 
-### データ更新系（14エンドポイント）
+### データ更新系（15エンドポイント）
 
 | エンドポイント | データ型 |
 |---------------|---------|
@@ -217,8 +222,9 @@ handle_*.go は139ファイル（実装109 + テスト30）で、1ハンドラ1�
 | `UpdateRekyou` | ReKyou |
 | `UpdateMiReKyou` | MiReKyou |
 | `UpdateAccountStatus` | アカウントステータス |
+| `UpdateAccountPasswordlessLocalLogin` | アカウントの「同じ PC ならパスワード不要」のフラグ（ADR-0715） |
 
-### データ取得系（15エンドポイント）
+### データ取得系（16エンドポイント）
 
 | エンドポイント | 説明 |
 |---------------|------|
@@ -237,6 +243,7 @@ handle_*.go は139ファイル（実装109 + テスト30）で、1ハンドラ1�
 | `GetIDFKyou` | IDFKyou 取得 |
 | `GetGPSLog` | GPS ログ取得 |
 | `GetUpdatedDatasByTime` | 時刻指定で更新データ取得 |
+| `GetRelatedKyous` | 1つの記録と関わりのある記録を、関わり方（意味・時間・場所・同じタグ・参照）ごとに分けて取得（MCP が使う。ADR-0127） |
 
 ### メタ情報取得系（11エンドポイント）
 
@@ -267,12 +274,15 @@ handle_*.go は139ファイル（実装109 + テスト30）で、1ハンドラ1�
 | `ReloadRepositories` | リポジトリ再読み込み |
 | `UpdateCache` | キャッシュ更新 |
 
-### 意味検索系（2エンドポイント）
+### 意味検索系（5エンドポイント）
 
 | エンドポイント | 説明 |
 |---------------|------|
 | `GetSemanticPendingTexts` | 意味検索用のデータが未作成の文の一覧（CLI の `generate_semantic_cache` 専用。ADR-0118） |
 | `AddSemanticVectors` | 計算したベクトルの登録（同上） |
+| `GetSemanticPendingFiles` | 意味検索のために中身を調べる必要のあるファイルの一覧（同上。ADR-0125） |
+| `AddSemanticFiles` | ファイルの中身を調べた結果の登録（同上） |
+| `GetSemanticStatus` | 意味検索の状態（モデル・作ったデータの数・残り・失敗したファイル） |
 
 ### ファイル操作系（6エンドポイント）
 
@@ -317,6 +327,14 @@ handle_*.go は139ファイル（実装109 + テスト30）で、1ハンドラ1�
 | `WriteSkillFile` | ファイル1つの書き込み（`revision` で上書きを守る）。MCP 専用（画面は `UploadSkill` の丸ごと置き換えだけ） |
 | `DeleteSkill` | ファイル1つ（`path` + `revision`）またはスキル丸ごとの削除。SKILL.md 単独は消せない |
 
+### 連鎖削除・HTML 出力（3エンドポイント）
+
+| エンドポイント | 説明 |
+|---------------|------|
+| `GetDeleteKyouCascadeTargets` | 記録を削除すると一緒に消えるもの（タグ・テキスト・通知・リポスト・リポストタスク）の一覧。何も書かない（ADR-0721） |
+| `DeleteKyouCascade` | 記録1件を、付いているものと参照しているものごと削除（ADR-0636） |
+| `ExportKyouHTML` | ライフログビュー・タスクの画面を1枚の HTML にして返す |
+
 ### 通知・TLS・トランザクション・その他（11エンドポイント）
 
 | エンドポイント | 説明 |
@@ -324,9 +342,9 @@ handle_*.go は139ファイル（実装109 + テスト30）で、1ハンドラ1�
 | `GetGkillNotificationPublicKey` | Web Push 通知公開鍵取得 |
 | `RegisterGkillNotification` | Web Push 通知登録 |
 | `GenerateTLSFile` | TLS 証明書ファイル生成 |
-| `CommitTX` | トランザクションコミット |
+| `CommitTx` | トランザクションコミット |
 | `DiscardTX` | トランザクション破棄 |
-| `URLogBookmarklet` | URLog ブックマークレットアドレス取得 |
+| `URLogBookmarkletAddress` | ブックマークレットから送られたページをブックマークとして保存 |
 | `URLogBookmarkletPage` | URLog ブックマークレット導入ページ配信（GET） |
 | `SubmitKFTLText` | KFTL テキスト送信・実行 |
 | `ParseKFTLText` | KFTL テキストの解析だけ（書かない）。誤りのある行・付くタグ（記録ごとの組 `tag_groups` も）・ボード名・件数を返す。Web のメモ帳のピンク表示と未知タグ・ボード名の確認が使う |

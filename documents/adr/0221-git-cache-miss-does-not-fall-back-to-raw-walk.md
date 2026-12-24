@@ -76,9 +76,8 @@ rykv を「記録分類 = Git」だけで開くと数千行（過半が archived
 
 ## Evidence
 
-- 実環境（修正前のバイナリ `5b0b0135`）: native の Git rep は内蔵と外付けの2か所で
-  十数リポジトリ（ユニーク数千コミット、スキャン対象は重複込みでその倍）、archived プラグインは数十 zip /
-  数千コミット / 数十 rep 名。`threads` のプールは `NumCPU()`
+- 実環境（修正前のバイナリ `5b0b0135`）: native の Git rep は十数リポジトリ（数千コミット）、
+  archived プラグインは数十 zip / 数千コミット。`threads` のプールは `NumCPU()`
 - 画面（同一プロファイルの別タブで `performance.getEntriesByType('resource')` を集計。rykv「記録分類 = Git」数千行）:
   `get_kyous` 十数秒、`get_git_commit_log` 十数回で平均数秒・最大 20 秒程度、`get_tags_by_id` 十数回で平均数秒
 - サーバの CPU（`Win32_Process` の Kernel+User 時間の 1 秒差分）: 起動から複数コアが数十分続き、数秒周期の鋸波。

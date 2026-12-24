@@ -12,18 +12,39 @@ sequenceDiagram
     participant AccDAO as AccountDAO
     participant SesDAO as LoginSessionDAO
 
-    User->>UI: ユーザID・パスワード入力
+    opt 自分でログアウトしたフラグ（localStorage の gkill_explicitly_logged_out）が無い
+        UI->>API: POST /api/local_auto_login
+        API->>API: 同じ PC の画面からの要求か<br>(isSamePCRequest) / 回数制限（15分120回）
+        API->>AccDAO: GetAllAccounts()
+        alt 「同じPCならパスワード不要」の一般の利用者がちょうど1人
+            API->>SesDAO: AddLoginSession
+            API-->>UI: {session_id, user_id}
+            UI-->>User: 画面遷移（ここで終わり）
+        else それ以外
+            API-->>UI: {session_id: ""}（エラーにはしない）
+        end
+    end
+    User->>UI: ユーザID・パスワード入力<br>（パスワードは空でもよい）
     UI->>API: POST /api/login<br>{user_id, password_sha256}
+    API->>API: 回数制限（IP単位 / 15分10回）
     API->>AccDAO: GetAccount(user_id)
     AccDAO-->>API: Account
     API->>API: アカウント有効性チェック<br>(IsEnable, パスワードリセット中でないか)
-    API->>API: パスワード検証<br>(Argon2id, constant-time)
-    API->>API: ローカルユーザ判定<br>(localhost/127.0.0.1/[::1])
+    alt password_sha256 が空 + 許可のフラグあり + 同じ PC の画面から
+        API->>API: パスワードの確認を省く
+    else それ以外
+        API->>API: パスワード検証<br>(Argon2id, constant-time)
+    end
+    API->>API: ローカルユーザ判定<br>(isTrustedLocalRequest)
     API->>SesDAO: AddLoginSession<br>(UUID, user_id, device, 30日期限)
     SesDAO-->>API: OK
     API-->>UI: {session_id, messages}
-    UI-->>User: ログイン成功・画面遷移
+    UI-->>User: ログイン成功・画面遷移<br>（設定の「デフォルトの画面」へ）
 ```
+
+> 「同じ PC の画面から」は、接続元がループバック・転送ヘッダが1つも無い・`Host` がループバックの名前・`Sec-Fetch-Site: same-origin` などを全部満たすこと
+> （`same_pc_request.go`。[ADR-0715](../adr/0715-passwordless-login-from-the-same-pc.md)、条件の一覧は [error-handling-and-security.md](error-handling-and-security.md)）。
+> どれか1つでも欠ければ、空のパスワードは不一致として扱う。
 
 ## 2. ログアウト
 
@@ -995,8 +1016,9 @@ sequenceDiagram
     else アカウント未存在
         API->>AccDAO: GetAccount(user_id)
         AccDAO-->>API: nil
-        API-->>UI: {errors: [{error_code: "ERR000002"}]}
-        UI-->>User: アカウント未存在エラー表示
+        API->>API: ダミーの Argon2id 検証<br>（応答時間を近づける）
+        API-->>UI: {errors: [{error_code: "ERR000005"}]}
+        UI-->>User: パスワード不一致と同じエラー表示<br>（利用者の有無を応答から分からなくする）
     else アカウント無効
         API->>AccDAO: GetAccount(user_id)
         AccDAO-->>API: Account (IsEnable=false)

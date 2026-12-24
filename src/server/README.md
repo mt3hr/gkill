@@ -19,7 +19,7 @@ server/
 ├── go.sum                     # 依存関係チェックサム
 └── gkill/
     ├── api/                   # HTTP API 共通基盤 → api/README.md
-    │   ├── gkill_server_api/  # HTTP ハンドラ（139 handle_*.go + 認証・ルーティング）
+    │   ├── gkill_server_api/  # HTTP ハンドラ（140 handle_*.go + 認証・ルーティング）
     │   ├── embed/             # ビルド生成物（Vue SPA 埋め込み）
     │   ├── find/              # 検索クエリ型
     │   ├── find_word/         # ワード検索の Go 側判定（プラグイン SDK と共用）
@@ -36,20 +36,29 @@ server/
     │   ├── account_state/     # セッション・履歴
     │   ├── gkill_notification/# 通知対象
     │   ├── hide_files/        # ファイル隠蔽
+    │   ├── migration/         # データの形の移行の手順（実行するのは migrate サブコマンドだけ。ADR-0224）
     │   ├── reps/              # メインリポジトリ → dao/reps/README.md
     │   ├── server_config/     # サーバ設定
     │   ├── share_kyou_info/   # 共有情報
+    │   ├── skills/            # 利用者が AI 向けに書くスキル（SKILL.md）の保存（ADR-0634）
     │   ├── sqlite3impl/       # SQLite3 ユーティリティ
+    │   ├── unused_cache/      # 元データが無くなったキャッシュを、猶予を置いて消す（ADR-0232）
     │   └── user_config/       # ユーザ設定
     ├── plugin/                # プラグイン作者向け SDK → plugin/README.md
     │   └── sdk/               # sdk.Run() の stdio ループ・Handler・Config
+    ├── mcp/                   # MCP サーバ（read / write / readwrite。`gkill_server mcp`）→ mcp/README.md
     ├── dvnf/                  # データバージョニング → dvnf/README.md
+    ├── child_process/         # gkill が終わったら一緒に終わる子プロセスの起動（OS 別）
+    ├── cli_lang/              # CLI が端末へ出す文言の言語（日本語か英語）を選ぶ
+    ├── content_extractor/     # ファイルの中身から、意味検索用の文と画像を取り出す（ADR-0125）
+    ├── external_tools/        # ffmpeg / vips / 意味検索のモデルを探す・入れる（install_tools）
     ├── kyou_cursor/           # MCP のページの続きの位置（cursor）の読み書き。本体と mcp/ の両方が使う
-    ├── semantic/              # 意味検索のモデルの計算（標準ライブラリだけ）
+    ├── semantic/              # 意味検索のモデルの計算（文。Go と CPU の命令だけで計算する）
+    ├── semantic_engine/       # 画像を意味で探すモデルの計算（llama-server を子プロセスで動かす。ADR-0123）
     └── main/                  # CLI エントリポイント → main/README.md
         ├── common/            # 共有初期化・ログ・オプション
         ├── gkill_server/      # HTTP サーバ
-        ├── gkill_launcher/    # ウィンドウなしの起動用 exe（Windows のログオン時タスク用）
+        └── gkill_launcher/    # ウィンドウなしの起動用 exe（Windows のログオン時タスク用）
 ```
 
 ## 設計思想
@@ -72,8 +81,9 @@ server/
 
 ### 単一バイナリ配信
 
-`api/embed.go` の `//go:embed` ディレクティブで Vue SPA をバイナリに埋め込み。
-ビルドパイプライン: `npm run build` → `build/web/` を `embed/html/` にコピー → `go install`
+`api/embed.go` の `//go:embed` ディレクティブで、`api/embed/` の下の Vue SPA（`html/`）・HTML 出力テンプレート（`export/`）・
+翻訳（`i18n/`）・マニュアル（`manual/`）・`version.json` をバイナリに埋め込む。どれもビルドが作るファイルで、
+`npm run install_server` が全部を作ってコピーしてから `go install` する（順序は [src/README.md](../README.md) のビルドパイプライン）。
 
 ## 主要依存ライブラリ
 
@@ -82,7 +92,7 @@ server/
 | `gorilla/mux` | HTTP ルーティング |
 | `modernc.org/sqlite` | SQLite3 ドライバ（pure Go） |
 | `spf13/cobra` | CLI コマンド構造 |
-| `spf13/viper` | 設定ファイル管理 |
+| `spf13/viper` | `dvnf` サブコマンドの設定ファイルの読み取り |
 | `go-git/go-git/v5` | Git コミットログ読み取り |
 | `google/uuid` | UUID 生成 |
 | `SherClockHolmes/webpush-go` | Web Push 通知 |
@@ -96,19 +106,20 @@ server/
 ## ビルド方法
 
 ```bash
-# モジュールルートへ移動
+# フロントエンドのビルドと埋め込みから go install まで（リポジトリ直下で実行する）
+npm run install_server
+
+# 埋め込み済みのとき、Go だけを入れ直す
+npm run go_install
+
+# 全パッケージのビルド確認
 cd src/server
-
-# HTTP サーバのビルド
-go install ./gkill/main/gkill_server/
-
-# 全パッケージビルド確認
 go build ./...
 ```
 
 **前提条件:**
 - Go 1.26.12+（`src/server/go.mod` が `go 1.26.12` を宣言）
-- フロントエンドビルド済み（`npm run build` → `embed/html/` にコピー済み）
+- Go だけをビルドするときは、`api/embed/` へのコピーが済んでいること（済んでいないと、コンパイルは通るが起動直後に終了する）
 
 ## コード規約
 
@@ -134,7 +145,7 @@ go build ./...
 ## 関連ドキュメント
 
 - [api/README.md](gkill/api/README.md) — HTTP API 共通基盤・ハンドラ層（全108エンドポイント一覧）
-- [api/gkill_server_api/README.md](gkill/api/gkill_server_api/README.md) — HTTP ハンドラ（238ファイル）
+- [api/gkill_server_api/README.md](gkill/api/gkill_server_api/README.md) — HTTP ハンドラ（239ファイル）
 - [api/kftl/README.md](gkill/api/kftl/README.md) — KFTL パーサ
 - [api/req_res/README.md](gkill/api/req_res/README.md) — Request/Response 構造体
 - [api/message/README.md](gkill/api/message/README.md) — エラーコード・メッセージコード
@@ -146,3 +157,4 @@ go build ./...
 - [main/common/README.md](gkill/main/common/README.md) — CLI 共通基盤（ログ、オプション、スレッド管理）
 - [dvnf/README.md](gkill/dvnf/README.md) — データバージョニング
 - [plugin/README.md](gkill/plugin/README.md) — プラグインシステム（SDK・通信プロトコル）
+- [mcp/README.md](gkill/mcp/README.md) — MCP サーバ

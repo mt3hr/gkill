@@ -43,7 +43,7 @@ Windows 用インストーラー（ADR-1004）の「クイックインストー�
   一般の利用者がもういるときは、クイックは作らず、今のアカウントにもフラグを付けない（2026-12-23 追記。ADR-1004）
 - **「同じ PC」は次のすべてを満たすリクエストに限る。**
   - `RemoteAddr` がループバック
-  - 転送ヘッダ（`X-Forwarded-For` / `X-Real-Ip` / `Forwarded` / `X-Forwarded-Host`）が付いていない。既存の「信頼できるローカルの判定」と同じ
+  - 転送ヘッダ（`X-Forwarded-For` / `X-Real-Ip` / `Forwarded` など。一覧は `gkill_server_api_rate_limit.go`）が付いていない。既存の「信頼できるローカルの判定」と同じ
   - `Host` がループバックの名前（`localhost` / `127.0.0.1` / `[::1]`）
   - ブラウザからの同一オリジンのリクエスト（`Sec-Fetch-Site: same-origin`、Origin が付いていれば一致すること）。
     MCP プロセスの Go の HTTP クライアントや他のプロセスは、この形を作らないので通らない
@@ -107,14 +107,13 @@ E2E の利用者にはフラグが付かないので、ログインの挙動は�
 **`session_is_local`（`IsLocalAppUser`）とは別物として扱う。** あれは「ログインした瞬間の接続元がループバックか」で、
 サーバ上でファイルやフォルダを開く操作のゲートに使っている。パスワードなしの判定は、それより厳しい上の条件で行う。
 
-**この ADR はまだテストで守られていない（未実装）。** 実装時に、上の「同じ PC」の条件の1つずつが欠けたリクエストで、パスワードなしが通らないことをテストで固定する。
-対象は MCP の中継・転送ヘッダ付き・Host 違い・Sec-Fetch-Site 違い。あわせて、自動ログインの対象が0人・1人・2人のとき、ログアウト後のブラウザでの挙動も固定する。
+**「同じ PC」の条件は、1つずつ欠けたリクエストで通らないことをテストで確かめている**（下の Related tests）。条件を変えるときは、このテストも同じ数だけ直す。
 
 ## Evidence
 
-実測なし — 脅威モデルからの判断（未実装）。
+実測なし — 脅威モデルからの判断。
 
-今の認証の形（コード由来）:
+決めたときの認証の形（コード由来）:
 - `/api/login` はレート制限 → アカウント取得 → 無効化の拒否 → リセット待ちの拒否 → パスワードの確認の順で、セッションの期限は30日固定（`src/server/gkill/api/gkill_server_api/handle_login.go`）
 - サーバは Cookie を発行しない。セッション ID は応答の本文で返し、クライアントの JS が `gkill_session_id` の Cookie（`SameSite=Lax`、HttpOnly なし）に書く
 - CLI の `update_cache` / `add_tag` は、configs を直接書いて最小権限・5分の短命セッションを作る（`src/server/gkill/main/common/password_admin.go`）。このセッションは `IsLocalAppUser` を立てない（`src/server/gkill/main/common/password_admin_test.go` が固定）

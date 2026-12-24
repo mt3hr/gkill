@@ -25,7 +25,7 @@ Web に届かないまま残る事故（`/mood` 単独で気分0が書かれる�
 
 ```
 kftl/
-├── (ルートファイル 9個)          # 分類器の本体・プレフィックス・日時パース・ラベル型
+├── (ルートファイル 10個)         # 分類器の本体・プレフィックス・日時パース・ラベル型
 ├── kftl_kmemo/                 # Kmemo 行（1ファイル）
 ├── kftl_kc/                    # KC 行（3ファイル）
 ├── kftl_lantana/               # Lantana 行（2ファイル）
@@ -60,6 +60,7 @@ kftl/
 | `text-area-info.ts` | — | テキストエリア情報（エディタ UI 用） |
 | `kftl-date-time.ts` | `kftl_related_time_statement_line.go`（`dateFormats`） | KFTL の日時文字列のパース（関連時刻・期限のラベルの「読めない」判定に使う） |
 | `kftl-schedule-field-time.ts` | `kftl_related_time_statement_line.go`（`parseScheduleFieldTime`） | Mi / MiReKyou の予定日時欄。行頭の `？`/`?` は例外にする（ラベルを「不正な期限」にするため） |
+| `kftl-number-text.ts` | `kftl_number_text.go` | 数値・金額・気分値の行の読み方。全角の数字・3桁ごとの区切り・「480円」「¥480」を受け付ける |
 
 ## データ型別サブディレクトリ
 

@@ -16,6 +16,7 @@ wear_os/
 ├── gradle.properties          # Gradle プロパティ
 ├── gradlew / gradlew.bat      # Gradle ラッパー（コミット済み）
 ├── gradle/
+│   ├── libs.versions.toml     # 依存ライブラリのバージョン一覧
 │   └── wrapper/               # Gradle Wrapper JAR（コミット済み）
 ├── phone_companion/           # スマホ側コンパニオンモジュール
 │   ├── build.gradle.kts
@@ -25,7 +26,8 @@ wear_os/
 │       └── res/
 │           ├── resources.properties    # デフォルト言語 ja（generateLocaleConfig 用）
 │           ├── values/strings.xml      # デフォルト（日本語）
-│           └── values-{en,zh,ko,es,fr,de}/strings.xml
+│           ├── values-{en,zh,ko,es,fr,de}/strings.xml
+│           └── xml/network_security_config.xml  # 平文（HTTP）通信の許可範囲
 └── watch_app/                 # ウォッチ側アプリモジュール
     ├── build.gradle.kts
     └── src/main/
@@ -57,7 +59,7 @@ wear_os/
 | `GkillSecretCipher.kt` | 認証情報の暗号化・復号ユーティリティ |
 | `MainActivity.kt` | コンパニオンアプリのメインアクティビティ（認証情報設定画面・証明書ピンの承認） |
 
-### `watch_app/` — ウォッチ側アプリ（18ファイル）
+### `watch_app/` — ウォッチ側アプリ（19ファイル）
 
 Compose for Wear OS で構築されたウォッチアプリ。KFTL テンプレートの選択・送信と、
 星5個による気分（Lantana）の記録を行う。
@@ -74,10 +76,10 @@ Compose for Wear OS で構築されたウォッチアプリ。KFTL テンプレ�
 |---------|------|
 | `GkillWearClient.kt` | Wearable Data Layer 通信。スマホ側へのメッセージ送受信 |
 | `LantanaKftl.kt` | 気分値と星5個の対応（Web 版と同じ 1-10 の刻み）、および送信する KFTL テキストの組み立て。Android API に触らないので JVM 単体テストできる |
-| `model/PlayingTimeIsNode.kt` | 稼働中 TimeIs のデータモデル |
+| `model/PlayingTimeIsNode.kt` | 実行中の打刻のデータモデル |
 | `model/TemplateNode.kt` | KFTL テンプレートのデータモデル |
 
-#### `presentation/` — UI 層（10ファイル）
+#### `presentation/` — UI 層（11ファイル）
 
 Compose for Wear OS による画面構成。チップの見た目はタイル（`tile/GkillTileService.kt`）が基準で、
 アプリ側は `components/MenuChip.kt` を使って揃える。
@@ -90,9 +92,10 @@ Compose for Wear OS による画面構成。チップの見た目はタイル（
 | `screens/ConfirmScreen.kt` | 送信確認 | 選択したテンプレートの送信確認 |
 | `screens/LoadingScreen.kt` | ローディング | 通信中の待機画面 |
 | `screens/ResultScreen.kt` | 結果表示 | 送信結果（成功/失敗）の表示 |
-| `screens/PlayingTimeIsListScreen.kt` | 稼働中 TimeIs | 稼働中タイマーの一覧・終了操作 |
-| `screens/PlayingEndConfirmScreen.kt` | TimeIs 終了確認 | タイマー終了の確認画面 |
+| `screens/PlayingTimeIsListScreen.kt` | 実行中 | 実行中の打刻の一覧・終了操作 |
+| `screens/PlayingEndConfirmScreen.kt` | 打刻の終了確認 | 打刻を終了する前の確認画面 |
 | `screens/LantanaScreen.kt` | 気分記録 | 星5個の選択画面と送信確認画面。星の左半分/右半分で気分値 1-10 を選ぶ。星は `StarOutline.kt` の輪郭を Canvas で描く |
+| `screens/StarOutline.kt` | 気分記録補助 | 星の輪郭の頂点の計算。Android API に触らないので JVM 単体テストできる |
 | `theme/Theme.kt` | テーマ | Compose テーマ定義 |
 
 #### `tile/` — Wear OS タイル（3ファイル）

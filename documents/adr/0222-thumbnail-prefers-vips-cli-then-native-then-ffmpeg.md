@@ -106,7 +106,7 @@ generated / failed の2集合を返す）。
 
 ## Evidence
 
-i7-10510U（8 論理コア）、Windows 11、libvips 8.18.6（`vips-dev-x64-all`）、Go 1.26。`go test -run '^$' -bench Thumb -benchmem`
+ノート PC（8 論理コア）、Windows 11、libvips 8.18.6（`vips-dev-x64-all`）、Go 1.26。`go test -run '^$' -bench Thumb -benchmem`
 を単独で実行した比率。絶対値は環境で変わる。
 
 縮小カーネル（4000×3000 の `*image.YCbCr` を中央切り抜き → 400×400、`BenchmarkThumbScale`）:

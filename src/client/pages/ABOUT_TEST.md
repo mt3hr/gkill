@@ -2,7 +2,7 @@
 
 ## 概要
 
-ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、59 specファイル298テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
+ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、58 specファイル218テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
 
 ## E2E の書き方の規約
 
@@ -75,26 +75,26 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 
 ## テストファイル一覧
 
-### E2E テスト（59 specファイル, 298テスト宣言）
+### E2E テスト（58 specファイル, 218テスト宣言）
 
-#### ページ表示・ナビゲーション系（16ファイル）
+#### ページ表示・ナビゲーション系（17ファイル）
 
 | ファイル | テスト対象ルート |
 |---------|----------------|
 | `src/client/__tests__/e2e/login.spec.ts` | `/` — セッションの保持、認証リダイレクト、パスワードマスキング、ログイン済みで開いたときにログイン画面が一度も見えないこと |
-| `src/client/__tests__/e2e/kftl-dialog.spec.ts` | `/kftl` — KFTL テキスト入力、マルチライン、テンプレートセクション |
-| `src/client/__tests__/e2e/mi-board.spec.ts` | `/mi` — タスクボード、JS エラーチェック、レスポンシブ、FAB |
+| `src/client/__tests__/e2e/kftl-dialog.spec.ts` | `/kftl` — メモ帳の本文に複数行を入力でき、保存ボタンが出ること |
+| `src/client/__tests__/e2e/mi-board.spec.ts` | `/mi` — タスクボード。JS エラーが無いこと、画面の幅の変更、列がコンテンツ領域をぴったり埋めること |
 | `src/client/__tests__/e2e/rykv.spec.ts` | `/rykv` — JS エラーチェック、モバイルビューポート、URL の保持 |
-| `src/client/__tests__/e2e/mkfl.spec.ts` | `/mkfl` — 打刻メモ帳。打刻メモ帳ダイアログの中で実行中の打刻を終了しても、打刻メモ帳ダイアログは閉じず履歴にも1件だけ残る |
+| `src/client/__tests__/e2e/mkfl.spec.ts` | `/mkfl` — 打刻メモ帳。このページで打刻を始めると下の実行中の一覧に出る。打刻メモ帳ダイアログの中で実行中の打刻を終了しても、打刻メモ帳ダイアログは閉じず履歴にも1件だけ残る |
 | `src/client/__tests__/e2e/playing.spec.ts` | `/playing` — 実行中（アクティブ打刻一覧） |
-| `src/client/__tests__/e2e/settings.spec.ts` | `/saihate` — 設定画面コンテンツ、JS エラーチェック、インタラクティブ操作 |
+| `src/client/__tests__/e2e/settings.spec.ts` | `/saihate` — 最果て。JS エラーが無いこと |
 | `src/client/__tests__/e2e/kyou-list.spec.ts` | `/kyou` — レコード一覧 |
 | `src/client/__tests__/e2e/share-page.spec.ts` | `/shared_page` — 不正な共有IDでエラーが表示され、読み込み中のまま止まらないこと（返る内容をすべて確かめるのはGo側 handle_get_shared_kyous_test.go） |
 | `src/client/__tests__/e2e/kyou-export-html.spec.ts` | 「HTML で出力」。出来上がった HTML そのものを見る（**読み込み時に gkill を取りに行く形が残っていないこと**・通信を全部止めても `file://` で画面が出て読み込み中のまま固まらないこと・読み込めない画像が無いこと）。組み立ての中身と不正オプションの拒否は Go 側 handle_export_kyou_html_test.go / export_html_render_test.go が見る。テスト用の gkill_server が出力の API を持たないビルドでは飛ばす |
 | `src/client/__tests__/e2e/mi-export-html.spec.ts` | タスク画面（mi）の「HTML で出力」。**埋め込みデータのフラグで mi として開けること**（`"screen":"mi"` が入る・`file://` で開いて `.mi_view_wrap` とボードの見出しが出る・読み込み中のまま止まらない・通信を一本もしない）。フラグが抜けると rykv として開き、例外もエラーも出ない。どの画面でも同じ決まりは kyou-export-html.spec.ts が確かめる |
-| `src/client/__tests__/e2e/shared-mi.spec.ts` | `/shared_mi` — 旧URL。ルータの redirect で `/shared_page` へ引き継がれること（コンポーネントは無い。setup から `router.replace` すると初回ナビゲーションが完了しなくなる） |
+| `src/client/__tests__/e2e/shared-mi.spec.ts` | `/shared_mi` — 旧URL。ルータの redirect で `/shared_page` へ引き継がれること（コンポーネントは無い。setup から `router.replace` すると初回ナビゲーションが完了しなくなる）。共有したタスク画面のカレンダーで予定の無い先の日を押してもエラーを出さないこと、「タスク時間のみ」の共有では「予定あり」と日時だけが見え、題名が応答にも入らないこと |
 | `src/client/__tests__/e2e/register-first-account.spec.ts` | `/register_first_account` — 初回アカウント登録 |
-| `src/client/__tests__/e2e/set-new-password.spec.ts` | `/set_new_password` — パスワード再設定 |
+| `src/client/__tests__/e2e/set-new-password.spec.ts` | `/set_new_password` — パスワード再設定。リンクの利用者が入っていて、確認用のパスワードが違うと送らずに理由を出すこと |
 | `src/client/__tests__/e2e/rudbeckia.spec.ts` | `/rudbeckia` — ポート。4画面をウィンドウとして開き、ホストしたビューのアプリバーとサイドバーがウィンドウの中に収まること、集計ビューの一覧が高さ0にならないこと、画面をまたぐ変更の通知 |
 | `src/client/__tests__/e2e/dashboard.spec.ts` | `/dashboard` — ダッシュボード（ナビゲーション、描画、JSエラーなし） |
 | `src/client/__tests__/e2e/simple-record-view.spec.ts` | `/simple_record_view` — 記録ビュー（ADR-0423）。開くと記録が並ぶ、サイドバーのワードとタグ（OR）で絞れる、「詳細表示」でライフログビューへ移る |
@@ -108,26 +108,25 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/add-dialog-crud.spec.ts` | FAB→追加ダイアログ (Mi/Lantana/Nlog/TimeIs/URLog/KC) + コンテキストメニューからのTag/Text追加 |
 | `src/client/__tests__/e2e/edit-dialog-crud.spec.ts` | 右クリック→編集 (Kmemo/Mi/TimeIs/Nlog/URLog/Tag/Text) + Playing画面でのTimeIs終了、リポスト |
 | `src/client/__tests__/e2e/delete-crud.spec.ts` | 右クリック→削除 (Kmemo/Mi/Nlog/URLog/TimeIs/Tag/Text/ReKyou)。作成→一覧に出る→削除→一覧から消える、を通しで確認 |
-| `src/client/__tests__/e2e/view-browse.spec.ts` | 履歴ダイアログ、混合データ型、Mi ボード/Playing 表示、ZIPブラウズ |
+| `src/client/__tests__/e2e/view-browse.spec.ts` | コンテキストメニューからの履歴、いろいろな種類の記録が混ざった一覧、実行中の一覧に打刻が出ること |
 | `src/client/__tests__/e2e/view-history.spec.ts` | Lantana/Mi/Nlog/URLog/ReKyou/Tag/Text の履歴+リポスト+NoImage確認 |
 | `src/client/__tests__/e2e/notification-crud.spec.ts` | Notification の追加/編集/削除/閲覧/履歴 |
 | `src/client/__tests__/e2e/mi-re-kyou.spec.ts` | MiReKyou（既存Kyouのタスク化）: rykvのコンテキストメニュー「タスクにする」→Mi画面に出る。API面はGo側の TestHandleAddMiReKyou_* 系へ移管 |
 
-#### 認証・ユースケース・設定系（27ファイル）
+#### 認証・ユースケース・設定系（32ファイル）
 
 | ファイル | テスト内容 |
 |---------|-----------|
 | `src/client/__tests__/e2e/auth-flow.spec.ts` | ログアウト、パスワード未設定ログイン不可、Rep全チェック確認 |
 | `src/client/__tests__/e2e/search-and-summary.spec.ts` | RYKV/Mi キーワード検索、D-note サマリトグル |
 | `src/client/__tests__/e2e/mi-operations.spec.ts` | タスクボード間移動、一覧の行に日時の文字が下まで収まること、完了状態切替、サイドバーからの共有管理ダイアログ、期限の日付・時刻欄の × が押した欄だけを空にすること（横に「クリア」ボタンが無いこと・空の欄には × が出ないこと・時刻の × で日付が消えないこと・× ではピッカーが開かないこと。ADR-0419） |
-| `src/client/__tests__/e2e/settings-crud.spec.ts` | 設定ページ各セクション表示確認 |
-| `src/client/__tests__/e2e/server-config-crud.spec.ts` | サーバ設定機能テスト（プロファイル/TLS/アカウント/Rep管理） |
-| `src/client/__tests__/e2e/user-config-crud.spec.ts` | ユーザ設定機能テスト（API/画像/ボード名/構造CRUD） |
-| `src/client/__tests__/e2e/regression-fixes.spec.ts` | 修正済みバグ回帰テスト（8件）。新規タグを付けて追加した記録が**画面遷移せずに**一覧へ残ること（遷移するとデフォルトクエリを作り直すので不具合を見逃す）を含む |
-| `src/client/__tests__/e2e/misc-operations.spec.ts` | ブックマークレット、GPS、共有リンク、再起動 |
+| `src/client/__tests__/e2e/settings-crud.spec.ts` | 「実行中」の検索条件の欄が検索条件のダイアログにあること、ダークテーマを「キャンセル」すると開く前に戻ること |
+| `src/client/__tests__/e2e/settings-operations.spec.ts` | 設定を実際に開いて操作し、読み直しても残ることを見る。アカウントの追加（同じ ID は断る）、タグ構造にフォルダとタグを足して「適用」、サーバ設定（証明書の無い TLS は断り、直すと保存される）。サーバ設定の「適用」はサーバを開き直すので、この spec 専用のサーバを空きポートと一時的なホームで起動する |
+| `src/client/__tests__/e2e/regression-fixes.spec.ts` | 修正済みバグ回帰テスト（3件）。新規タグを付けて追加した記録が**画面遷移せずに**一覧へ残ること（遷移するとデフォルトクエリを作り直すので不具合を見逃す）を含む |
+| `src/client/__tests__/e2e/misc-operations.spec.ts` | 追加ダイアログからの GPS ログのアップロード、使えない共有リンクで理由が出ること |
 | `src/client/__tests__/e2e/clipboard-save.spec.ts` | Ctrl+V でクリップボード保存ダイアログ表示（RYKV/Mi）、テキスト入力中は抑制、ダイアログ閉じ、クリップボードテキストのプレビュー |
 | `src/client/__tests__/e2e/share-target-cross-site.spec.ts` | ほかのサイトのフォームから共有の入口（`/share-target`）へ送っても、確認するまで保存されず、最果ての確認で「保存」を押すと保存される（ADR-0724） |
-| `src/client/__tests__/e2e/dialog-history.spec.ts` | ダイアログ履歴で必ず守る条件（×/Escape/ブラウザバックで閉じてもバックスタックに使用済みエントリが残らない、複数ダイアログを開いたまま画面遷移可能） |
+| `src/client/__tests__/e2e/dialog-history.spec.ts` | ダイアログ履歴で必ず守る条件（×/Escape/ブラウザバックで閉じてもバックスタックに使用済みエントリが残らない、複数ダイアログを開いたまま画面遷移可能、入力した内容があれば ×・Escape・戻るのどれでも閉じる前に確認する） |
 | `src/client/__tests__/e2e/edit-readonly-loading.spec.ts` | Edit系ダイアログの Loading 中 readonly 化とロード完了後の編集可能復帰（API の応答をわざと遅らせて検証） |
 | `src/client/__tests__/e2e/re-kyou.spec.ts` | ReKyou（リポスト）の行を右クリックしたとき、入れ子の参照先ではなくリポスト自身のコンテキストメニューが出ること |
 | `src/client/__tests__/e2e/context-menu-viewport.spec.ts` | コンテキストメニューの外接矩形がビューポートに収まること（縦に狭い画面で上向きに反転する経路）。「メニューが出た」だけでは自前クランプ時代でも通るので矩形を測る |
@@ -151,7 +150,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/plugin-config.spec.ts` | プラグイン設定の導線（ADR-0714）: 管理者は設定 → サーバ設定 → アカウント管理 → 行の「プラグイン設定」で5枚目のダイアログまで開いて「プラグインはまだありません」が出ること、一般利用者には設定画面に「サーバ設定」ボタンが出ないこと |
 | `src/client/__tests__/e2e/user-content-sandbox.spec.ts` | 取り込んだ HTML ファイルを `/files/` で開くと、中のスクリプトは動くが `document.cookie` と `localStorage` は例外になること（ADR-0711。CSP は `sandbox allow-scripts allow-downloads allow-modals` で `allow-same-origin` 無し）。合成の HTML を `/api/upload_files` で `Files` rep へ上げて開く。拡張子ごとのヘッダの値は Go の `handle_file_serve_test.go` / `handle_zip_cache_file_serve_test.go` が固定する |
 
-### Composable ユニットテスト（95ファイル）
+### Composable ユニットテスト（104ファイル）
 
 | ファイル | テスト内容 |
 |---------|-----------|
@@ -186,7 +185,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/overlay-and-ur-log-view.test.ts` | オーバーレイ表示と URLog ビュー Composable |
 | `src/client/__tests__/unit/composables/kyou-view.test.ts` | Kyou ビュー Composable（ReKyou / MiReKyou の参照先を読み込み中はゼロ値の日時を出さず、読み込み中として扱う） |
 | `src/client/__tests__/unit/composables/rykv-view-search-routing.test.ts` | useRykvColumns の列×検索ルーティング（get_kyous を deferred 化し、検索結果が検索した列に届くこと・同一列は最後の検索条件が優先されること・列削除中の応答が破棄されること・reload_kyou が別列を上書きしないことを、順序が競合する状況を再現して確かめる） |
-| `src/client/__tests__/unit/composables/mi-view-search-routing.test.ts` | useMiColumns の列(ボード)×検索ルーティング（rykv 用と対。mi 固有の「カレンダーの内容を別の列の結果で書き換えない」ことと open_or_focus_board のボード一致判定を含む）。最後の予定より後の日を押しても一覧の位置を変えないこと |
+| `src/client/__tests__/unit/composables/mi-view-search-routing.test.ts` | useMiColumns の列(ボード)×検索ルーティング（rykv 用と対。mi 固有の「カレンダーの内容を別の列の結果で書き換えない」ことと open_or_focus_board のボード一致判定を含む）。最後の予定より後の日を押しても一覧の位置を変えず、並び順の日時が未設定のタスクへも移らないこと。検索中の列に途中の結果を出さず、再読込が検索や列を閉じる操作と重なっても別の列を書き換えないこと。詳細とダイアログの打刻の「終了」を「開始」に変えないこと |
 | `src/client/__tests__/unit/composables/mi-board-query.test.ts` | mi サイドバーのボード選択がフォーカス列の検索条件に合わせて変わること（変わらないと最後にクリックしたボード名が別列の条件に混ざる） |
 | `src/client/__tests__/unit/composables/rykv-sidebar-saved-query-apply.test.ts` | rykv サイドバーの保存済み検索条件適用（query_id は列側維持・updated_query は1回・emit は保存側の clone・0件時は FAB 非表示条件の computed が空） |
 | `src/client/__tests__/unit/composables/mi-sidebar-saved-query-apply.test.ts` | mi サイドバーの保存済み検索条件適用（rykv 側と対称＋ボード名は全クリアと違い保存された条件が優先されること） |
@@ -205,7 +204,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/upload-file-view-registered-kyou.test.ts` | ファイルのアップロード画面が、アップロードした記録ごとに `registered_kyou` を出すこと（出さないと一覧に出ず、再読込するまで見えない）。失敗したときは出さないこと |
 | `src/client/__tests__/unit/composables/dashboard-page-reload.test.ts` | useDashboardPage（設定の取得・テーマ・メッセージ・ツリーの更新・ログアウトだけの薄いページ）。設定取得の失敗が永久スピナーにならないこと |
 | `src/client/__tests__/unit/composables/simple-record-view.test.ts` | 記録ビュー（ADR-0423）。条件の組み立て（タグ未選択は絞らない・期間を外す・強制的に隠すタグは隠れたまま・ワードは全部を含む）、設定を読み終えるまで検索しない、後から始めた検索の結果を先に始めた検索が上書きしない、追加した記録の1件だけの挿入（ワードで絞っているときも取り直さず再読込を促す）、削除は in-place、詳細表示は rykv を開くだけ、サイドバーは初期チェックしない |
-| `src/client/__tests__/unit/composables/dashboard-view-reload.test.ts` | useDashboardView の再読込（`registered_kyou` は取り直さず Mi リストと Dnote の記録へ挿入し、Dnote の集計し直しはまとめること、挿入できないときは再読込を促すこと、日付変更と初回ロードの共通化）と、ダイアログを開いた直後に取り直さないこと（rykv / mi の initial-load テストにも同じテストがある）。設定した検索条件の欄が全部、集計の条件に入り、ワードは語へ分けて送ること（ADR-0119） |
+| `src/client/__tests__/unit/composables/dashboard-view-reload.test.ts` | useDashboardView の再読込（`registered_kyou` は取り直さず Mi リストと Dnote の記録へ挿入し、Dnote の集計し直しはまとめること、挿入できないときは再読込を促すこと、日付変更と初回ロードの共通化。集計に使っている記録の編集・削除で集計し直し、使っていない記録ではし直さないこと。ダイアログの打刻の「終了」を「開始」に変えないこと）と、ダイアログを開いた直後に取り直さないこと（rykv / mi の initial-load テストにも同じテストがある）。設定した検索条件の欄が全部、集計の条件に入り、ワードは語へ分けて送ること（ADR-0119） |
 | `src/client/__tests__/unit/composables/dnote-correlation-graph-crud.test.ts` | 相関グラフの CRUD 導線がトレンドグラフと同じ形で端まで繋がっていること |
 | `src/client/__tests__/unit/composables/dnote-relay-chain.test.ts` | Dnote の中継チェーンが `requested_reload_kyou` を親まで通すこと（タグ/テキスト/通知の変更はこれしか信号を出さない） |
 | `src/client/__tests__/unit/composables/dnote-editable-and-trend-hover.test.ts` | 推移グラフは点が1つなら v-sparkline の代わりに「日付: 値」を文字で出すこと（Vuetify は1点を横線にする）、点が0個のとき v-sparkline を描かないこと（Vuetify は点が無くてもホバーで currentIndex=0 を設定し `points[0].value` でエラーになる。集計前・読み込み中・編集画面で起きていた）、編集画面（editable）の Dnote は読み込み中のオーバーレイを出さず reload でも集計を呼ばないこと（editable でなければ集計する対照つき） |
@@ -223,8 +222,8 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/kftl-dialog-host.test.ts` | メモ帳ウィンドウの一覧を持つホスト（＋メニューのたびに1枚増える・slot 番号の割り当てと解放） |
 | `src/client/__tests__/unit/composables/rudbeckia-page-dialog-host.test.ts` | ポートの画面ウィンドウの一覧を持つホスト。同じ種類が上限に達したら、その種類で最後に開いた1枚を（ref 配列の添字ではなく）ダイアログの id で引いて前へ出すこと |
 | `src/client/__tests__/unit/composables/discard-changes-guard.test.ts` | 追加・編集のダイアログを閉じる前の確認（`useDiscardChangesGuard`）。触らずに閉じるときは確認しない、値を変えたら確認を出して閉じない、元に戻せば確認しない、ヘッダーの「透明」は見ない、23画面の配線（ADR-0429） |
-| `src/client/__tests__/unit/composables/time-text-field.test.ts` | 時刻欄の共通部品（`time-text-field.vue`）と打った文字の読み方（`parse_typed_time`）。9・930・9:30・全角を受け付け、読めない文字は値を変えずに理由を出し、× は `""` を渡すこと |
-| `src/client/__tests__/unit/composables/date-text-field.test.ts` | 日付欄の共通部品（`date-text-field.vue`）と打った文字の読み方（`parse_typed_date`）。同じ日なら知らせない、必須の欄は消しても値を変えない、× の欄は `null` を渡すこと。日付欄と時刻欄の両方で、スマートフォンでは `inputmode="none"` になり「キーボードで入力」を押したときだけ打てること |
+| `src/client/__tests__/unit/composables/time-text-field.test.ts` | 時刻欄の共通部品（`time-text-field.vue`）と打った文字の読み方（`parse_typed_time`）。9・930・9:30・全角を受け付け、読めない文字は値を変えずに理由を出し、× は `""` を渡すこと。Enter でも確定し、読めない文字の後にピッカーで今と同じ時刻を選ぶと、欄の文字と理由が元に戻ること |
+| `src/client/__tests__/unit/composables/date-text-field.test.ts` | 日付欄の共通部品（`date-text-field.vue`）と打った文字の読み方（`parse_typed_date`）。同じ日なら知らせない、必須の欄は消しても値を変えない、× の欄は `null` を渡すこと。Enter でも確定し、読めない文字の後にピッカーで今と同じ日を選ぶと、欄の文字と理由が元に戻ること。日付欄と時刻欄の両方で、スマートフォンでは `inputmode="none"` になり「キーボードで入力」を押したときだけ打てること |
 | `src/client/__tests__/unit/composables/context-menu-target.test.ts` | 右クリック（長押し）のメニューが開いている記録の印（`useContextMenuTarget`）。次にどこかを押すか Escape で外れること。記録全体を包む要素が、伝わる前の段階（capture）で右クリックを受けること（本文の部品が自分でメニューを開くため）。枠を本文より手前に描き、本文まで囲むこと（CSS を読んで確かめる） |
 | `src/client/__tests__/unit/composables/kftl-tab-store.test.ts` | メモ帳のタブを持つ共有ストア（モジュールシングルトン。独立した `effectScope` の中で作らないと最初のコンポーネントの unmount で保存まで止まる） |
 | `src/client/__tests__/unit/composables/kyou-change-propagation.test.ts` | ポートで並べた画面のあいだの変更の通知（自分が出した通知は受けない・`reload_list` は、たまった通知の1回の処理につき1回にまとめる） |
@@ -251,12 +250,21 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/manage-skill-list-dialog.test.ts` | スキル管理ダイアログ（`use-manage-skill-list-dialog` / `use-browse-skill-files-dialog`。ADR-0634）。アップロードは1回目の要求が `dry_run` だけを送って計画を確認ダイアログへ出し、2回目の「適用」は**同じ zip** を `dry_run=false` で送って一覧を読み直す（二度目は何もしない）。サーバが拒否した zip は確認に進まない、削除はスキル丸ごと（path を空）、ダウンロードは base64 の zip を Blob にして保存、ファイル閲覧は SKILL.md から始めバイナリは読みに行かず、応答の順序が入れ替わっても最後に選んだファイルを出す |
 | `src/client/__tests__/unit/composables/dashboard-view-date-navigation.test.ts` | useDashboardView の表示日の移動。地図の日付ピッカー（`requested_change_map_date`）で選んだ日を `go_date` が表示日ごとその日の 0 時へ移し、Dnote・Mi リスト・地図が従う両端と日付表示がそろうこと、`go_today` で今日へ戻れること、`dashboard-view.vue` のイベントの接続（ソーススキャン）。`go_date` の中身を消しても型検査は通り「ピッカーで日を選んでも何も起きない」不具合にエラーが出ない |
 | `src/client/__tests__/unit/composables/rykv-view-map-date-picker.test.ts` | useRykvColumns の地図の日付ピッカーのイベント処理（`onGpsLogMapRequestedChangeDate`）。地図に映す日（開始・終了・マーカー）だけを切り替え、`focused_time` も検索条件も一覧も動かさないこと。比較として `requested_focus_time` のイベント処理はフォーカス列をスクロールし地図の日を動かさないこと、`rykv-columns-view.vue` で2つのイベント処理を取り違えていないこと（ソーススキャン） |
+| `src/client/__tests__/unit/composables/decide-related-time-uploaded-file-view.test.ts` | アップロードした直後の画面。一覧の右クリックから付けたタグが、右の編集欄にもすぐ出ること（一覧と編集欄は記録を別に持つ）、選んでいない記録の変更では取得し直さないこと、消した記録が両方から消えること |
+| `src/client/__tests__/unit/composables/edit-attached-views.test.ts` | 付けたタグ・テキスト・通知の編集。変えていないままなら送らずに理由を出す、同じ ID の新しいバージョンを送る、変更は `requested_reload_kyou` でだけ知らせる（`updated_kyou` は出さない）、断られたら閉じずにもう一度押せる |
+| `src/client/__tests__/unit/composables/kyou-page.test.ts` | 記録1件のページ（`/kyou?kyou_id=…`）。最新の記録を中身とタグまで読むこと、見つからないときの表示、出している記録が変わったときだけ取り直すこと、「類似検索」の開閉 |
+| `src/client/__tests__/unit/composables/page-switch-title.test.ts` | 上のバーの題名から画面を切り替えるメニューとその一覧。どの行き先にも画面があること、ポートの中で開ける4画面、言語を変えるとメニューの文字も変わること |
+| `src/client/__tests__/unit/composables/playing-time-is-view.test.ts` | 打刻メモ帳（実行中の打刻の一覧）の取り直し。1件だけの取り直しでは並びを変えず「終了」の行が「開始」に変わらないこと、失敗しても行を残すこと、ほかのウィンドウの変更を知らせ返さないこと |
+| `src/client/__tests__/unit/composables/saihate-shared-data.test.ts` | 最果てが端末の共有を受け取る処理（ADR-0724）。「保存」を押すまで何も保存しないこと、失敗しても確認待ちに残ること、同じ内容は保存し直すかを尋ねること、保存の結果の知らせ方 |
+| `src/client/__tests__/unit/composables/set-new-password-view.test.ts` | パスワード設定画面。短すぎる・一致しないなどは送らずに理由を出す（短すぎることはサーバでは分からない）、成功したらログイン画面へ移る、断られたら理由を出して残る |
+| `src/client/__tests__/unit/composables/share-kyou-views.test.ts` | 共有リンクの作成と、作った後の変更。送る検索条件と含める内容、開いている一覧の条件を書き換えないこと、断られたら閉じないこと、リンクのコピー |
+| `src/client/__tests__/unit/composables/shared-page.test.ts` | 共有ページが取った記録と付随データを、全部、通信しない API へ渡すこと（渡し忘れた種類だけエラーも出ずに空で見える）、取り消した共有と通信の失敗で読み込み中のまま止まらないこと |
 
 ### ルーターテスト
 
 | ファイル | テスト内容 |
 |---------|-----------|
-| `src/client/__tests__/unit/router.test.ts` | コンポーネントを持つ13ルートの定義と遷移、および旧パスを吸収する redirect 専用2ルート（`/regist_first_account` → `/register_first_account`、`/shared_mi` → `/shared_page`。どちらもクエリを引き継ぐ） |
+| `src/client/__tests__/unit/router.test.ts` | コンポーネントを持つ14ルートの定義と遷移、および旧パスを吸収する redirect 専用2ルート（`/regist_first_account` → `/register_first_account`、`/shared_mi` → `/shared_page`。どちらもクエリを引き継ぐ） |
 
 ## E2E テストヘルパー
 

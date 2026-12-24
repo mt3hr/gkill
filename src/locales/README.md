@@ -27,7 +27,7 @@ vue-i18n 用の翻訳ファイル群。7言語に対応し、フロントエン�
 ### ビルドとの連携
 
 `npm run install_server` などのビルドパイプラインで、
-`src/locales/` のファイルが `src/server/gkill/api/embed/` 配下にコピーされ、
+`src/locales/` のファイルが `src/server/gkill/api/embed/i18n/locales/` にコピーされ、
 Go バイナリに埋め込まれる。
 
 ### サーバ側との連携

@@ -5,7 +5,7 @@
 gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エンドポイントは **POST メソッド**（一部 GET あり）で、`/api/` プレフィックス配下に配置される。
 
 - **エンドポイント定義:** `src/server/gkill/api/gkill_server_api/gkill_server_api_address.go`（パス・メソッド定義）
-- **ハンドラ実装:** `src/server/gkill/api/gkill_server_api/handle_*.go`（1ハンドラ1ファイル、139ファイル。テスト24ファイルを含み、実装は100ファイル）
+- **ハンドラ実装:** `src/server/gkill/api/gkill_server_api/handle_*.go`（1ハンドラ1ファイル、140ファイル。テスト31ファイルを含み、実装は109ファイル）
 - **認証ミドルウェア:** `src/server/gkill/api/gkill_server_api/auth_middleware.go`（`wrapNoAuth`/`wrapAuth`/`wrapAuthRepos`でハンドラ登録）
 - **リクエスト/レスポンス型:** `src/server/gkill/api/req_res/`（224ファイル）
 - **ビジネスロジック:** `src/server/gkill/usecase/`（HTTP非依存のユースケース関数、19ファイル）
@@ -18,9 +18,9 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
 
 | ラッパー | 件数 | ミドルウェアが行うこと | 対象 |
 |---|---|---|---|
-| `wrapNoAuth` | 15 | `filterLocalOnly` のみ | `login`, `logout`, `reset_password`, `set_new_password`, `get_shared_kyous`, `urlog_bookmarklet`, `urlog_bookmarklet_page`, `get_kyous_mcp`, `get_rep_infos_mcp`, `upload_files`, `upload_gpslog_files`, `upload_skill`, `browse_zip_contents`, `get_idf_kyou_by_relative_path` |
-| `wrapAuth` | 26 | セッション検証 → Account / UserID / Device を `AuthContext` に設定 | `get_application_config`, `update_server_configs`, `add_user`, `generate_tls_file`, `update_cache`, `parse_kftl_text`, プラグイン4本, スキル5本（`upload_skill` 以外） 等 |
-| `wrapAuthRepos` | 67 | 上記に加えて `GkillRepositories` を解決 | データCRUD系（追加12 + 更新13 + 取得24 + 共有4 + 削除1 + 出力1 + リポジトリ/TX 5 + 意味検索8） |
+| `wrapNoAuth` | 15 | `filterLocalOnly` のみ | `login`, `local_auto_login`, `logout`, `reset_password`, `set_new_password`, `get_shared_kyous`, `urlog_bookmarklet`, `urlog_bookmarklet_page`, `get_kyous_mcp`, `get_rep_infos_mcp`, `upload_files`, `upload_gpslog_files`, `upload_skill`, `browse_zip_contents`, `get_idf_kyou_by_relative_path` |
+| `wrapAuth` | 26 | セッション検証 → Account / UserID / Device を `AuthContext` に設定 | `get_application_config`, `update_server_configs`, `add_user`, `update_account_status`, `update_account_passwordless_local_login`, `generate_tls_file`, `update_cache`, `parse_kftl_text`, プラグイン4本, スキル5本（`upload_skill` 以外） 等 |
+| `wrapAuthRepos` | 67 | 上記に加えて `GkillRepositories` を解決 | データCRUD系（追加12 + 更新13 + 取得25 + 意味検索6 + 共有4 + 削除2 + 出力1 + KFTL 1 + リポジトリ/TX 3） |
 
 > **`wrapNoAuth` = 認証なし、ではない。** 上表の `wrapNoAuth` のうち
 > `upload_files` / `upload_gpslog_files` / `upload_skill` / `browse_zip_contents` /
@@ -41,7 +41,7 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
 
 | フィールド | 型 | 説明 |
 |---|---|---|
-| `session_id` | string | ログインセッションID（login 以外の全エンドポイントで必須） |
+| `session_id` | string | ログインセッションID。ログインの前に使う `login` / `local_auto_login` / `set_new_password` と、共有ページが使う `get_shared_kyous`、GET の `urlog_bookmarklet_page` 以外で必須 |
 | `locale_name` | string | ロケール名（`ja`, `en`, `zh`, `ko`, `es`, `fr`, `de`） |
 
 ### レスポンス共通構造
@@ -49,10 +49,10 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
 ```json
 {
   "messages": [
-    { "message_code": "string", "message": "string" }
+    { "message_code": "string", "message": "string", "level": "info | warning" }
   ],
   "errors": [
-    { "error_code": "string", "error_message": "string" }
+    { "error_code": "string", "error_message": "string", "error_kind": "string", "reason": "string（分類できたときだけ）" }
   ],
   // ... エンドポイント固有のデータフィールド
 }
@@ -357,16 +357,18 @@ Web のメモ帳が文字を入力するたび（入力が止まって300ms後�
 
 ---
 
-## 認証・アカウント管理（6件）
+## 認証・アカウント管理（8件）
 
 | パス | 説明 |
 |---|---|
-| `/api/login` | ログイン（user_id + password_sha256 → session_id）。サーバは受け取った64桁hexを資格情報としてArgon2idで検証する。パスワード未設定のアカウントは常に不一致（fail-closed） |
-| `/api/logout` | ログアウト。**セッションを解決できたときだけ削除**する（未認証で任意の session_id を投げても他人のセッションは消えない）。解決できなくても応答は成功のまま返す（べき等性を保ち、session_id が有効だったかを応答から読み取れないようにするため） |
+| `/api/login` | ログイン（user_id + password_sha256 → session_id）。サーバは受け取った64桁hexを資格情報としてArgon2idで検証する。パスワード未設定のアカウントは常に不一致（fail-closed）。`password_sha256` が空のときは、「同じ PC ならパスワード不要」が付いた利用者で、かつ同じ PC のブラウザの gkill の画面から送られた要求に限り、パスワードの確認を省く（[ADR-0715](../adr/0715-passwordless-login-from-the-same-pc.md)。条件は [error-handling-and-security.md](error-handling-and-security.md) の「2.1.1 同じ PC からのパスワードなしログイン」） |
+| `/api/local_auto_login` | 同じ PC からの自動ログイン。ログイン画面が開いたときに問い合わせる。対象は、「同じ PC ならパスワード不要」が付いた・有効な・リセット待ちでない・**管理者でない**利用者で、ちょうど1人のときだけ `session_id` と `user_id` を返す。0人・2人以上・同じ PC でない要求には、どちらも空のまま成功を返す（ログイン画面を出すだけ）。回数制限はログインとは**別の枠**で、IP単位で15分120回（ログイン画面を開くたびに呼ばれるため） |
+| `/api/logout` | ログアウト。**セッションを解決できたときだけ削除**する（未認証で任意の session_id を投げても他人のセッションは消えない）。解決できなくても応答は成功のまま返す（何度呼んでも同じ応答になり、session_id が有効だったかを応答から読み取れない） |
 | `/api/reset_password` | パスワードリセット要求（管理者のみ）。対象アカウントのパスワードを無効化し、有効期限72時間のリセットトークンを発行する |
 | `/api/set_new_password` | 新パスワード設定（リセットトークン使用）。①IP単位のレート制限（ログインとは**別カウンタ**で15分10回）②`new_password_sha256` は64桁小文字hexでなければ拒否 ③トークンは constant-time で比較し期限も検証 ④成功時に**当該ユーザーの全ログインセッションを削除**する |
 | `/api/add_user` | アカウント追加。`user_id` は `^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$` かつ `..` を含まないことを検証する（利用者IDがキャッシュディレクトリ名になるため）。応答の Account にパスワードは含まれない |
-| `/api/update_account_status` | アカウント状態更新（有効/無効） |
+| `/api/update_account_status` | アカウント状態更新（有効/無効。管理者のみ） |
+| `/api/update_account_passwordless_local_login` | 「同じ PC ならパスワード不要」の付け外し（`target_user_id` と `allow`。管理者のみ。管理者自身のアカウントにも付けられる） |
 
 ## Kyouデータ追加（12件）
 
@@ -407,7 +409,7 @@ Append-Only DAOのため「更新」は同一IDで新しいレコードをINSERT
 | `/api/update_text` | Text | テキスト注釈更新 |
 | `/api/update_gkill_notification` | Notification | 通知更新 |
 
-## Kyouデータ削除（1件）
+## Kyouデータ削除（2件）
 
 Append-Only DAO なので「削除」も INSERT で、`is_deleted` を立てた新しいレコードを積む。
 本体だけを消すと、付いていたタグ・テキスト・通知が対象の無い付随データとして残る。
@@ -543,7 +545,7 @@ Append-Only DAO なので「削除」も INSERT で、`is_deleted` を立てた�
 | `/api/get_kyous_mcp` | MCP経由でのKyouデータ取得（IDFペイロードに`rep_name`/`is_image`等含む）。リクエストの `create_apps` / `update_apps` は「どのアプリが書いたか / 最後に更新したか」の許可リスト（`gkill_kftl` / `gkill_wear` / `gkill_mcp_readwrite` / `urlog_bookmarklet` など。null=フィルタ未使用、非nullの空配列=0件）。応答の各 `kyous[]` には `create_app` / `update_app` が常時載り、絞り込みの結果を応答から検証できる。並び順は `query.sort_type`。省略時以外の並びの `cursor` は、条件が違う検索に渡すと `ERR000475`（400）。`query.semantic_text` があるときは、ほかの絞り込みを済ませた後に意味検索を行い、記録ごとに `semantic_score` / `semantic_rank` / `semantic_matched_field` / `semantic_matched_text`、応答全体に `semantic_search`（状態・モデル・比べた数・未作成の数・実際に使った条件）を付ける（[ADR-0120](../adr/0120-semantic-search-threshold-and-visibility.md)） |
 | `/api/get_rep_infos_mcp` | rep名・rep種別・canonical_rep_types・プラグイン一覧の取得。`rep_infos[].indexed_at` はその rep の索引の最終更新時刻（RFC3339。索引を持つ rep のみ＝現状は IDF）で、**索引が止まっていることを検知できる**（rep に置いただけのファイルは update_cache を通すまで検索に出ず、警告も出ないため）。`attached_data_reps[]`（`{rep_name, data_kind}`。data_kind は tag / text / notification / gpslog）はタグ・テキスト・通知・GPSログの書き込み先 rep の一覧で、「add_tag / add_text がどこへ書かれるか」を書く前に知るためのもの。**`rep_infos` と混ぜてはいけない別リスト** —— `query.reps` へ渡すと Kyou の `rep_name` と一致せず、エラーも出ずに0件になる |
 
-MCPサーバは15個のReadツールを提供する。内訳は固有の14（`gkill_status`, `gkill_get_mcp_help`, `gkill_get_kyous`, `gkill_get_mi_board_list`, `gkill_get_all_tag_names`, `gkill_get_all_rep_names`, `gkill_get_gps_log`, `gkill_get_application_config`, `gkill_get_rep_infos`, `gkill_get_idf_file`, `gkill_get_kyou_history`, `gkill_get_skill_list`, `gkill_get_skill`）と、3サーバ共通のプラグインツール1つ（`gkill_get_plugin_list`。`src/server/gkill/mcp/plugin_tools.go` の `PLUGIN_TOOLS` を各サーバの `TOOLS` 配列に展開している）。`gkill_get_idf_file` はバックエンドの `/files/{repName}/{filePath}` エンドポイントをプロキシしてIDFファイルの実データを返す。`gkill_get_kyou_history` は型別の `/api/get_*`（`/api/get_kmemo` 等）が返す histories をそのまま返す ―― 削除済みのバージョンも含むので、`gkill_get_kyous` からは見えなくなった記録を読み返す唯一の経路になる。`gkill_status` はバックエンドを呼び出さずに答えられる部分（サーバ種別・ツール一覧の世代 `schema_revision`・起動時刻）と、`/api/get_application_config` から取る接続先アカウントとビルド情報を返す（届かないときは `gkill_reachable:false`）。スキルの2本（と write / readwrite の `gkill_add_skill` / `gkill_update_skill`）は `/api/get_skill_list`・`/api/get_skill`・`/api/write_skill_file` を呼ぶ（ADR-0634。削除ツールは実装だけで公開していない）。
+MCPサーバは15個のReadツールを提供する。内訳は固有の14（`gkill_status`, `gkill_get_mcp_help`, `gkill_get_kyous`, `gkill_get_mi_board_list`, `gkill_get_all_tag_names`, `gkill_get_all_rep_names`, `gkill_get_gps_log`, `gkill_get_application_config`, `gkill_get_rep_infos`, `gkill_get_idf_file`, `gkill_get_kyou_history`, `gkill_get_related_kyous`, `gkill_get_skill_list`, `gkill_get_skill`）と、3サーバ共通のプラグインツール1つ（`gkill_get_plugin_list`。`src/server/gkill/mcp/plugin_tools.go` の `PLUGIN_TOOLS` を各サーバの `TOOLS` 配列に展開している）。`gkill_get_idf_file` はバックエンドの `/files/{repName}/{filePath}` エンドポイントをプロキシしてIDFファイルの実データを返す。`gkill_get_kyou_history` は型別の `/api/get_*`（`/api/get_kmemo` 等）が返す histories をそのまま返す ―― 削除済みのバージョンも含むので、`gkill_get_kyous` からは見えなくなった記録を読み返す唯一の経路になる。`gkill_status` はバックエンドを呼び出さずに答えられる部分（サーバ種別・ツール一覧の世代 `schema_revision`・起動時刻）と、`/api/get_application_config` から取る接続先アカウントとビルド情報を返す（届かないときは `gkill_reachable:false`）。スキルの2本（と write / readwrite の `gkill_add_skill` / `gkill_update_skill`）は `/api/get_skill_list`・`/api/get_skill`・`/api/write_skill_file` を呼ぶ（ADR-0634。削除ツールは実装だけで公開していない）。
 
 ## TLS・セキュリティ（1件）
 
@@ -640,7 +642,7 @@ MCPサーバは15個のReadツールを提供する。内訳は固有の14（`gk
 
 ## 非APIルート
 
-`serve.go` に登録される API 以外のルートは21件（`PathPrefix` 20 + `Path` 1）。
+`serve.go` に登録される API 以外のルートは22件（`PathPrefix` 21 + `Path` 1）。
 
 | パス | メソッド | 説明 |
 |---|---|---|
@@ -649,19 +651,19 @@ MCPサーバは15個のReadツールを提供する。内訳は固有の14（`gk
 | `/serviceWorker.js` | GET | PWA Service Worker 配信 |
 | `/resources/manual/*` | GET | HTMLマニュアル配信（7言語）。`filterLocalOnly` によるアクセス制御付き |
 | `/` | GET | Vue SPA（embed された index.html）。`router.Path("/")` として個別登録 |
-| `/rykv` `/kftl` `/mi` `/mkfl` `/kyou` `/dashboard` `/rudbeckia` `/saihate` `/playing` | GET | 同一SPAを配信（各パスが `PathPrefix` として個別登録される） |
+| `/rykv` `/kftl` `/mi` `/mkfl` `/kyou` `/dashboard` `/rudbeckia` `/simple_record_view` `/saihate` `/playing` | GET | 同一SPAを配信（各パスが `PathPrefix` として個別登録される） |
 | `/shared_page` `/shared_mi` `/shared_rykv` | GET | 共有ページ用SPA。認証不要 |
-| `/set_new_password` `/register_first_account`（+旧 `/regist_first_account`） | GET | SPA。**この2つだけ `ifRedirectResetAdminAccountIsNotFound` を通らない**（`serve.go:262-276`）。管理者アカウント未設定時のリダイレクト先そのものなので、リダイレクト判定を通すとループするため |
+| `/set_new_password` `/register_first_account`（+旧 `/regist_first_account`） | GET | SPA。**この2つだけ `ifRedirectResetAdminAccountIsNotFound` を通らない**（`serve.go`）。管理者アカウント未設定時のリダイレクト先そのものなので、リダイレクト判定を通すとループするため |
 | （上記以外） | GET | catch-all の `PathPrefix("/")` が同一SPAを配信 |
 
-> `/shared_rykv` はサーバ側では配信されるが、`src/client/router/index.ts`（13ルート）に
+> `/shared_rykv` はサーバ側では配信されるが、`src/client/router/index.ts`（14ルート）に
 > 対応するルート定義が無い。
 
 ---
 
 ## 補足
 
-- **合計:** `/api/` エンドポイント 108件（107 POST + 1 GET）+ 非APIルート 21件（PathPrefix 20 + Path 1）
+- **合計:** `/api/` エンドポイント 108件（107 POST + 1 GET）+ 非APIルート 22件（PathPrefix 21 + Path 1）
 - **ルート表（定義元）:** `src/server/gkill/api/gkill_server_api/gkill_server_api_address.go` の `apiRoutes()`。パス・HTTPメソッド・認証区分・無認証ボディ上限・ハンドラを1行1ルートで持ち、本番（`serve.go`）とテストハーネスがそのまま登録する。表に載っている = 実行時に応答する（「定義はあるが未登録」は構造的に起きない。[ADR-0709](../adr/0709-api-route-table-single-source.md)）
 - **ハンドラ実装:** `src/server/gkill/api/gkill_server_api/handle_*.go`（1ハンドラ1ファイル）
 - **リクエスト/レスポンス型:** `src/server/gkill/api/req_res/` 配下に各エンドポイント対応の構造体（224ファイル）

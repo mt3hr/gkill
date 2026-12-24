@@ -17,6 +17,9 @@ plugin/
     ├── source_presence.go # SplitMissing / MarkUnreadable（見つからない取り込み元が、消えたのか今は確かめられないのかを分ける。ADR-0325）
     ├── cache_path.go   # CacheDBPath（$GKILL_HOME/caches/plugin_cache/<user>/<plugin>/cache.db の解決）
     ├── sqlite_uri.go   # SQLiteFileURI（DB のパスを SQLite の file: URI にする。`#`・`%`・`?` をエスケープする。本体と同じ sqliteuri の規則）
+    ├── i18n.go         # プラグインの多言語対応。言語は config.json の `language`、空なら OS の言語、対応する7言語でなければ英語
+    ├── i18n_windows.go / i18n_other.go # OS の言語の取得（OS 別）
+    ├── locales/        # SDK 自身の文言（設定画面・会話表示・スキャンの警告）の7言語の JSON
     ├── log.go          # LogWarn / LogError（stderr のプレフィックス行 + gkill_log）と LogInfo / LogDebug（gkill_log だけ）
     ├── plugin_log.go   # Run() が開く $GKILL_HOME/logs/gkill_plugin_<name>*.log（レベル・回転は本体から環境変数で継ぐ。ADR-0313）
     ├── sdk_test.go     # Run() ループのテスト（TestRunLoop_* 21本 + 型別データの受け渡し）
@@ -31,12 +34,16 @@ plugin/
     ├── timezone_test.go # その差し替えと、直せないときに UTC のまま続けること
     ├── plugin_log_test.go # gkill_log へのログ（保存先・静的フィールド・stderr だけへの退避・stdout に余計な出力が無いこと）
     ├── config_test.go  # EnsureConfig のテスト（4本）
-    ├── sdktest/        # プラグインのテスト用（抜き差しできるドライブの代わり）。本体からは import しない
+    ├── i18n_test.go    # 多言語対応のテスト
+    ├── i18n_testmain_test.go # テストのあいだ OS の言語を日本語に固定する（chatview/ と configview/ にも同じ名前のファイルがある）
+    ├── ABOUT_TEST.md   # テスト仕様
+    ├── sdktest/drive.go # プラグインのテスト用（抜き差しできるドライブの代わり）。本体からは import しない
     ├── chatview/       # 会話形式の Kyou 本文 HTML（AI チャット系6本が使う。ADR-0315）
     │   ├── chatview.go # Message / Block の共通モデルと Render / RenderNotFound / FormatDuration / SummaryLine
     │   ├── head.go     # head（CSS 変数・テーマ追従・gkill_iframe_size のサイズ通知）の唯一の実装
     │   ├── text.go     # RenderText — コードフェンスとインラインコードだけを描き、他はエスケープ
     │   ├── chatview_test.go
+    │   ├── i18n_testmain_test.go
     │   └── text_test.go
     └── configview/     # 設定画面 HTML（同梱プラグイン11本が使う。ADR-0316）
         ├── configview.go # Page / Status / Progress / Row / Notice / Item / Section / Table / ConfigFile のモデルと Render / MissingPatterns / ErrorNotice
@@ -45,6 +52,7 @@ plugin/
         ├── text.go     # Prose（`code` と **強調** だけ描く）/ Count / FormatUnix / FormatTime / SampleJSON / SourceDirsNote
         ├── configview_test.go
         ├── form_test.go
+        ├── i18n_testmain_test.go
         └── text_test.go
 ```
 
@@ -104,6 +112,9 @@ gkill サーバーとプラグインプロセスは **stdin/stdout 改行区切�
 - `--gkill-user-id <id>` — リクエスト元ユーザー ID
 - `--gkill-protocol-version <version>` — プロトコルバージョン（現在は `"1"`）
 - `--gkill-build-cache` — stdio ループに入らず `Handler.BuildCache` を同期で1回呼んで終了する（`gkill_server generate_plugin_cache` が使う）。stdout に結果行 `built` / `no_cache` を1行だけ書く
+
+同梱プラグインは、これとは別に `--gkill-print-config` を受け付ける。デフォルトの `config.json` を stdout に書いて終了する（`gkill_server setup` が使う）。
+SDK の機能ではなく、各プラグインの `main` が `sdk.Run` を呼ぶ前に処理する。
 
 ## 型別データ・付随データ
 

@@ -79,7 +79,7 @@ src/
 │   │   ├── api/     #     GkillAPI クライアント
 │   │   ├── datas/   #     データモデル
 │   │   ├── dnote/   #     Dynamic Note (集計・フィルタ)
-│   │   └── kftl/    #     KFTL パーサ
+│   │   └── kftl/    #     KFTL の行の分類（行ラベルの表示用。解釈と書き込みはサーバの api/kftl/）
 │   └── pages/       #   Vue ページ・ビュー・ダイアログ
 │       ├── views/   #     View コンポーネント (224個)
 │       └── dialogs/ #     Dialog コンポーネント (125個)
@@ -89,10 +89,20 @@ src/
 │       │   ├── kftl/    #   KFTL パーサ
 │       │   └── req_res/ #   Request/Response 構造体 (224ファイル)
 │       ├── dao/     #   データアクセス層 (SQLite3)
-│       │   └── reps/#   メインリポジトリ (4層実装)
+│       │   ├── migration/ # データの形の移行の手順 (実行するのは migrate サブコマンドだけ)
+│       │   ├── reps/#   メインリポジトリ (4層実装)
+│       │   └── skills/ # 利用者が AI 向けに書くスキルの保存
+│       ├── mcp/     #   MCP サーバ (read / write / readwrite。`gkill_server mcp`)
 │       ├── plugin/  #   プラグイン作者向け Go SDK (sdk.Run / sdk.Handler)
 │       ├── dvnf/    #   データバージョニング
 │       ├── usecase/ #   ユースケース層 (HTTP非依存ビジネスロジック)
+│       ├── semantic/          # 意味検索のモデルの計算 (文)
+│       ├── semantic_engine/   # 画像を意味で探すモデルの計算 (llama-server を子プロセスで動かす)
+│       ├── content_extractor/ # ファイルの中身から意味検索用の文と画像を取り出す
+│       ├── external_tools/    # ffmpeg / vips / 意味検索のモデルを探す・入れる
+│       ├── child_process/     # gkill が終わったら一緒に終わる子プロセスの起動
+│       ├── kyou_cursor/       # 検索結果の続きの位置 (cursor) の形
+│       ├── cli_lang/          # CLI の文言の言語 (日本語か英語)
 │       └── main/    #   CLI エントリポイント
 ├── plugins/         # スタンドアロンプラグイン（各々が独立した go.mod）
 │   ├── examples/gkill_example/   # サンプル実装
@@ -111,6 +121,9 @@ src/
 ├── wear_os/         # Wear OS (Pixel Watch) KFTL 入力アプリ
 │   ├── phone_companion/  # スマホ側コンパニオン
 │   └── watch_app/        # ウォッチ側アプリ
+├── installer/       # 導入用のスクリプト
+│   ├── windows/          # Windows インストーラー (Inno Setup。gkill.iss と表示文言の languages/)
+│   └── termux/           # Android の Termux へ入れるスクリプト (gkill_termux_setup.sh)
 ├── locales/         # i18n 翻訳ファイル (7言語)
 └── tools/           # ユーティリティスクリプト
 ```
@@ -131,15 +144,15 @@ npm run build
 npm run go_install
 ```
 
-ビルドフロー:
+`install_server` のビルドフロー（`package.json` の `prepare_install` → `go_install`）:
 1. `build/web/` と埋め込みディレクトリをクリーン
 2. `version.json` 生成（コミットハッシュ + ビルド時刻 + バージョン + 作業ツリーの tree hash。`tools/put_version_info.mjs`）
-3. `vue-tsc` 型チェック + `vite build`
+3. `npm run build`（`vue-tsc` の型チェックと `vite build` を並列に実行）
 4. `build/web/` → `server/gkill/api/embed/html/` にコピー
-5. `locales/` → `server/gkill/api/embed/i18n/locales/` にコピー
-6. `build_manuals`（`resources/manual_src/` → `build/manual/`）
-7. `build/manual/` → `server/gkill/api/embed/manual/` にコピー
-8. `build_export_template`（`vite.export.config.ts` で単一ファイルの HTML 出力テンプレートを `build/export/template.html` に生成 → `server/gkill/api/embed/export/` にコピー）
+5. HTML 出力テンプレート: `build_export_shell`（`vite.export.config.ts` → `build/export_shell/`）→ `build_export_template`（1枚の `build/export/template.html` にまとめる）→ `server/gkill/api/embed/export/` にコピー
+6. `locales/` → `server/gkill/api/embed/i18n/locales/` にコピー
+7. `build_manuals`（`resources/manual_src/` → `build/manual/`）
+8. `build/manual/` → `server/gkill/api/embed/manual/` にコピー
 9. `go install`
 
 **前提条件:**
@@ -148,12 +161,14 @@ npm run go_install
 
 ## `tools/` ディレクトリ
 
+主なスクリプトだけを載せる。全部の一覧は [tools/README.md](tools/README.md)。
+
 | ファイル | 説明 |
 |---------|------|
 | `dev.mjs` | `npm run dev` のラッパー。`--api` を `GKILL_API_PROXY_TARGET` に変換して Vite に渡す |
 | `manual_build.mjs` | マニュアル生成の共有ロジック（`manual_src` のフラグメント + `_layout.html`） |
 | `build_manuals.mjs` | `resources/manual_src/` → `build/manual/` の書き出し |
-| `build_export_template.mjs` | HTML 出力用の単一ファイルのテンプレートをビルドし `embed/export/` へ配置する |
+| `build_export_template.mjs` | `build/export_shell/` を、HTML 出力用の1枚のテンプレート `build/export/template.html` にまとめる |
 | `manual_a11y.mjs` | マニュアル HTML のアクセシビリティ補正（`<caption>` 付与・`th` の `scope` 等） |
 | `manual_ascii_fix.mjs` | マニュアル原稿の記号正規化 |
 | `extract_manual_src.mjs` | 生成済みマニュアルから `manual_src` フラグメントを抽出（移行用） |
@@ -163,6 +178,14 @@ npm run go_install
 | `run_test_suite.mjs` | `npm run test_*` / `verify_docs` の実体。スイート成功時に `test_attestation.local.json` へ作業ツリーの tree hash を記録する |
 | `attestation.mjs` | attestation の共有ライブラリ（git ヘルパ・記録・評価関数・GitHub API） |
 | `put_version_info.mjs` | `npm run put_version_info_embed` の実体（`version.json`。`tree_hash` を含む） |
+| `test_server_bin.mjs` | テスト用の `gkill_server`（`build/test_bin/`）のビルドと場所。E2E はこれだけを起動する |
+| `build_mobile.mjs` | Android 向け `gkill_server` と、Android / Wear OS の APK のビルド |
+| `build_windows_installer.mjs` | Windows インストーラー（Inno Setup）のビルド（ADR-1004） |
+| `package_release.mjs` | リリースの zip とサンプルデータの zip を作る |
+| `setup_gkill_develop_env.mjs` / `setup_gkill_develop_env.sh` | 開発ツールの導入と、足りないものの確認（`-- --check`） |
+| `ai_clients_vm/` | リリース前に、VM で AI 連携とサンプルデータを確かめる（`npm run test_ai_clients_vm`） |
+| `intro_video/` | 導入動画の撮影（[intro_video/README.md](tools/intro_video/README.md)） |
+| `manual_capture/` | マニュアルの画像の撮影（`npm run manual_capture`） |
 | `test_plugins.mjs` | `npm run test_plugins` / `npm run vet_plugins` の実体。`src/plugins/` 配下の各 Go モジュール（独立プラグイン）へ `go test` / `go vet` を回す |
 | `gradle_test.mjs` | `npm run test_android` / `npm run test_wear_os` の実体（Gradle ラッパーを OS ごとに使い分ける） |
 | `npm_audit_gate.mjs` | Nightly の npm audit 判定ゲート（`npm_audit_allowlist.json` の例外適用） |
@@ -211,7 +234,7 @@ npm run go_install
 3. **クライアント データモデル**: `classes/datas/` にモデル
 4. **クライアント API**: `classes/api/req_res/` に型、`gkill-api.ts` にメソッド
 5. **クライアント UI**: `pages/views/` と `pages/dialogs/` にコンポーネント
-6. **KFTL**: `api/kftl/` と `classes/kftl/` にパーサ（KFTL 対応する場合）
+6. **KFTL**: `api/kftl/` に行の解釈と書き込み、`classes/kftl/` に行の分類（KFTL 対応する場合）
 
 ## 各サブディレクトリの README
 

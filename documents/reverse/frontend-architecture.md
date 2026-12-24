@@ -4,22 +4,22 @@
 
 | カテゴリ | 技術 | バージョン |
 |---|---|---|
-| フレームワーク | Vue 3 (Composition API) | ^3.5.45 |
-| UIライブラリ | Vuetify 4 (Material Design) | ^4.3.3 |
-| ルーティング | Vue Router 5 | ^5.5.1 |
-| 国際化 | vue-i18n 11 | ^11.4.20 |
-| ビルドツール | Vite 8 | ^8.3.8 |
+| フレームワーク | Vue 3 (Composition API) | ^3.5.48 |
+| UIライブラリ | Vuetify 4 (Material Design) | ^4.4.1 |
+| ルーティング | Vue Router 5 | ^5.7.6 |
+| 国際化 | vue-i18n 11 | ^11.5.2 |
+| ビルドツール | Vite 8 | ^8.4.4 |
 | PWA | vite-plugin-pwa + Workbox | ^2.0.0 |
 | TypeScript | TypeScript 6 | ~6.0.0 |
 | アイコン | @mdi/font (Material Design Icons) | ^7.4.47 |
 | 地図 | vue3-google-map + @googlemaps/js-api-loader | ^0.27.2 / ^2.1.3 |
 | 日時 | moment | ^2.31.0 |
-| Markdown描画 | marked + dompurify | ^18.2.0 / ^3.4.18 |
+| Markdown描画 | marked + dompurify | ^18.4.2 / ^3.5.1 |
 | 図表描画 | mermaid | ^13.0.0 |
-| 型チェック | vue-tsc 3 | ^3.3.14 |
-| リンター | ESLint 10 + eslint-plugin-vue 10 (flat config) | ^10.15.0 / ^10.12.1 |
-| ユニットテスト | Vitest + jsdom | ^5.1.0 / ^31.0.1 |
-| E2Eテスト | @playwright/test | ^1.65.1 |
+| 型チェック | vue-tsc 3 | ^3.4.3 |
+| リンター | ESLint 10 + eslint-plugin-vue 10 (flat config) | ^10.17.0 / ^10.13.0 |
+| ユニットテスト | Vitest + jsdom | ^5.1.2 / ^31.3.0 |
+| E2Eテスト | @playwright/test | ^1.66.1 |
 
 > バージョンは `package.json` の値。表を更新するときは `package.json` を基準とすること。
 
@@ -58,12 +58,13 @@ src/client/
 │   ├── e2e/                        # E2E spec（run-e2e.mjs / free-port.mjs / auth.setup.ts 等を含む）
 │   ├── helpers/                    # テストヘルパー
 │   └── unit/                       # ユニットテスト（api / classes / composables / datas / dnote / kftl。直下に i18n-completeness / router / service-worker）
-├── pages/                           # ルートページコンポーネント (16ファイル)
+├── pages/                           # ルートページコンポーネント (17ファイル)
 │   ├── login-page.vue
 │   ├── kftl-page.vue
 │   ├── kyou-page.vue
 │   ├── mi-page.vue
 │   ├── rykv-page.vue
+│   ├── simple-record-view-page.vue  # 記録ビュー（新しいアカウントが最初に開く画面）
 │   ├── saihate-page.vue
 │   ├── mkfl-page.vue
 │   ├── playing-time-is-page.vue
@@ -75,8 +76,8 @@ src/client/
 │   ├── shared-mi-page.vue
 │   ├── shared-rykv-page.vue
 │   ├── exported-kyou-page.vue       # HTML出力専用ページ（screenの値でrykv/mi切替）
-│   ├── views/                       # Viewコンポーネント (214)
-│   └── dialogs/                     # ダイアログコンポーネント (121, Esc閉じ対応)
+│   ├── views/                       # Viewコンポーネント (224)
+│   └── dialogs/                     # ダイアログコンポーネント (125, Esc閉じ対応)
 ├── plugins/
 │   └── vuetify.ts                   # Vuetify設定・テーマ定義
 └── router/
@@ -95,9 +96,9 @@ Page（ルートページ）
 
 | 層 | 配置 | 件数 | 責務 |
 |---|---|---|---|
-| **Page** | `pages/*.vue` | 16 | ルーティング先。ページ全体のレイアウト（13ルート＋共有用2ページ＋HTML出力用1ページ） |
-| **View** | `pages/views/*.vue` | 214 | データ型ごとの追加/編集/一覧表示（Rykv / Mi は通常・HTML出力・共有のモード別にビューを分割。ADR-0418 / ADR-0420） |
-| **Dialog** | `pages/dialogs/*.vue` | 121 | モーダル操作（確認、詳細編集等） |
+| **Page** | `pages/*.vue` | 17 | ルーティング先。ページ全体のレイアウト（14ルート＋共有用2ページ＋HTML出力用1ページ） |
+| **View** | `pages/views/*.vue` | 224 | データ型ごとの追加/編集/一覧表示（Rykv / Mi は通常・HTML出力・共有のモード別にビューを分割。ADR-0418 / ADR-0420） |
+| **Dialog** | `pages/dialogs/*.vue` | 125 | モーダル操作（確認、詳細編集等） |
 
 ### 命名規則
 
@@ -256,6 +257,7 @@ MCP 向けの利用者ごとのスキル（`SKILL.md` と付属ファイル。[A
 | `/playing` | `playing` | playing-time-is-page.vue | アクティブ打刻一覧 |
 | `/dashboard` | `dashboard` | dashboard-page.vue | 日次サマリー（Dnote・GPS・MI一覧） |
 | `/rudbeckia` | `rudbeckia` | rudbeckia-page.vue | ポート（4画面をウィンドウとして並べる単一画面） |
+| `/simple_record_view` | `simple_record_view` | simple-record-view-page.vue | 記録ビュー（項目を絞った1列の閲覧画面。新しいアカウントが最初に開く。ADR-0423） |
 | `/saihate` | `saihate` | saihate-page.vue | 記録特化画面（他画面への遷移なし） |
 | `/set_new_password` | `set_new_password` | set-new-password-page.vue | パスワード設定 |
 | `/register_first_account` | `register_first_account` | register-first-account-page.vue | 初回アカウント登録（旧 `/regist_first_account` からリダイレクト） |

@@ -101,7 +101,7 @@ claude.ai コネクタで実測した「セッションの間は固定」と同�
 
 ## Evidence
 
-- 実測: node の MCP サービスプロセスはリネームコミット `37c210ce`（2026-09-08 18:57:04 +0900）
+- 実測: node の MCP サービスプロセスはリネームコミット `37c210ce`（2026-09-08）
   より後に起動していた（`Win32_Process.CreationDate` で確認）。
   ChatGPT から `query.<旧名>` で呼ぶと `is not supported`、`playing_time` なら成功
 - tools/list の実測（gkill_status 追加・廃止引数除去の後）: read 47,187 B / write 59,911 B /

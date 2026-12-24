@@ -10,7 +10,7 @@ description: "検索条件 FindQuery の null の判定の決まりとワード�
 **このファイルは全文が、実際に起きた事故の再発防止である。該当作業では飛ばさずに読むこと。**
 多くは、守らなくても例外やエラーが出ない種類のもので、その場では問題に気づけない。
 
-**検索条件（FindQuery）の null の判定の決まり:** かつて存在した `use_*` 有効化フラグ（14個）は**全廃**され、いまは **値フィールドが非null（Go では非nil）ならそのフィルタが有効**。`FindQuery` は 55→39 フィールド。間違えると例外もエラーも出ずに 0 件になるので、以下は規約として守ること。
+**検索条件（FindQuery）の null の判定の決まり:** かつて存在した `use_*` 有効化フラグ（14個）は**全廃**され、いまは **値フィールドが非null（Go では非nil）ならそのフィルタが有効**。`FindQuery` は今 50 フィールド（コード由来）。間違えると例外もエラーも出ずに 0 件になるので、以下は規約として守ること。
 - `null` / `nil` = フィルタ未使用、**非nullの空配列 `[]` = フィルタ有効かつ0件指定**。唯一の例外は `timeis_words: []` で「任意の TimeIs に覆われた Kyou」を意味する
 - 3値そろって初めて有効になるグループがある（地図の `map_latitude` / `map_longitude` / `map_radius`）。Go 側は `HasWordFilter()` / `HasTimeIsFilter()` / `HasCalendarFilter()` / `HasMapFilter()` / `HasPeriodOfTimeFilter()` の**ゲートヘルパ経由で判定する**（nil との比較をあちこちに直接書かない）
 - `PeriodOfTimeWeekOfDays` は **nil を最初の判定で除外する**こと。`len==0` / `len!=7` の分岐へ進むと全件が消える（`find_filter.go` の `sortAndTrimKyousMap` と `sqlite3impl_util.go` の両方に同じ注意が要る）

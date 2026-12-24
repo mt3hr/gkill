@@ -39,7 +39,7 @@ type GkillMessage struct {
 - `error_kind`（必ず載る。9種）: `input`(400) / `auth`(401) / `permission`(403) / `not_found`(404) / `conflict`(409) / `too_large`(413) / `rate_limit`(429) / `config`(500 のうち設定で直せる不備: TLS ファイル無し・書き込み rep 未設定) / `server`(500)。定義元は `error_kind.go` の `KindOf`（デフォルトは HTTP ステータス、`errorCodeKindOverride` で上書き）
 - `reason`（分類できたときだけ。14種）: `write_rep_missing` / `storage_unavailable` / `storage_corrupted` / `storage_readonly` / `storage_full` / `storage_io_error` / `db_busy` / `timeout` / `canceled` / `plugin_busy` / `plugin_error` / `external_fetch_failed` / `local_only_access` / `tls_files_missing`。定義元は `error_reason.go` の `ReasonOf` —— `GkillError.Cause` を `errors.Is` / `errors.As` で分類する（`message.Reasoner` を実装した dao の判定用のエラー → `context` → `*sqlite.Error` の結果コード → `fs.ErrNotExist` 等 → `net`）。**文字列での一致判定はしない。** Cause から決まらないときは `errorCodeReason`（コード → reason）を代わりに使う
 
-`if err != nil` の中で `GkillError` を組み立てる箇所（521箇所）には `Cause: err` が付いており、`gkill_error_cause_scan_test.go` が付け忘れを検出する。`writeErrorStatus` が出す `request failed` の1行にも `reasons` / `causes` が載る（呼び出し側の中断 `canceled` だけの 5xx は Debug）。
+`if err != nil` の中で `GkillError` を組み立てる箇所には `Cause: err` が付いており、`gkill_error_cause_scan_test.go` が付け忘れを検出する。`writeErrorStatus` が出す `request failed` の1行にも `reasons` / `causes` が載る（呼び出し側の中断 `canceled` だけの 5xx は Debug）。
 
 ### 1.2 エラーコード体系
 
@@ -105,6 +105,20 @@ grep -oE 'ERR[0-9]{6}' src/server/gkill/api/message/error_codes.go | sort -u | w
 | `ERR000439`〜`ERR000444` | GetSkillListError / GetSkillError / DownloadSkillError / UploadSkillError / WriteSkillFileError / DeleteSkillError | スキル API がサーバ側の理由（ディスクの失敗、利用者IDがパス要素に使えない等）で失敗した（500）。補足は添えない。`UploadSkillError` でも既存のスキルは元のまま残る（一時ディレクトリへ展開してから入れ替えるため） |
 | `ERR000445`〜`ERR000451` | InvalidDeleteKyouCascadeRequestData 〜 DeleteKyouCascadeDepthExceeded | 連鎖削除（`/api/delete_kyou_cascade`）の失敗。リクエスト不正（400）・起点不在（404）・削除済み（409）・起点不可種別（400）・深さ上限32超過（400）・探索/積み込み/確定失敗（500） |
 | `ERR000452`〜`ERR000456` | InvalidExportKyouHTMLRequestData / InvalidExportKyouHTMLResponseData / InvalidExportKyouHTMLOption / ExportKyouHTMLTemplateNotFound / ExportKyouHTMLRender | HTML 出力の失敗。`InvalidExportKyouHTMLOption` は収集を始める前に拒否する（列が0本、列に null、メディアを埋め込まないのに同名フォルダ、未対応の `screen` / `media_mode` / `output_format`）。`ExportKyouHTMLTemplateNotFound` は出力テンプレートが埋め込まれていないビルドでだけ出る（500） |
+| `ERR000457`〜`ERR000459` | InvalidUpdateAccountPasswordlessLocalLoginRequestDataError / 〜ResponseDataError / UpdateAccountPasswordlessLocalLoginError | 「同じ PC ならパスワード不要」の付け外し（`/api/update_account_passwordless_local_login`）のリクエスト不正（400）・応答のエンコード失敗（500）・`account.db` へ書けなかった（500）。管理者でなければ `ERR000014`（403）、対象のアカウントが無ければ `ERR000413`（404） |
+| `ERR000460`〜`ERR000462` | InvalidLocalAutoLoginRequestDataError / InvalidLocalAutoLoginResponseDataError / LocalAutoLoginError | 同じ PC の自動ログイン（`/api/local_auto_login`）のリクエスト不正（400）・応答のエンコード失敗（500）・アカウント一覧を読めなかった（500）。対象の利用者がいないこと・同じ PC でないことはエラーにせず、`session_id` を空のまま返す |
+| `ERR000463` | URLogURLSchemeNotAllowedError | ブックマークの URL が http / https 以外（`javascript:` など。400）。画面がリンクにして開くので保存させない（`reps.IsAllowedURLogURL`・[ADR-0716](../adr/0716-close-local-trust-gaps-and-user-controlled-destinations.md)） |
+| `ERR000464` | GkillNotificationEndpointNotAllowedError | Web Push の送り先が https の公開されたホストでない（400。`gkill_notification.ValidateEndpoint`） |
+| `ERR000465` | TooManyGkillNotificationTargetsError | 1人の利用者の Web Push の送り先が上限（`gkill_notification.MaxTargetsPerUser`）に達している（409）。同じ送り先の登録し直しは置き換えるので出ない |
+| `ERR000466`〜`ERR000471` | InvalidGetSemanticPendingTextsRequestDataError 〜 AddSemanticVectorsError | 意味検索用のデータを作る API（`get_semantic_pending_texts` / `add_semantic_vectors`）のリクエスト不正（400）・応答のエンコード失敗（500）・処理の失敗（500）。それぞれ3件ずつ |
+| `ERR000472` | SemanticModelMismatchError | 計算に使ったモデルが、サーバに置いてあるモデルと違う・サーバに置いていない（409）。違うモデルのベクトルは比べられないので受け取らない |
+| `ERR000473` | ShareSemanticQueryNotSupportedError | 意味検索の入った検索条件を共有しようとした（400）。何が出るかが記録の増減で変わるので断る（[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)） |
+| `ERR000474`〜`ERR000475` | InvalidKyouResultOptionsError / KyousCursorMismatchError | 並び順（`sort_type`）や意味検索の絞り方に使えない値が入っている / MCP の `cursor` が、今の検索と違う条件で作られたものだった（どちらも 400） |
+| `ERR000476` | SemanticSearchDisabledError | 意味検索を使わない設定のサーバに、意味検索用のデータを作る API を呼んだ（409。[ADR-0122](../adr/0122-semantic-search-can-be-turned-off.md)） |
+| `ERR000477`〜`ERR000479` | InvalidSemanticRequestDataError / InvalidSemanticResponseDataError / SemanticOperationError | 意味検索の様子・関連する記録・ファイルの中身の API のリクエスト不正（400）・応答のエンコード失敗（500）・処理の失敗（500） |
+| `ERR000480` | RelatedKyouTargetNotFoundError | 関連する記録を探す元の記録が見つからない（404） |
+| `ERR000481` | OpenCommandFailedError | 「フォルダを開く」「ファイルを開く」のコマンドを起動できなかった（500）。サーバ設定のコマンドを直せば直る |
+| `ERR000482` | GkillNotificationPublicKeyMismatchError | Web Push の登録に付いてきた公開鍵が、サーバの今の公開鍵と違う（409。公開鍵を作り直す前にブラウザが登録したもの。[ADR-0723](../adr/0723-password-length-cert-names-and-push-key.md)） |
 
 スキル系（`ERR000430`〜`ERR000438`）への対応付けは `gkill_server_api/skill_errors.go` の `skillStoreGkillError` 1つで、`dao/skills/errors.go` の判定用のエラーを `errors.Is` で見分ける（`DetailError` が判定用のエラーに「どこが悪いか」を添え、4xx のときだけ文言に含める）。判定用のエラーに一致しない失敗は操作ごとの 500（`ERR000439`〜`ERR000444`）になる。
 
@@ -203,9 +217,14 @@ sequenceDiagram
 
     C->>C: SHA256(パスワード) を計算
     C->>S: POST /api/login<br/>{user_id, password_sha256, locale_name}
+    S->>S: 回数制限の確認（接続元ごとに15分10回）
+    alt 超過
+        S-->>C: ERR000374 (LoginRateLimitError)
+    end
     S->>DB: アカウント検索 (user_id)
     alt アカウント未存在
-        S-->>C: ERR000002 (AccountNotFoundError)
+        S->>S: ダミーの Argon2id 検証（応答時間を揃える）
+        S-->>C: ERR000005 (AccountInvalidPasswordError)
     end
     S->>S: アカウント有効チェック
     alt 無効
@@ -215,14 +234,50 @@ sequenceDiagram
     alt リセット中
         S-->>C: ERR000004
     end
-    S->>S: パスワード検証<br/>(account.PasswordHash に対して Argon2id で検証)
-    alt 不一致 / パスワード未設定
-        S-->>C: ERR000005 (AccountInvalidPasswordError)
+    alt password_sha256 が空 かつ 許可のある利用者 かつ 同じ PC からの要求
+        S->>S: パスワードの確認を省く（2.1.1）
+    else それ以外
+        S->>S: パスワード検証<br/>(account.PasswordHash に対して Argon2id で検証)
+        alt 不一致 / パスワード未設定
+            S-->>C: ERR000005 (AccountInvalidPasswordError)
+        end
     end
     S->>S: UUID生成 (セッションID)
     S->>DB: LoginSession INSERT
     S-->>C: {session_id, messages, errors}
 ```
+
+存在しない利用者とパスワードの間違いは、同じ `ERR000005` と同じ文言で返す（利用者 ID が実在するかを外から調べられないようにするため）。
+
+#### 2.1.1 同じ PC からのパスワードなしログイン
+
+アカウントごとに「同じ PC ならパスワード不要」（`ACCOUNT` の `AllowPasswordlessLocalLogin`）を付けられる。デフォルトは付いていない。
+付け外しは管理者だけができる（`/api/update_account_passwordless_local_login`。アカウント管理の画面・初回登録の画面・Windows インストーラーが使う）。
+決めた理由と却下案は [ADR-0715](../adr/0715-passwordless-login-from-the-same-pc.md)。
+
+パスワードの確認を省くのは、次のすべてを満たすときだけ（`same_pc_request.go` の `isSamePCRequest`）。
+
+| 条件 | 何を防ぐか |
+|---|---|
+| 接続元がループバック | LAN の他の端末からの要求 |
+| 転送ヘッダが1つも無い（`forwardingHeaders` の15種） | 同じ PC の上のリバースプロキシやトンネルが、外からの要求を 127.0.0.1 から中継したもの |
+| `Host` がループバックの名前（`localhost` / `127.0.0.1` / `[::1]`） | DNS リバインディングで、外のページが自分のドメイン名のまま届いたもの |
+| `Sec-Fetch-Site: same-origin` | ブラウザの gkill の画面以外から送られたもの（HTTP の MCP が中継するログインなど） |
+| `Origin` があれば `Host` と一致 | 別のサイトから送られたもの |
+
+使う場所は2つ。
+
+- **`/api/login`**: フラグのある利用者が、パスワード欄を空にして送ったとき。無効なアカウント・リセット待ちのアカウントの拒否は、これより先に行う。
+  条件が1つでも欠ければ通常どおりパスワードを確認するので、空のパスワードは `ERR000005` になる
+- **`/api/local_auto_login`**: ログイン画面を開いたときに画面が問い合わせる。フラグのある・有効な・リセット待ちでない・**管理者でない**利用者がちょうど1人のときだけ、
+  その利用者のセッションを発行する。0人・2人以上なら何も発行せず、ログイン画面を出したままにする
+
+利用者が明示的にログアウトしたブラウザでは、画面が `/api/local_auto_login` を呼ばない（`explicit-logout-mark.ts`。localStorage に記録し、手動のログインに成功したら消す）。
+
+**フラグのあるアカウントには、同じ PC を使える人なら誰でも入れる。** Android は同じ端末の別のアプリもループバックに届くので、フラグを付けない前提で使う。
+
+HTTP の MCP（OAuth）は、フラグがあってもパスワードが要る。stdio の MCP は `/api/login` を通らず、手元の `configs/account_state.db` に
+フラグのある利用者の短い有効期間（1時間）のセッションを自分で書いて使う（[ADR-0638](../adr/0638-stdio-mcp-self-issues-a-session-for-passwordless-accounts.md)）。
 
 ### 2.2 パスワード管理
 
@@ -292,7 +347,7 @@ DBの値がそのままログインに使える状態で、`update_cache` サブ
 | `Device` | デバイス名 |
 | `ApplicationName` | `"gkill"` または `"urlog_bookmarklet"` |
 | `ClientIPAddress` | `r.RemoteAddr` から抽出 |
-| `IsLocalAppUser` | localhost/127.0.0.1/[::1] の場合 true |
+| `IsLocalAppUser` | この PC から直接のログイン（接続元がループバックで、転送ヘッダが無い。`isTrustedLocalRequest`）なら true。`/api/open_file`・`/api/open_directory` を許すかに使う |
 | `ExpirationTime` | ログインから30日後 |
 | `LoginTime` | ログイン時刻 |
 
@@ -313,7 +368,7 @@ DBの値がそのままログインに使える状態で、`update_cache` サブ
 
 `ServerConfig.IsLocalOnlyAccess` が有効な場合、この PC から直接来たリクエストだけを許可する（`isTrustedLocalRequest`）。次の両方を満たすもの：
 - 接続元がループバック（`127.0.0.0/8`・`::1`）
-- 転送ヘッダ（`X-Forwarded-For`・`Forwarded`・`CF-Connecting-IP`・`Via` など。一覧は `gkill_server_api_rate_limit.go` の `forwardingHeaders`）が1つも無い
+- 転送ヘッダ（`X-Forwarded-For`・`Forwarded`・`CF-Connecting-IP`・`Via` など15種。一覧は `gkill_server_api_rate_limit.go` の `forwardingHeaders`）が1つも無い
 
 それ以外のリクエストには HTTP 403 Forbidden（`ERR000414`）を返す。同じ PC で動くトンネルやリバースプロキシ越しのアクセスも
 拒むので、画面をトンネル越しに使うときは設定を外す。例外は `POST /api/login` だけで、接続元がループバックなら転送ヘッダが
@@ -334,12 +389,14 @@ LAN の他端末から使うのはサーバ設定画面で両方を開く明示�
 
 | エンドポイント群 | 認証 | ローカル制限 |
 |---|---|---|
-| `/api/login` | 不要 | ServerConfig依存 |
+| `/api/login` | 不要。IP単位のレート制限あり | ServerConfig依存（同じ PC からの中継は `/api/login` だけ通す） |
+| `/api/local_auto_login` | 不要。同じ PC からの要求でなければ何も発行しない（2.1.1）。IP単位のレート制限あり（ログインとは別の枠） | ServerConfig依存 |
 | `/api/get_shared_kyous` | 不要（共有リンク） | ServerConfig依存 |
 | `/api/urlog_bookmarklet` | 独自セッション | ServerConfig依存 |
 | `/api/logout` | ルーティング上は不要だがハンドラ内でセッションを解決し、解決できなければ何も削除しない | ServerConfig依存 |
 | `/api/upload_files`, `/api/upload_gpslog_files`, `/api/upload_skill` | ルーティング上は `wrapNoAuth`（`Body: bodyUpload`。本文の上限を認証付き経路の 32MB ではなくアップロード用の 1GB 枠に載せるため）だが、ハンドラ内で `getAccountFromSessionID` によりセッションを解決し、解決できなければ何も書かない（2.14） | ServerConfig依存 |
 | `/api/set_new_password` | 不要（リセットトークンで認可）。IP単位のレート制限あり | ServerConfig依存 |
+| `/api/add_user`, `/api/reset_password`, `/api/update_account_status`, `/api/update_account_passwordless_local_login` | `session_id` 必須 + **管理者権限（`IsAdmin`）必須** | ServerConfig依存 |
 | `/api/get_plugin_config_html`, `/api/post_plugin_config` | `session_id` 必須 + **管理者権限（`IsAdmin`）必須**（非管理者は 403。`target_user_id` で対象アカウントを指定可能。ADR-0714） | ServerConfig依存 |
 | その他全エンドポイント | `session_id` 必須（`/api/get_plugin_list` の `target_user_id` 指定時も管理者権限必須） | ServerConfig依存 |
 | `/api/open_directory`, `/api/open_file` | `session_id` 必須。加えて、セッションがこの PC から直接のログインで作られ（`IsLocalAppUser`）、そのリクエスト自身もこの PC から直接のとき（`isLocalAppRequest`）でなければ拒否 | ServerConfig依存 |
@@ -368,8 +425,8 @@ rep名だけで分けると「同名rep × 同一相対パス × 同一ファイ
 
 アカウントが `admin` 1件だけでパスワード未設定という初期状態のとき、`/` へのHTMLナビゲーションは
 `/register_first_account?reset_token=<UUID>` へ307リダイレクトされる。このトークンはadminを丸ごと取れる秘密なので、
-**接続元がループバックで、かつ転送ヘッダ（`X-Forwarded-For` / `X-Real-Ip` / `Forwarded` / `X-Forwarded-Host`）が
-付いていない場合に限って**渡す（`utils.go` の `ifRedirectResetAdminAccountIsNotFound`）。
+**接続元がループバックで、かつ転送ヘッダ（`forwardingHeaders` の15種）が1つも付いていない場合に限って**渡す
+（`utils.go` の `ifRedirectResetAdminAccountIsNotFound`。判定は `isTrustedLocalRequest`）。
 それ以外は通常のログイン画面を返す。ループバック以外から初回セットアップする場合は、
 起動時に標準出力へ出るURL（`close.go` の `printInitialSetupURLs`）を使う。
 
@@ -385,7 +442,7 @@ rep名だけで分けると「同名rep × 同一相対パス × 同一ファイ
 | CLI無効化 | `--disable_tls` フラグ |
 | 非TLSで外部bind | 起動時に標準出力へ警告を出す（起動は妨げない）。`close.go` の `printInsecureBindWarning` |
 
-Android 版は `$GKILL_HOME` が共有ストレージの `/sdcard/gkill` なので、証明書と秘密鍵も他のアプリや USB 接続から読める場所に置かれる（2.14）。
+Android 版は `$GKILL_HOME` が共有ストレージの `/sdcard/gkill` なので、証明書と秘密鍵も他のアプリや USB 接続から読める場所に置かれる（2.15）。
 
 ### 2.6 Web Push通知 (VAPID)
 
@@ -412,14 +469,14 @@ gkill には認証経路が2系統あり、CSRF に対する強さが異なる�
 
 | 経路 | 認証情報の送り方 | CSRF 耐性 |
 |---|---|---|
-| JSON API（`/api/*`） | `session_id` を**リクエストボディ**に入れる（`auth_middleware.go`） | 高い。クロスサイトから `Content-Type: application/json` の任意ボディを送るにはプリフライトが必要で、ブラウザが遮る |
+| JSON API（`/api/*`） | `session_id` を**リクエストボディ**に入れる（`auth_middleware.go`） | 高い。別のサイトのページは cookie の値を読めないので、本文に正しい `session_id` を入れられない |
 | ファイル配信（`/files/*`, `/zip_cache/*`） | **cookie**（`gkill_session_id`） | cookie 依存のため相対的に弱い |
 
 JSON API 側がボディで `session_id` を送る設計になっているため、CSRF トークンが無くても
 主要な書き込み操作は保護される。一方 cookie 側には以下の性質がある
 （`gkill-api.ts` の `set_session_id()` が `document.cookie` で設定している）。
 
-- `SameSite` / `Secure` / `HttpOnly` のいずれも指定していない
+- `SameSite=Lax` を付ける。`Secure` は https で開いているときだけ付ける（平文 HTTP で付けると cookie が保存されず、ログインできなくなる）
 - `max-age` が **400日**。サーバ側のセッション有効期限（30日）より長い
 - JavaScript から設定しているため `HttpOnly` は原理的に付けられない
 
@@ -566,11 +623,10 @@ Android APK 同梱の gkill_server はデータの保存先（`--gkill_home_dir`
 
 - **セッション有効期限**: API呼び出し時にセッションの `ExpirationTime` を検証。期限切れの場合は `ERR000373`（`AccountSessionExpiredError`）を返し、クライアント側でログイン画面にリダイレクトする（`gkill-api.ts` の `check_auth`）。
   **ただしログイン画面にいるときは飛ばさない**（`is_on_login_page(window.location.pathname)`）。
-  ログイン失敗は `check_auth` が見るのと**同じ範囲のコード**を通る（存在しないユーザIDは `ERR000002` `AccountNotFoundError`、
-  無効化されたアカウントは `ERR000238`）。そのまま移動すると `location.replace("/")` でページごと作り直され、
+  ログイン画面で受けた応答に `check_auth` が見るコード（`ERR000002` / `ERR000013` / `ERR000238` / `ERR000373`）が入っていたとき、そのまま移動すると `location.replace("/")` でページごと作り直され、
   ログイン画面がいま出したばかりのエラー表示が消えてしまう。利用者からは「画面が一瞬光って、理由も出ないまま元のまま」に見える。
   行き先は同じ `/` なので、飛ばさないことで失うものは無い（セッションIDのクリアだけは行う）
-- **ログインレート制限**: IP単位で15分間に10回までのログイン試行を許可。超過時は `ERR000374`（`LoginRateLimitError`）を返却。`loginRateLimiter` 構造体でスライディングウィンドウ方式を実装。ログインに成功したら、使った1回だけを取り消す（`refund`。それまでの失敗の回数は消さない）。転送ヘッダの付いたログイン（HTTP の MCP のログイン画面・リバースプロキシ）は、直接のログインと別の枠で数える（`loginRateLimitKey`。ヘッダの値は枠の名前に使わない）。インメモリのみで保存されないため、サーバー再起動でリセットされる
+- **ログインレート制限**: IP単位で15分間に10回までのログイン試行を許可。超過時は `ERR000374`（`LoginRateLimitError`）を返却。`loginRateLimiter` 構造体でスライディングウィンドウ方式を実装。ログインに成功したら、使った1回だけを取り消す（`refund`。それまでの失敗の回数は消さない）。転送ヘッダの付いたログイン（HTTP の MCP のログイン画面・リバースプロキシ）は、直接のログインと別の枠で数える（`loginRateLimitKey`。ヘッダの値は枠の名前に使わない）。インメモリのみで保存されないため、サーバー再起動でリセットされる。`/api/set_new_password`（15分10回）と `/api/local_auto_login`（15分120回。ログイン画面を開くたびに呼ばれるため）は、それぞれ別の枠で数える
 
 ### 3.6 クライアント側エラーコード（ERR9xxxxx）
 

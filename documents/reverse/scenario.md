@@ -130,11 +130,15 @@ flowchart TD
 
 ---
 
-# 第1部 — 日常利用シナリオ（ブラウザ / デスクトップ）
+# 第1部 — 日常利用シナリオ（PC のブラウザ）
 
 ## シナリオ1. 初回起動 〜 ログイン
 
 **物語：** ユーザが初めて gkill を起動する。サーバはデフォルト管理者 `admin`（パスワード無し・リセットトークン付き）を自動生成し、ユーザは最初のアカウント登録を経てログインする。
+
+**Windows インストーラーで始める場合：** 「クイックインストール」を選ぶと、アカウントの作成・サーバの起動・ログオン時に自動で起動するタスクの登録・「AI 連携」のページで選んだ AI アプリへの登録までを
+インストーラー（中身は `gkill_server setup`）が行う。作ったアカウントは「同じPCならパスワード不要」が有効なので、最後に開くブラウザは、パスワードを聞かずに gkill の画面になる。
+次からは、サインインすれば gkill が動いていて、スタートメニューから開くだけで使える。下の図は、`gkill_server` を自分で起動した場合の流れ。
 
 **裏で何が起きるか：**
 
@@ -162,7 +166,7 @@ sequenceDiagram
     Serve->>Serve: ListenAndServe(TLS) :9999
 
     Note over User,SesDAO: ── 初回アカウント登録 & ログイン ──
-    User->>UI: /register_first_account でパスワード設定
+    User->>UI: /register_first_account で自分のアカウントと<br>admin のパスワードを設定<br>（「同じPCならパスワード不要」も選べる）
     UI->>API: POST /api/set_new_password 等（reset token）
     User->>UI: ユーザID・パスワード入力
     UI->>API: POST /api/login<br>{user_id, password_sha256, locale_name}
@@ -170,13 +174,16 @@ sequenceDiagram
     API->>AccDAO: GetAccount(user_id)
     AccDAO-->>API: Account
     API->>API: IsEnable / PasswordResetToken==nil 検査
-    API->>API: password_sha256 を Argon2id で検証
-    API->>API: localhost 判定 (127.0.0.1/::1)
+    API->>API: password_sha256 を Argon2id で検証<br>（同じ PC の画面から・許可あり・空なら省く）
+    API->>API: ローカルアクセスの判定 (isTrustedLocalRequest)
     API->>SesDAO: AddLoginSession<br>(SessionID=UUID, ApplicationName="gkill", 30日)
     API->>SesDAO: urlog_bookmarklet 用セッションも確保
     API-->>UI: {session_id, messages}
-    UI-->>User: rykv などへ画面遷移
+    UI-->>User: 設定の「デフォルトの画面」へ遷移
 ```
+
+**2回目からのログイン：** 「同じPCならパスワード不要」を有効にした一般の利用者が1人だけなら、同じ PC で開くだけで `/api/local_auto_login` がセッションを返し、ログイン画面の入力は要らない。
+スマートフォンなどほかの端末では、今までどおりパスワードを入れる（[ADR-0715](../adr/0715-passwordless-login-from-the-same-pc.md)）。
 
 **関連：** ログインの単体詳細は [sequence-diagrams.md](sequence-diagrams.md) の「1. ログイン」、起動・DAO 構成は [program-spec.md](program-spec.md)。
 

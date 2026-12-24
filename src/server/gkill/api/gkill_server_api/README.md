@@ -22,7 +22,7 @@ gkill_server_api/
 ├── gzip_middleware.go               # /api/ 配下の応答を gzip 圧縮するミドルウェア
 ├── embed_static_server.go           # 埋め込んだ画面とマニュアルのファイルを、キャッシュ用のヘッダと gzip 付きで返す（ADR-0905）
 ├── web_manifest_theme.go            # PWA の manifest を、利用者のテーマ（Cookie）に合った色のもので返す
-├── unused_cache_schedule.go        # 使われなくなったキャッシュの整理を1日に1回行う（ADR-0232）
+├── unused_cache_schedule.go         # 使われなくなったキャッシュの整理を1日に1回行う（ADR-0232）
 ├── filter_local_only.go             # ローカルアクセス制限
 ├── write_response_status.go         # errors 配列から HTTP ステータスを決めて書く（エンコードより前に呼ぶ）
 ├── shared_file_authz.go             # 共有経路のファイル配信の認可（共有クエリ結果の許可一覧と比較）
@@ -30,10 +30,17 @@ gkill_server_api/
 ├── skill_errors.go                  # スキル API の判定用のエラー（dao/skills）→ エラーコード・HTTP ステータスへの変換（6ハンドラ共通）
 ├── kftl_idempotency.go              # KFTL 送信の再送の重複を防ぐキーの処理済み一覧（TTL 付きインメモリ）
 ├── get_kyous_mcp_helpers.go         # get_kyous_mcp v2 の補助（複合カーソル・フィルタ・group_by）
-├── utils.go                         # ユーティリティ関数（540+行）
+├── utils.go                         # ユーティリティ関数（約600行）
 ├── web_push.go                      # Web Push 通知送信
 ├── gkill_server_api_access_log.go   # アクセスログ
-├── gkill_server_api_rate_limit.go   # ログインレートリミット
+├── gkill_server_api_rate_limit.go   # ログインなどの試行回数の制限
+├── same_pc_request.go               # 同じ PC の画面から直接来た要求かの判定（ADR-0715）と、自動ログインの問い合わせの回数の制限
+├── new_account_dnote.go             # 新しいアカウントの集計ビュー（Dnote）の最初の定義
+├── open_command_exec.go             # 「フォルダを開く」「ファイルを開く」のコマンドの起動（_windows.go / _other.go は OS 別の部分）
+├── open_command_exec_windows.go / open_command_exec_other.go
+├── semantic_handler_helper.go       # 意味検索の API に共通の処理
+├── upload_photo_taken_time.go       # アップロードした写真の撮影日時（EXIF）の読み取り
+├── urlog_page_not_fetched.go        # ブックマークのページを取得できなかったことを伝える警告
 ├── plugin_content_html_cache.go     # プラグイン本文HTMLのキャッシュ（TTL・件数上限・singleflight）
 ├── plugin_target_user.go            # プラグイン設定・一覧の対象利用者の決定（他人の指定と設定画面は管理者だけ。実在確認）
 ├── kyou_bundle_collector.go         # 共有ページと「HTML で出力」の共通の収集（記録・型別データ・付随データ。リポストは列の記録の ID で絞る）
@@ -44,12 +51,12 @@ gkill_server_api/
 ├── export_plugin_html.go            # 出力: プラグイン固有の記録の本文を埋め込む（上限・警告 MSG000096）
 ├── export_sidecar.go                # 出力: 同名フォルダの中身（名前は内容ハッシュ）と ZIP
 ├── export_html_render.go            # 出力: 埋め込みの JSON の型とひな形への差し込み
-├── handle_*.go                      # 各エンドポイントのハンドラ（実装109ファイル + テスト30ファイル）
-└── *_test.go                        # テスト全87ファイル（handle_*_test.go 30本を含む。一覧は ABOUT_TEST.md）
+├── handle_*.go                      # 各エンドポイントのハンドラ（実装109ファイル + テスト31ファイル）
+└── *_test.go                        # テスト全88ファイル（handle_*_test.go 31本を含む。一覧は ABOUT_TEST.md）
 ```
 
-**合計: 240ファイル**（基盤42 + ハンドラ実装109 + テスト87 + README.md 1 + ABOUT_TEST.md 1）
-`.go` だけなら238ファイル。`handle_*.go` という名前のファイルは139あるが、うち30はテスト。
+**合計: 241ファイル**（基盤42 + ハンドラ実装109 + テスト88 + README.md 1 + ABOUT_TEST.md 1）
+`.go` だけなら239ファイル。`handle_*.go` という名前のファイルは140あるが、うち31はテスト。
 
 ## GkillServerAPI 構造体
 
@@ -65,8 +72,14 @@ type GkillServerAPI struct {
     device     string
     deviceErr  error
 
-    loginRateLimiter         *loginRateLimiter
-    passwordResetRateLimiter *loginRateLimiter
+    loginRateLimiter          *loginRateLimiter
+    passwordResetRateLimiter  *loginRateLimiter
+    localAutoLoginRateLimiter *loginRateLimiter
+
+    authSessionCacheOnce sync.Once
+    authSessionCacheRef  *authSessionCache
+
+    notificationTargetMutex sync.Mutex
 
     pluginContentHTMLCacheOnce sync.Once
     pluginContentHTMLCacheRef  *pluginContentHTMLCache
@@ -119,7 +132,9 @@ Web検索は既存の警告メッセージ、MCP検索は `warnings` で欠落�
 ### ログインレートリミット（`gkill_server_api_rate_limit.go`）
 
 IP アドレス単位で 15 分間に 10 回までのログイン試行を許可。超過時はエラーを返す。
-レートリミッタはログイン用（`loginRateLimiter`）とパスワードリセット用（`passwordResetRateLimiter`）の2本を持つ。ログインに成功した分は数えず、転送ヘッダの付いたログインは直接のログインと別の枠で数える（`refund`・`loginRateLimitKey`）。後者は `handle_set_new_password.go` から使う。
+レートリミッタは、ログイン用（`loginRateLimiter`）・パスワードリセット用（`passwordResetRateLimiter`。`handle_set_new_password.go` が使う）・
+自動ログインの問い合わせ用（`localAutoLoginRateLimiter`。`handle_local_auto_login.go` が使う。15分に120回まで）の3本を持つ。
+ログインに成功した分は数えず、転送ヘッダの付いたログインは直接のログインと別の枠で数える（`refund`・`loginRateLimitKey`）。
 
 ### プラグイン本文HTMLキャッシュ（`plugin_content_html_cache.go`）
 
@@ -158,19 +173,19 @@ IP アドレス単位で 15 分間に 10 回までのログイン試行を許可
 ## フロントエンドルーティング
 
 `serve.go` 内で Vue SPA のクライアントサイドルーティングに対応。
-`/rykv`、`/kftl`、`/mi`、`/kyou`、`/saihate`、`/playing`、`/mkfl`、`/shared_*`、`/set_new_password`、`/register_first_account`（旧 `/regist_first_account` も残置）、`/` の各パスに対して、
+`/rykv`、`/kftl`、`/mi`、`/kyou`、`/saihate`、`/playing`、`/mkfl`、`/dashboard`、`/rudbeckia`、`/simple_record_view`、`/shared_*`、`/set_new_password`、`/register_first_account`（旧 `/regist_first_account` も残置）、`/` の各パスに対して、
 埋め込み SPA の `index.html` を返す PathPrefix ルートを登録。
 
 ## ユーティリティ（`utils.go`）
 
-540+ 行の汎用ユーティリティ関数群:
-- ファイル操作（サムネイル・動画キャッシュ、GPS ログインポート）
-- ID 生成
-- GPX エクスポート
-- TLS 証明書ファイル生成
-- IP アドレス検出
-- ユーザリポジトリ初期化
-- Windows ファイルダイアログ連携
+約600行の汎用関数群:
+- ID の発行
+- アップロードするファイルの名前の決め方（使えない文字・同じ名前があるとき）
+- GPS ログから GPX の中身の組み立て
+- 新しい利用者のリポジトリの初期設定
+- TLS ファイルの場所、端末名、この PC の LAN 内の IP アドレスの取得
+- 利用者のファイルを配信するときのセキュリティヘッダ
+- ハンドラの中で認証する経路（アップロードなど）の共通の処理
 
 ## 開発ガイドライン
 

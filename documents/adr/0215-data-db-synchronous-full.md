@@ -90,7 +90,7 @@ NORMAL へ戻さない。
 ## Evidence
 
 `synchronous_bench_test.go`（100行, `-benchtime 20x -count 3`, 3回の中央値,
-Intel Core i7-10510U / 内蔵NVMe SSD）:
+ノート PC（8 論理コア）/ 内蔵 NVMe SSD）:
 
 | 書き方 | NORMAL(1) | FULL(2) | 差 |
 |---|---|---|---|

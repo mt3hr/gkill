@@ -90,12 +90,17 @@ $HOME/gkill/
 
 ## 3. デプロイ手順
 
+**動作環境（CPU）:** 配布している amd64 の実行ファイル（Windows 版・Linux の x86-64 版・Windows インストーラーと同梱プラグイン）は、AVX2 の使える CPU でだけ動く
+（`GOAMD64=v3` でビルドしている。[ADR-0906](../adr/0906-build-amd64-with-goamd64-v3.md)）。目安は Intel の Core i シリーズ第4世代以降と AMD の Ryzen 以降。
+Celeron・Pentium・Atom は新しいものでも対応していないことがある。対応していない CPU では、起動した直後に
+`This program can only be run on AMD64 processors with v3 microarchitecture support.` と出て終了する。インストーラーで入れた gkill はウィンドウを出さないので、
+起動しないときはインストール先の `gkill_server.exe` をコマンドプロンプトから実行して、この文が出るかを確かめる。ARM 版と、手元で `go install` したものは対象外。
+
 ### 3.1 Windows（デスクトップアプリ。廃止）
 
-デスクトップアプリ版 `gkill.exe`（go-astilectron のウィンドウ）は廃止した（[ADR-1008](../adr/1008-remove-desktop-app-gkill-exe.md)）。
-Windows では次のインストーラーか、`gkill_server.exe` を使う。専用のウィンドウの代わりは、ブラウザの「アプリとしてインストール」。
+Windows では次のインストーラーか、`gkill_server.exe` を使う。専用のウィンドウで開きたいときは、ブラウザの「アプリとしてインストール」を使う。
+以前のデスクトップアプリ版 `gkill.exe`（[ADR-1008](../adr/1008-remove-desktop-app-gkill-exe.md)）から移る人は、次の手順で移る。
 
-gkill.exe から移る人の手順:
 1. メモ帳の書きかけを保存してから gkill.exe を閉じる（書きかけと列の検索条件はブラウザの保存領域に入っていて、引き継がれない）
 2. インストーラーなら「クイックインストール」を選ぶ（今のアカウントをそのまま使う。「カスタム」で違うユーザ ID を入れると、空のアカウントができる）。zip の `gkill_server.exe` なら、起動する前に `gkill_server migrate` を実行する（gkill.exe は起動のたびに自動で実行していた）
 3. 古い `gkill.exe` と `$GKILL_HOME/lib/base_directory`（gkill.exe が Electron を置いていたフォルダ）は手動で消す
@@ -200,7 +205,7 @@ npm run release
 > `.claude/skills/gkill-build-test/SKILL.md` の「APK リリース署名」を参照。
 
 `release/` にできるもの（一覧の定義元は `src/tools/verify_release_artifacts.mjs` の `expectedArtifacts`。前のバージョンのファイルも残る）:
-- Windows: `gkill_setup_*.exe`（インストーラー）・`windows_amd64_gkill_*.zip`・`windows_amd64_gkill_server_*.zip`・`windows_amd64_gkill_plugins_*.zip`
+- Windows: `gkill_setup_*.exe`（インストーラー）・`windows_amd64_gkill_server_*.zip`・`windows_amd64_gkill_plugins_*.zip`
 - Linux: `linux_amd64_gkill_server_*.zip`・`linux_arm64_gkill_server_*.zip`・`linux_arm_gkill_server_*.zip`
 - Android / Wear OS: `gkill_*.apk`・`gkill_wear_companion_*.apk`・`gkill_wear_watch_*.apk`・`android_arm64_gkill_server_*.zip`・`android_arm_gkill_server_*.zip`
 - `gkill_sample_data_*.zip`（サンプルデータ）・`RELEASE_ATTESTATION_*.json`（ゲートの記録）・`SHA256SUMS_*.txt`（上の全部のハッシュ。検証が全部通ったときだけ書かれる）
@@ -258,7 +263,7 @@ cd src/wear_os
 
 ### 4.1 初回起動
 
-1. gkill_server（またはgkill）を起動
+1. gkill_server を起動
 2. 自動的に以下が作成される:
    - `$HOME/gkill/` ディレクトリ構造
    - 全設定データベース（configs/配下）
@@ -269,12 +274,12 @@ cd src/wear_os
 
 ### 4.2 初回アカウント登録とパスワード設定
 
-初回起動時の `admin` アカウントには `PasswordResetToken` が設定されているため、**パスワードなしではログインできない**。`PasswordResetToken` が非nilのアカウントは、ログイン処理でパスワード検証より前に `ERR000004`（`AccountPasswordResetTokenIsNotNilError`）で拒否される（`handle_login.go`）。
+初回起動時の `admin` アカウントには `PasswordResetToken` が設定されているため、**パスワードを設定するまでログインできない**（「同じPCならパスワード不要」の自動ログインの対象にもならない）。`PasswordResetToken` が非nilのアカウントは、ログイン処理でパスワード検証より前に `ERR000004`（`AccountPasswordResetTokenIsNotNilError`）で拒否される（`handle_login.go`）。
 
 **正しい初期導線：**
 1. **サーバーと同じマシンの**ブラウザで `http://localhost:9999` にアクセスすると初回アカウント登録画面（`/register_first_account`）に誘導される
-2. ここで `admin` のパスワードを設定して初回登録を完了する
-3. 以降は SHA256(パスワード) を送って認証する（サーバ側はその値をArgon2idで保存・検証する）
+2. ここで、自分が使うアカウントの ID・パスワードと、管理者 `admin` のパスワードを設定して初回登録を完了する
+3. 以降は自分のアカウントでログインする。画面は SHA256(パスワード) を送って認証する（サーバ側はその値をArgon2idで保存・検証する）
 
 **デフォルトではそもそも LAN の別マシンから届かない**（待受が `127.0.0.1:9999` で、届いても
 「ローカルアクセスのみ許可」が 403 にする）。他の端末から使うには、同じ端末で初回登録を済ませてから
@@ -282,8 +287,9 @@ cd src/wear_os
 
 **LAN の別マシンやスマートフォンからは自動誘導されない。** この 307 リダイレクトには
 `admin` を丸ごと取れてしまうリセットトークンが載るため、**接続元がループバックで、かつ
-転送ヘッダ（`X-Forwarded-For` / `X-Real-Ip` / `Forwarded` / `X-Forwarded-Host`）が付いていない
-場合にだけ**返す（`utils.go` の `ifRedirectResetAdminAccountIsNotFound`）。
+プロキシやトンネルが付ける転送ヘッダが1つも付いていない場合にだけ**返す（`utils.go` の `ifRedirectResetAdminAccountIsNotFound`）。
+見るヘッダは `X-Forwarded-For` / `Forwarded` / `CF-Connecting-IP` / `Via` など15種（`gkill_server_api_rate_limit.go` の `forwardingHeaders`。説明は
+[error-handling-and-security.md](error-handling-and-security.md) の「2.1.1 同じ PC からのパスワードなしログイン」）。
 それ以外からアクセスすると通常のログイン画面が出る。
 
 その場合は、**サーバー起動時に標準出力へ出るセットアップURL**を使う。
@@ -303,6 +309,15 @@ cd src/wear_os
 アカウントがほかにもあるときは、パスワードが未設定の利用者ごとに `/set_new_password?...` の URL が出る。
 Windows サービスなどで標準出力が見えない場合は、
 `gkill_server reset_password admin` を実行すればURLを取り直せる。
+リセットの URL の期限は72時間（`account.PasswordResetTokenTTL`）で、切れたら同じコマンドで出し直す。
+
+パスワードは8文字以上（登録と設定しなおしの画面で確かめる。`register-first-account-password.ts` の `MIN_PASSWORD_LENGTH`。ログインのときは見ない）。
+
+**同じPCならパスワード不要:** 初回登録の画面のチェック、または管理者の「アカウント管理」の画面で、利用者ごとに決められる。
+有効にした利用者は、gkill を動かしている PC のブラウザからなら、パスワードを入れずにログインできる。そういう一般の利用者がちょうど1人なら、
+gkill を開くだけで自動でログインする（[ADR-0715](../adr/0715-passwordless-login-from-the-same-pc.md)）。ほかの端末からは、今までどおりパスワードが要る。
+Windows インストーラーの「クイックインストール」は、新しく作ったアカウントでこれを有効にする。このとき管理者 `admin` のパスワードには乱数を設定し、どこにも残さない。
+`admin` で入る必要が出たら、`gkill_server reset_password admin` で URL を出して設定しなおす。
 
 ### 4.3 LAN の他端末から使う（LAN 公開）
 
@@ -337,7 +352,7 @@ gkill_server --gkill_home_dir <ホーム> migrate             # サーバを止�
   指しているファイルは変わらない（[ADR-0233](../adr/0233-repository-paths-follow-home.md)）
 - やることが無ければ何もしない（何度実行してもよい）。データのバージョンの記録が無い古いホームでも、やることが無ければそのまま起動できる
 - Android の APK は起動のたびに自分で `migrate` を実行する（失敗したらサーバを起動せず、その旨を表示する）。配布サンプルの `LAUNCH_GKILL_SAMPLE_DATA.bat` も起動前に実行する
-- Windows インストーラーの更新は `setup` が実行する（以前のデスクトップアプリ版 `gkill.exe` は起動のたびに自分で実行していたが、廃止した。ADR-1008）
+- Windows インストーラーの更新は `setup` が実行する
 - 手動でサーバを起動している環境（サービス・Termux・Raspberry Pi など）は、起動の手順に `migrate` を足すこと。足していないと更新後に起動しなくなる
   （Termux のセットアップスクリプト `src/installer/termux/gkill_termux_setup.sh` が置く `gkill-start` は、起動のたびに `migrate` を実行する）
 
@@ -356,6 +371,9 @@ gkill_server --gkill_home_dir <ホーム> migrate             # サーバを止�
 「DBを読めた者がログインできる」状態が続いてしまう。そのため包み直しではなく全員に再設定してもらう。
 
 発行したリセットURLは、移行のあとサーバを起動したときに標準出力へ出るので、**全アカウントぶんをメモしてからパスワードを設定しなおす**。
+設定しなおすパスワードは、前と同じものでもよい。URL の期限は72時間で、切れたら `gkill_server reset_password ユーザーID` で出し直す。
+
+`migrate` は続けて、スキーマを `1.2.0`（「同じPCならパスワード不要」の列を足す。値は全員オフ）まで進める。この手順ではパスワードは無効にならない。
 
 | 注意点 | 内容 |
 |---|---|
@@ -421,10 +439,10 @@ cp -r $HOME/gkill/tls/     /backup/gkill_tls_$(date +%Y%m%d)/   # TLS使用時�
 
 ```bash
 # 1. 登録済みリポジトリのパス一覧を設定DBから確認
-#    リポジトリ定義は configs/ 配下の設定DB（rep 一覧）に保存されている。
-#    アプリケーション設定画面（リポジトリ管理）でも一覧を確認できる。
-sqlite3 $HOME/gkill/configs/*.db "SELECT file FROM REP;" 2>/dev/null | sort -u
-#    （テーブル/カラム名は環境により異なる場合がある。設定画面での確認が確実）
+#    リポジトリ定義は configs/user_config.db の REPOSITORY 表にあり、FILE 列がパス。
+#    パスは $GKILL_HOME/... の形や、* の入った形（条件に合うファイルをまとめて指す）でも入っている。
+#    管理者の「アカウント管理」→「保存先割当」の画面でも確認できる。
+sqlite3 $HOME/gkill/configs/user_config.db "SELECT DISTINCT USER_ID, TYPE, FILE FROM REPOSITORY ORDER BY USER_ID, TYPE;"
 
 # 2. $HOME/gkill/ の外にあるリポジトリを個別にコピー（例）
 cp -r /path/to/external/repo/ /backup/gkill_external_repo_$(date +%Y%m%d)/
@@ -459,6 +477,8 @@ find /backup/gkill_configs_$(date +%Y%m%d) /backup/gkill_datas_$(date +%Y%m%d) \
 2. 復元前にハッシュマニフェストで破損がないか確認（`( cd /backup && sha256sum -c manifest_YYYYMMDD.sha256 )`）
 3. バックアップファイルを元のパスに上書きコピー（**外部リポジトリのパスも忘れずに**）
 4. gkill_server を再起動し、ログにエラーが無いこと・記録が検索できることを確認
+
+`caches/` は起動したあとに作り直されるので、復元に含めなくてよい（意味検索のデータだけは `generate_semantic_cache` で作り直す）。
 
 **別のフォルダへ復元しても、設定に書かれた保存先はそのまま使われる。** 記録の保存先が `$GKILL_HOME/...` の形なら復元した先を読み書きするが、
 絶対パス（`/home/〈ユーザー名〉/gkill/datas/...` など）で入っていると、**復元した先で書いた記録が元のデータへ入る**。
@@ -599,8 +619,8 @@ JSON形式。各行に以下のフィールド:
 
 **対処:**
 - キャッシュ無効化: `--cache_in_memory=false` で起動
-- キャッシュ上限調整: `--cache_clear_count_limit` でアイテム数を変更（デフォルト: 3000）
-- キャッシュ更新間隔: `--cache_update_duration` で変更（デフォルト: 1分）
+- キャッシュ更新間隔: `--cache_update_duration` で変更（デフォルト: 1分）。gkill の外でDBファイルが書き換わったときに、反映されるまでの間隔
+- ブラウザ側のキャッシュ: `--cache_clear_count_limit`（デフォルト: 3000）より多くの記録が更新されていたら、1件ずつではなくまとめて消す
 - API経由でキャッシュ更新: `POST /api/update_cache`
 - CLI: `gkill_server update_cache ユーザーID...` サブコマンド（他サブコマンドと同様に対象ユーザーIDの文字列配列を受け取る。**認証情報の指定は不要**。サーバーと同一マシンで実行する前提で、ローカルの `configs/account.db` から有効な管理者アカウントを自動選択し、その名義で有効期限5分のログインセッションを `configs/account_state.db` へ直接発行して使う）
 
@@ -672,9 +692,10 @@ VAPID鍵ペアは初回サーバー起動時に自動生成され、`server_conf
 
 | フラグ | デフォルト | 説明 | チューニング指針 |
 |---|---|---|---|
-| `--cache_in_memory` | `true` | インメモリキャッシュ | メモリ不足時は `false` に |
-| `--cache_clear_count_limit` | `3000` | キャッシュアイテム上限 | 大量データ時は増加、メモリ節約時は減少 |
-| `--cache_update_duration` | `1m` | キャッシュ更新間隔 | リアルタイム性重視なら短く、負荷軽減なら長く |
+| `--cache_in_memory` | `true` | 記録をメモリ上のDBにまとめて検索する | メモリ不足時は `false` に |
+| `--cache_reps_local` | `false` | 記録のDBを `caches/local_rep_cache/` へコピーして読む | 記録がNASなど遅い場所にあるとき `true` に |
+| `--cache_clear_count_limit` | `3000` | ブラウザに残した応答を1件ずつ消す上限。更新された記録がこれより多ければ、まとめて全部消す | 通常は変えない |
+| `--cache_update_duration` | `1m` | 外から書き換わったDBファイルを読み直す間隔 | 早く反映したいなら短く、負荷軽減なら長く |
 | `--goroutine_pool` | `NumCPU()` | goroutineプールサイズ | CPU数に応じて自動調整。手動設定も可 |
 | `--pre_load_users` | (なし) | 起動時にプリロードするユーザー | 頻繁にアクセスするユーザーを指定で起動後の初回アクセスが高速化 |
 
@@ -740,14 +761,15 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
 
 #### インメモリキャッシュ（CachedSQLite3Impl）
 
-`--cache_in_memory=true`（デフォルト）の場合、各リポジトリは`CachedSQLite3Impl`でラップされる。
+`--cache_in_memory=true`（デフォルト）の場合、データ型ごとに全部のリポジトリを1つの`CachedSQLite3Impl`へまとめる。
 
-**設計方針:**
-- `CachedSQLite3Impl`は内部にSQLite3の検索結果をメモリ上のキャッシュ（`[]KyouInterface`スライス）として保持する
-- キャッシュの有効期間は`--cache_update_duration`（デフォルト: 1分）。期限切れ後は次回アクセス時に再取得
-- キャッシュアイテム数が`--cache_clear_count_limit`（デフォルト: 3000）を超えるとキャッシュをクリアして再構築
-- 書き込み（ADD/UPDATE）後はキャッシュを即時無効化し、次回読み取り時に再構築する（古い内容がキャッシュに残るのを防ぐ）
-- `--cache_in_memory=false`にするとキャッシュなしで毎回SQLite3に直接クエリ（メモリ不足時の代替手段）
+- **実体は、利用者ごとに1つあるメモリ上のSQLite3のDB**（`gkill_repositories.go`の`CacheMemoryDB`）。データ型ごとに1つの表を作り、
+  全リポジトリの全行を入れる。行ごとにリポジトリ名（`REP_NAME`）を持つ。検索はこの表へのSQLで行い、元のDBファイルは読まない
+- **書き込みはその場で反映する。** 記録を追加・更新すると、元のDBに書いたあと、同じ内容をキャッシュの表にも足す
+  （`GkillRepositories`の`WriteThroughXxxCache`。[ADR-0203](../adr/0203-write-through-cache-not-reps-count.md)）。作り直しを待たずに検索に出る
+- **gkill の外でDBファイルが書き換わったとき**（ほかの端末との同期など）は、ファイルの監視が検出し、`--cache_update_duration`（デフォルト: 1分）ごとの
+  確認で読み直す。変わったリポジトリの無いデータ型は作り直さない（`LastUpdateCacheChanged`）。すぐに反映したいときは`update_cache`を実行する
+- `--cache_in_memory=false`にすると、この表を使わず毎回元のDBに直接クエリする（メモリ不足時の代替手段）
 
 #### ローカルキャッシュ（SQLite3ImplLocalCached）
 
@@ -879,7 +901,11 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
 | コマンド | 説明 |
 |---|---|
 | `gkill_server version` | バージョン・ビルド情報表示 |
-| `gkill_server idf` | ディレクトリファイルのインデックス作成。`-i`/`--ignore` で除外指定。**`gkill_server` にのみ登録**されており、デスクトップアプリ `gkill` からは使えない |
+| `gkill_server idf` | ディレクトリファイルのインデックス作成。`-i`/`--ignore` で除外指定 |
+| `gkill_server migrate [--dry_run]` | データの形を今のバージョンへ更新する。更新したバージョンを初めて起動する前に実行する（`main/common/migrate.go`。詳細は §4.4） |
+| `gkill_server setup` | Windows インストーラーが呼ぶ。サーバを止める → `migrate` → ログオン時タスクの登録 → プラグイン → 起動 → アカウント → AI 連携をまとめて行う（`main/common/setup.go`）。`--account quick\|custom\|keep`・`--plugins keep\|none\|<名前,...>`・`--ai_clients <列>` など。`setup detect` は、今ある有効な一般の利用者を出すだけで何も変えない |
+| `gkill_server plugin <install\|uninstall> <ユーザーID> <プラグイン名...>` / `plugin list <ユーザーID>` | 同梱プラグインを利用者のフォルダ（`plugins/<ユーザーID>/`）へ入れる・外す・一覧を出す（`main/common/plugin_install.go`）。入れ直しでは実行ファイルと `manifest.json` だけを入れ替え、設定は残す。`uninstall` は設定ごと消すが、保管したログ（`source_archive/`）は残す。コピー元は実行ファイルの隣の `plugins/`（`--from` で変えられる） |
+| `gkill_server ai_clients <detect\|add\|remove\|stop>` | AI アプリ（Claude Desktop・Claude Code・ChatGPT/Codex・Antigravity）の設定に gkill の MCP サーバを登録する・外す（`main/common/ai_clients.go`）。使い方は §3.1a の 6 と [mcp-setup-guide.md](mcp-setup-guide.md) |
 | `gkill_server dvnf` | DVNF処理（`get [dvnfPath]` / `copy src target` / `move src target`）。共通フラグ `--new`/`-n`、`--auto_create`、`--device`。この端末に有効な ServerConfig が無い場合は `--device` が必須。詳細は [dvnf-rep-type-spec.md](dvnf-rep-type-spec.md) |
 | `gkill_server generate_thumb_cache ユーザーID` | サムネイルキャッシュ生成 |
 | `gkill_server generate_video_cache ユーザーID` | 動画キャッシュ生成 |
@@ -891,14 +917,16 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
 | `gkill_server generate_semantic_cache <all\|ユーザーID...> [--rules_file <path>] [--max_minutes <分>] [--kinds <種類,...>] [--retry_failed] [--image_device <auto\|cpu>]` | 意味検索用のデータ（`caches/semantic_cache/`）を作る（稼働中サーバの HTTP クライアント。`main/common/generate_semantic_cache.go`）。詳細は §9.5 |
 | `gkill_server add_tag ユーザーID... --rules_file <path>` | 検索条件 JSON に一致する記録へタグを付ける（稼働中サーバの HTTP クライアント。`main/common/add_tag.go`） |
 | `gkill_server reset_password ユーザーID...` | 指定アカウントのパスワードを無効化し、リセットトークンを再発行してURLを表示する。account.db を直接開くのでサーバー稼働中でも実行できる。パスワードはArgon2idで保存されておりDBから復元できないため、**管理者がパスワードを忘れたときやトークンが期限切れになったときの唯一の復帰経路**（`main/common/password_admin.go`） |
-| `gkill_server mcp --kind <read\|write\|readwrite> [--transport stdio\|http] [--config <path>]` | MCP サーバを起動する（起動中の gkill_server への HTTP クライアント。**`gkill_server` にのみ登録**）。設定は `$HOME/gkill/configs/gkill_mcp.json`、ログは `logs/gkill_mcp_<kind>*.log`。詳細は §11 |
+| `gkill_server mcp --kind <read\|write\|readwrite> [--transport stdio\|http] [--config <path>]` | MCP サーバを起動する（起動中の gkill_server への HTTP クライアント）。設定は `$HOME/gkill/configs/gkill_mcp.json`、ログは `logs/gkill_mcp_<kind>*.log`。詳細は §11 |
 | `gkill_server mcp schema-budget [--update]` | tools/list のバイト量を上限のファイル `src/server/gkill/mcp/tool_schema_budget.json` と比べる。`--update` で上限を書き直す（ソースツリー上でだけ意味を持つ） |
 | `gkill_server install_tools [all\|ffmpeg\|vips\|semantic\|semantic_image] [--list\|--remove\|--ignore_path]` | ffmpeg / ffprobe・vips・文用と画像用の意味検索のモデルを `$HOME/gkill/tools/` へ入れる（`main/common/install_tools.go`。引数なしは `all` と同じで全部。Windows で約 1.3 GB。`catalog.go` の値）。`all` では、その環境で使えないものを理由を出して飛ばす（終了コード 0）。名前を指定したときは exit 1。何度実行してもよく、入っていれば通信しない。サーバは動いていてもよい。`--list` は1行1件で状態を出す（`tool=ffmpeg installed=1 source=gkill version=… path=…`）。失敗したら今までの状態のまま exit 1。詳細は §9.3・§9.5 |
-| `gkill_server autostart <register\|unregister\|start\|stop\|register_semantic_cache\|unregister_semantic_cache\|status>` | Windows のタスク（ログオン時に gkill を起動する・意味検索用のデータを毎日作る）を扱う（`main/common/autostart.go`。**`gkill_server` にのみ登録**）。`stop` と `unregister` は両方のタスクに働く。`status` は何も変えない。詳細は §3.1a・§9.5 |
+| `gkill_server autostart <register\|unregister\|start\|stop\|register_semantic_cache\|unregister_semantic_cache\|status>` | Windows のタスク（ログオン時に gkill を起動する・意味検索用のデータを毎日作る）を扱う（`main/common/autostart.go`）。`stop` と `unregister` は両方のタスクに働く。`status` は何も変えない。詳細は §3.1a・§9.5 |
 
 ## 11. MCP HTTPサーバーのデプロイ
 
-gkill MCP サーバーは3種類提供されている。いずれもOAuth 2.1認証で保護されたHTTPサーバーとして動作する。
+gkill MCP サーバーは3種類提供されている。どれも、AI アプリが子プロセスとして起動する stdio（デフォルト）と、OAuth 2.1 認証で保護された HTTP の2つの動かし方がある。
+この章は HTTP の説明。同じ PC の AI アプリから使うだけなら stdio でよく、登録は `gkill_server ai_clients add` か Windows インストーラーが行う（[mcp-setup-guide.md](mcp-setup-guide.md)）。
+stdio で同じ PC の gkill につなぐとき、「同じPCならパスワード不要」の利用者ならパスワードの指定も要らない（[ADR-0638](../adr/0638-stdio-mcp-self-issues-a-session-for-passwordless-accounts.md)）。
 
 | サーバー | ファイル | ツール数 | デフォルトポート | 用途 |
 |---|---|---|---|---|
@@ -929,7 +957,8 @@ MCP_TRANSPORT=http MCP_PORT=8810 MCP_OAUTH_ISSUER="https://<公開ホスト名>"
   gkill_server mcp --kind readwrite
 ```
 
-共通の環境変数 `GKILL_BASE_URL`, `GKILL_USER`, `GKILL_PASSWORD_SHA256` も必要。
+gkill_server が別の場所で動いているときは `GKILL_BASE_URL` も指定する。`GKILL_USER` と `GKILL_PASSWORD_SHA256` は HTTP では要らない
+（ツールは OAuth でログインした利用者のセッションで動く。切れてもこの2つでは入り直さない）。
 
 ### 11.2 環境変数
 

@@ -31,7 +31,7 @@ Go `testing` パッケージ（gkill 本体との通信は `mockClient`（`mock_
 | `file_link_test.go` | FileLinkStore（HTTPモード用の期限付きファイルリンクトークンの発行・解決・失効、`GET /files/{token}` 配信） |
 | `forwarded_for_test.go` | OAuth のログインを gkill へ中継するときだけ `X-Forwarded-For` を付けること（2テスト。ADR-0715）。`GkillClient.Post` が ctx に載った中継元をヘッダへコピーすること、実際のポートの `/oauth/authorize` への POST が外部の接続元を載せた ctx で利用者認証を呼ぶこと。付かないと、外へ開いたログイン画面から来た資格情報が gkill から同じ PC の要求に見えうる |
 | `upload_session_header_test.go` | アップロードの3経路にだけ、本文の `session_id` をヘッダ `X-Gkill-Session-ID` にも載せること（1テスト。ADR-0722）。載せないと 32MB を超えるアップロードが gkill に断られる |
-| `http_transport_test.go` | HttpTransport の `/mcp` 経路の統合・回帰（実ポートで OAuth→Bearer→tools を通す。Bearer 401、並行リクエストの user/session 分離、公開ファイル配信の nosniff / CSP sandbox、ボディ上限 413・明示タイムアウト・アクセスログのクエリ除去、scope 境界と `token_scope_rejected` のログ） |
+| `http_transport_test.go` | HttpTransport の `/mcp` 経路の統合・回帰（実ポートで OAuth→Bearer→tools を通す。Bearer 401、並行リクエストの user/session 分離、公開ファイル配信の nosniff / CSP sandbox、ボディ上限 413・明示タイムアウト・アクセスログのクエリ除去、scope 境界と `token_scope_rejected` のログ、ハンドラが panic しても -32603 を返して中身は応答に出さずログへ残し、次の要求は通ること） |
 | `caller_session_test.go` | トークンにひも付く gkill のセッションが切れたら、3サーバの `/mcp` が 401 `invalid_token` を返し、同じセッションのアクセストークンと更新トークンを破棄すること（更新は `invalid_grant`、別のセッションのトークンは残る）。`CallApi` / `FetchFile` が呼び出し側のセッションのときだけ、その記録を付けること（ADR-0639） |
 | `readme_examples_test.go` | README の ```json 例を実際の正規化処理（`NormalizeKyouArgs`）へ通し、README と実装が一致することを確かめる |
 | `status_tool_test.go` | ツール一覧の世代 `schema_revision`（`status_tool.go`）の計算と `gkill_status` への埋め込み |
@@ -53,7 +53,7 @@ Go `testing` パッケージ（gkill 本体との通信は `mockClient`（`mock_
 | `jsonobj/jsonobj_test.go` | 順序つき JSON（`JSON.stringify` 互換のシリアライズ・undefined の判定用の特別な値・キー順・`\b` `\f` の短い表記）。`func Test` 10本で `t.Run` を使わないので、上の件数には入らない |
 | `stdio_transport_test.go` | stdio のメッセージの区切り方の判定を、データの届き方を固定して確かめる。NDJSON の行のうしろに Content-Length 枠が続き**同じチャンクで届いた**ときに両方処理されること（先に `\r\n\r\n` を探す実装だと行ごと1つのヘッダと見なして両方とも失われる）、区切り方の混在、JSON でもヘッダでもない行を捨てて警告すること、不正な Content-Length の警告 |
 | `stdio_e2e_test.go` | stdio の全体を通したテスト。テストバイナリ自身を子プロセスにして NDJSON と Content-Length の両方の区切り方で initialize → tools/call → ping を通し、stdout に JSON-RPC 以外の行が無いこと・不正な行が stderr に警告されることを固定する |
-| `golden_test.go` | 旧 Node 実装から記録したゴールデン（`testdata/golden/`。要求の一覧 376 件）との**バイト一致**: tools/list（3サーバ）と `schema_revision`、tools/call の応答（stdio / http × 3サーバ）、gkill へ送った要求（パス・クエリ・Cookie・本文）。時刻・UUID・トークンは記録したときと同じ固定値の並び。ゴールデン自身が `jsonobj` で読んで書き直してもバイト単位で変わらないことも固定。ツールを意図して変えたときは `GKILL_MCP_UPDATE_GOLDEN=1 go test ./gkill/mcp/ -run Golden` で Go の出力へ書き直し、`git diff testdata/golden` を読んでからコミットする（Node 実装はもう無いので、以後は前回コミットした Go の出力との回帰検査になる） |
+| `golden_test.go` | 旧 Node 実装から記録したゴールデン（`testdata/golden/`。要求の一覧 378 件）との**バイト一致**: tools/list（3サーバ）と `schema_revision`、tools/call の応答（stdio / http × 3サーバ）、gkill へ送った要求（パス・クエリ・Cookie・本文）。時刻・UUID・トークンは記録したときと同じ固定値の並び。ゴールデン自身が `jsonobj` で読んで書き直してもバイト単位で変わらないことも固定。ツールを意図して変えたときは `GKILL_MCP_UPDATE_GOLDEN=1 go test ./gkill/mcp/ -run Golden` で Go の出力へ書き直し、`git diff testdata/golden` を読んでからコミットする（Node 実装はもう無いので、以後は前回コミットした Go の出力との回帰検査になる） |
 
 ### プラグインツール（3サーバ共通）
 

@@ -27,6 +27,7 @@ usecase/
 ├── rekyou.go            # ReKyou 追加・更新・履歴取得
 ├── mirekyou.go          # MiReKyou（既存記録のタスク化）追加・更新・履歴取得
 ├── git_commit_log.go    # GitCommitLog 取得
+├── cascade_delete.go    # 記録の連鎖削除と、一緒に消えるものの一覧
 ├── rep_names.go         # 全タグ名・全リポジトリ名取得
 └── write_rep_missing.go # 書き込み先 rep 未設定の GkillError（reason: write_rep_missing）
 ```
@@ -63,7 +64,7 @@ type UsecaseContext struct {
 
 書き込み系メソッドは `txID *string` パラメータを受け取る。
 - `txID == nil`: 通常書き込み（WriteXxxRep に直接追加）
-- `txID != nil`: トランザクション書き込み（TempReps に追加、後で CommitTX でコミット）
+- `txID != nil`: トランザクション書き込み（TempReps に追加、後で CommitTx でコミット）
 
 ## ファイル一覧（19ファイル）
 
@@ -71,7 +72,7 @@ type UsecaseContext struct {
 |---------|------|--------|
 | `usecase.go` | `UsecaseContext` 構造体定義、`NewUsecaseContext()` コンストラクタ | 1 |
 | `write_rep_missing.go` | `writeRepMissingError()` — その種別の書き込み先 rep が nil のときの GkillError（`WriteRepMissingError` ERR000422、kind `config` / reason `write_rep_missing`）。tx を使わない Add*/Update* が nil ポインタ参照で panic する前に返す | 1 |
-| `kyou.go` | Kyou 一覧検索（FindFilter 経由）、履歴取得 | 2 |
+| `kyou.go` | Kyou 一覧検索（FindFilter 経由）、履歴取得。類似検索の起点が使えないときの警告も作る（`similarKyouWarning()`） | 3 |
 | `kmemo.go` | Kmemo（テキストメモ）の追加・更新・履歴取得 | 3 |
 | `timeis.go` | TimeIs（タイムスタンプ）の追加・更新・履歴取得 | 3 |
 | `lantana.go` | Lantana（気分値 0-10）の追加・更新・履歴取得 | 3 |
@@ -86,9 +87,10 @@ type UsecaseContext struct {
 | `rekyou.go` | ReKyou（リポスト）の追加・更新・履歴取得・対象ID逆引き | 4 |
 | `mirekyou.go` | MiReKyou（既存記録のタスク化）の追加・更新・履歴取得・対象ID逆引き + 最新版アドレス更新（非公開） | 5 |
 | `git_commit_log.go` | GitCommitLog の取得 | 1 |
+| `cascade_delete.go` | 記録1件を、付いているタグ・テキスト・通知と、参照しているリポスト・リポストタスクごと削除する。画面と MCP が同じこの処理を使う（ADR-0636） | 14 |
 | `rep_names.go` | 全タグ名一覧・全リポジトリ名一覧の取得 | 2 |
 
-**合計: 69 関数**（コンストラクタ 1 + Add 系 12 + Update 系 13 + Get 系 24 + 非公開ヘルパ 4）
+**合計: 69 関数**（コンストラクタ 1 + Add 系 12 + Update 系 13 + Get 系 24 + 連鎖削除 3 + 非公開ヘルパ 16）
 
 ## エクスポート関数一覧
 
@@ -161,6 +163,14 @@ type UsecaseContext struct {
 | `GetNotificationHistoriesByNotificationID` | `notification.go` | Notification 変更履歴 |
 | `GetAllTagNames` | `rep_names.go` | 全タグ名一覧 |
 | `GetAllRepNames` | `rep_names.go` | 全リポジトリ名一覧 |
+
+### 連鎖削除（3関数）
+
+| 関数 | ファイル | 説明 |
+|------|---------|------|
+| `DeleteKyouCascade` | `cascade_delete.go` | 記録と、一緒に消えるものを1つのトランザクションで削除し、消したもの全部を返す |
+| `FindDeleteKyouCascadeTargets` | `cascade_delete.go` | 削除すると一緒に消えるものの一覧を返す。何も書かない（ADR-0721） |
+| `CascadeDeleteEntityOf` | `cascade_delete.go` | 連鎖削除の起点にできる `data_type` をエンティティ名にする |
 
 ## アーキテクチャ上の位置
 

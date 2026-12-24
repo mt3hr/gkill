@@ -136,11 +136,18 @@ graph LR
 
 | UC-ID | ユースケース名 | API エンドポイント |
 |-------|---------------|------------------|
-| UC-0101 | ログインする | `Login` |
+| UC-0101 | ログインする | `Login`, `LocalAutoLogin`（同じ PC からの自動ログイン） |
 | UC-0102 | ログアウトする | `Logout` |
 | UC-0103 | パスワードリセットする | `ResetPassword` |
 | UC-0104 | 新パスワード設定する | `SetNewPassword` |
 | UC-0105 | アカウント作成する | `AddAccount` |
+
+**同じ PC からのパスワードなしログイン（UC-0101 の別の流れ。[ADR-0715](../adr/0715-passwordless-login-from-the-same-pc.md)）:**
+
+- 「同じPCならパスワード不要」が有効な利用者は、gkill_server を動かしている PC のブラウザからなら、パスワード欄を空にしたままログインできる。
+- そういう一般の利用者がちょうど1人だけなら、ログイン画面を開くだけで自動でログインする（`/api/local_auto_login`）。自分でログアウトしたあとは、手動でログインし直すまで自動ではログインしない。
+- 許可するかどうかは、初回登録の画面のチェックと、管理者の「アカウント管理」の画面で決める（`UpdateAccountPasswordlessLocalLogin`）。デフォルトは無効で、Windows インストーラーのクイックインストールが作るアカウントだけは有効。
+- ほかの端末・トンネルやリバースプロキシを通った要求は対象外で、パスワードが要る。
 
 ### 2.2 情報記録（KFTL 経由）
 
@@ -183,14 +190,18 @@ Kmemo, KC, Lantana, Mi, Nlog, TimeIs, URLog + Tag, Text
 
 ### 2.5 情報削除（論理削除）
 
-削除は編集エンドポイントで `IS_DELETED=true` を設定することで実現。
-専用の Delete エンドポイントは存在しない（Append-Only 方式）。
+削除は、`IS_DELETED=true` の行を足すことで実現する（Append-Only 方式。元の行は残る）。使う API は消すものによって違う。
 
-ただし Kyou の削除は**単独の update 1本では終わらない**。画面から Kyou を削除すると、付随する Tag / Text / Notification と、その Kyou を参照している ReKyou / MiReKyou も同じ操作で連鎖して論理削除される。処理はサーバの1実装（`/api/delete_kyou_cascade` → `usecase.DeleteKyouCascade`）で、画面（`classes/cascade-delete-kyou.ts`）と MCP の `gkill_delete_kyou`（デフォルトで連鎖）が同じものを使う（[ADR-0636](../adr/0636-cascade-delete-on-the-server.md)）。消す順序は「付随データ → 参照元（深い方から）→ Kyou 自身」で、**Kyou 自身が最後**。検索は参照先が削除済みの ReKyou を結果から外すため、探索を全部終えてから書く。全件を1つの tx に追加し CommitTx で確定する（1つの SQLite トランザクション。[ADR-0219](../adr/0219-commit-tx-is-one-sqlite-transaction.md) / [ADR-0410](../adr/0410-bundle-multi-write-operations-in-tx.md)）ので、全部消えるか何も消えないかのどちらか。関連エラーコードはサーバの `ERR000445`〜`ERR000451`（深さ超過は `ERR000451`）と、画面側の想定外の失敗 `ERR900094 cascade_delete_failed`。
+| 消すもの | API |
+|---|---|
+| Kyou（記録） | `/api/delete_kyou_cascade`（`DeleteKyouCascade`）。確認ダイアログに出す「一緒に消えるもの」は `/api/get_delete_kyou_cascade_targets` |
+| タグ・テキスト・通知だけ | それぞれの更新 API（`UpdateTag` / `UpdateText` / `UpdateNotification`）に `IS_DELETED=true` を渡す |
+
+Kyou の削除は1件だけでは終わらない。画面から Kyou を削除すると、付随する Tag / Text / Notification と、その Kyou を参照している ReKyou / MiReKyou も同じ操作で連鎖して論理削除される。処理はサーバの1実装（`/api/delete_kyou_cascade` → `usecase.DeleteKyouCascade`）で、画面（`classes/cascade-delete-kyou.ts`）と MCP の `gkill_delete_kyou`（デフォルトで連鎖）が同じものを使う（[ADR-0636](../adr/0636-cascade-delete-on-the-server.md)）。消す順序は「付随データ → 参照元（深い方から）→ Kyou 自身」で、**Kyou 自身が最後**。検索は参照先が削除済みの ReKyou を結果から外すため、探索を全部終えてから書く。全件を1つの tx に追加し CommitTx で確定する（1つの SQLite トランザクション。[ADR-0219](../adr/0219-commit-tx-is-one-sqlite-transaction.md) / [ADR-0410](../adr/0410-bundle-multi-write-operations-in-tx.md)）ので、全部消えるか何も消えないかのどちらか。関連エラーコードはサーバの `ERR000445`〜`ERR000451`（深さ超過は `ERR000451`）と、画面側の想定外の失敗 `ERR900094 cascade_delete_failed`。
 
 詳細は [sequence-diagrams.md](sequence-diagrams.md) の「Kyou データ削除（論理削除・連鎖削除）」と [activity-diagrams.md](activity-diagrams.md) の「Kyou 連鎖削除フロー」を参照。
 
-> **注:** UC-05xx は欠番です。削除操作は専用エンドポイントを持たず、UC-04xx（編集）の `IS_DELETED=true` 設定として実現されるため、独立したユースケースIDを付与していません。
+> **注:** UC-05xx は欠番です。削除は UC-04xx（編集）と同じ「新しい行を足す」操作の1つとして扱い、独立したユースケースIDを付与していません。
 
 ### 2.6 メタデータ操作
 
@@ -224,6 +235,15 @@ Kmemo, KC, Lantana, Mi, Nlog, TimeIs, URLog + Tag, Text
 | UC-0715 | 全リポジトリ名を取得する | `GetAllRepNames` |
 | UC-0716 | 保存済み検索条件を呼び出して検索する | `GetKyous`（rykv/mi サイドバーの呼び出しFABから選択し、QueryEditorSidebar へ適用。ホットリロードONなら自動検索） |
 | UC-0717 | 集計ビューに相関グラフを追加・編集・削除する | `GetKyous`（既存トレンド集計と `DnoteCorrelationAggregator` によるクライアント側処理）+ `UpdateApplicationConfig`（定義保存） |
+
+**UC-0701 の検索のしかた（同じ `GetKyous` の条件の違い）:**
+
+- **意味検索** — キーワード欄を「意味」に切り替えると、語の一致ではなく文の意味の近さで探し、近い順にも並べられる（`FindQuery.semantic_text`。計算はサーバの中だけで行い、外部へは送らない。
+  [ADR-0118](../adr/0118-semantic-search-runs-in-process.md)）。モデルを `install_tools` で入れていないときや「意味検索を使わない」設定のときは、使えないことを画面に出す。
+- **類似検索** — 記録のメニューの「類似検索」から、その記録に内容が似た記録を探す（`FindQuery.similar_kyou_id`。[ADR-0126](../adr/0126-similar-records-are-a-search-condition.md)）。結果は rykv では新しい列、ほかの画面ではダイアログに出る。
+- **関連する記録** — 同じ日時や内容の近さから、1件の記録の周りの記録をまとめて返す（`/api/get_related_kyous`。MCP の `gkill_get_related_kyous` も使う）。
+- **カレンダー表示** — rykv と mi の右側のカレンダーは、日ごとの件数（件数表示）と、記録の中身を日ごと・時刻ごとに並べた表示（カレンダー表示）を切り替えられる。
+- **記録ビュー**（`/simple_record_view`） — 日付を選んで1日ぶんの記録を読む画面。画面の説明は [screen-specs.md](screen-specs.md) の「2.15 記録ビュー」。
 
 ### 2.8 ファイルアップロード
 
@@ -322,7 +342,7 @@ MCP にスキルを削除するツールは公開していない（`gkill_delete
 **事後条件:** ログアウトされている
 
 **基本フロー:**
-1. アクターはアプリケーションタイトルプルダウンからログアウトを選択する
+1. アクターは設定画面・ダッシュボード・さいはてのいずれかの「ログアウト」ボタンを押し、確認ダイアログで確定する
 2. アプリケーションはログアウト処理を行う 【例外B】
 3. アプリケーションはログイン画面を表示する
 

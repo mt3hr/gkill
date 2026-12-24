@@ -19,7 +19,7 @@ SDK は gkill 本体と別プロセスで動くプラグイン側のライブラ
 | `i18n_test.go` | 7 | 多言語（ADR-0323）。SDK の訳7言語のキー・空値・差し込む値の名前が揃うこと、言語コードの正規化（`ja-JP` / `ja_JP.UTF-8` / `zh-Hans-CN`）、OS の言語の判定（Windows の API → Android の getprop → 環境変数。`C` / `POSIX` は飛ばし、7言語以外は英語）、config の `language` が OS より優先されること、設定画面の入力の読み取りと `ApplyLanguage`、`lang → en → ja → キー` の順に探すこと、`CheckCatalog` が欠け・空値・差し込む値の名前の食い違いを見つけること |
 | `sdk/i18n_testmain_test.go`・`chatview/i18n_testmain_test.go`・`configview/i18n_testmain_test.go` | 0 | `TestMain` で OS の言語を日本語に固定する（CI の `LANG=C.UTF-8` でデフォルトの出力が英語に変わり、日本語の文言を見るテストが失敗しないように） |
 | `config_test.go` | 4 | `EnsureConfig()`（`TestEnsureConfig_*`） |
-| `source_test.go` | 18 | `OpenSources()` の ZIP スキャン（`TestOpenSources_*` ほか） |
+| `source_test.go` | 20 | `OpenSources()` の ZIP スキャン（`TestOpenSources_*` ほか） |
 | `source_archive_test.go` | 9 | 取り込み元のログの保管 `PrepareSources()`（ADR-0324。下の「source_archive_test.go」節） |
 | `source_presence_test.go` | 10 | 見つからない取り込み元が「消えた」か「今は確かめられない」かの判定 `SplitMissing()`（ADR-0325。下の「source_presence_test.go」節） |
 | `cache_path_test.go` | 5 | `CacheDBPath()` / `IsSafePathElement()`（`TestCacheDBPath_*`） |

@@ -40,7 +40,7 @@ Vitest
 | `src/client/__tests__/unit/datas/playing-time-is-config.test.ts` | PlayingTimeIsConfig（実行中検索条件: playing検索のカスタム条件。parse/to_json のラウンドトリップ） |
 | `src/client/__tests__/unit/datas/rep-type-map.test.ts` | RepTypeローカライズマップ・ApplicationConfig未定義RepType自動追加時の表示名ローカライズ |
 
-上記に加えて、エンティティ横断のテストが3つある。
+上記に加えて、型ごとではなく共通の処理を見るテストがある。
 
 | ファイル | テスト内容 |
 |---------|-----------|

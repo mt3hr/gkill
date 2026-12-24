@@ -84,11 +84,24 @@ type GkillMessage struct {
 
 | コード範囲 | カテゴリ |
 |-----------|---------|
-| `ERR000001` 〜 `ERR000421` | アカウント・認証（ログイン、パスワードリセット等） |
-| `ERR000023` 〜 `ERR000095` | CRUD 操作（Add, Update, Get, NotFound — 全データ型） |
-| `ERR000098` 〜 `ERR000199` | 複合操作（共有リスト、MiSharedTasks、GPSLog 等） |
-| `ERR000203` 〜 `ERR000280` | 拡張機能（KFTL、通知、構造体、Danote） |
-| `ERR000300` 〜 `ERR000407` | 新機能（KC 数値記録、トランザクション、ZIP ブラウズ、レートリミット、プラグイン、ReKyou/MiReKyou の対象ID逆引き） |
+| `ERR000001` 〜 `ERR000017` | アカウント・認証（ログイン、ログアウト、パスワードリセット、セッション） |
+| `ERR000018` | リポジトリを読み込めない |
+| `ERR000019` 〜 `ERR000097` | 記録・タグ・テキストの追加と更新（リクエスト / レスポンス不正、無い、既にある） |
+| `ERR000098` 〜 `ERR000139` | 記録・タグ・テキスト・名前の一覧の取得 |
+| `ERR000140` 〜 `ERR000157` | 設定の取得、ファイルと GPS ログのアップロード |
+| `ERR000178` 〜 `ERR000191` | アカウントの管理、利用者のリポジトリの更新、GPS ログの取得 |
+| `ERR000194` 〜 `ERR000215` | 共有リスト |
+| `ERR000216` 〜 `ERR000222` | TLS ファイルの生成、端末名の取得 |
+| `ERR000223` 〜 `ERR000254` | ファイルの記録（IDFKyou）、設定の更新、リポジトリの一覧、無効なアカウント |
+| `ERR000255` 〜 `ERR000266` | 共有の更新と共有ページの検索、実行中の打刻 |
+| `ERR000267` 〜 `ERR000290` | Web Push の登録、通知の記録 |
+| `ERR000291` 〜 `ERR000299` | フォルダ・ファイルを OS で開く、リポジトリの再読み込み |
+| `ERR000300` 〜 `ERR000304` | Dnote |
+| `ERR000305` 〜 `ERR000317` | KC（数値記録）、更新されたデータの取得 |
+| `ERR000318` 〜 `ERR000345` | トランザクション（commit_tx / discard_tx） |
+| `ERR000346` 〜 `ERR000376` | TLS ファイルが無い、メモ帳（KFTL）の送信、MCP 向けの取得、キャッシュ更新、更新系の書き込み失敗、セッション切れ、レートリミット、ZIP ブラウズ |
+| `ERR000377` 〜 `ERR000386` | プラグイン、相対パスでのファイルの取得 |
+| `ERR000390` 〜 `ERR000407` | MiReKyou、ReKyou / MiReKyou の対象ID逆引き |
 | `ERR000408` 〜 `ERR000409` | アカウント運用の防護（リセットトークンの期限切れ、自分自身の無効化の拒否） |
 | `ERR000410` | 検索そのものの失敗（repのSQLエラーなど、個別のGkillErrorが付かない失敗に使う） |
 | `ERR000411`, `ERR000412` | MCP向けrep一覧（get_rep_infos_mcp）のリクエスト/レスポンス不正 |
@@ -98,7 +111,8 @@ type GkillMessage struct {
 | `ERR000419` 〜 `ERR000421` | commit_tx の ROLLBACK（何も書かれていない）、`parse_kftl_text` のリクエスト不正 / サーバ側失敗 |
 | `ERR000422` | 書き込み先 rep 未設定（500 だが kind `config` / reason `write_rep_missing`。以前は nil ポインタ panic） |
 | `ERR000423` | メモ帳（KFTL）の再送キー `idempotency_key` を別の本文で使い回した（409）。同じ本文なら元の `created[]` を `replayed:true` で返す |
-| `ERR000424` 〜 `ERR000451` | スキル（`$GKILL_HOME/skills/<user_id>/<name>/`。ADR-0634）の API。リクエスト不正（400）・スキルやファイルが無い（404）・名前 / パス / SKILL.md / zip の不正（400）・既にある / revision の食い違い（409）・SKILL.md 単独の削除（400）・操作ごとのサーバ側失敗（500） |
+| `ERR000424` 〜 `ERR000444` | スキル（`$GKILL_HOME/skills/<user_id>/<name>/`。ADR-0634）の API。リクエスト不正（400）・スキルやファイルが無い（404）・名前 / パス / SKILL.md / zip の不正（400）・既にある / revision の食い違い（409）・SKILL.md 単独の削除（400）・操作ごとのサーバ側失敗（500） |
+| `ERR000445` 〜 `ERR000451` | 記録の連鎖削除（`/api/delete_kyou_cascade`・`/api/get_delete_kyou_cascade_targets`。ADR-0636）。リクエスト不正（400）・応答の JSON 化の失敗（500）・処理の失敗（500）・記録が無い（404）・もう削除済み（409）・削除できない種類（400）・参照のたどりすぎ（500） |
 | `ERR000452` 〜 `ERR000456` | 画面の HTML 出力（rykv / mi、`/api/export_kyou_html`）。リクエスト不正（400）・選べない組み合わせ（400）・応答の JSON 化の失敗（500）・出力用のひな形が embed に無い（500）・組み立ての失敗（500） |
 | `ERR000457` 〜 `ERR000459` | 「同じ PC ならパスワード不要」のフラグの付け外し（`/api/update_account_passwordless_local_login`。ADR-0715）。リクエスト不正（400）・応答の JSON 化の失敗（500）・account.db へ書けない（500） |
 | `ERR000460` 〜 `ERR000462` | 同じ PC の自動ログイン（`/api/local_auto_login`。ADR-0715）。リクエスト不正（400）・応答の JSON 化の失敗（500）・アカウント一覧を読めない（500）。対象がいない・同じ PC でないときはエラーにせず、セッション無しで成功を返す |
@@ -113,9 +127,9 @@ type GkillMessage struct {
 | `ERR000481` | 「フォルダを開く」「ファイルを開く」のコマンドを起動できない（500） |
 | `ERR000482` | Web Push の登録に付いてきた公開鍵が、サーバの今の公開鍵と違う（409。作り直す前の購読は送信に使われないので登録しない） |
 
-`ERR9000xx` 台はフロントエンドだけで番号を振るコードで、Go 側の `error_codes.go` には存在しない（定義元は `src/client/classes/api/message/gkill_error.ts`、現在103定数）。番号が衝突しないよう範囲を分けてあるので、Go 側でこの範囲を使ってはならない。
+`ERR9000xx` 台はフロントエンドだけで番号を振るコードで、Go 側の `error_codes.go` には存在しない（定義元は `src/client/classes/api/message/gkill_error.ts`、現在108定数）。番号が衝突しないよう範囲を分けてあるので、Go 側でこの範囲を使ってはならない。
 
-## メッセージコード体系（98 コード）
+## メッセージコード体系（99 コード）
 
 | コード範囲 | カテゴリ |
 |-----------|---------|
@@ -124,7 +138,8 @@ type GkillMessage struct {
 | `MSG000025` 〜 `MSG000040` | Get 操作成功 |
 | `MSG000041` 〜 `MSG000074` | 設定・アップロード・KC・トランザクション |
 | `MSG000075` 〜 `MSG000090` | KFTL、MCP、キャッシュ、通知、ZIP ブラウズ、ReKyou/MiReKyou の対象ID逆引き、プラグイン検索失敗の警告、MCP向けrep一覧、rep読み込み失敗の警告 |
-| `MSG000091` 〜 `MSG000094` | スキルのアップロード（置き換え）・ファイルの書き込み・削除の成功（ADR-0634） |
+| `MSG000091` 〜 `MSG000093` | スキルのアップロード（置き換え）・ファイルの書き込み・削除の成功（ADR-0634） |
+| `MSG000094` | 記録の連鎖削除の成功（ADR-0636） |
 | `MSG000095` | 画面を HTML へ出力できた（rykv / mi） |
 | `MSG000096` | HTML へ出力できたが一部を含められなかった（合計サイズの上限を超えるメディア・読めなかったファイル・プラグインの本文）。Level は warning で、成功の通知と並べて messages へ載る |
 | `MSG000097` | 「同じ PC ならパスワード不要」のフラグを付け外しした（ADR-0715） |
@@ -137,7 +152,7 @@ type GkillMessage struct {
 | `MSG000105` | 起点の記録に、比べられる文も画像も無い（気分値など）。0 件。Level は warning（ADR-0126） |
 | `MSG000106` | ブックマークは保存したが、ページを取得できず、題名や説明を入れられなかった。Level は warning |
 
-`MSG000088`（プラグイン検索失敗）と `MSG000090`（rep 読み込み失敗）は `Level: warning` で返す。成功はしたが対処が要る通知で、Web は閉じるまで残す（info は 2.5 秒で消える）。
+`MSG000088`（プラグイン検索失敗）と `MSG000090`（rep 読み込み失敗）、上の表に「Level は warning」と書いたもの（`MSG000096`・`MSG000100`・`MSG000101`・`MSG000103` 〜 `MSG000106`）は `Level: warning` で返す。成功はしたが対処が要る通知で、Web は閉じるまで残す（info は 2.5 秒で消える）。
 
 ## HTTP ステータスコードとの関係
 
@@ -147,14 +162,14 @@ type GkillMessage struct {
 | HTTP ステータス | 割り当てているエラーコード | 件数 |
 |----------------|--------------------------|------|
 | 200 | （`errors` が空のとき） | — |
-| 400 | `Invalid*RequestDataError` ほか入力値のバリデーション失敗 | 112 |
+| 400 | `Invalid*RequestDataError` ほか入力値のバリデーション失敗 | 121 |
 | 401 | `AccountSessionNotFoundError` / `AccountSessionExpiredError` / `AccountInvalidPasswordError` / `AccountNotFoundError` | 4 |
 | 403 | `AccountNotHasAdminError` / `AccountDisabledError` / `LocalOnlyAccessDeniedError` ほか | 6 |
-| 404 | `NotFound*` / `TargetAccountNotFoundError` | 21 |
-| 409 | `AlreadyExist*` / `AccountPasswordResetTokenIsNotNilError` / `SubmitKFTLTextIdempotencyKeyConflictError` | 20 |
+| 404 | `NotFound*` / `TargetAccountNotFoundError` ほか | 22 |
+| 409 | `AlreadyExist*` / `AccountPasswordResetTokenIsNotNilError` / `SubmitKFTLTextIdempotencyKeyConflictError` ほか | 24 |
 | 413 | `RequestBodyTooLargeError`（認証前ボディの上限超過。`writeGkillErrorResponse` 経由で JSON 本文つきで返る） | 1 |
 | 429 | `LoginRateLimitError` | 1 |
-| 500 | `Get*` / `Add*` / `Update*` / `Delete*` / `CommitTx*` / `Invalid*ResponseDataError` / `WriteRepMissingError` ほか | 253 |
+| 500 | `Get*` / `Add*` / `Update*` / `Delete*` / `CommitTx*` / `Invalid*ResponseDataError` / `WriteRepMissingError` ほか | 262 |
 
 **エラーコードを足したら表にも1行足すこと。** `http_status_test.go` が
 `error_codes.go` をソーススキャンして未分類のコードがあれば失敗する（kind は `KindOf` がステータスから導くので、

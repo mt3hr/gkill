@@ -37,8 +37,8 @@ type Option struct {
 
 | TimeLength | フォーマット | 精度 | 例 |
 |---|---|---|---|
-| 8 | `YYYYMMDD` | 日単位 | `20260319` |
-| 6 | `YYYYMM` | 月単位 | `202603` |
+| 8 | `YYYYMMDD` | 日単位 | `20240101` |
+| 6 | `YYYYMM` | 月単位 | `202401` |
 | 4 | `YYYY` | 年単位 | `2026` |
 | 0 | なし | タイムスタンプなし | — |
 
@@ -48,10 +48,10 @@ type Option struct {
 
 ```
 # Name=data, Device=desktop, TimeLength=8, Extension=.db
-data_desktop_20260319.db
+data_desktop_20240101.db
 
 # Name=kmemo, Device=phone, TimeLength=6, Extension=.db
-kmemo_phone_202603.db
+kmemo_phone_202401.db
 
 # Name=backup, Device=server, TimeLength=4
 backup_server_2026
@@ -80,7 +80,7 @@ backup_server_2026
 
 ### DVNFコマンド（CLI）
 
-`gkill dvnf` サブコマンドで以下の操作が可能です。
+`gkill_server dvnf` サブコマンドで以下の操作が可能です。
 
 | コマンド | 引数 | 説明 |
 |---|---|---|
@@ -399,7 +399,7 @@ DVNFコマンドでGPXファイルをアップロード後、`/api/upload_gpslog
 
 ## 11. DVNFコマンドの使用例
 
-`gkill dvnf` サブコマンドの実際の使用例：
+`gkill_server dvnf` サブコマンドの実際の使用例：
 
 ```bash
 # dvnfのルートフォルダのパスを取得する

@@ -2,7 +2,7 @@
 
 ## 概要
 
-`gkill/api/gkill_server_api/` パッケージのテスト。`gkill/api/` から移動された HTTP API ハンドラ層（handle_*.go 実装100ファイル）に対する統合テストを含む。テストファイルは全58本（うち handle_*_test.go は24本）。
+`gkill/api/gkill_server_api/` パッケージのテスト。`gkill/api/` から移動された HTTP API ハンドラ層（handle_*.go 実装109ファイル）に対する統合テストを含む。テストファイルは全88本（うち handle_*_test.go は31本）。
 
 ## テストフレームワーク
 
@@ -33,13 +33,13 @@ Go `testing` パッケージ
 | `handle_get_idf_kyou_by_relative_path_test.go` | Markdown 相対リンクの IDFKyou 解決ハンドラ（同一 Rep 内解決、パストラバーサル防止） |
 | `handle_zip_cache_file_serve_test.go` | `/zip_cache/` の利用者分離（他人のキャッシュを読めないこと、ユーザーごとに分かれていない旧レイアウトを配信しないこと、`../` / `..%2F` で抜けられないこと、セッション無し・不正セッションの拒否）と、利用者ファイル配信のセキュリティヘッダ（後述）、ZIP展開物一覧の種別フラグ（`TestBuildZipEntriesMediaFlags`、後述） |
 | `handle_browse_zip_contents_replaced_test.go` | 同じ名前のまま ZIP を差し替えると、新しい中身と新しい URL が返ること（展開先の名前がパスだけで決まっていたときは、古い中身が出続けた）。キャッシュの管理ファイルを `/zip_cache/` から配信しないこと（ADR-0232） |
-| `unused_cache_schedule_test.go` | 使われなくなったキャッシュの定期的な整理（ADR-0232）。記録先を読み込んでいない利用者のサムネイルには触らないこと・30日目に消えること・サーバの停止と一緒に終わること・画面からキャッシュを消した後に前の日付を引き継がないこと・切り離された rep があるときに意味検索のデータを消さないこと |
+| `unused_cache_schedule_test.go` | 使われなくなったキャッシュの定期的な整理（ADR-0232）。記録先を読み込んでいない利用者のサムネイルには触らないこと・30日目に消えること・サーバの停止と一緒に終わること・画面からキャッシュを消した後に前の日付を引き継がないこと・切り離された rep があるときに意味検索のデータを消さないこと・意味検索の使わなくなった分は頼まれたときだけ消すこと |
 | `handle_reset_password_test.go` | パスワードリセットのセッション検証（後述） |
 | `handle_set_new_password_test.go` | リセットトークンの期限切れを汎用の失敗と区別して返すこと（後述） |
 | `handle_update_account_status_test.go` | ログイン中のアカウント自身を無効化させないこと（後述） |
 | `handle_update_account_passwordless_local_login_test.go` | 「同じ PC ならパスワード不要」のフラグの付け外し（3テスト。ADR-0715）。管理者は付け外しでき、付けたフラグは有効・無効の切り替え（update_account_status）でも消えないこと、管理者でなければ弾くこと、存在しない利用者は TargetAccountNotFoundError |
 | `auth_session_cache_test.go` | 認証の結果を覚えて使い回す仕組み（ADR-0718）。2回目からは DB を引かないこと、ログアウト・利用者の全セッションの削除・アカウントの無効化（このプロセス）と、別のプロセスに見立てて同じファイルを別に開いた DAO からのセッションの削除・アカウントの無効化の直後の要求が必ず拒まれること、期限の判定は覚えた値で毎回かかること、30 秒で引き直すこと、包んでいない DAO では覚えないこと、見つからなかった結果は覚えないこと。認証1回あたりの確保が減ることも数えてログに出す |
-| `same_pc_login_test.go` | 同じ PC からのパスワードなしログインと自動ログイン（ADR-0715）。「同じ PC」の条件（ループバック・転送ヘッダなし・Host がループバック名・Sec-Fetch-Site が same-origin・Origin の一致）を1つずつ欠いた要求が通らないこと、パスワード不要のフラグがある利用者は同じ PC から空のパスワードで入れて、フラグが無い・Sec-Fetch-Site が無い（MCP の中継と同じ形）・転送ヘッダ付き・別サイトの Origin では入れないこと、リセット待ちはフラグがあっても入れないこと、自動ログインはフラグがあって管理者でない利用者がちょうど1人のときだけセッションを出し、0人・2人・同じ PC でない要求には出さない（エラーにもしない）こと |
+| `same_pc_login_test.go` | 同じ PC からのパスワードなしログインと自動ログイン（ADR-0715）。「同じ PC」の条件（ループバック・転送ヘッダなし・Host がループバック名・Sec-Fetch-Site が same-origin・Origin の一致）を1つずつ欠いた要求が通らないこと、パスワード不要のフラグがある利用者は同じ PC から空のパスワードで入れて、フラグが無い・Sec-Fetch-Site が無い（MCP の中継と同じ形）・転送ヘッダ付き・別サイトの Origin では入れないこと、リセット待ちはフラグがあっても入れないこと、自動ログインはフラグがあって管理者でない利用者がちょうど1人のときだけセッションを出し、0人・2人・同じ PC でない要求には出さない（エラーにもしない）こと、自動ログインの回数制限が手動のログインと別枠であること |
 | `account_flag_preserved_test.go` | 製品コードで `account.Account{...}` を項目ごとに組み直している箇所がすべて `AllowPasswordlessLocalLogin` を書いていることのソーススキャン（1テスト）。書き忘れると、パスワードの再発行・設定や有効・無効の切り替えのたびに、エラーも出ずにフラグが消える |
 | `get_device_cache_test.go` | デバイス名キャッシュ（`sync.Once` による `GetAllServerConfigs` 呼び出し削減）の検証 |
 | `plugin_content_html_cache_test.go` | プラグイン本文HTMLキャッシュ（TTL・件数上限・singleflight による同時要求の集約）の検証 |
@@ -95,7 +95,7 @@ Go `testing` パッケージ
 | `security_headers_middleware_test.go` | `securityHeadersMiddleware`（`Serve()` のルータにしか掛からず、ハンドラのテストハーネスは通らない）。`X-Content-Type-Options` / `X-Frame-Options` / `Referrer-Policy` の3つが付くこと、ミドルウェアが**先**にデフォルトを置き経路側（`withUserContentSecurityHeaders`）の `Set` が最終値になること、外側で先に付いた値はデフォルトで上書きしないこと |
 | `handle_skill_mcp_test.go` | MCP の Skills 拡張でスキルを受け取るクライアントの検証処理を、実物の gkill_server のルータと MCP をつないで再現する（`TestSkillsOverMCPPassClientVerification`。ADR-0640）。`skills/list` が返した digest・size・frontmatter が、`resources/read` で取った全ファイルの中身と一致すること。片方だけのテストでは、どこかで値を整形したときのずれが見えない |
 | `handle_skill_test.go` | スキル API（ADR-0634）の一連の流れ（`TestSkillAPI_Flow`）。md 単体のアップロードが付属ファイルを残すことと、`include_manifest` で digest と frontmatter が返る（省けば欄ごと無い）ことも見る（ADR-0640）。画面の「zip をアップロード → `dry_run` で計画だけ → 置き換え → 表示 → ダウンロード → 削除」と MCP の「読む → `revision` 付きで書く」を、HTTP ステータスとエラーコードまで確かめる。`dry_run` が書かないこと、`zip_base64` は data URI のプレフィックスが無くてもよく空は 400、`path` を省くと SKILL.md とファイル一覧、テキストは `content`・バイナリは `content_base64`・`max_bytes` 超えは省くこと、無いファイルの `get_skill` は 404 / ERR000431、ダウンロードした zip をそのまま上げ直すと変更なし、`write_skill_file` が `revision` で意図しない上書きを防ぐこと、置き換えの計画に追加・削除・変更が出ること、不正な zip は理由とパスつきで 400、他の利用者からは見えないこと、削除は SKILL.md 単独は不可でファイル単位とスキル丸ごとができること、不正なスキル名は 400 |
-| `semantic_search_test.go` | 意味検索と並び順（ADR-0118・0120・0121）を HTTP で一通り確かめる（20テスト）。`testdata/tiny` のモデルを使い、近さは登録するベクトルで決める。近さが下限以上の記録が全部残ること、下限の境界と優先順位（検索条件 → 利用者の設定 → 標準の値）、`semantic_top_k`・`semantic_max_per_text`、期間・タグなど他の条件が先に適用されること、型ごとの対象の文とリポストの元の文、編集・削除・付随テキストの変更で未作成に戻ること、条件で絞った未作成の文、モデルが無い・読めないときは0件と警告、モデルのバージョンが違う登録は 409・形式が不正な登録は 400 で1件も保存しないこと、付随打刻の検索に条件を渡さないこと、MCP のページ送りで順位を振り直さず重複も抜けも無いこと、`create_apps` などの絞り込みが先に適用されること、一致した文、検索の状態の各値、全部の並び順、条件の違う cursor と範囲外の値を断ること、共有の拒否、利用者ごとの分離 |
+| `semantic_search_test.go` | 意味検索と並び順（ADR-0118・0120・0121）を HTTP で一通り確かめる（22テスト）。`testdata/tiny` のモデルを使い、近さは登録するベクトルで決める。近さが下限以上の記録が全部残ること、下限の境界と優先順位（検索条件 → 利用者の設定 → 標準の値）、`semantic_top_k`・`semantic_max_per_text`、期間・タグなど他の条件が先に適用されること、型ごとの対象の文とリポストの元の文、編集・削除・付随テキストの変更で未作成に戻ること、条件で絞った未作成の文、モデルが無い・読めないときは0件と警告、モデルのバージョンが違う登録は 409・形式が不正な登録は 400 で1件も保存しないこと、付随打刻の検索に条件を渡さないこと、MCP のページ送りで順位を振り直さず重複も抜けも無いこと、`create_apps` などの絞り込みが先に適用されること、一致した文、検索の状態の各値、全部の並び順、条件の違う cursor と範囲外の値を断ること、共有の拒否、利用者ごとの分離 |
 | `semantic_similar_test.go` | 似た記録（`similar_kyou_id`。ADR-0126）。条件を起点には使わず結果だけに適用すること、起点を除き同じ文の別の記録は残すこと、部分の多いファイル、文と画像を比べないこと、ほかの利用者の記録・消した記録・空の ID が同じ「見つからない」になること、モデルを読み込まないこと、無効のとき、ページの途中で起点が変わったとき |
 | `skill_errors_test.go` | `skillStoreGkillError`（dao/skills の判定用のエラー → エラーコード）の対応表。9種類の判定用のエラーそれぞれが、そのまま・`DetailError` で包んだもの・`fmt.Errorf("%w")` でさらに包んだもの（ハンドラが渡す形）の3通りで同じ 4xx のコードに変換され、`message.HTTPStatusOf` のステータスと `error_kind` が期待どおりで、`Cause` に元の error が残り、`reason` が付かないこと（判定用のエラーは `fs.ErrNotExist` を包まない決まり）。補足（どのパスが悪いか）は判定用のエラーのときだけ文言に添え、ハンドラの前置き（利用者ID等）は漏らさないこと。判定用でないエラー（`errors.New`・変換先の無い `ErrInvalidUserID`・単独の `fs.ErrNotExist`）は 6 本の API ぶん操作ごとの失敗コード（500・`error_kind=server`）になり、補足を添えないこと。switch の case を1行消しても build も vet も通り、その判定用のエラーだけが 500 になる（目立たない）ので1つずつ確かめる |
 

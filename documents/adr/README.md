@@ -260,6 +260,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0427](0427-expense-or-income-toggle.md) | 支出の画面では「支出 / 収入」を選び、金額の符号はその選択だけで決める。保存形式とメモ帳・MCP は変えない | Accepted |
 | [0428](0428-single-click-opens-markdown-links.md) | 詳細画面の Markdown のリンクは1クリックで開き、一覧の行ではダブルクリックのままにする | Accepted |
 | [0429](0429-confirm-before-closing-edited-dialog.md) | 追加・編集のダイアログは、入力した内容があるまま閉じるときに確認する。変わったかは入力欄の値で比べる | Accepted |
+| [0430](0430-pwa-manifest-color-follows-theme-cookie.md) | PWA の manifest は URL を変えずに、テーマの Cookie に合った色の中身を返す | Accepted |
 | [0501](0501-save-marker-beforeinput-input-pair.md) | KFTL保存マーカーの判定は beforeinput→input の対で行う | Accepted |
 | [0502](0502-kftl-errors-are-per-line.md) | メモ帳（KFTL）の失敗は行ごとに返し、入力ミスとサーバ障害を分ける | Accepted |
 | [0503](0503-kftl-prefix-misuse-is-an-input-error.md) | 引数の無い／引数を同じ行に書いたメモ帳のプレフィックスは、ゼロ値を書かずに行別エラーにする | Accepted |

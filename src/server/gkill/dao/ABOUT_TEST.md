@@ -35,7 +35,7 @@ Go `testing` パッケージ（インメモリ SQLite3 使用）
 |---------|-----------|
 | `account/account_dao_sqlite3_impl_test.go` | ユーザアカウント CRUD |
 | `account/password_hash_test.go` | Argon2id のラウンドトリップ、誤った資格情報の否認、ソルトが毎回変わること、改竄・不正な PHC 文字列の拒否、パスワード未設定アカウントが常に不一致になること（fail-closed）、資格情報とユーザIDの形式検証 |
-| `account/account_schema_migration_test.go` | スキーマ 1.0.0 → 1.1.0 の移行（`migrate` の手順から呼ぶ `MigrateAccountSchemaToCurrent`）。**DAO を開いただけでは移行せず `ErrMigrationRequired` で止まり、DB を書き換えないこと**（ADR-0224）、移行の要否の判定。**全アカウントのパスワードが無効化されリセットトークンが再発行されること**、カラムのリネームと追加、バージョンの更新、2回目の移行で何もしない（リセットトークンを発行し直さない）こと。**バージョンを記録する行そのものが無い旧DB（バージョン管理の仕組みが入る前のもの）を新規DBと誤認せず移行すること**と、本当の新規DBは移行しないことも含む。インストーラーが移行の前に使う `ListEnabledGeneralUserIDs` が、古い DB も書き換えずに読め、ファイルや表が無ければ空を返して何も作らないこと |
+| `account/account_schema_migration_test.go` | スキーマ 1.0.0 → 1.1.0 の移行（`migrate` の手順から呼ぶ `MigrateAccountSchemaToCurrent`）。**DAO を開いただけでは移行せず `ErrMigrationRequired` で止まり、DB を書き換えないこと**（ADR-0224）、移行の要否の判定。**全アカウントのパスワードが無効化されリセットトークンが再発行されること**、カラムのリネームと追加、バージョンの更新、2回目の移行で何もしない（リセットトークンを発行し直さない）こと。**バージョンを記録する行そのものが無い旧DB（バージョン管理の仕組みが入る前のもの）を新規DBと誤認せず移行すること**と、本当の新規DBは移行しないことも含む。インストーラーが移行の前に使う `ListEnabledGeneralUserIDs` が、古い DB も書き換えずに読め、ファイルや表が無ければ空を返して何も作らないこと。`setup` のやり直しが使う `IsPasswordlessFlaggedWithoutPassword` も、古い DB とファイルの無いホームでは false を返し何も書かないこと |
 | `account_state/login_session_dao_sqlite3_impl_test.go` | ログインセッション管理 |
 | `account_state/file_upload_history_dao_sqlite3_impl_test.go` | ファイルアップロード履歴 |
 

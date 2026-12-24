@@ -301,10 +301,12 @@ flowchart TD
     IsEnabled -->|Yes| ResetPending{パスワード<br>リセット中?}
 
     ResetPending -->|Yes| Error403b([リセット中エラー])
-    ResetPending -->|No| PasswordMatch{パスワード<br>Argon2id検証OK?}
+    ResetPending -->|No| Passwordless{パスワードが空 かつ<br>同じPCならパスワード不要 かつ<br>同じ PC の画面から?}
+    Passwordless -->|Yes| CheckLocal
+    Passwordless -->|No| PasswordMatch{パスワード<br>Argon2id検証OK?}
 
     PasswordMatch -->|No| Error401b([認証エラー])
-    PasswordMatch -->|Yes| CheckLocal{ローカルアクセス?<br>localhost/127.0.0.1/::1}
+    PasswordMatch -->|Yes| CheckLocal[ローカルアクセスか判定<br>isTrustedLocalRequest]
 
     CheckLocal --> CreateSession[LoginSession作成<br>UUID生成<br>有効期限30日]
     CreateSession --> SaveSession[LoginSessionDAO<br>.AddLoginSession]
@@ -315,6 +317,10 @@ flowchart TD
     ExtendBookmarklet --> ReturnSession
     CreateBookmarklet --> ReturnSession([session_id返却])
 ```
+
+ログイン画面は、この前に `/api/local_auto_login` を1回呼ぶ。「同じPCならパスワード不要」が有効で、無効でもリセット待ちでもない一般の利用者がちょうど1人なら、
+上の「LoginSession作成」以降と同じ処理でセッションを発行する。0人・2人以上・別の端末からのときは、エラーにせず空の `session_id` を返し、ログイン画面のままにする
+（[ADR-0715](../adr/0715-passwordless-login-from-the-same-pc.md)）。
 
 ## 8. データ更新（Append-Only）フロー
 

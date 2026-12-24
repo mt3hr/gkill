@@ -2,6 +2,9 @@
 
 本資料では、gkillのMCPサーバーをセットアップし、Claude（Claude.ai / Claude Code / Claude Desktop）から利用できるようにする手順を説明します。
 
+> **同じ PC の AI アプリから使うだけなら、手動の設定は要りません。** Windows インストーラーで入れた場合は、「AI 連携」のページで選んだ
+> AI アプリへ登録済みです。自分でビルドした場合も `gkill_server ai_clients add` の1コマンドで登録できます（[5.0](#50-コマンドで登録するインストーラーと同じ方法)）。
+
 ## 目次
 
 1. [前提条件](#1-前提条件)
@@ -46,7 +49,7 @@ npm run install_server
 
 3. MCP サーバーの設定ファイル `$GKILL_HOME/configs/gkill_mcp.json` は**初回起動時にデフォルト値で自動生成**されます。環境変数で指定した値はファイルより優先されるので、この資料の例はそのまま動きます（フラグ > 環境変数 > ファイル > デフォルト値）
 
-4. gkill_server を少なくとも1回起動し、**初回アカウント登録（`/register_first_account`）まで完了していること**。初回起動で `admin` ユーザーは作成されますが、`PasswordResetToken` が設定された状態のため、パスワードを設定するまで MCP サーバーからの認証は失敗します
+4. gkill_server を少なくとも1回起動し、**初回アカウント登録（`/register_first_account`）まで完了していること**。初回起動で `admin` ユーザーは作成されますが、`PasswordResetToken` が設定された状態のため、パスワードを設定するまで MCP サーバーからの認証は失敗します。このとき「同じPCならパスワード不要」にチェックを入れておくと、同じ PC の stdio 方式ではパスワードの設定（次のセクション3）が要りません
 
 ---
 
@@ -75,6 +78,17 @@ gkill_server がリモートマシンで動いている場合は、そのIPア�
 ## 3. パスワードSHA256ハッシュの生成
 
 MCPサーバーはgkill_serverへの認証にSHA256ハッシュ化されたパスワードを使用します。以下のいずれかの方法で生成してください。
+
+**次の全部に当てはまるときは、パスワードは要りません**（`GKILL_PASSWORD_SHA256` を書かない。[ADR-0638](../adr/0638-stdio-mcp-self-issues-a-session-for-passwordless-accounts.md)）。
+
+- stdio 方式で、`GKILL_BASE_URL` が同じ PC（`127.0.0.1` / `localhost` / `[::1]`）
+- 使う利用者の「同じPCならパスワード不要」が有効（管理者の「アカウント管理」の画面で変えられる）で、無効でもパスワードの設定待ちでもない
+- `GKILL_PASSWORD_SHA256`・`GKILL_PASSWORD`・`GKILL_SESSION_ID` のどれも指定していない
+
+このとき MCP サーバーは、gkill_server と同じホームの `configs/account_state.db` に自分用のセッション（有効期間1時間。切れたら発行し直す）を書いて接続し、終了するときに消します。
+`GKILL_USER` を省くと、条件に当てはまる一般の利用者がちょうど1人のときにその利用者になります（2人以上なら `GKILL_USER` で選ぶ）。
+gkill_server のホームが `$HOME/gkill` でないときは、MCP サーバーにも同じ場所を `GKILL_HOME` か `--gkill_home_dir` で渡します。
+HTTP 方式は、認可画面でパスワードを確かめるので、いつもパスワードが要ります。
 
 ### Linux / macOS / Git Bash (Windows)
 
@@ -108,7 +122,7 @@ MCPサーバーは2つのトランスポートモードを提供しています�
 
 | 方式 | 対応クライアント | ネットワーク | 認証 |
 |---|---|---|---|
-| **stdio** | Claude Desktop, Claude Code (ローカル) | ローカルのみ | 環境変数で認証情報を渡す |
+| **stdio** | Claude Desktop, Claude Code (ローカル), ChatGPT/Codex のデスクトップアプリ, Antigravity | ローカルのみ | 「同じPCならパスワード不要」の利用者なら不要。それ以外は環境変数で認証情報を渡す |
 | **HTTP** | Claude.ai Connectors, Claude Code (リモート), ChatGPT | リモート可 | OAuth 2.1 (自動) |
 
 ### 判断フローチャート
@@ -128,6 +142,27 @@ MCPサーバーとクライアントは同じマシン上？
 ## 5. stdio方式: Claude Desktop でのセットアップ
 
 Claude Desktop はローカルのMCPサーバーとstdioで通信します。
+
+### 5.0 コマンドで登録する（インストーラーと同じ方法）
+
+設定ファイルを自分で書く代わりに、`gkill_server ai_clients` で登録できます。Windows インストーラーが使っているのも同じコマンドです。
+書き込む設定にパスワードは入れないので、先に使う利用者の「同じPCならパスワード不要」を有効にしておきます（セクション3）。
+
+```bash
+gkill_server ai_clients detect                                  # 入っている AI アプリ・起動中か・登録の状態を出す（何も変えない）
+gkill_server ai_clients add --clients detected --kind read      # 入っているアプリ全部へ、読み取りだけで登録する
+gkill_server ai_clients add --clients claude_desktop,claude_code --kind readwrite
+gkill_server ai_clients remove --managed                        # gkill が登録したものを全部外す
+```
+
+- `--clients` に書けるのは `claude_desktop`・`claude_code`・`codex`（ChatGPT / Codex のデスクトップアプリ）・`antigravity`、または `detected`
+- `--kind` は `read`（デフォルト。読み取りだけ）・`readwrite`・`write`
+- `--name` は設定に書く項目の名前（デフォルトは `gkill`）
+- 起動中の Claude Desktop には書き込みません（アプリが終了するときに設定を上書きするため）。終了してからもう一度実行します
+- `remove` が消すのは、gkill が書いた内容のままの項目だけです。自分で書き換えた項目は残ります
+- 登録したあと、AI アプリを開き直すとツールが並びます
+
+詳しい決まりは [ADR-1005](../adr/1005-installer-registers-gkill-to-ai-clients.md)。手動で書くときは、次の 5.1 から進みます。
 
 ### 5.1 設定ファイルの場所
 
@@ -505,7 +540,7 @@ Claude Code では `/mcp` コマンドでMCPサーバーの接続状態を確認
 | `gkill_server` が見つからない / `--kind is required` | PATH に無い、または種別未指定 | `npm run install_server` を実行して `$HOME/go/bin` を PATH に通す。`--kind read\|write\|readwrite` を付ける |
 | 設定ファイルのエラーで起動しない | `$GKILL_HOME/configs/gkill_mcp.json` の書き方が正しくない（エラーを出さずにデフォルト値で起動することはない） | ファイルを直すか消す（消せば次回起動でデフォルト値が再生成される） |
 | `ECONNREFUSED` エラー | gkill_server が起動していない | gkill_server を起動してから再試行 |
-| `ERR000002` / 認証エラー | ユーザー名またはパスワードが間違っている | `GKILL_USER` / `GKILL_PASSWORD_SHA256` を確認 |
+| `ERR000005` / 認証エラー | ユーザー名またはパスワードが間違っている（どちらが違うかは応答では区別しない） | `GKILL_USER` / `GKILL_PASSWORD_SHA256` を確認 |
 | `ERR000004`（パスワードリセット中） | gkill を新しいバージョンへ上げた直後で、全アカウントのパスワードが無効化されている | gkill 側でパスワードを設定しなおす（[operations-guide.md](operations-guide.md) の「スキーマ 1.1.0 への移行」を参照）。ワイヤ形式は変わっていないので、同じパスワードを設定すれば `GKILL_PASSWORD_SHA256` はそのまま使える |
 | HTTPモードで急にツールが失敗しはじめた | パスワード再設定でセッションが失効した。HTTP/OAuth モードの MCP サーバは**パスワードを保存していない**ため自力で再ログインできない | MCP クライアント側で当該サーバを一度切断し、再接続して認可しなおす。プロセス再起動では直らない（失効したセッションIDが状態ファイルから読み直されるため） |
 | HTTPモードで 403 `insufficient_scope` が返る | scope がサーバ種別ごとに1値になった（2026-08-30）。それ以前に発行されたトークン、または別種のサーバ（read/write/readwrite）で取ったトークンを使っている | MCP クライアント側で当該サーバを切断し、再接続して認可しなおす（正しい scope のトークンが発行される）。401 と違いトークン自体は本物なので、資格情報の見直しは不要 |
@@ -546,16 +581,18 @@ Claude Code では `/mcp` コマンドでMCPサーバーの接続状態を確認
 | 変数名 | 必須 | デフォルト | 説明 |
 |---|---|---|---|
 | `GKILL_BASE_URL` | はい | `http://127.0.0.1:9999` | gkill_serverのURL |
-| `GKILL_USER` | はい | — | gkillのユーザーID |
-| `GKILL_PASSWORD_SHA256` | はい※ | — | パスワードのSHA256ハッシュ（hex） |
-| `GKILL_PASSWORD` | はい※ | — | 平文パスワード（`_SHA256`の代替。MCPサーバー内でハッシュ化） |
+| `GKILL_USER` | はい※2 | — | gkillのユーザーID |
+| `GKILL_PASSWORD_SHA256` | はい※1・※2 | — | パスワードのSHA256ハッシュ（hex） |
+| `GKILL_PASSWORD` | はい※1・※2 | — | 平文パスワード（`_SHA256`の代替。MCPサーバー内でハッシュ化） |
 | `GKILL_SESSION_ID` | いいえ | — | 既存セッションIDを直接指定（ログインスキップ） |
 | `GKILL_LOCALE` | いいえ | `ja` | ロケール（ja, en, zh, ko, es, fr, de） |
 | `GKILL_INSECURE` | いいえ | `false` | `true` でTLS証明書検証をスキップ |
 | `GKILL_FETCH_TIMEOUT_MS` | いいえ | `120000` | gkill_serverへのHTTPリクエストのタイムアウト（ミリ秒） |
 | `GKILL_HOME` | いいえ | `$HOME/gkill` | ログ・設定・トークンファイルの保存先（`--gkill_home_dir` が明示されていないときだけ有効） |
 
-※ `GKILL_PASSWORD_SHA256` と `GKILL_PASSWORD` はどちらか一方を指定。SHA256版を推奨。平文の `GKILL_PASSWORD` は環境変数からだけ受け、設定ファイルには置かない。
+※2 stdio で同じ PC の gkill_server へつなぎ、利用者の「同じPCならパスワード不要」が有効なら、省ける（セクション3）。
+
+※1 `GKILL_PASSWORD_SHA256` と `GKILL_PASSWORD` はどちらか一方を指定。SHA256版を推奨。平文の `GKILL_PASSWORD` は環境変数からだけ受け、設定ファイルには置かない。
 
 ### 設定ファイル
 

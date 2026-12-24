@@ -13,7 +13,7 @@ classes/
 ├── api/                        # GkillAPI クライアント → api/README.md
 ├── datas/                      # データモデル → datas/README.md
 ├── dnote/                      # Dynamic Note システム → dnote/README.md
-├── kftl/                       # KFTL パーサ → kftl/README.md
+├── kftl/                       # KFTL の行の分類（行ラベルの表示用） → kftl/README.md
 ├── dto/                        # DTO（2ファイル）
 └── lantana/                    # Lantana ユーティリティ（1ファイル）
 ```
@@ -22,6 +22,8 @@ classes/
 
 Vue 3 の Composable パターン（`use-*.ts`）でコンポーネントのロジックを分離。
 各 `use-*.ts` ファイルは対応する Vue コンポーネントのロジック（リアクティブ状態、メソッド、ライフサイクル）を提供する。
+**下の表は主なものだけで、全部は並べない。** コンポーネントのロジックは `xxx-view.vue` → `use-xxx-view.ts` のように名前から決まる。
+`use-` の付かないファイルは「ユーティリティファイル」に全部載せる。
 
 ### データ追加系 Composable
 
@@ -37,6 +39,7 @@ Vue 3 の Composable パターン（`use-*.ts`）でコンポーネントのロ�
 | `use-add-text-view.ts` / `use-add-text-dialog.ts` | Text 追加 |
 | `use-add-notification-view.ts` / `use-add-notification-dialog.ts` | Notification 追加 |
 | `use-add-notification-for-add-mi-view.ts` | Mi 追加時の Notification |
+| `use-add-mi-re-kyou-view.ts` / `use-add-mi-re-kyou-dialog.ts` | MiReKyou 追加（既存の記録のタスク化） |
 | `use-add-rep-view.ts` | リポジトリ追加 |
 | `use-add-ryuu-item-view.ts` | Ryuu アイテム追加 |
 
@@ -53,6 +56,11 @@ Vue 3 の Composable パターン（`use-*.ts`）でコンポーネントのロ�
 | `use-edit-ur-log-view.ts` / `use-edit-ur-log-dialog.ts` | URLog 編集 |
 | `use-edit-idf-kyou-view.ts` / `use-edit-idf-kyou-dialog.ts` | IDFKyou 編集 |
 | `use-edit-re-kyou-view.ts` / `use-edit-re-kyou-dialog.ts` | ReKyou 編集 |
+| `use-edit-mi-re-kyou-view.ts` / `use-edit-mi-re-kyou-dialog.ts` | MiReKyou 編集 |
+| `use-edit-kyou-tags-view.ts` | Kyou の追加・編集画面に共通のタグ欄 |
+| `use-discard-changes-guard.ts` | 追加・編集のダイアログを、入力した内容があるまま閉じようとしたときの確認（ADR-0429） |
+| `use-required-field-message.ts` | 追加画面の必須の欄の下に出すエラー。保存を押すまでは出さない |
+| `use-picker-text-field.ts` | 日付欄・時刻欄に共通の、ピッカーとキーボードの出し分け |
 | `use-edit-tag-view.ts` / `use-edit-tag-dialog.ts` | Tag 編集 |
 | `use-edit-text-view.ts` / `use-edit-text-dialog.ts` | Text 編集 |
 | `use-edit-notification-view.ts` / `use-edit-notification-dialog.ts` | Notification 編集 |
@@ -64,6 +72,7 @@ Vue 3 の Composable パターン（`use-*.ts`）でコンポーネントのロ�
 |---------|------------------|
 | `use-confirm-delete-kyou-view.ts` | Kyou 削除確認（`cascade-delete-kyou.ts` 経由で連鎖削除） |
 | `use-confirm-unknown-mi-board.ts` | まだ実在しないボード名を保存する前の確認処理（Mi/MiReKyou の追加・編集、KFTL、ボード間D&D の6経路で共有） |
+| `use-confirm-unknown-tag.ts` | 新しいタグ名で保存する前の確認処理 |
 | `use-confirm-delete-idf-kyou-dialog.ts` | IDFKyou 削除確認 |
 | `use-confirm-delete-tag-view.ts` / `use-confirm-delete-tag-dialog.ts` | Tag 削除確認 |
 | `use-confirm-delete-text-view.ts` / `use-confirm-delete-text-dialog.ts` | Text 削除確認 |
@@ -81,9 +90,11 @@ Vue 3 の Composable パターン（`use-*.ts`）でコンポーネントのロ�
 | `use-mi-view.ts` / `use-mi-columns.ts` | 普段使う mi の外側のビュー（アプリバー・編集ダイアログ群・FAB・ヘルプ）／ mi のボードの列の処理。`use-rykv-view.ts` / `use-rykv-columns.ts` と対称 |
 | `use-nlog-view.ts` / `use-ur-log-view.ts` | Nlog / URLog 表示 |
 | `use-time-is-view.ts` / `use-idf-kyou-view.ts` | TimeIs / IDFKyou 表示 |
-| `use-re-kyou-view.ts` / `use-git-commit-log-view.ts` | ReKyou / GitCommitLog 表示 |
+| `use-re-kyou-view.ts` / `use-mi-re-kyou-view.ts` / `use-git-commit-log-view.ts` | ReKyou / MiReKyou / GitCommitLog 表示 |
 | `use-tag-view.ts` / `use-text-view.ts` / `use-notification-view.ts` | Tag / Text / Notification 表示 |
-| `use-mi-kyou-view.ts` | Mi の Kyou 表示 |
+| `use-kyou-count-calendar.ts` / `use-kyou-calendar-view.ts` | 件数カレンダー / その「カレンダー表示」（月・週・日） |
+| `use-similar-kyous-dialog.ts` | 類似検索のダイアログ（ADR-0126） |
+| `use-semantic-status-view.ts` | 意味検索の状態 |
 
 ### ページ系 Composable
 
@@ -95,12 +106,16 @@ Vue 3 の Composable パターン（`use-*.ts`）でコンポーネントのロ�
 | `use-kftl-dialog-host.ts` | メモ帳ダイアログの一覧（開いているウィンドウ）。スロット番号は空いている最小のものを払い出す ―― `useFloatingDialog` の保存キーとカスケード量がこれで決まる。上限8枚 |
 | `use-kftl-tabs.ts` | KFTL のタブを持つ**共有シングルトン**ストア。`/mkfl` ではインラインの KFTLView と playing 側のメモ帳ダイアログが同時にマウントされるので、インスタンスごとに配列を持つと片方の古い配列でもう片方のタブが消える。独立した `effectScope(true)` で作る（setup 直下に watch を登録すると最初のコンポーネントの unmount で保存が止まる）。送信中のタブ id の排他（`try_begin_submit` / `end_submit`）もここが持つ ―― 送信中フラグはビューごとなので、ウィンドウをまたいだ二重送信を止められるのはここだけ |
 | `use-mi-page.ts` | Mi ページ |
-| `use-kyou-page.ts` | Kyou ページ |
+| `use-kyou-page.ts` | 記録1件の詳細ページ |
+| `use-simple-record-view-page.ts` / `use-simple-record-view.ts` / `use-simple-record-view-query-sidebar.ts` | 記録ビュー（ADR-0423） |
+| `use-dashboard-page.ts` / `use-dashboard-view.ts` | ダッシュボード |
+| `use-rudbeckia-page.ts` / `use-rudbeckia-page-dialog-host.ts` / `use-rudbeckia-page-dialog.ts` | ポート（ページ / 開いている画面ウィンドウの一覧 / ウィンドウ1枚） |
 | `use-rykv-page.ts` / `use-rykv-view.ts` / `use-rykv-columns.ts` | Rykv ページ（ビューは外側のビューと列の子に分かれている） |
-| `use-mkfl-page.ts` / `use-mkfl-view.ts` | Mkfl ページ |
-| `use-playing-time-is-page.ts` / `use-playing-time-is-view.ts` | 稼働中 TimeIs |
-| `use-saihate-page.ts` | Saihate ページ |
-| `use-shared-page.ts` / `use-shared-mi-page.ts` | 共有ページ |
+| `use-mkfl-page.ts` / `use-mkfl-view.ts` | 打刻メモ帳 |
+| `use-playing-time-is-page.ts` / `use-playing-time-is-view.ts` | 実行中の打刻の一覧 |
+| `use-saihate-page.ts` | さいはて |
+| `use-shared-page.ts` / `use-shared-mi-page.ts` / `use-shared-rykv-page.ts` | 共有ページ |
+| `use-exported-kyou-page.ts` | HTML 出力ページ |
 | `use-set-new-password-page.ts` / `use-set-new-password-view.ts` | パスワード設定 |
 | `use-register-first-account-page.ts` / `use-register-first-account-view.ts` | 初回アカウント登録 |
 
@@ -114,6 +129,7 @@ Vue 3 の Composable パターン（`use-*.ts`）でコンポーネントのロ�
 | `use-dnote-list-view.ts` | DNote リスト |
 | `use-add-dnote-item-view.ts` / `use-add-dnote-list-view.ts` | DNote 追加 |
 | `use-edit-dnote-item-view.ts` / `use-edit-dnote-list-view.ts` | DNote 編集 |
+| `use-dnote-trend-graph-view.ts` / `use-dnote-correlation-graph-view.ts` | DNote トレンドグラフ / 相関グラフ |
 | `use-edit-dnote-card.ts` / `use-edit-dnote-dialog.ts` | DNote カード/ダイアログ |
 | `use-edit-dnote-predicate-group.ts` | DNote 述語グループ |
 | `use-aggregated-list-item.ts` | 集計リストアイテム |
@@ -122,7 +138,8 @@ Vue 3 の Composable パターン（`use-*.ts`）でコンポーネントのロ�
 
 | ファイル | 説明 |
 |---------|------|
-| `use-application-config-view.ts` | アプリケーション設定 |
+| `use-application-config-view.ts` / `use-simple-application-config-view.ts` | アプリケーション設定 / シンプル表示のときの設定 |
+| `use-config-struct-sync.ts` | 開いている間、ボードツリーとタグツリーを最新の状態に合わせる |
 | `use-server-config-view.ts` / `use-server-config-dialog.ts` | サーバ設定 |
 | `use-edit-device-struct-*.ts` | デバイス構造編集 |
 | `use-edit-kftl-template-struct-*.ts` | KFTL テンプレート編集 |
@@ -191,6 +208,12 @@ Vue 3 の Composable パターン（`use-*.ts`）でコンポーネントのロ�
 | `use-save-clipboard-to-file-dialog.ts` | クリップボード内容ファイル保存ダイアログロジック |
 | `use-scoped-ctrl-v-for-clipboard.ts` | Ctrl+V キーボードショートカットハンドラ（rykv/mi/playing 画面でクリップボード保存） |
 | `use-scoped-enter-for-kftl.ts` | Enter キーショートカットハンドラ（KFTL ダイアログ起動）。リンクの上ではブラウザに任せる |
+| `use-kyou-change-subscriber.ts` | ほかの画面での変更（`kyou-change-bus.ts`）を画面ごとに受け取って反映する |
+| `use-registered-kyou-local-insert.ts` / `use-registered-tag-column-filter.ts` | 追加した記録を、検索し直さずに列へ入れる / その場で作ったタグを列の条件へ足す |
+| `use-plugin-rep-names.ts` | プラグインが提供しているリポジトリ名の集合（読み取り専用の記録の判定） |
+| `use-floating-dialog.ts` | ドラッグで動かせて大きさを変えられるダイアログ |
+| `use-context-menu-position.ts` / `use-context-menu-target.ts` | コンテキストメニューの位置 / メニューを開いている記録の目印 |
+| `use-tutorial-on-startup.ts` | 起動時にチュートリアルを出すかの判定 |
 | `use-dialog-history-stack.ts` | ダイアログ履歴スタック管理（バック操作・Escape キー対応） |
 | `use-delayed-loading.ts` | 読み込み中表示の遅延（速く終わった読み込みでインジケータを明滅させない） |
 | `use-device-kind.ts` | 端末種別（PC / タブレット / スマートフォン）とタッチの有無。ドラッグ&ドロップの可否は `is_pc` で判断する。モジュールレベルのシングルトン |
@@ -231,6 +254,40 @@ Vue 3 の Composable パターン（`use-*.ts`）でコンポーネントのロ�
 | `kyou-count.ts` | 一覧の件数の表示。終わった打刻は2行で出るので、行の数と記録の件数が違うときだけ両方を出す |
 | `use-clamp-text-to-row.ts` | 高さが固定の一覧の行に収まる行数を数え、はみ出す本文の最後に続きの記号を出す |
 | `use-notification-service-state.ts` | サーバ設定の通知サービスがオフかどうかと、このブラウザが通知を拒否しているか。通知を付ける画面が「保存しても届かない」と知らせるのに使う |
+| `kyou-local-insert.ts` | 追加・変更した記録を、検索し直さずに一覧へ反映する関数（`replace_kyou_rows` など） |
+| `kyou-change-bus.ts` | 画面をまたいで変更を伝える（追加・再読込・削除・タグ追加など） |
+| `kyou-tags.ts` | 追加・編集画面で選んだタグの保存。`add_tag` が終わってから `registered_kyou` を出す（ADR-0403） |
+| `gkill-tx.ts` | 複数の書き込みを `tx_id` でまとめて `commit_tx` で確定する（ADR-0410） |
+| `kyou-calendar-model.ts` / `calendar-day-format.ts` | 件数カレンダーの「カレンダー表示」の割り付け / 月表示の日付の書式 |
+| `kyou-content-text.ts` | 記録の本文を文字で取り出す（ReKyou・MiReKyou は参照先をたどる） |
+| `kyou-row-height.ts` | 高さが固定の一覧の行として描かれているかの判定 |
+| `parse-kyou-id-input.ts` | 欄に入れた文字（記録のページの URL でもよい）から記録の ID を取り出す |
+| `simple-record-view-query.ts` | 記録ビューのサイドバーの条件（ワード・記録分類・タグ）から検索条件を作る |
+| `display-mode.ts` | シンプル表示 / 詳細表示の判定。保存するのはデフォルトの画面だけ（ADR-0423） |
+| `gkill-page-list.ts` | 画面切り替えメニューの一覧（`page-switch-title.vue` が使う） |
+| `rudbeckia-hosted-view-relay.ts` | ポートがウィンドウとして開ける画面の判定と、中のビューのイベントの中継 |
+| `mi-board-names.ts` / `mi-board-struct.ts` / `tag-struct.ts` | ボード名の「すべて」と並び順 / ボード・タグのツリーにその名前があるか |
+| `mi-board-column-layout.ts` | Mi のボードの列の高さの割り付け |
+| `mi-schedule-date-time.ts` | タスクの予定日時の欄（日付だけを入れたときの時刻） |
+| `typed-date.ts` / `typed-time.ts` | 日付欄・時刻欄にキーボードで打った文字の読み取り |
+| `form-snapshot.ts` / `dialog-autofocus.ts` | 入力欄の今の値を1つの文字列にまとめる / ダイアログを開いたときに最初の入力欄へフォーカスする |
+| `foldable-struct-check.ts` / `foldable-struct-move.ts` | 構造ツリーのチェックを1回のスキャンで適用する / 移動先フォルダの候補と移動 |
+| `saved-column-tag-reconcile.ts` | 保存した列の条件のタグを、今のタグツリーに合わせる |
+| `dnote-correlation-matrix-layout.ts` | 相関グラフのヒートマップの列の幅 |
+| `semantic-location.ts` / `semantic-text-fallback.ts` | 意味検索で一致したファイルの中の場所の表示 / モデルの無い環境で「意味」の条件を使えるか |
+| `exported-kyou-payload.ts` | HTML 出力のファイルに埋め込んだ JSON を、通信をしない GkillAPI に読み込ませる |
+| `share-include-options.ts` / `share-scope-lines.ts` / `server-link-urls.ts` | 共有リンクに含めるもののチェック欄 / 共有範囲の説明の行 / 共有リンクのアドレスの組み立て |
+| `share-target-dedup.ts` | Android の共有（Web Share Target）の二重保存を防ぐ受信履歴 |
+| `service-worker-utils.ts` | `serviceWorker.ts` から切り出した、テストできる関数（応答をキャッシュしてよいかなど） |
+| `web-push-key.ts` | プッシュ通知の公開鍵の変換 |
+| `chunk-load-recovery.ts` | 画面の JS を読み込めなかったときに、ページを1回だけ読み込み直す |
+| `reload-needed-notice.ts` | 追加した記録を一覧へその場で入れられなかったときの「再読み込みすれば出る」という通知 |
+| `explicit-logout-mark.ts` / `register-first-account-password.ts` | 明示的にログアウトしたことのフラグ / 初回登録画面のパスワード欄の判定（ADR-0715） |
+| `theme-color.ts` | 端末の通知バーの色を、画面の上のバーの色に合わせる |
+| `choose-ui-locale.ts` / `browser-time-zone.ts` / `google-map-locale.ts` | 画面の表示言語の選び方 / ブラウザの時間帯の名前 / 地図に渡す言語と地域 |
+| `urlog-openable-url.ts` / `copy-text.ts` | ブックマークの URL をリンクにしてよいかの判定（ADR-0716） / 文字のコピー |
+| `component-ref.ts` | 子コンポーネントの ref の型 |
+| `file-system-access.d.ts` | File System Access API 型定義 |
 | `cookie-store.d.ts` | Cookie Store API 型定義 |
 
 `KyouViewEmits` の21イベントのうち、ビュー層は18件を中継する。`requested_close_dialog` はダイアログが自分で `hide()` に繋ぐため中継しない。`focused_kyou` / `clicked_kyou` はビュー層が発火源で、入れ子の KyouView で2回発火するためダイアログ層（`build_kyou_dialog_relay`、18+2＝20件）だけが中継する。イベント名はマップ型 + `satisfies` + `Exclude` で漏れがないかを型検査で確かめており、型に足して配列に足し忘れるとビルドが失敗する。
@@ -244,7 +301,7 @@ Vue 3 の Composable パターン（`use-*.ts`）でコンポーネントのロ�
 | ファイル | 説明 |
 |---------|------|
 | `export_dto.ts` | エクスポート DTO 型 |
-| `export_prune.ts` | エクスポートデータの剪定 |
+| `export_prune.ts` | エクスポートデータから不要な項目を取り除く |
 
 ## `lantana/` サブディレクトリ（1ファイル）
 

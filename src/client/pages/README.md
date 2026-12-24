@@ -9,7 +9,7 @@ Vue Router のルートページ、データ操作用 View コンポーネント
 
 ```
 pages/
-├── (ルートページ 16 .vue + 2 .ts)  # Vue Router ルートページ
+├── (ルートページ 17 .vue + 2 .ts)  # Vue Router ルートページ
 ├── views/                          # View コンポーネント（224 .vue）
 └── dialogs/                        # Dialog コンポーネント（125 .vue）
 ```
@@ -47,7 +47,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 
 の1行で登録する。動作を変えたいイベントだけ第2引数の `overrides` で差し替える。ビュー層は18件、ダイアログ層はそれにフォーカス系2件（`focused_kyou` / `clicked_kyou`）を足した20件を中継する。
 
-## ルートページ（16 .vue + 2 .ts）
+## ルートページ（17 .vue + 2 .ts）
 
 | ファイル | ルートパス | 説明 |
 |---------|----------|------|
@@ -55,10 +55,11 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `kftl-page.vue` | `/kftl` | KFTL テキストエディタ |
 | `mi-page.vue` | `/mi` | Mi（タスク）管理ページ |
 | `rykv-page.vue` | `/rykv` | Rykv（レビュー）ページ |
-| `kyou-page.vue` | `/kyou` | Kyou（記録）一覧ページ |
-| `mkfl-page.vue` | `/mkfl` | Mkfl（ファイル管理）ページ |
-| `playing-time-is-page.vue` | `/playing` | 稼働中 TimeIs ページ |
-| `saihate-page.vue` | `/saihate` | Saihate（特殊ビュー）ページ |
+| `kyou-page.vue` | `/kyou` | 記録1件の詳細ページ（URL の `kyou_id` の記録を開く） |
+| `mkfl-page.vue` | `/mkfl` | 打刻メモ帳（KFTL の入力欄と、実行中の打刻の一覧） |
+| `playing-time-is-page.vue` | `/playing` | 実行中の打刻の一覧ページ |
+| `saihate-page.vue` | `/saihate` | さいはて（記録の追加だけができる画面） |
+| `simple-record-view-page.vue` | `/simple_record_view` | 記録ビュー。新しいアカウントのデフォルト画面（ADR-0423） |
 | `dashboard-page.vue` | `/dashboard` | ダッシュボード（日次サマリー）ページ |
 | `rudbeckia-page.vue` | `/rudbeckia` | ポート。4画面をウィンドウとして開ける単一画面（開発コード rudbeckia） |
 | `set-new-password-page.vue` | `/set_new_password` | 新パスワード設定ページ |
@@ -92,6 +93,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `add-dnote-item-view.vue` | DNote アイテム追加 |
 | `add-dnote-list-view.vue` | DNote リスト追加 |
 | `add-dnote-trend-graph-view.vue` | DNote トレンドグラフ追加 |
+| `add-dnote-correlation-graph-view.vue` | DNote 相関グラフ追加 |
 | `add-new-device-struct-element-view.vue` | デバイス構造要素追加 |
 | `add-new-folder-view.vue` | フォルダ追加 |
 | `add-new-kftl-template-struct-element-view.vue` | KFTL テンプレート要素追加 |
@@ -120,6 +122,8 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `edit-ryuu-item-view.vue` | Ryuu アイテム編集 |
 | `edit-dnote-card.vue` / `edit-dnote-item-view.vue` / `edit-dnote-list-view.vue` | DNote 編集 |
 | `edit-dnote-trend-graph-view.vue` | DNote トレンドグラフ編集 |
+| `edit-dnote-correlation-graph-view.vue` | DNote 相関グラフ編集 |
+| `edit-kyou-tags-view.vue` | Kyou の追加・編集画面に共通のタグ欄 |
 | `edit-dnote-predicate-group.vue` | DNote 述語グループ編集 |
 | `edit-device-struct-view.vue` / `edit-device-struct-element-view.vue` | デバイス構造編集 |
 | `edit-kftl-template-struct-view.vue` / `edit-kftl-template-struct-element-view.vue` | KFTL テンプレート編集 |
@@ -128,7 +132,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `edit-tag-struct-view.vue` / `edit-tag-struct-element-view.vue` | タグ構造編集 |
 | `edit-mi-board-struct-view.vue` / `edit-mi-board-struct-element-view.vue` | ボード構造編集（フラットな一覧の並べ替え・削除と、ボードごとの説明の編集。ボード名も表示名も編集しない） |
 
-### データ表示系（26コンポーネント）
+### データ表示系
 
 | コンポーネント | 説明 |
 |--------------|------|
@@ -143,9 +147,12 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `kyou-histories-view.vue` | Kyou 変更履歴 |
 | `tag-histories-view.vue` / `text-histories-view.vue` / `notification-histories-view.vue` | 履歴表示 |
 | `gps-log-map.vue` | GPS ログ地図表示 |
-| `kyou-count-calendar.vue` | Kyou カウントカレンダー |
+| `kyou-count-calendar.vue` | 件数カレンダー（日ごとの件数）。rykv の列と記録ビューでは「カレンダー表示」に切り替えられる |
+| `kyou-calendar-view.vue` | 件数カレンダーの「カレンダー表示」。検索結果を月・週・日で並べる |
 
 ### 削除確認系（23コンポーネント）
+
+見出しの数は `confirm-*` 全部の数。削除とスキル以外の確認は、次の「確認・操作系」に載せる。
 
 | コンポーネント | 説明 |
 |--------------|------|
@@ -161,6 +168,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `confirm-delete-mi-board-struct-view.vue` | ボード構造削除確認 |
 | `confirm-delete-dnote-item-list-view.vue` / `confirm-delete-dnote-list-query-view.vue` | DNote 削除確認 |
 | `confirm-delete-dnote-trend-graph-view.vue` | DNote トレンドグラフ削除確認 |
+| `confirm-delete-dnote-correlation-graph-view.vue` | DNote 相関グラフ削除確認 |
 | `confirm-delete-related-kyou-query-view.vue` | 関連 Kyou クエリ削除確認 |
 | `confirm-delete-skill-view.vue` | スキル削除確認（丸ごと。ADR-0634） |
 | `confirm-upload-skill-view.vue` | スキルのアップロード確認（追加・削除・変更・無視されるファイル。md 単体なら `SKILL.md` だけの差し替え） |
@@ -179,6 +187,8 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | コンポーネント | 説明 |
 |--------------|------|
 | `application-config-view.vue` | アプリケーション設定 |
+| `simple-application-config-view.vue` | シンプル表示のときのアプリケーション設定（ADR-0423） |
+| `semantic-status-view.vue` | 意味検索の状態（モデル・作ったデータの数・残り・失敗したファイル）。設定画面とサーバ設定に出す |
 | `server-config-view.vue` | サーバ設定 |
 | `manage-skill-list-view.vue` | スキル一覧（表示・ダウンロード・削除・zip か md のアップロード。ロジックは親ダイアログ） |
 | `manage-plugin-list-view.vue` | プラグイン一覧（名前・バージョン・説明・状態と、行ごとの「設定」。ロジックは親ダイアログ。ADR-0714） |
@@ -197,7 +207,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `dnote-list-view.vue` | DNote リスト |
 | `dnote-item-list-context-menu.vue` / `dnote-list-query-context-menu.vue` | DNote コンテキストメニュー |
 | `dnote-trend-graph-view.vue` / `dnote-trend-graph-table-view.vue` | DNote トレンドグラフ（スパークライン表示 / テーブル表示） |
-| `dnote-trend-graph-context-menu.vue` | DNote トレンドグラフ コンテキストメニュー |
+| `dnote-trend-graph-context-menu.vue` / `dnote-correlation-graph-context-menu.vue` | DNote トレンドグラフ / 相関グラフ コンテキストメニュー |
 | `dnote-correlation-graph-view.vue` / `dnote-correlation-graph-table-view.vue` | DNote 相関ヒートマップ・散布図 / 一覧管理 |
 | `dnote-correlation-graph-editor-view.vue` | DNote 相関グラフ設定（既存Predicate・AggregateTargetを再利用） |
 | `aggregated-list-item.vue` | 集計アイテム |
@@ -212,7 +222,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `time-is-context-menu.vue` / `idf-kyou-context-menu.vue` | TimeIs / IDFKyou |
 | `re-kyou-context-menu.vue` / `mi-re-kyou-context-menu.vue` / `git-commit-log-context-menu.vue` | ReKyou / MiReKyou / GitCommitLog |
 | `attached-tag-context-menu.vue` / `attached-text-context-menu.vue` | 添付タグ/テキスト |
-| `attached-notification-context-menu.vue` / `attached-time-is-playing-context-menu.vue` | 添付通知/稼働TimeIs |
+| `attached-notification-context-menu.vue` / `attached-time-is-playing-context-menu.vue` | 添付した通知 / 実行中の打刻 |
 | `device-struct-context-menu.vue` / `kftl-template-struct-context-menu.vue` | 構造コンテキストメニュー |
 | `rep-struct-context-menu.vue` / `rep-type-struct-context-menu.vue` | リポジトリ構造 |
 | `tag-struct-context-menu.vue` / `mi-board-struct-context-menu.vue` / `ryuu-item-context-menu.vue` | タグ構造/ボード構造/Ryuu |
@@ -229,7 +239,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `tag-query.vue` / `rep-query.vue` | タグ/リポジトリ |
 | `time-is-query.vue` / `calendar-query.vue` / `map-query.vue` | TimeIs/カレンダー/地図 |
 | `mi-board-query.vue` / `mi-sort-type-query.vue` / `mi-extract-check-state-query.vue` | Mi クエリ |
-| `mi-query-editor-sidebar.vue` / `rykv-query-editor-side-bar.vue` | サイドバー |
+| `mi-query-editor-sidebar.vue` / `rykv-query-editor-side-bar.vue` / `simple-record-view-query-sidebar.vue` | サイドバー（Mi / Rykv / 記録ビュー） |
 | `search-button.vue` / `clear-query-button.vue` | 検索/クリアボタン |
 
 ### その他
@@ -240,12 +250,15 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `date-text-field.vue` | 日付欄の共通部品（21画面）。カレンダーから選ぶほか、キーボードで `2026-01-31`・`1/31`・`0131` と打てる（`classes/typed-date.ts`）。空にできるのは × を付けた欄だけ。スマートフォンでの動きは `time-text-field.vue` と同じ |
 | `time-text-field.vue` | 時刻欄の共通部品（23画面）。時計から選ぶほか、キーボードで `9:30`・`930`・`9` と打てる。読めない文字は値を変えずに理由を出し、× で空にする（`classes/typed-time.ts`）。スマートフォンではピッカーだけを開き、画面のキーボードは「キーボードで入力」を押したときだけ出す（`classes/use-picker-text-field.ts`） |
 | `kftl-dialog-host.vue` | メモ帳ダイアログの複数枚化。`show()` を呼ぶたびに1枚増える（配列に push して開くのは `rykv-dialog-host` と同じ形）。5画面はこれを1個置くだけでよい |
-| `mkfl-view.vue` | Mkfl ビュー |
+| `mkfl-view.vue` | 打刻メモ帳（KFTL の入力欄と、実行中の打刻の一覧） |
+| `simple-record-view.vue` | 記録ビュー（ADR-0423） |
+| `dashboard-view.vue` | ダッシュボード |
+| `rudbeckia-page-dialog-host.vue` | ポートが開いている画面ウィンドウの一覧。`kftl-dialog-host.vue` と同じ形 |
 | `mi-kyou-count-calendar.vue` | Mi 件数カレンダー（検索条件に合致する日毎の件数表示） |
-| `playing-time-is-view.vue` / `end-time-is-playing-view.vue` | 稼働中 TimeIs |
+| `playing-time-is-view.vue` / `end-time-is-playing-view.vue` | 実行中の打刻の一覧 / 打刻の終了 |
 | `attached-tag.vue` / `attached-text.vue` / `attached-notification.vue` | 添付情報 |
 | `linkified-text.vue` | テキスト中の URL をリンク化して表示（Kmemo / 付随テキスト / IDF テキスト / ZIP 内テキスト / URLog 説明文で使用） |
-| `attached-time-is-playing.vue` | 添付稼働 TimeIs |
+| `attached-time-is-playing.vue` | その記録の時刻に実行中だった打刻 |
 | `upload-file-view.vue` / `decide-related-time-uploaded-file-view.vue` | ファイルアップロード |
 | `share-kyou-view.vue` / `share-kyou-link-view.vue` / `share-kyou-footer.vue` | 共有 |
 | `export-kyou-html-view.vue` | HTML 出力の設定フォーム（対象・含める情報・メディア・形式・容量上限） |
@@ -269,15 +282,15 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 
 ### データ追加ダイアログ（23コンポーネント）
 
-`add-kc-dialog.vue`, `add-lantana-dialog.vue`, `add-mi-dialog.vue`, `add-mi-re-kyou-dialog.vue`, `add-nlog-dialog.vue`, `add-time-is-dialog.vue`, `add-ur-log-dialog.vue`, `add-tag-dialog.vue`, `add-text-dialog.vue`, `add-notification-dialog.vue`, `add-rep-dialog.vue`, `add-ryuu-item-dialog.vue`, `add-dnote-item-dialog.vue`, `add-dnote-list-dialog.vue`, `add-dnote-trend-graph-dialog.vue`, `add-new-device-struct-element-dialog.vue`, `add-new-folder-dialog.vue`, `add-new-kftl-template-struct-element-dialog.vue`, `add-new-rep-struct-element-dialog.vue`, `add-new-rep-type-struct-element-dialog.vue`, `add-new-tag-struct-element-dialog.vue`
+`add-kc-dialog.vue`, `add-lantana-dialog.vue`, `add-mi-dialog.vue`, `add-mi-re-kyou-dialog.vue`, `add-nlog-dialog.vue`, `add-time-is-dialog.vue`, `add-ur-log-dialog.vue`, `add-tag-dialog.vue`, `add-text-dialog.vue`, `add-notification-dialog.vue`, `add-rep-dialog.vue`, `add-ryuu-item-dialog.vue`, `add-dnote-item-dialog.vue`, `add-dnote-list-dialog.vue`, `add-dnote-trend-graph-dialog.vue`, `add-new-device-struct-element-dialog.vue`, `add-new-folder-dialog.vue`, `add-new-kftl-template-struct-element-dialog.vue`, `add-new-mi-board-struct-element-dialog.vue`, `add-new-rep-struct-element-dialog.vue`, `add-new-rep-type-struct-element-dialog.vue`, `add-new-tag-struct-element-dialog.vue`（+ 相関グラフの追加は「その他ダイアログ」に載せる）
 
 ### データ編集ダイアログ（34コンポーネント）
 
-`edit-kc-dialog.vue`, `edit-kmemo-dialog.vue`, `edit-lantana-dialog.vue`, `edit-mi-dialog.vue`, `edit-mi-re-kyou-dialog.vue`, `edit-nlog-dialog.vue`, `edit-time-is-dialog.vue`, `edit-ur-log-dialog.vue`, `edit-idf-kyou-dialog.vue`, `edit-re-kyou-dialog.vue`, `edit-tag-dialog.vue`, `edit-text-dialog.vue`, `edit-notification-dialog.vue`, `edit-ryuu-dialog.vue`, `edit-ryuu-item-dialog.vue`, `edit-dnote-dialog.vue`, `edit-dnote-item-dialog.vue`, `edit-dnote-list-dialog.vue`, `edit-dnote-trend-graph-dialog.vue`, `edit-device-struct-dialog.vue`, `edit-device-struct-element-dialog.vue`, `edit-kftl-template-struct-dialog.vue`, `edit-kftl-template-struct-element-dialog.vue`, `edit-rep-struct-dialog.vue`, `edit-rep-struct-element-dialog.vue`, `edit-rep-type-struct-dialog.vue`, `edit-rep-type-struct-element-dialog.vue`, `edit-tag-struct-dialog.vue`, `edit-tag-struct-element-dialog.vue`, `edit-mi-board-struct-dialog.vue`, `edit-mi-board-struct-element-dialog.vue`
+`edit-kc-dialog.vue`, `edit-kmemo-dialog.vue`, `edit-lantana-dialog.vue`, `edit-mi-dialog.vue`, `edit-mi-re-kyou-dialog.vue`, `edit-nlog-dialog.vue`, `edit-time-is-dialog.vue`, `edit-ur-log-dialog.vue`, `edit-idf-kyou-dialog.vue`, `edit-re-kyou-dialog.vue`, `edit-tag-dialog.vue`, `edit-text-dialog.vue`, `edit-notification-dialog.vue`, `edit-ryuu-dialog.vue`, `edit-ryuu-item-dialog.vue`, `edit-dnote-dialog.vue`, `edit-dnote-item-dialog.vue`, `edit-dnote-list-dialog.vue`, `edit-dnote-trend-graph-dialog.vue`, `edit-device-struct-dialog.vue`, `edit-device-struct-element-dialog.vue`, `edit-kftl-template-struct-dialog.vue`, `edit-kftl-template-struct-element-dialog.vue`, `edit-rep-struct-dialog.vue`, `edit-rep-struct-element-dialog.vue`, `edit-rep-type-struct-dialog.vue`, `edit-rep-type-struct-element-dialog.vue`, `edit-tag-struct-dialog.vue`, `edit-tag-struct-element-dialog.vue`, `edit-mi-board-struct-dialog.vue`, `edit-mi-board-struct-element-dialog.vue`（+ 相関グラフと保存済み検索条件の編集は「その他ダイアログ」に載せる）
 
 ### 削除確認ダイアログ（28コンポーネント）
 
-`confirm-delete-idf-kyou-dialog.vue`, `confirm-delete-tag-dialog.vue`, `confirm-delete-text-dialog.vue`, `confirm-delete-notification-dialog.vue`, `confirm-delete-share-kyou-list-dialog.vue`, `confirm-delete-device-struct-dialog.vue`, `confirm-delete-kftl-template-struct-dialog.vue`, `confirm-delete-rep-dialog.vue`, `confirm-delete-rep-struct-dialog.vue`, `confirm-delete-rep-type-struct-dialog.vue`, `confirm-delete-tag-struct-dialog.vue`, `confirm-delete-mi-board-struct-dialog.vue`, `confirm-delete-dnote-item-list-dialog.vue`, `confirm-delete-dnote-list-query-dialog.vue`, `confirm-delete-dnote-trend-graph-dialog.vue`, `confirm-delete-ryuu-item-dialog.vue`, `confirm-delete-skill-dialog.vue`（+ `confirm-upload-skill-dialog.vue` はスキルの zip で丸ごと置き換える前の確認、+ `select-move-target-folder-dialog.vue` は移動先フォルダ選択、+ `confirm-unknown-mi-board-dialog.vue` は「まだ実在しないボード名で保存してよいか」の確認、+ `confirm-close-kftl-tab-dialog.vue` は「内容が残っているメモ帳のタブを閉じてよいか」の確認、+ `confirm-save-duplicated-shared-data-dialog.vue` は「同じ内容の共有をもう一度受け取ったときに保存し直すか」の確認）
+`confirm-delete-idf-kyou-dialog.vue`, `confirm-delete-tag-dialog.vue`, `confirm-delete-text-dialog.vue`, `confirm-delete-notification-dialog.vue`, `confirm-delete-share-kyou-list-dialog.vue`, `confirm-delete-device-struct-dialog.vue`, `confirm-delete-kftl-template-struct-dialog.vue`, `confirm-delete-rep-dialog.vue`, `confirm-delete-rep-struct-dialog.vue`, `confirm-delete-rep-type-struct-dialog.vue`, `confirm-delete-tag-struct-dialog.vue`, `confirm-delete-mi-board-struct-dialog.vue`, `confirm-delete-dnote-item-list-dialog.vue`, `confirm-delete-dnote-list-query-dialog.vue`, `confirm-delete-dnote-trend-graph-dialog.vue`, `confirm-delete-ryuu-item-dialog.vue`, `confirm-delete-skill-dialog.vue`（+ `confirm-upload-skill-dialog.vue` はスキルの zip で丸ごと置き換える前の確認、+ `select-move-target-folder-dialog.vue` は移動先フォルダ選択、+ `confirm-unknown-mi-board-dialog.vue` は「まだ実在しないボード名で保存してよいか」の確認、+ `confirm-unknown-tag-dialog.vue` は「新しいタグ名で保存してよいか」の確認、+ `confirm-close-kftl-tab-dialog.vue` は「内容が残っているメモ帳のタブを閉じてよいか」の確認、+ `confirm-save-duplicated-shared-data-dialog.vue` は「同じ内容の共有をもう一度受け取ったときに保存し直すか」の確認）
 
 ### その他ダイアログ
 
@@ -300,10 +313,12 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `lantana-dialog.vue` | Lantana |
 | `manage-account-dialog.vue` | アカウント管理 |
 | `manage-share-task-list-dialog.vue` | 共有タスクリスト管理 |
-| `mkfl-dialog.vue` | Mkfl |
+| `mkfl-dialog.vue` | 打刻メモ帳 |
+| `rudbeckia-page-dialog.vue` | ポートの画面ウィンドウ1枚（ライフログビュー・タスク・実行中・ダッシュボードを中に出す） |
+| `similar-kyous-dialog.vue` | 類似検索の結果（列を持たない画面で使う。ADR-0126） |
 | `new-board-name-dialog.vue` / `new-device-name-dialog.vue` | 新規名前入力 |
 | `notification-histories-dialog.vue` / `tag-histories-dialog.vue` / `text-histories-dialog.vue` | 履歴 |
-| `server-config-dialog.vue` / `application-config-dialog.vue` | 設定 |
+| `server-config-dialog.vue` / `application-config-dialog.vue` / `simple-application-config-dialog.vue` | サーバ設定 / 設定 / シンプル表示のときの設定 |
 | `allocate-rep-dialog.vue` | リポジトリ割り当て |
 | `create-account-dialog.vue` | アカウント作成 |
 | `decide-related-time-uploaded-file-dialog.vue` | アップロードファイル時刻設定 |

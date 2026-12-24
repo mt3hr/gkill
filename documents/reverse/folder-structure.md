@@ -26,11 +26,13 @@ gkill/
 ├── .github/                # GitHub Actions ワークフロー
 ├── node_modules/           # npm依存パッケージ（git管理外）
 ├── index.html              # Vite のエントリHTML
+├── export.html             # HTML 出力用の画面部分のエントリHTML（vite.export.config.ts が使う）
 ├── package.json            # npm設定・ビルドスクリプト定義
 ├── tsconfig*.json          # TypeScript設定
 ├── vite.config.ts          # Viteビルド設定
 ├── vite.export.config.ts   # HTML 出力用の画面部分のビルド設定（自己完結の単一HTMLを作る第2のビルド）
 ├── vitest.config.ts        # Vitest（クライアント）設定
+├── vitest.config.tools.ts  # Vitest（src/tools/）設定
 ├── playwright.config.ts    # Playwright E2E設定
 ├── eslint.config.js        # ESLint flat config
 ├── env.d.ts                # 環境変数型定義
@@ -54,7 +56,7 @@ src/
 ├── plugins/      # スタンドアロンプラグインバイナリ（examples/gkill_example, gkill_plugin_antigravity, gkill_plugin_archived_git_commit_log, gkill_plugin_chatgpt, gkill_plugin_claudeai, gkill_plugin_claudecode, gkill_plugin_codex, gkill_plugin_fitbit, gkill_plugin_gemini, gkill_plugin_google_locationhistory, gkill_plugin_vrchat）
 ├── locales/      # i18nリソース（7言語対応）
 ├── tools/        # ユーティリティスクリプト
-├── installer/    # Windows インストーラー（windows/gkill.iss。Inno Setup の画面と呼び出しだけ。ADR-1004）
+├── installer/    # Windows インストーラー（windows/gkill.iss。Inno Setup の画面と呼び出しだけ。ADR-1004）と、Android の Termux 用の導入スクリプト（termux/）
 └── README.md     # 実装資料への導線
 ```
 
@@ -82,6 +84,7 @@ src/client/
 │   ├── playing-time-is-page.vue
 │   ├── dashboard-page.vue
 │   ├── rudbeckia-page.vue
+│   ├── simple-record-view-page.vue  # 記録ビュー（ADR-0423）
 │   ├── saihate-page.vue
 │   ├── set-new-password-page.vue
 │   ├── register-first-account-page.vue
@@ -147,7 +150,7 @@ src/server/
     │   ├── gkill_plugin/           # プラグインプロトコル型
     │   │   ├── plugin_manifest.go  # PluginManifest（10フィールド）
     │   │   └── plugin_protocol.go  # PluginRequest / PluginResponse / PluginKyou
-    │   └── gkill_server_api/       # HTTPハンドラ層（238ファイル）
+    │   └── gkill_server_api/       # HTTPハンドラ層（239ファイル）
     │       ├── serve.go            # HTTPサーバー起動・停止
     │       ├── close.go            # サーバー終了処理
     │       ├── gkill_server_api_address.go  # ルート表（108エンドポイント: 107 POST + 1 GET。パス・メソッド・認証区分・ハンドラの定義元）
@@ -155,10 +158,12 @@ src/server/
     │       ├── auth_context.go     # AuthContext構造体（認証済みコンテキスト）
     │       ├── auth_middleware.go  # authMiddleware / authWithReposMiddleware
     │       ├── filter_local_only.go # ローカルアクセス制限フィルタ
+    │       ├── same_pc_request.go  # 「同じ PC のブラウザから」の判定（パスワードなしログイン。ADR-0715）
+    │       ├── gkill_server_api_rate_limit.go  # ログインなどの回数制限
     │       ├── utils.go            # ユーティリティ関数
     │       ├── web_push.go         # WebPush通知
     │       ├── gkill_server_api_access_log.go  # アクセスログミドルウェア
-    │       └── handle_*.go         # 個別ハンドラ（1ファイル1ハンドラ、139ファイル）
+    │       └── handle_*.go         # 個別ハンドラ（1ファイル1ハンドラ、140ファイル）
     ├── plugin/                     # プラグイン作者向けSDK
     │   └── sdk/                    # sdk.Run / sdk.Handler / sdk.EnsureConfig
     │       ├── chatview/           # AI チャット系プラグインの本文 HTML（chatview.Message → HTML。head・チップ・折りたたみを1か所に。ADR-0315）
@@ -187,6 +192,7 @@ src/server/
     │   │   └── store_test.go
     │   ├── unused_cache/           # 使われなくなったキャッシュを30日後に消す共通処理（日付の記録・削除・ロック。ADR-0232）。何が使用中かは unused_cache_remover.go と reps/unused_derived_cache.go が答える
     │   ├── sqlite3impl/            # SQLite3 接続と SQL 組み立ての共通ユーティリティ（sqlite3impl_util.go）と、SQLite の 'localtime' と Go の time.Local が一致するかの検査（localtime_check.go）
+    │   ├── migration/              # データの形の更新の手順（番号つき。gkill_server migrate と setup だけが実行する。ADR-0224）
     │   ├── account/                # アカウントDAO
     │   ├── account_state/          # ログインセッション・アップロード履歴DAO
     │   ├── server_config/          # サーバー設定DAO
@@ -211,6 +217,7 @@ src/server/
     ├── semantic/                   # 意味検索のモデルを動かす（重みの読み込み・文の分割・計算。matrix_{amd64,arm64}.s は CPU のまとめ計算の命令。ADR-0118）
     ├── semantic_engine/            # 画像検索のモデルを動かす llama-server の起動・停止・呼び出し（ADR-0123）
     ├── content_extractor/          # ファイルの中身を、場所の分かる部分に分けて取り出す（PDF・Office・ZIP・動画・録音。ADR-0125）
+    ├── cli_lang/                   # CLI が出す文言を、OS の表示言語に合わせて日本語か英語から選ぶ
     ├── child_process/              # gkill が終わったら一緒に終わる子プロセスの起動（OS ごとに仕組みが違う）
     └── main/                       # エントリーポイント
         ├── common/                 # 共通初期化・CLIコマンド
@@ -221,6 +228,9 @@ src/server/
         │   ├── generate_semantic_cache.go # generate_semantic_cache サブコマンド（意味検索用のデータを計算してサーバへ送る）
         │   ├── generate_semantic_files.go # 同上のうち、ファイルの中・画像・動画・録音の分（作る順と中断・再開）
         │   ├── password_admin.go   # reset_password サブコマンド、ローカル管理者セッションの発行
+        │   ├── migrate.go          # migrate サブコマンド（dao/migration の手順を実行する）
+        │   ├── mcp.go              # mcp サブコマンド（MCP サーバー）
+        │   ├── mcp_local_session.go # 資格情報なしの stdio の MCP が使う、手元のセッションの発行（ADR-0638）
         │   ├── setup.go            # setup サブコマンド（Windows インストーラーが呼ぶ。移行・自動起動・プラグイン・アカウント）
         │   ├── autostart.go        # autostart サブコマンド（ログオン時タスクと、意味検索用のデータを毎日作るタスク。Windows 専用）
         │   ├── plugin_install.go   # plugin サブコマンド（同梱プラグインを利用者のフォルダへ置く・外す）
@@ -405,6 +415,10 @@ src/tools/
 ├── package_release.mjs          # release/ の zip 化とサンプルデータの zip（npm run release / prepare_gkill_sample_data）
 ├── setup_gkill_develop_env.sh   # 何も無い Ubuntu / WSL に、リリースを作るための開発ツールを入れる
 ├── setup_gkill_develop_env.mjs  # 上の npm からの入口と検査（npm run setup_gkill_develop_env。-- --check で検査だけ）
+├── manual_capture/              # マニュアルの画像を撮る（npm run manual_capture / manual_capture_wear）
+├── intro_video/                 # 導入動画を作る（npm run intro_video_*）
+├── ai_clients_vm/               # リリース前に VM で AI 連携を確かめる（npm run test_ai_clients_vm）
+├── npm_audit_gate.mjs           # npm audit の結果を許可一覧（npm_audit_allowlist.json）と比べる
 ├── codeql.mjs                   # CodeQL のローカル実行。CLI が無ければスキップ（npm run codeql）
 ├── license_getter.mjs           # 依存ライセンス一覧の生成（npm run license_getter）
 └── README.md
@@ -422,7 +436,7 @@ src/tools/
 documents/
 ├── reverse/                          # リバースエンジニアリング設計資料集
 │   ├── README.md                     # 資料集の目次・推奨読み順
-│   ├── glossary.md                   # 用語集（104項目）
+│   ├── glossary.md                   # 用語集（105項目）
 │   ├── design-philosophy.md          # 設計思想
 │   ├── usecase.md                    # ユースケース一覧（95件）
 │   ├── er-diagram.md                 # ER図（Mermaid）
@@ -500,16 +514,19 @@ $HOME/gkill/
 
 ## ビルド成果物
 
-`npm run release` 実行時に `release/` 配下に以下が生成されます。
+`npm run release` を実行すると、`release/` の直下に次の配布物ができます（`〈バージョン〉` は `package.json` の `version`）。
 
-| ディレクトリ/ファイル | 内容 |
+| ファイル | 内容 |
 |---|---|
-| `release/windows_amd64/` | Windows用バイナリ（gkill.exe, gkill_server.exe） |
-| `release/linux_amd64/` | Linux x86_64用バイナリ |
-| `release/linux_arm64/` | Linux ARM64用バイナリ |
-| `release/linux_arm/` | Linux ARM用バイナリ |
-| `release/android_arm/` | Android ARM用バイナリ |
-| `release/android_arm64/` | Android ARM64用バイナリ |
-| `release/android_apk/` | Android APKファイル |
-| `release/wear_os/` | Wear OS APK（companion + watch） |
-| `release/gkill_sample_data/` | サンプルデータ一式 |
+| `gkill_setup_〈バージョン〉.exe` | Windows インストーラー（ADR-1004） |
+| `windows_amd64_gkill_plugins_〈バージョン〉.zip` | インストーラーに入れたものと同じ同梱プラグイン |
+| `windows_amd64_gkill_server_〈バージョン〉.zip` | Windows 用の `gkill_server.exe` |
+| `linux_amd64_gkill_server_〈バージョン〉.zip` / `linux_arm64_…` / `linux_arm_…` | Linux 用の `gkill_server` |
+| `android_arm64_gkill_server_〈バージョン〉.zip` / `android_arm_…` | Android（Termux など）用の `gkill_server` |
+| `gkill_〈バージョン〉.apk` | Android アプリ |
+| `gkill_wear_companion_〈バージョン〉.apk` / `gkill_wear_watch_〈バージョン〉.apk` | Wear OS のスマートフォン側と時計側 |
+| `gkill_sample_data_〈バージョン〉.zip` | サンプルデータ一式（Windows 用の `gkill_server.exe` 入り） |
+
+このほか、リリースゲートの記録と `SHA256SUMS_〈バージョン〉.txt` が入ります。一覧の基準は `src/tools/verify_release_artifacts.mjs` です。
+`release/windows_amd64/` のような OS ごとのフォルダは作業用で、zip を作ったあとに `clean_release_zip_src` が消します。
+amd64 の配布物（インストーラーを含む）は AVX2 の使える CPU が要ります（[ADR-0906](../adr/0906-build-amd64-with-goamd64-v3.md)）。

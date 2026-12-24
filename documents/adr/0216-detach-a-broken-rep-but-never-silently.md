@@ -108,12 +108,12 @@ rep によっては、生成に成功して `repositories` へ足したあとの
 
 ## Evidence
 
-実障害: USB接続ディスク上の `gkill_id.db` が SQLITE_CORRUPT
+実障害: ある記録保管場所の `gkill_id.db` が SQLITE_CORRUPT
 （`invalid page number`）。`GetRepositories` が丸ごと失敗し、
 `/api/get_kyous` `/api/get_gps_log` `/api/get_updated_datas_by_time` `/api/get_all_rep_names` が
-すべて 500。復旧は実機へ ADB で接続し、数本の索引を1本ずつ `integrity_check` にかけて特定した。
+すべて 500。復旧では、索引を1本ずつ `integrity_check` にかけて特定した。
 
-同型の先行事例: `$HOME/Git` 直下のクラッシュダンプ1ファイルで全 API が 500。
+同型の先行事例: Git rep の指定先の直下にあった、リポジトリでないファイル1つで全 API が 500。
 `TestGetRepositoriesSkipsNonGitEntriesInGitCommitLogGlob` がその再発を止めている。
 
 切り出しの安全性: `loadRepIntoRepositories` へ移した607行は、

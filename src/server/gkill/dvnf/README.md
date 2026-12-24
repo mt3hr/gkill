@@ -3,7 +3,7 @@
 ## 概要
 
 DVNF（DeVice Name Folder Naming Framework）は、デバイス名フォルダの命名規則に基づいてファイルのバージョン管理とコピー・移動を行うユーティリティ。
-gkill の CLI サブコマンドとして提供され、`gkill dvnf` コマンドで呼び出される。
+gkill の CLI サブコマンドとして提供され、`gkill_server dvnf` コマンドで呼び出される。
 
 ## ディレクトリ構造
 
@@ -30,9 +30,9 @@ dvnf/
 ## CLI コマンド
 
 ```
-gkill dvnf copy <src> <dst>   # バージョン付きファイルコピー
-gkill dvnf get <path>         # ファイルのバージョン情報取得
-gkill dvnf move <src> <dst>   # バージョン付きファイル移動
+gkill_server dvnf copy <src> <dst>   # バージョン付きファイルコピー
+gkill_server dvnf get <path>         # ファイルのバージョン情報取得
+gkill_server dvnf move <src> <dst>   # バージョン付きファイル移動
 ```
 
 ### 除外フラグ

@@ -1,6 +1,6 @@
 ---
 name: gkill-go-backend
-description: "gkill の Go バックエンド（src/server/gkill/）の禁止事項と取り決め。検索フィルタ（rep名の絞り込み・タグ絞り込みの2経路・FindQuery.IDs のチャンク分割）、キャッシュrepの判定と書き込みの即時反映（ライトスルー）、キャッシュの不要なフルリビルドの防止、リポジトリ4層と doc コメント網羅、safefetch・共有ファイル認可・型別 GetXxx の最新版取得などの HTTP セキュリティを扱う。src/server/gkill/api/・dao/・usecase/・req_res/ を編集・追加するとき必読。「検索がエラーを出さずに0件になる」「追加したタグが最大1分見えない」「全種類の検索が数分止まる」「タグの個数で検索結果が変わる」を調べるときも必読。"
+description: "gkill の Go バックエンド（src/server/gkill/）の禁止事項と取り決め。検索フィルタ（rep名の絞り込み・タグ絞り込みの2経路・FindQuery.IDs のチャンク分割）、キャッシュrepの判定と書き込みの即時反映（ライトスルー）、キャッシュの不要なフルリビルドの防止、リポジトリ4層と doc コメント網羅、意味検索（semantic/・semantic_engine/・api/semantic_search/）、safefetch・共有ファイル認可・型別 GetXxx の最新版取得などの HTTP セキュリティを扱う。src/server/gkill/api/・dao/・usecase/・req_res/・semantic/・semantic_engine/・kyou_cursor/ を編集・追加するとき必読。「検索がエラーを出さずに0件になる」「追加したタグが最大1分見えない」「全種類の検索が数分止まる」「タグの個数で検索結果が変わる」を調べるときも必読。"
 ---
 
 # Go バックエンドで必ず守る条件
@@ -17,7 +17,7 @@ Module: `github.com/mt3hr/gkill/src/server` (Go 1.26.12)
 Key packages:
 
 - `gkill/api/` — Shared infrastructure: `embed.go` (`//go:embed` serves Vue SPA at `/`), `version.go`, `gkill_version_data.go`, `find_filter.go`, `find_filter_helpers.go`, `find_kyou_context.go`
-- `gkill/api/gkill_server_api/` — HTTP API handlers (139 files incl. tests, 1 handler per file). `GkillServerAPI` struct with `serve.go`, `close.go`, route definitions in `gkill_server_api_address.go`. Auth middleware (`auth.go`, `auth_context.go`, `auth_middleware.go`) extracts session→account→device→repositories via `AuthContext`, `authMiddleware`, `authWithReposMiddleware`. Handler registration uses wrapper functions: `wrapNoAuth` (no session), `wrapAuth` (session + account), `wrapAuthRepos` (session + account + device + repositories). Utility files: `filter_local_only.go`, `utils.go`, `web_push.go`. ZIP browsing: `handle_browse_zip_contents.go` (path traversal prevention, Shift_JIS→UTF-8, singleflight dedup).
+- `gkill/api/gkill_server_api/` — HTTP API handlers (140 files incl. tests, 1 handler per file). `GkillServerAPI` struct with `serve.go`, `close.go`, route definitions in `gkill_server_api_address.go`. Auth middleware (`auth.go`, `auth_context.go`, `auth_middleware.go`) extracts session→account→device→repositories via `AuthContext`, `authMiddleware`, `authWithReposMiddleware`. Handler registration uses wrapper functions: `wrapNoAuth` (no session), `wrapAuth` (session + account), `wrapAuthRepos` (session + account + device + repositories). Utility files: `filter_local_only.go`, `utils.go`, `web_push.go`. ZIP browsing: `handle_browse_zip_contents.go` (path traversal prevention, Shift_JIS→UTF-8, singleflight dedup).
 - `gkill/api/req_res/` — Request/response structs for every endpoint (224 files)
 - `gkill/usecase/` — HTTP-independent business logic (19 files). Extracted from handlers to enable reuse without HTTP context. Functions operate on DAO/repository types directly.
 - `gkill/dao/` — Data access layer with `GkillDAOManager` managing SQLite3 databases

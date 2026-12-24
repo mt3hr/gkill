@@ -11,12 +11,16 @@ Repository パターンを採用し、各データ型に対して複数の実装
 dao/
 ├── gkill_dao_manager.go         # DAO 全体の管理・初期化
 ├── gkill_notificater.go         # Web Push 通知送信
+├── plugin_manager.go            # プラグインの検出・起動管理
+├── rep_file_glob.go             # リポジトリ定義のファイルパターンの展開
+├── unused_cache_remover.go      # 使われなくなったキャッシュの整理（利用者1人ぶん。ADR-0232）
 ├── config_da_os.go              # 設定 DB の DAO をまとめた ConfigDAOs 構造体
 ├── auth_write_generation.go     # アカウント・ログインセッションの DAO の包み（書き込みの世代を数える。ADR-0718）
 ├── account/                     # ユーザアカウント
 ├── account_state/               # ログインセッション・ファイルアップロード履歴
 ├── gkill_notification/          # 通知対象管理
 ├── hide_files/                  # ファイル隠蔽（OS 別実装）
+├── migration/                   # データの形の移行の手順（実行するのは migrate サブコマンドだけ。ADR-0224）
 ├── reps/                        # メインリポジトリ → reps/README.md 参照
 ├── server_config/               # サーバ設定
 ├── share_kyou_info/             # Kyou 共有情報
@@ -66,24 +70,19 @@ dao/
 `NewGkillDAOManager` が `gkill_options.SkillsDir` を環境変数展開して `skills.NewStore` へ渡す。ファイルを触るのは gkill_server だけで、
 MCP も画面も HTTP API 経由で使う（[ADR-0634](../../../../documents/adr/0634-per-user-skills-for-mcp.md)）。
 
-## ルートファイル（資料を除く）
+## ルートファイル（テストと資料を除く）
+
+テストの内容は [ABOUT_TEST.md](ABOUT_TEST.md) にある。
 
 | ファイル | 役割 |
 |---------|------|
 | `config_da_os.go` | 設定 DB の DAO（アカウント・ログインセッション・サーバ設定・アプリ設定・rep 定義など）をまとめた `ConfigDAOs` 構造体 |
 | `auth_write_generation.go` | アカウントとログインセッションの DAO の包み。書き込みのたびに世代を進め、DB ファイル名を返す。認証が結果を覚えて使い回してよいかの判定に使う（ADR-0718） |
 | `gkill_dao_manager.go` | `GkillDAOManager` 本体。全リポジトリの初期化・接続管理・ライフサイクル統括 |
-| `gkill_dao_manager_broken_rep_test.go` | 読めないリポジトリの部分的切り離し、書き込み先が読めないときは全体を失敗させること、設定を書き換えないこと、個別/集約ログのテスト |
-| `gkill_dao_manager_test.go` | `GkillDAOManager` のテスト |
-| `gkill_dao_manager_git_rep_test.go` | git_commit_log の rep 定義（glob）に git リポジトリでないエントリが混ざっても `GetRepositories` 全体が失敗しないことのテスト |
-| `gkill_dao_manager_load_idf_rep_only_test.go` | IDFだけを必要とする経路で不要なリポジトリを組み立てないことのテスト |
 | `gkill_notificater.go` | Web Push 通知の送信ロジック。VAPID 鍵を使用したブラウザ通知 |
 | `plugin_manager.go` | プラグインバイナリの検出・起動管理。userID をパス要素として使用する前に検証する |
-| `plugin_manager_rep_names_test.go` | `PluginManager.GetPluginByRepName` が manifest の `rep_name` でも `get_rep_name` で申告した `rep_names` でも引けることのテスト |
 | `rep_file_glob.go` | リポジトリ定義のファイルパターンを、不要なツリースキャンを避けて展開する |
 | `unused_cache_remover.go` | 使われなくなったキャッシュの整理（利用者1人ぶん）。記録先の設定とプラグインのフォルダを見て、参照元が残っているかを答える（ADR-0232） |
-| `unused_cache_remover_test.go` | 上のテスト。確かめられないときに何も消さないこと、所有者が分からないときに断ること |
-| `rep_file_glob_test.go` | パターン展開の互換性とルートスキャン防止のテスト |
 
 ## サブディレクトリ一覧
 
@@ -94,7 +93,7 @@ MCP も画面も HTTP API 経由で使う（[ADR-0634](../../../../documents/adr
 | `account.go` | `Account` エンティティ（user_id, password_hash 等）。パスワードの確認とリセットトークン検証のメソッドを持つ |
 | `password_hash.go` | Argon2id によるパスワードのハッシュ化・検証（PHC文字列）、資格情報とユーザIDの形式検証 |
 | `account_dao.go` | `AccountDAO` インタフェース |
-| `account_dao_sqlite3_impl.go` | SQLite3 実装。スキーマ 1.0.0 → 1.1.0 の移行もここ |
+| `account_dao_sqlite3_impl.go` | SQLite3 実装（スキーマ 1.2.0）。古いスキーマの DB は `ErrMigrationRequired` で開かない。移行の SQL もここにあり、`dao/migration` の手順が呼び出す |
 
 ### `account_state/`（6ファイル）— セッション・アップロード履歴
 
@@ -107,13 +106,14 @@ MCP も画面も HTTP API 経由で使う（[ADR-0634](../../../../documents/adr
 | `file_upload_history_dao.go` | `FileUploadHistoryDAO` インタフェース |
 | `file_upload_history_dao_sqlite3_impl.go` | SQLite3 実装 |
 
-### `gkill_notification/`（3ファイル）— 通知対象管理
+### `gkill_notification/`（4ファイル）— 通知対象管理
 
 | ファイル | 説明 |
 |---------|------|
 | `gkill_notificate_target.go` | `GkillNotificateTarget` エンティティ（Web Push 登録情報） |
 | `gkill_notificate_target_dao.go` | `GkillNotificateTargetDAO` インタフェース |
 | `gkill_notificate_target_dao_sqlite3_impl.go` | SQLite3 実装 |
+| `web_push_endpoint.go` | 登録してよい送り先かの判定（https の公開されたホストだけ）と、1人が登録できる数の上限（ADR-0716） |
 
 ### `hide_files/`（3ファイル）— ファイル隠蔽
 
@@ -123,13 +123,27 @@ MCP も画面も HTTP API 経由で使う（[ADR-0634](../../../../documents/adr
 | `file_hider_windows.go` | Windows 実装（ファイル属性で隠し設定） |
 | `file_hider_other.go` | その他 OS 実装（`.` プレフィックスで隠し設定） |
 
-### `server_config/`（3ファイル）— サーバ設定
+### `server_config/`（4ファイル）— サーバ設定
 
 | ファイル | 説明 |
 |---------|------|
 | `server_config.go` | `ServerConfig` エンティティ（ポート、パス等） |
 | `server_config_dao.go` | `ServerConfigDAO` インタフェース |
 | `server_config_dao_sqlite3_impl.go` | SQLite3 実装 |
+| `open_command.go` | 「フォルダを開く」「ファイルを開く」で起動するコマンドの、OS ごとの初期値 |
+
+### `migration/`（5ファイル）— データの形の移行
+
+データの形を今のバージョンに直す手順。実行するのは `migrate` サブコマンドだけで、サーバは起動時に `CheckBeforeStart` で確かめ、
+済んでいなければ起動しない（[ADR-0224](../../../../documents/adr/0224-data-migration-runs-only-by-explicit-migrate.md)）。DAO は開いたときに移行しない。
+
+| ファイル | 説明 |
+|---------|------|
+| `migration.go` | 手順の一覧・今のデータのバージョン（`CurrentDataVersion`）・移行の要否の確認・バックアップと実行 |
+| `step_0001_move_dao_auto_migrations.go` | `account.db` と `share_kyou_info.db` のスキーマを直す |
+| `step_0002_account_passwordless_local_login.go` | `account.db` に「同じ PC ならパスワード不要」の列を足す（ADR-0715） |
+| `step_0003_home_relative_paths.go` | 設定 DB の、ホームの中を指すパスを `$GKILL_HOME` からの書き方にする |
+| `write_files_outside_home.go` | 記録の書き込み先のうち、ホームの外を指すものの一覧（移行のあとに知らせる。ADR-0233） |
 
 ### `share_kyou_info/`（3ファイル）— Kyou 共有情報
 
@@ -139,7 +153,7 @@ MCP も画面も HTTP API 経由で使う（[ADR-0634](../../../../documents/adr
 | `share_kyou_info_dao.go` | `ShareKyouInfoDAO` インタフェース |
 | `share_kyou_info_dao_sqlite3_impl.go` | SQLite3 実装 |
 
-### `skills/`（7ファイル）— AI 向けスキルのファイルストア
+### `skills/`（6ファイル）— AI 向けスキルのファイルストア
 
 利用者が AI 向けに書くスキル（`SKILL.md` と付属ファイル）を `$GKILL_HOME/skills/<user_id>/<skill-name>/` に置く。
 記録（rep）ではないので、下の「エンティティ / DAO インタフェース / SQLite3 実装」の 3 ファイル構成にも `reps/` の 4 層にも乗らず、履歴も持たない
@@ -154,14 +168,26 @@ MCP も画面も HTTP API 経由で使う（[ADR-0634](../../../../documents/adr
 | `zip.go` | アップロードされた zip の検査（1 階層の包みフォルダの除去、OS の管理ファイルとドット始まりの無視、規則外の名前・絶対パス・`..`・シンボリックリンクの拒否、CRC の食い違いの拒否）と、ダウンロード用 zip の組み立て |
 | `inspect.go` | ファイルの revision（内容のハッシュ）とテキスト判定。チャンク境界で UTF-8 の多バイト文字を割らない |
 | `errors.go` | 種別エラー（`ErrSkillNotFound` / `ErrInvalidUserID` / `ErrInvalidName` / `ErrInvalidPath` / `ErrInvalidZip` / `ErrRevisionConflict` 等）と、詳細を添える `DetailError` |
-| `store_test.go` | テスト。内容は [ABOUT_TEST.md](ABOUT_TEST.md) の「スキルのファイルストア」 |
 
-### `sqlite3impl/`（2ファイル）— SQLite3 ユーティリティ
+### `sqlite3impl/`（3ファイル + `sqliteuri/`）— SQLite3 ユーティリティ
 
 | ファイル | 説明 |
 |---------|------|
 | `localtime_check.go` | SQLite の `'localtime'` と Go の `time.Local` が同じ現地時刻を返すかの自己検査（`LocaltimeAgreement`）。食い違うと時間帯フィルタの SQL の絞り込みと Go の絞り込みが別の現地時刻で判定し、検索がエラーを出さずに0件になる |
 | `sqlite3impl_util.go` | SQLite3 共通ユーティリティ関数（DB 接続、テーブル作成、検索 SQL の組み立て等） |
+| `schema_migration.go` | DAO が古いスキーマを開いたときのエラー `ErrMigrationRequired` と、移行のときに設定 DB を開く関数 |
+| `sqliteuri/sqliteuri.go` | ファイルのパスを SQLite の `file:` URI にする（`#`・`%`・`?` をエスケープする）。プラグイン SDK も使うので、標準ライブラリだけに依存する |
+
+### `unused_cache/`（5ファイル）— 使われなくなったキャッシュの削除
+
+元データが無くなったキャッシュを、30日の猶予を置いて消す（[ADR-0232](../../../../documents/adr/0232-remove-unused-caches-after-30-days.md)）。
+「元データが無い」と「今は確かめられない」を分け、確かめられないときは日付も付けず、消しもしない。
+
+| ファイル | 説明 |
+|---------|------|
+| `unused_cache.go` | 本体。キャッシュフォルダ1つと「この名前は使用中か」を答える関数を受け取り、猶予が過ぎたものを消す |
+| `ledger.go` | 未使用になった日の記録 |
+| `lock.go` / `lock_windows.go` / `lock_other.go` | 2つのプロセスが同時に整理しないためのロック（OS 別） |
 
 ### `user_config/`（6ファイル）— ユーザ設定
 

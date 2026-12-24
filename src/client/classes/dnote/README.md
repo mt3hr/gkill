@@ -15,7 +15,7 @@ dnote/
 ├── dnote-correlation/          # 相関グラフの統計計算（1ファイル）
 ├── dnote-filter/               # フィルタ（2ファイル）
 ├── dnote-key-getter/           # グルーピングキー（9ファイル）
-├── dnote-predicate/            # 検索条件述語（33ファイル）
+├── dnote-predicate/            # 検索条件述語（31ファイル）
 │   └── target-kyou-predicate/  # 対象 Kyou 述語（5ファイル）
 ├── dnote-trend/                # トレンドグラフ型定義（4ファイル）
 ├── pulldown-menu/              # UI プルダウンメニュー（10ファイル）
@@ -154,7 +154,7 @@ dnote/
 
 ## `dnote-predicate/`（31ファイル）— 検索条件述語
 
-AND / OR / NOT の論理演算で組み合わせ可能な述語群（33 .ts ファイル + 1 サブディレクトリ）。
+AND / OR / NOT の論理演算で組み合わせ可能な述語群（31 .ts ファイル + 1 サブディレクトリ）。
 
 ### 論理演算子
 
@@ -216,11 +216,6 @@ AND / OR / NOT の論理演算で組み合わせ可能な述語群（33 .ts フ�
 |---------|------|
 | `timeis-title-contains-predicate.ts` | タイトルに文字列を含む |
 | `timeis-title-equal-predicate.ts` | タイトルが一致 |
-
-### Text 述語
-
-| ファイル | 条件 |
-|---------|------|
 
 ### Git Commit Log 述語
 

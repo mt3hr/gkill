@@ -43,6 +43,7 @@ package `mcp`（`src/server/gkill/mcp/`）は旧実装の `lib/*.mjs` と 1:1 �
 | `help_topics.go` | 3サーバ | `gkill_get_mcp_help` の topic 本文（ツール説明文から移した詳細。ADR-0622） |
 | `skill_handlers.go` | 3サーバ | スキル（`gkill_get_skill_list` / `gkill_get_skill` / `gkill_add_skill` / `gkill_update_skill`）。`/api/get_skill_list` / `/api/get_skill` / `/api/write_skill_file` を呼ぶだけでファイルは触らない（ADR-0634） |
 | `skill_resources.go` | 3サーバ | スキルを MCP の Skills 拡張（`skills/list` / `skills/get` / `resources/list` / `resources/read`）で配る。digest・size・frontmatter は gkill_server の値をそのままコピーする（ADR-0640） |
+| `semantic_tools.go` | read / readwrite | `gkill_get_related_kyous` の定義と実装、意味検索の状態（`semantic_status`）ごとの案内文 |
 | `upload_files.go` | write / readwrite | ファイルのアップロード（`gkill_upload_files`）。画面の「アップロード」の「ファイル」タブと同じく `/api/upload_files` を呼ぶ。`file_path` は stdio だけ受ける（ADR-0635） |
 | `skill_delete_tool.go` | — | `gkill_delete_skill` の実装。**公開していない**（一覧に載せず、振り分けの case も戻していない。理由は冒頭のコメント） |
 | `gps_cursor.go` | read / readwrite | `gkill_get_gps_log` のカーソル（base64url の JSON）。発行する側と受け付ける側の両方がここを使う |
@@ -50,6 +51,8 @@ package `mcp`（`src/server/gkill/mcp/`）は旧実装の `lib/*.mjs` と 1:1 �
 | `normalization.go` / `write_normalization.go` / `validation.go` | — | 入力の正規化と検証 |
 | `oauth_server.go` / `oauth_store.go` / `oauth_html.go` / `oauth_register_limit.go` / `pkce.go` | HTTPモード | OAuth 2.1（動的クライアント登録の回数制限を含む） |
 | `file_link_store.go` | HTTPモード | 期限付きファイルリンク（`GET /files/{token}`） |
+| `caller_session.go` | HTTPモード | 呼び出し側のセッションを gkill が拒否したことの記録。応答を 401 `invalid_token` にして認可のやり直しを求める（ADR-0639） |
+| `forwarded_for.go` | HTTPモード | 中継する要求に付ける転送元のアドレス。外からのログインが同じ PC からの要求に見えないようにする（ADR-0715） |
 | `html_text.go` | 3サーバ | プラグインのコンテンツHTML → プレーンテキスト |
 | `access_log.go` / `errors.go` / `constants.go` | 3サーバ | gkill_log 上のロガー・エラー型・定数 |
 | `status_tool.go` | 3サーバ | ツール一覧の世代 `schema_revision` の計算と `gkill_status` への埋め込み |
@@ -229,10 +232,10 @@ gkill_log を使い、`$GKILL_HOME/logs/` に `gkill_mcp_<kind>.log`（全レベ
 | ツール名 | 説明 |
 |---|---|
 | `gkill_status` | このサーバの情報を返す（引数なし。3サーバ共通）: `server_kind`（read / write / readwrite）、接続先の `account.user_id` / `account.device`、gkill のビルド（`gkill.version` / `commit_hash` / `build_time`）、`transport`、`started_at` / `uptime_seconds`、`tool_count`、`schema_revision`。**`schema_revision` はツール一覧の世代**で、同じ値が `gkill_status` の説明文末尾にも埋め込まれている。応答と説明文の値が違えば、クライアントが持っている一覧が古い（一覧は接続時に1回しか取られない。サーバを再起動しても直らず、接続し直しが要る）。gkill へ届かないときも失敗にせず `gkill_reachable:false` + `gkill_error`（HTTP ステータスのみ）で返す。利用者が AI 向けに書いたスキルの `skills[]`（`name` / `description` だけ）も載せ、一覧が取れなかったときは status を失敗にせず `skills[]` の代わりに `skills_error` を載せる。`gkill_reachable:false` のときは一覧を取りに行かないので `skills[]` も `skills_error` も無い（スキルが無いのではなく不明。ADR-0634） |
-| `gkill_get_mcp_help` | ツール説明の本文を topic ごとに返す（引数 `topic`: `search` / `semantic` / `concepts` / `pagination` / `mi` / `data_types` / `plugin` / `idf` / `deleted` / `reference_types` / `rep` / `kftl` / `config` / `skills`。省略で index。3サーバ共通、gkill へは問い合わせない）。**ツール一覧の説明文は要約**で、応答フィールドの一覧・Mi の検索結果の種別・KFTL の文法全文などはここにある（本文は `help_topics.go` にある。ADR-0622） |
+| `gkill_get_mcp_help` | ツール説明の本文を topic ごとに返す（引数 `topic`: `search` / `semantic` / `pagination` / `mi` / `data_types` / `plugin` / `idf` / `deleted` / `reference_types` / `rep` / `kftl` / `config` / `skills`。省略で index。3サーバ共通、gkill へは問い合わせない）。**ツール一覧の説明文は要約**で、応答フィールドの一覧・Mi の検索結果の種別・KFTL の文法全文などはここにある（本文は `help_topics.go` にある。ADR-0622） |
 | `gkill_get_kyous` | Kyou一覧を取得（タグ・テキスト・型データをインライン返却）。`data_types` はエンティティ名 `timeis` / `mi` / `mirekyou` も受け付け、検索結果の種別すべてへ展開する（ADR-0623）。`count_only` と `group_by` は cursor と同じく併用不可（エラー）。`query.ids` の不一致・`num_min` / `num_max` の種別の混在は `warnings[]` に出る |
 | `gkill_get_mi_board_list` | Miボード名一覧を取得 |
-| `gkill_get_related_kyous` | 1つの記録の周辺。意味の近い記録・前後の時間・同じタグ・近い場所・参照を、根拠ごとに分けて返す（ADR-0127） |
+| `gkill_get_related_kyous` | 1つの記録の周辺。はっきりした関係（リポスト・タスク化・打刻）・前後の時間・近い場所・意味の近さを、根拠ごとに分けて返す（ADR-0127）。各グループの `total_count` は `limit` で切る前の数。意味を比べられなかった理由は `semantic_status` |
 | `gkill_get_all_tag_names` | 全タグ名を取得。`contains`（大小無視の部分一致）と `limit`（デフォルト200）で絞り込め、`total_count` / `truncated` が付く |
 | `gkill_get_all_rep_names` | Kyouを供給するリポジトリ名を取得。`contains`（大小無視の部分一致）と `limit`（デフォルト200）で絞り込め、`total_count` / `truncated` が付く。rep が数百ある環境で「その名前があるか」を確かめるために全件を読まずに済む |
 | `gkill_get_gps_log` | 期間指定でGPSログを取得。`limit` / `cursor`（中身を解釈しない文字列。`next_cursor` をそのまま返す）でページングし、`count_only` / `group_by:"day"` で件数・日別カバレッジだけ取れる。**カーソルは `gkill_get_kyous` のものと別方式**（MCP 製 base64url。エンコードとデコードの実装は `gps_cursor.go` だけで、発行する側と受け付ける側の両方がそこを使う） |

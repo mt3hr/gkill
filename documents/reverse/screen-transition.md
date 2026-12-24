@@ -8,6 +8,7 @@
 stateDiagram-v2
     [*] --> LoginPage: アプリケーション起動
 
+    LoginPage --> SimpleRecordViewPage: ログイン成功 → /simple_record_view
     LoginPage --> KFTLPage: ログイン成功 → /kftl
     LoginPage --> RykvPage: ログイン成功 → /rykv
     LoginPage --> MiPage: ログイン成功 → /mi
@@ -29,6 +30,8 @@ stateDiagram-v2
     PlayingPage --> RykvPage: ナビゲーション
     DashboardPage --> RykvPage: ナビゲーション
     RykvPage --> DashboardPage: ナビゲーション
+    SimpleRecordViewPage --> RykvPage: 設定「詳細表示に切り替える」
+    RykvPage --> SimpleRecordViewPage: 設定「表示」をシンプル表示にして適用
 
     KFTLPage --> LoginPage: ログアウト
     RykvPage --> LoginPage: ログアウト
@@ -46,7 +49,9 @@ stateDiagram-v2
     OldSharedMiPage --> SharedPage: router.replace（リダイレクトのみ）
 ```
 
-**メイン画面群（認証必要）:** KFTLPage, RykvPage, MiPage, KyouPage, MkflPage, PlayingPage, DashboardPage, RudbeckiaPage, SaihatePage
+**メイン画面群（認証必要）:** KFTLPage, RykvPage, MiPage, KyouPage, MkflPage, PlayingPage, DashboardPage, RudbeckiaPage, SaihatePage, SimpleRecordViewPage
+
+ログインのあとに開くのは、設定の「デフォルトの画面」（`default_page`）。新しく作ったアカウントは記録ビューから始まる。
 
 **共有ページ（認証不要）:** SharedPage (`/shared_page`)。旧URL `/shared_mi` はルータの redirect で `/shared_page` へ転送する
 
@@ -54,7 +59,7 @@ stateDiagram-v2
 
 ### ルートページ一覧（14ルート）
 
-コンポーネントを持つルートは13。これとは別に、旧パスを転送する **リダイレクト専用ルートが2つ**ある
+コンポーネントを持つルートは14。これとは別に、旧パスを転送する **リダイレクト専用ルートが2つ**ある
 （`/regist_first_account` → `/register_first_account`、`/shared_mi` → `/shared_page`。どちらもクエリを引き継ぐ）。
 
 | パス | ページ | 認証要否 | 役割 |
@@ -68,6 +73,7 @@ stateDiagram-v2
 | `/playing` | PlayingPage | 要 | 稼働中 TimeIs 一覧 |
 | `/dashboard` | DashboardPage | 要 | 日次サマリー（Dnote・GPS・MI一覧） |
 | `/rudbeckia` | RudbeckiaPage | 要 | ポート。4画面をウィンドウとして開ける単一画面 |
+| `/simple_record_view` | SimpleRecordViewPage | 要 | 記録ビュー。項目を絞った1列の閲覧画面（新しいアカウントが最初に開く） |
 | `/saihate` | SaihatePage | 要 | 記録特化画面（他画面への遷移なし） |
 | `/set_new_password` | SetNewPasswordPage | 不要 | 新パスワード設定 |
 | `/register_first_account` | RegisterFirstAccountPage | 不要 | 初回アカウント登録（旧 `/regist_first_account` はリダイレクト） |
@@ -80,7 +86,7 @@ stateDiagram-v2
 | グループ | 画面 | 共通目的 |
 |---------|------|---------|
 | **記録追加・入力系** | RykvPage（ライフログビュー）、KFTLPage、MkflPage | データの入力と追加。RykvはFABメニューから全データ型の追加が可能で最も汎用的。KFTLはテキスト構文入力、MkflはTimeIsとKFTL入力を同一画面で管理 |
-| **閲覧・検索系** | RykvPage（タイムライン表示）、KyouPage、DashboardPage | 記録されたデータの時系列閲覧・検索・フィルタリング。RykvはタイムラインとDnote集計ビューを統合。Dashboardは日次サマリー（Dnote・GPS・Mi一覧） |
+| **閲覧・検索系** | RykvPage（タイムライン表示）、SimpleRecordViewPage、KyouPage、DashboardPage | 記録されたデータの時系列閲覧・検索・フィルタリング。RykvはタイムラインとDnote集計ビューを統合。Dashboardは日次サマリー（Dnote・GPS・Mi一覧）。SimpleRecordViewは検索条件をキーワード・記録分類・タグだけに絞った画面 |
 | **タスク管理系** | MiPage、PlayingPage | タスク（Mi）の管理。MiPageはカンバンボード形式でタスクを管理。PlayingPageは進行中のTimeIsセッションを一覧表示 |
 | **特殊・補助系** | SaihatePage、LoginPage、SetNewPasswordPage、RegisterFirstAccountPage、SharedPage、OldSharedMiPage | SaihatePageはナビゲーション不要の記録追加専用画面（ホーム画面ウィジェット等からの直接記録に使用）。認証フロー（ログイン・初回登録・パスワードリセット）と共有ページがこのグループに含まれる |
 
@@ -88,7 +94,7 @@ stateDiagram-v2
 
 #### LoginPage（ログイン画面）`/`
 
-ユーザーIDとパスワード（SHA256ハッシュ化して送信、サーバ側はArgon2idで検証）でログインする起点画面。パスワードリセットリンク経由でSetNewPasswordPageへ、初回起動時はRegisterFirstAccountPageへ自動遷移する。ログイン成功後のリダイレクト先は最後にアクセスした画面（Vue Routerの履歴から復元）。
+ユーザーIDとパスワード（SHA256ハッシュ化して送信、サーバ側はArgon2idで検証）でログインする起点画面。パスワードリセットリンク経由でSetNewPasswordPageへ、初回起動時はRegisterFirstAccountPageへ自動遷移する。ログイン成功後のリダイレクト先は設定の「デフォルトの画面」（`default_page`）。「同じPCならパスワード不要」が有効なら、同じ PC からは入力なしで（または空のパスワードで）入れる。
 
 #### KFTLPage（KFTL入力画面）`/kftl`
 
@@ -121,6 +127,12 @@ gkillの中心的な閲覧・操作画面。左サイドバーで検索条件（
 #### RudbeckiaPage（ポート）`/rudbeckia`
 
 背景と「+」ボタンだけの1画面。ライフログビュー / タスク / 実行中 / ダッシュボードを**フローティングウィンドウ**として開き、画面を切り替えずに並べて使う。ウィンドウは移動・リサイズでき、位置と大きさは種類ごとに保存される。さいはてと違いタイトルメニューからのページ遷移もできる。アプリバーに置くのは設定とヘルプだけで、再読込とログアウトは持たない（必要なら他画面へ移動して行う）。開発コードは rudbeckia（URL・ファイル名・識別子）で、ユーザ向けの呼び名は「ポート」。
+
+#### SimpleRecordViewPage（記録ビュー）`/simple_record_view`
+
+1列の一覧・カレンダー・「+」ボタンだけの閲覧画面。検索条件はキーワード・記録分類・タグの3つ。画面切替メニューは無く、ほかの画面へは
+設定画面の「詳細表示に切り替える」でデフォルトの画面を rykv に変えて移る。戻るときは、詳細表示の設定画面の「表示」を「シンプル表示」にして適用する
+（[画面仕様書](screen-specs.md)の「2.15 記録ビュー」、[ADR-0423](../adr/0423-simple-record-view-is-a-separate-implementation.md)）。
 
 #### SaihatePage（さいはて画面）`/saihate`
 
@@ -323,7 +335,7 @@ stateDiagram-v2
 
 **共有・出力機能:** ShareTaskListDialog → ExportKyouHTMLDialog / ShareTaskListLinkDialog, DeleteShareTaskList
 
-**その他:** `mi-kyou-count-calendar.vue`（記録件数カレンダー）、
+**その他:** `mi-kyou-count-calendar.vue`（記録件数カレンダー。カレンダー表示と件数表示を切り替える）、
 `save-clipboard-to-file-dialog.vue`（Ctrl+V でクリップボード内容をファイル保存。
 rykv / mi / playing / dashboard で有効。`classes/use-scoped-ctrl-v-for-clipboard.ts`）
 

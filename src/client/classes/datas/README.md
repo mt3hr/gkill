@@ -71,7 +71,7 @@ datas/
 | `circle-options.ts` | 地図上の円描画オプション |
 | `lat-lng.ts` | 緯度経度座標 |
 
-## `config/` サブディレクトリ（16ファイル）
+## `config/` サブディレクトリ（15ファイル）
 
 アプリケーション設定・サーバ設定のモデル定義。
 サーバ側の対応: `src/server/gkill/dao/user_config/`, `server_config/`

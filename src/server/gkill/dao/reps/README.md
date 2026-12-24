@@ -57,7 +57,7 @@ SQLite3 をバックエンドとし、4層のアーキテクチャで構成さ�
 
 ### doc コメントの方針
 
-`*_repository.go` のインターフェースメソッド（461件）と `gkill_server_api` の `HandleXxx`（101件）は
+`*_repository.go` のインターフェースメソッド（461件）と `gkill_server_api` の `HandleXxx`（110件）は
 **doc コメント 100% を維持**する（`verify_docs` が網羅率を自動でチェックする）。
 共通仕様の全文は基底 `repository.go` に1回だけ書き、型別ファイルは
 「仕様は `Repository.Xxx` を参照。」の1行参照＋型固有の差分のみにする。
@@ -236,7 +236,7 @@ SQLite3 をバックエンドとし、4層のアーキテクチャで構成さ�
 | `mi_re_kyou_temp_repository.go` | 一時リポジトリインタフェース |
 | `mi_re_kyou_repository_temp_sqlite3_impl.go` | 一時リポジトリ実装 |
 
-### IDFKyou（ファイル）— 9ファイル
+### IDFKyou（ファイル）— 10ファイル
 
 | ファイル | 層 |
 |---------|---|
@@ -249,8 +249,9 @@ SQLite3 をバックエンドとし、4層のアーキテクチャで構成さ�
 | `idf_kyou_temp_repository.go` | 一時リポジトリインタフェース |
 | `idf_kyou_temp_repository_sqlite3_impl.go` | 一時リポジトリ実装 |
 | `idf_file_url.go` | IDF ファイル URL 生成ユーティリティ |
+| `idf_media_frames.go` | 意味検索のために、画像と動画を縮めた JPEG にする |
 
-### Git Commit Log — 5ファイル
+### Git Commit Log — 6ファイル
 
 | ファイル | 層 |
 |---------|---|
@@ -259,6 +260,7 @@ SQLite3 をバックエンドとし、4層のアーキテクチャで構成さ�
 | `git_commit_log_repositories.go` | 集約インタフェース |
 | `git_commit_log_repository_cached_sqlite3_impl.go` | キャッシュ付き実装 |
 | `git_commit_log_repository_local_dir_impl.go` | ローカルディレクトリからの読み取り実装 |
+| `git_commit_log_worktree_config.go` | `extensions.worktreeConfig` が有効な git リポジトリを開くための回避 |
 
 ### GPS Log — 4ファイル
 
@@ -284,7 +286,24 @@ SQLite3 をバックエンドとし、4層のアーキテクチャで構成さ�
 | `idf_video_file_server.go` | 動画ファイルのファイルサーバ |
 | `idf_external_tools.go` | 上の2つが使う外部ツール（ffmpeg / ffprobe / vips）の入口。場所は `gkill/external_tools` が決める（`$GKILL_HOME/tools` → PATH）。ffmpeg（サムネイルは vips も）を入れた日時より古い「失敗」のマークを無効にするのもここ（ADR-1006・ADR-1009） |
 
-### 共通ユーティリティ・横断ヘルパ — 14ファイル
+### ワード検索の索引（SQLite FTS5）— 2ファイル
+
+| ファイル | 説明 |
+|---------|------|
+| `word_search_fts.go` | キャッシュの表1つに対する索引（作る・引く・捨てる）と、検索の SQL へ足す候補の条件 |
+| `word_search_fts_attach.go` | キャッシュを持つ8種類（Kmemo / URLog / Nlog / TimeIs / KC / Mi / Text / Notification）のリポジトリに索引を付け、裏で作り始める |
+
+キャッシュの表の文を、FTS5 の trigram（3文字ずつ区切った索引）に入れ、ワード検索で調べる行を減らす
+（[ADR-0231](../../../../../documents/adr/0231-word-search-fts5-candidates-by-rowid.md)）。必ず守る条件:
+
+- 今のワード検索の SQL に、候補の条件を AND で足すだけにする。元の LIKE・除外語・期間などの条件は残すので、**候補が「一致する行」を全部含んでいれば結果は変わらない**
+- 索引に入れ終わった行より新しい行は、必ず候補に入れる（書き込みのたびに索引を足さなくても、足した記録が検索に出る）
+- キャッシュの表を全件入れ直したら索引を捨て、作り直しが終わるまでは索引を使わずに検索する
+- 3文字未満の語・ID の前方一致も見る7文字以上の語・候補が多すぎる語・索引を引けなかったときは、索引を使わない。git のコミットログは対象外
+
+索引の DB はキャッシュの DB と別に持つ。サーバ設定 `is_fts_cache_in_memory` が有効（デフォルト）ならメモリに、無効なら `$GKILL_HOME/caches/word_search_fts/<利用者>` に置く。
+
+### 共通ユーティリティ・横断ヘルパ — 20ファイル
 
 | ファイル | 説明 |
 |---------|------|
@@ -296,6 +315,11 @@ SQLite3 をバックエンドとし、4層のアーキテクチャで構成さ�
 | `rep_load_failures.go` | 構築時に読み込めなかった rep の記録（警告メッセージへ載る。パスは入れない） |
 | `find_warnings.go` | 検索中に起きた「致命的ではない欠落」（プラグイン失敗等）を context 経由で集める |
 | `find_word_match.go` | キーワード検索の対象テキストの組み立て（IDF の本文・git のコミットメッセージ。判定本体は `api/find_word`） |
+| `find_kyous_stat.go` | 検索の rep 単位の所要時間の集計と、遅い rep のログ出し |
+| `latest_data_address_generation.go` | 最新版アドレス表への書き込みの回数（世代）を数える |
+| `row_string_interner.go` | 1回の検索で読む行の、同じ値の文字列を1つにまとめる（メモリの節約） |
+| `tag_ref.go` | 全部のタグを、名前と付け先だけで読む |
+| `time_is_overlap.go` | ある時刻や期間に動いていた打刻だけを読む |
 | `target_resolution_memo.go` | ReKyou / MiReKyou のワード委譲検索で参照先の解決をメモ化する（ADR-0107） |
 | `gps_log_period.go` | `GetGPSLogs` の期間指定の正規化 |
 | `gps_log_repository_plugin_impl.go` | GPS ログを提供するプラグインを `GPSLogRepository` として見せるアダプタ |

@@ -15,7 +15,7 @@ gkillには2つのエントリーポイントがあります。
 | `gkill_server` | `gkill/main/gkill_server/main.go` | ヘッドレスHTTPサーバー |
 | `gkill_launcher` | `gkill/main/gkill_launcher/` | Windows インストーラーのログオン時タスクが使う、ウィンドウを出さずに `gkill_server` を起動する exe |
 
-`gkill_server` は`gkill/main/common/`パッケージの共通初期化ロジックを使用します。デスクトップアプリ版 `gkill`（go-astilectron）は廃止しました（ADR-1008）。
+`gkill_server` は`gkill/main/common/`パッケージの共通初期化ロジックを使用します。
 
 ### 初期化シーケンス
 
@@ -222,7 +222,7 @@ graph LR
 
 ### GkillServerAPI
 
-`gkill/api/gkill_server_api/`パッケージ（handle_*.go 139ファイル、1ハンドラ1ファイル）がAPIの中心です。旧`gkill/api/gkill_server_api.go`（約3,500行）から分割・移動されました。
+`gkill/api/gkill_server_api/`パッケージ（handle_*.go 140ファイル、1ハンドラ1ファイル）がAPIの中心です。旧`gkill/api/gkill_server_api.go`（約3,500行）から分割・移動されました。
 
 #### 主な責務
 
@@ -240,8 +240,8 @@ graph LR
 
 | ラッパー関数 | 件数 | 認証レベル | AuthContextの内容 | 用途 |
 |---|---|---|---|---|
-| `wrapNoAuth` | 15 | ミドルウェアでの認証なし（`filterLocalOnly` は通る）。ボディを読む13本は `wrapNoAuthCapped` で経路別のボディ上限つき | — | `login`, `logout`, `reset_password`, `set_new_password`, `get_shared_kyous`, `urlog_bookmarklet` 等 |
-| `wrapAuth` | 26 | セッション認証 | Account, UserID, Device | `get_application_config`, `update_server_configs`, `add_user`, `generate_tls_file`, `update_cache`, プラグイン4本 等 |
+| `wrapNoAuth` | 15 | ミドルウェアでの認証なし（`filterLocalOnly` は通る）。ボディを読む14本は `wrapNoAuthCapped` で経路別のボディ上限つき | — | `login`, `local_auto_login`, `logout`, `reset_password`, `set_new_password`, `get_shared_kyous`, `urlog_bookmarklet` 等 |
+| `wrapAuth` | 26 | セッション認証 | Account, UserID, Device | `get_application_config`, `update_server_configs`, `add_user`, `update_account_passwordless_local_login`, `generate_tls_file`, `update_cache`, プラグイン4本 等 |
 | `wrapAuthRepos` | 67 | セッション＋リポジトリ | Account, UserID, Device, Repositories | データCRUD系ハンドラ |
 
 > **`logout` / `reset_password` / `set_new_password` は `wrapAuth` ではなく `wrapNoAuth`** です
@@ -296,7 +296,7 @@ DeviceDAO というDAOは存在せず、両ミドルウェアとも `g.GetDevice
 
 | カテゴリ | エンドポイント数 | 内訳 |
 |---|---|---|
-| 認証 | 6 | login, logout, reset_password, set_new_password, add_user, update_account_status |
+| 認証 | 8 | login, local_auto_login, logout, reset_password, set_new_password, add_user, update_account_status, update_account_passwordless_local_login |
 | データ取得 | 25 | get_kyous, get_kyou, get_kmemo, get_kc, get_urlog, get_nlog, get_timeis, get_mi, get_lantana, get_rekyou, get_mirekyou, get_rekyous_by_target_id, get_mirekyous_by_target_id, get_git_commit_log, get_idf_kyou, get_mi_board_list, get_all_tag_names, get_all_rep_names, get_tags_by_id, get_tag_histories_by_tag_id, get_texts_by_id, get_text_histories_by_text_id, get_gkill_notifications_by_id, get_gkill_notification_histories_by_notification_id, get_idf_kyou_by_relative_path |
 | データ追加 | 12 | add_kmemo, add_kc, add_urlog, add_nlog, add_timeis, add_mi, add_lantana, add_tag, add_text, add_gkill_notification, add_rekyou, add_mirekyou |
 | データ更新 | 13 | update_kmemo, update_kc, update_urlog, update_nlog, update_timeis, update_mi, update_lantana, update_tag, update_text, update_gkill_notification, update_rekyou, update_mirekyou, update_idf_kyou |
@@ -318,7 +318,7 @@ DeviceDAO というDAOは存在せず、両ミドルウェアとも `g.GetDevice
 
 `gkill/api/gkill_server_api/gkill_server_api_address.go` の `apiRoutes()` が返すルート表で定義されます（108件。パス・HTTPメソッド・認証区分・無認証ボディ上限・ハンドラを1行1ルート）。大半は`POST /api/{endpoint}`形式ですが、`urlog_bookmarklet_page` のみ `GET` です。`serve.go` の `registerAPIRoutes` が表の認証区分（`authNone` / `authSession` / `authSessionRepos`）から `wrapNoAuth`（capped 含む）/ `wrapAuth` / `wrapAuthRepos` を選んで登録し、テストハーネス（`gkill_server_api_test.go` の `setupTestRouter`）も同じ関数を呼びます。表・ハンドラ・doc コメント・認証区分の整合は `api_routes_test.go` が、Web クライアント（`gkill-api.ts`）との整合は `gkill-api.test.ts` が自動で検査します（[ADR-0709](../adr/0709-api-route-table-single-source.md)）。
 
-API 以外のルートは21件（`PathPrefix` 20 + `Path` 1）で、SPA 配信・`/files/`・`/zip_cache/`・
+API 以外のルートは22件（`PathPrefix` 21 + `Path` 1）で、SPA 配信・`/files/`・`/zip_cache/`・
 `/resources/manual/` 等がここに含まれます。
 
 ### レスポンス構造
@@ -335,8 +335,19 @@ type Response struct {
 type GkillError struct {
     ErrorCode    string `json:"error_code"`
     ErrorMessage string `json:"error_message"`
+    Cause        error  `json:"-"`   // 元の error。応答には出ない。reason の分類とログの cause に使う
 }
 ```
+
+`GkillError` を JSON にするとき（`MarshalJSON`）に、次の2つを足して返します（[ADR-0710](../adr/0710-error-kind-and-reason-on-the-wire.md)）。
+
+| フィールド | 内容 | 決まり方 |
+|---|---|---|
+| `error_kind` | 誰の問題か（9種。必ず載る） | `error_code` から `KindOf` が表で決める（`api/message/error_kind.go`） |
+| `reason` | 何が起きたか（14種。分類できたときだけ） | `Cause` から `ReasonOf` が分類する（`api/message/error_reason.go`） |
+
+`if err != nil` の中で `GkillError` を組み立てるときは `Cause: err` を付けます（ソーススキャンテストが検査します）。
+`GkillMessage` は `message_code` / `message` / `level`（`info` / `warning`）を持ちます。
 
 - HTTP 200: 正常応答（`errors` は `[]`。2026-09-15 までは `null` だったので、クライアントの `?? []` ガードは残す）
 - HTTP 400/401/403/404/409/413/429/500: 失敗。`error_code` から決まる
@@ -493,6 +504,8 @@ graph LR
 複数のリポジトリファイルのデータを1つのインメモリSQLite3データベースに集約し、検索パフォーマンスを向上させます。
 集約後のテーブルは行ごとに実リポジトリ名（`REP_NAME`）を持つので、「どのリポジトリの記録か」は
 キャッシュを取り除かなくても判別できます。
+gkill から記録を追加・更新したときは、元のDBに書いたあと同じ内容をこの表にも足すので、作り直しを待たずに検索に出ます
+（`WriteThroughXxxCache`。[ADR-0203](../adr/0203-write-through-cache-not-reps-count.md)）。
 
 > **`UnWrap()` するとキャッシュ層をまったく通らない。**
 > キャッシュrepの `UnWrap()` は配下のディスク上の元のrepを返します。返ってきたrepをそのまま検索に使うと、
@@ -509,8 +522,8 @@ graph LR
 
 | パラメータ | デフォルト | 説明 |
 |---|---|---|
-| `--cache_clear_count_limit` | 3000 | キャッシュアイテム数上限 |
-| `--cache_update_duration` | 1m | キャッシュ自動更新間隔 |
+| `--cache_clear_count_limit` | 3000 | ブラウザに残した応答を1件ずつ消す上限。更新された記録がこれより多ければ、まとめて全部消す |
+| `--cache_update_duration` | 1m | 外から書き換わったDBファイルを読み直す間隔 |
 
 ### ファイル監視によるキャッシュ更新
 
@@ -559,11 +572,11 @@ sequenceDiagram
 
 | 技術 | バージョン | 用途 |
 |---|---|---|
-| Vue 3 | ^3.5.45 | UIフレームワーク |
-| Vuetify 4 | ^4.3.3 | UIコンポーネントライブラリ |
-| Vue Router 5 | ^5.5.1 | ルーティング |
-| vue-i18n 11 | ^11.4.20 | 国際化（7言語） |
-| Vite 8 | ^8.3.8 | ビルドツール |
+| Vue 3 | ^3.5.48 | UIフレームワーク |
+| Vuetify 4 | ^4.4.1 | UIコンポーネントライブラリ |
+| Vue Router 5 | ^5.7.6 | ルーティング |
+| vue-i18n 11 | ^11.5.2 | 国際化（7言語） |
+| Vite 8 | ^8.4.4 | ビルドツール |
 | TypeScript 6 | ~6.0.0 | 型安全性 |
 | vite-plugin-pwa | ^2.0.0 | PWA対応 |
 
@@ -571,11 +584,11 @@ sequenceDiagram
 
 ### ルート構成（14ルート）
 
-全13ルートの定義一覧は [screen-transition.md](screen-transition.md) を、各画面の項目定義は [screen-specs.md](screen-specs.md) を参照。
+全14ルートの定義一覧は [screen-transition.md](screen-transition.md) を、各画面の項目定義は [screen-specs.md](screen-specs.md) を参照。
 
-主要ルート: `/`（ログイン）, `/kftl`（KFTL入力）, `/mi`（タスクボード）, `/rykv`（履歴閲覧）, `/kyou`（記録詳細）, `/mkfl`（打刻メモ帳）, `/playing`（打刻一覧）, `/dashboard`（日次サマリー）, `/rudbeckia`（ポート）, `/saihate`（記録特化）, `/set_new_password`（パスワード変更）, `/register_first_account`（初回登録）, `/shared_page`（共有）
+主要ルート: `/`（ログイン）, `/kftl`（KFTL入力）, `/mi`（タスクボード）, `/rykv`（履歴閲覧）, `/kyou`（記録詳細）, `/mkfl`（打刻メモ帳）, `/playing`（打刻一覧）, `/dashboard`（日次サマリー）, `/rudbeckia`（ポート）, `/simple_record_view`（記録ビュー）, `/saihate`（記録特化）, `/set_new_password`（パスワード変更）, `/register_first_account`（初回登録）, `/shared_page`（共有）
 
-この13ルートに加えて、コンポーネントを持たないリダイレクト専用ルートが2つある:
+この14ルートに加えて、コンポーネントを持たないリダイレクト専用ルートが2つある:
 
 | 旧パス | 行き先 | 備考 |
 |---|---|---|
@@ -595,7 +608,7 @@ sequenceDiagram
 
 #### 主な責務
 
-- 95アドレス / 93メソッドによる HTTP リクエスト送信
+- 100アドレス / 98メソッドによる HTTP リクエスト送信
 - セッションIDの管理
 - リクエスト/レスポンスの型変換
 - エラーハンドリング
@@ -623,7 +636,7 @@ Kyou の削除は Kyou 単体の論理削除ではなく連鎖削除です。処
 
 | 種別 | 数 | 配置 |
 |---|---|---|
-| ページ | 16 | `pages/*.vue` |
+| ページ | 17 | `pages/*.vue` |
 | ビュー | 224 | `pages/views/*.vue` |
 | ダイアログ | 125 | `pages/dialogs/*.vue` |
 
@@ -645,12 +658,12 @@ Vuetifyで2つのテーマを定義しています。
 
 ## 10. CLIサブコマンド
 
-`cobra`ライブラリで定義されているCLIサブコマンド一覧です。
+`cobra`ライブラリで定義されているCLIサブコマンド一覧です。`gkill_server` に20本を登録しています（`main/gkill_server/main.go`）。
 
 | コマンド | 説明 |
 |---|---|
 | `version` | バージョン情報表示（バージョン、ビルド日時、コミットハッシュ、ビルドした作業ツリーの tree hash。`tree:` 行は E2E の attestation が読む） |
-| `idf` | 指定ディレクトリのIDF（IDファイル）生成。`-i`/`--ignore` で除外ファイル名を指定。**`gkill_server` にのみ登録**されており、デスクトップアプリ `gkill` からは使えない |
+| `idf` | 指定ディレクトリのIDF（IDファイル）生成。`-i`/`--ignore` で除外ファイル名を指定 |
 | `dvnf` | DVNFファイル操作（`get [dvnfPath]` / `copy src target` / `move src target`）。共通フラグ `--new`/`-n`、`--auto_create`、`--device`。詳細は [dvnf-rep-type-spec.md](dvnf-rep-type-spec.md) |
 | `generate_thumb_cache` | サムネイルキャッシュ生成 |
 | `generate_video_cache` | 動画キャッシュ生成 |
@@ -662,16 +675,18 @@ Vuetifyで2つのテーマを定義しています。
 | `generate_semantic_cache` | 意味検索用のデータ（記録の文・ファイルの中・画像と動画と録音のベクトル）を作る（`<all\|user_id...>`。`--rules_file` で対象を絞り、`--kinds` で種類を選び、`--max_minutes` で時間を区切る）。稼働中サーバの HTTP クライアントで、計算はこのプロセス、書くのはサーバ。途中で止めても次は続きから。モデル（`install_tools semantic` で入れる）が `$GKILL_HOME/tools/semantic/` に無ければ失敗する（`main/common/generate_semantic_cache.go`。[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)） |
 | `add_tag` | 検索条件 JSON（FindKyouQuery）に一致する Kyou へタグを付与（`<user_id...> --rules_file <path>`。稼働中サーバの HTTP クライアント。`main/common/add_tag.go`） |
 | `reset_password` | 指定アカウントのパスワードを無効化し、リセットトークンを再発行してURLを表示（`ユーザーID...`）。account.db を直接開く。管理者がパスワードを忘れたときの唯一の復帰経路 |
-| `migrate` | データの形をこのバイナリのバージョンへ移行する（`--dry_run` でやることを並べるだけ）。**サーバを止めて実行する**（稼働中なら止まる）。先に `$GKILL_HOME/backups/` へ設定 DB をコピー、終わったらデータのバージョンを記録する。やることが無ければ何もしない。サーバは移行が済んでいないデータでは起動しない。デスクトップアプリ版（`gkill`）だけは、Android の APK と同じく起動の前に自分で実行する（`MigrateBeforeAppStart`。[ADR-0224](../adr/0224-data-migration-runs-only-by-explicit-migrate.md)。`main/common/migrate.go`） |
+| `migrate` | データの形をこのバイナリのバージョンへ移行する（`--dry_run` でやることを並べるだけ）。**サーバを止めて実行する**（稼働中なら止まる）。先に `$GKILL_HOME/backups/` へ設定 DB をコピー、終わったらデータのバージョンを記録する。やることが無ければ何もしない。サーバは移行が済んでいないデータでは起動しない。Android の APK は、サーバを起動する前に自分でこのコマンドを実行する（[ADR-0224](../adr/0224-data-migration-runs-only-by-explicit-migrate.md)。`main/common/migrate.go`） |
 | `install_tools` | 動画のサムネイルと変換に使う ffmpeg / ffprobe、写真のサムネイルを速く作る vips、文用と画像用の意味検索のモデルを `$GKILL_HOME/tools` へ入れる（`[all\|ffmpeg\|vips\|semantic\|semantic_image]`。引数なしは全部で、その環境で使えないものは理由を出して飛ばす。`--list` で状態、`--remove` で消す、`--ignore_path` で PATH にあっても gkill 専用に入れる）。配布元から直接取り、大きさと SHA-256 を確認し、動くことを確かめてから切り替える。サーバは動いていてもよく、再起動は要らない（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)・[ADR-1009](../adr/1009-install-tools-all-installs-everything.md)。`main/common/install_tools.go`） |
-| `setup` | Windows インストーラーが、ファイルをコピーした後に呼ぶ（止める → 移行 → タスクの登録 → 同梱プラグイン → 起動 → 待つ → アカウント → AI 連携。[ADR-1004](../adr/1004-windows-installer-is-inno-setup-over-subcommands.md)。`main/common/setup.go`）。**`gkill_server` にのみ登録** |
-| `autostart` | Windows のタスクを扱う（`main/common/autostart.go`。**`gkill_server` にのみ登録**）。`register` / `start` はログオン時に gkill を起動するタスク、`register_semantic_cache` / `unregister_semantic_cache` は意味検索用のデータを毎日作るタスク（午前3時から、無くなるまで。電池では動かさない）、`stop` / `unregister` は両方、`status` は登録の状態を1行ずつ出す。毎日のタスクは `gkill_launcher --background_job semantic_cache generate_semantic_cache all` を動かし、ログは `logs/gkill_semantic_cache_console.log`（[ADR-1007](../adr/1007-daily-task-prepares-semantic-cache.md)） |
-| `mcp` | MCP サーバを起動（`--kind read\|write\|readwrite`、`--transport stdio\|http`、`--config <path>`。起動中の gkill_server への HTTP クライアント。`main/common/mcp.go`）。**`gkill_server` にのみ登録**されており、デスクトップアプリ `gkill` からは使えない |
+| `setup` | Windows インストーラーが、ファイルをコピーした後に呼ぶ（止める → 移行 → タスクの登録 → 同梱プラグイン → 起動 → 待つ → アカウント → AI 連携。[ADR-1004](../adr/1004-windows-installer-is-inno-setup-over-subcommands.md)。`main/common/setup.go`）。`setup detect` は、今ある有効な一般の利用者を `user_id=<ID>` の形で1行ずつ出すだけで、何も変えない |
+| `plugin` | 同梱プラグインを利用者のフォルダへ入れる・外す（`install <user_id> <plugin_name...>` / `uninstall <user_id> <plugin_name...>` / `list <user_id>`。`--from` で同梱プラグインのフォルダを指定）。入れ替えるのは exe と `manifest.json` だけで、利用者の `config.json` には触らない。Windows では動いているサーバのプラグインを上書きできないので、先に `autostart stop` する（`main/common/plugin_install.go`） |
+| `ai_clients` | AI アプリ（Claude Desktop・Claude Code・ChatGPT/Codex・Antigravity）へ gkill の MCP サーバを登録する・外す（`detect` / `add` / `remove` / `stop`。[ADR-1005](../adr/1005-installer-registers-gkill-to-ai-clients.md)。`main/common/ai_clients.go`）。`remove` が消すのは gkill が書いたままの項目だけ。`stop` は AI アプリが起動した `gkill_server mcp` を止める |
+| `autostart` | Windows のタスクを扱う（`main/common/autostart.go`）。`register` / `start` はログオン時に gkill を起動するタスク、`register_semantic_cache` / `unregister_semantic_cache` は意味検索用のデータを毎日作るタスク（午前3時から、無くなるまで。電池では動かさない）、`stop` / `unregister` は両方、`status` は登録の状態を1行ずつ出す。毎日のタスクは `gkill_launcher --background_job semantic_cache generate_semantic_cache all` を動かし、ログは `logs/gkill_semantic_cache_console.log`（[ADR-1007](../adr/1007-daily-task-prepares-semantic-cache.md)） |
+| `mcp` | MCP サーバを起動（`--kind read\|write\|readwrite`、`--transport stdio\|http`、`--config <path>`。起動中の gkill_server への HTTP クライアント。`main/common/mcp.go`） |
 | `mcp schema-budget` | tools/list のバイト量を上限のファイルと比べる（`--update` で書き直す）。`mcp` のサブコマンド |
 
 ### パーシステントフラグ
 
-`gkill_server` に定義されるフラグです（`main/gkill_server/main.go:25-36`）。
+`gkill_server` に定義されるフラグです（`main/gkill_server/main.go` の `init`）。
 
 | フラグ | デフォルト値 | 説明 |
 |---|---|---|
@@ -682,8 +697,8 @@ Vuetifyで2つのテーマを定義しています。
 | `--cache_in_memory` | `true` | リポジトリデータをメモリにキャッシュ |
 | `--cache_reps_local` | `false` | リポジトリをローカルにキャッシュ |
 | `--goroutine_pool` | `runtime.NumCPU()` | ゴルーチンプールサイズ |
-| `--cache_clear_count_limit` | `3000` | キャッシュクリアまでのアイテム数上限 |
-| `--cache_update_duration` | `1m` | キャッシュ更新間隔 |
+| `--cache_clear_count_limit` | `3000` | ブラウザに残した応答を1件ずつ消す上限（超えたらまとめて全部消す） |
+| `--cache_update_duration` | `1m` | 外から書き換わったDBファイルを読み直す間隔 |
 | `--pre_load_users` | （なし） | 起動時にリポジトリを先読みするユーザ（複数指定可）。`PreLoadRepositories` が処理する |
 | `--log` | `error` | ログレベル: `none`, `error`, `warn`, `info`, `access`, `debug`, `trace`, `trace_sql` |
 | `--log_rotate_max_bytes` | `33554432`（32 MiB） | ログファイル1本の上限。超える直前に回転する。0以下で回転を無効化 |

@@ -131,6 +131,7 @@ Vitest
 | `src/client/__tests__/unit/classes/service-worker-webmanifest-route-source-scan.test.ts` | PWA の manifest 専用ルートが `precacheAndRoute` より先に登録され、ネットワークを先に見る戦略になっていること。後ろにあると precache の古い manifest が返り続け、theme_color やアイコンを変えても端末へ永久に届かない |
 | `src/client/__tests__/unit/classes/tx-bundle-source-scan.test.ts` | 複数書き込みの保存経路（`use-add-*-view` / `use-edit-*-view` / リポスト作成 / 連鎖削除）が `run_in_tx` を通し、Kyou の add_*/update_* ごとに `tx_id` を付けていること（ADR-0410）。トランザクションを使わずに Kyou を書くのはチェック切り替え・打刻終了の単発書き込み4本の許可リストに限る。守られていなくても型検査も既存テストも通ったまま「本体だけ書けてタグが無い記録」が残るのでスキャンで検査する |
 | `src/client/__tests__/unit/classes/drag-drop-source-scan.test.ts` | 並べ替えの D&D（`drag-drop-indicator.ts`）が前提にするテンプレートの形をソーススキャンで確かめる。`dnote-item-table-view.vue` の列を並べる2つの v-for が `:key="listIndex"`（添字）のままであること（安定 id にすると、列を消したあとにドロップした項目が隣の列へ入る）、`foldable-struct.vue` のドラッグを受ける2つの tr が見出しの `foldable_struct_header` を持ち `@dragleave` / `@dragend` を処理していること（無いと tr 全体で測って3分割の境界がずれる）。検出ロジックの自己検査を含む |
+| `src/client/__tests__/unit/classes/use-plugin-rep-names.test.ts` | プラグインが提供する記録保管場所の名前の一覧（右クリックメニューが「編集」「削除」を出すかの判定に使う）。取りに行くのは1回だけで、失敗したら次に使うときに取り直すこと、名前の無い記録をプラグインの記録とみなさないこと |
 
 ## テスト内容
 

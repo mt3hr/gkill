@@ -12,7 +12,7 @@
 ## Context
 
 fitbit プラグインは Takeout の `Physical Activity_GoogleData/steps_*.csv` を日ごとに合計して1件の数値記録にする。
-CSV には `timestamp, steps, data source` の3列があり、ある日まで `data source` は `Pixel Watch 2` だけだった。
+CSV には `timestamp, steps, data source` の3列があり、ある日まで `data source` は時計（機種名が入る）だけだった。
 
 その翌日から、同じファイルの同じ日に **`Phone Health Connect`（スマホの歩数計）の行が時計の行と並ぶ**ようになった。
 プラグインは `data source` 列を表示用のメモ（デバイスのチップ）にしか使っておらず、全行を足していたため、
@@ -59,7 +59,7 @@ Fitbit アプリ自身の日計（`Global Export Data/steps-*.json`）と比較�
 
 実データ（ある時点の書き出し、JST。歩数は概数）。プラグインの値 = 時計 + スマホ、アプリの日計 = 時計:
 
-| 日 | Phone Health Connect | Pixel Watch 2 | プラグイン（修正前） | Fitbit アプリの日計 |
+| 日 | Phone Health Connect | 時計 | プラグイン（修正前） | Fitbit アプリの日計 |
 |---|---|---|---|---|
 | 時計だけの日 | なし | 数百 | 時計と同じ | 時計と同じ |
 | 混在が始まった日 | 数千 | 数千 | 約2倍 | 時計と同じ |
@@ -70,7 +70,7 @@ Fitbit アプリ自身の日計（`Global Export Data/steps-*.json`）と比較�
   いずれもアプリのほうが少ない（アプリ側の間引きと見て追わない）
 - スマホの行しか無い日: ごくわずか（アプリの JSON にその日の行は無い）
 - 距離: `Google Health App` の行は 1 日あたり数 m 程度。アプリの日計は時計の値と一致
-- 心肺負荷: ソースの切り替わり期の 1 週間ほどだけ `Google Health App` と `Pixel Watch 2` の両方がある
+- 心肺負荷: ソースの切り替わり期の 1 週間ほどだけ `Google Health App` と時計の両方がある
 
 ## Related tests
 

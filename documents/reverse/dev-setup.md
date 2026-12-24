@@ -15,6 +15,10 @@ gkillの開発・ビルドに必要なソフトウェアは以下の通りです
 
 > **Note:** SQLite3 ドライバは `modernc.org/sqlite`（pure Go）を使用しているため、CGO およびCコンパイラは不要です。
 
+> **CPU:** `npm run build_test_server` が作るテスト用の exe と、配布物の amd64 版は `GOAMD64=v3` でビルドするので、AVX2 の使える CPU
+> （目安は Intel の Core i シリーズ第4世代以降・AMD の Ryzen 以降）が要ります。対応していない開発機では、環境変数 `GOAMD64=v1` を指定すると、
+> テスト用の exe をその値でビルドします。`go install`（`install_server`・`go_install`）には付けていません（[ADR-0906](../adr/0906-build-amd64-with-goamd64-v3.md)）。
+
 ### オプション（クロスコンパイル・リリースビルド用）
 
 | ソフトウェア | 用途 |
@@ -89,7 +93,7 @@ gkill_server version
 | `npm run copy_export_template_to_app_embed` | `build/export/template.html` を embed ディレクトリ（`embed/export/`）にコピー |
 | `npm run clean_web` | `build/web/`をクリーン |
 | `npm run clean_export_shell` | `build/export_shell/`（HTML 出力用の画面部分のビルド結果）をクリーン |
-| `npm run prepare_install` | 上記を順次実行（clean_web → clean_app_embed → version生成 → build → copy html / i18n → build_manuals → copy manual → export template ビルド・copy の4系統コピー） |
+| `npm run prepare_install` | 上記を順次実行（clean_web → clean_app_embed → version生成 → build → html のコピー → HTML 出力用テンプレートのビルドとコピー → i18n のコピー → マニュアルの生成とコピー） |
 
 ### リリース
 
@@ -98,11 +102,14 @@ gkill_server version
 | `npm run release` | リリースゲート → フロントエンドビルド → 全プラットフォーム向けクロスコンパイル → Windows インストーラー → zip 化（`src/tools/package_release.mjs`）→ サンプルデータ生成 → 成果物検証。公開はしない。リリース全体の順序は [gkill-release スキル](../../.claude/skills/gkill-release/SKILL.md) |
 | `npm run verify_release_gate` | リリースゲート（`src/tools/verify_release_gate.mjs`）。作業ツリーがクリーン・必須10スイートの attestation が HEAD の tree と一致・E2E のテスト用 `gkill_server`（`build/test_bin/`）も同じ tree・GitHub の CI が HEAD で success・直近 Nightly が success（48時間以内・祖先・依存未変更）を fail-closed で検査し、通れば `release/RELEASE_ATTESTATION_<version>.json` を書く。`release` の先頭で実行される（抜け道フラグ無し。詳細は `operations-guide.md` 3.3） |
 | `npm run build_x_compile` | 全ターゲットのクロスコンパイル |
-| `npm run build_go_all` | Go ビルドの並列実行（Windows・Linux・Android の各 `gkill_server` / `gkill`） |
+| `npm run build_go_all` | Go ビルドの並列実行（Windows・Linux・Android の各 `gkill_server`） |
+| `npm run build_windows_installer` | Windows インストーラー（Inno Setup）を `build/installer/out/` に作る（`src/tools/build_windows_installer.mjs`）。リリースゲートを通らないので配らない（配るのは `npm run release` が作るもの） |
 | `npm run copy_android_release` | Android 向け `gkill_server` を APK の `jniLibs` へコピーする（`src/tools/build_mobile.mjs`。`build_android_apk` も先に行う） |
 | `npm run prepare_gkill_sample_data` | サンプルデータ入り配布物の生成（`src/tools/package_release.mjs`） |
 | `npm run clean_release_zip_src` | zip 化後の中間ディレクトリを削除 |
 | `npm run verify_release_artifacts` | リリース成果物の検証 |
+| `npm run test_ai_clients_vm` | リリースの前に、VM の中で AI 連携を確かめる（操作は人が行う）。`npm test` には入らないが、リリースゲートには要る |
+| `npm run intro_video_vm` / `intro_video_capture` / `intro_video_tts` / `intro_video_compose` / `intro_video_youtube` | 導入動画を作る（VM の用意・撮影・読み上げ・合成・投稿用のファイルの作成）。詳細は `src/tools/intro_video/README.md` |
 
 ### ドキュメント・マニュアルのツール
 
@@ -115,6 +122,7 @@ gkill_server version
 | `node src/tools/verify_docs.mjs --list` | 実測メトリクスを表示して終了（件数を更新するときの参照元） |
 | `node src/tools/verify_docs.mjs --parity` | 構造パリティ・レポート（基準の日本語に対する各言語マニュアルの見出し/表構造のズレを表示） |
 | `npm run build_manuals` | `resources/manual_src/{lang}/{page}.html`（原稿フラグメント）＋ `_layout.html`（共有レイアウト）から 189 マニュアル（7言語 × 27ページ）を生成。`<main>`/表 `<caption>`/`th scope` を自動付与 |
+| `npm run manual_capture` / `npm run manual_capture_wear` | マニュアルの画像を撮り直す（`src/tools/manual_capture/`。Wear OS の画面は `_wear`） |
 | `src/tools/manual_build.mjs` | マニュアル生成の実体。`build_manuals.mjs` と `verify_docs.mjs` の両方から import される |
 | `node src/tools/manual_a11y.mjs` | マニュアルのアクセシビリティ検査 |
 | `node src/tools/manual_ascii_fix.mjs` | fr/es マニュアルの ASCII 代替表記（アクセント欠落）を辞書ベースで是正（コード/pre/href は保護。要ネイティブレビューの初回パス） |
@@ -127,6 +135,22 @@ gkill_server version
 **マニュアルの編集方法:** マニュアルは手書きHTMLではなく `resources/manual_src/` の原稿（HTMLフラグメント）を編集し、`npm run build_manuals` で `build/manual/` を再生成する。`build/manual/` を直接編集しても `verify_docs` の「生成が最新か」のチェックで検出される。共通の head/style/テーマスクリプトは `_layout.html` に集約されている。
 
 > **注意:** `src/tools/extract_manual_src.mjs` は「元の手書きマニュアル」から原稿を切り出す**一度きりの移行専用**ツール。生成済み（`<main>` を含む）マニュアルに対しては安全ガードで実行を拒否する。
+
+### テスト
+
+| コマンド | 説明 |
+|---|---|
+| `npm test` | 下のテストと `build_test_server`・`verify_docs` を全部実行する |
+| `npm run test_server` | Go のテスト（`src/server`） |
+| `npm run test_mcp` | MCP サーバーのテスト（`test_server` にも含まれる） |
+| `npm run test_client` | `test_client_unit` と `test_client_e2e` を続けて実行する |
+| `npm run test_client_unit` | Vitest のユニットテスト |
+| `npm run test_client_e2e` | Playwright の E2E テスト |
+| `npm run test_tools` | `src/tools/` のテスト |
+| `npm run test_plugins` | `src/plugins/` の各 Go モジュールのテスト |
+| `npm run test_android` / `npm run test_wear_os` | Android / Wear OS の Gradle テスト |
+
+詳細は [testing-guide.md](testing-guide.md) を参照してください。
 
 ### 静的解析（CodeQL）
 
@@ -187,6 +211,7 @@ GitHub の Code scanning アラートをローカルで再現するためのコ�
 | `gkill_server mcp --kind write --transport http` | 同上（HTTPモード。`MCP_TRANSPORT=http MCP_PORT=8809`） |
 | `gkill_server mcp --kind readwrite` | Read/Write統合MCPサーバー起動 |
 | `gkill_server mcp --kind readwrite --transport http` | 同上（HTTPモード。`MCP_TRANSPORT=http MCP_PORT=8810`） |
+| `npm run mcp_schema_budget` | tools/list のバイト量が上限内かを確かめる（`gkill_server mcp schema-budget`） |
 
 > `npm run mcp_*`（`mcp_read` / `mcp_write` / `mcp_readwrite`）は `gkill_server mcp --kind …` の別名（`gkill_server` が PATH に要る）。`_http` 付きは
 > `--transport http` で起動し、ポートは種別のデフォルト（Read 8808 / Write 8809 / ReadWrite 8810）か `MCP_PORT`。
@@ -207,7 +232,7 @@ export MCP_OAUTH_ISSUER=http://localhost:8808  # リモート時は公開URL
 
 ## 4. ビルドパイプライン詳細
 
-`npm run install_server` / `npm run build_test_server`（内部で `prepare_install`）は以下のステップを順次実行します。埋め込みコピーは html / i18n / manual / export の4系統です。
+`npm run install_server` / `npm run build_test_server`（内部で `prepare_install`）は以下のステップを順次実行します。埋め込みコピーは html / export / i18n / manual の4系統です。
 
 ```mermaid
 graph TD
@@ -217,12 +242,12 @@ graph TD
     B --> D["4. build_web<br/>vite buildでbuild/web/へ出力"]
     C --> E["5. copy_web_to_app_embed<br/>build/web/をembed/html/にコピー"]
     D --> E
-    E --> F["6. copy_i18n_to_app_embed<br/>locales/をembed/i18n/にコピー"]
-    F --> M["7. build_manuals<br/>manual_src/からmanual/を生成"]
-    M --> H["8. copy_manual_to_app_embed<br/>manual/をembed/manual/にコピー"]
-    H --> X["9. build_export_shell + build_export_template<br/>HTML出力用の画面部分を単一HTMLへまとめる"]
-    X --> Y["10. copy_export_template_to_app_embed<br/>template.htmlをembed/export/にコピー"]
-    Y --> G["11. go install<br/>Goバイナリをビルド・インストール"]
+    E --> X["6. clean_export_shell + build_export_shell + build_export_template<br/>HTML出力用の画面部分を単一HTMLへまとめる"]
+    X --> Y["7. copy_export_template_to_app_embed<br/>template.htmlをembed/export/にコピー"]
+    Y --> F["8. copy_i18n_to_app_embed<br/>locales/をembed/i18n/locales/にコピー"]
+    F --> M["9. build_manuals<br/>manual_src/からbuild/manual/を生成"]
+    M --> H["10. copy_manual_to_app_embed<br/>build/manual/をembed/manual/にコピー"]
+    H --> G["11. go install（build_test_server では go build）<br/>Goバイナリをビルド"]
 
     style Z fill:#fdd,stroke:#333
     style A fill:#fdd,stroke:#333
@@ -241,7 +266,7 @@ graph TD
 **注記:**
 - ステップ4の`type_check`と`build_web`は`npm-run-all2`により並列実行されます
 - 生成物は `build/` の下へ集まります（`build/web/`・`build/export_shell/`・`build/export/`・`build/manual/`。ほかに Playwright の `build/playwright/` とインストーラーの `build/installer/`）。どれも gitignore 済みで、丸ごと消してよい
-- `go install`でフロントエンドの成果物が`//go:embed`によりバイナリに埋め込まれます
+- `go install` / `go build` でフロントエンドの成果物が`//go:embed`によりバイナリに埋め込まれます
 
 ### version.json の構造
 
@@ -266,8 +291,8 @@ SQLite3 ドライバは pure Go 実装（`modernc.org/sqlite`）のため、CGO 
 
 | ターゲット | GOOS | GOARCH |
 |---|---|---|
-| Windows x86_64 | windows | amd64 |
-| Linux x86_64 | linux | amd64 |
+| Windows x86_64 | windows | amd64（`GOAMD64=v3`） |
+| Linux x86_64 | linux | amd64（`GOAMD64=v3`） |
 | Linux ARM64 | linux | arm64 |
 | Linux ARM | linux | arm |
 | Android ARM | android | arm |
@@ -321,10 +346,12 @@ go run .
 | `--cache_in_memory` | `true` | インメモリキャッシュ有効化 |
 | `--cache_reps_local` | `false` | ローカルキャッシュ有効化 |
 | `--goroutine_pool` | `runtime.NumCPU()` | ゴルーチンプール数 |
-| `--cache_clear_count_limit` | `3000` | キャッシュクリアまでのアイテム数上限 |
-| `--cache_update_duration` | `1m` | キャッシュ更新間隔 |
+| `--cache_clear_count_limit` | `3000` | ブラウザに残した応答を1件ずつ消す上限（超えたらまとめて全部消す） |
+| `--cache_update_duration` | `1m` | 外から書き換わったDBファイルを読み直す間隔 |
 | `--pre_load_users` | （なし） | 起動時にリポジトリを先読みするユーザ（複数指定可） |
 | `--log` | `error` | ログレベル: none/error/warn/info/access/debug/trace/trace_sql |
+| `--log_rotate_max_bytes` | `33554432` | ログファイル1つの上限バイト数。超えたら新しいファイルに切り替える（0以下なら切り替えない） |
+| `--log_rotate_keep` | `5` | 残しておく古いログファイルの数（0以下なら残さない） |
 
 ### フロント＋バック同時開発
 

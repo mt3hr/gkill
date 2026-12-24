@@ -2,7 +2,7 @@
 
 ## 概要
 
-Go バックエンドのテスト。2166テスト関数、345テストファイル、44パッケージで構成される。API ハンドラ統合テスト、DAO 層テスト、プラグインのサブプロセス管理テスト、プラグインSDKテスト、KFTL パーサテスト、CLI テストを網羅する。
+Go バックエンドのテスト。2176テスト関数、349テストファイル、45パッケージで構成される。API ハンドラ統合テスト、DAO 層テスト、プラグインのサブプロセス管理テスト、プラグインSDKテスト、KFTL パーサテスト、CLI テストを網羅する。
 
 ## テストフレームワーク
 
@@ -13,7 +13,7 @@ Go `testing` パッケージ（インメモリ SQLite3 使用）
 ```
 src/server/gkill/
 ├── api/                     # API ハンドラ層
-│   ├── gkill_server_api/         # 統合テスト（全エンドポイント。58ファイル）
+│   ├── gkill_server_api/         # 統合テスト（全エンドポイント。88ファイル）
 │   ├── find_filter_test.go       # 検索フィルタ
 │   ├── gkill_sample_data_test.go # 配布サンプルデータの現行コード互換性
 │   ├── find/                     # クエリビルダー
@@ -22,11 +22,11 @@ src/server/gkill/
 │   ├── kftl/                     # KFTL パーサ (10ファイル)
 │   ├── req_res/                  # 通信データの形式（JSONタグ名 / omitempty）
 │   ├── safefetch/                # SSRF 対策の共有フェッチ
-│   └── semantic_search/          # 意味検索のデータの保存と、並べ方・件数を変えたベンチ (3ファイル)
+│   └── semantic_search/          # 意味検索のデータの保存と、並べ方・進み具合・件数を変えたベンチ (6ファイル)
 ├── usecase/                 # ユースケース層 (3ファイル。write-through 反映・INSERT列ずれ・規約のソーススキャン)
-├── mcp/                     # MCP サーバ（gkill_server mcp。49ファイル / 1220 の t.Run。別枠で数える → mcp/ABOUT_TEST.md）
+├── mcp/                     # MCP サーバ（gkill_server mcp。51ファイル / 1222 の t.Run。別枠で数える → mcp/ABOUT_TEST.md）
 ├── plugin/                  # プラグイン作者向け SDK
-│   └── sdk/                      # Run() の stdio ループ + 単独モード + EnsureConfig + ZIPスキャン + キャッシュDBパス + ワード判定 + ログ + chatview + configview (14ファイル / 111テスト)
+│   └── sdk/                      # Run() の stdio ループ + 単独モード + EnsureConfig + ZIPスキャン + キャッシュDBパス + ワード判定 + ログ + chatview + configview + 多言語 (20ファイル / 147テスト)
 ├── dao/                     # データアクセス層
 │   ├── gkill_dao_manager_test.go # DAO マネージャ
 │   ├── account/                  # アカウント管理
@@ -36,6 +36,7 @@ src/server/gkill/
 │   ├── share_kyou_info/          # 共有設定
 │   ├── gkill_notification/       # 通知ターゲット
 │   ├── hide_files/               # ファイル非表示
+│   ├── migration/                # データを新しい形へ直す migrate の手順（ADR-0224）
 │   ├── skills/                   # スキルのファイルストア（rep ではない普通のフォルダ。ADR-0634）
 │   ├── sqlite3impl/              # SQLite3 ユーティリティ
 │   ├── unused_cache/             # 使われなくなったキャッシュを30日後に消す共通処理（ADR-0232）
@@ -46,8 +47,11 @@ src/server/gkill/
 ├── semantic/                # 意味検索のモデルの計算 (1ファイル)
 ├── semantic_engine/         # 画像検索のモデルを動かす子プロセス (1ファイル)
 ├── content_extractor/       # ファイルの中身の取り出し (1ファイル)
-└── main/                    # CLI エントリポイント (30ファイル)
+├── kyou_cursor/             # 検索結果のページの続きの位置 (1ファイル)
+├── child_process/           # gkill が終わったら起動した子プロセスも終わらせる (1ファイル。Windows だけ)
+└── main/                    # CLI エントリポイント (33ファイル)
     ├── common/                   # 共有ロジック・オプション・ログ・スレッド
+    ├── gkill_launcher/           # Windows でウィンドウを出さずに起動する exe
     ├── gkill_server/             # HTTP サーバ
 ```
 
@@ -55,13 +59,13 @@ src/server/gkill/
 
 | カテゴリ | テストファイル数 | 内容 |
 |---------|----------------|------|
-| API 統合 | 87 | 全データ型 CRUD、セッション管理、複合クエリ、特殊エンドポイント、HTML 出力（マージ・リポスト参照先・メディア・プラグイン本文・設定ツリーの絞り込み・レンダリング・同名フォルダ）、SSRF・レート制限、デバイス名キャッシュ、プラグイン本文HTMLキャッシュ、rep名絞り込み（キャッシュON/OFF・tx確定後）、タグ絞り込み、時間帯フィルタ、MCP用取得（cursor ページの Mi 再検証が失敗してもページ全体を失敗させず warnings を足すこと）、読めないrepのWeb/MCP警告、rep を閉じる2経路（reload_repositories・close_database 付きログアウト）がキャッシュONでも通ること、付随テキストに一致した記録の再取得が期間を守ること・地図条件の結果（キャッシュON/OFF）、認証時rep取得失敗のHTTP 500とErrorログ、無認証経路のボディ上限・読み取り期限（wrapNoAuthCapped）、ルート表（apiRoutes）とハンドラ・doc コメント・認証区分の比較、URLog登録の取得抑止フラグの受け渡しのソーススキャン、`if err != nil` の中の `GkillError` に `Cause` が付いていることのソーススキャン（usecase も対象。reason とログの cause の元）、失敗応答の1行に `reasons` / `causes` が載り中断だけの 5xx は Debug になること |
+| API 統合 | 88 | 全データ型 CRUD、セッション管理、複合クエリ、特殊エンドポイント、HTML 出力（マージ・リポスト参照先・メディア・プラグイン本文・設定ツリーの絞り込み・レンダリング・同名フォルダ）、SSRF・レート制限、デバイス名キャッシュ、プラグイン本文HTMLキャッシュ、rep名絞り込み（キャッシュON/OFF・tx確定後）、タグ絞り込み、時間帯フィルタ、MCP用取得（cursor ページの Mi 再検証が失敗してもページ全体を失敗させず warnings を足すこと）、読めないrepのWeb/MCP警告、rep を閉じる2経路（reload_repositories・close_database 付きログアウト）がキャッシュONでも通ること、付随テキストに一致した記録の再取得が期間を守ること・地図条件の結果（キャッシュON/OFF）、認証時rep取得失敗のHTTP 500とErrorログ、無認証経路のボディ上限・読み取り期限（wrapNoAuthCapped）、ルート表（apiRoutes）とハンドラ・doc コメント・認証区分の比較、URLog登録の取得抑止フラグの受け渡しのソーススキャン、`if err != nil` の中の `GkillError` に `Cause` が付いていることのソーススキャン（usecase も対象。reason とログの cause の元）、失敗応答の1行に `reasons` / `causes` が載り中断だけの 5xx は Debug になること |
 | 検索フィルタ・クエリ | 24 | `api/` 直下の検索フィルタ・タグ絞り込み・対象リポジトリ選択キャッシュ・rep名での結果絞り込み・MCP の data_types による rep の絞り込み・付随テキストの ID による再取得に渡す期間・地図条件の GPS を本検索と並行に読むこと・処理ごとの所要時間・並び替え（`sort_type` を含む）・rep種別の一覧の網羅 + `api/find/` のクエリビルダー・時間帯の秒解釈・検索語の正規化 + `api/find_word/` のワード判定（SQL とプラグイン SDK と揃える規則） |
 | 埋め込み配信 | 1 | `embed.go` の `init()` が登録する `.webmanifest` のMIME型（登録を消すと `http.FileServer` が中身を見て `text/plain` で配ってしまい、PWAのmanifestが仕様どおりのMIMEでなくなる。ビルドもvetも通るのでここでしか気付けない） |
 | サンプルデータ | 1 | 配布サンプル `resources/gkill_sample_data` の現行コード互換性（アカウント認証・自動ログインの対象が gkill_sample_data の1人だけ・rep定義14件のパス実在と種別・全件検索で主要repから記録が返る・秘密鍵が空で配布されている） |
 | KFTL パーサ | 10 | Factory、Statement、Request Map、MiReKyou、NLog、時刻、ブックマークの URL のスキーム（ADR-0716） |
 | req_res | 2 | 通信データの形式の検証5本（JSONタグ名・MCP DTO の omitempty・プラグインpayload）。旧「JSON変換テスト」は削除済み |
-| safefetch | 1 | SSRF 対策の共有フェッチ9本（接続直前の実IP検査・スキーム/サイズ上限・画像寸法・2xx判定） |
+| safefetch | 1 | SSRF 対策の共有フェッチ11本（接続直前の実IP検査（リダイレクト先も）・スキーム/サイズ上限・画像寸法・2xx判定） |
 | メッセージ・GPS | 7 | メッセージコード体系、`EnsureNotEmpty`、通信データの形（成功時 `[]`・`error_kind`・`reason`・`Cause` が漏れない）、エラーコード→HTTPステータス対応表、エラーコード→`error_kind`（全コード網羅・上書き表の実在・件数）、Go の error→`reason` の分類（modernc.org/sqlite が実際に返す CANTOPEN / NOTADB / READONLY / BUSY で確認・コードからのデフォルト・使う値の一覧）、端末固有情報の隠す処理、GPS ログ解析 |
 | プラグインプロトコル | 1 | `gkill_plugin` の stdio メッセージ型 |
 | ユースケース | 3 | write-through のキャッシュ反映、キャッシュ実装の INSERT 列と引数の対応、規約のソーススキャン（下記） |
@@ -77,11 +81,12 @@ src/server/gkill/
 | DVNF | 3 | ファイル管理、CLI コマンドの引数解析、copy/move 共用 `copyFile` の実ファイル操作（内容一致・copyLastMod の mtime 保存） |
 | CLI の表示言語 | 1 | `cli_lang`。表示言語の判定（いちばん好む言語だけを見る・`ja-JP` / `ja_JP.UTF-8` は日本語・`ja` で始まるだけの別の名前は日本語にしない）、判定は最初の1回だけ、判定用のエラーが `Error()` のときの言語で出て `errors.Is` で比べられること |
 | 外部ツール | 4 | `external_tools`（`external_tools_test.go`・`semantic_model_test.go`・`install_all_test.go`・`semantic_image_device_test.go`。ADR-1006・ADR-1009・ADR-0130）。`all` の中身と飛ばすもの・vips・モデルの使い回しと、モックの https の配布サーバを相手に ffmpeg / ffprobe を入れる: 検証・やり直し・打ち切り・切り替えと後片付け・PATH との優先順・Termux・入れられない環境（glibc の古い Linux を含む）・削除・別のプロセスが入れたことに気付くこと・配布物の表の形。意味検索のモデルも同じ仕組みで入れる（どの環境でも同じもの・読めないモデルでは今までのバージョンが残る）。画像の計算に使う装置（GPU か CPU）の選び方 |
-| 意味検索 | 7 | モデルの計算 `semantic`（`model_test.go`。PyTorch の出力と一致すること・並行に使えること・破損したモデルを読まないこと）と、データの保存 `api/semantic_search`（`vector_store_test.go`。追記・破損したファイルからの回復・使わなくなった分の片付け）・複数の対象の並べ方（`select_matches_test.go`）・付随テキストの文のキーを覚える処理（`attached_key_cache_test.go`）、画像検索のモデルを動かす子プロセス `semantic_engine`（`semantic_engine_test.go`。テストの exe 自身を相手に、起動・GPU の一覧・やり取りの形・止まったときの区別）、ファイルの中身の取り出し `content_extractor`（`content_extractor_test.go`。形式ごとの場所の形・上限・破損したファイル・暗号化・展開すると巨大になる ZIP）。検索としての動きは `gkill_server_api/semantic_search_test.go`・`semantic_files_test.go`・`semantic_similar_test.go`（API 統合に数える）。ADR-0118・0123・0125・0126 |
-| CLI/Main | 33 | pprof の待受をループバックに限ること（ADR-0716）、共有ロジック（`clear_cache` の各モード・サブコマンド登録・`migrate` サブコマンドと起動時の確認を含む）、書き込み先がホームの外にあるときの注意とホームの中かどうかの判定（ADR-0233）、Windows インストーラーが呼ぶ `setup`（手順の順序と、何度実行しても同じ結果になること）・`plugin`（利用者の設定と保管したログを残す）・`setup --plugin_language`（言語は無いときだけ書く。ADR-0323）・`setup --plugin_archive_sources`（対応するプラグインにだけ書く。ADR-0324）・`autostart`（ログオン時と、意味検索用のデータを毎日作るタスクの XML・両方を止める順序。ADR-1007）とウィンドウなしの起動用 exe、オプション、ログ（子プロセスへ引き継ぐ環境変数と panic しない `InitNamedWith`、ログレベルの規約のソーススキャンを含む）、スレッド、エントリポイント（登録するサブコマンドの集合。`mcp` / `idf` は gkill_server だけ）、パスワード管理、add_tag バッチ（ルール JSON の検証・HTTP投稿と応答判定を含む）、generate_plugin_cache（テスト用プラグインをテストバイナリ自身で起動し、結果行の分類・stdin nil・利用者確認の順序・引数不足で usage だけを返すことを固定）、`install_tools` の引数とホームの決まり方（ADR-1006）、Android のタイムゾーン適用（展開済み絶対パスを渡すこと・packed tzdata の候補順・SQLite と Go の壁時計が食い違ったときの Error 1行）、MCP サブコマンドのつなぎ込み（OAuth 状態ファイルの保存先を含む）、stdio の MCP の自己発行セッション（ADR-0638）、AI アプリへの MCP 登録 `ai_clients`（gkill が書いたままの設定項目だけ消す・AI アプリが起動した gkill を止める。ADR-1005） |
-| プラグイン SDK | 20 | `Run()` の stdio ループ（22本）+ `--gkill-build-cache` の単独モードと同梱プラグインのつなぎ込みのスキャン（5本）+ `EnsureConfig`（4本）+ ZIPスキャン（18本）+ 取り込み元のログの保管（9本。ADR-0324）+ 見つからない取り込み元が消えたのか確かめられないのかの判定（10本。ADR-0325）+ キャッシュDBパス（5本）+ ワード判定 `Query.MatchText`（3本）+ 検索条件の全体 `find_query` の受け取りと `MatchID` / `IDMatcher` / `MatchRep`（5本）+ Android で `time.Local` を端末のゾーンへ直すこと（2本。ADR-0319）+ gkill_log へのログ（8本。`LogDebug` がファイルだけへ出ること・`closeLogging` が何度呼んでも安全なことを含む）+ `chatview/` の本文 HTML（15本。head の決まりと postMessage キー集合・エスケープ・チップ・作業の経過・コードフェンス）+ `configview/` の設定画面 HTML（25本。head の決まりと CSS 変数の定義・postMessage キー集合・エスケープ・進捗の出し分け・フォームと保存スクリプト・Prose 記法） |
+| 意味検索 | 9 | モデルの計算 `semantic`（`model_test.go`。PyTorch の出力と一致すること・並行に使えること・破損したモデルを読まないこと）と、データの保存 `api/semantic_search`（`vector_store_test.go`。追記・破損したファイルからの回復・使わなくなった分の片付け）・複数の対象の並べ方（`select_matches_test.go`）・付随テキストの文のキーを覚える処理（`attached_key_cache_test.go`）・ファイルごとの取り出し結果の索引（`file_index_test.go`）・データ作成の進み具合（`cache_status_test.go`）、画像検索のモデルを動かす子プロセス `semantic_engine`（`semantic_engine_test.go`。テストの exe 自身を相手に、起動・GPU の一覧・やり取りの形・止まったときの区別）、ファイルの中身の取り出し `content_extractor`（`content_extractor_test.go`。形式ごとの場所の形・上限・破損したファイル・暗号化・展開すると巨大になる ZIP）。検索としての動きは `gkill_server_api/semantic_search_test.go`・`semantic_files_test.go`・`semantic_similar_test.go`（API 統合に数える）。ADR-0118・0123・0125・0126 |
+| 子プロセスの後始末 | 1 | `child_process`（`child_process_windows_test.go`。Windows だけ）。gkill が強制終了されても、起動した子プロセスが残らないこと |
+| CLI/Main | 33 | pprof の待受をループバックに限ること（ADR-0716）、共有ロジック（`clear_cache` の各モード・サブコマンド登録・`migrate` サブコマンドと起動時の確認を含む）、書き込み先がホームの外にあるときの注意とホームの中かどうかの判定（ADR-0233）、Windows インストーラーが呼ぶ `setup`（手順の順序と、何度実行しても同じ結果になること）・`plugin`（利用者の設定と保管したログを残す）・`setup --plugin_language`（言語は無いときだけ書く。ADR-0323）・`setup --plugin_archive_sources`（対応するプラグインにだけ書く。ADR-0324）・`autostart`（ログオン時と、意味検索用のデータを毎日作るタスクの XML・両方を止める順序。ADR-1007）とウィンドウなしの起動用 exe、オプション、ログ（子プロセスへ引き継ぐ環境変数と panic しない `InitNamedWith`、ログレベルの規約のソーススキャンを含む）、スレッド、エントリポイント（登録するサブコマンドの集合）、パスワード管理、add_tag バッチ（ルール JSON の検証・HTTP投稿と応答判定を含む）、generate_plugin_cache（テスト用プラグインをテストバイナリ自身で起動し、結果行の分類・stdin nil・利用者確認の順序・引数不足で usage だけを返すことを固定）、`install_tools` の引数とホームの決まり方（ADR-1006）、Android のタイムゾーン適用（展開済み絶対パスを渡すこと・packed tzdata の候補順・SQLite と Go の壁時計が食い違ったときの Error 1行）、MCP サブコマンドのつなぎ込み（OAuth 状態ファイルの保存先を含む）、stdio の MCP の自己発行セッション（ADR-0638）、AI アプリへの MCP 登録 `ai_clients`（gkill が書いたままの設定項目だけ消す・AI アプリが起動した gkill を止める。ADR-1005） |
+| プラグイン SDK | 20 | `Run()` の stdio ループ（22本）+ `--gkill-build-cache` の単独モードと言語の書き足し・同梱プラグインのつなぎ込みのスキャン（8本）+ `EnsureConfig`（4本）+ ZIPスキャン（20本）+ 多言語（7本。ADR-0323）+ 取り込み元のログの保管（9本。ADR-0324）+ 見つからない取り込み元が消えたのか確かめられないのかの判定（10本。ADR-0325）+ キャッシュDBパス（5本）+ ワード判定 `Query.MatchText`（3本）+ 検索条件の全体 `find_query` の受け取りと `MatchID` / `IDMatcher` / `MatchRep`（5本）+ Android で `time.Local` を端末のゾーンへ直すこと（2本。ADR-0319）+ gkill_log へのログ（8本。`LogDebug` がファイルだけへ出ること・`closeLogging` が何度呼んでも安全なことを含む）+ `chatview/` の本文 HTML（15本。head の決まりと postMessage キー集合・エスケープ・チップ・作業の経過・コードフェンス）+ `configview/` の設定画面 HTML（26本。head の決まりと CSS 変数の定義・postMessage キー集合・エスケープ・進捗の出し分け・フォームと保存スクリプト・Prose 記法） |
 
-**合計 345 ファイル**（上表の合計。`node src/tools/verify_docs.mjs --list` が出す `goTestFiles` と一致する。
+**合計 349 ファイル**（上表の合計。`node src/tools/verify_docs.mjs --list` が出す `goTestFiles` と一致する。
 ずれたら `checkCounts` がエラーにする）。
 
 ## 規約のソーススキャン（`usecase/source_conventions_scan_test.go`）

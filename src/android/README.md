@@ -16,6 +16,7 @@ android/
 ├── local.properties           # ローカル SDK パス（Git 管理外推奨）
 ├── gradlew / gradlew.bat      # Gradle ラッパー
 ├── gradle/
+│   ├── libs.versions.toml     # 依存ライブラリのバージョン一覧
 │   └── wrapper/               # Gradle Wrapper JAR
 └── app/
     ├── build.gradle.kts       # アプリモジュール Gradle 設定
@@ -24,10 +25,11 @@ android/
         ├── main/
         │   ├── AndroidManifest.xml
         │   ├── jniLibs/arm64-v8a/
-        │   │   └── libgkill_server.so     # gkill_server バイナリ（~58MB）
+        │   │   └── libgkill_server.so     # gkill_server バイナリ
         │   ├── ic_launcher-playstore.png  # Play Store 用アイコン
         │   ├── java/.../MainActivity.kt   # メインアクティビティ
         │   ├── java/.../WebFileTransfer.kt # WebView のファイル選択とダウンロード
+        │   ├── java/.../WebThemeColor.kt   # ページのテーマの色を通知バーに反映
         │   └── res/                       # Android リソース
         ├── androidTest/                   # インストゥルメンテッドテスト
         └── test/                          # ユニットテスト
@@ -116,7 +118,8 @@ meta の変化を検出するスクリプトをページ読み込みのたびに
 | ファイル | 説明 |
 |---------|------|
 | `values/colors.xml` | カラー定義 |
-| `values/strings.xml` | 文字列リソース |
+| `values/strings.xml` | 文字列リソース（デフォルト = 日本語） |
+| `values-{en,zh,ko,es,fr,de}/strings.xml` | 文字列リソースのほかの6言語。キーは7ファイル同時に足す（`StringsParityTest` が検査する） |
 | `values/themes.xml` | テーマ定義（ライトモード） |
 | `values-night/themes.xml` | テーマ定義（ダークモード） |
 
@@ -167,6 +170,7 @@ cd src/android
 
 ### パッケージ名
 
-`com.gkill_android.mobile_app.src.gkill.mt3hr.gkill`
+- applicationId（端末でアプリを区別する名前）: `com.mt3hr.gkill`
+- namespace（Kotlin のパッケージ）: `com.gkill_android.mobile_app.src.gkill.mt3hr.gkill`
 
-Wear OS プロジェクトと同一のパッケージ名を使用（Wearable Data Layer 通信のため）。
+Wear OS の2つのアプリ（スマートフォンの連携アプリと時計のアプリ）の applicationId は `com.mt3hr.gkill.wear` で、この APK とは別のアプリになる。

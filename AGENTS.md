@@ -17,12 +17,12 @@ gkill で必ず守る条件の多くは、破っても例外やエラーが出�
 
 | 触るファイル | 先に読む | 読み落とすと |
 |---|---|---|
-| `src/server/gkill/api/**`・`src/server/gkill/dao/**`・`src/server/gkill/usecase/**`・`req_res/**` | [gkill-go-backend](.claude/skills/gkill-go-backend/SKILL.md) | rep名絞り込みがキャッシュを丸ごとバイパスし検索が十数rep→数百rep・十数秒かかる／`FindQuery.IDs` が6553件でエラーも出ず0件になる／追加したタグが最大1分消え、PWA のキャッシュに古いまま残る |
+| `src/server/gkill/` の `api/**`・`dao/**`・`usecase/**`・`semantic*/**`・`kyou_cursor/**` | [gkill-go-backend](.claude/skills/gkill-go-backend/SKILL.md) | rep名絞り込みがキャッシュを丸ごとバイパスし検索が十数rep→数百rep・十数秒かかる／`FindQuery.IDs` が6553件でエラーも出ず0件になる／追加したタグが最大1分消え、PWA のキャッシュに古いまま残る |
 | `src/server/gkill/api/find/**`・`find_word/**`・`find_filter.go`・`src/client/classes/api/find_query/**`・`src/server/gkill/mcp/constants.go` | [gkill-find-query](.claude/skills/gkill-find-query/SKILL.md) | null と `[]` の意味を取り違えて例外もエラーも出ずに全件か0件になる／TS 側の `undefined` が localStorage への保存と読み込みでデフォルト値に戻る／ワードの判定を SQL と Go の片方だけ変えて rep 種別ごとに結果が食い違う |
 | `src/server/gkill/main/**`・`gkill_options/**`・`external_tools/**`・`local_rep_cache_path.go` | [gkill-cli-ops](.claude/skills/gkill-cli-ops/SKILL.md) | update_cache / add_tag をオフライン操作と誤解する（実体は起動中サーバの HTTP クライアント）／派生キャッシュの削除で他ユーザーの分まで消す |
 | `package.json`・`src/tools/**`・`src/installer/**`・`vite.config.ts`・`vite.export.config.ts`・`playwright.config.ts`・`src/client/__tests__/e2e/**` | [gkill-build-test](.claude/skills/gkill-build-test/SKILL.md) | embed 無しの `go build` だけだと「コンパイルは通るのに起動直後に終了する」バイナリを作る／E2E がポート固定で本番サーバと衝突する／リリースゲートを外してテスト未実施のコミットが配布される |
 | `src/plugins/**`・`src/server/gkill/plugin/**`・`api/gkill_plugin/**`・`dao/reps/plugin_*.go`・`plugin-html-view.vue` | [gkill-plugin](.claude/skills/gkill-plugin/SKILL.md) | 1件ずつプラグインへ聞きに行き、一覧の行数分の stdio 呼び出しが1件ずつ続きプロセスが殺され続ける／Takeout の歩数が2倍になる |
-| `src/client/**`（どのファイルでも） | [gkill-client-foundation](.claude/skills/gkill-client-foundation/SKILL.md) | 中継ハンドラや再読込を手書きして「タグを足しても表示が変わらない」が再発する／成功時 `errors` は null なので、展開すると TypeError |
+| `src/client/**`（どのファイルでも） | [gkill-client-foundation](.claude/skills/gkill-client-foundation/SKILL.md) | 中継ハンドラや再読込を手書きして「タグを足しても表示が変わらない」が再発する／古い応答の `errors` は null のことがあり、展開すると TypeError |
 | `use-rykv-columns.ts`・`use-mi-columns.ts`（**対称実装。修正は必ず両方へ**）・`use-dashboard-page.ts`・`kyou-local-insert.ts`・`kyou-change-bus.ts` ほか列まわり | [gkill-client-columns](.claude/skills/gkill-client-columns/SKILL.md) | 検索結果が別の列に出る／初期化が終わらずスピナーが出続ける／追加した記録がエラーも警告も出ないまま一覧から消える |
 | `src/client/classes/kftl/**`・`kftl-tabs.ts`・`use-kftl-*.ts`・`kftl-view.vue`・`mkfl-view.vue`・`kftl-dialog.vue`・`src/server/gkill/api/kftl/**` | [gkill-client-kftl](.claude/skills/gkill-client-kftl/SKILL.md) | メモ帳が二重登録される／別のタブへ保存される／行ラベルが NaN で丸ごと消える |
 | `edit-kyou-tags-view.vue`・`kyou-tags.ts`・`use-add-*.ts`・`use-edit-*.ts` | [gkill-client-tags](.claude/skills/gkill-client-tags/SKILL.md) | `add_tag` 完了前に `registered_kyou` を emit すると、タグ付きで追加した記録がエラーも警告も出ないまま一覧に現れない（防ぐのはこの順序だけ） |
@@ -54,6 +54,7 @@ gkill で必ず守る条件の多くは、破っても例外やエラーが出�
 | Android 共有が2件保存される／ログイン失敗でエラー表示が消える | gkill-client-foundation |
 | プラグインの本文がときどき空白／プロセスが殺され続ける／歩数が2倍 | gkill-plugin |
 | MCP で他人のセッションの URL が発行される／`ErrPluginBusy` | gkill-mcp |
+| 意味検索・類似検索が0件になる／モデルやデータが無いと言われる | gkill-go-backend, gkill-cli-ops |
 | ffmpeg を入れたのに動画のサムネイルが出ない・HEIC だけ出ないまま | gkill-cli-ops, gkill-go-backend |
 | 利用者のスキル（`$GKILL_HOME/skills`）が読めない・一覧に `invalid_reason` が付く／スキルの更新が 409（ERR000437、`revision` が古い） | gkill-mcp, gkill-go-backend |
 | 設定画面の待受アドレスや TLS が Android だけ使われない／打刻が二重登録される | gkill-mobile |
@@ -114,7 +115,7 @@ src/
 
 **Naming convention (files):** `{action}-{feature}-{entity}-{component}` (e.g., `add-dnote-item-view.vue`, `confirm-delete-ryuu-item-dialog.vue`), kebab-case. Dnote and Ryuu follow the same pattern.
 
-**Frozen spellings:** **現在、凍結している綴りは無い。** かつて `plaing` / `Plaing` を「保存データと外部仕様に含まれるから直さない」として凍結していたが（[ADR-0802](documents/adr/0802-freeze-plaing-spelling.md)）、2026-09-08 に `playing` へ全面リネームし、**互換は一切残していない**（ルート `/playing`、`FindQuery` の `playing_time`、MCP ツールスキーマ、Wear OS データレイヤーパス、マニュアルのページ名、`default_page` の保存値）。旧綴りが Git 管理のファイルにまた現れると `npm run verify_docs` が失敗する。綴り誤りを見つけたら互換を気にせず直してよく、保存データに含まれていた場合は、旧綴りのデータを直す手順を `migrate` に足すこと（[ADR-0224](documents/adr/0224-data-migration-runs-only-by-explicit-migrate.md)。以前は一度きりの変換スクリプトだった）。経緯と却下案は [ADR-0806](documents/adr/0806-fix-spellings-instead-of-freezing.md)。詳細は `documents/reverse/glossary.md` の「凍結された綴り」節。
+**Frozen spellings:** **現在、凍結している綴りは無い。** かつて `plaing` / `Plaing` を「保存データと外部仕様に含まれるから直さない」として凍結していたが（[ADR-0802](documents/adr/0802-freeze-plaing-spelling.md)）、2026-09-08 に `playing` へ全面リネームし、**互換は一切残していない**（ルート・検索条件・MCP・Wear OS・マニュアル・保存値のすべて）。旧綴りが Git 管理のファイルにまた現れると `npm run verify_docs` が失敗する。綴り誤りを見つけたら互換を気にせず直してよく、保存データに含まれていた場合は、旧綴りのデータを直す手順を `migrate` に足すこと（ADR-0224）。経緯と却下案は [ADR-0806](documents/adr/0806-fix-spellings-instead-of-freezing.md)。詳細は `documents/reverse/glossary.md` の「凍結された綴り」節。
 
 **Naming convention (identifiers):** データクラスのプロパティ/メソッド・ローカル変数・通常関数は snake_case（Go 側 JSON タグに対応）。コンポーザブルは `useXxx`、イベントコールバックは `onXxx`、CRUD の中継ハンドラは `xxxHandlers`（生成は `kyou-view-relay.ts` だけ。いずれも camelCase）。型は PascalCase、enum メンバーは snake_case。`@typescript-eslint/naming-convention` で自動チェックする（`eslint.config.js` の `app/naming-convention` ブロック。対象は `src/client` 本体のみで、`__tests__`・`src/server/gkill/mcp`・`src/tools`・`*.d.ts` は規約が別なので対象外）。
 

@@ -57,11 +57,12 @@ gkill で使われる独自用語・略称・概念の定義集。コードベ�
 | **KFTL** | メモ帳 | `/kftl` | テキストベース記録入力画面。KFTL 構文（後述）を使って複数データ型を一括入力できる | Key Fairy Textbase Lifelogger。記録導線を「あける」鍵開けの妖精 |
 | **Rykv** | ライフログビュー | `/rykv` | メインの閲覧・検索画面。タイムライン形式でKyouを表示し、Dnote（集計）や Ryuu（関連情報）も統合 | RYuuKyouViewer。流れるように見える（タイムライン無限スクロール）、留める、龍のように（歴史と知を連想） |
 | **Mi** | タスク | `/mi` | タスク管理画面。ボード形式で Mi を表示し、チェック状態のフィルタ・ソート・共有機能を提供 | — |
-| **Kyou** | 記録 | `/kyou` | 記録一覧表示画面 | — |
-| **Mkfl** | 打刻メモ帳 | `/mkfl` | 打刻（TimeIs）とメモ（Kmemo）を組み合わせた複合入力ビュー | Master Key Fairy Lifelogger。記録導線を「あける」鍵開けの妖精 |
+| **Kyou** | 記録 | `/kyou` | 1件の記録の詳細を表示する画面 | — |
+| **Mkfl** | 打刻メモ帳 | `/mkfl` | 上半分がメモ帳（KFTL の入力欄）、下半分が実行中の打刻（TimeIs）の一覧になっている画面 | Master Key Fairy Lifelogger。記録導線を「あける」鍵開けの妖精 |
 | **Playing** | 実行中 | `/playing` | 稼働中の TimeIs（`EndTime` が null）を一覧表示する画面。状況キーワードやタグで絞り込み可能。**かつて `plaing` と綴っていたが 2026-09-08 に `playing` へリネームした**（下記参照） | 旧綴り `plaing` は Playing と Plain のミックス造語だった <!-- retired-spelling-ok --> |
 | **Dashboard** | ダッシュボード | `/dashboard` | 特定日の記録を俯瞰する日次サマリー画面。DnoteView・GPSLogMap・KyouListView（MI一覧）を1画面に集約し、日付ナビゲーションで過去日のデータも確認できる | — |
 | **Rudbeckia** | ポート | `/rudbeckia` | 4画面（ライフログ・タスク・ダッシュボード・実行中）をフローティングウィンドウとして並べて開ける単一画面 | 植物ルドベキア |
+| **SimpleRecordView** | 記録ビュー | `/simple_record_view` | 1列の一覧とカレンダー、キーワード・記録分類・タグの検索条件だけに絞った閲覧画面。新しいアカウントが最初に開く。デフォルトの画面が記録ビューの状態を「シンプル表示」、それ以外を「詳細表示」と呼ぶ（[ADR-0423](../adr/0423-simple-record-view-is-a-separate-implementation.md)） | — |
 | **Saihate** | さいはて | `/saihate` | 記録だけに特化した画面。他画面への遷移ができない。「さいはてでも記録ができる」がコンセプト | 「最果て」。主にスマホのロック画面からアクセスする用途 |
 
 ### Rykv 内の機能ビュー
@@ -90,8 +91,8 @@ KFTL（Key Fairy Textbase Lifelogger）は、テキストで複数のデータ�
 
 ### プレフィックス一覧
 
-プレフィックスは**日本語と ASCII の2系統**があり、サーバ側パーサ（`kftl_factory.go:8-45`）と
-クライアント側パーサ（`kftl-prefixes.ts:6-24`）のどちらも両方を受け付ける。
+プレフィックスは**日本語と ASCII の2系統**があり、サーバ側パーサ（`kftl_factory.go`）と
+クライアント側の行ラベルの分類器（`kftl-prefixes.ts`）のどちらも両方を受け付ける。
 
 | 日本語 | ASCII | データ型 | 説明 |
 |---|---|---------|------|
@@ -99,6 +100,7 @@ KFTL（Key Fairy Textbase Lifelogger）は、テキストで複数のデータ�
 | `。` | `#` | Tag | タグを追加する。`。タグ名` の形式 |
 | `ーー` | `--` | Text | テキスト注釈の開始/終了。`ーー` で囲まれた範囲がテキスト |
 | `？` | `?` | RelatedTime | 関連時刻を指定する。`？時刻` の形式 |
+| `？？` | `??` | Repeat | 繰り返し。同じ記号で開いて閉じるブロックで、中に [条件（毎週・毎月など）] → [回数か終了日] → [すでに同じ記録がある回も作るか] → [起点の日時] を1行ずつ書く。書いた記録を、その回数ぶんまとめて作る |
 | `、` | `,` | Split | 区切り。現在のステートメントを終了し、次のステートメントを開始する |
 | `、、` | `,,` | SplitNextSecond | 区切り＋時刻の `AddSecond` を +1 する |
 | `ーか` | `/num` | KC | 数値記録の開始。後続行でタイトル → 数値を入力 |
@@ -116,7 +118,7 @@ KFTL（Key Fairy Textbase Lifelogger）は、テキストで複数のデータ�
 | `！` | `!` | Save | 保存実行。パースを終了してリクエストを実行する |
 
 > クライアント側では日本語プレフィックスは**固定リテラルではなく i18n キー経由**で解決される
-> （`kftl-prefixes.ts:26-29` の `matches_exact(line, i18n_key, ascii_prefix)`）。
+> （`kftl-prefixes.ts` の `matches_exact(line_text, i18n_key, ascii_prefix)`）。
 > つまりロケールによって変わりうる。ASCII 側は固定。
 
 ### KFTL パーサの主要コンポーネント
@@ -135,12 +137,12 @@ KFTL（Key Fairy Textbase Lifelogger）は、テキストで複数のデータ�
 | **Repository 4層パターン** | 各データ型のデータアクセスを4層で実装するパターン: (1) `*_repository.go`（インタフェース定義） → (2) `*_repository_sqlite3_impl.go`（SQLite3 直接アクセス） → (3) `*_repository_cached_sqlite3_impl.go`（キャッシュ付きラッパー） → (4) `*_repository_temp_sqlite3_impl.go`（トランザクション用一時リポジトリ） |
 | **GkillRepositories** | ユーザ別の全リポジトリ集約構造体。読み取り用（`XxxReps` = 複数リポジトリの集約）と書き込み用（`WriteXxxRep` = 単一リポジトリ）を保持する |
 | **GkillDAOManager** | 全 DAO の中央管理。`GetRepositories()` でユーザ別リポジトリを取得し、`GetTempReps()` でトランザクション用一時リポジトリを管理する |
-| **GkillServerAPI** | HTTP API ハンドラ。gorilla/mux で全エンドポイント（108件）を提供する。`gkill_server_api/` パッケージ（handle_*.go 139ファイル）に分割実装 |
+| **GkillServerAPI** | HTTP API ハンドラ。gorilla/mux で全エンドポイント（108件）を提供する。`gkill_server_api/` パッケージ（handle_*.go 140ファイル）に分割実装 |
 | **TempReps** | KFTL パース時のトランザクション用一時リポジトリ。`CommitTX` で本リポジトリに反映、`DiscardTX` で破棄する |
 | **Rep / 記録保管場所** | データ保存先の SQLite3 ファイル。ユーザ・デバイス・データ型ごとに割り当てられる |
 | **RepType / 記録タイプ** | リポジトリの分類。メモ、打刻、支出、数値記録、タスク、気分、ブックマーク、リポスト等 |
 | **LatestDataRepositoryAddress** | 各 ID の最新レコードがどのリポジトリに格納されているかを示すキャッシュ。検索時の `OnlyLatestData` フィルタで使用 |
-| **DVNF** | DeVice Name Folder Naming Framework。ファイルのバージョン管理とコピー・移動を行う CLI ユーティリティ。`gkill dvnf copy/get/move` コマンドで呼び出す |
+| **DVNF** | DeVice Name Folder Naming Framework。ファイルのバージョン管理とコピー・移動を行う CLI ユーティリティ。`gkill_server dvnf copy/get/move` コマンドで呼び出す |
 
 ## 6. 設定用語
 
@@ -234,7 +236,7 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 ### 凍結された綴り
 
 **現在、凍結している綴りは無い。** 綴り誤りを見つけたら互換を気にせず直してよい。
-永続データや外部との取り決めに使われていた場合は、併せて旧綴りのデータを一度きりの変換で直すこと。
+永続データや外部との取り決めに使われていた場合は、併せて旧綴りのデータを直す手順を `gkill_server migrate` に足すこと（[ADR-0224](../adr/0224-data-migration-runs-only-by-explicit-migrate.md)）。
 
 | 綴り | 一般的な綴り | 現在の扱い |
 |---|---|---|
@@ -253,7 +255,7 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 | 概念 | ファイルパス | 説明 |
 |------|-----------|------|
 | APIエンドポイント定義 | `src/server/gkill/api/gkill_server_api/gkill_server_api_address.go` | 全108エンドポイントのパス・メソッド・認証区分・ハンドラを1行1ルートで持つルート表（107 POST + 1 GET）。`serve.go` とテストハーネスがそのまま登録する定義元 |
-| APIハンドラ（個別） | `src/server/gkill/api/gkill_server_api/handle_*.go` | 個別エンドポイントのハンドラ（handle_*.go 139ファイル、実装109 + テスト30） |
+| APIハンドラ（個別） | `src/server/gkill/api/gkill_server_api/handle_*.go` | 個別エンドポイントのハンドラ（handle_*.go 140ファイル、実装109 + テスト31） |
 | アクセスログミドルウェア | `src/server/gkill/api/gkill_server_api/gkill_server_api_access_log.go` | gorilla/mux ミドルウェア。全HTTPリクエストのアクセスログを `ACCESS` レベルで記録 |
 | リクエスト/レスポンス型 | `src/server/gkill/api/req_res/` | 全エンドポイントの入出力構造体（224ファイル） |
 | エラーコード定義 | `src/server/gkill/api/message/error_codes.go` | ERR000001〜ERR000482 の定数定義（計441件。欠番41、うち37は存在しないエンドポイントのコードを削除した跡） |
@@ -287,6 +289,7 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 | DashboardConfig | `src/client/classes/datas/config/dashboard-config.ts` | ダッシュボード設定クラス（MI検索条件・Dnote検索条件） |
 | PlayingTimeIsConfig | `src/client/classes/datas/config/playing-time-is-config.ts` | 実行中検索条件クラス（playing検索のカスタム条件） |
 | SavedFindQueryConfig | `src/client/classes/datas/config/saved-find-query-config.ts` | 保存済み検索条件クラス（ライフログ用・タスク用の名前付き検索条件リスト） |
+| 記録ビュー | `src/client/pages/simple-record-view-page.vue` | `/simple_record_view` ルートのページコンポーネント。中身は `pages/views/simple-record-view.vue`、検索条件の組み立ては `classes/simple-record-view-query.ts` |
 | ダッシュボードページ | `src/client/pages/dashboard-page.vue` | `/dashboard` ルートのページコンポーネント |
 | ダッシュボードComposable | `src/client/classes/use-dashboard-page.ts` | ダッシュボードページのComposable |
 | EditSavedFindQueryDialog | `src/client/pages/dialogs/edit-saved-find-query-dialog.vue` | 設定の「検索条件」ダイアログ（検索ショートカット・実行中・ダッシュボードの3セクション） |
