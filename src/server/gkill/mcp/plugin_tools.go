@@ -92,7 +92,7 @@ const PluginDiagnosticsWithheldWarning = "plugin diagnostics are withheld from t
 	"has_last_error / has_last_build_error are returned. When one is true and the text is needed, ask the " +
 	"person running gkill to read it from the server console — do not copy it into documents or commit messages. " +
 	"The most common cause of has_last_error with is_alive:true is that the plugin's configured import path " +
-	"matches nothing — a real account ran for well over a year at zero records that way — so ask for that path first."
+	"matches nothing, so ask for that path first."
 
 // withoutPluginDiagnostics はプラグイン1件から診断文を取り除き、
 // 非空だったときだけ has_last_error / has_last_build_error を立てる。

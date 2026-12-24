@@ -36,7 +36,7 @@ func targetsProperty(verb string) *jsonobj.Object {
 	)
 }
 
-const projectionVocabularyDesc = "Two vocabularies exist: search results and add_* / update_* responses carry PROJECTION names (mi_create / mi_check / mi_limit / mi_start / mi_end, mirekyou_*, timeis_start / timeis_end), while this parameter is the ENTITY type (mi / mirekyou / timeis). Projection names are accepted here and folded to their entity type, so a data_type copied straight out of a response works."
+const projectionVocabularyDesc = "Two vocabularies exist: search results carry PROJECTION names (mi_create / mi_check / mi_limit / mi_start / mi_end, mirekyou_*, timeis_start / timeis_end), while this parameter is the ENTITY type (mi / mirekyou / timeis). Projection names are accepted here and folded to their entity type, so a data_type copied straight out of a response works."
 
 // WriteTools は書き込みツール 31 本（順序固定）。
 var WriteTools = []*jsonobj.Object{
@@ -396,8 +396,8 @@ var WriteTools = []*jsonobj.Object{
 	tool(
 		"gkill_update_tag",
 		"Update an existing tag in gkill using patch semantics. Changes the tag name while keeping the tag attached to the same target entry. "+
-			"The MCP server internally fetches the current tag entity via the tag history API (get_tag_histories_by_tag_id), merges the change, and sends the update. "+
-			"To obtain the tag ID: use the id from a previous gkill_add_tag response (added_tag.id). Note: tags are separate entities from the entries they're attached to — each tag has its own ID distinct from the parent entry's ID. "+
+			"The MCP server fetches the current tag entity via the tag history API (get_tag_histories_by_tag_id), merges the change, and sends the update. "+
+			"To obtain the tag ID: use added_tag.id from gkill_add_tag, or tag_entities[].id from a gkill_get_kyous with include_attached_ids:true. Note: tags are separate entities from the entries they're attached to — each tag has its own ID distinct from the parent entry's ID. "+
 			"Response fields: updated_tag (full Tag entity after update, with id, tag, target_id, rep_name, etc.). Tags are attached data with no parent Kyou wrapper of their own, so updated_kyou is always null here. "+
 			"Use case: rename a tag (e.g., fix a typo in a tag name, change \"wrk\" to \"work\"). To remove a tag entirely, use gkill_delete_kyou with data_type=\"tag\".",
 		schema(jsonobj.Obj(
@@ -409,8 +409,8 @@ var WriteTools = []*jsonobj.Object{
 	tool(
 		"gkill_update_text",
 		"Update an existing text annotation in gkill using patch semantics. Changes the text content while keeping the annotation attached to the same target entry. "+
-			"The MCP server internally fetches the current text entity via the text history API (get_text_histories_by_text_id), merges the change, and sends the update. "+
-			"To obtain the text ID: use the id from a previous gkill_add_text response (added_text.id). Note: text annotations are separate entities from the entries they're attached to — each has its own ID distinct from the parent entry's ID. "+
+			"The MCP server fetches the current text entity via the text history API (get_text_histories_by_text_id), merges the change, and sends the update. "+
+			"To obtain the text ID: use added_text.id from gkill_add_text, or text_entities[].id from a gkill_get_kyous with include_attached_ids:true. Note: text annotations are separate entities from the entries they're attached to — each has its own ID distinct from the parent entry's ID. "+
 			"Response fields: updated_text (full Text entity after update, with id, text, target_id, rep_name, etc.). Text annotations are attached data with no parent Kyou wrapper of their own, so updated_kyou is always null here. "+
 			"Use case: edit a note or comment attached to an existing entry. To remove a text annotation entirely, use gkill_delete_kyou with data_type=\"text\".",
 		schema(jsonobj.Obj(

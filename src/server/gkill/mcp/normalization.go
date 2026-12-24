@@ -655,6 +655,21 @@ func argsObject(args any) (*jsonobj.Object, error) {
 	return AssertObject(args, "arguments")
 }
 
+// assumeForMiProjection は、for_mi:true なのに include_*_mi が1つも立っていない検索へ include_create_mi を補い、補ったかを返す。
+// 補わないと必ず0件になる（ADR-0627）。query を受け取るツールはどれもこれを通し、補ったときは ForMiDefaultProjectionNote を warnings に出す。
+func assumeForMiProjection(query *jsonobj.Object) bool {
+	if query == nil || query.Value("for_mi") != true {
+		return false
+	}
+	for _, field := range MiProjectionFlagFields {
+		if query.Value(field) == true {
+			return false
+		}
+	}
+	query.Set("include_create_mi", true)
+	return true
+}
+
 // NormalizeKyouArgs は gkill_get_kyous の引数。
 func NormalizeKyouArgs(args any) (*jsonobj.Object, error) {
 	base, err := argsObject(args)
@@ -686,19 +701,8 @@ func NormalizeKyouArgs(args any) (*jsonobj.Object, error) {
 		"include_file_urls", false,
 	)
 
-	// for_mi:true で include_*_mi が1つも立っていない検索は必ず0件なので include_create_mi を補う（ADR-0627）。
-	if query.Value("for_mi") == true {
-		anyFlag := false
-		for _, field := range MiProjectionFlagFields {
-			if query.Value(field) == true {
-				anyFlag = true
-				break
-			}
-		}
-		if !anyFlag {
-			query.Set("include_create_mi", true)
-			normalized.Set("notes", jsonobj.Strings(ForMiDefaultProjectionNote))
-		}
+	if assumeForMiProjection(query) {
+		normalized.Set("notes", jsonobj.Strings(ForMiDefaultProjectionNote))
 	}
 
 	if source.Defined("locale_name") {
@@ -735,8 +739,7 @@ func NormalizeKyouArgs(args any) (*jsonobj.Object, error) {
 		if !isValid {
 			return nil, InvalidArgument(
 				"cursor",
-				"must be the next_cursor value from a previous response, passed back verbatim "+
-					`(an RFC3339 time, optionally followed by "::" and the entry id)`,
+				"must be the next_cursor value from a previous response, passed back verbatim (do not build or edit it)",
 				source.Value("cursor"),
 			)
 		}

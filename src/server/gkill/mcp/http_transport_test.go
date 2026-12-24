@@ -24,6 +24,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -505,4 +506,45 @@ func TestBodyCapsExplicitTimeoutsAndLogQueryRedaction(t *testing.T) {
 		expectEqual(t, int64(transport.HTTPServer().ReadTimeout), int64(5*time.Minute))
 		mustContain(t, transport.Addr().String(), "127.0.0.1:")
 	})
+}
+
+// ---------------------------------------------------------------------------
+// ハンドラの panic: 内部エラーを返し、サーバは動き続ける
+// ---------------------------------------------------------------------------
+func TestHandlerPanicReturnsInternalError(t *testing.T) {
+	client := createTransportMockClient()
+	answer := client.callApi
+	isBroken := atomic.Bool{}
+	isBroken.Store(true)
+	client.callApi = func(path string, body *jsonobj.Object, requireSession bool, sessionID string) (*jsonobj.Object, error) {
+		if isBroken.Load() {
+			panic("panic の中身")
+		}
+		return answer(path, body, requireSession, sessionID)
+	}
+	oauth := makeOAuth(t, "gkill:read")
+	logger, recorder := newRecordingLogger()
+	transport := mustTransport(t, NewReadServer(client, logger), 0, oauth, HttpTransportOptions{})
+	target := fmt.Sprintf("http://127.0.0.1:%d/mcp", startTransport(t, transport))
+	headers := map[string]string{"Authorization": "Bearer " + mintAccessToken(t, oauth, "testuser", "gkill:read", registerClient(t, oauth))}
+	call := func(id int) *jsonobj.Object {
+		t.Helper()
+		res := postJSON(t, target, fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":{"name":"gkill_get_mi_board_list","arguments":{}}}`, id), headers)
+		expectEqual(t, res.StatusCode, 200)
+		return httpJSONBody(t, res)
+	}
+
+	body := call(7)
+	expectEqual(t, fmt.Sprint(body.Value("id")), "7")
+	expectEqual(t, fmt.Sprint(objAt(t, body, "error").Value("code")), "-32603")
+	// panic の中身は、応答には出さずログに残す
+	expectEqual(t, objAt(t, body, "error").Value("message"), "Internal error")
+	record, ok := recorder.find("http_handler_error")
+	expectTrue(t, ok, "http_handler_error not logged")
+	expectEqual(t, record.Attrs.Value("error"), "panic: panic の中身")
+
+	isBroken.Store(false)
+	body = call(8)
+	expectEqual(t, fmt.Sprint(body.Value("id")), "8")
+	expectTrue(t, body.Has("result") && !body.Has("error"), "次の要求も失敗した: %v", body)
 }

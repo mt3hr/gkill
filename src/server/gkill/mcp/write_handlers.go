@@ -132,7 +132,7 @@ func nextUpdateTime(current *jsonobj.Object) string {
 	return jsISOString(time.UnixMilli(previousSecond + 1000))
 }
 
-// updateTarget は gkill_update_* 9ツールの「型ごとに違うところ」だけを持つ表（旧 UPDATE_TARGETS）。
+// updateTarget は gkill_update_* 13ツールの「型ごとに違うところ」だけを持つ表（旧 UPDATE_TARGETS）。
 type updateTarget struct {
 	Normalize   func(args any) (*jsonobj.Object, error)
 	PatchFields []string

@@ -47,6 +47,24 @@ func TestSemanticTools(t *testing.T) {
 	expectEqual(t, len(calls), 2)
 }
 
+// TestRelatedKyousAssumesCreateRowsForMi は、gkill_get_kyous と同じく、for_mi だけの条件に include_create_mi を補って知らせることを見る。
+// 補わないと、タスクが何件あっても必ず0件になる。
+func TestRelatedKyousAssumesCreateRowsForMi(t *testing.T) {
+	var sent *jsonobj.Object
+	ctx := makeCtx(func(_ string, body *jsonobj.Object) (*jsonobj.Object, error) {
+		sent = body
+		return obj("semantic_status", "ok"), nil
+	})
+	got, err := HandleReadToolCall(ctx, "gkill_get_related_kyous", obj("id", "k1", "query", obj("for_mi", true)))
+	expectNoError(t, err)
+	expectEqual(t, objAt(t, sent, "query").Value("include_create_mi"), true)
+	mustContain(t, jsString(arrAt(t, got, "warnings")[0]), "include_create_mi:true was assumed")
+
+	got, err = HandleReadToolCall(ctx, "gkill_get_related_kyous", obj("id", "k1", "query", obj("for_mi", true, "include_limit_mi", true)))
+	expectNoError(t, err)
+	expectTrue(t, !objAt(t, sent, "query").Has("include_create_mi") && !got.Has("warnings"), "include_create_mi was assumed over an explicit flag")
+}
+
 // TestGetKyousUsesEntryCursors は、対象を合わせた順位で並べたページを切り直すとき、本体が作ったカーソルを使うことを見る。
 func TestGetKyousUsesEntryCursors(t *testing.T) {
 	payload := obj("kyous", arr(obj("id", "1", "text", strings.Repeat("a", 300)), obj("id", "2", "text", strings.Repeat("a", 300))), "returned_count", 2, "remaining_count", 0, "has_more", false)

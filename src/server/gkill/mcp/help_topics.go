@@ -51,7 +51,8 @@ const searchTopic = "gkill_get_kyous searches life-log entries (kyou) and return
 	"different: it does change which tasks match). create_time_* also adds create_time to each entry.\n\n" +
 	"Searching by meaning instead of by keyword: query.semantic_text, or query.similar_kyou_id to start from a record. See topic semantic.\n\n" +
 	"Common query patterns: date range {calendar_start_time:\"2026-03-01\", calendar_end_time:\"2026-03-07\"}; " +
-	"keyword {words:[\"keyword\"]}; tag {tags:[\"tagname\"]}; tasks {for_mi:true, mi_check_state:\"uncheck\", " +
+	"keyword {words:[\"keyword\"]}; tag {tags:[\"tagname\"]}; records without any tag {tags:[\"no tags\"]} (a reserved name; it can be " +
+	"listed next to ordinary tag names, and an allowlist that leaves it out drops every untagged record); tasks {for_mi:true, mi_check_state:\"uncheck\", " +
 	"include_create_mi:true} (for_mi needs at least one include_*_mi flag or it returns nothing — see topic mi).\n\n" +
 	"Recommended filtering strategy: fetch ApplicationConfig and all tag names first, then build a visible-tag " +
 	"allowlist — a tag is visible when is_force_hide=false AND check_when_inited=true in ApplicationConfig tag_struct. " +
@@ -61,9 +62,9 @@ const searchTopic = "gkill_get_kyous searches life-log entries (kyou) and return
 	"canonical_rep_types[] instead of guessing (see topic rep). The trees also carry the user's own description " +
 	"notes on tags, repositories, boards and templates — read them first (see topic config).\n\n" +
 	"If a query fails, first retry with fewer query fields, a smaller limit and is_include_timeis=false; then add " +
-	"rep_types or TimeIs expansion back step by step. is_include_timeis is expensive in a way limit does not bound: " +
-	"every call reads the whole TimeIs history and the attachment ignores query.reps / rep_types / the calendar " +
-	"range, so leave it off unless you need to know which stamp was running when each record was created. A stamp " +
+	"rep_types or TimeIs expansion back step by step. is_include_timeis costs extra time: it reads the TimeIs that overlap the time " +
+	"span of the returned page (a page whose entries are years apart reads more), and the attachment ignores query.reps / rep_types / " +
+	"the calendar range, so leave it off unless you need to know which stamp was running when each record was created. A stamp " +
 	"with no end_time is still running by definition, so it covers every record after its start — an old stamp " +
 	"someone forgot to close attaches to everything since, and that is data to clean up, not a bug.\n\n" +
 	"Payload shapes (payload.kind is coarser than data_type: Mi, MiReKyou and TimeIs each surface under several " +
@@ -84,8 +85,9 @@ const semanticTopic = "query.semantic_text finds records by MEANING: give it a s
 	"finds records close to it even when they share no word. Use query.words for proper nouns, exact wording and very short " +
 	"terms, where this is weak; combining both means a record must satisfy both.\n\n" +
 	"What is searched: memos, attached texts, task / TimeIs / numeric titles, expense title and shop, bookmark titles and " +
-	"descriptions, git commit messages, and the target record's text for reposts. When the user has prepared them, also the contents of documents (PDF, Office, text, ZIP) and " +
-	"images. NOT plugin content or mood values. semantic_targets limits this to text, file or image.\n\n" +
+	"descriptions, git commit messages, and the target record's text for reposts. When the user has prepared them, also the names and contents of documents (PDF, Office, text, ZIP) and " +
+	"images, videos and sound recordings. NOT plugin content or mood values. semantic_targets limits this to text, file (documents, and the name of any file) or " +
+	"image (pictures, videos and sound recordings: one model handles all three); [] searches nothing and returns nothing (status no_candidates).\n\n" +
 	"How records are chosen: (1) all other conditions are applied first — query fields AND the top-level data_types / " +
 	"create_apps / update_apps / num_min / num_max / idf_kinds; (2) every remaining record whose score reaches " +
 	"semantic_min_score is kept, with no limit on the number; (3) semantic_top_k keeps only that many closest DIFFERENT texts " +
@@ -95,10 +97,10 @@ const semanticTopic = "query.semantic_text finds records by MEANING: give it a s
 	"decimals. Range -1 to 1, larger is closer. It is NOT a probability or a percentage, and the useful range is narrow: with " +
 	"the current model even unrelated texts often score above 0.7. Compare scores only within one search — they " +
 	"shift from one semantic_text to another and between models. semantic_min_score is inclusive; when omitted, the value in the " +
-	"user's settings is used (semantic_search.min_score shows the one actually applied).\n\n" +
+	"user's settings is used, and 0.80 when that is not set either (images: 0.66). semantic_search.min_score shows the one actually applied.\n\n" +
 	"Per entry: semantic_score; semantic_rank (1 = closest; counted over different texts in the whole result, so records with " +
 	"the same text share a rank and it does not restart on the next page); semantic_matched_field (content, title, " +
-	"\"title,shop\", \"title,description\", commit_message, or texts = an attached text; prefixed with target. when it is the " +
+	"\"title,shop\", \"title,description\", commit_message, or texts = an attached text; file_content, file_name or image for a file; prefixed with target. when it is the " +
 	"reposted record's); semantic_matched_text (the first 120 characters of the text that matched). These fields are absent " +
 	"when neither semantic_text nor similar_kyou_id is used.\n\n" +
 	"semantic_search (also returned with count_only and group_by) describes the whole search, not the page: status, model, " +
@@ -106,7 +108,7 @@ const semanticTopic = "query.semantic_text finds records by MEANING: give it a s
 	"no_text_records, matched_texts, matched_records, best_score (the highest score even when it missed the threshold), " +
 	"min_score, top_k, max_per_text. status: ok; no_candidates (the other conditions matched nothing); no_searchable_text (what " +
 	"they matched has no text); not_indexed (no data prepared yet — the user runs the generate_semantic_cache command of the gkill server); " +
-	"below_min_score (nothing was close enough); model_unavailable (the model is missing — the user runs install_tools semantic of the gkill server); disabled (searching by meaning is turned off on this server — use query.words).\n\n" +
+	"below_min_score (nothing was close enough); model_unavailable (the model is missing — the user runs install_tools semantic of the gkill server; for the image target the model is a separate one, install_tools semantic_image); disabled (searching by meaning is turned off on this server — use query.words).\n\n" +
 	"More than one target: text and file share one model, image uses another, and their scores must not be compared. When results " +
 	"mix them, records are ordered by rank within each target (semantic_search.is_fused, semantic_fused_rank), and each entry says where it was found " +
 	"(semantic_target; semantic_locator = page, sheet, slide, time or the name inside a ZIP). semantic_search.targets[] gives the status of " +
@@ -114,14 +116,19 @@ const semanticTopic = "query.semantic_text finds records by MEANING: give it a s
 	"Starting from a record instead of a phrase: query.similar_kyou_id finds records similar to one you already have, however old. All the " +
 	"other conditions, semantic_* settings and fields above work the same way, and they apply to the records found, not to the starting one. " +
 	"Text is compared with text and documents, pictures with pictures; a text does not find a picture (use semantic_text for that). " +
-	"semantic_min_score has its own default here because records score differently from phrases. The starting record is excluded, but another record with the " +
+	"semantic_min_score has its own default here (0.88, images 0.76; the user's setting is not used) because records score differently from phrases. The starting record is excluded, but another record with the " +
 	"very same text is returned (semantic_max_per_text limits those). When nothing was searched, status says why: similar_kyou_not_found, " +
 	"similar_kyou_not_indexed (not prepared yet) or similar_kyou_not_searchable (nothing to compare, for example a mood value); only below_min_score means that nothing is similar.\n\n" +
 	"Which one to use: semantic_text for a subject you can put into words; similar_kyou_id for more records like one at hand; " +
-	"gkill_get_related_kyous for what surrounds one record in other ways too (time, place, tags, links).\n\n" +
-	"Reading gkill_get_related_kyous: it separates the kinds of evidence. Only explicit links (tasks made from a record, reposts, a " +
-	"TimeIs covering it) are facts. Being close in time, close in place or similar in meaning is a hint — say so when you report it. " +
-	"nearby_in_place comes from the GPS log, so has_position:false means unknown, not elsewhere. Only records that match query are " +
+	"gkill_get_related_kyous for what surrounds one record in other ways too (time, place, links).\n\n" +
+	"Reading gkill_get_related_kyous: kyou is the record you asked about, and the four groups explicit, nearby_in_time, nearby_in_place and " +
+	"similar_in_meaning each hold {total_count, kyous[]}; limit applies to each group, and total_count also counts what did not fit. Only explicit is a " +
+	"fact; its relation says which: repost_of (the asked record reposts it or is a task made from it), reposted_by (it reposts the asked record or is a task made from it) or timeis " +
+	"(a TimeIs that was running then). Being close in time, close in place or similar in meaning is a hint — say so when you report it. " +
+	"seconds_apart is its distance in time from the asked record (positive = later). nearby_in_place comes from the GPS log and leaves out what is already in the " +
+	"nearby_in_time window; has_position:false means the position is unknown (or radius_meters:0 was passed), not elsewhere. similar_in_meaning uses the same fixed thresholds as " +
+	"similar_kyou_id; same_text_count (present from 2) says how many records share that text, of which one is shown. semantic_status says whether meaning could be compared at all " +
+	"(ok / not_indexed / no_searchable_text / model_unavailable / disabled). Only records that match query are " +
 	"returned and counted, so pass the same tags / hide_tags you would pass to gkill_get_kyous.\n\n" +
 	"Near-duplicates: semantic_diversity with semantic_top_k picks results that differ from each other.\n\n" +
 	"Reading results: a high score does not prove a match. Read semantic_matched_text, then the record. For \"find the best " +
@@ -138,7 +145,7 @@ const semanticTopic = "query.semantic_text finds records by MEANING: give it a s
 
 const paginationTopic = "Pagination: pass next_cursor from the previous response verbatim as cursor — do not construct or edit it " +
 	"(they are opaque tokens). Send the same query on every page: a cursor is rejected when sort_type has changed, and with " +
-	"sort_type other than the default also when the semantic_* settings have; start again without a cursor then. The first page carries total_count; responses with a cursor omit " +
+	"sort_type other than the default also when similar_kyou_id or the semantic_* settings have; start again without a cursor then. The first page carries total_count; responses with a cursor omit " +
 	"total_count, so read the remaining volume from remaining_count, which decreases by exactly returned_count " +
 	"from page to page. Every entry appears exactly once across the pages, including tasks (Mi), which the server " +
 	"re-validates against the full query window on every cursor page so that a task already returned under one " +
@@ -192,15 +199,15 @@ const miTopic = "Mi (task) entries surface under FIVE projections, one per times
 	"Typical task workflow: gkill_get_kyous({query:{for_mi:true, mi_check_state:\"uncheck\", include_create_mi:true}}) " +
 	"→ find the task → gkill_update_mi({id, is_checked:true}). Fields like limit_time are ordinary datetime strings."
 
-const dataTypesTopic = "data_type has TWO vocabularies. Search results and add_* / update_* responses carry PROJECTION names: kmemo, " +
+const dataTypesTopic = "data_type has TWO vocabularies. Search results, and the added_* and updated_kyou objects in the responses of the add and update tools, carry PROJECTION names: kmemo, " +
 	"kc, nlog, lantana, urlog, idf, git_commit_log, rekyou, timeis_start / timeis_end, mi_create / mi_check / " +
 	"mi_limit / mi_start / mi_end, mirekyou_create / mirekyou_check / mirekyou_limit / mirekyou_start / " +
 	"mirekyou_end, plus whatever data_type each plugin defines (e.g. claude_conversation — list them with " +
 	"gkill_get_plugin_list). gkill_delete_kyou / gkill_restore_kyou / gkill_get_kyou_history take ENTITY names " +
 	"(kmemo, kc, nlog, lantana, urlog, idf, timeis, mi, mirekyou, rekyou, tag, text, notification); they also accept " +
 	"projection names and fold them, so a data_type copied out of a response works there. The responses of " +
-	"gkill_get_kyou_history, gkill_delete_kyou, gkill_restore_kyou and the update tools (gkill_update_mi and the " +
-	"rest) carry the ENTITY name (a task is \"mi\" there, whichever projection a search showed it under).\n\n" +
+	"gkill_get_kyou_history, gkill_delete_kyou and gkill_restore_kyou, and the updated_<type> object of the update tools (updated_mi and the " +
+	"rest), carry the ENTITY name (a task is \"mi\" there, whichever projection a search showed it under).\n\n" +
 	"The data_types filter of gkill_get_kyous is an allowlist matched against the projection names in results. " +
 	"Entity names timeis / mi / mirekyou are accepted too and expand to all their projections (timeis → " +
 	"timeis_start + timeis_end; mi → the five mi_*), so [\"timeis\",\"mi\",\"idf\"] counts all three kinds. " +
@@ -325,7 +332,7 @@ const referenceTypesTopic = "Three kinds of data point at another entry through 
 	"not touched; to replace the bytes upload again with conflict_behavior override (topic idf)."
 
 const deletedTopic = "gkill is append-only: an update adds a new version of an entry and a delete adds a version with " +
-	"is_deleted=true. Ordinary searches (gkill_get_kyous) only ever return the LATEST version of each entry, and by " +
+	"is_deleted=true. An update that would change nothing is refused (\"No effective change\") instead of adding an identical version. Ordinary searches (gkill_get_kyous) only ever return the LATEST version of each entry, and by " +
 	"default only entries that are not deleted.\n\n" +
 	"query.include_deleted_data:true also returns soft-deleted entries (they carry is_deleted:true; live entries " +
 	"carry no is_deleted field at all), but still only " +

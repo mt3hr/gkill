@@ -34,7 +34,7 @@ func schema(properties *jsonobj.Object, required []string) *jsonobj.Object {
 
 const localeNameDesc = "Locale for server messages, e.g. ja/en. Defaults to server default (ja)."
 
-// ReadTools は読み取りツール 15 本（順序は固定。gkill_status が先頭、gkill_get_mcp_help がその次）。
+// ReadTools は読み取りツール 14 本（順序は固定。gkill_status が先頭、gkill_get_mcp_help がその次）。
 var ReadTools = []*jsonobj.Object{
 	// gkill_status は3サーバ全部に載る（write 専用サーバは WriteServerReadToolNames で選ぶ）。
 	// description の末尾には Server が起動時に「そのサーバの」schema_revision を
@@ -63,7 +63,7 @@ var ReadTools = []*jsonobj.Object{
 		"gkill_get_mcp_help",
 		"Return the detailed guide for one topic of this MCP server. The tool descriptions in this list are summaries; "+
 			"read the relevant topic before a first search (search / pagination / mi / data_types), before reading files (idf) "+
-			"or plugin bodies (plugin), before writing KFTL text (kftl), when working with reposts / task-converted entries / notifications (reference_types), "+
+			"or plugin bodies (plugin), before searching by meaning (semantic), before writing KFTL text (kftl), when working with reposts / task-converted entries / notifications (reference_types), "+
 			"when looking for deleted entries (deleted) or repository "+
 			"names (rep), before interpreting the settings trees and the user's description notes on them (config), "+
 			"before reading or writing the user's skills (skills), and whenever a response carries warnings you do not understand. "+
@@ -190,7 +190,7 @@ var ReadTools = []*jsonobj.Object{
 			"count_only", jsonobj.Obj(
 				"type", "boolean",
 				"default", false,
-				"description", "Return only total_count. Cannot be combined with cursor.",
+				"description", "Return only total_count. Cannot be combined with cursor or group_by.",
 			),
 			"group_by", jsonobj.Obj(
 				"type", "string",
@@ -387,8 +387,7 @@ var ReadTools = []*jsonobj.Object{
 			"Response fields: id, data_type, latest_is_deleted (whether the newest version is deleted — check this first "+
 			"when an entry has vanished from search results), version_count, returned_count, has_more, and versions[] "+
 			"newest first, each with update_time, is_deleted, update_app, update_device, update_user, rep_name and the "+
-			"type-specific fields. On a server that exposes write tools, gkill_restore_kyou brings a deleted entry back "+
-			"(this read-only server does not have it). "+
+			"type-specific fields. On a server that exposes write tools, gkill_restore_kyou brings a deleted entry back. "+
 			"Caveat: update_time is stored at one-second resolution, so two versions written within the same second "+
 			"collapse into one and a history may be missing a version.",
 		schema(jsonobj.Obj(
@@ -400,7 +399,7 @@ var ReadTools = []*jsonobj.Object{
 				"type", "string",
 				"description",
 				"Data type of the entry. Must match the actual type — a mismatch reports the entry as not found. "+
-					"Two vocabularies exist: search results and add_* / update_* responses carry PROJECTION names (mi_create / mi_check / mi_limit / mi_start / mi_end, mirekyou_*, timeis_start / timeis_end), while this parameter is the ENTITY type (mi / mirekyou / timeis). Projection names are accepted here and folded to their entity type, so a data_type copied straight out of a response works.",
+					"Two vocabularies exist: search results carry PROJECTION names (mi_create / mi_check / mi_limit / mi_start / mi_end, mirekyou_*, timeis_start / timeis_end), while this parameter is the ENTITY type (mi / mirekyou / timeis). Projection names are accepted here and folded to their entity type, so a data_type copied straight out of a response works.",
 				"enum", stringsToAny(EntityAndProjectionDataTypeValues),
 			),
 			"limit", jsonobj.Obj(
@@ -483,7 +482,7 @@ func buildKyousProperties() *jsonobj.Object {
 	))
 	props.Set("is_include_timeis", jsonobj.Obj(
 		"type", "boolean",
-		"description", fmt.Sprintf("Attach the TimeIs (playing) entries that were running when each record was created, as timeis[] ({id, title, tags, start_time, end_time — absent while still running}). Default: %t. Expensive in a way limit does not bound (every call reads the whole TimeIs history and ignores query.reps / the calendar range), so leave it off unless you need it. Does not filter TimeIs-type kyous out of the results. Details: gkill_get_mcp_help topic:search.", DefaultKyousIncludeTimeIs),
+		"description", fmt.Sprintf("Attach the TimeIs (playing) entries that were running when each record was created, as timeis[] ({id, title, tags, start_time, end_time — absent while still running}). Default: %t. It takes extra time and ignores query.reps / the calendar range, so leave it off unless you need it. Does not filter TimeIs-type kyous out of the results. Details: gkill_get_mcp_help topic:search.", DefaultKyousIncludeTimeIs),
 		"default", DefaultKyousIncludeTimeIs,
 	))
 	// include_id / include_rep_name（v2 で廃止。id / rep_name は常時付与）はここに載せない。

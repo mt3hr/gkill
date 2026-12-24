@@ -77,7 +77,7 @@ func buildFindQuerySchema() *jsonobj.Object {
 	))
 	props.Set("semantic_targets", jsonobj.Obj(
 		"type", "array",
-		"description", "What to compare with: text (what is written in records), file (the contents of documents), image (pictures and videos). Omit for everything prepared. Needs semantic_text or similar_kyou_id.",
+		"description", "What to compare with: text (what is written in records), file (documents and file names), image (pictures, videos, sound). Omit for everything prepared; [] matches nothing. Needs semantic_text or similar_kyou_id.",
 		"items", jsonobj.Obj("type", "string", "enum", jsonobj.Strings(SemanticTargets.Values()...)),
 	))
 	props.Set("semantic_min_score", jsonobj.Obj(
@@ -114,7 +114,7 @@ func buildFindQuerySchema() *jsonobj.Object {
 	props.Set("tags", jsonobj.Obj(
 		"type", "array",
 		"description",
-		"Allowed tag names; omit or pass null for no tag filter, [] matches nothing. For ordinary browsing, you may build a visible-tag allowlist from ApplicationConfig. If you intentionally need a hidden tag, you can pass it here directly instead of excluding it from the query.",
+		"Allowed tag names (\"no tags\" = records without any tag); omit or pass null for no tag filter, [] matches nothing. For ordinary browsing, you may build a visible-tag allowlist from ApplicationConfig. If you intentionally need a hidden tag, you can pass it here directly instead of excluding it from the query.",
 		"items", jsonobj.Obj("type", "string"),
 	))
 	props.Set("hide_tags", jsonobj.Obj(

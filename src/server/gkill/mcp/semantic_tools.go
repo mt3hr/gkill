@@ -117,13 +117,20 @@ func handleGetRelatedKyous(ctx *CallContext, args any) (*jsonobj.Object, error) 
 	if err != nil {
 		return nil, err
 	}
-	return semanticPayload(ctx, "/api/get_related_kyous", normalized)
+	query, _ := normalized.Object("query")
+	isAssumed := assumeForMiProjection(query)
+	payload, err := semanticPayload(ctx, "/api/get_related_kyous", normalized)
+	if err == nil && isAssumed {
+		payload.Set("warnings", jsonobj.Strings(ForMiDefaultProjectionNote))
+	}
+	return payload, err
 }
 
 // semanticStatusHints は、使えないときに利用者へ何を頼めばよいか。
 var semanticStatusHints = map[string]string{
 	"disabled":          "searching by meaning is turned off on this server",
 	"model_unavailable": "the model is not installed; the user can run: gkill_server install_tools semantic",
+	"not_indexed":       "the data for searching by meaning has not been made for this record yet; the user can run: gkill_server generate_semantic_cache",
 }
 
 // semanticPayload は gkill 本体へ送り、応答から封筒（messages / errors）を除いたものを返す。
