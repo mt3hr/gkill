@@ -380,10 +380,18 @@ export async function clickContextMenuItem(page: Page, label: RegExp | string): 
  * 読み込み中の右クリックはエラーも出さずに捨てられ、メニューは開かない
  * （2026-09-28 のフルランで、検索で絞った直後のリポストの行でそうなって失敗した）。
  * 読み込み中の表示（.kyou_loading）は遅れて出るので、それが消えるのを待っても確実ではない。
+ *
+ * 右クリックの直前に実行中の打刻などが上に足されて行が下へずれると、別の記録のメニューが開く。
+ * そのメニューが対象に重なると、やり直しの右クリックもメニューに当たるので、先に閉じる。
  */
 export async function clickContextMenuItemOn(page: Page, target: Locator, label: RegExp | string): Promise<void> {
   const menuItem = page.locator(CONTEXT_MENU_ITEM).filter({ hasText: label }).first()
+  const openedMenuItem = page.locator(CONTEXT_MENU_ITEM).first()
   await expect(async () => {
+    if (await openedMenuItem.isVisible()) {
+      await page.keyboard.press('Escape')
+      await expect(openedMenuItem, '開いているメニューが閉じない').toBeHidden({ timeout: 3000 })
+    }
     await target.click({ button: 'right', force: true })
     await expect(menuItem).toBeVisible({ timeout: 3000 })
   }, 'コンテキストメニューが開かない').toPass({ timeout: 30000 })
@@ -715,7 +723,8 @@ export function findKyouByText(page: Page, text: string) {
  *
  * **一覧は `v-virtual-scroll` なので、表示範囲の外の行は DOM に無い。**
  * 検索に当たっていても描かれていなければ `visible` にならないので、
- * 待っても出てこないときは一覧を終端まで送ってから探し直す。
+ * 待っても出てこないときは、一覧を先頭から終端まで少しずつ送りながら探し直す。
+ * 先頭と終端だけを見ると、並列で動くほかの spec が後から記録を足して、対象が途中の行へ下がったときに見つからない。
  * mi は「ソート基準の時刻が未設定のものを末尾へ」並べるので、作ったばかりの
  * タスクは末尾に来る —— 共有ホームに他の spec のタスクが溜まるほど表示範囲から外れる。
  */
@@ -730,14 +739,21 @@ export async function waitForKyouByText(page: Page, text: string, timeout = 3000
     if (await list.count() === 0) {
       throw first_error
     }
-    // 終端まで何回か送る。1回では足りないことがある（表示範囲の高さぶんずつ動く）
-    for (let i = 0; i < 20; i++) {
-      await list.evaluate((element) => { element.scrollTop = element.scrollHeight })
-      if (await record.isVisible()) {
-        return record
+    // 一覧の読み込みがまだ終わっていないこともあるので、見つかるまで先頭からやり直す
+    await expect(async () => {
+      await list.evaluate((element) => { element.scrollTop = 0 })
+      let reached_end = false
+      while (!reached_end && !await record.isVisible()) {
+        // 半分ずつ重ねて送り、送った先の行が描かれるのを待つ
+        reached_end = await list.evaluate(async (element) => {
+          const before = element.scrollTop
+          element.scrollTop = before + element.clientHeight / 2
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+          return element.scrollTop <= before
+        })
       }
-    }
-    await record.waitFor({ state: 'visible', timeout: 5000 })
+      await expect(record).toBeVisible({ timeout: 1000 })
+    }, `一覧を先頭から終端まで見ても見つからない: ${text}`).toPass({ timeout: 20000 })
     return record
   }
 }

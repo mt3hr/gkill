@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{{title}}</title>
   <style>
-    body { font-family: 'Segoe UI', sans-serif; padding: 16px; line-height: 1.8; max-width: 680px; margin: 0 auto; color: #333; }
+    body { font-family: 'Segoe UI', sans-serif; padding: 16px; line-height: 1.8; max-width: 680px; margin: 0 auto; color: #333; overflow-wrap: break-word; }
     h1 { font-size: 1.3em; border-bottom: 2px solid #1976D2; padding-bottom: 8px; color: #1976D2; }
     h2 { font-size: 1.1em; margin-top: 1.5em; color: #444; }
     h3 { font-size: 1.0em; margin-top: 1.2em; color: #555; }
@@ -28,6 +28,8 @@
     /* 番号・印の付いた箇条書きは、画像の横で印が画像に重なるので、まるごと画像の横に収める */
     .figure-side ol, .figure-side ul:not(.terms) { display: flow-root; padding-left: 1.6em; }
     @media (max-width: 480px) {
+      /* 列の多い表が画面の幅を超えたら、ページごとではなく表だけを横に動かせるようにする */
+      table { display: block; overflow-x: auto; }
       .figure-side > figure { max-width: 40%; margin-right: 10px; }
       .figure-side > figure > figcaption { font-size: 0.8em; line-height: 1.5; }
       /* 縦に長くない画像（ダイアログ・入力欄など）は、40% まで縮めると字が読めないので、狭い幅では上に置いて文章を下へ回す */

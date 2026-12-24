@@ -48,33 +48,34 @@ describe('i18n locale completeness', () => {
   // vue-i18n は生キー文字列をそのまま画面に出す（use-edit-kc-view.ts が
   // 実在しない KC_RELATED_TIME_IS_BLANK_MESSAGE を参照して生キー表示していた）。
   // i18n キーは UPPER_SNAKE 固定なので、その形のリテラルだけを検査して動的キーは対象外。
-  test('every referenced i18n key exists in ja.json', () => {
-    // vitest はリポジトリ直下から走るので process.cwd() が gkill ルート。
-    const clientDir = join(process.cwd(), 'src', 'client')
-    const jaKeySet = new Set(Object.keys(ja))
-    const keyPattern = /(?:\$t|\bt)\(\s*['"]([A-Z][A-Z0-9_]+)['"]/g
-    const missing = new Map<string, string>() // key -> first file
+  // ファイルは、テストが始まる前に読んでおく（ディスクが混んでいるときに、読み込みだけで制限時間を超えるため）。
+  // vitest はリポジトリ直下から走るので process.cwd() が gkill ルート。
+  const clientDir = join(process.cwd(), 'src', 'client')
+  const sources = new Map<string, string>() // file -> source
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === '__tests__' || entry.name === 'node_modules') continue
+      const full = `${dir}/${entry.name}`
+      if (entry.isDirectory()) {
+        walk(full)
+      } else if (/\.(ts|vue)$/.test(entry.name)) {
+        sources.set(full.replace(clientDir, ''), readFileSync(full, 'utf8'))
+      }
+    }
+  }
+  walk(clientDir)
 
-    const walk = (dir: string): void => {
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        if (entry.name === '__tests__' || entry.name === 'node_modules') continue
-        const full = `${dir}/${entry.name}`
-        if (entry.isDirectory()) {
-          walk(full)
-        } else if (/\.(ts|vue)$/.test(entry.name)) {
-          const src = readFileSync(full, 'utf8')
-          let m: RegExpExecArray | null
-          keyPattern.lastIndex = 0
-          while ((m = keyPattern.exec(src)) !== null) {
-            const key = m[1]
-            if (!jaKeySet.has(key) && !missing.has(key)) {
-              missing.set(key, full.replace(clientDir, ''))
-            }
-          }
+  test('every referenced i18n key exists in ja.json', () => {
+    expect(sources.size, 'ソースが見つからない').toBeGreaterThan(100)
+    const jaKeySet = new Set(Object.keys(ja))
+    const missing = new Map<string, string>() // key -> first file
+    for (const [file, source] of sources) {
+      for (const [, key] of source.matchAll(/(?:\$t|\bt)\(\s*['"]([A-Z][A-Z0-9_]+)['"]/g)) {
+        if (!jaKeySet.has(key) && !missing.has(key)) {
+          missing.set(key, file)
         }
       }
     }
-    walk(clientDir)
 
     if (missing.size > 0) {
       const lines = [...missing.entries()].map(([k, f]) => `  ${k} (${f})`).join('\n')

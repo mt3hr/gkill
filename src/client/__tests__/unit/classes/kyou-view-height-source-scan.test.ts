@@ -91,20 +91,20 @@ function find_percent_height_violations(source: string, repo_path: string): Arra
 }
 
 describe('KyouView に渡す高さのスキャン', () => {
-    const vue_files = list_vue_files(pages_root)
+    // ファイルは、テストが始まる前に読んでおく（ディスクが混んでいるときに、読み込みだけで制限時間を超えるため）
+    const sources = new Map(list_vue_files(pages_root).map(path => [to_repo_path(path), readFileSync(path, 'utf8')]))
 
     it('スキャン対象の .vue が見つかっている', () => {
-        expect(vue_files.length).toBeGreaterThan(100)
+        expect(sources.size).toBeGreaterThan(100)
     })
 
     it('行ではない場所にパーセントの高さを渡していない', () => {
         const violations = new Array<string>()
-        for (const path of vue_files) {
-            const repo_path = to_repo_path(path)
+        for (const [repo_path, source] of sources) {
             if (ALLOWED_PERCENT_HEIGHT_FILES.includes(repo_path)) {
                 continue
             }
-            violations.push(...find_percent_height_violations(readFileSync(path, 'utf8'), repo_path))
+            violations.push(...find_percent_height_violations(source, repo_path))
         }
         expect(violations, "パーセントは行と誤判定される。'unset' か 'auto' を渡すこと").toEqual([])
     })

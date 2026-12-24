@@ -2,7 +2,7 @@
 
 ## 概要
 
-ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、58 specファイル218テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
+ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、59 specファイル219テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
 
 ## E2E の書き方の規約
 
@@ -75,7 +75,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 
 ## テストファイル一覧
 
-### E2E テスト（58 specファイル, 218テスト宣言）
+### E2E テスト（59 specファイル, 219テスト宣言）
 
 #### ページ表示・ナビゲーション系（17ファイル）
 
@@ -113,7 +113,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/notification-crud.spec.ts` | Notification の追加/編集/削除/閲覧/履歴 |
 | `src/client/__tests__/e2e/mi-re-kyou.spec.ts` | MiReKyou（既存Kyouのタスク化）: rykvのコンテキストメニュー「タスクにする」→Mi画面に出る。API面はGo側の TestHandleAddMiReKyou_* 系へ移管 |
 
-#### 認証・ユースケース・設定系（32ファイル）
+#### 認証・ユースケース・設定系（33ファイル）
 
 | ファイル | テスト内容 |
 |---------|-----------|
@@ -131,6 +131,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/re-kyou.spec.ts` | ReKyou（リポスト）の行を右クリックしたとき、入れ子の参照先ではなくリポスト自身のコンテキストメニューが出ること |
 | `src/client/__tests__/e2e/context-menu-viewport.spec.ts` | コンテキストメニューの外接矩形がビューポートに収まること（縦に狭い画面で上向きに反転する経路）。「メニューが出た」だけでは自前クランプ時代でも通るので矩形を測る |
 | `src/client/__tests__/e2e/low-height.spec.ts` | 高さの低い画面で、ダイアログが画面に収まって一番下のボタンまで届くこと、最初のアカウントの登録画面をスクロールできること |
+| `src/client/__tests__/e2e/manual-pages.spec.ts` | マニュアルの全ページ（全言語）をスマートフォンの幅で開き、ページが横にはみ出さないこと・画像が全部出ること |
 | `src/client/__tests__/e2e/rykv-columns.spec.ts` | rykv の複数列×検索: 別列で検索した結果が検索した列だけに反映される、列リロード・列削除で他列の絞り込みが変わらない、並び順アイコンで切り替わり開き直しても残る |
 | `src/client/__tests__/e2e/mi-board-columns.spec.ts` | mi のボード列×検索: 各ボードの列に自ボードのタスクだけが出る、ボードクリック後に別列で検索してもボード名表示と検索条件が別の列の内容に変わらない |
 | `src/client/__tests__/e2e/saved-find-query.spec.ts` | 保存済み検索条件: 設定画面で登録→設定適用→ライフログビューのサイドバーFABから呼び出してサイドバーへ反映、タスク側は未登録なのでFAB非表示 |

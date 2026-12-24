@@ -71,6 +71,21 @@ function strip_comments(source: string): string {
         .join('\n')
 }
 
+/**
+ * src/client の全ソース。検査ごとに読み直すと、ディスクが混んでいるときに読み込みだけで制限時間を超えるので、
+ * テストが始まる前に1回だけ読んで使い回す。
+ */
+const sources = new Map(list_files_recursive(client_root, path => /\.(ts|vue)$/.test(path))
+    .map(path => [path, readFileSync(path, 'utf8')] as const))
+
+function read_source(path: string): string {
+    const source = sources.get(path)
+    if (source === undefined) {
+        throw new Error(`読み込んでいないファイル: ${to_repo_path(path)}`)
+    }
+    return source
+}
+
 const vue_files = list_files_recursive(join(client_root, 'pages'), path => path.endsWith('.vue'))
 const ts_files = list_files_recursive(join(client_root, 'classes'), path => path.endsWith('.ts'))
 
@@ -89,7 +104,7 @@ describe('クライアントの規約のソーススキャン', () => {
             if (!path.includes(`${sep}views${sep}`)) {
                 continue
             }
-            const source = strip_comments(readFileSync(path, 'utf8'))
+            const source = strip_comments(read_source(path))
             if (/\bautofocus\b/.test(source)) {
                 violations.push(`${to_repo_path(path)}: view に autofocus がある（useFloatingDialog の autofocus に任せること）`)
             }
@@ -124,7 +139,7 @@ describe('クライアントの規約のソーススキャン', () => {
     it(':draggable は is_pc でゲートした値を渡している', () => {
         const violations = new Array<string>()
         for (const path of vue_files) {
-            const source = strip_comments(readFileSync(path, 'utf8'))
+            const source = strip_comments(read_source(path))
             for (const element of split_elements(source)) {
                 // 大文字始まりは子コンポーネント。渡した値のゲートは受け取り側の責任
                 if (/^[A-Z]/.test(element.tag)) {
@@ -146,7 +161,7 @@ describe('クライアントの規約のソーススキャン', () => {
         const definitions = new Array<string>()
         const violations = new Array<string>()
         for (const path of ts_files) {
-            const source = readFileSync(path, 'utf8')
+            const source = read_source(path)
             for (const match of source.matchAll(/const\s+effective_draggable\s*=\s*computed\(\(\)\s*=>([^\n]*)/g)) {
                 definitions.push(to_repo_path(path))
                 if (!match[1].includes('is_pc')) {
@@ -175,7 +190,7 @@ describe('クライアントの規約のソーススキャン', () => {
             if (hand_written_reload_allowlist.has(repo_path)) {
                 continue
             }
-            const source = strip_comments(readFileSync(path, 'utf8'))
+            const source = strip_comments(read_source(path))
             if (/\.reload\(\s*true/.test(source)) {
                 violations.push(`${repo_path}: 再取得を手書きしている（classes/kyou-reload.ts の refresh_kyou / refresh_kyou_in_list を使うこと）`)
             }
@@ -188,7 +203,7 @@ describe('クライアントの規約のソーススキャン', () => {
     it('中継ハンドラ一式を @evt="xxxHandlers[\'evt\']" と展開していない', () => {
         const violations = new Array<string>()
         for (const path of vue_files) {
-            const source = strip_comments(readFileSync(path, 'utf8'))
+            const source = strip_comments(read_source(path))
             for (const match of source.matchAll(/@([\w.]+)="(\w*Handlers)\['/g)) {
                 violations.push(`${to_repo_path(path)}: @${match[1]}="${match[2]}['...']"（v-on="${match[2]}" 1行にまとめること）`)
             }
@@ -204,7 +219,7 @@ describe('クライアントの規約のソーススキャン', () => {
         const dialog_files = vue_files.filter(path => path.includes(`${sep}dialogs${sep}`))
         expect(dialog_files.length).toBeGreaterThan(100)
         for (const path of dialog_files) {
-            const source = readFileSync(path, 'utf8')
+            const source = read_source(path)
             const script = /<script[^>]*\bsetup\b[^>]*>([\s\S]*?)<\/script>/.exec(source)
             if (!script) {
                 violations.push(`${to_repo_path(path)}: <script setup> が無い`)
@@ -249,7 +264,7 @@ describe('クライアントの規約のソーススキャン', () => {
         const titles = new Array<string>()
         const violations = new Array<string>()
         for (const path of vue_files.filter(path => path.includes(`${sep}dialogs${sep}`))) {
-            const source = strip_comments(readFileSync(path, 'utf8'))
+            const source = strip_comments(read_source(path))
             for (const match of source.matchAll(floating_dialog_title)) {
                 titles.push(to_repo_path(path))
                 if (match[1].trim() !== '') {
@@ -270,7 +285,7 @@ describe('クライアントの規約のソーススキャン', () => {
     it('v-list-item-title に @click を付けていない', () => {
         const violations = new Array<string>()
         for (const path of vue_files) {
-            const source = strip_comments(readFileSync(path, 'utf8'))
+            const source = strip_comments(read_source(path))
             if (list_item_title_with_click.test(source)) {
                 violations.push(`${to_repo_path(path)}: v-list-item-title に @click がある（行の v-list-item に付けること）`)
             }
@@ -283,7 +298,7 @@ describe('クライアントの規約のソーススキャン', () => {
     it('And / Or の切り替えを手書きしていない', () => {
         const toggle = 'src/client/pages/views/search-logic-toggle.vue'
         const users = [...vue_files, ...ts_files]
-            .filter(path => /mdi-set-(center|all)\b/.test(readFileSync(path, 'utf8')))
+            .filter(path => /mdi-set-(center|all)\b/.test(read_source(path)))
             .map(to_repo_path)
         expect(users, `And / Or の切り替えは ${toggle} を使うこと`).toEqual([toggle])
     })
@@ -297,7 +312,7 @@ describe('クライアントの規約のソーススキャン', () => {
             if (repo_path === 'src/client/classes/abort-error.ts') {
                 continue
             }
-            const source = readFileSync(path, 'utf8')
+            const source = read_source(path)
             if (/signal is aborted without reason|user aborted a request/.test(source)) {
                 violations.push(`${repo_path}: 中断の判定を手書きしている（classes/abort-error.ts の is_abort_error / log_unless_aborted を使うこと）`)
             }
@@ -314,7 +329,7 @@ describe('クライアントの規約のソーススキャン', () => {
     it('表示文字列に HTML タグのリテラルを埋めていない', () => {
         const violations = new Array<string>()
         for (const path of ts_files) {
-            const source = strip_comments(readFileSync(path, 'utf8'))
+            const source = strip_comments(read_source(path))
             const match = html_tag_literal.exec(source)
             if (match) {
                 violations.push(`${to_repo_path(path)}: ${match[0]}（改行が要るなら "\\n" を使い、見せる側が white-space: pre-line で opt-in すること）`)
@@ -326,7 +341,7 @@ describe('クライアントの規約のソーススキャン', () => {
     // 上の規約を受けた表示側の指定。ここを外すと Dnote の集計リストが
     // "23時間 6分\n（23.1時間）" を1行にまとめて表示してしまう
     it('集計リストの値が pre-line で改行を見せている', () => {
-        const source = readFileSync(join(client_root, 'pages', 'views', 'aggregated-list-item.vue'), 'utf8')
+        const source = read_source(join(client_root, 'pages', 'views', 'aggregated-list-item.vue'))
         expect(source).toContain('aggregated_list_item_value')
         expect(source).toContain('white-space: pre-line')
     })
@@ -336,7 +351,7 @@ describe('クライアントの規約のソーススキャン', () => {
     // 動画は preload="metadata" になって行の数だけリクエストと互換変換が走る。
     it('参照先を埋め込むビューが is_image_request_to_thumb_size を引き継いでいる', () => {
         for (const file_name of ['re-kyou-view.vue', 'mi-re-kyou-view.vue']) {
-            const source = strip_comments(readFileSync(join(client_root, 'pages', 'views', file_name), 'utf8'))
+            const source = strip_comments(read_source(join(client_root, 'pages', 'views', file_name)))
             expect(source, file_name).toContain(':is_image_request_to_thumb_size="is_image_request_to_thumb_size"')
             expect(source, file_name).not.toMatch(/:is_image_request_to_thumb_size="(true|false)"/)
         }
@@ -395,7 +410,7 @@ describe('クライアントの規約のソーススキャン', () => {
     function collect_date_time_fields(): Array<{ key: string, element: string }> {
         const found = new Array<{ key: string, element: string }>()
         for (const path of vue_files) {
-            const source = strip_comments(readFileSync(path, 'utf8'))
+            const source = strip_comments(read_source(path))
             for (const match of source.matchAll(date_time_field_element)) {
                 const element = match[0]
                 const bound = date_time_bound_ref.exec(element)
@@ -434,7 +449,7 @@ describe('クライアントの規約のソーススキャン', () => {
             if (['date-text-field.vue', 'time-text-field.vue'].includes(basename(path))) {
                 continue
             }
-            const source = strip_comments(readFileSync(path, 'utf8'))
+            const source = strip_comments(read_source(path))
             for (const match of source.matchAll(/<v-menu\b(?:(?!<\/v-menu>)[\s\S])*<\/v-menu>/g)) {
                 if (match[0].includes('<v-text-field') && /<v-(?:date|time)-picker\b/.test(match[0])) {
                     violations.push(to_repo_path(path))
@@ -465,7 +480,7 @@ describe('クライアントの規約のソーススキャン', () => {
     it('日付・時刻欄の横に「クリア」ボタンを残していない', () => {
         const violations = new Array<string>()
         for (const path of vue_files) {
-            const source = strip_comments(readFileSync(path, 'utf8'))
+            const source = strip_comments(read_source(path))
             if (!source.includes('gkill-field-side-buttons')) {
                 continue
             }
@@ -517,8 +532,8 @@ describe('クライアントの規約のソーススキャン', () => {
 
     it('rykv-view / mi-view のラッパの指定（ホスト時のショートカット抑止と mi の打刻フォーカス中継）が欠けていない', () => {
         const client_root = join(find_repo_root(), 'src', 'client')
-        const rykv_view = readFileSync(join(client_root, 'pages', 'views', 'rykv-view.vue'), 'utf8')
-        const mi_view = readFileSync(join(client_root, 'pages', 'views', 'mi-view.vue'), 'utf8')
+        const rykv_view = read_source(join(client_root, 'pages', 'views', 'rykv-view.vue'))
+        const mi_view = read_source(join(client_root, 'pages', 'views', 'mi-view.vue'))
         expect(rykv_view).toContain(':enable_keyboard_shortcuts="!is_hosted_in_dialog')
         expect(mi_view).toContain(':enable_keyboard_shortcuts="!is_hosted_in_dialog')
         const add_timeis_tag = mi_view.match(/<AddTimeIsDialog\b[^>]*>/)?.[0]
@@ -532,7 +547,7 @@ describe('クライアントの規約のソーススキャン', () => {
         const pages_ts = list_files_recursive(join(client_root, 'pages'), path => path.endsWith('.ts'))
         const offenders = new Array<string>()
         for (const path of [...vue_files, ...ts_files, ...pages_ts]) {
-            const source = strip_comments(readFileSync(path, 'utf8'))
+            const source = strip_comments(read_source(path))
             for (const [type_name, module_name] of [['Text', 'text'], ['Notification', 'notification']] as const) {
                 const used_as_type = new RegExp(`(:\\s*|<|\\[|\\|\\s*)${type_name}\\b(?![\\w.(])`).test(source)
                 // 定義しているファイル自身（datas/text.ts・notification.ts）は import しない
@@ -553,7 +568,7 @@ describe('クリップボードへの書き込みは copy-text.ts だけが行�
     it('ほかのファイルで navigator.clipboard.writeText を呼んでいない', () => {
         const offenders = list_files_recursive(client_root, (path) => /\.(ts|vue)$/.test(path))
             .filter((path) => basename(path) !== 'copy-text.ts')
-            .filter((path) => /clipboard\s*\??\.\s*writeText\s*\(/.test(readFileSync(path, 'utf-8')))
+            .filter((path) => /clipboard\s*\??\.\s*writeText\s*\(/.test(read_source(path)))
             .map(to_repo_path)
         expect(offenders, 'copy_text（classes/copy-text.ts）を使う').toEqual([])
     })
