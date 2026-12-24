@@ -66,6 +66,14 @@ export function moodTapTarget(nodes, value, screenWidth) {
   return { x: left + (value - 1) * half + Math.round(half / 2), y: center(halves[0]).y }
 }
 
+// `dumpsys window` の出力から、ロック画面が出ているかを読む。
+// 値が見つからないときは「出ていない」とみなさず失敗にする（ロック画面を撮っても気づけないため）
+export function isLockScreenShown(dumpsysWindow) {
+  const found = dumpsysWindow.match(/\bisKeyguardShowing=(true|false)\b/)
+  if (!found) throw new Error('dumpsys window に isKeyguardShowing が無い')
+  return found[1] === 'true'
+}
+
 // スマートフォンの「gkill wear 設定」の画面で切り抜く範囲（見出し「gkill wear 設定」から「保存 & 接続テスト」まで）。
 // 見出しは入力欄より上にある文字の部品。無ければ入力欄から切る。
 // 以前は Android 15 以降で見出しがステータスバーと重なって描かれたので入れなかった（いまは MainActivity がバーを避ける）

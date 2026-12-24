@@ -4,7 +4,9 @@
   <p>プラグインを入れると、gkill以外のサービスに残っている記録も、gkillの記録と同じ一覧に並べて見られるようになります。「あの日、何をしていたか」を1か所で振り返れるようにするための機能です。</p>
   <p>プラグインは利用者（アカウント）ごとに入れます。入れたあと、取り込みたいデータの場所（取り込み元）を決めると、ライフログビューなどの一覧に出てきます。プラグインの一覧と設定は、管理者のアカウントで開く「プラグイン設定」の画面にあります（下の「取り込み元を決める」）。</p>
 
-  <h2>使えるプラグイン</h2>
+  <h2>こんなときは</h2>
+
+  <h3>どのサービスの記録を取り込めるか知りたい</h3>
   <p>標準で次の11個が用意されています。</p>
   <table>
     <tr>
@@ -60,30 +62,15 @@
     <strong>ヒント:</strong> ここに表示されている名前は、記録一覧のサイドバーで「記録保管場所」を絞り込むときにも使われます。プラグインの記録だけを見たいときは、この名前で絞り込んでください。
   </div>
 
-  <h2>導入のしかた</h2>
-  <p>入れかたは次の3つです。どれで入れても、そのあと「取り込み元を決める」へ進みます。</p>
-  <p>プラグインは gkill と同じ権限で動くふつうのプログラムです。gkill はプラグインの中身を確かめず（署名の確認はありません）、動ける範囲も制限しません。gkill に付いてくるものと、信頼できる配布元のものだけを入れてください。</p>
-
-  <h3>インストーラーで入れる（Windows）</h3>
+  <h3>プラグインを入れたい（Windows のインストーラー）</h3>
   <ol>
     <li>インストーラーで「カスタム（アカウントとプラグインを決める）」を選びます。「クイックインストール」では、プラグインは入りません。</li>
     <li>入れるものを選ぶ画面で、「プラグイン（ほかのアプリの記録を gkill に並べる。設定は gkill の画面で行う）」の下から、使うプラグインにチェックを入れます。</li>
     <li>インストールが終わったら、下の「取り込み元を決める」へ進みます。</li>
   </ol>
-  <p>あとから追加・削除するときは、インストーラーをもう一度実行して「プラグインを追加・削除する」を選び、チェックを変更します。チェックを外したプラグインは、設定（<code>config.json</code>）ごと削除されます。一般の利用者が2人以上いるときは「プラグインを追加・削除する」が使えない（どの利用者に入れるか決められない）ので、次のコマンドを使います。</p>
-
-  <h3>コマンドで入れる</h3>
-  <p>動いている gkill を止めてから、次のように実行します（Windows では、動いている間はプラグインを入れ替えられません）。プラグインの名前は <code>list</code> で確かめられます。</p>
-  <pre>gkill_server plugin list 〈ユーザID〉
-gkill_server plugin install 〈ユーザID〉 gkill_plugin_chatgpt
-gkill_server plugin uninstall 〈ユーザID〉 gkill_plugin_chatgpt</pre>
-  <p><code>install</code> は、gkill_server と同じフォルダにある <code>plugins</code> フォルダ（インストーラーで入れたときの保存先）からプラグインをコピーします。別の場所にあるときは <code>--from 〈フォルダ〉</code> を付けます。すでに入っているプラグインに使うと、実行ファイルだけを入れ替え、設定はそのまま残します。<code>uninstall</code> は設定ごと削除します。終わったら gkill を起動します。</p>
-
-  <h3>手動で置く</h3>
-  <ol>
-    <li>プラグインの実行ファイルと <code>manifest.json</code> を、gkillのホームフォルダ（ふつうは <code>$HOME/gkill</code>）の中の <code>plugins</code> フォルダに置きます。置き場所は <code>plugins</code> の下に「ユーザID」「プラグイン名」の順でフォルダを作った中です（<code>manifest.json</code> が無いフォルダは読み込まれません。同梱プラグインは <code>実行ファイル --gkill-print-manifest &gt; manifest.json</code> で作成できます）。</li>
-    <li>gkillを起動します（起動したままなら、設定画面の「再読込」を押します）。プラグインが初めて読み込まれたとき、同じフォルダに設定ファイル <code>config.json</code> が自動で作られます。</li>
-  </ol>
+  <p>あとから追加・削除するときは、インストーラーをもう一度実行して「プラグインを追加・削除する」を選び、チェックを変更します。チェックを外したプラグインは、設定（<code>config.json</code>）ごと削除されます。一般の利用者が2人以上いるときは「プラグインを追加・削除する」が使えない（どの利用者に入れるか決められない）ので、下の<a href="#command">コマンドで入れる</a>方法を使います。</p>
+  <p>プラグインは gkill と同じ権限で動くふつうのプログラムです。gkill はプラグインの中身を確かめず（署名の確認はありません）、動ける範囲も制限しません。gkill に付いてくるものと、信頼できる配布元のものだけを入れてください。</p>
+  <p>インストーラーを使っていないときは、下の<a href="#command">コマンドで入れる</a>か<a href="#manual">手動で置く</a>の手順で入れます。</p>
 
   <h3>取り込み元を決める</h3>
   <ol>
@@ -97,34 +84,6 @@ gkill_server plugin uninstall 〈ユーザID〉 gkill_plugin_chatgpt</pre>
     <strong>ヒント:</strong> すでに <code>config.json</code> がある場合、gkillがそれを上書きすることはありません。設定を書き換えても消えないので安心してください。
   </div>
 
-  <h3>取り込み元フォルダの書きかた</h3>
-  <p>取り込み元（設定画面の取り込み元の欄、または <code>config.json</code> の <code>source_dirs</code>）には、フォルダのパスでもファイルのパスでも書けます。書きかたのきまりは次のとおりです。</p>
-  <table>
-    <tr>
-      <th>書きかた</th>
-      <th>意味</th>
-    </tr>
-    <tr>
-      <td><code>~</code> で始めるパス</td>
-      <td>自分のホームフォルダからの位置を表します</td>
-    </tr>
-    <tr>
-      <td><code>*</code> <code>**</code> <code>?</code> <code>[]</code></td>
-      <td>フォルダ名やファイル名の一部を「なんでもよい」ものとして扱います</td>
-    </tr>
-    <tr>
-      <td>フォルダを指定した場合</td>
-      <td>サブフォルダも含めて探して、対象のファイルを見つけます</td>
-    </tr>
-    <tr>
-      <td>ファイルを直接指定した場合</td>
-      <td>そのファイルを読み込みます（ZIPで届くデータでは、ZIPファイルを指定します）</td>
-    </tr>
-    <tr>
-      <td>空のままにした場合</td>
-      <td>ChatGPT・Claude.aiはプラグインのフォルダ、ClaudeCode・Codex・Antigravity・VRChatはそれぞれのツールがログを保存している標準の場所、Fitbit・GoogleLocation・Gemini・HealthConnectはホーム配下の標準フォルダを見ます（ArchivedGitは空のままでは読み込みません）</td>
-    </tr>
-  </table>
   <h3>ChatGPT・Claude.aiのデータを取り込むとき</h3>
   <p>ChatGPT・Claude.aiの会話履歴は、それぞれのサービスからダウンロードした<strong>ZIPファイルを解凍せず、そのままフォルダに置いて</strong>ください。解凍して取り出したJSONファイルは読み込みません。</p>
   <p><code>source_dirs</code> には、そのZIPファイルを置いたフォルダを書きます。ZIPファイルそのものを書いてもかまいません。新しくダウンロードしたZIPを同じフォルダに足しても、同じ会話は新しいほうだけが使われ、古いZIPにしかない会話はそのまま残ります。</p>
@@ -157,20 +116,12 @@ gkill_server plugin uninstall 〈ユーザID〉 gkill_plugin_chatgpt</pre>
   <div class="tip">
     <strong>歩数の数えかた（ヘルスコネクト）:</strong> スマートフォンの歩数計・Fitbit・Google Fitなど、複数のアプリが同じ時間の歩数を書いていることがあります。ヘルスコネクト自身と同じく、時間ごとに「データの優先順位」がいちばん高いアプリの値だけを使い、優先順位に入っていないアプリの値は数えません。優先順位を変えたときは、もう一度書き出してください。総消費カロリーは書き出しに入っている記録だけを足すので、ヘルスコネクトのアプリの表示より小さくなる日があります。
   </div>
-  <div class="tip">
-    <strong>ヒント:</strong> <code>config.json</code> の中で <code>_</code> （アンダースコア）で始まっている項目は、書きかたの説明のために置いてあるだけのものです。消してしまってかまいません。
-  </div>
-  <div class="tip">
-    <strong>表示の言語:</strong> プラグインの設定画面・本文・記録の名前（タイトルなど）は、<code>config.json</code> の <code>language</code>（<code>ja</code> / <code>en</code> / <code>zh</code> / <code>ko</code> / <code>es</code> / <code>fr</code> / <code>de</code>）の言語で表示されます。書いていなければパソコンの言語に合わせます。プラグインの設定画面の「表示する言語」でも変えられます。インストーラーで入れたときは、インストーラーの言語が書き込まれます（すでに書いてあれば変えません）。言語を変えると記録の名前も変わるので、推移グラフなどで名前を指定しているときは合わせ直してください。
-  </div>
+  <h3>元のアプリが古いログを消しても、記録を残したい</h3>
   <div class="tip">
     <strong>取り込み元のログを保管する:</strong> Claude Code・Codex・Antigravity・VRChat のプラグインは、取り込み元のログをプラグインのフォルダの <code>source_archive</code> にコピーして保管できます。元のアプリが古いログを消しても、コピーから記録が残ります。プラグインの設定画面の「取り込み元のログを、このプラグインのフォルダにも保管する」のチェックで切り替えます（<code>config.json</code> の <code>archive_sources</code>）。新しく入れたプラグインでは最初からオンです。前から使っているプラグインはオフのままなので、使うときはチェックを入れてください。インストーラーで入れるときは、入れるものを選んだあとに出る画面のチェックでも決められます（インストーラーをもう一度実行して「プラグインを追加・削除する」を選んだときも出ます）。保管したログは、そのぶんディスクを使います。保管をやめても、保管済みのコピーは読み続けます（要らなくなったら <code>source_archive</code> フォルダを消してください）。プラグインを外しても、<code>clear_cache</code> で読み直しても、保管したログは消えません。
   </div>
-  <div class="tip">
-    <strong>ヒント:</strong> <code>config.json</code> を書き換えたあと、gkillを再起動する必要はありません。次に検索したときから新しい設定で読み込まれます。
-  </div>
 
-  <h2>できること・できないこと</h2>
+  <h3>取り込んだ記録にタグを付けたい・直したい</h3>
   <p>プラグインが取り込んだ記録は<strong>読み取り専用</strong>です。取り込み元のデータを変えてしまわないよう、gkill側から書き換えることはできません。</p>
   <table>
     <tr>
@@ -202,12 +153,12 @@ gkill_server plugin uninstall 〈ユーザID〉 gkill_plugin_chatgpt</pre>
       <td>できます</td>
     </tr>
     <tr>
-      <td>編集・履歴</td>
+      <td>編集・削除</td>
       <td>できません（メニューに表示されません）</td>
     </tr>
     <tr>
-      <td>削除</td>
-      <td>できません（メニューに表示されません）</td>
+      <td>履歴</td>
+      <td>メモ・数値記録・打刻などの形で取り込んだ記録ではできます。会話のように、プラグインが独自の形で出す記録ではできません（メニューに表示されません）</td>
     </tr>
   </table>
   <p>メニューの各項目の使いかたは、<a href="records.html#menu">付けた記録への操作</a>を見てください。</p>
@@ -215,13 +166,66 @@ gkill_server plugin uninstall 〈ユーザID〉 gkill_plugin_chatgpt</pre>
     <strong>ヒント:</strong> 取り込んだ会話にタグを付けておくと、あとから<a href="rykv.html">ライフログビュー画面</a>のタグ絞り込みで探せるようになります。
   </div>
 
-  <h2>取り込み直したいとき</h2>
+  <h3 id="reimport">全部読み直したい（取り込み直し）</h3>
   <p>プラグインが取り込んだ内容は、表示を速くするために保存されています。取り込み元を大きく入れ替えたときなど、いったん全部読み直したい場合は、gkillを停止してから次のコマンドを実行してください。</p>
   <pre>gkill_server clear_cache plugin 〈ユーザID〉</pre>
   <p>次にgkillを起動して検索すると、取り込み元から読み直されます。</p>
   <p>読み直しをあらかじめ済ませておきたいときは、続けて次のコマンドを実行します。プラグインごとに取り込みが終わるまで待つので、初回は数分かかることがあります。<code>all</code> の代わりにプラグインのフォルダ名を書くと、そのプラグインだけを読み直します。gkillが起動していなくても実行できます。</p>
   <pre>gkill_server generate_plugin_cache all 〈ユーザID〉</pre>
   <p>外したプラグインの分は、30日たつと自動で消えます。取り込み元の保管（<code>source_archive</code>）は消えません。</p>
+
+  <h2>コマンドや手動で入れる</h2>
+  <h3 id="command">コマンドで入れる</h3>
+  <p>動いている gkill を止めてから、次のように実行します（Windows では、動いている間はプラグインを入れ替えられません）。プラグインの名前は <code>list</code> で確かめられます。</p>
+  <pre>gkill_server plugin list 〈ユーザID〉
+gkill_server plugin install 〈ユーザID〉 gkill_plugin_chatgpt
+gkill_server plugin uninstall 〈ユーザID〉 gkill_plugin_chatgpt</pre>
+  <p><code>install</code> は、gkill_server と同じフォルダにある <code>plugins</code> フォルダ（インストーラーで入れたときの保存先）からプラグインをコピーします。別の場所にあるときは <code>--from 〈フォルダ〉</code> を付けます。すでに入っているプラグインに使うと、実行ファイルだけを入れ替え、設定はそのまま残します。<code>uninstall</code> は設定ごと削除します。終わったら gkill を起動します。</p>
+
+  <h3 id="manual">手動で置く</h3>
+  <ol>
+    <li>プラグインの実行ファイルと <code>manifest.json</code> を、gkillのホームフォルダ（ふつうは <code>$HOME/gkill</code>）の中の <code>plugins</code> フォルダに置きます。置き場所は <code>plugins</code> の下に「ユーザID」「プラグイン名」の順でフォルダを作った中です（<code>manifest.json</code> が無いフォルダは読み込まれません。同梱プラグインは <code>実行ファイル --gkill-print-manifest &gt; manifest.json</code> で作成できます）。</li>
+    <li>gkillを起動します（起動したままなら、設定画面の「再読込」を押します）。プラグインが初めて読み込まれたとき、同じフォルダに設定ファイル <code>config.json</code> が自動で作られます。</li>
+  </ol>
+
+  <h2>知っておくと便利</h2>
+  <h3>取り込み元フォルダの書きかた</h3>
+  <p>取り込み元（設定画面の取り込み元の欄、または <code>config.json</code> の <code>source_dirs</code>）には、フォルダのパスでもファイルのパスでも書けます。書きかたのきまりは次のとおりです。</p>
+  <table>
+    <tr>
+      <th>書きかた</th>
+      <th>意味</th>
+    </tr>
+    <tr>
+      <td><code>~</code> で始めるパス</td>
+      <td>自分のホームフォルダからの位置を表します</td>
+    </tr>
+    <tr>
+      <td><code>*</code> <code>**</code> <code>?</code> <code>[]</code></td>
+      <td>フォルダ名やファイル名の一部を「なんでもよい」ものとして扱います</td>
+    </tr>
+    <tr>
+      <td>フォルダを指定した場合</td>
+      <td>サブフォルダも含めて探して、対象のファイルを見つけます</td>
+    </tr>
+    <tr>
+      <td>ファイルを直接指定した場合</td>
+      <td>そのファイルを読み込みます（ZIPで届くデータでは、ZIPファイルを指定します）</td>
+    </tr>
+    <tr>
+      <td>空のままにした場合</td>
+      <td>ChatGPT・Claude.aiはプラグインのフォルダ、ClaudeCode・Codex・Antigravity・VRChatはそれぞれのツールがログを保存している標準の場所、Fitbit・GoogleLocation・Gemini・HealthConnectはホーム配下の標準フォルダを見ます（ArchivedGitは空のままでは読み込みません）</td>
+    </tr>
+  </table>
+  <div class="tip">
+    <strong>表示の言語:</strong> プラグインの設定画面・本文・記録の名前（タイトルなど）は、<code>config.json</code> の <code>language</code>（<code>ja</code> / <code>en</code> / <code>zh</code> / <code>ko</code> / <code>es</code> / <code>fr</code> / <code>de</code>）の言語で表示されます。書いていなければパソコンの言語に合わせます。プラグインの設定画面の「表示する言語」でも変えられます。インストーラーで入れたときは、インストーラーの言語が書き込まれます（すでに書いてあれば変えません）。言語を変えると記録の名前も変わるので、推移グラフなどで名前を指定しているときは合わせ直してください。
+  </div>
+  <div class="tip">
+    <strong>ヒント:</strong> <code>config.json</code> を書き換えたあと、gkillを再起動する必要はありません。次に検索したときから新しい設定で読み込まれます。
+  </div>
+  <div class="tip">
+    <strong>ヒント:</strong> <code>config.json</code> の中で <code>_</code> （アンダースコア）で始まっている項目は、書きかたの説明のために置いてあるだけのものです。消してしまってかまいません。
+  </div>
 
   <h2>うまく表示されないとき</h2>
   <table>
@@ -239,7 +243,7 @@ gkill_server plugin uninstall 〈ユーザID〉 gkill_plugin_chatgpt</pre>
     </tr>
     <tr>
       <td>古い内容のまま変わらない</td>
-      <td>上の「取り込み直したいとき」の手順で読み直してください。</td>
+      <td>上の<a href="#reimport">全部読み直したい</a>の手順で読み直してください。</td>
     </tr>
     <tr>
       <td>「プラグインコンテンツの取得に失敗しました」と表示される</td>

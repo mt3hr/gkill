@@ -4,7 +4,9 @@
   <p>Une fois une extension installée, les enregistrements conservés dans d'autres services que gkill s'affichent dans les mêmes listes que vos enregistrements gkill. Cette fonction permet de revoir en un seul endroit « ce que je faisais ce jour-là ».</p>
   <p>Les extensions s'installent par utilisateur (compte). Après l'installation, indiquez où se trouvent les données à importer (la source de l'import) : elles apparaissent alors dans les listes, comme la Vue du journal de vie. La liste et les réglages des extensions se trouvent dans l'écran « Paramètres de l’extension », ouvert avec le compte administrateur (voir « Définir la source de l'import » ci-dessous).</p>
 
-  <h2>Extensions disponibles</h2>
+  <h2>Que faire si…</h2>
+
+  <h3>Je veux savoir depuis quels services je peux importer</h3>
   <p>Les 11 extensions suivantes sont fournies en standard.</p>
   <table>
     <tr>
@@ -60,30 +62,15 @@
     <strong>Astuce :</strong> les noms affichés ici servent aussi à filtrer « Dépôt » dans la barre latérale des listes d'enregistrements. Pour ne voir que les enregistrements d'une extension, filtrez avec ce nom.
   </div>
 
-  <h2>Installation</h2>
-  <p>Il y a trois façons d'installer. Quelle que soit la méthode, passez ensuite à « Définir la source de l'import ».</p>
-  <p>Une extension est un programme ordinaire qui s'exécute avec les mêmes droits que gkill. gkill ne vérifie pas son contenu (il n'y a pas de vérification de signature) et ne limite pas ce qu'elle peut faire. N'installez que celles fournies avec gkill et celles qui proviennent de sources de confiance.</p>
-
-  <h3>Installer avec le programme d'installation (Windows)</h3>
+  <h3>Je veux installer une extension (programme d'installation Windows)</h3>
   <ol>
     <li>Dans le programme d'installation, choisissez « Personnalisée (choisir le compte et les plugins) ». « Installation rapide » n'installe pas d'extensions.</li>
     <li>Dans l'écran de choix des éléments à installer, cochez les extensions voulues sous « Plugins (affichent dans gkill les enregistrements d'autres applications ; à configurer dans gkill) ».</li>
     <li>Une fois l'installation terminée, passez à « Définir la source de l'import » ci-dessous.</li>
   </ol>
-  <p>Pour en ajouter ou en retirer plus tard, relancez le programme d'installation, choisissez « Ajouter ou retirer des plugins » et changez les cases cochées. Une extension décochée est retirée avec ses réglages (<code>config.json</code>). S'il y a au moins deux utilisateurs ordinaires, « Ajouter ou retirer des plugins » n'est pas disponible (impossible de savoir pour quel utilisateur installer) : utilisez alors les commandes suivantes.</p>
-
-  <h3>Installer avec des commandes</h3>
-  <p>Arrêtez gkill s'il tourne, puis exécutez les commandes suivantes (sous Windows, les extensions ne peuvent pas être remplacées pendant que gkill tourne). Les noms des extensions s'obtiennent avec <code>list</code>.</p>
-  <pre>gkill_server plugin list 〈identifiant utilisateur〉
-gkill_server plugin install 〈identifiant utilisateur〉 gkill_plugin_chatgpt
-gkill_server plugin uninstall 〈identifiant utilisateur〉 gkill_plugin_chatgpt</pre>
-  <p><code>install</code> copie l'extension depuis le dossier <code>plugins</code> situé dans le même dossier que gkill_server (l'emplacement utilisé par le programme d'installation). Si elle se trouve ailleurs, ajoutez <code>--from 〈dossier〉</code>. Sur une extension déjà installée, seul l'exécutable est remplacé et les réglages sont conservés. <code>uninstall</code> la retire avec ses réglages. Ensuite, lancez gkill.</p>
-
-  <h3>Placer les fichiers à la main</h3>
-  <ol>
-    <li>Placez l'exécutable de l'extension et <code>manifest.json</code> dans le dossier <code>plugins</code> du dossier de base de gkill (en général <code>$HOME/gkill</code>). L'emplacement est un dossier créé sous <code>plugins</code> avec, dans l'ordre, l'« identifiant utilisateur » puis le « nom de l'extension » (un dossier sans <code>manifest.json</code> n'est pas lu. Pour les extensions fournies, il se crée avec <code>〈exécutable〉 --gkill-print-manifest &gt; manifest.json</code>).</li>
-    <li>Lancez gkill (s'il tourne déjà, appuyez sur « Recharger » dans l'écran des paramètres). Au premier chargement de l'extension, un fichier de réglages <code>config.json</code> est créé automatiquement dans le même dossier.</li>
-  </ol>
+  <p>Pour en ajouter ou en retirer plus tard, relancez le programme d'installation, choisissez « Ajouter ou retirer des plugins » et changez les cases cochées. Une extension décochée est retirée avec ses réglages (<code>config.json</code>). S'il y a au moins deux utilisateurs ordinaires, « Ajouter ou retirer des plugins » n'est pas disponible (impossible de savoir pour quel utilisateur installer) : suivez alors <a href="#command">Installer avec des commandes</a> ci-dessous.</p>
+  <p>Une extension est un programme ordinaire qui s'exécute avec les mêmes droits que gkill. gkill ne vérifie pas son contenu (il n'y a pas de vérification de signature) et ne limite pas ce qu'elle peut faire. N'installez que celles fournies avec gkill et celles qui proviennent de sources de confiance.</p>
+  <p>Si vous n'utilisez pas le programme d'installation, suivez <a href="#command">Installer avec des commandes</a> ou <a href="#manual">Placer les fichiers à la main</a> ci-dessous.</p>
 
   <h3>Définir la source de l'import</h3>
   <ol>
@@ -97,34 +84,6 @@ gkill_server plugin uninstall 〈identifiant utilisateur〉 gkill_plugin_chatgpt
     <strong>Astuce :</strong> si un <code>config.json</code> existe déjà, gkill ne l'écrase jamais. Vos modifications ne seront pas perdues.
   </div>
 
-  <h3>Écrire les dossiers source</h3>
-  <p>La source de l'import (le champ de la source dans l'écran de réglages, ou <code>source_dirs</code> dans <code>config.json</code>) accepte des chemins de dossiers comme de fichiers. Les règles d'écriture sont les suivantes.</p>
-  <table>
-    <tr>
-      <th>Écriture</th>
-      <th>Signification</th>
-    </tr>
-    <tr>
-      <td>Chemin commençant par <code>~</code></td>
-      <td>Position à partir de votre dossier personnel</td>
-    </tr>
-    <tr>
-      <td><code>*</code> <code>**</code> <code>?</code> <code>[]</code></td>
-      <td>Une partie d'un nom de dossier ou de fichier est traitée comme « n'importe quoi »</td>
-    </tr>
-    <tr>
-      <td>Un dossier est indiqué</td>
-      <td>Les fichiers visés sont cherchés dans ce dossier et tous ses sous-dossiers</td>
-    </tr>
-    <tr>
-      <td>Un fichier est indiqué directement</td>
-      <td>Ce fichier est lu (pour des données fournies en ZIP, indiquez le fichier ZIP)</td>
-    </tr>
-    <tr>
-      <td>Laissé vide</td>
-      <td>ChatGPT et Claude.ai regardent le dossier de l'extension ; ClaudeCode, Codex, Antigravity et VRChat, l'emplacement standard où chaque outil enregistre ses journaux ; Fitbit, GoogleLocation, Gemini et HealthConnect, un dossier standard sous votre dossier personnel (ArchivedGit ne lit rien s'il est vide)</td>
-    </tr>
-  </table>
   <h3>Importer les données de ChatGPT ou Claude.ai</h3>
   <p>Pour l'historique des conversations de ChatGPT ou de Claude.ai, <strong>placez dans un dossier le fichier ZIP téléchargé depuis le service, tel quel, sans le décompresser</strong>. Les fichiers JSON extraits ne sont pas lus.</p>
   <p>Dans <code>source_dirs</code>, écrivez le dossier où se trouve ce fichier ZIP. Vous pouvez aussi écrire le fichier ZIP lui-même. Si vous ajoutez dans le même dossier un ZIP téléchargé plus tard, seule la version la plus récente d'une même conversation est utilisée, et les conversations présentes uniquement dans l'ancien ZIP sont conservées.</p>
@@ -157,20 +116,12 @@ gkill_server plugin uninstall 〈identifiant utilisateur〉 gkill_plugin_chatgpt
   <div class="tip">
     <strong>Comptage des pas (Health Connect) :</strong> plusieurs applications (podomètre du smartphone, Fitbit, Google Fit, etc.) écrivent parfois des pas pour la même période. Comme Health Connect lui-même, seule la valeur de l'application la mieux placée dans la « priorité des données » est utilisée pour chaque période, et les valeurs des applications absentes de cette priorité ne sont pas comptées. Si vous changez la priorité, refaites un export. Les calories totales dépensées n'additionnent que les enregistrements présents dans l'export : certains jours, le total peut être inférieur à celui affiché par l'application Health Connect.
   </div>
-  <div class="tip">
-    <strong>Astuce :</strong> dans <code>config.json</code>, les éléments qui commencent par <code>_</code> (trait de soulignement) ne sont là que pour expliquer l'écriture. Vous pouvez les supprimer.
-  </div>
-  <div class="tip">
-    <strong>Langue d'affichage :</strong> l'écran de réglages de l'extension, le contenu et les noms des enregistrements (titres, etc.) s'affichent dans la langue de <code>language</code> de <code>config.json</code> (<code>ja</code> / <code>en</code> / <code>zh</code> / <code>ko</code> / <code>es</code> / <code>fr</code> / <code>de</code>). Si elle n'est pas indiquée, la langue de l'ordinateur est utilisée. Vous pouvez aussi la changer avec « Langue d'affichage » dans l'écran de réglages de l'extension. Avec le programme d'installation, la langue du programme d'installation y est écrite (sauf si une langue y figure déjà). Changer de langue change aussi le nom des enregistrements : si vous indiquez ces noms dans un graphique de tendance, par exemple, mettez-les à jour.
-  </div>
+  <h3>Je veux garder les enregistrements même si l'application d'origine efface ses anciens journaux</h3>
   <div class="tip">
     <strong>Conserver les journaux sources :</strong> les plugins Claude Code, Codex, Antigravity et VRChat peuvent copier leurs journaux sources dans <code>source_archive</code>, dans le dossier du plugin, et les y conserver. Même si l'application d'origine supprime ses anciens journaux, les enregistrements restent, lus depuis les copies. Activez ou désactivez cette option avec la case « Conserver aussi les journaux sources dans le dossier de ce plugin » de l'écran de réglages du plugin (<code>archive_sources</code> dans <code>config.json</code>). Elle est activée d'emblée pour les plugins ajoutés récemment. Les plugins que vous utilisiez déjà restent désactivés : cochez la case si vous le souhaitez. Si vous installez avec le programme d'installation, vous pouvez aussi la choisir avec la case de la page affichée après le choix des éléments à installer (elle s'affiche aussi quand vous relancez le programme d'installation et choisissez « Ajouter ou retirer des plugins »). Les journaux conservés occupent autant d'espace disque. La désactivation n'empêche pas de lire les copies déjà conservées (supprimez le dossier <code>source_archive</code> quand vous n'en avez plus besoin). Retirer le plugin, ou tout relire avec <code>clear_cache</code>, ne supprime pas les journaux conservés.
   </div>
-  <div class="tip">
-    <strong>Astuce :</strong> après une modification de <code>config.json</code>, inutile de redémarrer gkill. Les nouveaux réglages sont utilisés dès la recherche suivante.
-  </div>
 
-  <h2>Ce qui est possible ou non</h2>
+  <h3>Je veux ajouter un tag aux enregistrements importés ou les corriger</h3>
   <p>Les enregistrements importés par une extension sont <strong>en lecture seule</strong>. Pour ne pas abîmer les données de la source, gkill ne peut pas les modifier.</p>
   <table>
     <tr>
@@ -202,12 +153,12 @@ gkill_server plugin uninstall 〈identifiant utilisateur〉 gkill_plugin_chatgpt
       <td>Oui</td>
     </tr>
     <tr>
-      <td>Modifier, Historique</td>
+      <td>Modifier, Supprimer</td>
       <td>Non (absents du menu)</td>
     </tr>
     <tr>
-      <td>Supprimer</td>
-      <td>Non (absent du menu)</td>
+      <td>Historique</td>
+      <td>Oui pour les enregistrements importés sous forme de mémos, d'enregistrements numériques, d'entrées de temps, etc. Non pour ceux que l'extension affiche sous sa propre forme, comme les conversations (absent du menu)</td>
     </tr>
   </table>
   <p>L'utilisation de chaque élément du menu est décrite dans <a href="records.html#menu">Actions sur les enregistrements</a>.</p>
@@ -215,13 +166,66 @@ gkill_server plugin uninstall 〈identifiant utilisateur〉 gkill_plugin_chatgpt
     <strong>Astuce :</strong> si vous ajoutez des tags aux conversations importées, vous pourrez les retrouver plus tard avec le filtre par tag de l'<a href="rykv.html">écran Vue du journal de vie</a>.
   </div>
 
-  <h2>Pour réimporter</h2>
+  <h3 id="reimport">Je veux tout relire (réimporter)</h3>
   <p>Le contenu importé par une extension est conservé pour accélérer l'affichage. Pour tout relire, par exemple après avoir largement remplacé la source, arrêtez gkill puis exécutez la commande suivante.</p>
   <pre>gkill_server clear_cache plugin 〈identifiant utilisateur〉</pre>
   <p>Au prochain lancement de gkill, la recherche relit les données depuis la source.</p>
   <p>Pour faire cette relecture à l'avance, exécutez ensuite la commande suivante. Elle attend la fin de l'import pour chaque extension : la première fois, cela peut prendre quelques minutes. En écrivant le nom du dossier d'une extension à la place de <code>all</code>, seule cette extension est relue. La commande fonctionne même si gkill n'est pas lancé.</p>
   <pre>gkill_server generate_plugin_cache all 〈identifiant utilisateur〉</pre>
   <p>Les données enregistrées pour un plugin que vous avez retiré sont supprimées automatiquement au bout de 30 jours. Les journaux source conservés (<code>source_archive</code>) ne sont pas supprimés.</p>
+
+  <h2>Installer avec des commandes ou à la main</h2>
+  <h3 id="command">Installer avec des commandes</h3>
+  <p>Arrêtez gkill s'il tourne, puis exécutez les commandes suivantes (sous Windows, les extensions ne peuvent pas être remplacées pendant que gkill tourne). Les noms des extensions s'obtiennent avec <code>list</code>.</p>
+  <pre>gkill_server plugin list 〈identifiant utilisateur〉
+gkill_server plugin install 〈identifiant utilisateur〉 gkill_plugin_chatgpt
+gkill_server plugin uninstall 〈identifiant utilisateur〉 gkill_plugin_chatgpt</pre>
+  <p><code>install</code> copie l'extension depuis le dossier <code>plugins</code> situé dans le même dossier que gkill_server (l'emplacement utilisé par le programme d'installation). Si elle se trouve ailleurs, ajoutez <code>--from 〈dossier〉</code>. Sur une extension déjà installée, seul l'exécutable est remplacé et les réglages sont conservés. <code>uninstall</code> la retire avec ses réglages. Ensuite, lancez gkill.</p>
+
+  <h3 id="manual">Placer les fichiers à la main</h3>
+  <ol>
+    <li>Placez l'exécutable de l'extension et <code>manifest.json</code> dans le dossier <code>plugins</code> du dossier de base de gkill (en général <code>$HOME/gkill</code>). L'emplacement est un dossier créé sous <code>plugins</code> avec, dans l'ordre, l'« identifiant utilisateur » puis le « nom de l'extension » (un dossier sans <code>manifest.json</code> n'est pas lu. Pour les extensions fournies, il se crée avec <code>〈exécutable〉 --gkill-print-manifest &gt; manifest.json</code>).</li>
+    <li>Lancez gkill (s'il tourne déjà, appuyez sur « Recharger » dans l'écran des paramètres). Au premier chargement de l'extension, un fichier de réglages <code>config.json</code> est créé automatiquement dans le même dossier.</li>
+  </ol>
+
+  <h2>Bon à savoir</h2>
+  <h3>Écrire les dossiers source</h3>
+  <p>La source de l'import (le champ de la source dans l'écran de réglages, ou <code>source_dirs</code> dans <code>config.json</code>) accepte des chemins de dossiers comme de fichiers. Les règles d'écriture sont les suivantes.</p>
+  <table>
+    <tr>
+      <th>Écriture</th>
+      <th>Signification</th>
+    </tr>
+    <tr>
+      <td>Chemin commençant par <code>~</code></td>
+      <td>Position à partir de votre dossier personnel</td>
+    </tr>
+    <tr>
+      <td><code>*</code> <code>**</code> <code>?</code> <code>[]</code></td>
+      <td>Une partie d'un nom de dossier ou de fichier est traitée comme « n'importe quoi »</td>
+    </tr>
+    <tr>
+      <td>Un dossier est indiqué</td>
+      <td>Les fichiers visés sont cherchés dans ce dossier et tous ses sous-dossiers</td>
+    </tr>
+    <tr>
+      <td>Un fichier est indiqué directement</td>
+      <td>Ce fichier est lu (pour des données fournies en ZIP, indiquez le fichier ZIP)</td>
+    </tr>
+    <tr>
+      <td>Laissé vide</td>
+      <td>ChatGPT et Claude.ai regardent le dossier de l'extension ; ClaudeCode, Codex, Antigravity et VRChat, l'emplacement standard où chaque outil enregistre ses journaux ; Fitbit, GoogleLocation, Gemini et HealthConnect, un dossier standard sous votre dossier personnel (ArchivedGit ne lit rien s'il est vide)</td>
+    </tr>
+  </table>
+  <div class="tip">
+    <strong>Langue d'affichage :</strong> l'écran de réglages de l'extension, le contenu et les noms des enregistrements (titres, etc.) s'affichent dans la langue de <code>language</code> de <code>config.json</code> (<code>ja</code> / <code>en</code> / <code>zh</code> / <code>ko</code> / <code>es</code> / <code>fr</code> / <code>de</code>). Si elle n'est pas indiquée, la langue de l'ordinateur est utilisée. Vous pouvez aussi la changer avec « Langue d'affichage » dans l'écran de réglages de l'extension. Avec le programme d'installation, la langue du programme d'installation y est écrite (sauf si une langue y figure déjà). Changer de langue change aussi le nom des enregistrements : si vous indiquez ces noms dans un graphique de tendance, par exemple, mettez-les à jour.
+  </div>
+  <div class="tip">
+    <strong>Astuce :</strong> après une modification de <code>config.json</code>, inutile de redémarrer gkill. Les nouveaux réglages sont utilisés dès la recherche suivante.
+  </div>
+  <div class="tip">
+    <strong>Astuce :</strong> dans <code>config.json</code>, les éléments qui commencent par <code>_</code> (trait de soulignement) ne sont là que pour expliquer l'écriture. Vous pouvez les supprimer.
+  </div>
 
   <h2>Quand l'affichage n'est pas correct</h2>
   <table>
@@ -239,7 +243,7 @@ gkill_server plugin uninstall 〈identifiant utilisateur〉 gkill_plugin_chatgpt
     </tr>
     <tr>
       <td>Le contenu reste ancien</td>
-      <td>Relisez les données en suivant « Pour réimporter » ci-dessus.</td>
+      <td>Relisez les données en suivant <a href="#reimport">Je veux tout relire</a> ci-dessus.</td>
     </tr>
     <tr>
       <td>« Échec de la récupération du contenu du plugin » s'affiche</td>

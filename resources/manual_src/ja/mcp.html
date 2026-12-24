@@ -2,9 +2,37 @@
   <nav class="breadcrumb"><a href="getting-started.html">はじめに</a> &gt; <span>AI連携</span></nav>
   <h1>AI連携</h1>
   <p>Claude などの AI アシスタントと gkill を連携することで、会話形式でライフログを検索・追加・編集できるようになります。</p>
-  <p>つなぐのは、Windows ならインストーラーでチェックを入れるだけです（下の「かんたんな設定（インストーラー）」）。AI に渡す手順書（スキル）は、設定画面の「スキル」で管理します。その画面の「？」からも、このページが開きます。</p>
+  <p>つなぐのは、Windows ならインストーラーでチェックを入れるだけです（<a href="#connect">AI アプリと gkill をつなぎたい</a>）。AI に渡す手順書（スキル）は、設定画面の「スキル」で管理します。その画面の「？」からも、このページが開きます。</p>
 
-  <h2>できること</h2>
+  <h2>こんなときは</h2>
+
+  <h3 id="connect">AI アプリと gkill をつなぎたい</h3>
+  <p>Windows のインストーラーで gkill を入れると、この PC に入っている AI アプリ（Claude Desktop・Claude Code・ChatGPT・Codex・Antigravity）へ gkill を登録できます。設定ファイルを手動で書く必要はありません。</p>
+  <ol>
+    <li>インストーラーの「AI 連携（MCP）」のページで、つなぐ AI アプリにチェックを入れます（この PC に入っているアプリだけが並びます）。</li>
+    <li>AI に許す操作を選びます。「読み取りだけ」（おすすめ）は記録を探して読むだけ、「読み書き」は記録の追加・編集・削除もできます。</li>
+    <li>インストールが終わったら、AI アプリを開き直します。</li>
+  </ol>
+  <p>インストール済みの gkill につなぐときや、つなぐアプリ・許す操作を変えるときは、インストーラーをもう一度実行して「AI 連携の設定を変える」を選びます。チェックを外したアプリからは登録が外れます。アンインストールしたときも外れます。</p>
+  <div class="tip">
+    <strong>ヒント:</strong> Claude Desktop は起動中だと設定ファイルを書き戻してしまうため、終了してから登録してください。ChatGPT と Codex は同じ設定ファイルを読むので、1つの選択肢にまとめてあります。登録した後に AI アプリの側で gkill の項目を書き換えた場合、gkill はその項目を外しません（不要なら自分で消してください）。
+  </div>
+  <div class="tip">
+    <strong>ヒント:</strong> この登録は、この PC からパスワードなしで入れるアカウント（クイックインストールのアカウントなど）で使えます。パスワードで入るアカウントでは、下の「設定方法」のように <code>GKILL_USER</code> と <code>GKILL_PASSWORD_SHA256</code>（または <code>GKILL_PASSWORD</code>）を足してください。
+  </div>
+
+  <p>Windows のインストーラーを使っていないときや、並ばない AI アプリにつなぐときは、下の<a href="#manual">設定ファイルやコマンドでつなぐ</a>の手順で行います。</p>
+
+  <h3>自分の記録を使う前に、試してみたい（サンプルデータ）</h3>
+  <p>サンプルデータのフォルダには、AI アプリへつなぐバッチと外すバッチがあります。自分の記録を使わずに AI 連携を試せます。</p>
+  <ol>
+    <li><code>LAUNCH_GKILL_SAMPLE_DATA.bat</code> でサンプルデータの gkill を起動します（AI から使う間は起動したままにします）。</li>
+    <li>Claude Desktop を使うなら終了してから、<code>CONNECT_AI_SAMPLE_DATA.bat</code> を実行します。この PC に入っている AI アプリに、読み取りだけの連携（項目名 <code>gkill_sample_data</code>）が登録されます。</li>
+    <li>AI アプリを開き直し、「サンプルデータから旅行の記録を探して」のように頼みます。</li>
+    <li>外すときは <code>DISCONNECT_AI_SAMPLE_DATA.bat</code> を実行します。</li>
+  </ol>
+
+  <h3>AI に何を頼めるか知りたい</h3>
   <table>
     <tr><th>操作</th><th>例</th></tr>
     <tr><td>記録の検索</td><td>「先週のランチ記録を見せて」「今月の支出を集計して」</td></tr>
@@ -20,18 +48,18 @@
     <tr><td>スキルの利用</td><td>設定画面で登録した手順書（スキル）を AI が読み、書かれた手順どおりに作業します。AI にスキルを作らせたり直させたりもできます</td></tr>
   </table>
 
-  <h2>連携の種類</h2>
+  <h3>AI に記録を書き換えさせたくない・許す操作を変えたい</h3>
+  <p>迷ったら「読み取りだけ」にします。AI が記録を書き換えたり消したりする心配がありません。あとから変えるときは、Windows のインストーラーをもう一度実行して「AI 連携の設定を変える」を選び、「AI に許す操作」で「読み取りだけ」か「読み書き」を選びます。変えたら AI アプリを開き直します。</p>
+  <p>設定ファイルやコマンドでつなぐときは、次の3種類から選べます。</p>
   <table>
     <tr><th>種類</th><th>できること</th><th>起動コマンド</th></tr>
     <tr><td>読み取り専用</td><td>記録の閲覧・検索のみ。追加・変更はできない。スキルは読める</td><td><code>gkill_server mcp --kind read</code></td></tr>
     <tr><td>書き込み専用</td><td>記録の追加・更新・削除。あわせて記録保管場所名・タグ名・ボード名の取得もできる。スキルは読めるほか、作成と書き換えもできる</td><td><code>gkill_server mcp --kind write</code></td></tr>
     <tr><td>読み書き両用</td><td>閲覧・追加・更新・削除のすべて。スキルは読めるほか、作成と書き換えもできる</td><td><code>gkill_server mcp --kind readwrite</code></td></tr>
   </table>
-  <p>迷ったら読み取り専用から始めます。AI が記録を書き換えたり消したりする心配がありません。</p>
-  <p>MCP サーバは gkill_server の一部で、<code>gkill_server mcp --kind &lt;種類&gt;</code> で起動します（gkill_server 本体が起動している必要があります）。接続先や資格情報は環境変数のほか、初回起動時に自動生成される設定ファイル <code>configs/gkill_mcp.json</code> でも指定できます。ログは <code>logs/gkill_mcp_&lt;種類&gt;.log</code>（レベル別ファイルも同じプレフィックス）に出ます。</p>
   <p>どの種類でも、AI は入っているプラグインの一覧を見られ、プラグインで取り込んだ記録の本文も検索結果と一緒に受け取れます（<a href="plugin.html">プラグイン</a>）。</p>
 
-  <h2>スキル</h2>
+  <h3 id="skills">AI に決まった手順で作業させたい（スキル）</h3>
   <p>スキルは、AI に渡しておく手順書です（例: 週次のまとめの作り方、ある種類の記録に付けるタグ）。利用者ごとに保存され、どの AI アシスタントから接続しても同じスキルを使えます。AI は作業の前にスキルの一覧を確認し、内容の合うスキルを読んでから作業します。</p>
   <p>スキルの配信に対応した AI アプリ（Claude・Claude Code・VS Code の新しいバージョンなど）では、gkill のスキルがアプリのスキルとして自動で並びます。対応していないアプリ（ChatGPT など）でも、AI が gkill に尋ねて同じスキルを読めます。どちらも gkill の側の設定は要りません。</p>
   <p>スキルは1つのフォルダで、先頭に <code>SKILL.md</code> を置きます。<code>SKILL.md</code> の最初に次の形で名前と説明を書き、その後ろに手順を書きます。参考資料・スクリプト・素材などのファイルを同じフォルダに入れることもできます。</p>
@@ -62,42 +90,23 @@ description: 週次のまとめを作るときの手順
   </div>
   <p>スキルの一覧で、説明の欄に「読み込めません:」と理由が出ているスキルは、<code>SKILL.md</code> が無い、先頭の名前と説明の書き方が崩れている、などの理由で読めていません。「ダウンロード」した zip を手元で直し、アップロードし直します。</p>
 
-  <h2>ファイルの受け渡し</h2>
-  <p>ファイル記録（画像・動画・ドキュメント）をAIに見せる方法は、接続形態に応じて自動的に切り替わります。</p>
+  <h3>写真やファイルを AI に見せたい</h3>
+  <p>「先週の旅行の写真を見て、感想を書いて」のように頼みます。つなぎ方によって、渡り方が変わります。</p>
   <table>
     <tr><th>接続形態</th><th>受け渡し方法</th></tr>
     <tr><td>ローカル接続（同じPC上のAI）</td><td>ファイルの保存場所（実パス）がAIに渡され、AIがファイルを直接読み取れます。</td></tr>
-    <tr><td>リモート接続（インターネット経由のAI）</td><td>有効期限付きの専用URLが発行され、AIはそのURLからファイルを取得します。画像はサムネイルと原寸の両方が渡されます。gkill本体を公開する必要はありません。</td></tr>
+    <tr><td>リモート接続（インターネット経由のAI）</td>
+      <td>画像は、AI がそのまま受け取って見ます。ほかのファイルも、中身が AI に渡ります。どちらも gkill 本体をインターネットに公開する必要はありません。「写真のリンクをちょうだい」のように頼んだときだけ、期限付きのリンク（URL）を作ります。リンクは誰でも開けるので、渡す相手に気をつけてください。</td></tr>
   </table>
   <div class="tip">
     <strong>ヒント:</strong> 埋め込み転送のサイズ上限（デフォルト8MB）は環境変数 <code>GKILL_MCP_MAX_FILE_BYTES</code>、URLの有効期限（デフォルト1時間）は <code>GKILL_MCP_FILE_LINK_TTL_MS</code> で調整できます。埋め込み転送のサイズ上限は AI がスキルのファイルを読むときにも適用され、<code>SKILL.md</code> 以外のファイルで上限を超えるものは、一覧には出ますが内容は渡されません（必要なら「ダウンロード」の zip で手元に取り出してください）。<code>SKILL.md</code> は、AI がファイルを指定せずにスキルを読んだとき（通常の読み方）は大きさに関係なく全文が渡されます（<code>SKILL.md</code> をファイルとして指定して読んだときは、ほかのファイルと同じ上限が適用されます）。
   </div>
 
-  <h2>かんたんな設定（インストーラー）</h2>
-  <p>Windows のインストーラーで gkill を入れると、この PC に入っている AI アプリ（Claude Desktop・Claude Code・ChatGPT・Codex・Antigravity）へ gkill を登録できます。設定ファイルを手動で書く必要はありません。</p>
-  <ol>
-    <li>インストーラーの「AI 連携（MCP）」のページで、つなぐ AI アプリにチェックを入れます（この PC に入っているアプリだけが並びます）。</li>
-    <li>AI に許す操作を選びます。「読み取りだけ」（おすすめ）は記録を探して読むだけ、「読み書き」は記録の追加・編集・削除もできます。</li>
-    <li>インストールが終わったら、AI アプリを開き直します。</li>
-  </ol>
-  <p>インストール済みの gkill につなぐときや、つなぐアプリ・許す操作を変えるときは、インストーラーをもう一度実行して「AI 連携の設定を変える」を選びます。チェックを外したアプリからは登録が外れます。アンインストールしたときも外れます。</p>
-  <div class="tip">
-    <strong>ヒント:</strong> Claude Desktop は起動中だと設定ファイルを書き戻してしまうため、終了してから登録してください。ChatGPT と Codex は同じ設定ファイルを読むので、1つの選択肢にまとめてあります。登録した後に AI アプリの側で gkill の項目を書き換えた場合、gkill はその項目を外しません（不要なら自分で消してください）。
-  </div>
-  <div class="tip">
-    <strong>ヒント:</strong> この登録は、この PC からパスワードなしで入れるアカウント（クイックインストールのアカウントなど）で使えます。パスワードで入るアカウントでは、下の「設定方法」のように <code>GKILL_USER</code> と <code>GKILL_PASSWORD_SHA256</code>（または <code>GKILL_PASSWORD</code>）を足してください。
-  </div>
+  <h2 id="manual">設定ファイルやコマンドでつなぐ</h2>
+  <p>インストーラーでつないだときは、ここから下の手順は要りません。</p>
+  <p>MCP サーバは gkill_server の一部で、<code>gkill_server mcp --kind &lt;種類&gt;</code> で起動します（gkill_server 本体が起動している必要があります）。接続先や資格情報は環境変数のほか、初回起動時に自動生成される設定ファイル <code>configs/gkill_mcp.json</code> でも指定できます。ログは <code>logs/gkill_mcp_&lt;種類&gt;.log</code>（レベル別ファイルも同じプレフィックス）に出ます。</p>
 
-  <h2>サンプルデータを AI につなぐ</h2>
-  <p>サンプルデータのフォルダには、AI アプリへつなぐバッチと外すバッチがあります。自分の記録を使わずに AI 連携を試せます。</p>
-  <ol>
-    <li><code>LAUNCH_GKILL_SAMPLE_DATA.bat</code> でサンプルデータの gkill を起動します（AI から使う間は起動したままにします）。</li>
-    <li>Claude Desktop を使うなら終了してから、<code>CONNECT_AI_SAMPLE_DATA.bat</code> を実行します。この PC に入っている AI アプリに、読み取りだけの連携（項目名 <code>gkill_sample_data</code>）が登録されます。</li>
-    <li>AI アプリを開き直し、「サンプルデータから旅行の記録を探して」のように頼みます。</li>
-    <li>外すときは <code>DISCONNECT_AI_SAMPLE_DATA.bat</code> を実行します。</li>
-  </ol>
-
-  <h2>設定ファイルの場所</h2>
+  <h3>設定ファイルの場所</h3>
   <p>手動で設定するときは、次のファイルに書きます。書いた後は AI アプリを開き直してください。</p>
   <table>
     <tr><th>AI アプリ</th><th>設定ファイル</th><th>書き方</th></tr>
@@ -110,10 +119,10 @@ description: 週次のまとめを作るときの手順
     <strong>ヒント:</strong> インストーラーで入れた gkill_server は <code>%LOCALAPPDATA%\Programs\gkill\gkill_server.exe</code> にあり、PATH は通りません。設定ファイルの <code>command</code> にはフルパスを書きます（JSON では <code>\</code> を <code>\\</code> と2つ重ねます）。
   </div>
 
-  <h2>設定方法（Claude Desktop）</h2>
+  <h3>設定方法（Claude Desktop）</h3>
   <p>Claude Desktop の設定ファイル（<code>claude_desktop_config.json</code>）に以下を追記します。</p>
 
-  <h3>この PC からパスワードなしで入れるアカウントの場合</h3>
+  <p><strong>この PC からパスワードなしで入れるアカウントの場合</strong></p>
   <p>インストーラーの「クイックインストール」で作ったアカウントのように、この PC からパスワードなしで入れるアカウントなら、<code>env</code> は要りません。AI のアプリと gkill が同じ PC で動いているときだけ使えます。</p>
   <pre><code>{
   "mcpServers": {
@@ -125,7 +134,7 @@ description: 週次のまとめを作るときの手順
 }</code></pre>
   <p>パスワードなしで入れるアカウントが2つ以上あるときは、<code>env</code> に <code>"GKILL_USER"</code> だけを書きます。</p>
 
-  <h3>読み取り専用で連携する場合</h3>
+  <p><strong>読み取り専用で連携する場合</strong></p>
   <pre><code>{
   "mcpServers": {
     "gkill": {
@@ -145,7 +154,7 @@ description: 週次のまとめを作るときの手順
 -join ([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($p)) | ForEach-Object { $_.ToString('x2') })</code></pre>
   <p>ハッシュ値を作る代わりに、<code>GKILL_PASSWORD_SHA256</code> の行を <code>"GKILL_PASSWORD": "パスワード"</code> にして、パスワードをそのまま書いてもかまいません。gkill が SHA256 にしてから使います（両方を書いたときは <code>GKILL_PASSWORD_SHA256</code> が使われます）。ただし設定ファイルにパスワードがそのまま残るので、ほかでも使っているパスワードなら <code>GKILL_PASSWORD_SHA256</code> を使ってください。<code>GKILL_PASSWORD</code> は環境変数（<code>env</code>）でだけ受け付け、<code>configs/gkill_mcp.json</code> には書けません。</p>
 
-  <h2>設定方法（Claude Code）</h2>
+  <h3>設定方法（Claude Code）</h3>
   <p>ターミナルで以下のコマンドを実行します。</p>
   <pre><code># 読み取り専用で追加（--env は名前の後ろ、実行コマンドは -- の後ろに書きます）
 claude mcp add gkill --scope user \
@@ -160,7 +169,7 @@ claude mcp add gkill --scope user \
     <strong>ヒント:</strong> この PC からパスワードなしで入れるアカウントなら、<code>--env</code> は要りません（<code>claude mcp add gkill --scope user -- "…\gkill_server.exe" mcp --kind read</code>）。インストーラーの「AI 連携」で Claude Code を選んだときは、これと同じ登録が済んでいます。
   </div>
 
-  <h2>リモートから使う（HTTP接続）</h2>
+  <h3>リモートから使う（HTTP接続）</h3>
   <p>AIが同じPCにいない場合は、MCPサーバ自体をHTTPで待ち受けさせ、インターネット経由のAIから接続できます。この方式では接続時にOAuthによる認可が行われるため、gkill本体をインターネットに公開する必要はありません。</p>
   <p>認可は接続の種類（読み取り専用・書き込み用・読み書き両用）ごとに行われます。読み取り専用として認可した接続をそのまま書き込みに使うことはできません。種類を変えたときや、それまで使えていた接続が「権限が足りない」という理由で失敗するようになったときは、AI側でいったん接続を解除し、認可をやり直してください。</p>
   <p>待ち受けるポートは、決めなければ読み取り専用が 8808、書き込み専用が 8809、読み書き両用が 8810 です。変えるときは <code>MCP_PORT</code> で指定します。</p>
@@ -173,6 +182,14 @@ gkill_server mcp --kind readwrite --transport http</code></pre>
   <div class="tip">
     <strong>ヒント:</strong> gkillサーバ自体をインターネットに公開して使うこともできます。その場合は <code>GKILL_BASE_URL</code> に公開アドレスを指定し、<a href="server-config.html">サーバ設定</a>でTLS（HTTPS）を有効にしてください。
   </div>
+
+  <h2>うまくいかないとき</h2>
+  <h3>AI が gkill の記録を見つけられない</h3>
+  <ul>
+    <li>gkill が動いているか確かめます。ブラウザで gkill が開けば動いています。</li>
+    <li>つないだあとや設定を変えたあとに、AI アプリを終了して開き直したか確かめます。</li>
+    <li>つながっているのに見つからないときは、「gkillのヘルプで調べて、もう一度探して」と頼みます。</li>
+  </ul>
 
   <h2>関連するページ</h2>
   <ul>

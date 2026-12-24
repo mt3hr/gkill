@@ -46,13 +46,13 @@
     <li><strong>Etiqueta</strong> — una marca como «trabajo» o «paseo». Para poner varias, sepárelas con «,» (también sirve la coma japonesa «、»). Las etiquetas de «Agregar etiqueta del historial» que aparecen debajo son las que ha puesto hace poco en este navegador; al pulsarlas se añaden al campo. Más tarde puede buscar por la etiqueta en la barra lateral.</li>
   </ul>
 
-  <p>Puede elegir la fecha en el calendario y la hora en el reloj, o escribirlas (fechas como <code>2026-01-31</code> o <code>1/31</code>, horas como <code>9:30</code>, <code>930</code> o <code>9</code>). En un smartphone, pulse «Escribir con el teclado» debajo del calendario o del reloj para escribir. Si no se puede leer, el motivo aparece bajo el campo y el valor no cambia.<br>Si intenta cerrar con «×», la tecla <kbd>Esc</kbd> o «Atrás» del navegador con datos introducidos, se le pregunta si desea cerrar sin guardar.</p>
+  <p>Puede elegir la fecha en el calendario y la hora en el reloj, o escribirlas (fechas como <code>2026-01-31</code> o <code>1/31</code>, horas como <code>9:30</code>, <code>930</code> o <code>9</code>). En un smartphone, pulse «Escribir con el teclado» debajo del calendario o del reloj para escribir. Si no se puede leer, el motivo aparece bajo el campo y el valor no cambia.<br>Si intenta cerrar con «×», la tecla <kbd>Esc</kbd> o «Atrás» del navegador con datos introducidos, aparece una confirmación. Pulse «Seguir editando» para volver a lo que estaba escribiendo o «Cerrar sin guardar» para descartarlo.</p>
 
   <h3 id="kc">Registros numéricos</h3>
   <p>Introduzca «Título» (de qué es el número; por ejemplo: peso) y «Valor numérico» (el número) y pulse «Guardar». El título es obligatorio. Si sigue registrando con el mismo título, podrá obtener medias y totales en la Vista de agregación.</p>
 
   <h3 id="urlog">Marcadores</h3>
-  <p>Escriba la dirección de la página en «URL», un nombre fácil de reconocer en «Título» y pulse «Guardar». La URL es obligatoria. Si quiere guardar de una vez la página que está viendo en el navegador, también puede usar el bookmarklet de la configuración (<a href="application-config.html">Configuración</a>). Si no se puede obtener la página, el marcador se guarda igualmente y un mensaje avisa de que no se pudieron rellenar el título ni la descripción. Puede añadirlos después con «Editar».</p>
+  <p>Escriba la dirección de la página en «URL», un nombre fácil de reconocer en «Título» y pulse «Guardar». La URL es obligatoria. Si quiere guardar de una vez la página que está viendo en el navegador, también puede usar el bookmarklet de la configuración (<a href="application-config.html">Configuración</a>). El marcador se guarda aunque no se pueda obtener la información de la página (<a href="#urlog-failed">cuando faltan el título o la descripción</a>).</p>
 
   <h3 id="timeis">Entrada de tiempo (hora de inicio y hora de fin)</h3>
   <ol>
@@ -123,13 +123,21 @@
     <li><strong>Copiar contenido · Copiar ID</strong> — copia el texto del registro, o el ID del registro (la cadena que sirve para distinguirlo).</li>
     <li><strong>Explorar contenido ZIP</strong> — solo aparece en los registros de archivos ZIP. Permite ver la lista de archivos que contiene sin descomprimirlo.</li>
     <li><strong>Abrir carpeta · Abrir archivo</strong> — aparece en los registros de archivo y abre ese archivo (los commits de git solo tienen «Abrir carpeta»). Solo aparece cuando lo abre en el mismo ordenador en el que se ejecuta gkill.</li>
-    <li><strong>Eliminar</strong> — borra el registro. También se borran las etiquetas, los textos y las notificaciones que tenga.</li>
+    <li><strong>Eliminar</strong> — Borra el registro junto con lo que tiene añadido (<a href="#delete">Quiero eliminar un registro</a>).</li>
   </ul>
   </div>
   </div>
-  <p>Los registros importados de commits de Git o con complementos están fuera de gkill, así que no muestran «Editar» ni «Eliminar».</p>
+  <p>Los registros que están fuera de gkill no se pueden corregir desde aquí. En los commits de Git y en los registros que un complemento muestra con su propio formato (como las conversaciones) no aparecen «Editar», «Historial» ni «Eliminar». En los que un complemento importa como notas, registros numéricos, etc., aparece «Historial», pero no «Editar» ni «Eliminar».</p>
 
-  <p>Mientras el menú está abierto, el registro al que se aplica aparece enmarcado. En la pantalla de confirmación de la republicación puede añadir un comentario opcional, que se guarda como un texto adjunto a la republicación.</p>
+  <p>Mientras el menú está abierto, el registro al que se aplica aparece enmarcado. En la pantalla de confirmación de «Repost» puede rellenar «Comentario (opcional)»; lo que escriba se guarda como un texto añadido al repost.</p>
+
+  <h3 id="delete">Quiero eliminar un registro</h3>
+  <ol>
+    <li>Haga clic derecho en el registro (pulsación larga en el smartphone) y elija «Eliminar».</li>
+    <li>En la pantalla «Eliminar registro», compruebe «También se eliminará»: ahí aparecen las etiquetas, los textos y las notificaciones añadidos, y los reposts y tareas creados a partir del registro. Si marca «Mostrar objetivo», se muestra el registro que va a borrar.</li>
+    <li>Si está conforme, pulse «Eliminar». Si no quiere borrarlo, cierre con «×».</li>
+  </ol>
+  <p><strong>Un registro eliminado no se puede recuperar desde la pantalla.</strong> Si solo quiere corregir el contenido, use «Editar».</p>
 
   <h3 id="attached">Acciones sobre las etiquetas, textos y notificaciones de un registro</h3>
   <p>Si hace clic derecho (pulsación larga) en una etiqueta, un texto o una notificación de un registro, se abren las acciones sobre ese elemento. El menú del registro solo tiene «Agregar», así que para corregir o borrar lo que ya tiene, use estas acciones.</p>
@@ -154,6 +162,46 @@
       <td>Entrada de tiempo que aparece debajo del registro (la que estaba en curso cuando se hizo ese registro)</td>
       <td>Editar entrada de tiempo · Historial de entradas de tiempo · Copiar contenido de entrada de tiempo · Copiar ID de entrada de tiempo · Eliminar entrada de tiempo</td>
     </tr>
+
+  <h2 id="trouble">Si algo no funciona</h2>
+
+  <h3>Aparece «Este campo es obligatorio» y no puedo guardar</h3>
+  <p>El campo con ese aviso está vacío. Al rellenarlo, el aviso desaparece; pulse «Guardar» otra vez. Estos son los campos obligatorios.</p>
+  <ul>
+    <li>Registro numérico — «Título» y el número (p. ej.: 64.2)</li>
+    <li>Gasto — «Nombre de la tienda», «Título» y «Monto» (el importe debe ser un número entero, sin decimales ni letras)</li>
+    <li>Marcador — «URL» (que empiece por <code>http://</code> o <code>https://</code>)</li>
+    <li>Entrada de tiempo y tarea — «Título»</li>
+    <li>Etiquetas, textos y notificaciones que se añaden después — el nombre de la etiqueta, el texto y «Contenido de notificación»</li>
+  </ul>
+
+  <h3>Aparece «Selecciona las estrellas del estado de ánimo»</h3>
+  <p>No ha pulsado ninguna estrella. Pulse la estrella de su estado de ánimo y después «Guardar» otra vez. El estado más bajo es la mitad izquierda de la primera estrella.</p>
+
+  <h3>No se acepta la fecha o la hora, o no se puede guardar</h3>
+  <ul>
+    <li>Si aparece un motivo bajo el campo y el valor no cambia, gkill no ha podido leer lo escrito. Escriba la fecha como <code>2026-01-31</code> o <code>1/31</code> (año, mes, día) y la hora como <code>9:30</code> o <code>0930</code>. Al pulsar el campo se selecciona su contenido, así que basta con escribir para sustituirlo.</li>
+    <li>Si aparece «Introduzca tanto la fecha como la hora», uno de los dos está vacío. Con «Fecha/hora actual» se rellenan ambos con la fecha y hora de este momento.</li>
+    <li>El inicio, el fin y la fecha límite de una tarea se pueden guardar solo con la fecha (la hora se rellena automáticamente). Solo con la hora no se puede; introduzca también la fecha.</li>
+  </ul>
+
+  <h3>He añadido una etiqueta, pero no aparece ninguna nueva</h3>
+  <p>Si aparece un aviso como «La etiqueta "trabajo" ya está añadida», el registro ya tiene una etiqueta con ese nombre. Un registro no puede tener dos etiquetas iguales (mayúsculas y minúsculas cuentan como lo mismo).</p>
+
+  <h3>La notificación no llega a la hora indicada</h3>
+  <p>Abra la pantalla «Agregar notificación» con clic derecho (pulsación larga) en el registro. Si gkill sabe por qué no llegarán los avisos, el motivo aparece arriba.</p>
+  <ul>
+    <li>Si dice que «Habilitar servicio de notificación» está desactivado, inicie sesión con la cuenta de administrador (<code>admin</code>) y active «Habilitar servicio de notificación» en Configuración → «Configuración del servidor».</li>
+    <li>Si dice que no están permitidas en este navegador, permita las notificaciones de gkill en la configuración del navegador.</li>
+    <li>Si no aparece ninguno de los dos y aun así no llega nada, siga <a href="kyou.html#notification">No aparecen los avisos de las notificaciones</a>.</li>
+  </ul>
+
+  <h3 id="urlog-failed">Faltan el título o la descripción de un marcador</h3>
+  <p>Si no se puede obtener la información de la página, se guarda solo el marcador y un mensaje lo indica con el motivo. Después puede rellenarlo de una de estas maneras.</p>
+  <ul>
+    <li>Escribirlo usted: haga clic derecho (pulsación larga) en el marcador, elija «Editar», rellene «Título» y pulse «Guardar».</li>
+    <li>Volver a obtenerlo: en la misma pantalla «Editar», marque «Recargar» y pulse «Guardar». Si el sitio no respondió, inténtelo más tarde.</li>
+  </ul>
   </table>
 
   <h2>Páginas relacionadas</h2>

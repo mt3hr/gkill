@@ -25,7 +25,7 @@
   <p>Le menu de l'enregistrement ne propose que l'« Ajouter ». Pour corriger ou supprimer, faites un clic droit (appui long) directement sur le tag, le texte ou la notification posé. Des éléments comme « Modifier le tag », « Supprimer le tag » ou « Modifier la notification » s'affichent. Par exemple, pour changer la date et l'heure du prochain rappel, faites un clic droit sur la notification et choisissez « Modifier la notification ». La liste des éléments se trouve dans <a href="records.html#attached">Opérations sur les éléments posés</a>.</p>
 
   <h3>Je veux corriger ou supprimer l'enregistrement lui-même</h3>
-  <p>Faites un clic droit (appui long) sur l'enregistrement et choisissez « Modifier » ou « Supprimer ». « Historique » montre comment cet enregistrement a été corrigé jusqu'ici. Pour les enregistrements importés depuis des commits Git ou des extensions, « Modifier », « Historique » et « Supprimer » n'apparaissent pas.</p>
+  <p>Faites un clic droit (appui long) sur l'enregistrement et choisissez « Modifier » ou « Supprimer ». « Historique » montre comment cet enregistrement a été corrigé jusqu'ici. Ce qu'il faut vérifier avant de supprimer est décrit dans <a href="records.html#delete">Je veux supprimer un enregistrement</a>. Pour les commits Git et les enregistrements importés par des extensions, « Modifier » et « Supprimer » n'apparaissent pas.</p>
 
   <h3>Je veux terminer une entrée de temps en cours</h3>
   <p>Si l'enregistrement affiché est une entrée de temps sans date et heure de fin, « En cours » et « Fin » apparaissent. Appuyez sur « Fin » : l'écran « Terminer l’entrée de temps » s'ouvre ; vérifiez la date et l'heure de fin et appuyez sur « Fin » (<a href="records.html#timeis">Commencer et terminer une entrée de temps</a>).</p>
@@ -130,8 +130,9 @@
   </table>
 
   <h2>En cas de problème</h2>
-  <h3>L'alerte de notification ne s'affiche pas</h3>
+  <h3 id="notification">L'alerte de notification ne s'affiche pas</h3>
   <ul>
+    <li>Ouvrez l'écran « Ajouter une notification » avec un clic droit (appui long) sur un enregistrement et regardez si une raison est affichée en haut. S'il est indiqué que « Activer le service de notification » est désactivé, connectez-vous avec le compte administrateur (<code>admin</code>) et activez-le dans Paramètres → « Paramètres du serveur ».</li>
     <li>Vérifiez que le navigateur ou le smartphone autorise les notifications de gkill.</li>
     <li>L'inscription pour recevoir les alertes se fait quand vous ouvrez l'un des écrans Vue du journal de vie, Tâches, Bloc-notes, Bloc-notes d'entrées de temps ou En cours. Si vous n'utilisez que la Vue des enregistrements, Port, Tableau de bord ou Saihate, ouvrez une fois la Vue du journal de vie (ou un autre de ces écrans) et autorisez les notifications.</li>
     <li>Vérifiez la date et l'heure de la notification en faisant un clic droit (appui long) sur la notification posée sur l'enregistrement, puis « Modifier la notification ».</li>

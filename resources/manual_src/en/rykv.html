@@ -2,7 +2,7 @@
   <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Life Log View Screen</span></nav>
   <h1>Life Log View Screen</h1>
   <p>This is the screen for narrowing down the records you have made by conditions and looking back over them. You can create a “column” for each set of conditions and line them up side by side, so you can compare records from different angles, such as “records tagged work” and “mood records”.</p>
-  <p>Pressing “Switch to the detailed view” in the Record View settings brings you to this screen. From other screens, open it with “Life Log View” in the menu that appears when you press the title at the top. You can also open a record's details, aggregation, a map and a calendar next to the list, on its right.</p>
+  <p>Pressing “Switch to the detailed view” in the Record View settings brings you to this screen. From other screens, open it with “Life Log View” in the menu that appears when you press the title at the top (the screen name with “▾”). You can also open a record's details, aggregation, a map and a calendar next to the list, on its right.</p>
 
   <figure>
     <img src="images/rykv-overview.png" alt="The Life Log View screen: the sidebar on the left and two columns of records on the right; the second column is narrowed down by the keyword “駅” (station)">
@@ -101,16 +101,26 @@
 
   <h3 id="meaning">Find records that are close in meaning</h3>
   <p>Choose “Meaning” in “Keyword” to find records whose content is close even if they do not contain the same words. Everything is computed on the computer running gkill, and no records are sent out. It is made for records written in Japanese; with records in other languages it may not find what you want.</p>
-  <p>Before using it, prepare it on the computer running gkill. If you installed with the Windows installer, <code>gkill_server.exe</code> is in <code>%LOCALAPPDATA%\Programs\gkill</code>.</p>
+  <p>Before using it, prepare it on the computer running gkill.</p>
+  <p><strong>If you installed with the Windows installer</strong></p>
   <ol>
-    <li>Install the “Meaning search model” (about 280 MB). Open a command prompt or similar and run <code>gkill_server install_tools semantic</code>. You can also run the Windows installer again, choose “Add or remove extra tools”, and select “Meaning search model”.</li>
+    <li>Run the installer again and choose “Add or remove extra tools”.</li>
+    <li>Select “Meaning search model” (about 280 MB) and “Prepare the data for meaning search every day”, and go through to the end.</li>
+    <li>The data for searching is prepared every day at 3 a.m. If the computer was off, it is done the next time you use it. To use it right away, run the second command below.</li>
+  </ol>
+  <p><strong>Using commands (to use it right away, or on systems other than Windows)</strong></p>
+  <ol>
+    <li>In a command prompt or similar, run <code>gkill_server install_tools semantic</code> to install the “Meaning search model” (not needed if you installed it with the installer).</li>
     <li>With gkill running, run <code>gkill_server generate_semantic_cache all</code> to prepare the data for searching. If you have many records, the first time takes a long time. If you stop it partway, it continues from there next time.</li>
+  </ol>
+  <p>If you installed with the Windows installer, <code>gkill_server.exe</code> is in <code>%LOCALAPPDATA%\Programs\gkill</code>.</p>
+  <p><strong>How to search</strong></p>
+  <ol>
     <li>Reload the screen and choose “Meaning” in “Keyword” in the sidebar. Type what you are looking for as a sentence and press Enter.</li>
   </ol>
   <ul>
     <li>From the records that match your other conditions, such as tags and period, all those close in content are listed. Some may have little to do with what you typed. The closest ones come first. To see them in another order, use the order icon at the bottom of the column. If too many or too few records appear, change “Lowest closeness shown when searching by meaning” in the settings (<a href="application-config.html">Settings</a>).</li>
     <li>“Meaning” does not find newly added records until their data is prepared. If some records have no data yet, their number is shown below the field.</li>
-    <li>If you select “Prepare the data for meaning search every day” on the Windows installer's “Extra tools” page, it is done automatically at 3 a.m. every day. If the computer was off, it is done the next time you use it.</li>
     <li>It also works when you open gkill from another device, such as a smartphone. If you run gkill_server in Termux on Android, the same commands prepare it. It cannot be used if you only use the smartphone (Android) app.</li>
     <li>Conditions that use “Meaning” or “Similar” cannot be shared. Switch to “And” or “Or” before sharing.</li>
     <li>If you run gkill with its home folder changed, specify it in both commands, as in <code>gkill_server --gkill_home_dir "〈home folder〉" install_tools semantic</code>. To remove the model, run <code>gkill_server install_tools semantic --remove</code>. Once it is removed, “Meaning” is no longer offered, and saved conditions that used it become a keyword search with the same text.</li>
@@ -120,7 +130,7 @@
   <p>“Meaning” searches not only the text you wrote in records but also the following.</p>
   <ul>
     <li><strong>Inside files</strong> — searches what is written in attached PDF, Word, Excel, PowerPoint, text and ZIP files. A record found this way shows where it was found, such as “Page 3”.</li>
-    <li><strong>Images, videos, recordings</strong> — searches what can be seen or heard, using a sentence. Describing what is visible, such as “sunset by the sea”, works best. To use it, run <code>gkill_server install_tools semantic_image</code> (about 890 MB) on the computer running gkill, then run <code>gkill_server generate_semantic_cache all</code> again. Preparing the data uses about 1 GB of memory and takes a few seconds per image, so it can take days if you have many photos. A fast GPU is used automatically if there is one, which makes it much quicker (add <code>--image_device cpu</code> to keep it off the GPU). With <code>--max_minutes 60</code> it stops after 60 minutes and continues from there next time. It starts with the newest, so recent photos can be found before it finishes. In Termux on Android, run <code>pkg upgrade</code> first (do the same if you are told that the image search model does not run).</li>
+    <li><strong>Images, videos, recordings</strong> — searches what can be seen or heard, using a sentence. Describing what is visible, such as “sunset by the sea”, works best. It needs preparation. If you installed with the Windows installer, also select “Image search model” in the steps above. With commands, run <code>gkill_server install_tools semantic_image</code> (about 890 MB) on the computer running gkill, then run <code>gkill_server generate_semantic_cache all</code> again. Preparing the data uses about 1 GB of memory and takes a few seconds per image, so it can take days if you have many photos. A fast GPU is used automatically if there is one, which makes it much quicker (add <code>--image_device cpu</code> to keep it off the GPU). With <code>--max_minutes 60</code> it stops after 60 minutes and continues from there next time. It starts with the newest, so recent photos can be found before it finishes. In Termux on Android, run <code>pkg upgrade</code> first (do the same if you are told that the image search model does not run).</li>
   </ul>
 
   <h3 id="similar">Find records similar to one you have</h3>
@@ -188,6 +198,13 @@
   </table>
   <p>The exported file is read-only; you cannot add, edit or tag records in it. Double-click a record to open its details, from which you can also follow related records. Only the map is loaded from outside, so the track appears when the person who received it enters their own map key. The key they enter is not saved and disappears when the page is closed.</p>
 
+  <h3 id="switch-page">Move to another screen</h3>
+  <ol>
+    <li>Press “Life Log View ▾” (the screen title) in the top bar.</li>
+    <li>Choose the screen you want from the menu that appears.</li>
+  </ol>
+  <p>It works the same on the other screens of the detailed view, such as Tasks, Notepad and Dashboard. The titles of the Record View and Saihate do not open this menu.</p>
+
   <h2>What's on the screen</h2>
   <h3>Top bar</h3>
   <table>
@@ -203,7 +220,7 @@
     </tr>
     <tr>
       <td><span class="mark">2</span></td>
-      <td>Life Log View (title)</td>
+      <td>Life Log View ▾ (title)</td>
       <td>Opens a menu for moving to other screens (Tasks, Notepad, In Progress, Time Entry Notepad, Dashboard, Port, Saihate).</td>
     </tr>
     <tr>

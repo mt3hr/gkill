@@ -2,7 +2,7 @@
   <nav class="breadcrumb"><a href="getting-started.html">Erste Schritte</a> &gt; <span>Lebenslog-Ansicht</span></nav>
   <h1>Bildschirm Lebenslog-Ansicht</h1>
   <p>Ein Bildschirm, auf dem Sie angelegte Einträge nach Bedingungen eingrenzen und durchsehen. Für jede Bedingung können Sie eine „Spalte“ anlegen und die Spalten nebeneinanderstellen; so vergleichen Sie Einträge aus verschiedenen Blickwinkeln, etwa „Einträge mit dem Tag Arbeit“ und „Stimmungseinträge“.</p>
-  <p>Wenn Sie in den Einstellungen der Eintragsansicht „Zur Detailansicht wechseln“ drücken, erscheint dieser Bildschirm. Von anderen Bildschirmen aus öffnen Sie ihn über „Lebenslog-Ansicht“ im Menü, das erscheint, wenn Sie oben auf den Titel drücken. Details eines Eintrags, Auswertung, Karte und Kalender können Sie ebenfalls rechts neben der Liste öffnen.</p>
+  <p>Wenn Sie in den Einstellungen der Eintragsansicht „Zur Detailansicht wechseln“ drücken, erscheint dieser Bildschirm. Von anderen Bildschirmen aus öffnen Sie ihn über „Lebenslog-Ansicht“ im Menü, das erscheint, wenn Sie oben auf den Titel (den Namen des Bildschirms mit „▾“) drücken. Details eines Eintrags, Auswertung, Karte und Kalender können Sie ebenfalls rechts neben der Liste öffnen.</p>
 
   <figure>
     <img src="images/rykv-overview.png" alt="Der Bildschirm Lebenslog-Ansicht. Links die Seitenleiste, rechts zwei Spalten mit Einträgen; die zweite Spalte ist mit dem Stichwort 駅 eingegrenzt">
@@ -101,16 +101,26 @@
 
   <h3 id="meaning">Einträge mit ähnlicher Bedeutung suchen</h3>
   <p>Wenn Sie bei „Stichwort“ die Schaltfläche „Bedeutung“ wählen, finden Sie Einträge mit ähnlichem Inhalt, auch wenn darin nicht dieselben Wörter stehen. Alles wird auf dem Computer berechnet, auf dem gkill läuft; es werden keine Einträge verschickt. Die Suche ist für japanisch geschriebene Einträge gedacht. Bei Einträgen in anderen Sprachen findet sie unter Umständen nicht das Gesuchte.</p>
-  <p>Bereiten Sie die Suche zuerst auf dem Computer vor, auf dem gkill läuft. Bei einer Installation mit dem Windows-Installationsprogramm liegt <code>gkill_server.exe</code> unter <code>%LOCALAPPDATA%\Programs\gkill</code>.</p>
+  <p>Bereiten Sie die Suche zuerst auf dem Computer vor, auf dem gkill läuft.</p>
+  <p><strong>Bei einer Installation mit dem Windows-Installationsprogramm</strong></p>
   <ol>
-    <li>Installieren Sie das „Modell für die Bedeutungssuche“ (etwa 280 MB). Öffnen Sie z. B. die Eingabeaufforderung und führen Sie <code>gkill_server install_tools semantic</code> aus. Sie können auch das Windows-Installationsprogramm erneut ausführen, „Zusätzliche Werkzeuge hinzufügen oder entfernen“ wählen und „Modell für die Bedeutungssuche“ ankreuzen.</li>
+    <li>Führen Sie das Installationsprogramm erneut aus und wählen Sie „Zusätzliche Werkzeuge hinzufügen oder entfernen“.</li>
+    <li>Kreuzen Sie „Modell für die Bedeutungssuche“ (etwa 280 MB) und „Die Daten für die Bedeutungssuche täglich vorbereiten“ an und gehen Sie bis zum Ende durch.</li>
+    <li>Die Daten für die Suche werden täglich um 3 Uhr vorbereitet. War der Computer aus, geschieht es bei der nächsten Nutzung. Wenn Sie nicht warten möchten, führen Sie den zweiten Befehl unten aus.</li>
+  </ol>
+  <p><strong>Mit Befehlen (für die sofortige Nutzung oder ohne Windows)</strong></p>
+  <ol>
+    <li>Führen Sie z. B. in der Eingabeaufforderung <code>gkill_server install_tools semantic</code> aus, um das „Modell für die Bedeutungssuche“ zu installieren (nicht nötig, wenn es das Installationsprogramm schon installiert hat).</li>
     <li>Führen Sie bei laufendem gkill <code>gkill_server generate_semantic_cache all</code> aus, um die Daten für die Suche vorzubereiten. Bei vielen Einträgen dauert das beim ersten Mal lange. Wenn Sie zwischendurch abbrechen, geht es beim nächsten Mal dort weiter.</li>
+  </ol>
+  <p>Bei einer Installation mit dem Windows-Installationsprogramm liegt <code>gkill_server.exe</code> unter <code>%LOCALAPPDATA%\Programs\gkill</code>.</p>
+  <p><strong>So suchen Sie</strong></p>
+  <ol>
     <li>Laden Sie die Seite neu und wählen Sie in der Seitenleiste bei „Stichwort“ die Schaltfläche „Bedeutung“. Schreiben Sie als Satz, was Sie suchen, und drücken Sie die Enter-Taste.</li>
   </ol>
   <ul>
     <li>Aus den Einträgen, die zu den übrigen Bedingungen wie Tags und Zeitraum passen, erscheinen alle mit ähnlichem Inhalt. Es können auch Einträge dabei sein, die wenig damit zu tun haben. Die ähnlichsten stehen oben. Eine andere Reihenfolge wählen Sie mit dem Symbol für die Reihenfolge am unteren Rand der Spalte. Erscheinen zu viele oder zu wenige Einträge, ändern Sie in den Einstellungen „Kleinste angezeigte Nähe bei der Suche nach Bedeutung“ (<a href="application-config.html">Einstellungen</a>).</li>
     <li>Neue Einträge findet „Bedeutung“ erst, wenn ihre Daten vorbereitet sind. Gibt es Einträge ohne Daten, steht ihre Anzahl unter dem Eingabefeld.</li>
-    <li>Wenn Sie auf der Seite „Zusätzliche Werkzeuge“ des Windows-Installationsprogramms „Die Daten für die Bedeutungssuche täglich vorbereiten“ ankreuzen, geschieht das jeden Tag um 3 Uhr von selbst. War der Computer aus, geschieht es bei der nächsten Nutzung.</li>
     <li>Das funktioniert auch, wenn Sie gkill von einem anderen Gerät aus öffnen, z. B. vom Smartphone. Läuft gkill_server unter Android in Termux, bereiten Sie es mit denselben Befehlen vor. Wenn Sie nur die Smartphone-App (Android) verwenden, lässt es sich nicht nutzen.</li>
     <li>Bedingungen mit „Bedeutung“ oder „Ähnlich“ können nicht geteilt werden. Stellen Sie vor dem Teilen auf „And“ oder „Or“ um.</li>
     <li>Wenn Sie gkill mit einem anderen Basisordner betreiben, geben Sie ihn bei beiden Befehlen an, wie in <code>gkill_server --gkill_home_dir "〈Basisordner〉" install_tools semantic</code>. Zum Entfernen des Modells führen Sie <code>gkill_server install_tools semantic --remove</code> aus. Danach wird „Bedeutung“ nicht mehr angeboten, und gespeicherte Bedingungen, die es verwendet haben, werden zu einer Stichwortsuche mit demselben Text.</li>
@@ -120,7 +130,7 @@
   <p>„Bedeutung“ sucht nicht nur im Text der Einträge, sondern auch in Folgendem.</p>
   <ul>
     <li><strong>In Dateien</strong> — sucht in dem, was in angehängten PDF-, Word-, Excel-, PowerPoint-, Text- und ZIP-Dateien steht. Beim gefundenen Eintrag steht die Stelle, zum Beispiel „Seite 3“.</li>
-    <li><strong>Bilder, Videos, Aufnahmen</strong> — sucht mit einem Satz nach dem, was zu sehen oder zu hören ist. Am besten beschreiben Sie das Sichtbare, etwa „Sonnenuntergang am Meer“. Führen Sie dazu auf dem Computer, auf dem gkill läuft, <code>gkill_server install_tools semantic_image</code> (etwa 890 MB) und danach noch einmal <code>gkill_server generate_semantic_cache all</code> aus. Das Vorbereiten braucht etwa 1 GB Arbeitsspeicher und einige Sekunden je Bild; bei vielen Fotos kann es Tage dauern. Eine schnelle GPU wird automatisch verwendet und verkürzt das deutlich (mit <code>--image_device cpu</code> wird die GPU nicht verwendet). Mit <code>--max_minutes 60</code> hört es nach 60 Minuten auf und macht beim nächsten Mal dort weiter. Es beginnt mit dem Neuesten, deshalb sind neuere Fotos schon vorher zu finden. In Termux unter Android führen Sie zuerst <code>pkg upgrade</code> aus (ebenso, wenn gemeldet wird, dass das Modell für die Bildersuche nicht läuft).</li>
+    <li><strong>Bilder, Videos, Aufnahmen</strong> — sucht mit einem Satz nach dem, was zu sehen oder zu hören ist. Am besten beschreiben Sie das Sichtbare, etwa „Sonnenuntergang am Meer“. Dafür ist eine Vorbereitung nötig. Bei einer Installation mit dem Windows-Installationsprogramm kreuzen Sie in den Schritten oben auch „Modell für die Bildersuche“ an. Mit Befehlen führen Sie auf dem Computer, auf dem gkill läuft, <code>gkill_server install_tools semantic_image</code> (etwa 890 MB) und danach noch einmal <code>gkill_server generate_semantic_cache all</code> aus. Das Vorbereiten braucht etwa 1 GB Arbeitsspeicher und einige Sekunden je Bild; bei vielen Fotos kann es Tage dauern. Eine schnelle GPU wird automatisch verwendet und verkürzt das deutlich (mit <code>--image_device cpu</code> wird die GPU nicht verwendet). Mit <code>--max_minutes 60</code> hört es nach 60 Minuten auf und macht beim nächsten Mal dort weiter. Es beginnt mit dem Neuesten, deshalb sind neuere Fotos schon vorher zu finden. In Termux unter Android führen Sie zuerst <code>pkg upgrade</code> aus (ebenso, wenn gemeldet wird, dass das Modell für die Bildersuche nicht läuft).</li>
   </ul>
 
   <h3 id="similar">Einträge finden, die einem anderen ähneln</h3>
@@ -188,6 +198,13 @@
   </table>
   <p>Die exportierte Datei ist nur zum Lesen; Einträge lassen sich darin nicht hinzufügen, bearbeiten oder mit Tags versehen. Mit einem Doppelklick auf einen Eintrag öffnen sich die Details, und von dort aus können Sie verwandten Einträgen folgen. Nur die Karte wird von außen geladen; die Wege erscheinen, wenn der Empfänger seinen eigenen Kartenschlüssel eingibt. Der eingegebene Schlüssel wird nicht gespeichert und verschwindet, wenn die Seite geschlossen wird.</p>
 
+  <h3 id="switch-page">Zu einem anderen Bildschirm wechseln</h3>
+  <ol>
+    <li>Drücken Sie in der oberen Leiste auf „Lebenslog-Ansicht ▾“ (den Titel des Bildschirms).</li>
+    <li>Wählen Sie im Menü den gewünschten Bildschirm.</li>
+  </ol>
+  <p>In den anderen Bildschirmen der Detailansicht wie Aufgaben, Notizblock oder Dashboard geht es genauso. Über die Titel der Eintragsansicht und von Saihate öffnet sich dieses Menü nicht.</p>
+
   <h2>Aufbau des Bildschirms</h2>
   <h3>Obere Leiste</h3>
   <table>
@@ -203,7 +220,7 @@
     </tr>
     <tr>
       <td><span class="mark">2</span></td>
-      <td>Lebenslog-Ansicht (Titel)</td>
+      <td>Lebenslog-Ansicht ▾ (Titel)</td>
       <td>Öffnet das Menü zum Wechseln zu anderen Bildschirmen (Aufgaben, Notizblock, Laufend, Zeiteintrag-Notizblock, Dashboard, Port, Saihate).</td>
     </tr>
     <tr>

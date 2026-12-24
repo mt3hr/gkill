@@ -2,7 +2,7 @@
   <nav class="breadcrumb"><a href="getting-started.html">Premiers pas</a> &gt; <span>Vue du journal de vie</span></nav>
   <h1>Écran Vue du journal de vie</h1>
   <p>L'écran qui sert à relire vos enregistrements en les filtrant selon des critères. Vous pouvez créer une « colonne » par jeu de critères et les placer côte à côte : vous comparez ainsi des enregistrements vus sous des angles différents, par exemple « les enregistrements avec le tag travail » et « les enregistrements d'humeur ».</p>
-  <p>Cet écran s'affiche quand vous appuyez sur « Passer à la vue détaillée » dans les paramètres de la Vue des enregistrements. Depuis les autres écrans, ouvrez-le avec « Vue du journal de vie » dans le menu qui apparaît quand on appuie sur le titre en haut. Le détail d'un enregistrement, l'agrégation, la carte et le calendrier peuvent aussi s'ouvrir côte à côte, à droite de la liste.</p>
+  <p>Cet écran s'affiche quand vous appuyez sur « Passer à la vue détaillée » dans les paramètres de la Vue des enregistrements. Depuis les autres écrans, ouvrez-le avec « Vue du journal de vie » dans le menu qui apparaît quand on appuie sur le titre en haut (le nom de l'écran suivi de « ▾ »). Le détail d'un enregistrement, l'agrégation, la carte et le calendrier peuvent aussi s'ouvrir côte à côte, à droite de la liste.</p>
 
   <figure>
     <img src="images/rykv-overview.png" alt="L'écran Vue du journal de vie. La barre latérale à gauche et deux colonnes d'enregistrements à droite ; la deuxième colonne est filtrée sur le mot-clé 駅 (gare)">
@@ -101,16 +101,26 @@
 
   <h3 id="meaning">Je veux chercher des enregistrements de sens proche</h3>
   <p>En choisissant « Sens » dans « Mot-clé », vous trouvez des enregistrements au contenu proche, même s'ils ne contiennent pas les mêmes mots. Tout est calculé sur l'ordinateur qui fait tourner gkill et aucun enregistrement n'est envoyé. Cette recherche est conçue pour les enregistrements écrits en japonais ; dans les autres langues, elle peut ne pas trouver ce que vous cherchez.</p>
-  <p>Avant de l'utiliser, préparez-la sur l'ordinateur qui fait tourner gkill. Avec le programme d'installation Windows, <code>gkill_server.exe</code> se trouve dans <code>%LOCALAPPDATA%\Programs\gkill</code>.</p>
+  <p>Avant de l'utiliser, préparez-la sur l'ordinateur qui fait tourner gkill.</p>
+  <p><strong>Avec le programme d'installation Windows</strong></p>
   <ol>
-    <li>Installez le « Modèle de recherche par le sens » (environ 280 Mo). Ouvrez par exemple l'invite de commandes et exécutez <code>gkill_server install_tools semantic</code>. Vous pouvez aussi relancer le programme d'installation Windows, choisir « Ajouter ou retirer des outils supplémentaires » et cocher « Modèle de recherche par le sens ».</li>
+    <li>Relancez le programme d'installation et choisissez « Ajouter ou retirer des outils supplémentaires ».</li>
+    <li>Cochez « Modèle de recherche par le sens » (environ 280 Mo) et « Préparer chaque jour les données pour la recherche par le sens », puis allez jusqu'au bout.</li>
+    <li>Les données de recherche sont préparées chaque jour à 3 h. Si l'ordinateur était éteint, elles le sont à sa prochaine utilisation. Pour l'utiliser tout de suite, exécutez la deuxième commande ci-dessous.</li>
+  </ol>
+  <p><strong>Avec des commandes (pour l'utiliser tout de suite, ou hors de Windows)</strong></p>
+  <ol>
+    <li>Dans l'invite de commandes par exemple, exécutez <code>gkill_server install_tools semantic</code> pour installer le « Modèle de recherche par le sens » (inutile si le programme d'installation l'a déjà fait).</li>
     <li>Pendant que gkill tourne, exécutez <code>gkill_server generate_semantic_cache all</code> pour préparer les données de recherche. Si vous avez beaucoup d'enregistrements, la première fois prend longtemps. Si vous l'arrêtez en cours de route, la préparation reprend là où elle en était la fois suivante.</li>
+  </ol>
+  <p>Avec le programme d'installation Windows, <code>gkill_server.exe</code> se trouve dans <code>%LOCALAPPDATA%\Programs\gkill</code>.</p>
+  <p><strong>Comment chercher</strong></p>
+  <ol>
     <li>Rechargez l'écran et choisissez « Sens » dans « Mot-clé », dans la barre latérale. Écrivez ce que vous cherchez sous forme de phrase et appuyez sur la touche Enter.</li>
   </ol>
   <ul>
     <li>Parmi les enregistrements qui répondent aux autres critères, comme les tags et la période, tous ceux dont le contenu est proche s'affichent. Certains peuvent n'avoir que peu de rapport. Les plus proches viennent d'abord. Pour les voir dans un autre ordre, utilisez l'icône d'ordre en bas de la colonne. S'il y en a trop ou trop peu, modifiez « Proximité minimale affichée pour la recherche par le sens » dans les paramètres (<a href="application-config.html">Paramètres</a>).</li>
     <li>« Sens » ne trouve pas les nouveaux enregistrements tant que leurs données ne sont pas préparées. S'il y a des enregistrements sans données, leur nombre s'affiche sous le champ.</li>
-    <li>Si vous cochez « Préparer chaque jour les données pour la recherche par le sens » sur la page « Outils supplémentaires » du programme d'installation Windows, la préparation se fait toute seule chaque jour à 3 h. Si l'ordinateur était éteint, elle se fait à sa prochaine utilisation.</li>
     <li>Cela fonctionne aussi quand vous ouvrez gkill depuis un autre appareil, comme un smartphone. Quand gkill_server tourne dans Termux, sous Android, les mêmes commandes suffisent. Ce n'est pas utilisable si vous n'utilisez que l'application pour smartphone (Android).</li>
     <li>Les critères qui utilisent « Sens » ou « Similaire » ne peuvent pas être partagés. Passez sur « And » ou « Or » avant de partager.</li>
     <li>Si gkill tourne avec un autre dossier de base, indiquez-le dans les deux commandes, ainsi : <code>gkill_server --gkill_home_dir "〈dossier de base〉" install_tools semantic</code>. Pour supprimer le modèle, exécutez <code>gkill_server install_tools semantic --remove</code>. Une fois le modèle supprimé, « Sens » n'est plus proposé, et les critères enregistrés qui l'utilisaient deviennent une recherche par mots-clés avec le même texte.</li>
@@ -120,7 +130,7 @@
   <p>« Sens » cherche non seulement dans le texte écrit dans les enregistrements, mais aussi dans ce qui suit.</p>
   <ul>
     <li><strong>Dans les fichiers</strong> — cherche dans ce qui est écrit dans les fichiers joints : PDF, Word, Excel, PowerPoint, texte, ZIP, etc. L'endroit trouvé est indiqué, par exemple « Page 3 ».</li>
-    <li><strong>Images, vidéos, enregistrements</strong> — cherche avec une phrase ce que l'on voit ou entend. Décrire ce qui est visible, comme « coucher de soleil au bord de la mer », donne les meilleurs résultats. Pour l'utiliser, exécutez <code>gkill_server install_tools semantic_image</code> (environ 890 Mo) sur l'ordinateur qui fait tourner gkill, puis de nouveau <code>gkill_server generate_semantic_cache all</code>. La préparation utilise environ 1 Go de mémoire et prend quelques secondes par image ; avec beaucoup de photos, elle peut durer plusieurs jours. Si l'ordinateur a un GPU rapide, il est utilisé automatiquement et la durée est bien plus courte (ajoutez <code>--image_device cpu</code> pour ne pas utiliser le GPU). Avec <code>--max_minutes 60</code>, elle s'arrête au bout de 60 minutes et reprend là où elle en était la fois suivante. Elle commence par le plus récent : les photos récentes peuvent être trouvées avant la fin. Dans Termux, sous Android, exécutez d'abord <code>pkg upgrade</code> (faites de même si un message indique que le modèle de recherche d'images ne fonctionne pas).</li>
+    <li><strong>Images, vidéos, enregistrements</strong> — cherche avec une phrase ce que l'on voit ou entend. Décrire ce qui est visible, comme « coucher de soleil au bord de la mer », donne les meilleurs résultats. Il faut la préparer. Avec le programme d'installation Windows, cochez aussi « Modèle de recherche d'images » dans les étapes ci-dessus. Avec des commandes, exécutez <code>gkill_server install_tools semantic_image</code> (environ 890 Mo) sur l'ordinateur qui fait tourner gkill, puis de nouveau <code>gkill_server generate_semantic_cache all</code>. La préparation utilise environ 1 Go de mémoire et prend quelques secondes par image ; avec beaucoup de photos, elle peut durer plusieurs jours. Si l'ordinateur a un GPU rapide, il est utilisé automatiquement et la durée est bien plus courte (ajoutez <code>--image_device cpu</code> pour ne pas utiliser le GPU). Avec <code>--max_minutes 60</code>, elle s'arrête au bout de 60 minutes et reprend là où elle en était la fois suivante. Elle commence par le plus récent : les photos récentes peuvent être trouvées avant la fin. Dans Termux, sous Android, exécutez d'abord <code>pkg upgrade</code> (faites de même si un message indique que le modèle de recherche d'images ne fonctionne pas).</li>
   </ul>
 
   <h3 id="similar">Trouver des enregistrements similaires à un autre</h3>
@@ -188,6 +198,13 @@
   </table>
   <p>Le fichier exporté se lit seulement : on ne peut ni ajouter ni modifier d'enregistrements, ni poser de tags. Un double-clic sur un enregistrement ouvre son détail, d'où l'on peut aussi suivre les enregistrements associés. Seule la carte est chargée depuis l'extérieur : les trajets apparaissent quand la personne qui a reçu le fichier saisit sa propre clé de carte. La clé saisie n'est pas enregistrée et disparaît à la fermeture de la page.</p>
 
+  <h3 id="switch-page">Je veux passer à un autre écran</h3>
+  <ol>
+    <li>Appuyez sur « Vue du journal de vie ▾ » (le titre de l'écran) dans la barre du haut.</li>
+    <li>Dans le menu qui apparaît, choisissez l'écran à ouvrir.</li>
+  </ol>
+  <p>C'est pareil dans les autres écrans de la Vue détaillée, comme Tâches, Bloc-notes ou Tableau de bord. Les titres de la Vue des enregistrements et de Saihate n'ouvrent pas ce menu.</p>
+
   <h2>Éléments de l'écran</h2>
   <h3>La barre du haut</h3>
   <table>
@@ -203,7 +220,7 @@
     </tr>
     <tr>
       <td><span class="mark">2</span></td>
-      <td>Vue du journal de vie (titre)</td>
+      <td>Vue du journal de vie ▾ (titre)</td>
       <td>Ouvre le menu pour passer à un autre écran (Tâches, Bloc-notes, En cours, Bloc-notes d'entrées de temps, Tableau de bord, Port, Saihate).</td>
     </tr>
     <tr>

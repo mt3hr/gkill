@@ -11,7 +11,7 @@
     <li>Appuyez sur « Ajouter un compte » en haut à droite.</li>
     <li>Saisissez le nom du compte de cette personne dans « Identifiant utilisateur », puis appuyez sur « Ajouter un compte ». En général, ne cochez pas « Créer le compte uniquement (ne pas configurer le stockage) » (voir le tableau ci-dessous).</li>
     <li>La fenêtre « Mot de passe réinitialisé » s'ouvre avec trois adresses : « Local », « Réseau local » et « Global ». Appuyez sur l'adresse adaptée à l'appareil de la personne pour la copier, puis transmettez-la-lui.</li>
-    <li>La personne ouvre l'adresse, saisit deux fois un nouveau mot de passe et appuie sur « Paramètres du mot de passe » : elle peut alors se connecter (voir « J'ai reçu un lien pour redéfinir mon mot de passe » dans l'<a href="login.html">écran de connexion</a>).</li>
+    <li>La personne ouvre l'adresse, saisit deux fois un nouveau mot de passe (au moins 8 caractères) et appuie sur « Paramètres du mot de passe » : elle peut alors se connecter (voir « J'ai reçu un lien pour redéfinir mon mot de passe » dans l'<a href="login.html">écran de connexion</a>).</li>
   </ol>
   <table>
     <tr>
@@ -43,7 +43,7 @@
     <li>Appuyez sur « Réinitialiser le mot de passe » sur la ligne de cette personne.</li>
     <li>« Réinitialiser le mot de passe du compte suivant » s'affiche : appuyez sur « Paramètres du mot de passe ». À partir de ce moment, l'ancien mot de passe ne fonctionne plus.</li>
     <li>La fenêtre « Mot de passe réinitialisé » affiche trois adresses : appuyez sur celle qui convient pour la copier, puis transmettez-la à la personne (voir le tableau ci-dessus).</li>
-    <li>La personne ouvre l'adresse, saisit deux fois un nouveau mot de passe et appuie sur « Paramètres du mot de passe ».</li>
+    <li>La personne ouvre l'adresse, saisit deux fois un nouveau mot de passe (au moins 8 caractères) et appuie sur « Paramètres du mot de passe ».</li>
   </ol>
   <div class="tip">
     <strong>Durée du lien :</strong> le lien ne s'utilise qu'une fois et cesse de fonctionner 72 heures après sa création. L'échéance s'affiche dans « Valable jusqu'au » de la fenêtre. Même après avoir fermé la fenêtre, tant que la personne n'a pas défini son nouveau mot de passe, vous pouvez la rouvrir avec « Mot de passe réinitialisé » sur la même ligne. Une fois le lien expiré, appuyez sur « Régénérer le lien » et transmettez le nouveau lien. Tant qu'elle n'a pas défini de nouveau mot de passe, la personne ne peut pas se connecter.
@@ -55,7 +55,7 @@
     <li>Ouvrez par exemple l'invite de commandes et exécutez <code>gkill_server reset_password admin</code>. Avec le programme d'installation Windows, <code>gkill_server.exe</code> se trouve dans <code>%LOCALAPPDATA%\Programs\gkill</code>.</li>
     <li>La ligne <code>admin : /set_new_password?…</code> s'affiche, à la suite de « パスワードを無効化しました。下記のURLから設定しなおしてください。 » (« Le mot de passe a été invalidé. Redéfinissez-le depuis l'URL ci-dessous. »).</li>
     <li>Dans le navigateur, ouvrez l'adresse de gkill suivie de ce <code>/set_new_password?…</code> (par exemple <code>http://localhost:9999/set_new_password?…</code>).</li>
-    <li>Dans l'écran « Paramètres du mot de passe », saisissez deux fois le nouveau mot de passe, puis appuyez sur « Paramètres du mot de passe ».</li>
+    <li>Dans l'écran « Paramètres du mot de passe », saisissez deux fois le nouveau mot de passe (au moins 8 caractères), puis appuyez sur « Paramètres du mot de passe ».</li>
   </ol>
   <div class="tip">
     <strong>Astuce :</strong> les comptes des autres personnes peuvent aussi être redéfinis de la même façon avec <code>gkill_server reset_password 〈identifiant utilisateur〉</code>. Si gkill tourne avec un dossier de base autre que celui par défaut (le dossier <code>gkill</code> de votre dossier personnel), indiquez-le ainsi : <code>gkill_server --gkill_home_dir "〈dossier de base〉" reset_password admin</code>.

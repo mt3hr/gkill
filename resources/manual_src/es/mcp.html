@@ -2,9 +2,37 @@
   <nav class="breadcrumb"><a href="getting-started.html">Primeros pasos</a> &gt; <span>Integración con IA</span></nav>
   <h1>Integración con IA</h1>
   <p>Si conecta gkill con un asistente de IA como Claude, podrá buscar, añadir y editar su registro de vida conversando.</p>
-  <p>En Windows, para conectarlos basta con marcar una casilla en el instalador (vea «Configuración sencilla (instalador)» más abajo). Las instrucciones que se entregan a la IA (habilidades) se gestionan en «Habilidades» de la pantalla de configuración. El «?» de esa pantalla también abre esta página.</p>
+  <p>En Windows, para conectarlos basta con marcar una casilla en el instalador (<a href="#connect">Quiero conectar una aplicación de IA con gkill</a>). Las instrucciones que se entregan a la IA (habilidades) se gestionan en «Habilidades» de la pantalla de configuración. El «?» de esa pantalla también abre esta página.</p>
 
-  <h2>Qué se puede hacer</h2>
+  <h2>En estos casos</h2>
+
+  <h3 id="connect">Quiero conectar una aplicación de IA con gkill</h3>
+  <p>Si instala gkill con el instalador de Windows, puede registrar gkill en las aplicaciones de IA instaladas en este PC (Claude Desktop, Claude Code, ChatGPT, Codex y Antigravity). No hace falta escribir archivos de configuración a mano.</p>
+  <ol>
+    <li>En la página «Conexión con IA (MCP)» del instalador, marque las aplicaciones de IA que quiere conectar (solo aparecen las instaladas en este PC).</li>
+    <li>Elija qué operaciones permite a la IA. «Solo lectura» (recomendado) solo busca y lee registros; «Lectura y escritura» también puede añadir, editar y eliminar registros.</li>
+    <li>Cuando termine la instalación, vuelva a abrir las aplicaciones de IA.</li>
+  </ol>
+  <p>Para conectar un gkill ya instalado, o para cambiar las aplicaciones conectadas o las operaciones permitidas, vuelva a ejecutar el instalador y elija «Cambiar la conexión con IA». Las aplicaciones desmarcadas dejan de estar registradas. También se quita el registro al desinstalar.</p>
+  <div class="tip">
+    <strong>Consejo:</strong> si Claude Desktop está abierto, vuelve a escribir su archivo de configuración, así que ciérrelo antes de registrarlo. ChatGPT y Codex leen el mismo archivo de configuración, por eso están reunidos en una sola opción. Si después de registrarlo modifica la entrada de gkill desde la aplicación de IA, gkill no quita esa entrada (si no la necesita, bórrela usted).
+  </div>
+  <div class="tip">
+    <strong>Consejo:</strong> este registro se puede usar con las cuentas que entran sin contraseña desde este PC (como la cuenta de la instalación rápida). Para las cuentas que entran con contraseña, añada <code>GKILL_USER</code> y <code>GKILL_PASSWORD_SHA256</code> (o <code>GKILL_PASSWORD</code>) como en «Configuración (Claude Desktop)» más abajo.
+  </div>
+
+  <p>Si no usa el instalador de Windows o la aplicación de IA no aparece en él, siga <a href="#manual">Conectar con archivos de configuración u órdenes</a>, más abajo.</p>
+
+  <h3>Quiero probarlo antes de usar mis registros (datos de ejemplo)</h3>
+  <p>En la carpeta de los datos de ejemplo hay archivos por lotes para conectarlos a las aplicaciones de IA y para desconectarlos. Así puede probar la integración con IA sin usar sus propios registros.</p>
+  <ol>
+    <li>Inicie el gkill de los datos de ejemplo con <code>LAUNCH_GKILL_SAMPLE_DATA.bat</code> (déjelo en marcha mientras lo use desde la IA).</li>
+    <li>Si usa Claude Desktop, ciérrelo y ejecute <code>CONNECT_AI_SAMPLE_DATA.bat</code>. Se registra una conexión de solo lectura (con el nombre de entrada <code>gkill_sample_data</code>) en las aplicaciones de IA instaladas en este PC.</li>
+    <li>Vuelva a abrir la aplicación de IA y pídale algo como «Busca en los datos de ejemplo los registros del viaje».</li>
+    <li>Para desconectarlo, ejecute <code>DISCONNECT_AI_SAMPLE_DATA.bat</code>.</li>
+  </ol>
+
+  <h3>Quiero saber qué puedo pedirle a la IA</h3>
   <table>
     <tr><th>Operación</th><th>Ejemplo</th></tr>
     <tr><td>Buscar registros</td><td>«Muéstrame lo que comí la semana pasada», «Calcula el gasto de este mes»</td></tr>
@@ -20,18 +48,18 @@
     <tr><td>Usar habilidades</td><td>La IA lee las instrucciones (habilidades) registradas en la pantalla de configuración y trabaja siguiendo esos pasos. También puede pedir a la IA que cree o corrija habilidades</td></tr>
   </table>
 
-  <h2>Tipos de conexión</h2>
+  <h3>No quiero que la IA modifique los registros, o quiero cambiar lo que se le permite</h3>
+  <p>En caso de duda, elija «Solo lectura»: la IA no puede modificar ni borrar registros. Para cambiarlo después, vuelva a ejecutar el instalador de Windows, elija «Cambiar la conexión con IA» y, en «Qué puede hacer la IA», escoja «Solo lectura» o «Lectura y escritura». Después reinicie la aplicación de IA.</p>
+  <p>Al conectar con archivos de configuración u órdenes, puede elegir entre estos tres tipos.</p>
   <table>
     <tr><th>Tipo</th><th>Qué se puede hacer</th><th>Comando de inicio</th></tr>
     <tr><td>Solo lectura</td><td>Solo ver y buscar registros. No se puede añadir ni cambiar nada. Puede leer las habilidades</td><td><code>gkill_server mcp --kind read</code></td></tr>
     <tr><td>Solo escritura</td><td>Añadir, actualizar y eliminar registros. También puede obtener los nombres de los repositorios, las etiquetas y los tableros. Además de leer las habilidades, puede crearlas y modificarlas</td><td><code>gkill_server mcp --kind write</code></td></tr>
     <tr><td>Lectura y escritura</td><td>Todo: ver, añadir, actualizar y eliminar. Además de leer las habilidades, puede crearlas y modificarlas</td><td><code>gkill_server mcp --kind readwrite</code></td></tr>
   </table>
-  <p>Si duda, empiece por solo lectura. Así no hay riesgo de que la IA modifique o borre registros.</p>
-  <p>El servidor MCP es parte de gkill_server y se inicia con <code>gkill_server mcp --kind &lt;tipo&gt;</code> (el propio gkill_server tiene que estar en marcha). El destino de la conexión y las credenciales se pueden indicar con variables de entorno, y también con el archivo de configuración <code>configs/gkill_mcp.json</code>, que se crea automáticamente la primera vez que se inicia. Los logs se escriben en <code>logs/gkill_mcp_&lt;tipo&gt;.log</code> (los archivos por nivel usan el mismo prefijo).</p>
   <p>Con cualquier tipo, la IA puede ver la lista de complementos instalados y también recibe, junto con los resultados de búsqueda, el texto de los registros importados por los complementos (vea <a href="plugin.html">Complementos</a>).</p>
 
-  <h2>Habilidades</h2>
+  <h3 id="skills">Quiero que la IA siga unos pasos fijos (habilidades)</h3>
   <p>Las habilidades son instrucciones que se dejan preparadas para la IA (por ejemplo: cómo hacer el resumen semanal, qué etiquetas poner a cierto tipo de registros). Se guardan por usuario, y se pueden usar las mismas habilidades desde cualquier asistente de IA que se conecte. Antes de trabajar, la IA consulta la lista de habilidades y lee las que corresponden.</p>
   <p>En las aplicaciones de IA que admiten recibir habilidades (como las versiones recientes de Claude, Claude Code y VS Code), las habilidades de gkill aparecen automáticamente como habilidades de la aplicación. En las que no lo admiten (como ChatGPT), la IA también puede preguntar a gkill y leer las mismas habilidades. En ningún caso hace falta configurar nada en gkill.</p>
   <p>Una habilidad es una carpeta con <code>SKILL.md</code> en el primer nivel. Al principio de <code>SKILL.md</code> se escriben el nombre y la descripción con la forma siguiente, y después los pasos. En la misma carpeta también se pueden poner otros archivos, como material de referencia, scripts o recursos.</p>
@@ -62,42 +90,23 @@ description: Pasos para preparar el resumen semanal
   </div>
   <p>Las habilidades que en la lista muestran en la descripción «No se puede leer:» seguido de un motivo no se han podido leer, por ejemplo porque falta <code>SKILL.md</code> o porque el nombre y la descripción del principio están mal escritos. Corrija en su equipo el zip «Descargar» y vuelva a subirlo.</p>
 
-  <h2>Intercambio de archivos</h2>
-  <p>La forma de mostrar a la IA los registros de archivos (imágenes, vídeos, documentos) cambia automáticamente según el tipo de conexión.</p>
+  <h3>Quiero enseñar fotos y archivos a la IA</h3>
+  <p>Pídaselo, por ejemplo, así: «Mira las fotos del viaje de la semana pasada y escribe tus impresiones». La forma de entrega depende de la conexión.</p>
   <table>
     <tr><th>Tipo de conexión</th><th>Forma de intercambio</th></tr>
     <tr><td>Conexión local (IA en el mismo PC)</td><td>Se pasa a la IA la ubicación del archivo (la ruta real) y la IA puede leer el archivo directamente.</td></tr>
-    <tr><td>Conexión remota (IA a través de Internet)</td><td>Se emite una URL especial con fecha de caducidad y la IA obtiene el archivo desde esa URL. De las imágenes se entregan tanto la miniatura como el tamaño original. No hace falta publicar el propio gkill.</td></tr>
+    <tr><td>Conexión remota (IA a través de Internet)</td>
+      <td>La IA recibe las imágenes directamente y las ve. También se le entrega el contenido de los demás archivos. En ningún caso hace falta publicar gkill en Internet. Solo si lo pide, por ejemplo «Dame un enlace a la foto», se crea un enlace (URL) con caducidad. Cualquiera puede abrirlo, así que cuide a quién se lo da.</td></tr>
   </table>
   <div class="tip">
     <strong>Consejo:</strong> el límite de tamaño de la transferencia incrustada (por defecto, 8 MB) se ajusta con la variable de entorno <code>GKILL_MCP_MAX_FILE_BYTES</code>, y la caducidad de la URL (por defecto, 1 hora) con <code>GKILL_MCP_FILE_LINK_TTL_MS</code>. El límite de tamaño de la transferencia incrustada también se aplica cuando la IA lee los archivos de una habilidad: los archivos distintos de <code>SKILL.md</code> que superan el límite aparecen en la lista, pero no se entrega su contenido (si lo necesita, sáquelos en su equipo con el zip de «Descargar»). Cuando la IA lee una habilidad sin indicar un archivo (la forma normal de leerla), <code>SKILL.md</code> se entrega completo sea cual sea su tamaño (si se lee indicando <code>SKILL.md</code> como archivo, se aplica el mismo límite que a los demás archivos).
   </div>
 
-  <h2>Configuración sencilla (instalador)</h2>
-  <p>Si instala gkill con el instalador de Windows, puede registrar gkill en las aplicaciones de IA instaladas en este PC (Claude Desktop, Claude Code, ChatGPT, Codex y Antigravity). No hace falta escribir archivos de configuración a mano.</p>
-  <ol>
-    <li>En la página «Conexión con IA (MCP)» del instalador, marque las aplicaciones de IA que quiere conectar (solo aparecen las instaladas en este PC).</li>
-    <li>Elija qué operaciones permite a la IA. «Solo lectura» (recomendado) solo busca y lee registros; «Lectura y escritura» también puede añadir, editar y eliminar registros.</li>
-    <li>Cuando termine la instalación, vuelva a abrir las aplicaciones de IA.</li>
-  </ol>
-  <p>Para conectar un gkill ya instalado, o para cambiar las aplicaciones conectadas o las operaciones permitidas, vuelva a ejecutar el instalador y elija «Cambiar la conexión con IA». Las aplicaciones desmarcadas dejan de estar registradas. También se quita el registro al desinstalar.</p>
-  <div class="tip">
-    <strong>Consejo:</strong> si Claude Desktop está abierto, vuelve a escribir su archivo de configuración, así que ciérrelo antes de registrarlo. ChatGPT y Codex leen el mismo archivo de configuración, por eso están reunidos en una sola opción. Si después de registrarlo modifica la entrada de gkill desde la aplicación de IA, gkill no quita esa entrada (si no la necesita, bórrela usted).
-  </div>
-  <div class="tip">
-    <strong>Consejo:</strong> este registro se puede usar con las cuentas que entran sin contraseña desde este PC (como la cuenta de la instalación rápida). Para las cuentas que entran con contraseña, añada <code>GKILL_USER</code> y <code>GKILL_PASSWORD_SHA256</code> (o <code>GKILL_PASSWORD</code>) como en «Configuración (Claude Desktop)» más abajo.
-  </div>
+  <h2 id="manual">Conectar con archivos de configuración u órdenes</h2>
+  <p>Si ya lo conectó con el instalador, no necesita los pasos siguientes.</p>
+  <p>El servidor MCP es parte de gkill_server y se inicia con <code>gkill_server mcp --kind &lt;tipo&gt;</code> (el propio gkill_server tiene que estar en marcha). El destino de la conexión y las credenciales se pueden indicar con variables de entorno, y también con el archivo de configuración <code>configs/gkill_mcp.json</code>, que se crea automáticamente la primera vez que se inicia. Los logs se escriben en <code>logs/gkill_mcp_&lt;tipo&gt;.log</code> (los archivos por nivel usan el mismo prefijo).</p>
 
-  <h2>Conectar los datos de ejemplo a la IA</h2>
-  <p>En la carpeta de los datos de ejemplo hay archivos por lotes para conectarlos a las aplicaciones de IA y para desconectarlos. Así puede probar la integración con IA sin usar sus propios registros.</p>
-  <ol>
-    <li>Inicie el gkill de los datos de ejemplo con <code>LAUNCH_GKILL_SAMPLE_DATA.bat</code> (déjelo en marcha mientras lo use desde la IA).</li>
-    <li>Si usa Claude Desktop, ciérrelo y ejecute <code>CONNECT_AI_SAMPLE_DATA.bat</code>. Se registra una conexión de solo lectura (con el nombre de entrada <code>gkill_sample_data</code>) en las aplicaciones de IA instaladas en este PC.</li>
-    <li>Vuelva a abrir la aplicación de IA y pídale algo como «Busca en los datos de ejemplo los registros del viaje».</li>
-    <li>Para desconectarlo, ejecute <code>DISCONNECT_AI_SAMPLE_DATA.bat</code>.</li>
-  </ol>
-
-  <h2>Ubicación de los archivos de configuración</h2>
+  <h3>Ubicación de los archivos de configuración</h3>
   <p>Si lo configura a mano, escriba en los archivos siguientes. Después, vuelva a abrir la aplicación de IA.</p>
   <table>
     <tr><th>Aplicación de IA</th><th>Archivo de configuración</th><th>Cómo escribirlo</th></tr>
@@ -110,10 +119,10 @@ description: Pasos para preparar el resumen semanal
     <strong>Consejo:</strong> el gkill_server instalado con el instalador está en <code>%LOCALAPPDATA%\Programs\gkill\gkill_server.exe</code> y no está en el PATH. En <code>command</code> del archivo de configuración, escriba la ruta completa (en JSON, <code>\</code> se escribe doble: <code>\\</code>).
   </div>
 
-  <h2>Configuración (Claude Desktop)</h2>
+  <h3>Configuración (Claude Desktop)</h3>
   <p>Añada lo siguiente al archivo de configuración de Claude Desktop (<code>claude_desktop_config.json</code>).</p>
 
-  <h3>Con una cuenta que entra sin contraseña desde este PC</h3>
+  <p><strong>Con una cuenta que entra sin contraseña desde este PC</strong></p>
   <p>Si la cuenta entra sin contraseña desde este PC, como la cuenta creada con la «Instalación rápida» del instalador, no hace falta <code>env</code>. Solo se puede usar cuando la aplicación de IA y gkill funcionan en el mismo PC.</p>
   <pre><code>{
   "mcpServers": {
@@ -125,7 +134,7 @@ description: Pasos para preparar el resumen semanal
 }</code></pre>
   <p>Si hay 2 o más cuentas que entran sin contraseña, escriba solo <code>"GKILL_USER"</code> en <code>env</code>.</p>
 
-  <h3>Para conectar en solo lectura</h3>
+  <p><strong>Para conectar en solo lectura</strong></p>
   <pre><code>{
   "mcpServers": {
     "gkill": {
@@ -145,7 +154,7 @@ description: Pasos para preparar el resumen semanal
 -join ([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($p)) | ForEach-Object { $_.ToString('x2') })</code></pre>
   <p>En lugar de calcular el hash, puede cambiar la línea de <code>GKILL_PASSWORD_SHA256</code> por <code>"GKILL_PASSWORD": "contraseña"</code> y escribir la contraseña tal cual. gkill la convierte a SHA256 antes de usarla (si escribe las dos, se usa <code>GKILL_PASSWORD_SHA256</code>). Pero la contraseña queda tal cual en el archivo de configuración, así que, si es una contraseña que usa también en otros sitios, use <code>GKILL_PASSWORD_SHA256</code>. <code>GKILL_PASSWORD</code> solo se acepta como variable de entorno (<code>env</code>); no se puede escribir en <code>configs/gkill_mcp.json</code>.</p>
 
-  <h2>Configuración (Claude Code)</h2>
+  <h3>Configuración (Claude Code)</h3>
   <p>Ejecute el siguiente comando en una terminal.</p>
   <pre><code># Añadir en solo lectura (--env va después del nombre y el comando a ejecutar, después de --)
 claude mcp add gkill --scope user \
@@ -160,7 +169,7 @@ claude mcp add gkill --scope user \
     <strong>Consejo:</strong> con una cuenta que entra sin contraseña desde este PC, no hace falta <code>--env</code> (<code>claude mcp add gkill --scope user -- "…\gkill_server.exe" mcp --kind read</code>). Si eligió Claude Code en la «Conexión con IA» del instalador, ya está hecho este mismo registro.
   </div>
 
-  <h2>Usarlo en remoto (conexión HTTP)</h2>
+  <h3>Usarlo en remoto (conexión HTTP)</h3>
   <p>Si la IA no está en el mismo PC, el propio servidor MCP puede escuchar por HTTP para que se conecte una IA a través de Internet. Con este método, la autorización se hace con OAuth al conectar, así que no hace falta publicar el propio gkill en Internet.</p>
   <p>La autorización se hace para cada tipo de conexión (solo lectura, solo escritura, lectura y escritura). Una conexión autorizada como solo lectura no se puede usar tal cual para escribir. Si cambia el tipo, o si una conexión que funcionaba empieza a fallar por «permisos insuficientes», desconéctela en la IA y vuelva a autorizarla.</p>
   <p>Si no se indica, el puerto de escucha es 8808 para solo lectura, 8809 para solo escritura y 8810 para lectura y escritura. Para cambiarlo, indíquelo con <code>MCP_PORT</code>.</p>
@@ -173,6 +182,14 @@ gkill_server mcp --kind readwrite --transport http</code></pre>
   <div class="tip">
     <strong>Consejo:</strong> también se puede publicar el propio servidor gkill en Internet. En ese caso, indique la dirección pública en <code>GKILL_BASE_URL</code> y active TLS (HTTPS) en la <a href="server-config.html">Configuración del servidor</a>.
   </div>
+
+  <h2>Si algo no funciona</h2>
+  <h3>La IA no encuentra los registros de gkill</h3>
+  <ul>
+    <li>Compruebe que gkill está en marcha. Si se abre en el navegador, lo está.</li>
+    <li>Compruebe que cerró y volvió a abrir la aplicación de IA después de conectarla o de cambiar la configuración.</li>
+    <li>Si está conectada pero no encuentra nada, pídale: «Consulta la ayuda de gkill y busca otra vez».</li>
+  </ul>
 
   <h2>Páginas relacionadas</h2>
   <ul>

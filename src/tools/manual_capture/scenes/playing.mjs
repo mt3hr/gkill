@@ -67,7 +67,8 @@ async function startedTitles(page, t, titles) {
 // 打刻を「＋」→「打刻」で始める（終了は空のまま保存する）
 async function startTimeIs(page, t, title) {
   await page.locator(`${FAB} button`).click()
-  await page.locator('.v-overlay--active .v-list .v-list-item', { hasText: t('TIMEIS_APP_NAME') }).first().click()
+  // 部分一致で探すと、先に並んでいる「打刻メモ帳」にも当たる
+  await page.locator('.v-overlay--active .v-list .v-list-item').getByText(t('TIMEIS_APP_NAME'), { exact: true }).click()
   const dialog = page.locator(LAST_DIALOG)
   await dialog.locator('.input.text input').first().waitFor({ state: 'visible' })
   await dialog.locator('.input.text input').first().fill(title)

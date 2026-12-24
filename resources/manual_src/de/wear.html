@@ -4,11 +4,13 @@
   <p>Mit einer Wear-OS-Uhr (z. B. Pixel Watch) können Sie mit Vorlagen des Notizblocks Einträge anlegen, laufende Zeiteinträge beenden und Ihre Stimmung festhalten. Verwenden Sie das, wenn Sie direkt am Handgelenk etwas festhalten möchten, ohne das Smartphone hervorzuholen.</p>
   <p>Sie verwenden zwei Apps: „gkill wear“ auf der Uhr und „gkill wear Companion“ auf dem Smartphone. Die Einträge werden über das Smartphone an gkill weitergeleitet; das Smartphone muss daher in der Nähe und mit der Uhr gekoppelt sein.</p>
 
-  <h2>Was Sie brauchen</h2>
+  <h2>So geht's</h2>
+
+  <h3>Loslegen (was Sie brauchen)</h3>
   <ul>
     <li>Eine Wear-OS-Uhr und ein damit gekoppeltes Android-Smartphone</li>
     <li>Die beiden Apps. Installieren Sie aus den Downloads von gkill <code>gkill_wear_companion_….apk</code> auf dem Smartphone und <code>gkill_wear_watch_….apk</code> auf der Uhr.</li>
-    <li>Ein gkill, das vom Smartphone aus erreichbar ist. Wenn es auf dem PC zu Hause läuft, melden Sie sich mit dem Administratorkonto (<code>admin</code>) an und ändern unter Einstellungen → Servereinstellungen die folgenden drei Punkte („Von anderen Geräten aus nutzen“ in den <a href="server-config.html">Servereinstellungen</a>).
+    <li>Ein gkill, das vom Smartphone aus erreichbar ist. Wenn es auf dem PC zu Hause läuft, melden Sie sich mit dem Administratorkonto (<code>admin</code>) an und ändern unter Einstellungen → Servereinstellungen die folgenden drei Punkte („gkill von anderen Geräten aus nutzen“ in den <a href="server-config.html">Servereinstellungen</a>).
       <ul>
         <li>„Adresse“ auf etwas anderes als <code>127.0.0.1</code> stellen (z. B. <code>:9999</code>)</li>
         <li>„Nur lokalen Zugriff erlauben“ ausschalten</li>
@@ -18,7 +20,7 @@
     <li>Benutzer-ID und Passwort für gkill</li>
   </ul>
 
-  <h2>Einstellungen auf dem Smartphone</h2>
+  <h3>Das Smartphone mit gkill verbinden</h3>
   <div class="figure-side figure-side--stack">
   <figure>
     <img src="images/wear-companion-settings.png" alt="Der Bildschirm „gkill wear Einstellungen“ auf dem Smartphone. Felder für Server-URL, Benutzer-ID und Passwort, das Kontrollkästchen Selbstsigniertes Zertifikat zulassen und die Schaltfläche Speichern &amp; Verbindung testen">
@@ -37,7 +39,7 @@
     Über http:// können Sie sich nur mit einem gkill verbinden, das auf dem Smartphone selbst läuft (<code>localhost</code>, <code>127.0.0.1</code>). Für den PC zu Hause oder externe Server verwenden Sie https://.
   </div>
 
-  <h2>Bedienung auf der Uhr</h2>
+  <h3>Mit der Uhr aufzeichnen oder einen laufenden Zeiteintrag beenden</h3>
   <div class="figure-side figure-side--stack">
   <figure>
     <img src="images/wear-home.png" alt="Der erste Bildschirm der Uhr-App. Die drei Schaltflächen Aufzeichnen, Laufend und Stimmung stehen untereinander">
@@ -52,6 +54,8 @@
   </ul>
   </div>
   </div>
+
+  <h3>Mit der Uhr die Stimmung festhalten</h3>
   <div class="figure-side figure-side--stack">
   <figure>
     <img src="images/wear-mood-confirm.png" alt="Der Bildschirm „Diese Stimmung aufzeichnen?“ auf der Uhr. Dreieinhalb Sterne sind vergeben, darunter die Schaltflächen ✕ und ✓">
@@ -62,14 +66,16 @@
   </div>
   </div>
   <p>Wenn der Eintrag angelegt ist, erscheint „✓ Aufgezeichnet“.</p>
-  <h3>Wenn Sie Vorlagen geändert haben</h3>
+
+  <h3>Eine geänderte Vorlage erscheint nicht auf der Uhr</h3>
   <p>Einmal abgerufene Vorlagen bleiben auf der Uhr gespeichert und werden ab dann angezeigt. Wenn Sie Vorlagen im Einstellungsbildschirm geändert haben, rufen Sie sie mit „🔄 Aktualisieren“ ganz unten in der Liste von „📝 Aufzeichnen“ neu ab. Ist keine Verbindung zum Smartphone möglich, werden die gespeicherten Vorlagen unter der Überschrift „Vorlagen (Cache)“ angezeigt.</p>
 
-  <h2>Anzeigesprache</h2>
-  <p>Die Texte auf den Bildschirmen von Uhr und Smartphone werden entsprechend der Spracheinstellung des Geräts in sieben Sprachen angezeigt (Japanisch, Englisch, Chinesisch, Koreanisch, Spanisch, Französisch, Deutsch). Wenn Sie die Sprache der Uhr ändern, wird auch die Kachel automatisch neu gezeichnet.</p>
-
-  <h2>Wenn Sie denselben Inhalt kurz hintereinander senden</h2>
+  <h3>Es wird gefragt, ob trotzdem gesendet werden soll</h3>
   <p>Wenn Sie denselben Inhalt innerhalb von 30 Minuten schon einmal gesendet haben, werden Sie gefragt: „Derselbe Inhalt wurde gerade gespeichert. Trotzdem senden?“ Das verhindert, dass durch einen wiederholten Übertragungsversuch zwei gleiche Einträge entstehen. Wenn Sie denselben Eintrag absichtlich noch einmal anlegen möchten, wählen Sie „Trotzdem senden“. Liegt das letzte Senden mehr als 30 Minuten zurück, wird ohne Nachfrage gespeichert.</p>
+
+  <h2>Gut zu wissen</h2>
+  <h3>Anzeigesprache</h3>
+  <p>Die Texte auf den Bildschirmen von Uhr und Smartphone werden entsprechend der Spracheinstellung des Geräts in sieben Sprachen angezeigt (Japanisch, Englisch, Chinesisch, Koreanisch, Spanisch, Französisch, Deutsch). Wenn Sie die Sprache der Uhr ändern, wird auch die Kachel automatisch neu gezeichnet.</p>
 
   <h2>Wenn etwas nicht klappt</h2>
   <table>

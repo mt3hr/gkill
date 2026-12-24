@@ -6,9 +6,14 @@ const VIEWPORT = { width: 1280, height: 760 }
 
 const SIDEBAR_BUTTON = '.app_bar .v-app-bar-nav-icon'
 const SIDEBAR = '.v-navigation-drawer'
-const TITLE = '.app_bar .v-toolbar-title span'
-// 上のバーのボタンは左から ☰・詳細表示切替・集計ビュー表示切替・地図表示切替・カレンダー表示切替・？・設定（rykv-view.vue）
-const BAR_BUTTON = (i) => `.app_bar button >> nth=${i}`
+const TITLE = '.app_bar .v-toolbar-title'
+// 上のバーのボタン（rykv-view.vue）。順番で数えると、題名のようなボタンが増えたときにずれるので、アイコンで指定する
+const DETAIL_BUTTON = '.app_bar button:has(.mdi-file-document)'
+const DNOTE_BUTTON = '.app_bar button:has(.mdi-file-chart-outline)'
+const MAP_BUTTON = '.app_bar button:has(.mdi-map)'
+const CALENDAR_BUTTON = '.app_bar button:has(.mdi-calendar)'
+const HELP_BUTTON = '.app_bar button:has(.mdi-help-circle-outline)'
+const SETTINGS_BUTTON = '.app_bar button:has(.mdi-cog)'
 const ADD_COLUMN_BUTTON = '.rykv_add_column_button'
 const FOCUSED_FOOTER = '.focused_list'
 const FAB = '.v-avatar.position-fixed'
@@ -45,12 +50,12 @@ export default [
     markers: [
       { n: 1, selector: SIDEBAR_BUTTON, anchor: 'bottom-right' },
       { n: 2, selector: TITLE, anchor: 'bottom-right' },
-      { n: 3, selector: BAR_BUTTON(1), anchor: 'bottom-left' },
-      { n: 4, selector: BAR_BUTTON(2), anchor: 'bottom-left' },
-      { n: 5, selector: BAR_BUTTON(3), anchor: 'bottom-left' },
-      { n: 6, selector: BAR_BUTTON(4), anchor: 'bottom-left' },
-      { n: 7, selector: BAR_BUTTON(5), anchor: 'bottom-left' },
-      { n: 8, selector: BAR_BUTTON(6), anchor: 'bottom-left' },
+      { n: 3, selector: DETAIL_BUTTON, anchor: 'bottom-left' },
+      { n: 4, selector: DNOTE_BUTTON, anchor: 'bottom-left' },
+      { n: 5, selector: MAP_BUTTON, anchor: 'bottom-left' },
+      { n: 6, selector: CALENDAR_BUTTON, anchor: 'bottom-left' },
+      { n: 7, selector: HELP_BUTTON, anchor: 'bottom-left' },
+      { n: 8, selector: SETTINGS_BUTTON, anchor: 'bottom-left' },
       { n: 9, selector: SIDEBAR, anchor: 'center' },
       { n: 10, selector: ADD_COLUMN_BUTTON, anchor: 'left' },
       { n: 11, selector: FOCUSED_FOOTER, anchor: 'top-left' },

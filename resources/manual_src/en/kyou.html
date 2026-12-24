@@ -25,7 +25,7 @@
   <p>The record's menu only has “Add” items. To correct or remove something, right-click (long-press) the attached tag, text or notification itself. Items such as “Edit Tag”, “Delete Tag” and “Edit Notification” appear. For example, to change the date and time of the next reminder, right-click the notification and choose “Edit Notification”. The list of items is in <a href="records.html#attached">operations on attached items</a>.</p>
 
   <h3>Correct or delete the record itself</h3>
-  <p>Right-click (long-press) the record and choose “Edit” or “Delete”. “History” shows how this record has been changed so far. For records brought in from Git commits or plugins, “Edit”, “History” and “Delete” do not appear.</p>
+  <p>Right-click (long-press) the record and choose “Edit” or “Delete”. “History” shows how this record has been changed so far. What to check before deleting is described in <a href="records.html#delete">I want to delete a record</a>. For Git commits and records brought in by plugins, “Edit” and “Delete” do not appear.</p>
 
   <h3>End a running time entry</h3>
   <p>If what is shown is a time entry with no end date/time, “In Progress” and “End” appear. Press “End” to open the “End Time Entry” screen, check the end date/time, and press “End” (<a href="records.html#timeis">how to start and end time entries</a>).</p>
@@ -130,8 +130,9 @@
   </table>
 
   <h2>If something goes wrong</h2>
-  <h3>Notification alerts do not appear</h3>
+  <h3 id="notification">Notification alerts do not appear</h3>
   <ul>
+    <li>Right-click (long-press) a record to open the “Add Notification” screen, and see whether a reason is shown at the top. If it says “Enable Notification Service” is off, log in with the administrator account (<code>admin</code>) and turn it on in Settings → “Server Settings”.</li>
     <li>Check that notifications from gkill are allowed in your browser or on your smartphone.</li>
     <li>gkill registers to receive alerts when you open one of the Life Log View, Tasks, Notepad, Time Entry Notepad or In Progress screens. If you use only the Record View, Port, Dashboard or Saihate, open the Life Log View or another of those screens once and allow notifications.</li>
     <li>Check the notification's date and time by right-clicking (long-pressing) the notification attached to the record and choosing “Edit Notification”.</li>

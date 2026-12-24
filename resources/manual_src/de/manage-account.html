@@ -11,7 +11,7 @@
     <li>Drücken Sie oben rechts auf „Konto hinzufügen“.</li>
     <li>Geben Sie unter „Benutzer-ID“ den Namen des Kontos dieser Person ein und drücken Sie „Konto hinzufügen“. „Nur Konto erstellen (Speicherort nicht konfigurieren)“ kreuzen Sie normalerweise nicht an (siehe Tabelle unten).</li>
     <li>Das Fenster „Passwort zurückgesetzt“ öffnet sich mit drei Adressen: „Lokal“, „Lokales Netzwerk“ und „Global“. Drücken Sie auf die Adresse, die zum Gerät der Person passt; sie wird kopiert, und Sie geben sie an die Person weiter.</li>
-    <li>Die Person öffnet die Adresse, gibt zweimal ein neues Passwort ein und drückt „Passwort-Einstellungen“. Danach kann sie sich anmelden (siehe „Sie haben einen Link zum Neufestlegen des Passworts erhalten“ unter <a href="login.html">Anmeldebildschirm</a>).</li>
+    <li>Die Person öffnet die Adresse, gibt zweimal ein neues Passwort (mindestens 8 Zeichen) ein und drückt „Passwort-Einstellungen“. Danach kann sie sich anmelden (siehe „Sie haben einen Link zum Neufestlegen des Passworts erhalten“ unter <a href="login.html">Anmeldebildschirm</a>).</li>
   </ol>
   <table>
     <tr>
@@ -43,7 +43,7 @@
     <li>Drücken Sie in der Zeile dieser Person auf „Passwort zurücksetzen“.</li>
     <li>Es erscheint „Passwort des folgenden Kontos zurücksetzen“; drücken Sie „Passwort-Einstellungen“. Ab diesem Moment ist das bisherige Passwort ungültig.</li>
     <li>Im Fenster „Passwort zurückgesetzt“ stehen drei Adressen. Drücken Sie auf die passende, um sie zu kopieren, und geben Sie sie an die Person weiter (siehe Tabelle oben).</li>
-    <li>Die Person öffnet die Adresse, gibt zweimal ein neues Passwort ein und drückt „Passwort-Einstellungen“.</li>
+    <li>Die Person öffnet die Adresse, gibt zweimal ein neues Passwort (mindestens 8 Zeichen) ein und drückt „Passwort-Einstellungen“.</li>
   </ol>
   <div class="tip">
     <strong>Gültigkeit des Links:</strong> Der Link ist nur einmal verwendbar und wird 72 Stunden nach der Ausstellung ungültig. Das Ablaufdatum steht im Fenster unter „Gültig bis“. Auch nach dem Schließen des Fensters können Sie es, solange die Person noch kein neues Passwort festgelegt hat, in derselben Zeile über „Passwort zurückgesetzt“ erneut öffnen. Ist der Link abgelaufen, drücken Sie „Link neu ausstellen“ und geben den neuen Link weiter. Bis ein neues Passwort festgelegt ist, kann sich die Person nicht anmelden.
@@ -55,7 +55,7 @@
     <li>Öffnen Sie z. B. die Eingabeaufforderung und führen Sie <code>gkill_server reset_password admin</code> aus. Bei einer Installation mit dem Windows-Installationsprogramm liegt <code>gkill_server.exe</code> unter <code>%LOCALAPPDATA%\Programs\gkill</code>.</li>
     <li>Nach der Meldung „パスワードを無効化しました。下記のURLから設定しなおしてください。“ (das Passwort wurde deaktiviert; legen Sie es über die folgende URL neu fest) erscheint eine Zeile <code>admin : /set_new_password?…</code>.</li>
     <li>Öffnen Sie im Browser die Adresse von gkill mit angehängtem <code>/set_new_password?…</code> (z. B. <code>http://localhost:9999/set_new_password?…</code>).</li>
-    <li>Geben Sie im Bildschirm „Passwort-Einstellungen“ zweimal ein neues Passwort ein und drücken Sie „Passwort-Einstellungen“.</li>
+    <li>Geben Sie im Bildschirm „Passwort-Einstellungen“ zweimal ein neues Passwort (mindestens 8 Zeichen) ein und drücken Sie „Passwort-Einstellungen“.</li>
   </ol>
   <div class="tip">
     <strong>Tipp:</strong> Auch die Konten anderer Personen lassen sich auf dieselbe Weise mit <code>gkill_server reset_password 〈Benutzer-ID〉</code> neu festlegen. Wenn Sie gkill mit einem anderen Basisordner als dem Standard (<code>gkill</code> in Ihrem Benutzerordner) betreiben, geben Sie ihn wie in <code>gkill_server --gkill_home_dir "〈Basisordner〉" reset_password admin</code> an.

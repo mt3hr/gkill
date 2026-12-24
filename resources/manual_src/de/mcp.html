@@ -2,9 +2,37 @@
   <nav class="breadcrumb"><a href="getting-started.html">Erste Schritte</a> &gt; <span>KI-Integration</span></nav>
   <h1>KI-Integration</h1>
   <p>Wenn Sie gkill mit einem KI-Assistenten wie Claude verbinden, können Sie Ihr Lebenslog im Gespräch durchsuchen, ergänzen und bearbeiten.</p>
-  <p>Unter Windows genügt zum Verbinden ein Häkchen im Installationsprogramm (siehe unten „Einfache Einrichtung (Installationsprogramm)“). Die Anleitungen (Skills), die Sie der KI mitgeben, verwalten Sie in den Einstellungen unter „Skills“. Auch „?“ auf diesem Bildschirm öffnet diese Seite.</p>
+  <p>Unter Windows genügt zum Verbinden ein Häkchen im Installationsprogramm (<a href="#connect">Eine KI-App mit gkill verbinden</a>). Die Anleitungen (Skills), die Sie der KI mitgeben, verwalten Sie in den Einstellungen unter „Skills“. Auch „?“ auf diesem Bildschirm öffnet diese Seite.</p>
 
-  <h2>Was möglich ist</h2>
+  <h2>So geht's</h2>
+
+  <h3 id="connect">Eine KI-App mit gkill verbinden</h3>
+  <p>Wenn Sie gkill mit dem Windows-Installationsprogramm installieren, können Sie gkill in den auf diesem PC installierten KI-Apps (Claude Desktop, Claude Code, ChatGPT, Codex, Antigravity) registrieren. Einstellungsdateien müssen Sie nicht von Hand schreiben.</p>
+  <ol>
+    <li>Kreuzen Sie auf der Seite „KI-Verbindung (MCP)“ des Installationsprogramms die KI-Apps an, die verbunden werden sollen (es erscheinen nur auf diesem PC installierte Apps).</li>
+    <li>Wählen Sie, was die KI darf. „Nur lesen“ (empfohlen) sucht und liest nur Einträge, „Lesen und schreiben“ kann Einträge auch hinzufügen, bearbeiten und löschen.</li>
+    <li>Öffnen Sie nach der Installation die KI-Apps erneut.</li>
+  </ol>
+  <p>Um ein bereits installiertes gkill zu verbinden oder die verbundenen Apps bzw. die erlaubten Aktionen zu ändern, führen Sie das Installationsprogramm erneut aus und wählen „KI-Verbindung ändern“. Bei Apps, deren Häkchen Sie entfernen, wird die Registrierung entfernt. Auch bei der Deinstallation wird sie entfernt.</p>
+  <div class="tip">
+    <strong>Tipp:</strong> Claude Desktop schreibt die Einstellungsdatei zurück, solange es läuft; beenden Sie es daher vor der Registrierung. ChatGPT und Codex lesen dieselbe Einstellungsdatei und sind deshalb zu einer Auswahl zusammengefasst. Wenn Sie den gkill-Eintrag nach der Registrierung in der KI-App selbst ändern, entfernt gkill diesen Eintrag nicht (löschen Sie ihn bei Bedarf selbst).
+  </div>
+  <div class="tip">
+    <strong>Tipp:</strong> Diese Registrierung funktioniert mit Konten, in die Sie von diesem PC aus ohne Passwort gelangen (etwa das Konto aus der Schnellinstallation). Bei Konten mit Passwort ergänzen Sie wie unten unter „Einrichtung“ beschrieben <code>GKILL_USER</code> und <code>GKILL_PASSWORD_SHA256</code> (oder <code>GKILL_PASSWORD</code>).
+  </div>
+
+  <p>Wenn Sie das Windows-Installationsprogramm nicht verwenden oder die KI-App dort nicht aufgeführt ist, folgen Sie unten <a href="#manual">Mit Einstellungsdateien oder Befehlen verbinden</a>.</p>
+
+  <h3>Erst einmal ausprobieren, ohne die eigenen Einträge (Beispieldaten)</h3>
+  <p>Im Ordner der Beispieldaten gibt es Batchdateien zum Verbinden mit KI-Apps und zum Trennen. So können Sie die KI-Integration ausprobieren, ohne Ihre eigenen Einträge zu verwenden.</p>
+  <ol>
+    <li>Starten Sie gkill mit den Beispieldaten über <code>LAUNCH_GKILL_SAMPLE_DATA.bat</code> (lassen Sie es laufen, solange Sie es aus der KI verwenden).</li>
+    <li>Wenn Sie Claude Desktop verwenden, beenden Sie es und führen dann <code>CONNECT_AI_SAMPLE_DATA.bat</code> aus. In den auf diesem PC installierten KI-Apps wird eine Verbindung nur zum Lesen (Eintragsname <code>gkill_sample_data</code>) registriert.</li>
+    <li>Öffnen Sie die KI-App erneut und bitten Sie etwa: „Suche in den Beispieldaten nach Einträgen über Reisen“.</li>
+    <li>Zum Trennen führen Sie <code>DISCONNECT_AI_SAMPLE_DATA.bat</code> aus.</li>
+  </ol>
+
+  <h3>Was kann ich die KI tun lassen?</h3>
   <table>
     <tr><th>Aktion</th><th>Beispiel</th></tr>
     <tr><td>Einträge suchen</td><td>„Zeig mir meine Mittagessen von letzter Woche“, „Fasse meine Ausgaben in diesem Monat zusammen“</td></tr>
@@ -20,18 +48,18 @@
     <tr><td>Skills verwenden</td><td>Die KI liest die in den Einstellungen registrierten Anleitungen (Skills) und arbeitet nach den darin beschriebenen Schritten. Sie können die KI Skills auch anlegen oder überarbeiten lassen</td></tr>
   </table>
 
-  <h2>Arten der Verbindung</h2>
+  <h3>Die KI soll nichts ändern, oder: erlaubte Aktionen umstellen</h3>
+  <p>Im Zweifel wählen Sie „Nur lesen“: Die KI kann dann nichts ändern oder löschen. Zum späteren Ändern führen Sie das Windows-Installationsprogramm erneut aus, wählen „KI-Verbindung ändern“ und unter „Was die KI darf“ entweder „Nur lesen“ oder „Lesen und schreiben“. Starten Sie danach die KI-App neu.</p>
+  <p>Beim Verbinden mit Einstellungsdateien oder Befehlen haben Sie die Wahl zwischen diesen drei Arten.</p>
   <table>
     <tr><th>Art</th><th>Was möglich ist</th><th>Startbefehl</th></tr>
     <tr><td>Nur lesen</td><td>Einträge nur ansehen und suchen; Hinzufügen und Ändern ist nicht möglich. Skills können gelesen werden</td><td><code>gkill_server mcp --kind read</code></td></tr>
     <tr><td>Nur schreiben</td><td>Einträge hinzufügen, ändern und löschen. Außerdem lassen sich die Namen von Ablagen, Tags und Boards abrufen. Skills können gelesen und auch angelegt und überarbeitet werden</td><td><code>gkill_server mcp --kind write</code></td></tr>
     <tr><td>Lesen und schreiben</td><td>Ansehen, Hinzufügen, Ändern und Löschen. Skills können gelesen und auch angelegt und überarbeitet werden</td><td><code>gkill_server mcp --kind readwrite</code></td></tr>
   </table>
-  <p>Im Zweifel beginnen Sie mit „Nur lesen“. Dann müssen Sie nicht befürchten, dass die KI Einträge ändert oder löscht.</p>
-  <p>Der MCP-Server ist ein Teil von gkill_server und wird mit <code>gkill_server mcp --kind &lt;Art&gt;</code> gestartet (gkill_server selbst muss laufen). Ziel und Zugangsdaten lassen sich außer über Umgebungsvariablen auch in der Einstellungsdatei <code>configs/gkill_mcp.json</code> angeben, die beim ersten Start automatisch erzeugt wird. Protokolle werden in <code>logs/gkill_mcp_&lt;Art&gt;.log</code> geschrieben (die Dateien je Protokollstufe haben dasselbe Präfix).</p>
   <p>Bei jeder Art kann die KI die Liste der installierten Plugins sehen und den Inhalt der von Plugins importierten Einträge zusammen mit den Suchergebnissen erhalten (<a href="plugin.html">Plugins</a>).</p>
 
-  <h2>Skills</h2>
+  <h3 id="skills">Die KI nach festen Schritten arbeiten lassen (Skills)</h3>
   <p>Skills sind Anleitungen, die Sie der KI mitgeben (z. B. wie eine Wochenzusammenfassung erstellt wird oder welche Tags eine bestimmte Art von Eintrag bekommt). Sie werden je Benutzer gespeichert, und Sie können dieselben Skills verwenden, gleich mit welchem KI-Assistenten Sie sich verbinden. Vor der Arbeit prüft die KI die Liste der Skills und liest die passenden, bevor sie loslegt.</p>
   <p>In KI-Apps, die Skills empfangen können (etwa neuere Versionen von Claude, Claude Code und VS Code), erscheinen die Skills von gkill automatisch als Skills der App. In anderen Apps (etwa ChatGPT) kann die KI weiterhin bei gkill nachfragen und dieselben Skills lesen. In gkill ist dafür nichts einzustellen.</p>
   <p>Ein Skill ist ein Ordner mit einer <code>SKILL.md</code> an oberster Stelle. Schreiben Sie an den Anfang der <code>SKILL.md</code> Name und Beschreibung in der folgenden Form und dahinter die Schritte. Weitere Dateien wie Referenzmaterial, Skripte oder Ressourcen können Sie in denselben Ordner legen.</p>
@@ -62,42 +90,23 @@ description: Schritte zum Erstellen der Wochenzusammenfassung
   </div>
   <p>Steht in der Liste der Skills im Feld der Beschreibung „Nicht lesbar:“ mit einem Grund, konnte der Skill nicht gelesen werden, etwa weil die <code>SKILL.md</code> fehlt oder Name und Beschreibung am Anfang falsch geschrieben sind. Überarbeiten Sie die mit „Herunterladen“ gespeicherte zip lokal und laden Sie sie erneut hoch.</p>
 
-  <h2>Übergabe von Dateien</h2>
-  <p>Wie Dateieinträge (Bilder, Videos, Dokumente) der KI gezeigt werden, wird je nach Verbindungsart automatisch umgeschaltet.</p>
+  <h3>Der KI Fotos und Dateien zeigen</h3>
+  <p>Bitten Sie zum Beispiel: „Sieh dir die Fotos der Reise von letzter Woche an und schreib deine Eindrücke auf“. Wie die Dateien zur KI gelangen, hängt von der Verbindung ab.</p>
   <table>
     <tr><th>Verbindungsart</th><th>Übergabe</th></tr>
     <tr><td>Lokale Verbindung (KI auf demselben PC)</td><td>Der Speicherort der Datei (tatsächlicher Pfad) wird an die KI übergeben, und die KI liest die Datei direkt.</td></tr>
-    <tr><td>Entfernte Verbindung (KI über das Internet)</td><td>Es wird eine eigene, zeitlich begrenzte URL ausgestellt, über die die KI die Datei abruft. Bei Bildern werden sowohl ein Vorschaubild als auch das Original übergeben. gkill selbst muss dafür nicht öffentlich erreichbar sein.</td></tr>
+    <tr><td>Entfernte Verbindung (KI über das Internet)</td>
+      <td>Bilder erhält die KI direkt und sieht sie sich an. Auch der Inhalt anderer Dateien wird ihr übergeben. Dafür muss gkill nicht im Internet erreichbar sein. Nur wenn Sie darum bitten, etwa „Gib mir einen Link zum Foto“, wird ein zeitlich begrenzter Link (URL) erstellt. Jeder kann ihn öffnen; achten Sie darauf, wem Sie ihn geben.</td></tr>
   </table>
   <div class="tip">
     <strong>Tipp:</strong> Die Größenobergrenze für eingebettete Übertragungen (standardmäßig 8 MB) stellen Sie mit der Umgebungsvariablen <code>GKILL_MCP_MAX_FILE_BYTES</code> ein, die Gültigkeitsdauer der URLs (standardmäßig 1 Stunde) mit <code>GKILL_MCP_FILE_LINK_TTL_MS</code>. Die Größenobergrenze für eingebettete Übertragungen gilt auch, wenn die KI Dateien eines Skills liest: Dateien außer <code>SKILL.md</code>, die die Grenze überschreiten, erscheinen zwar in der Liste, ihr Inhalt wird aber nicht übergeben (holen Sie sie bei Bedarf über die zip von „Herunterladen“ zu sich). Die <code>SKILL.md</code> wird vollständig übergeben, unabhängig von ihrer Größe, wenn die KI einen Skill ohne Angabe einer Datei liest (der übliche Weg); gibt die KI die <code>SKILL.md</code> ausdrücklich als Datei an, gilt dieselbe Grenze wie für andere Dateien.
   </div>
 
-  <h2>Einfache Einrichtung (Installationsprogramm)</h2>
-  <p>Wenn Sie gkill mit dem Windows-Installationsprogramm installieren, können Sie gkill in den auf diesem PC installierten KI-Apps (Claude Desktop, Claude Code, ChatGPT, Codex, Antigravity) registrieren. Einstellungsdateien müssen Sie nicht von Hand schreiben.</p>
-  <ol>
-    <li>Kreuzen Sie auf der Seite „KI-Verbindung (MCP)“ des Installationsprogramms die KI-Apps an, die verbunden werden sollen (es erscheinen nur auf diesem PC installierte Apps).</li>
-    <li>Wählen Sie, was die KI darf. „Nur lesen“ (empfohlen) sucht und liest nur Einträge, „Lesen und schreiben“ kann Einträge auch hinzufügen, bearbeiten und löschen.</li>
-    <li>Öffnen Sie nach der Installation die KI-Apps erneut.</li>
-  </ol>
-  <p>Um ein bereits installiertes gkill zu verbinden oder die verbundenen Apps bzw. die erlaubten Aktionen zu ändern, führen Sie das Installationsprogramm erneut aus und wählen „KI-Verbindung ändern“. Bei Apps, deren Häkchen Sie entfernen, wird die Registrierung entfernt. Auch bei der Deinstallation wird sie entfernt.</p>
-  <div class="tip">
-    <strong>Tipp:</strong> Claude Desktop schreibt die Einstellungsdatei zurück, solange es läuft; beenden Sie es daher vor der Registrierung. ChatGPT und Codex lesen dieselbe Einstellungsdatei und sind deshalb zu einer Auswahl zusammengefasst. Wenn Sie den gkill-Eintrag nach der Registrierung in der KI-App selbst ändern, entfernt gkill diesen Eintrag nicht (löschen Sie ihn bei Bedarf selbst).
-  </div>
-  <div class="tip">
-    <strong>Tipp:</strong> Diese Registrierung funktioniert mit Konten, in die Sie von diesem PC aus ohne Passwort gelangen (etwa das Konto aus der Schnellinstallation). Bei Konten mit Passwort ergänzen Sie wie unten unter „Einrichtung“ beschrieben <code>GKILL_USER</code> und <code>GKILL_PASSWORD_SHA256</code> (oder <code>GKILL_PASSWORD</code>).
-  </div>
+  <h2 id="manual">Mit Einstellungsdateien oder Befehlen verbinden</h2>
+  <p>Wenn Sie die Verbindung mit dem Installationsprogramm hergestellt haben, brauchen Sie die folgenden Schritte nicht.</p>
+  <p>Der MCP-Server ist ein Teil von gkill_server und wird mit <code>gkill_server mcp --kind &lt;Art&gt;</code> gestartet (gkill_server selbst muss laufen). Ziel und Zugangsdaten lassen sich außer über Umgebungsvariablen auch in der Einstellungsdatei <code>configs/gkill_mcp.json</code> angeben, die beim ersten Start automatisch erzeugt wird. Protokolle werden in <code>logs/gkill_mcp_&lt;Art&gt;.log</code> geschrieben (die Dateien je Protokollstufe haben dasselbe Präfix).</p>
 
-  <h2>Beispieldaten mit der KI verbinden</h2>
-  <p>Im Ordner der Beispieldaten gibt es Batchdateien zum Verbinden mit KI-Apps und zum Trennen. So können Sie die KI-Integration ausprobieren, ohne Ihre eigenen Einträge zu verwenden.</p>
-  <ol>
-    <li>Starten Sie gkill mit den Beispieldaten über <code>LAUNCH_GKILL_SAMPLE_DATA.bat</code> (lassen Sie es laufen, solange Sie es aus der KI verwenden).</li>
-    <li>Wenn Sie Claude Desktop verwenden, beenden Sie es und führen dann <code>CONNECT_AI_SAMPLE_DATA.bat</code> aus. In den auf diesem PC installierten KI-Apps wird eine Verbindung nur zum Lesen (Eintragsname <code>gkill_sample_data</code>) registriert.</li>
-    <li>Öffnen Sie die KI-App erneut und bitten Sie etwa: „Suche in den Beispieldaten nach Einträgen über Reisen“.</li>
-    <li>Zum Trennen führen Sie <code>DISCONNECT_AI_SAMPLE_DATA.bat</code> aus.</li>
-  </ol>
-
-  <h2>Speicherort der Einstellungsdateien</h2>
+  <h3>Speicherort der Einstellungsdateien</h3>
   <p>Wenn Sie von Hand einrichten, schreiben Sie in die folgenden Dateien. Öffnen Sie die KI-App danach erneut.</p>
   <table>
     <tr><th>KI-App</th><th>Einstellungsdatei</th><th>Schreibweise</th></tr>
@@ -110,10 +119,10 @@ description: Schritte zum Erstellen der Wochenzusammenfassung
     <strong>Tipp:</strong> Das mit dem Installationsprogramm installierte gkill_server liegt unter <code>%LOCALAPPDATA%\Programs\gkill\gkill_server.exe</code> und ist nicht im PATH. Schreiben Sie in den <code>command</code> der Einstellungsdatei den vollständigen Pfad (in JSON wird <code>\</code> verdoppelt zu <code>\\</code>).
   </div>
 
-  <h2>Einrichtung (Claude Desktop)</h2>
+  <h3>Einrichtung (Claude Desktop)</h3>
   <p>Ergänzen Sie die Einstellungsdatei von Claude Desktop (<code>claude_desktop_config.json</code>) um Folgendes.</p>
 
-  <h3>Bei einem Konto, in das Sie von diesem PC aus ohne Passwort gelangen</h3>
+  <p><strong>Bei einem Konto, in das Sie von diesem PC aus ohne Passwort gelangen</strong></p>
   <p>Bei einem Konto, in das Sie von diesem PC aus ohne Passwort gelangen, etwa dem mit der „Schnellinstallation“ des Installationsprogramms angelegten, brauchen Sie kein <code>env</code>. Das funktioniert nur, wenn die KI-App und gkill auf demselben PC laufen.</p>
   <pre><code>{
   "mcpServers": {
@@ -125,7 +134,7 @@ description: Schritte zum Erstellen der Wochenzusammenfassung
 }</code></pre>
   <p>Gibt es zwei oder mehr Konten, in die Sie ohne Passwort gelangen, schreiben Sie in <code>env</code> nur <code>"GKILL_USER"</code>.</p>
 
-  <h3>Verbindung nur zum Lesen</h3>
+  <p><strong>Verbindung nur zum Lesen</strong></p>
   <pre><code>{
   "mcpServers": {
     "gkill": {
@@ -145,7 +154,7 @@ description: Schritte zum Erstellen der Wochenzusammenfassung
 -join ([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($p)) | ForEach-Object { $_.ToString('x2') })</code></pre>
   <p>Statt einen Hashwert zu erzeugen, können Sie die Zeile <code>GKILL_PASSWORD_SHA256</code> auch durch <code>"GKILL_PASSWORD": "Passwort"</code> ersetzen und das Passwort direkt eintragen. gkill bildet dann selbst den SHA256-Hash (stehen beide da, wird <code>GKILL_PASSWORD_SHA256</code> verwendet). Da das Passwort dann im Klartext in der Einstellungsdatei steht, verwenden Sie <code>GKILL_PASSWORD_SHA256</code>, wenn Sie das Passwort auch anderswo nutzen. <code>GKILL_PASSWORD</code> wird nur als Umgebungsvariable (<code>env</code>) angenommen und kann nicht in <code>configs/gkill_mcp.json</code> stehen.</p>
 
-  <h2>Einrichtung (Claude Code)</h2>
+  <h3>Einrichtung (Claude Code)</h3>
   <p>Führen Sie im Terminal den folgenden Befehl aus.</p>
   <pre><code># Nur zum Lesen hinzufügen (--env steht hinter dem Namen, der auszuführende Befehl hinter --)
 claude mcp add gkill --scope user \
@@ -160,7 +169,7 @@ claude mcp add gkill --scope user \
     <strong>Tipp:</strong> Bei einem Konto, in das Sie von diesem PC aus ohne Passwort gelangen, brauchen Sie kein <code>--env</code> (<code>claude mcp add gkill --scope user -- "…\gkill_server.exe" mcp --kind read</code>). Wenn Sie in der „KI-Verbindung“ des Installationsprogramms Claude Code gewählt haben, ist genau diese Registrierung bereits erledigt.
   </div>
 
-  <h2>Aus der Ferne verwenden (HTTP-Verbindung)</h2>
+  <h3>Aus der Ferne verwenden (HTTP-Verbindung)</h3>
   <p>Läuft die KI nicht auf demselben PC, können Sie den MCP-Server selbst per HTTP lauschen lassen und sich mit einer KI über das Internet verbinden. Bei dieser Methode erfolgt beim Verbinden eine Autorisierung per OAuth; gkill selbst muss daher nicht im Internet öffentlich erreichbar sein.</p>
   <p>Die Autorisierung erfolgt je Art der Verbindung (nur lesen, zum Schreiben, lesen und schreiben). Eine als „nur lesen“ autorisierte Verbindung lässt sich nicht einfach zum Schreiben verwenden. Wenn Sie die Art ändern oder eine bisher funktionierende Verbindung mit dem Grund „unzureichende Berechtigung“ fehlschlägt, trennen Sie die Verbindung auf Seiten der KI und autorisieren Sie erneut.</p>
   <p>Ohne eigene Angabe lauscht „Nur lesen“ auf Port 8808, „Nur schreiben“ auf 8809 und „Lesen und schreiben“ auf 8810. Zum Ändern geben Sie <code>MCP_PORT</code> an.</p>
@@ -173,6 +182,14 @@ gkill_server mcp --kind readwrite --transport http</code></pre>
   <div class="tip">
     <strong>Tipp:</strong> Sie können auch den gkill-Server selbst im Internet öffentlich zugänglich machen. Geben Sie dann unter <code>GKILL_BASE_URL</code> die öffentliche Adresse an und aktivieren Sie in den <a href="server-config.html">Servereinstellungen</a> TLS (HTTPS).
   </div>
+
+  <h2>Wenn etwas nicht klappt</h2>
+  <h3>Die KI findet keine gkill-Einträge</h3>
+  <ul>
+    <li>Prüfen Sie, ob gkill läuft. Wenn es sich im Browser öffnen lässt, läuft es.</li>
+    <li>Prüfen Sie, ob Sie die KI-App nach dem Verbinden oder nach einer Änderung beendet und neu geöffnet haben.</li>
+    <li>Ist sie verbunden, findet aber nichts, bitten Sie: „Sieh in der gkill-Hilfe nach und such noch einmal“.</li>
+  </ul>
 
   <h2>Verwandte Seiten</h2>
   <ul>

@@ -17,8 +17,8 @@ import { chromium } from '@playwright/test'
 import { SRC_DIR } from '../manual_build.mjs'
 import { outputPath, parseCaptureArgs } from './capture_lib.mjs'
 import {
-  COMPANION_ACTIVITY, MOOD_VALUE, WATCH_ACTIVITY, WEAR_LOCALES, WEAR_PACKAGE, center, companionClip, isWatch, moodTapTarget,
-  parseAdbDevices, parseUiNodes, watchEntries,
+  COMPANION_ACTIVITY, MOOD_VALUE, WATCH_ACTIVITY, WEAR_LOCALES, WEAR_PACKAGE, center, companionClip, isLockScreenShown, isWatch,
+  moodTapTarget, parseAdbDevices, parseUiNodes, watchEntries,
 } from './wear_lib.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
@@ -122,7 +122,21 @@ function setLocale(serial, lang) {
   shell(serial, 'am', 'force-stop', WEAR_PACKAGE)
 }
 
+// ロック画面が出たままでも画面の部品は読めてしまい、撮った画像にはロック画面だけが写る（起動直後の1枚目で起きた）。
+// 外れたことを確かめてから撮る
+async function dismissLockScreen(serial, timeoutMs = 15000) {
+  const until = Date.now() + timeoutMs
+  while (Date.now() < until) {
+    shell(serial, 'input', 'keyevent', 'KEYCODE_WAKEUP')
+    shell(serial, 'wm', 'dismiss-keyguard')
+    await sleep(1000)
+    if (!isLockScreenShown(shell(serial, 'dumpsys', 'window'))) return
+  }
+  throw new Error('スマートフォンのロック画面を外せなかった')
+}
+
 async function capturePhone(page, serial, lang, options) {
+  await dismissLockScreen(serial)
   setLocale(serial, lang)
   shell(serial, 'am', 'start', '-W', '-n', COMPANION_ACTIVITY)
   const clip = await waitFor(serial, (nodes) => companionClip(nodes, screenWidth(serial)), 'スマートフォンの設定画面')

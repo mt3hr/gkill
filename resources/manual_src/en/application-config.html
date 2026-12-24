@@ -13,7 +13,7 @@
     <li>To quit without saving, press “Cancel”. “Language” and “Dark Theme” also go back to how they were.</li>
   </ol>
   <div class="tip">
-    <strong>Tip:</strong> Screens opened with buttons such as “Tag Structure” also have “Apply”. Pressing “Apply” there alone does not save anything yet. When you are back on the Settings screen, press “Apply” on the Settings screen too.
+    <strong>Tip:</strong> Screens opened with buttons such as “Tag Structure” also have “Apply”. Pressing “Apply” there alone does not save anything yet. When you are back on the Settings screen, press “Apply” on the Settings screen too. Until you do, “Your changes are not saved yet. Press "Apply" on this screen to save them.” stays in yellow near the buttons at the bottom.
   </div>
 
   <h3>Change the display language</h3>
@@ -124,6 +124,14 @@
   </ol>
   <p>The admin account's password is the one you set in “Admin Password” on the screen where you first registered an account. If you do not know it, see “If something goes wrong” below.</p>
 
+  <h3>Log out</h3>
+  <ol>
+    <li>Open the settings screen in the detailed view. The settings screen of the Record View has no logout button, so press “Switch to the detailed view” first and then open the settings again.</li>
+    <li>Press “Logout” at the top right (the icon with an arrow leaving a door).</li>
+    <li>When asked “Are you sure you want to logout?”, press “Logout”.</li>
+  </ol>
+  <p>The same icon is also at the top right of the <a href="saihate.html">Saihate screen</a>.</p>
+
   <h2>What's on the screen</h2>
 
   <h3>Detailed view Settings screen</h3>
@@ -203,7 +211,7 @@
     </tr>
     <tr>
       <td>Lowest closeness shown when searching by meaning (-1 to 1; leave empty for the standard value)</td>
-      <td>Sets how close in content a record must be to appear when you search by meaning, as a number from -1 to 1. A larger number shows only closer records. If left empty, the standard value shown faintly in the box is used. Appears only when the model for searching by meaning is installed (<a href="rykv.html#meaning">how to search by meaning</a>).</td>
+      <td>Sets how close in content a record must be to appear when you search with “Meaning” in the “Keyword” field, as a number from -1 to 1. A larger number shows only closer records. If left empty, the standard value shown faintly in the box is used. Appears only when the model for searching by meaning is installed (<a href="rykv.html#meaning">how to search by meaning</a>).</td>
     </tr>
     <tr>
       <td>Meaning search status</td>
@@ -341,6 +349,26 @@
   </ul>
 
   <h2>If something goes wrong</h2>
+  <h3>Nothing happens when I press “Apply”, “Reload” or “Logout”</h3>
+  <p>So that you do not lose unfinished changes, gkill stops and shows the reason in these cases.</p>
+  <table>
+    <tr>
+      <th>Message</th>
+      <th>What to do</th>
+    </tr>
+    <tr>
+      <td>“An editing window is still open. Press “Apply” in it or close it, then try again.”</td>
+      <td>A screen opened from the settings, such as “Tag Structure” or “Server Settings”, is still open. Press “Apply” on it, or close it with “×”.</td>
+    </tr>
+    <tr>
+      <td>“There are unsaved changes. Save them with “Apply”, or close with “Cancel” and open the settings again, then try again.”</td>
+      <td>Press “Apply” on the settings screen to keep the changes, or “Cancel” to discard them. Then open the settings again and press “Reload” or “Logout”.</td>
+    </tr>
+    <tr>
+      <td>“Enter a number from -1 to 1 for the lowest closeness when searching by meaning”</td>
+      <td>Change that field to a number from -1 to 1, or empty it, and then press “Apply”. If empty, the standard value is used.</td>
+    </tr>
+  </table>
   <h3>A setting I changed has gone back</h3>
   <p>Check that you pressed “Apply” on the Settings screen. “Apply” on a screen such as “Tag Structure” alone does not save. Closing with “Cancel” or × discards the changes.</p>
   <h3>The list stays empty when I open Life Log View or Tasks</h3>

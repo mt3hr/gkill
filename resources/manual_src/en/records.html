@@ -46,13 +46,13 @@
     <li><strong>Tag</strong> — A label such as “work” or “walk”. To add several, separate them with “,” (the Japanese “、” also works). “Add tag from history” below the field shows tags you have recently used in this browser; press one to add it to the field. You can find records by tag in the sidebar later.</li>
   </ul>
 
-  <p>You can pick a date from the calendar and a time from the clock, or type them (dates like <code>2026-01-31</code> or <code>1/31</code>, times like <code>9:30</code>, <code>930</code> or <code>9</code>). On a smartphone, tap “Type with keyboard” below the calendar or clock to type. If it cannot be read, the reason appears under the field and the value does not change.<br>If you try to close with “×”, the <kbd>Esc</kbd> key or the browser's Back while you have entered something, you are asked whether to close without saving.</p>
+  <p>You can pick a date from the calendar and a time from the clock, or type them (dates like <code>2026-01-31</code> or <code>1/31</code>, times like <code>9:30</code>, <code>930</code> or <code>9</code>). On a smartphone, tap “Type with keyboard” below the calendar or clock to type. If it cannot be read, the reason appears under the field and the value does not change.<br>If you try to close with “×”, the <kbd>Esc</kbd> key or the browser's Back while you have entered something, a confirmation appears. Press “Keep editing” to go back to what you were writing, or “Close without saving” to discard it.</p>
 
   <h3 id="kc">Numeric Records</h3>
   <p>Enter a “Title” (what the number is, for example: weight) and a “Numeric Value” (the number), and press “Save”. The title is required. If you keep recording with the same title, you can get averages and totals in the Aggregation View.</p>
 
   <h3 id="urlog">Bookmarks</h3>
-  <p>Enter the page's address in “URL” and an easy-to-recognize name in “Title”, and press “Save”. The URL is required. To keep the page you are viewing in your browser in one step, you can also use the bookmarklet from Settings (<a href="application-config.html">Settings</a>). If the page cannot be loaded, the bookmark is still saved and a message tells you that its title and description could not be filled in. You can add them later with “Edit”.</p>
+  <p>Enter the page's address in “URL” and an easy-to-recognize name in “Title”, and press “Save”. The URL is required. To keep the page you are viewing in your browser in one step, you can also use the bookmarklet from Settings (<a href="application-config.html">Settings</a>). The bookmark is saved even if the page's information cannot be loaded (<a href="#urlog-failed">when the title and description are missing</a>).</p>
 
   <h3 id="timeis">Time Entry (start time and end time)</h3>
   <ol>
@@ -123,13 +123,21 @@
     <li><strong>Copy content / Copy ID</strong> — Copy the body of the record, or the record's ID (a string that identifies the record).</li>
     <li><strong>Browse ZIP contents</strong> — Appears only for records of ZIP files. See a list of the files inside without extracting them.</li>
     <li><strong>Open Folder / Open File</strong> — Shown for file records; opens that file (git commits only have “Open Folder”). Appears only when you are using gkill on the same computer that runs it.</li>
-    <li><strong>Delete</strong> — Removes the record. The tags, texts and notifications attached to it are removed too.</li>
+    <li><strong>Delete</strong> — Deletes the record together with what is attached to it (<a href="#delete">I want to delete a record</a>).</li>
   </ul>
   </div>
   </div>
-  <p>Records brought in from Git commits or plugins live outside gkill, so “Edit” and “Delete” do not appear for them.</p>
+  <p>Records that live outside gkill cannot be changed from here. For Git commits, and for records a plugin shows in its own form (such as conversations), “Edit”, “History” and “Delete” do not appear. For records a plugin brings in as memos, numeric records and so on, “History” appears but “Edit” and “Delete” do not.</p>
 
-  <p>While the menu is open, the record it applies to is outlined. On the repost confirmation screen you can add an optional comment; it is saved as a text attached to the repost.</p>
+  <p>While the menu is open, the record it applies to is outlined. On the “Repost” confirmation screen you can fill in “Comment (optional)”; what you write is saved as a text attached to the repost.</p>
+
+  <h3 id="delete">I want to delete a record</h3>
+  <ol>
+    <li>Right-click the record (long-press on a smartphone) and choose “Delete”.</li>
+    <li>On the “Delete Record” screen, check “Also deleted”. It lists the attached tags, texts and notifications, and the reposts and repost tasks made from the record. Check “Show Target” to see the record you are about to delete.</li>
+    <li>If that is fine, press “Delete”. To stop, close the screen with “×”.</li>
+  </ol>
+  <p><strong>A deleted record cannot be brought back from the screen.</strong> If you only want to fix its contents, use “Edit”.</p>
 
   <h3 id="attached">Operations on attached tags, texts and notifications</h3>
   <p>Right-click (long-press) a tag, text or notification attached to a record to open operations for that item itself. The record's menu only has “Add” items, so use these to correct or remove what you attached.</p>
@@ -154,6 +162,46 @@
       <td>A time entry shown under a record (a time entry that was running when the record was made)</td>
       <td>Edit Time Entry, Time Entry History, Copy Time Entry Content, Copy Time Entry ID, Delete Time Entry</td>
     </tr>
+
+  <h2 id="trouble">If something goes wrong</h2>
+
+  <h3>“This field is required” appears and I cannot save</h3>
+  <p>The field with that message is empty. Fill it in and the message disappears; then press “Save” again. These are the fields you must fill in.</p>
+  <ul>
+    <li>Numeric record — “Title” and the number (e.g. 64.2)</li>
+    <li>Expense — “Shop Name”, “Title” and “Amount” (the amount must be a whole number, without decimals or letters)</li>
+    <li>Bookmark — “URL” (starting with <code>http://</code> or <code>https://</code>)</li>
+    <li>Time entry and task — “Title”</li>
+    <li>Tags, texts and notifications added later — the tag name, the text and “Notification Content”</li>
+  </ul>
+
+  <h3>“Select the mood stars” appears</h3>
+  <p>You have not pressed any star yet. Press the star for how you feel, and then press “Save” again. The left half of the first star is the lowest mood.</p>
+
+  <h3>The date or time is not accepted, or I cannot save</h3>
+  <ul>
+    <li>If a reason appears under the field and the value does not change, gkill could not read what you typed. Type dates like <code>2026-01-31</code> or <code>1/31</code> (year, month, day order) and times like <code>9:30</code> or <code>0930</code>. Pressing the field selects its contents, so just type to replace them.</li>
+    <li>If “Enter both the date and the time” appears, one of the two is empty. Press “Current Date/Time” to fill both with the current date and time.</li>
+    <li>The start, end and due date of a task can be saved with only a date (the time is filled in automatically). A time alone cannot be saved, so enter the date too.</li>
+  </ul>
+
+  <h3>I added a tag, but nothing was added</h3>
+  <p>If a message like “The tag "work" is already attached” appears, the record already has a tag with that name. A record cannot have two tags with the same name (upper and lower case count as the same).</p>
+
+  <h3>The notification does not come at the time I set</h3>
+  <p>Open the “Add Notification” screen by right-clicking (long-pressing) the record. If gkill knows why notifications will not arrive, the reason is shown at the top.</p>
+  <ul>
+    <li>If it says “Enable Notification Service” is off, log in with the administrator account (<code>admin</code>) and turn on “Enable Notification Service” in Settings → “Server Settings”.</li>
+    <li>If it says notifications are not allowed in this browser, allow notifications from gkill in the browser settings.</li>
+    <li>If neither is shown but nothing arrives, follow <a href="kyou.html#notification">Notification alerts do not appear</a>.</li>
+  </ul>
+
+  <h3 id="urlog-failed">The title or description of a bookmark is missing</h3>
+  <p>When the page's information cannot be loaded, only the bookmark is saved, and a message tells you so with the reason. You can fill it in later in either of these ways.</p>
+  <ul>
+    <li>Write it yourself: right-click (long-press) the bookmark, choose “Edit”, fill in “Title” and press “Save”.</li>
+    <li>Load it again: on the same “Edit” screen, check “Re-fetch” and press “Save”. If the site did not respond, try again after a while.</li>
+  </ul>
   </table>
 
   <h2>Related pages</h2>

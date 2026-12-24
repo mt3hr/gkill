@@ -46,13 +46,13 @@
     <li><strong>Tag</strong> — Une marque comme « travail » ou « promenade ». Pour en poser plusieurs, séparez-les par « , » (la virgule japonaise « 、 » fonctionne aussi). « Ajouter un tag depuis l'historique », affiché en dessous, propose les tags posés récemment dans ce navigateur : appuyer sur l'un d'eux l'ajoute au champ. Vous pourrez ensuite chercher avec les tags de la barre latérale.</li>
   </ul>
 
-  <p>Vous pouvez choisir la date dans le calendrier et l'heure sur l'horloge, ou les saisir (dates comme <code>2026-01-31</code> ou <code>1/31</code>, heures comme <code>9:30</code>, <code>930</code> ou <code>9</code>). Sur un smartphone, appuyez sur « Saisir au clavier » sous le calendrier ou l'horloge pour saisir. Si la saisie ne peut pas être lue, la raison s'affiche sous le champ et la valeur ne change pas.<br>Si vous fermez avec « × », la touche <kbd>Esc</kbd> ou « Retour » du navigateur alors que vous avez saisi quelque chose, il vous est demandé si vous voulez fermer sans enregistrer.</p>
+  <p>Vous pouvez choisir la date dans le calendrier et l'heure sur l'horloge, ou les saisir (dates comme <code>2026-01-31</code> ou <code>1/31</code>, heures comme <code>9:30</code>, <code>930</code> ou <code>9</code>). Sur un smartphone, appuyez sur « Saisir au clavier » sous le calendrier ou l'horloge pour saisir. Si la saisie ne peut pas être lue, la raison s'affiche sous le champ et la valeur ne change pas.<br>Si vous fermez avec « × », la touche <kbd>Esc</kbd> ou « Retour » du navigateur alors que vous avez saisi quelque chose, une confirmation s'affiche. Appuyez sur « Continuer la modification » pour revenir à votre saisie, ou sur « Fermer sans enregistrer » pour l'abandonner.</p>
 
   <h3 id="kc">Enregistrements numériques</h3>
   <p>Saisissez « Titre » (de quoi il s'agit, par exemple le poids) et « Valeur numérique » (le nombre), puis appuyez sur « Enregistrer ». Le titre est obligatoire. Si vous continuez à ajouter des enregistrements avec le même titre, la Vue d'agrégation peut en calculer la moyenne ou la somme.</p>
 
   <h3 id="urlog">Signets</h3>
-  <p>Saisissez l'adresse de la page dans « URL » et un nom facile à comprendre dans « Titre », puis appuyez sur « Enregistrer ». L'URL est obligatoire. Pour garder en un geste la page que vous regardez dans le navigateur, vous pouvez aussi utiliser le bookmarklet des paramètres (<a href="application-config.html">Paramètres</a>). Si la page ne peut pas être chargée, le favori est quand même enregistré et un message indique que le titre et la description n'ont pas pu être remplis. Vous pouvez les ajouter ensuite avec « Modifier ».</p>
+  <p>Saisissez l'adresse de la page dans « URL » et un nom facile à comprendre dans « Titre », puis appuyez sur « Enregistrer ». L'URL est obligatoire. Pour garder en un geste la page que vous regardez dans le navigateur, vous pouvez aussi utiliser le bookmarklet des paramètres (<a href="application-config.html">Paramètres</a>). Le favori est enregistré même si les informations de la page ne peuvent pas être récupérées (<a href="#urlog-failed">quand le titre ou la description manquent</a>).</p>
 
   <h3 id="timeis">Entrée de temps (heure de début et heure de fin)</h3>
   <ol>
@@ -123,13 +123,21 @@
     <li><strong>Copier le contenu / Copier l'ID</strong> — Copie le texte de l'enregistrement, ou son ID (la chaîne de caractères qui sert à distinguer les enregistrements).</li>
     <li><strong>Parcourir le contenu ZIP</strong> — N'apparaît que pour un enregistrement de fichier ZIP. Montre la liste des fichiers qu'il contient, sans l'extraire.</li>
     <li><strong>Ouvrir le dossier / Ouvrir le fichier</strong> — Apparaît pour les enregistrements de fichier et ouvre ce fichier (les commits git n'ont que « Ouvrir le dossier »). N'apparaît que si vous ouvrez gkill sur l'ordinateur qui le fait tourner.</li>
-    <li><strong>Supprimer</strong> — Supprime l'enregistrement. Les tags, textes et notifications posés dessus sont supprimés avec lui.</li>
+    <li><strong>Supprimer</strong> — Supprime l'enregistrement avec ce qui y est attaché (<a href="#delete">Je veux supprimer un enregistrement</a>).</li>
   </ul>
   </div>
   </div>
-  <p>Les enregistrements importés depuis des commits Git ou des extensions se trouvent en dehors de gkill : « Modifier » et « Supprimer » n'apparaissent donc pas.</p>
+  <p>Les enregistrements situés en dehors de gkill ne peuvent pas être corrigés ici. Pour les commits Git et les enregistrements qu'une extension affiche sous sa propre forme (comme les conversations), « Modifier », « Historique » et « Supprimer » n'apparaissent pas. Pour ceux qu'une extension importe sous forme de mémos, de valeurs numériques, etc., « Historique » apparaît, mais pas « Modifier » ni « Supprimer ».</p>
 
-  <p>Tant que le menu est ouvert, l'enregistrement concerné est encadré. Sur l'écran de confirmation du repartage, vous pouvez ajouter un commentaire facultatif ; il est enregistré comme un texte joint au repartage.</p>
+  <p>Tant que le menu est ouvert, l'enregistrement concerné est encadré. Sur l'écran de confirmation de « Repost », vous pouvez remplir « Commentaire (facultatif) » ; ce que vous écrivez est enregistré comme un texte joint au repost.</p>
+
+  <h3 id="delete">Je veux supprimer un enregistrement</h3>
+  <ol>
+    <li>Faites un clic droit sur l'enregistrement (appui long sur smartphone) et choisissez « Supprimer ».</li>
+    <li>Sur l'écran « Supprimer l'enregistrement », vérifiez « Également supprimés » : la liste contient les tags, textes et notifications attachés, ainsi que les reposts et les tâches créés à partir de l'enregistrement. Cochez « Afficher la cible » pour voir l'enregistrement que vous allez supprimer.</li>
+    <li>Si tout va bien, appuyez sur « Supprimer ». Pour renoncer, fermez avec « × ».</li>
+  </ol>
+  <p><strong>Un enregistrement supprimé ne peut pas être rétabli depuis l'écran.</strong> Pour corriger seulement le contenu, utilisez « Modifier ».</p>
 
   <h3 id="attached">Opérations sur les tags, textes et notifications posés</h3>
   <p>Un clic droit (appui long) sur un tag, un texte ou une notification posé sur un enregistrement ouvre les opérations propres à cet élément. Le menu de l'enregistrement ne propose que l'« Ajouter » : pour corriger ou supprimer ce qui a été posé, passez par ici.</p>
@@ -154,6 +162,46 @@
       <td>Entrée de temps affichée sous l'enregistrement (une entrée de temps qui était en cours quand l'enregistrement a été ajouté)</td>
       <td>Modifier l'entrée de temps, Historique des entrées de temps, Copier le contenu de l'entrée de temps, Copier l'ID de l'entrée de temps, Supprimer l'entrée de temps</td>
     </tr>
+
+  <h2 id="trouble">En cas de problème</h2>
+
+  <h3>« Ce champ est obligatoire » s'affiche et je ne peux pas enregistrer</h3>
+  <p>Le champ qui porte ce message est vide. Remplissez-le : le message disparaît, puis appuyez à nouveau sur « Enregistrer ». Voici les champs obligatoires.</p>
+  <ul>
+    <li>Enregistrement numérique — « Titre » et le nombre (ex. : 64.2)</li>
+    <li>Dépense — « Nom du magasin », « Titre » et « Montant » (le montant est un nombre entier, sans décimales ni lettres)</li>
+    <li>Signet — « URL » (commençant par <code>http://</code> ou <code>https://</code>)</li>
+    <li>Entrée de temps et tâche — « Titre »</li>
+    <li>Tags, textes et notifications ajoutés après coup — le nom du tag, le texte et « Contenu de la notification »</li>
+  </ul>
+
+  <h3>« Sélectionnez les étoiles de l'humeur » s'affiche</h3>
+  <p>Vous n'avez appuyé sur aucune étoile. Appuyez sur l'étoile qui correspond à votre humeur, puis à nouveau sur « Enregistrer ». L'humeur la plus basse est la moitié gauche de la première étoile.</p>
+
+  <h3>La date ou l'heure n'est pas acceptée, ou l'enregistrement échoue</h3>
+  <ul>
+    <li>Si une raison s'affiche sous le champ et que la valeur ne change pas, gkill n'a pas pu lire la saisie. Tapez la date comme <code>2026-01-31</code> ou <code>1/31</code> (année, mois, jour) et l'heure comme <code>9:30</code> ou <code>0930</code>. Un appui sur le champ sélectionne son contenu : tapez directement pour le remplacer.</li>
+    <li>Si « Saisissez à la fois la date et l'heure » s'affiche, l'un des deux est vide. « Date/heure actuelle » remplit les deux avec la date et l'heure de maintenant.</li>
+    <li>Le début, la fin et l'échéance d'une tâche peuvent être enregistrés avec la date seule (l'heure est remplie automatiquement). L'heure seule ne suffit pas : saisissez aussi la date.</li>
+  </ul>
+
+  <h3>J'ai ajouté un tag, mais rien de plus n'apparaît</h3>
+  <p>Si un message comme « Le tag « travail » est déjà ajouté » s'affiche, l'enregistrement a déjà un tag de ce nom. Un enregistrement ne peut pas avoir deux tags du même nom (majuscules et minuscules sont considérées comme identiques).</p>
+
+  <h3>La notification n'arrive pas à l'heure prévue</h3>
+  <p>Ouvrez l'écran « Ajouter une notification » avec un clic droit (appui long) sur l'enregistrement. Si gkill sait pourquoi les notifications n'arrivent pas, la raison est affichée en haut.</p>
+  <ul>
+    <li>S'il est indiqué que « Activer le service de notification » est désactivé, connectez-vous avec le compte administrateur (<code>admin</code>) et activez « Activer le service de notification » dans Paramètres → « Paramètres du serveur ».</li>
+    <li>S'il est indiqué qu'elles ne sont pas autorisées dans ce navigateur, autorisez les notifications de gkill dans les paramètres du navigateur.</li>
+    <li>Si aucun des deux ne s'affiche et que rien n'arrive, suivez <a href="kyou.html#notification">L'alerte de notification ne s'affiche pas</a>.</li>
+  </ul>
+
+  <h3 id="urlog-failed">Le titre ou la description d'un signet manque</h3>
+  <p>Si les informations de la page ne peuvent pas être récupérées, seul le signet est enregistré, et un message l'indique avec la raison. Vous pouvez les compléter ensuite de l'une de ces façons.</p>
+  <ul>
+    <li>Le saisir vous-même : faites un clic droit (appui long) sur le signet, choisissez « Modifier », remplissez « Titre », puis appuyez sur « Enregistrer ».</li>
+    <li>Récupérer à nouveau : sur le même écran « Modifier », cochez « Récupérer » et appuyez sur « Enregistrer ». Si le site n'a pas répondu, réessayez plus tard.</li>
+  </ul>
   </table>
 
   <h2>Pages associées</h2>

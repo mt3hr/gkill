@@ -13,7 +13,7 @@
     <li>Pour abandonner sans enregistrer, appuyez sur « Annuler ». « Langue » et « Thème sombre » reviennent aussi à leur état d'origine.</li>
   </ol>
   <div class="tip">
-    <strong>Astuce :</strong> les écrans ouverts par des boutons comme « Structure des tags » ont aussi un « Appliquer ». Y appuyer ne suffit pas encore à enregistrer. De retour dans l'écran des paramètres, appuyez aussi sur « Appliquer » de l'écran des paramètres.
+    <strong>Astuce :</strong> les écrans ouverts par des boutons comme « Structure des tags » ont aussi un « Appliquer ». Y appuyer ne suffit pas encore à enregistrer. De retour dans l'écran des paramètres, appuyez aussi sur « Appliquer » de l'écran des paramètres. Tant que ce n'est pas fait, « Les modifications ne sont pas encore enregistrées. Appuyez sur « Appliquer » dans cet écran pour les enregistrer. » reste affiché en jaune près des boutons du bas.
   </div>
 
   <h3>Je veux changer la langue d'affichage</h3>
@@ -124,6 +124,14 @@
   </ol>
   <p>Le mot de passe du compte administrateur est celui défini dans « Mot de passe administrateur » sur l'écran de création du premier compte. Si vous ne le connaissez pas, voyez « En cas de problème » ci-dessous.</p>
 
+  <h3>Je veux me déconnecter</h3>
+  <ol>
+    <li>Ouvrez les paramètres de la Vue détaillée. Les paramètres de la Vue des enregistrements n'ont pas de bouton de déconnexion : appuyez d'abord sur « Passer à la vue détaillée », puis rouvrez les paramètres.</li>
+    <li>Appuyez sur « Déconnexion » en haut à droite (l'icône d'une flèche sortant d'une porte).</li>
+    <li>À la question « Êtes-vous sûr de vouloir vous déconnecter ? », appuyez sur « Déconnexion ».</li>
+  </ol>
+  <p>La même icône se trouve aussi en haut à droite de l'<a href="saihate.html">écran Saihate</a>.</p>
+
   <h2>Éléments de l'écran</h2>
 
   <h3>Écran des paramètres de la Vue détaillée</h3>
@@ -203,7 +211,7 @@
     </tr>
     <tr>
       <td>Proximité minimale affichée pour la recherche par le sens (de -1 à 1 ; vide pour la valeur standard)</td>
-      <td>Fixe, par un nombre de -1 à 1, à quel point un enregistrement doit être proche pour s'afficher lors d'une recherche par le sens. Plus le nombre est grand, plus seuls les plus proches s'affichent. Laissé vide, la valeur standard affichée en gris dans le champ est utilisée. N'apparaît que si le modèle de recherche par le sens est installé (<a href="rykv.html#meaning">comment chercher par le sens</a>).</td>
+      <td>Fixe, par un nombre de -1 à 1, à quel point un enregistrement doit être proche pour s'afficher lors d'une recherche avec « Sens » dans « Mot-clé ». Plus le nombre est grand, plus seuls les plus proches s'affichent. Laissé vide, la valeur standard affichée en gris dans le champ est utilisée. N'apparaît que si le modèle de recherche par le sens est installé (<a href="rykv.html#meaning">comment chercher par le sens</a>).</td>
     </tr>
     <tr>
       <td>État de la recherche par sens</td>
@@ -341,6 +349,26 @@
   </ul>
 
   <h2>En cas de problème</h2>
+  <h3>« Appliquer », « Recharger » ou « Déconnexion » ne fait rien</h3>
+  <p>Pour ne pas perdre des modifications en cours, gkill s'arrête et affiche la raison dans ces cas.</p>
+  <table>
+    <tr>
+      <th>Message</th>
+      <th>Que faire</th>
+    </tr>
+    <tr>
+      <td>« Une fenêtre d’édition est encore ouverte. Appuyez sur « Appliquer » dans celle-ci ou fermez-la, puis réessayez. »</td>
+      <td>Un écran ouvert depuis les paramètres, comme « Structure des tags » ou « Paramètres du serveur », est encore ouvert. Appuyez-y sur « Appliquer » ou fermez-le avec « × ».</td>
+    </tr>
+    <tr>
+      <td>« Des modifications ne sont pas enregistrées. Enregistrez-les avec « Appliquer », ou fermez avec « Annuler », rouvrez les paramètres, puis réessayez. »</td>
+      <td>Appuyez sur « Appliquer » dans les paramètres pour garder les modifications, ou sur « Annuler » pour les abandonner. Rouvrez ensuite les paramètres et appuyez sur « Recharger » ou « Déconnexion ».</td>
+    </tr>
+    <tr>
+      <td>« Saisissez un nombre de -1 à 1 pour la proximité minimale de la recherche par le sens »</td>
+      <td>Mettez dans ce champ un nombre de -1 à 1, ou videz-le, puis appuyez sur « Appliquer ». Vide, la valeur standard est utilisée.</td>
+    </tr>
+  </table>
   <h3>Un paramètre modifié est revenu à sa valeur précédente</h3>
   <p>Vérifiez que vous avez appuyé sur « Appliquer » de l'écran des paramètres. « Appliquer » d'un écran comme « Structure des tags » ne suffit pas à enregistrer. Fermer avec « Annuler » ou × abandonne les modifications.</p>
   <h3>La liste reste vide quand j'ouvre la Vue du journal de vie ou Tâches</h3>

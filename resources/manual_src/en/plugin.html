@@ -4,7 +4,9 @@
   <p>With plugins installed, records kept in services other than gkill can be viewed in the same lists as your gkill records. This feature lets you look back on “what was I doing that day?” in one place.</p>
   <p>Plugins are installed for each user (account). After installing one, set where the data to import is kept (the source), and it appears in lists such as Life Log View. The list of plugins and their settings are on the “Plugin Settings” screen, which you open with the administrator account (see “Set the source” below).</p>
 
-  <h2>Available plugins</h2>
+  <h2>What do you want to do?</h2>
+
+  <h3>See which services I can import from</h3>
   <p>The following 11 plugins come as standard.</p>
   <table>
     <tr>
@@ -60,30 +62,15 @@
     <strong>Tip:</strong> The names shown here are also used when narrowing down “Repository” in the sidebar of the record lists. To see only a plugin's records, narrow down by this name.
   </div>
 
-  <h2>How to install</h2>
-  <p>There are three ways to install them. Whichever way you use, then go on to “Set the source”.</p>
-  <p>A plugin is an ordinary program that runs with the same permissions as gkill. gkill does not check what a plugin contains (there is no signature check) and does not limit what it can do. Install only the plugins that come with gkill and ones from sources you trust.</p>
-
-  <h3>Install with the installer (Windows)</h3>
+  <h3>Install a plugin (Windows installer)</h3>
   <ol>
     <li>In the installer, choose “Custom (choose the account and plugins)”. “Quick install” does not install plugins.</li>
     <li>On the screen for choosing what to install, check the plugins you want under “Plugins (show records from other apps in gkill; configure them in gkill)”.</li>
     <li>When the installation is done, go on to “Set the source” below.</li>
   </ol>
-  <p>To add or remove plugins later, run the installer again, choose “Add or remove plugins”, and change the checks. A plugin you uncheck is removed together with its settings (<code>config.json</code>). If there are two or more regular users, “Add or remove plugins” cannot be used (it cannot decide which user to install for), so use the following commands.</p>
-
-  <h3>Install with commands</h3>
-  <p>Stop the running gkill, then run commands like the following (on Windows, plugins cannot be replaced while gkill is running). You can check plugin names with <code>list</code>.</p>
-  <pre>gkill_server plugin list 〈user ID〉
-gkill_server plugin install 〈user ID〉 gkill_plugin_chatgpt
-gkill_server plugin uninstall 〈user ID〉 gkill_plugin_chatgpt</pre>
-  <p><code>install</code> copies the plugin from the <code>plugins</code> folder in the same folder as gkill_server (where the installer puts them). If it is somewhere else, add <code>--from 〈folder〉</code>. Used on a plugin that is already installed, it replaces only the executable and keeps the settings. <code>uninstall</code> removes it together with its settings. When you are done, start gkill.</p>
-
-  <h3>Place them by hand</h3>
-  <ol>
-    <li>Put the plugin's executable and <code>manifest.json</code> in the <code>plugins</code> folder inside the gkill home folder (usually <code>$HOME/gkill</code>). The place is inside folders made under <code>plugins</code> in the order “User ID”, then “plugin name” (a folder without <code>manifest.json</code> is not loaded; for bundled plugins, you can make it with <code>〈executable〉 --gkill-print-manifest &gt; manifest.json</code>).</li>
-    <li>Start gkill (if it is already running, press “Reload” on the Settings screen). When a plugin is loaded for the first time, a settings file <code>config.json</code> is made automatically in the same folder.</li>
-  </ol>
+  <p>To add or remove plugins later, run the installer again, choose “Add or remove plugins”, and change the checks. A plugin you uncheck is removed together with its settings (<code>config.json</code>). If there are two or more regular users, “Add or remove plugins” cannot be used (it cannot decide which user to install for), so <a href="#command">install with commands</a> as described below.</p>
+  <p>A plugin is an ordinary program that runs with the same permissions as gkill. gkill does not check what a plugin contains (there is no signature check) and does not limit what it can do. Install only the plugins that come with gkill and ones from sources you trust.</p>
+  <p>If you do not use the installer, follow <a href="#command">Install with commands</a> or <a href="#manual">Place them by hand</a> below.</p>
 
   <h3>Set the source</h3>
   <ol>
@@ -97,34 +84,6 @@ gkill_server plugin uninstall 〈user ID〉 gkill_plugin_chatgpt</pre>
     <strong>Tip:</strong> If <code>config.json</code> already exists, gkill never overwrites it. Settings you change are not lost.
   </div>
 
-  <h3>How to write source folders</h3>
-  <p>In the source (the source field on the settings screen, or <code>source_dirs</code> in <code>config.json</code>), you can write either a folder path or a file path. The rules are as follows.</p>
-  <table>
-    <tr>
-      <th>How to write</th>
-      <th>Meaning</th>
-    </tr>
-    <tr>
-      <td>A path starting with <code>~</code></td>
-      <td>A location relative to your home folder</td>
-    </tr>
-    <tr>
-      <td><code>*</code> <code>**</code> <code>?</code> <code>[]</code></td>
-      <td>Treats part of a folder or file name as “anything”</td>
-    </tr>
-    <tr>
-      <td>When you specify a folder</td>
-      <td>Searches inside it, down through the lower levels, to find the target files</td>
-    </tr>
-    <tr>
-      <td>When you specify a file directly</td>
-      <td>Reads that file (for data that comes as a ZIP, specify the ZIP file)</td>
-    </tr>
-    <tr>
-      <td>When left empty</td>
-      <td>ChatGPT and Claude.ai look in the plugin's folder; ClaudeCode, Codex, Antigravity and VRChat look in the standard place where each tool saves its logs; Fitbit, GoogleLocation, Gemini and HealthConnect look in standard folders under your home (ArchivedGit reads nothing when left empty)</td>
-    </tr>
-  </table>
   <h3>Importing ChatGPT and Claude.ai data</h3>
   <p>For ChatGPT and Claude.ai conversation history, <strong>do not extract the ZIP file downloaded from each service; put it in a folder as it is</strong>. JSON files taken out by extracting it are not read.</p>
   <p>In <code>source_dirs</code>, write the folder where you put the ZIP file. You may also write the ZIP file itself. If you add a newly downloaded ZIP to the same folder, only the newer one is used for the same conversations, and conversations found only in an older ZIP remain.</p>
@@ -157,20 +116,12 @@ gkill_server plugin uninstall 〈user ID〉 gkill_plugin_chatgpt</pre>
   <div class="tip">
     <strong>How steps are counted (Health Connect):</strong> Several apps, such as the smartphone's step counter, Fitbit and Google Fit, may write steps for the same time. As in Health Connect itself, for each time only the value from the app highest in “App priority” is used, and values from apps not in the priority list are not counted. When you change the priority, export again. Total calories burned adds up only the records in the export, so on some days it is smaller than what the Health Connect app shows.
   </div>
-  <div class="tip">
-    <strong>Tip:</strong> Items in <code>config.json</code> that start with <code>_</code> (underscore) are only there to explain how to write things. You can delete them.
-  </div>
-  <div class="tip">
-    <strong>Display language:</strong> The plugin's settings screen, content and record names (titles and so on) are shown in the language set in <code>language</code> in <code>config.json</code> (<code>ja</code> / <code>en</code> / <code>zh</code> / <code>ko</code> / <code>es</code> / <code>fr</code> / <code>de</code>). If it is not written, the computer's language is used. You can also change it with “Display language” on the plugin's settings screen. When installed with the installer, the installer's language is written in (left unchanged if already written). Changing the language also changes record names, so if you specify names in trend graphs and so on, adjust them again.
-  </div>
+  <h3>Keep records even after the original app deletes old logs</h3>
   <div class="tip">
     <strong>Keeping the source logs:</strong> The Claude Code, Codex, Antigravity and VRChat plugins can copy their source logs into <code>source_archive</code> in the plugin's folder and keep them there. Even if the original app deletes old logs, the records stay, read from the copies. Turn this on or off with the "Also keep the source logs in this plugin's folder" checkbox on the plugin's settings screen (<code>archive_sources</code> in <code>config.json</code>). It is on from the start for newly added plugins. Plugins you were already using stay off, so check it if you want it. When you install with the installer, you can also choose it with the checkbox on the page shown after choosing what to install (it is also shown when you run the installer again and choose "Add or remove plugins"). The kept logs use that much disk space. Turning it off does not stop reading the copies already kept (delete the <code>source_archive</code> folder when you no longer need them). Removing the plugin, or rereading with <code>clear_cache</code>, does not delete the kept logs.
   </div>
-  <div class="tip">
-    <strong>Tip:</strong> After editing <code>config.json</code>, you do not need to restart gkill. The new settings are read from the next search.
-  </div>
 
-  <h2>What you can and cannot do</h2>
+  <h3>Tag or change imported records</h3>
   <p>Records imported by plugins are <strong>read only</strong>. To avoid damaging the source data, they cannot be changed from gkill.</p>
   <table>
     <tr>
@@ -202,12 +153,12 @@ gkill_server plugin uninstall 〈user ID〉 gkill_plugin_chatgpt</pre>
       <td>Yes</td>
     </tr>
     <tr>
-      <td>Edit, History</td>
+      <td>Edit, Delete</td>
       <td>No (not shown in the menu)</td>
     </tr>
     <tr>
-      <td>Delete</td>
-      <td>No (not shown in the menu)</td>
+      <td>History</td>
+      <td>Yes for records imported as memos, numeric records, time entries and so on. No for records a plugin shows in its own form, such as conversations (not shown in the menu)</td>
     </tr>
   </table>
   <p>For how to use each menu item, see <a href="records.html#menu">What you can do with added records</a>.</p>
@@ -215,13 +166,66 @@ gkill_server plugin uninstall 〈user ID〉 gkill_plugin_chatgpt</pre>
     <strong>Tip:</strong> If you tag imported conversations, you can find them later by narrowing down by tag on the <a href="rykv.html">Life Log View Screen</a>.
   </div>
 
-  <h2>Importing again</h2>
+  <h3 id="reimport">Read everything again (import again)</h3>
   <p>What plugins import is stored to make display faster. If you want to read everything again, for example after largely replacing the source, stop gkill and then run the following command.</p>
   <pre>gkill_server clear_cache plugin 〈user ID〉</pre>
   <p>The next time you start gkill and search, it is read again from the source.</p>
   <p>To finish reading it again in advance, then run the following command. It waits until each plugin finishes importing, so the first time may take a few minutes. Write a plugin's folder name instead of <code>all</code> to read only that plugin again. It can be run even when gkill is not running.</p>
   <pre>gkill_server generate_plugin_cache all 〈user ID〉</pre>
   <p>What was saved for a plugin you removed is deleted automatically after 30 days. Kept source logs (<code>source_archive</code>) are not deleted.</p>
+
+  <h2>Install with commands or by hand</h2>
+  <h3 id="command">Install with commands</h3>
+  <p>Stop the running gkill, then run commands like the following (on Windows, plugins cannot be replaced while gkill is running). You can check plugin names with <code>list</code>.</p>
+  <pre>gkill_server plugin list 〈user ID〉
+gkill_server plugin install 〈user ID〉 gkill_plugin_chatgpt
+gkill_server plugin uninstall 〈user ID〉 gkill_plugin_chatgpt</pre>
+  <p><code>install</code> copies the plugin from the <code>plugins</code> folder in the same folder as gkill_server (where the installer puts them). If it is somewhere else, add <code>--from 〈folder〉</code>. Used on a plugin that is already installed, it replaces only the executable and keeps the settings. <code>uninstall</code> removes it together with its settings. When you are done, start gkill.</p>
+
+  <h3 id="manual">Place them by hand</h3>
+  <ol>
+    <li>Put the plugin's executable and <code>manifest.json</code> in the <code>plugins</code> folder inside the gkill home folder (usually <code>$HOME/gkill</code>). The place is inside folders made under <code>plugins</code> in the order “User ID”, then “plugin name” (a folder without <code>manifest.json</code> is not loaded; for bundled plugins, you can make it with <code>〈executable〉 --gkill-print-manifest &gt; manifest.json</code>).</li>
+    <li>Start gkill (if it is already running, press “Reload” on the Settings screen). When a plugin is loaded for the first time, a settings file <code>config.json</code> is made automatically in the same folder.</li>
+  </ol>
+
+  <h2>Good to know</h2>
+  <h3>How to write source folders</h3>
+  <p>In the source (the source field on the settings screen, or <code>source_dirs</code> in <code>config.json</code>), you can write either a folder path or a file path. The rules are as follows.</p>
+  <table>
+    <tr>
+      <th>How to write</th>
+      <th>Meaning</th>
+    </tr>
+    <tr>
+      <td>A path starting with <code>~</code></td>
+      <td>A location relative to your home folder</td>
+    </tr>
+    <tr>
+      <td><code>*</code> <code>**</code> <code>?</code> <code>[]</code></td>
+      <td>Treats part of a folder or file name as “anything”</td>
+    </tr>
+    <tr>
+      <td>When you specify a folder</td>
+      <td>Searches inside it, down through the lower levels, to find the target files</td>
+    </tr>
+    <tr>
+      <td>When you specify a file directly</td>
+      <td>Reads that file (for data that comes as a ZIP, specify the ZIP file)</td>
+    </tr>
+    <tr>
+      <td>When left empty</td>
+      <td>ChatGPT and Claude.ai look in the plugin's folder; ClaudeCode, Codex, Antigravity and VRChat look in the standard place where each tool saves its logs; Fitbit, GoogleLocation, Gemini and HealthConnect look in standard folders under your home (ArchivedGit reads nothing when left empty)</td>
+    </tr>
+  </table>
+  <div class="tip">
+    <strong>Display language:</strong> The plugin's settings screen, content and record names (titles and so on) are shown in the language set in <code>language</code> in <code>config.json</code> (<code>ja</code> / <code>en</code> / <code>zh</code> / <code>ko</code> / <code>es</code> / <code>fr</code> / <code>de</code>). If it is not written, the computer's language is used. You can also change it with “Display language” on the plugin's settings screen. When installed with the installer, the installer's language is written in (left unchanged if already written). Changing the language also changes record names, so if you specify names in trend graphs and so on, adjust them again.
+  </div>
+  <div class="tip">
+    <strong>Tip:</strong> After editing <code>config.json</code>, you do not need to restart gkill. The new settings are read from the next search.
+  </div>
+  <div class="tip">
+    <strong>Tip:</strong> Items in <code>config.json</code> that start with <code>_</code> (underscore) are only there to explain how to write things. You can delete them.
+  </div>
 
   <h2>When things are not shown properly</h2>
   <table>
@@ -239,7 +243,7 @@ gkill_server plugin uninstall 〈user ID〉 gkill_plugin_chatgpt</pre>
     </tr>
     <tr>
       <td>Old content stays the same</td>
-      <td>Read it again with the steps in “Importing again” above.</td>
+      <td>Read it again with the steps in <a href="#reimport">Read everything again</a> above.</td>
     </tr>
     <tr>
       <td>“Failed to fetch plugin content” is shown</td>

@@ -13,7 +13,7 @@
     <li>Para salir sin guardar, pulse «Cancelar». «Idioma» y «Tema oscuro» también vuelven a como estaban.</li>
   </ol>
   <div class="tip">
-    <strong>Consejo:</strong> las pantallas que se abren con botones como «Estructura de etiquetas» también tienen «Aplicar». Con pulsar «Aplicar» allí todavía no se guarda. Al volver a la pantalla de configuración, pulse también «Aplicar» en ella.
+    <strong>Consejo:</strong> las pantallas que se abren con botones como «Estructura de etiquetas» también tienen «Aplicar». Con pulsar «Aplicar» allí todavía no se guarda. Al volver a la pantalla de configuración, pulse también «Aplicar» en ella. Mientras no lo haga, cerca de los botones de abajo aparece en amarillo «Los cambios aún no se han guardado. Pulse «Aplicar» en esta pantalla para guardarlos.».
   </div>
 
   <h3>Quiero cambiar el idioma de la pantalla</h3>
@@ -124,6 +124,14 @@
   </ol>
   <p>La contraseña de la cuenta de administrador es la que fijó en «Contraseña de administrador» en la pantalla donde registró la cuenta por primera vez. Si no la sabe, vea «Si algo no funciona» más abajo.</p>
 
+  <h3>Quiero cerrar la sesión</h3>
+  <ol>
+    <li>Abra la configuración de la vista detallada. La configuración de la Vista de registros no tiene botón para cerrar la sesión: pulse antes «Cambiar a la vista detallada» y vuelva a abrir la configuración.</li>
+    <li>Pulse «Cerrar sesión» arriba a la derecha (el icono de una flecha que sale de una puerta).</li>
+    <li>Cuando se le pregunte «¿Está seguro de que desea cerrar sesión?», pulse «Cerrar sesión».</li>
+  </ol>
+  <p>El mismo icono está también arriba a la derecha en la <a href="saihate.html">pantalla Saihate</a>.</p>
+
   <h2>Elementos de la pantalla</h2>
 
   <h3>Pantalla de configuración de la vista detallada</h3>
@@ -203,7 +211,7 @@
     </tr>
     <tr>
       <td>Cercanía mínima que se muestra al buscar por significado (de -1 a 1; vacío para el valor estándar)</td>
-      <td>Fija, con un número de -1 a 1, lo parecido que debe ser un registro para aparecer al buscar por significado. Cuanto mayor, solo salen los más parecidos. Si se deja vacío, se usa el valor estándar que aparece en gris en la casilla. Solo aparece si está instalado el modelo de búsqueda por significado (<a href="rykv.html#meaning">cómo buscar por significado</a>).</td>
+      <td>Fija, con un número de -1 a 1, lo parecido que debe ser un registro para aparecer al buscar con «Significado» en «Palabra clave». Cuanto mayor, solo salen los más parecidos. Si se deja vacío, se usa el valor estándar que aparece en gris en la casilla. Solo aparece si está instalado el modelo de búsqueda por significado (<a href="rykv.html#meaning">cómo buscar por significado</a>).</td>
     </tr>
     <tr>
       <td>Estado de la búsqueda por significado</td>
@@ -341,6 +349,26 @@
   </ul>
 
   <h2>Si algo no funciona</h2>
+  <h3>Al pulsar «Aplicar», «Recargar» o «Cerrar sesión» no avanza</h3>
+  <p>Para que no pierda lo que está a medias, en estos casos gkill se detiene y muestra el motivo.</p>
+  <table>
+    <tr>
+      <th>Mensaje</th>
+      <th>Qué hacer</th>
+    </tr>
+    <tr>
+      <td>«Hay una ventana de edición abierta. Pulse «Aplicar» en ella o ciérrela y vuelva a intentarlo.»</td>
+      <td>Sigue abierta una pantalla que abrió desde la configuración, como «Estructura de etiquetas» o «Configuración del servidor». Pulse en ella «Aplicar» o ciérrela con «×».</td>
+    </tr>
+    <tr>
+      <td>«Hay cambios sin guardar. Guárdelos con «Aplicar», o cierre con «Cancelar», abra de nuevo la configuración y vuelva a intentarlo.»</td>
+      <td>Pulse «Aplicar» en la configuración para conservar los cambios o «Cancelar» para descartarlos. Después abra de nuevo la configuración y pulse «Recargar» o «Cerrar sesión».</td>
+    </tr>
+    <tr>
+      <td>«Escribe un número de -1 a 1 para la cercanía mínima de la búsqueda por significado»</td>
+      <td>Ponga en ese campo un número de -1 a 1, o déjelo vacío, y pulse «Aplicar». Si está vacío, se usa el valor estándar.</td>
+    </tr>
+  </table>
   <h3>La configuración que cambié ha vuelto a como estaba</h3>
   <p>Compruebe que pulsó «Aplicar» en la pantalla de configuración. Con «Aplicar» de pantallas como «Estructura de etiquetas» no basta para guardar. Si cierra con «Cancelar» o con ×, los cambios se descartan.</p>
   <h3>Abro la «Vista del registro de vida» o «Tareas» y la lista sigue vacía</h3>

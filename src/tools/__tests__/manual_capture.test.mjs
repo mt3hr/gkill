@@ -16,7 +16,7 @@ import { EXAMPLES } from '../manual_capture/scenes/examples.mjs'
 import { scenesFor } from '../manual_capture/scenes/index.mjs'
 import { listedCount } from '../manual_capture/scenes/playing.mjs'
 import {
-  WEAR_LOCALES, companionClip, isWatch, moodTapTarget, parseAdbDevices, parseUiNodes, watchEntries,
+  WEAR_LOCALES, companionClip, isLockScreenShown, isWatch, moodTapTarget, parseAdbDevices, parseUiNodes, watchEntries,
 } from '../manual_capture/wear_lib.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
@@ -260,5 +260,12 @@ describe('腕時計の撮影（wear_lib）', () => {
     // 見出しが無ければ入力欄の上から（入力欄より下の文字の部品は見出しにしない）
     expect(companionClip(parseUiNodes(fields.join('')), 1080)).toEqual({ x: 0, y: 156, width: 1080, height: 672 })
     expect(() => companionClip(parseUiNodes(node('android.widget.TextView', 'false', [0, 0, 10, 10])), 1080)).toThrow('見つからない')
+  })
+
+  test('ロック画面が出ているかを読む。値が無ければ「出ていない」とせず失敗にする', () => {
+    const dump = (shown) => `    mShowingDream=false mDreamingLockscreen=true\n    isKeyguardShowing=${shown}\n`
+    expect(isLockScreenShown(dump('true'))).toBe(true)
+    expect(isLockScreenShown(dump('false'))).toBe(false)
+    expect(() => isLockScreenShown('mShowingDream=false')).toThrow('isKeyguardShowing')
   })
 })

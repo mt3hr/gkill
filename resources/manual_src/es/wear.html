@@ -4,11 +4,13 @@
   <p>Desde un reloj con Wear OS (como el Pixel Watch) puede hacer registros con las plantillas del Bloc de notas, finalizar entradas de tiempo en curso o registrar su estado de ánimo. Úselo cuando quiera registrar algo al momento desde la muñeca, sin sacar el smartphone.</p>
   <p>Se usan dos aplicaciones: «gkill wear» en el reloj y «gkill wear Companion» en el smartphone. El smartphone hace de intermediario y envía los registros a gkill, así que tiene que estar cerca y emparejado con el reloj.</p>
 
-  <h2>Qué necesita</h2>
+  <h2>En estos casos</h2>
+
+  <h3>Quiero empezar a usarlo (qué necesita)</h3>
   <ul>
     <li>Un reloj con Wear OS y un smartphone Android emparejado con él</li>
     <li>Las dos aplicaciones. Instale <code>gkill_wear_companion_….apk</code> de los archivos de gkill en el smartphone, y <code>gkill_wear_watch_….apk</code> en el reloj.</li>
-    <li>Un gkill al que se pueda conectar desde el smartphone. Si lo ejecuta en el ordenador de casa, inicie sesión con la cuenta de administrador (<code>admin</code>) y cambie estas tres cosas en Configuración → Configuración del servidor («Usarlo desde otros dispositivos» de <a href="server-config.html">Configuración del servidor</a>).
+    <li>Un gkill al que se pueda conectar desde el smartphone. Si lo ejecuta en el ordenador de casa, inicie sesión con la cuenta de administrador (<code>admin</code>) y cambie estas tres cosas en Configuración → Configuración del servidor («Quiero usarlo desde otros dispositivos» de <a href="server-config.html">Configuración del servidor</a>).
       <ul>
         <li>Poner en «Dirección» algo distinto de <code>127.0.0.1</code> (por ejemplo: <code>:9999</code>)</li>
         <li>Desactivar «Permitir solo acceso local»</li>
@@ -18,7 +20,7 @@
     <li>Su ID de usuario y contraseña de gkill</li>
   </ul>
 
-  <h2>Configuración en el smartphone</h2>
+  <h3>Quiero conectar el smartphone con gkill</h3>
   <div class="figure-side figure-side--stack">
   <figure>
     <img src="images/wear-companion-settings.png" alt="Pantalla «Configuración de gkill wear» del smartphone. Tiene los campos URL del servidor, ID de usuario y Contraseña, la casilla Permitir certificado autofirmado y el botón Guardar y probar conexión">
@@ -37,7 +39,7 @@
     Por http:// solo se puede conectar al gkill que se ejecuta dentro del propio smartphone (<code>localhost</code> o <code>127.0.0.1</code>). Para el ordenador de casa o servidores externos, use https://.
   </div>
 
-  <h2>Uso en el reloj</h2>
+  <h3>Quiero registrar desde el reloj o terminar una entrada de tiempo en curso</h3>
   <div class="figure-side figure-side--stack">
   <figure>
     <img src="images/wear-home.png" alt="Primera pantalla de la aplicación del reloj. Tres botones en vertical: Registrar, En curso y Ánimo">
@@ -52,6 +54,8 @@
   </ul>
   </div>
   </div>
+
+  <h3>Quiero registrar el estado de ánimo desde el reloj</h3>
   <div class="figure-side figure-side--stack">
   <figure>
     <img src="images/wear-mood-confirm.png" alt="Pantalla «¿Registrar este estado de ánimo?» del reloj. Hay tres estrellas y media marcadas y, debajo, los botones ✕ y ✓">
@@ -62,14 +66,16 @@
   </div>
   </div>
   <p>Cuando se registra, aparece «✓ Registrado».</p>
-  <h3>Si ha corregido las plantillas</h3>
+
+  <h3>He corregido una plantilla, pero no aparece en el reloj</h3>
   <p>Las plantillas obtenidas una vez se quedan en el reloj, y a partir de entonces se muestran esas. Si corrige las plantillas en la pantalla de configuración, vuelva a obtenerlas con «🔄 Actualizar», al final de la lista de «📝 Registrar». Si no puede conectarse con el smartphone, muestra las plantillas guardadas con el encabezado «Plantillas (caché)».</p>
 
-  <h2>Idioma de la pantalla</h2>
-  <p>Los textos de las pantallas del reloj y del smartphone se muestran en siete idiomas (japonés, inglés, chino, coreano, español, francés y alemán), según la configuración de idioma del dispositivo. Si cambia el idioma del reloj, la tarjeta también se vuelve a dibujar automáticamente.</p>
-
-  <h2>Si envía el mismo contenido seguido</h2>
+  <h3>Me pregunta si quiero enviar de todos modos</h3>
   <p>Si ha enviado el mismo contenido en los últimos 30 minutos, se le pregunta «El mismo contenido se guardó hace un momento. ¿Enviar de todos modos?». Sirve para evitar que, al repetirse la comunicación, se creen dos registros iguales. Si quiere guardar a propósito el mismo registro, elija «Enviar de todos modos». Si han pasado 30 minutos o más desde el envío anterior, se guarda sin preguntar.</p>
+
+  <h2>Conviene saber</h2>
+  <h3>Idioma de la pantalla</h3>
+  <p>Los textos de las pantallas del reloj y del smartphone se muestran en siete idiomas (japonés, inglés, chino, coreano, español, francés y alemán), según la configuración de idioma del dispositivo. Si cambia el idioma del reloj, la tarjeta también se vuelve a dibujar automáticamente.</p>
 
   <h2>Si algo no funciona</h2>
   <table>

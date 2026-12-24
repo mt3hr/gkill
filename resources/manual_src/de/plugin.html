@@ -4,7 +4,9 @@
   <p>Mit Plugins können Sie auch Aufzeichnungen aus anderen Diensten als gkill in derselben Liste wie Ihre gkill-Einträge ansehen. So können Sie an einer Stelle zurückblicken, „was Sie an jenem Tag gemacht haben“.</p>
   <p>Plugins werden für jeden Benutzer (jedes Konto) einzeln installiert. Wenn Sie danach den Ort der zu importierenden Daten (die Quelle) festlegen, erscheinen sie in Listen wie der Lebenslog-Ansicht. Liste und Einstellungen der Plugins finden Sie im Bildschirm „Erweiterungseinstellungen“, den Sie mit dem Administratorkonto öffnen (siehe unten „Die Quelle festlegen“).</p>
 
-  <h2>Verfügbare Plugins</h2>
+  <h2>So geht's</h2>
+
+  <h3>Aus welchen Diensten kann ich importieren?</h3>
   <p>Standardmäßig stehen die folgenden 11 bereit.</p>
   <table>
     <tr>
@@ -60,30 +62,15 @@
     <strong>Tipp:</strong> Die hier angezeigten Namen werden auch verwendet, wenn Sie in der Seitenleiste der Eintragslisten nach „Ablage“ eingrenzen. Um nur die Einträge eines Plugins zu sehen, grenzen Sie nach diesem Namen ein.
   </div>
 
-  <h2>Installation</h2>
-  <p>Es gibt die folgenden drei Wege. Gleich welchen Sie wählen, fahren Sie danach mit „Die Quelle festlegen“ fort.</p>
-  <p>Ein Plugin ist ein gewöhnliches Programm, das mit denselben Rechten wie gkill läuft. gkill prüft seinen Inhalt nicht (es gibt keine Signaturprüfung) und schränkt nicht ein, was es tun kann. Installieren Sie nur die mit gkill gelieferten Plugins und solche aus vertrauenswürdigen Quellen.</p>
-
-  <h3>Mit dem Installationsprogramm installieren (Windows)</h3>
+  <h3>Ein Plugin installieren (Windows-Installationsprogramm)</h3>
   <ol>
     <li>Wählen Sie im Installationsprogramm „Benutzerdefiniert (Konto und Plugins auswählen)“. Mit der „Schnellinstallation“ werden keine Plugins installiert.</li>
     <li>Kreuzen Sie im Bildschirm zur Auswahl der Komponenten unter „Plugins (zeigen Einträge anderer Apps in gkill an; Einstellungen in gkill)“ die gewünschten Plugins an.</li>
     <li>Fahren Sie nach der Installation unten mit „Die Quelle festlegen“ fort.</li>
   </ol>
-  <p>Um später Plugins hinzuzufügen oder zu entfernen, führen Sie das Installationsprogramm erneut aus, wählen „Plugins hinzufügen oder entfernen“ und ändern die Häkchen. Ein Plugin, dessen Häkchen Sie entfernen, wird samt seinen Einstellungen (<code>config.json</code>) entfernt. Gibt es zwei oder mehr gewöhnliche Benutzer, lässt sich „Plugins hinzufügen oder entfernen“ nicht verwenden (es ist nicht festzulegen, für welchen Benutzer installiert wird); verwenden Sie dann die folgenden Befehle.</p>
-
-  <h3>Per Befehl installieren</h3>
-  <p>Beenden Sie das laufende gkill und führen Sie dann Folgendes aus (unter Windows lassen sich Plugins nicht austauschen, solange gkill läuft). Die Namen der Plugins sehen Sie mit <code>list</code>.</p>
-  <pre>gkill_server plugin list 〈Benutzer-ID〉
-gkill_server plugin install 〈Benutzer-ID〉 gkill_plugin_chatgpt
-gkill_server plugin uninstall 〈Benutzer-ID〉 gkill_plugin_chatgpt</pre>
-  <p><code>install</code> kopiert das Plugin aus dem Ordner <code>plugins</code> im selben Ordner wie gkill_server (dem Ablageort bei der Installation mit dem Installationsprogramm). Liegt es woanders, geben Sie <code>--from 〈Ordner〉</code> an. Bei einem bereits installierten Plugin wird nur die ausführbare Datei ersetzt; die Einstellungen bleiben erhalten. <code>uninstall</code> entfernt das Plugin samt Einstellungen. Starten Sie danach gkill.</p>
-
-  <h3>Von Hand ablegen</h3>
-  <ol>
-    <li>Legen Sie die ausführbare Datei des Plugins und <code>manifest.json</code> in den Ordner <code>plugins</code> im Basisordner von gkill (normalerweise <code>$HOME/gkill</code>). Der Ablageort ist ein Ordner, den Sie unter <code>plugins</code> in der Reihenfolge „Benutzer-ID“, dann „Pluginname“ anlegen (Ordner ohne <code>manifest.json</code> werden nicht geladen; für mitgelieferte Plugins können Sie sie mit <code>〈ausführbare Datei〉 --gkill-print-manifest &gt; manifest.json</code> erzeugen).</li>
-    <li>Starten Sie gkill (läuft es bereits, drücken Sie in den Einstellungen auf „Neu laden“). Wenn ein Plugin zum ersten Mal geladen wird, wird im selben Ordner automatisch die Einstellungsdatei <code>config.json</code> angelegt.</li>
-  </ol>
+  <p>Um später Plugins hinzuzufügen oder zu entfernen, führen Sie das Installationsprogramm erneut aus, wählen „Plugins hinzufügen oder entfernen“ und ändern die Häkchen. Ein Plugin, dessen Häkchen Sie entfernen, wird samt seinen Einstellungen (<code>config.json</code>) entfernt. Gibt es zwei oder mehr gewöhnliche Benutzer, lässt sich „Plugins hinzufügen oder entfernen“ nicht verwenden (es ist nicht festzulegen, für welchen Benutzer installiert wird); folgen Sie dann unten <a href="#command">Per Befehl installieren</a>.</p>
+  <p>Ein Plugin ist ein gewöhnliches Programm, das mit denselben Rechten wie gkill läuft. gkill prüft seinen Inhalt nicht (es gibt keine Signaturprüfung) und schränkt nicht ein, was es tun kann. Installieren Sie nur die mit gkill gelieferten Plugins und solche aus vertrauenswürdigen Quellen.</p>
+  <p>Wenn Sie das Installationsprogramm nicht verwenden, folgen Sie unten <a href="#command">Per Befehl installieren</a> oder <a href="#manual">Von Hand ablegen</a>.</p>
 
   <h3>Die Quelle festlegen</h3>
   <ol>
@@ -97,34 +84,6 @@ gkill_server plugin uninstall 〈Benutzer-ID〉 gkill_plugin_chatgpt</pre>
     <strong>Tipp:</strong> Gibt es bereits eine <code>config.json</code>, überschreibt gkill sie nicht. Ihre Änderungen an den Einstellungen gehen also nicht verloren.
   </div>
 
-  <h3>So geben Sie Quellordner an</h3>
-  <p>Als Quelle (im Feld für die Quelle im Einstellungsbildschirm oder unter <code>source_dirs</code> in <code>config.json</code>) können Sie Ordner- oder Dateipfade angeben. Dabei gelten folgende Regeln.</p>
-  <table>
-    <tr>
-      <th>Schreibweise</th>
-      <th>Bedeutung</th>
-    </tr>
-    <tr>
-      <td>Pfad, der mit <code>~</code> beginnt</td>
-      <td>Gibt die Position relativ zu Ihrem Benutzerordner an</td>
-    </tr>
-    <tr>
-      <td><code>*</code> <code>**</code> <code>?</code> <code>[]</code></td>
-      <td>Teile von Ordner- oder Dateinamen gelten als „beliebig“</td>
-    </tr>
-    <tr>
-      <td>Angabe eines Ordners</td>
-      <td>Der Ordner wird bis in die tieferen Ebenen nach passenden Dateien durchsucht</td>
-    </tr>
-    <tr>
-      <td>Direkte Angabe einer Datei</td>
-      <td>Diese Datei wird gelesen (bei Daten, die als ZIP kommen, geben Sie die ZIP-Datei an)</td>
-    </tr>
-    <tr>
-      <td>Leer gelassen</td>
-      <td>ChatGPT und Claude.ai lesen den Ordner des Plugins, ClaudeCode, Codex, Antigravity und VRChat den Standardort, an dem das jeweilige Werkzeug seine Protokolle speichert, Fitbit, GoogleLocation, Gemini und HealthConnect einen Standardordner unter dem Benutzerordner (ArchivedGit liest bei leerer Angabe nichts)</td>
-    </tr>
-  </table>
   <h3>Daten von ChatGPT und Claude.ai importieren</h3>
   <p>Legen Sie den Gesprächsverlauf von ChatGPT bzw. Claude.ai als die vom jeweiligen Dienst heruntergeladene <strong>ZIP-Datei unverändert, ohne zu entpacken, in einen Ordner</strong>. Entpackte JSON-Dateien werden nicht gelesen.</p>
   <p>Tragen Sie unter <code>source_dirs</code> den Ordner ein, in dem die ZIP-Datei liegt. Sie können auch die ZIP-Datei selbst angeben. Wenn Sie eine neu heruntergeladene ZIP-Datei in denselben Ordner legen, wird bei gleichen Gesprächen nur die neuere verwendet; Gespräche, die nur in der älteren ZIP-Datei stehen, bleiben erhalten.</p>
@@ -157,20 +116,12 @@ gkill_server plugin uninstall 〈Benutzer-ID〉 gkill_plugin_chatgpt</pre>
   <div class="tip">
     <strong>Wie Schritte gezählt werden (Health Connect):</strong> Manchmal schreiben mehrere Apps – etwa der Schrittzähler des Smartphones, Fitbit oder Google Fit – Schritte für dieselbe Zeit. Wie Health Connect selbst wird für jede Zeit nur der Wert der App mit der höchsten Datenpriorität verwendet; Werte von Apps, die nicht in der Prioritätenliste stehen, werden nicht gezählt. Wenn Sie die Prioritäten ändern, exportieren Sie erneut. Für den Gesamtkalorienverbrauch werden nur die im Export enthaltenen Einträge addiert; an manchen Tagen ist der Wert daher kleiner als in der Health-Connect-App.
   </div>
-  <div class="tip">
-    <strong>Tipp:</strong> Einträge in <code>config.json</code>, die mit <code>_</code> (Unterstrich) beginnen, dienen nur zur Erläuterung der Schreibweise. Sie können sie löschen.
-  </div>
-  <div class="tip">
-    <strong>Anzeigesprache:</strong> Einstellungsbildschirm, Inhalt und Namen der Einträge (Titel usw.) eines Plugins werden in der Sprache angezeigt, die unter <code>language</code> in <code>config.json</code> steht (<code>ja</code> / <code>en</code> / <code>zh</code> / <code>ko</code> / <code>es</code> / <code>fr</code> / <code>de</code>). Fehlt die Angabe, richtet sie sich nach der Sprache des Computers. Sie können sie auch im Einstellungsbildschirm des Plugins unter „Anzeigesprache“ ändern. Bei der Installation mit dem Installationsprogramm wird dessen Sprache eingetragen (eine vorhandene Angabe bleibt unverändert). Weil sich mit der Sprache auch die Namen der Einträge ändern, passen Sie Namen, die Sie etwa in Trenddiagrammen angegeben haben, entsprechend an.
-  </div>
+  <h3>Einträge behalten, auch wenn die ursprüngliche App alte Protokolle löscht</h3>
   <div class="tip">
     <strong>Quellprotokolle aufbewahren:</strong> Die Plugins für Claude Code, Codex, Antigravity und VRChat können ihre Quellprotokolle nach <code>source_archive</code> im Ordner des Plugins kopieren und dort aufbewahren. Auch wenn die ursprüngliche App alte Protokolle löscht, bleiben die Einträge aus den Kopien erhalten. Ein- und ausschalten lässt sich das mit dem Kontrollkästchen „Die Quellprotokolle zusätzlich im Ordner dieses Plugins aufbewahren“ im Einstellungsbildschirm des Plugins (<code>archive_sources</code> in <code>config.json</code>). Bei neu hinzugefügten Plugins ist es von Anfang an eingeschaltet. Plugins, die Sie schon vorher benutzt haben, bleiben ausgeschaltet; setzen Sie das Häkchen, wenn Sie es möchten. Bei der Installation mit dem Installationsprogramm können Sie es auch mit dem Kontrollkästchen auf der Seite wählen, die nach der Auswahl der zu installierenden Teile erscheint (sie erscheint auch, wenn Sie das Installationsprogramm erneut ausführen und „Plugins hinzufügen oder entfernen“ wählen). Die aufbewahrten Protokolle belegen entsprechend Speicherplatz. Auch nach dem Ausschalten werden bereits aufbewahrte Kopien weiter gelesen (löschen Sie den Ordner <code>source_archive</code>, wenn Sie sie nicht mehr brauchen). Weder das Entfernen des Plugins noch das erneute Einlesen mit <code>clear_cache</code> löscht die aufbewahrten Protokolle.
   </div>
-  <div class="tip">
-    <strong>Tipp:</strong> Nach einer Änderung an <code>config.json</code> müssen Sie gkill nicht neu starten. Die neuen Einstellungen gelten ab der nächsten Suche.
-  </div>
 
-  <h2>Was möglich ist und was nicht</h2>
+  <h3>Importierte Einträge mit Tags versehen oder ändern</h3>
   <p>Von Plugins importierte Einträge sind <strong>schreibgeschützt</strong>. Damit die Quelldaten nicht beschädigt werden, lassen sie sich von gkill aus nicht ändern.</p>
   <table>
     <tr>
@@ -202,12 +153,12 @@ gkill_server plugin uninstall 〈Benutzer-ID〉 gkill_plugin_chatgpt</pre>
       <td>Ja</td>
     </tr>
     <tr>
-      <td>Bearbeiten / Verlauf</td>
+      <td>Bearbeiten, Löschen</td>
       <td>Nein (erscheint nicht im Menü)</td>
     </tr>
     <tr>
-      <td>Löschen</td>
-      <td>Nein (erscheint nicht im Menü)</td>
+      <td>Verlauf</td>
+      <td>Ja bei Einträgen, die als Notiz, numerischer Datensatz, Zeiteintrag usw. importiert wurden. Nein bei Einträgen, die das Plugin in eigener Form anzeigt, etwa Unterhaltungen (erscheint nicht im Menü)</td>
     </tr>
   </table>
   <p>Wie die einzelnen Menüpunkte verwendet werden, lesen Sie unter <a href="records.html#menu">Aktionen für angelegte Einträge</a>.</p>
@@ -215,13 +166,66 @@ gkill_server plugin uninstall 〈Benutzer-ID〉 gkill_plugin_chatgpt</pre>
     <strong>Tipp:</strong> Wenn Sie importierte Gespräche mit Tags versehen, finden Sie sie später über die Tag-Eingrenzung im <a href="rykv.html">Bildschirm Lebenslog-Ansicht</a>.
   </div>
 
-  <h2>Neu importieren</h2>
+  <h3 id="reimport">Alles neu einlesen (neu importieren)</h3>
   <p>Von Plugins importierte Inhalte werden gespeichert, damit die Anzeige schnell ist. Wenn Sie alles neu einlesen möchten, etwa nach einem umfangreichen Austausch der Quellen, beenden Sie gkill und führen Sie den folgenden Befehl aus.</p>
   <pre>gkill_server clear_cache plugin 〈Benutzer-ID〉</pre>
   <p>Wenn Sie gkill danach starten und suchen, wird aus den Quellen neu gelesen.</p>
   <p>Möchten Sie das Neueinlesen vorab erledigen, führen Sie anschließend den folgenden Befehl aus. Er wartet, bis der Import für jedes Plugin abgeschlossen ist; beim ersten Mal kann das einige Minuten dauern. Geben Sie statt <code>all</code> den Ordnernamen eines Plugins an, wird nur dieses Plugin neu eingelesen. Der Befehl funktioniert auch, wenn gkill nicht läuft.</p>
   <pre>gkill_server generate_plugin_cache all 〈Benutzer-ID〉</pre>
   <p>Was für ein entferntes Plugin gespeichert wurde, wird nach 30 Tagen automatisch gelöscht. Aufbewahrte Quellprotokolle (<code>source_archive</code>) werden nicht gelöscht.</p>
+
+  <h2>Per Befehl oder von Hand installieren</h2>
+  <h3 id="command">Per Befehl installieren</h3>
+  <p>Beenden Sie das laufende gkill und führen Sie dann Folgendes aus (unter Windows lassen sich Plugins nicht austauschen, solange gkill läuft). Die Namen der Plugins sehen Sie mit <code>list</code>.</p>
+  <pre>gkill_server plugin list 〈Benutzer-ID〉
+gkill_server plugin install 〈Benutzer-ID〉 gkill_plugin_chatgpt
+gkill_server plugin uninstall 〈Benutzer-ID〉 gkill_plugin_chatgpt</pre>
+  <p><code>install</code> kopiert das Plugin aus dem Ordner <code>plugins</code> im selben Ordner wie gkill_server (dem Ablageort bei der Installation mit dem Installationsprogramm). Liegt es woanders, geben Sie <code>--from 〈Ordner〉</code> an. Bei einem bereits installierten Plugin wird nur die ausführbare Datei ersetzt; die Einstellungen bleiben erhalten. <code>uninstall</code> entfernt das Plugin samt Einstellungen. Starten Sie danach gkill.</p>
+
+  <h3 id="manual">Von Hand ablegen</h3>
+  <ol>
+    <li>Legen Sie die ausführbare Datei des Plugins und <code>manifest.json</code> in den Ordner <code>plugins</code> im Basisordner von gkill (normalerweise <code>$HOME/gkill</code>). Der Ablageort ist ein Ordner, den Sie unter <code>plugins</code> in der Reihenfolge „Benutzer-ID“, dann „Pluginname“ anlegen (Ordner ohne <code>manifest.json</code> werden nicht geladen; für mitgelieferte Plugins können Sie sie mit <code>〈ausführbare Datei〉 --gkill-print-manifest &gt; manifest.json</code> erzeugen).</li>
+    <li>Starten Sie gkill (läuft es bereits, drücken Sie in den Einstellungen auf „Neu laden“). Wenn ein Plugin zum ersten Mal geladen wird, wird im selben Ordner automatisch die Einstellungsdatei <code>config.json</code> angelegt.</li>
+  </ol>
+
+  <h2>Gut zu wissen</h2>
+  <h3>So geben Sie Quellordner an</h3>
+  <p>Als Quelle (im Feld für die Quelle im Einstellungsbildschirm oder unter <code>source_dirs</code> in <code>config.json</code>) können Sie Ordner- oder Dateipfade angeben. Dabei gelten folgende Regeln.</p>
+  <table>
+    <tr>
+      <th>Schreibweise</th>
+      <th>Bedeutung</th>
+    </tr>
+    <tr>
+      <td>Pfad, der mit <code>~</code> beginnt</td>
+      <td>Gibt die Position relativ zu Ihrem Benutzerordner an</td>
+    </tr>
+    <tr>
+      <td><code>*</code> <code>**</code> <code>?</code> <code>[]</code></td>
+      <td>Teile von Ordner- oder Dateinamen gelten als „beliebig“</td>
+    </tr>
+    <tr>
+      <td>Angabe eines Ordners</td>
+      <td>Der Ordner wird bis in die tieferen Ebenen nach passenden Dateien durchsucht</td>
+    </tr>
+    <tr>
+      <td>Direkte Angabe einer Datei</td>
+      <td>Diese Datei wird gelesen (bei Daten, die als ZIP kommen, geben Sie die ZIP-Datei an)</td>
+    </tr>
+    <tr>
+      <td>Leer gelassen</td>
+      <td>ChatGPT und Claude.ai lesen den Ordner des Plugins, ClaudeCode, Codex, Antigravity und VRChat den Standardort, an dem das jeweilige Werkzeug seine Protokolle speichert, Fitbit, GoogleLocation, Gemini und HealthConnect einen Standardordner unter dem Benutzerordner (ArchivedGit liest bei leerer Angabe nichts)</td>
+    </tr>
+  </table>
+  <div class="tip">
+    <strong>Anzeigesprache:</strong> Einstellungsbildschirm, Inhalt und Namen der Einträge (Titel usw.) eines Plugins werden in der Sprache angezeigt, die unter <code>language</code> in <code>config.json</code> steht (<code>ja</code> / <code>en</code> / <code>zh</code> / <code>ko</code> / <code>es</code> / <code>fr</code> / <code>de</code>). Fehlt die Angabe, richtet sie sich nach der Sprache des Computers. Sie können sie auch im Einstellungsbildschirm des Plugins unter „Anzeigesprache“ ändern. Bei der Installation mit dem Installationsprogramm wird dessen Sprache eingetragen (eine vorhandene Angabe bleibt unverändert). Weil sich mit der Sprache auch die Namen der Einträge ändern, passen Sie Namen, die Sie etwa in Trenddiagrammen angegeben haben, entsprechend an.
+  </div>
+  <div class="tip">
+    <strong>Tipp:</strong> Nach einer Änderung an <code>config.json</code> müssen Sie gkill nicht neu starten. Die neuen Einstellungen gelten ab der nächsten Suche.
+  </div>
+  <div class="tip">
+    <strong>Tipp:</strong> Einträge in <code>config.json</code>, die mit <code>_</code> (Unterstrich) beginnen, dienen nur zur Erläuterung der Schreibweise. Sie können sie löschen.
+  </div>
 
   <h2>Wenn etwas nicht richtig angezeigt wird</h2>
   <table>
@@ -239,7 +243,7 @@ gkill_server plugin uninstall 〈Benutzer-ID〉 gkill_plugin_chatgpt</pre>
     </tr>
     <tr>
       <td>Der Inhalt bleibt veraltet</td>
-      <td>Lesen Sie ihn wie oben unter „Neu importieren“ beschrieben neu ein.</td>
+      <td>Lesen Sie ihn wie oben unter <a href="#reimport">Alles neu einlesen</a> beschrieben neu ein.</td>
     </tr>
     <tr>
       <td>„Plugin-Inhalt konnte nicht abgerufen werden“ erscheint</td>

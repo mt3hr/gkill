@@ -11,7 +11,7 @@
     <li>Press “Add Account” at the top right.</li>
     <li>Enter the name of that person's account in “User ID” and press “Add Account”. Usually you do not check “Create account only (do not configure storage)” (see the table below).</li>
     <li>The “Password Reset” window opens with three addresses: “Local”, “Local Network” and “Global”. Press the address that suits the device that person uses to copy it, and give it to them.</li>
-    <li>When that person opens the address, enters a new password twice and presses “Password Settings”, they can log in (“I received a link to set my password again” on the <a href="login.html">Login Screen</a> page).</li>
+    <li>When that person opens the address, enters a new password (at least 8 characters) twice and presses “Password Settings”, they can log in (“I received a link to set my password again” on the <a href="login.html">Login Screen</a> page).</li>
   </ol>
   <table>
     <tr>
@@ -43,7 +43,7 @@
     <li>Press “Password Reset” on that person's row.</li>
     <li>“Reset the password for the following account” appears; press “Password Settings”. From this point on, the old password can no longer be used.</li>
     <li>The “Password Reset” window shows three addresses; press the right one to copy it, and give it to that person (see the table above).</li>
-    <li>That person opens the address, enters a new password twice and presses “Password Settings”.</li>
+    <li>That person opens the address, enters a new password (at least 8 characters) twice and presses “Password Settings”.</li>
   </ol>
   <div class="tip">
     <strong>Link expiry:</strong> The link can be used only once and stops working 72 hours after it is issued. The expiry is shown in “Expires at” in the window. Even after you close the window, you can open it again with “Password Reset” on the same row until that person sets a new password. If it has expired, press “Reissue link” and give them the new link. Until they set a new password, that person cannot log in.
@@ -55,7 +55,7 @@
     <li>Open a command prompt or similar and run <code>gkill_server reset_password admin</code>. If you installed with the Windows installer, <code>gkill_server.exe</code> is in <code>%LOCALAPPDATA%\Programs\gkill</code>.</li>
     <li>After “パスワードを無効化しました。下記のURLから設定しなおしてください。” (“The password has been disabled. Set it again from the URL below.”), the line <code>admin : /set_new_password?…</code> appears.</li>
     <li>In a browser, open the gkill address with that <code>/set_new_password?…</code> added to the end (for example <code>http://localhost:9999/set_new_password?…</code>).</li>
-    <li>On the “Password Settings” screen, enter a new password twice and press “Password Settings”.</li>
+    <li>On the “Password Settings” screen, enter a new password (at least 8 characters) twice and press “Password Settings”.</li>
   </ol>
   <div class="tip">
     <strong>Tip:</strong> Other people's accounts can be set again the same way with <code>gkill_server reset_password 〈user ID〉</code>. If you run gkill with its home folder changed from the default (<code>gkill</code> in your home folder), specify it, as in <code>gkill_server --gkill_home_dir "〈home folder〉" reset_password admin</code>.

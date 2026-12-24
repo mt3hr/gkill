@@ -4,7 +4,9 @@
   <p>Con los complementos instalados, los registros guardados en otros servicios distintos de gkill también se pueden ver en la misma lista que los registros de gkill. Es una función para poder repasar en un solo lugar «qué estaba haciendo aquel día».</p>
   <p>Los complementos se instalan para cada usuario (cuenta). Después de instalarlos, si fija dónde están los datos que quiere importar (el origen de la importación), aparecen en las listas de la «Vista del registro de vida» y otras. La lista y la configuración de los complementos están en la pantalla «Configuración del complemento», que se abre con la cuenta de administrador (vea «Fijar el origen de la importación» más abajo).</p>
 
-  <h2>Complementos disponibles</h2>
+  <h2>En estos casos</h2>
+
+  <h3>Quiero saber de qué servicios puedo importar</h3>
   <p>De serie se incluyen estos 11.</p>
   <table>
     <tr>
@@ -60,30 +62,15 @@
     <strong>Consejo:</strong> los nombres que se muestran aquí también se usan al filtrar por «Repositorio» en la barra lateral de las listas de registros. Para ver solo los registros de un complemento, filtre por ese nombre.
   </div>
 
-  <h2>Cómo instalarlos</h2>
-  <p>Hay 3 formas de instalarlos. Se instalen como se instalen, después pase a «Fijar el origen de la importación».</p>
-  <p>Un complemento es un programa normal que se ejecuta con los mismos permisos que gkill. gkill no comprueba su contenido (no hay verificación de firma) ni limita lo que puede hacer. Instale solo los que vienen con gkill y los de fuentes de confianza.</p>
-
-  <h3>Instalar con el instalador (Windows)</h3>
+  <h3>Quiero instalar un complemento (instalador de Windows)</h3>
   <ol>
     <li>En el instalador, elija «Personalizada (elegir la cuenta y los complementos)». Con la «Instalación rápida» no se instalan complementos.</li>
     <li>En la pantalla para elegir qué instalar, marque los complementos que va a usar debajo de «Complementos (muestran en gkill los registros de otras aplicaciones; se configuran en gkill)».</li>
     <li>Cuando termine la instalación, pase a «Fijar el origen de la importación» más abajo.</li>
   </ol>
-  <p>Para añadirlos o quitarlos más tarde, vuelva a ejecutar el instalador, elija «Añadir o quitar complementos» y cambie las marcas. Los complementos desmarcados se quitan junto con su configuración (<code>config.json</code>). Si hay 2 o más usuarios normales, «Añadir o quitar complementos» no se puede usar (no se puede decidir a qué usuario se instalan), así que use los comandos siguientes.</p>
-
-  <h3>Instalar con comandos</h3>
-  <p>Detenga gkill si está funcionando y ejecute lo siguiente (en Windows, los complementos no se pueden cambiar mientras está funcionando). Los nombres de los complementos se pueden consultar con <code>list</code>.</p>
-  <pre>gkill_server plugin list 〈ID de usuario〉
-gkill_server plugin install 〈ID de usuario〉 gkill_plugin_chatgpt
-gkill_server plugin uninstall 〈ID de usuario〉 gkill_plugin_chatgpt</pre>
-  <p><code>install</code> copia el complemento desde la carpeta <code>plugins</code> que está en la misma carpeta que gkill_server (donde los deja el instalador). Si está en otro lugar, añada <code>--from 〈carpeta〉</code>. Si lo usa con un complemento ya instalado, solo sustituye el ejecutable y conserva la configuración. <code>uninstall</code> lo quita junto con su configuración. Al terminar, inicie gkill.</p>
-
-  <h3>Colocarlos a mano</h3>
-  <ol>
-    <li>Coloque el ejecutable del complemento y <code>manifest.json</code> en la carpeta <code>plugins</code> dentro de la carpeta de inicio de gkill (normalmente <code>$HOME/gkill</code>). El lugar es dentro de carpetas creadas bajo <code>plugins</code> con el «ID de usuario» y el «nombre del complemento», en ese orden (las carpetas sin <code>manifest.json</code> no se cargan. En los complementos incluidos, se puede crear con <code>〈ejecutable〉 --gkill-print-manifest &gt; manifest.json</code>).</li>
-    <li>Inicie gkill (si ya está funcionando, pulse «Recargar» en la pantalla de configuración). La primera vez que se carga el complemento, se crea automáticamente el archivo de configuración <code>config.json</code> en la misma carpeta.</li>
-  </ol>
+  <p>Para añadirlos o quitarlos más tarde, vuelva a ejecutar el instalador, elija «Añadir o quitar complementos» y cambie las marcas. Los complementos desmarcados se quitan junto con su configuración (<code>config.json</code>). Si hay 2 o más usuarios normales, «Añadir o quitar complementos» no se puede usar (no se puede decidir a qué usuario se instalan), así que siga <a href="#command">Instalar con comandos</a>, más abajo.</p>
+  <p>Un complemento es un programa normal que se ejecuta con los mismos permisos que gkill. gkill no comprueba su contenido (no hay verificación de firma) ni limita lo que puede hacer. Instale solo los que vienen con gkill y los de fuentes de confianza.</p>
+  <p>Si no usa el instalador, siga <a href="#command">Instalar con comandos</a> o <a href="#manual">Colocarlos a mano</a>, más abajo.</p>
 
   <h3>Fijar el origen de la importación</h3>
   <ol>
@@ -97,34 +84,6 @@ gkill_server plugin uninstall 〈ID de usuario〉 gkill_plugin_chatgpt</pre>
     <strong>Consejo:</strong> si ya existe un <code>config.json</code>, gkill nunca lo sobrescribe. Puede modificar la configuración con tranquilidad: no se pierde.
   </div>
 
-  <h3>Cómo escribir las carpetas de origen</h3>
-  <p>En el origen de la importación (el campo del origen en la pantalla de configuración, o <code>source_dirs</code> de <code>config.json</code>) se pueden escribir rutas de carpetas o de archivos. Las reglas son estas:</p>
-  <table>
-    <tr>
-      <th>Forma de escribirlo</th>
-      <th>Significado</th>
-    </tr>
-    <tr>
-      <td>Rutas que empiezan por <code>~</code></td>
-      <td>Indican una posición a partir de su carpeta personal</td>
-    </tr>
-    <tr>
-      <td><code>*</code> <code>**</code> <code>?</code> <code>[]</code></td>
-      <td>Tratan parte del nombre de la carpeta o del archivo como «cualquier cosa»</td>
-    </tr>
-    <tr>
-      <td>Si indica una carpeta</td>
-      <td>Busca dentro, también en los niveles inferiores, y encuentra los archivos que corresponden</td>
-    </tr>
-    <tr>
-      <td>Si indica directamente un archivo</td>
-      <td>Lee ese archivo (con los datos que llegan en ZIP, indique el archivo ZIP)</td>
-    </tr>
-    <tr>
-      <td>Si lo deja vacío</td>
-      <td>ChatGPT y Claude.ai miran la carpeta del complemento; ClaudeCode, Codex, Antigravity y VRChat, el lugar estándar donde cada herramienta guarda sus logs; Fitbit, GoogleLocation, Gemini y HealthConnect, la carpeta estándar dentro de la carpeta personal (ArchivedGit no lee nada si se deja vacío)</td>
-    </tr>
-  </table>
   <h3>Al importar datos de ChatGPT o Claude.ai</h3>
   <p>El historial de conversaciones de ChatGPT y Claude.ai: coloque en la carpeta <strong>el archivo ZIP descargado de cada servicio tal cual, sin descomprimirlo</strong>. Los archivos JSON extraídos al descomprimirlo no se leen.</p>
   <p>En <code>source_dirs</code>, escriba la carpeta donde puso ese archivo ZIP. También puede escribir el propio archivo ZIP. Si añade a la misma carpeta un ZIP descargado más tarde, de las conversaciones repetidas solo se usa la más nueva, y las conversaciones que solo están en el ZIP antiguo se conservan.</p>
@@ -157,20 +116,12 @@ gkill_server plugin uninstall 〈ID de usuario〉 gkill_plugin_chatgpt</pre>
   <div class="tip">
     <strong>Cómo se cuentan los pasos (Health Connect):</strong> a veces varias aplicaciones, como el podómetro del teléfono, Fitbit o Google Fit, escriben los pasos de la misma hora. Igual que el propio Health Connect, para cada hora solo se usa el valor de la aplicación con la mayor «Prioridad de los datos», y no se cuentan los valores de las aplicaciones que no están en la prioridad. Si cambia la prioridad, vuelva a exportar. Las calorías totales quemadas solo suman los registros incluidos en la exportación, así que algunos días son menores que lo que muestra la aplicación Health Connect.
   </div>
-  <div class="tip">
-    <strong>Consejo:</strong> los elementos de <code>config.json</code> que empiezan por <code>_</code> (guion bajo) solo están ahí para explicar cómo se escribe. Puede borrarlos.
-  </div>
-  <div class="tip">
-    <strong>Idioma de visualización:</strong> la pantalla de configuración del complemento, el texto y los nombres de los registros (títulos, etc.) se muestran en el idioma de <code>language</code> de <code>config.json</code> (<code>ja</code> / <code>en</code> / <code>zh</code> / <code>ko</code> / <code>es</code> / <code>fr</code> / <code>de</code>). Si no está escrito, se usa el idioma del ordenador. También se puede cambiar en «Idioma de visualización» de la pantalla de configuración del complemento. Si lo instaló con el instalador, se escribe el idioma del instalador (si ya estaba escrito, no se cambia). Al cambiar de idioma también cambian los nombres de los registros, así que, si indica nombres en gráficos de tendencia u otros sitios, vuelva a ajustarlos.
-  </div>
+  <h3>Quiero conservar los registros aunque la aplicación original borre los antiguos</h3>
   <div class="tip">
     <strong>Guardar los registros de origen:</strong> los complementos de Claude Code, Codex, Antigravity y VRChat pueden copiar sus registros de origen en <code>source_archive</code>, dentro de la carpeta del complemento, y guardarlos allí. Aunque la aplicación original borre los registros antiguos, los datos se conservan a partir de las copias. Se activa o desactiva con la casilla «Guardar también los registros de origen en la carpeta de este complemento» de la pantalla de configuración del complemento (<code>archive_sources</code> en <code>config.json</code>). En los complementos recién añadidos está activada desde el principio. Los que ya usaba siguen desactivados; márquela si la quiere. Si instala con el instalador, también puede elegirlo con la casilla de la página que aparece después de elegir qué instalar (también aparece al volver a ejecutar el instalador y elegir «Añadir o quitar complementos»). Los registros guardados ocupan ese espacio en disco. Al desactivarlo se siguen leyendo las copias ya guardadas (borre la carpeta <code>source_archive</code> cuando ya no las necesite). Quitar el complemento, o volver a leerlo todo con <code>clear_cache</code>, no borra los registros guardados.
   </div>
-  <div class="tip">
-    <strong>Consejo:</strong> después de modificar <code>config.json</code>, no hace falta reiniciar gkill. La nueva configuración se usa a partir de la siguiente búsqueda.
-  </div>
 
-  <h2>Qué se puede y qué no se puede hacer</h2>
+  <h3>Quiero etiquetar o corregir los registros importados</h3>
   <p>Los registros importados por los complementos son <strong>de solo lectura</strong>. Para no estropear los datos del origen, no se pueden modificar desde gkill.</p>
   <table>
     <tr>
@@ -202,12 +153,12 @@ gkill_server plugin uninstall 〈ID de usuario〉 gkill_plugin_chatgpt</pre>
       <td>Sí</td>
     </tr>
     <tr>
-      <td>Editar, Historial</td>
+      <td>Editar, Eliminar</td>
       <td>No (no aparecen en el menú)</td>
     </tr>
     <tr>
-      <td>Eliminar</td>
-      <td>No (no aparece en el menú)</td>
+      <td>Historial</td>
+      <td>Sí en los registros importados como notas, registros numéricos, entradas de tiempo, etc. No en los que el complemento muestra con su propio formato, como las conversaciones (no aparece en el menú)</td>
     </tr>
   </table>
   <p>Cómo usar cada opción del menú se explica en <a href="records.html#menu">Operaciones sobre los registros añadidos</a>.</p>
@@ -215,13 +166,66 @@ gkill_server plugin uninstall 〈ID de usuario〉 gkill_plugin_chatgpt</pre>
     <strong>Consejo:</strong> si añade etiquetas a las conversaciones importadas, luego puede encontrarlas filtrando por etiquetas en la <a href="rykv.html">pantalla Vista del registro de vida</a>.
   </div>
 
-  <h2>Volver a importar</h2>
+  <h3 id="reimport">Quiero volver a leerlo todo (volver a importar)</h3>
   <p>Lo que importan los complementos se guarda para que la visualización sea rápida. Si quiere volver a leerlo todo, por ejemplo después de cambiar mucho el origen de la importación, detenga gkill y ejecute el siguiente comando.</p>
   <pre>gkill_server clear_cache plugin 〈ID de usuario〉</pre>
   <p>La próxima vez que inicie gkill y busque, se vuelve a leer desde el origen.</p>
   <p>Si quiere dejar hecha la lectura de antemano, ejecute a continuación el siguiente comando. Espera a que termine la importación de cada complemento, así que la primera vez puede tardar unos minutos. Si en lugar de <code>all</code> escribe el nombre de la carpeta de un complemento, solo vuelve a leer ese complemento. Se puede ejecutar aunque gkill no esté en marcha.</p>
   <pre>gkill_server generate_plugin_cache all 〈ID de usuario〉</pre>
   <p>Lo guardado para un plugin que haya quitado se elimina automáticamente a los 30 días. Los registros de origen conservados (<code>source_archive</code>) no se eliminan.</p>
+
+  <h2>Instalar con comandos o a mano</h2>
+  <h3 id="command">Instalar con comandos</h3>
+  <p>Detenga gkill si está funcionando y ejecute lo siguiente (en Windows, los complementos no se pueden cambiar mientras está funcionando). Los nombres de los complementos se pueden consultar con <code>list</code>.</p>
+  <pre>gkill_server plugin list 〈ID de usuario〉
+gkill_server plugin install 〈ID de usuario〉 gkill_plugin_chatgpt
+gkill_server plugin uninstall 〈ID de usuario〉 gkill_plugin_chatgpt</pre>
+  <p><code>install</code> copia el complemento desde la carpeta <code>plugins</code> que está en la misma carpeta que gkill_server (donde los deja el instalador). Si está en otro lugar, añada <code>--from 〈carpeta〉</code>. Si lo usa con un complemento ya instalado, solo sustituye el ejecutable y conserva la configuración. <code>uninstall</code> lo quita junto con su configuración. Al terminar, inicie gkill.</p>
+
+  <h3 id="manual">Colocarlos a mano</h3>
+  <ol>
+    <li>Coloque el ejecutable del complemento y <code>manifest.json</code> en la carpeta <code>plugins</code> dentro de la carpeta de inicio de gkill (normalmente <code>$HOME/gkill</code>). El lugar es dentro de carpetas creadas bajo <code>plugins</code> con el «ID de usuario» y el «nombre del complemento», en ese orden (las carpetas sin <code>manifest.json</code> no se cargan. En los complementos incluidos, se puede crear con <code>〈ejecutable〉 --gkill-print-manifest &gt; manifest.json</code>).</li>
+    <li>Inicie gkill (si ya está funcionando, pulse «Recargar» en la pantalla de configuración). La primera vez que se carga el complemento, se crea automáticamente el archivo de configuración <code>config.json</code> en la misma carpeta.</li>
+  </ol>
+
+  <h2>Conviene saber</h2>
+  <h3>Cómo escribir las carpetas de origen</h3>
+  <p>En el origen de la importación (el campo del origen en la pantalla de configuración, o <code>source_dirs</code> de <code>config.json</code>) se pueden escribir rutas de carpetas o de archivos. Las reglas son estas:</p>
+  <table>
+    <tr>
+      <th>Forma de escribirlo</th>
+      <th>Significado</th>
+    </tr>
+    <tr>
+      <td>Rutas que empiezan por <code>~</code></td>
+      <td>Indican una posición a partir de su carpeta personal</td>
+    </tr>
+    <tr>
+      <td><code>*</code> <code>**</code> <code>?</code> <code>[]</code></td>
+      <td>Tratan parte del nombre de la carpeta o del archivo como «cualquier cosa»</td>
+    </tr>
+    <tr>
+      <td>Si indica una carpeta</td>
+      <td>Busca dentro, también en los niveles inferiores, y encuentra los archivos que corresponden</td>
+    </tr>
+    <tr>
+      <td>Si indica directamente un archivo</td>
+      <td>Lee ese archivo (con los datos que llegan en ZIP, indique el archivo ZIP)</td>
+    </tr>
+    <tr>
+      <td>Si lo deja vacío</td>
+      <td>ChatGPT y Claude.ai miran la carpeta del complemento; ClaudeCode, Codex, Antigravity y VRChat, el lugar estándar donde cada herramienta guarda sus logs; Fitbit, GoogleLocation, Gemini y HealthConnect, la carpeta estándar dentro de la carpeta personal (ArchivedGit no lee nada si se deja vacío)</td>
+    </tr>
+  </table>
+  <div class="tip">
+    <strong>Idioma de visualización:</strong> la pantalla de configuración del complemento, el texto y los nombres de los registros (títulos, etc.) se muestran en el idioma de <code>language</code> de <code>config.json</code> (<code>ja</code> / <code>en</code> / <code>zh</code> / <code>ko</code> / <code>es</code> / <code>fr</code> / <code>de</code>). Si no está escrito, se usa el idioma del ordenador. También se puede cambiar en «Idioma de visualización» de la pantalla de configuración del complemento. Si lo instaló con el instalador, se escribe el idioma del instalador (si ya estaba escrito, no se cambia). Al cambiar de idioma también cambian los nombres de los registros, así que, si indica nombres en gráficos de tendencia u otros sitios, vuelva a ajustarlos.
+  </div>
+  <div class="tip">
+    <strong>Consejo:</strong> después de modificar <code>config.json</code>, no hace falta reiniciar gkill. La nueva configuración se usa a partir de la siguiente búsqueda.
+  </div>
+  <div class="tip">
+    <strong>Consejo:</strong> los elementos de <code>config.json</code> que empiezan por <code>_</code> (guion bajo) solo están ahí para explicar cómo se escribe. Puede borrarlos.
+  </div>
 
   <h2>Si no se muestra bien</h2>
   <table>
@@ -239,7 +243,7 @@ gkill_server plugin uninstall 〈ID de usuario〉 gkill_plugin_chatgpt</pre>
     </tr>
     <tr>
       <td>Se queda con el contenido antiguo</td>
-      <td>Vuelva a leerlo con los pasos de «Volver a importar» más arriba.</td>
+      <td>Vuelva a leerlo con los pasos de <a href="#reimport">Quiero volver a leerlo todo</a>, más arriba.</td>
     </tr>
     <tr>
       <td>Aparece «Error al obtener el contenido del complemento»</td>

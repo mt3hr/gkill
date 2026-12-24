@@ -13,7 +13,7 @@
     <li>Um ohne Speichern abzubrechen, drücken Sie „Abbrechen“. Auch „Sprache“ und „Dunkles Thema“ werden dann zurückgesetzt.</li>
   </ol>
   <div class="tip">
-    <strong>Tipp:</strong> Auch die Bildschirme, die Sie über Schaltflächen wie „Tag-Struktur“ öffnen, haben ein „Anwenden“. Wenn Sie dort nur „Anwenden“ drücken, ist noch nichts gespeichert. Drücken Sie nach der Rückkehr in die Einstellungen auch dort „Anwenden“.
+    <strong>Tipp:</strong> Auch die Bildschirme, die Sie über Schaltflächen wie „Tag-Struktur“ öffnen, haben ein „Anwenden“. Wenn Sie dort nur „Anwenden“ drücken, ist noch nichts gespeichert. Drücken Sie nach der Rückkehr in die Einstellungen auch dort „Anwenden“. Solange nicht gespeichert ist, steht unten bei den Schaltflächen in Gelb: „Die Änderungen sind noch nicht gespeichert. Drücken Sie in diesem Fenster auf „Anwenden“, um sie zu speichern.“.
   </div>
 
   <h3>Die Anzeigesprache ändern</h3>
@@ -124,6 +124,14 @@
   </ol>
   <p>Das Passwort des Administratorkontos haben Sie beim ersten Registrieren eines Kontos unter „Admin-Passwort“ festgelegt. Wenn Sie es nicht wissen, lesen Sie unten „Wenn etwas nicht klappt“.</p>
 
+  <h3>Abmelden</h3>
+  <ol>
+    <li>Öffnen Sie die Einstellungen der Detailansicht. Die Einstellungen der Eintragsansicht haben keine Schaltfläche zum Abmelden; drücken Sie dort zuerst „Zur Detailansicht wechseln“ und öffnen Sie die Einstellungen erneut.</li>
+    <li>Drücken Sie oben rechts „Abmelden“ (das Symbol mit dem Pfeil, der aus einer Tür zeigt).</li>
+    <li>Auf die Frage „Möchten Sie sich wirklich abmelden?“ drücken Sie „Abmelden“.</li>
+  </ol>
+  <p>Dasselbe Symbol finden Sie auch oben rechts im <a href="saihate.html">Bildschirm Saihate</a>.</p>
+
   <h2>Aufbau des Bildschirms</h2>
 
   <h3>Einstellungen der Detailansicht</h3>
@@ -203,7 +211,7 @@
     </tr>
     <tr>
       <td>Kleinste angezeigte Nähe bei der Suche nach Bedeutung (-1 bis 1; leer lassen für den Standardwert)</td>
-      <td>Legt mit einer Zahl von -1 bis 1 fest, wie ähnlich ein Eintrag sein muss, um bei der Suche nach Bedeutung zu erscheinen. Je größer die Zahl, desto ähnlicher müssen die Einträge sein. Bleibt das Feld leer, gilt der Standardwert, der blass im Feld steht. Erscheint nur, wenn das Modell für die Suche nach Bedeutung installiert ist (<a href="rykv.html#meaning">so suchen Sie nach Bedeutung</a>).</td>
+      <td>Legt mit einer Zahl von -1 bis 1 fest, wie ähnlich ein Eintrag sein muss, um bei der Suche mit „Bedeutung“ unter „Stichwort“ zu erscheinen. Je größer die Zahl, desto ähnlicher müssen die Einträge sein. Bleibt das Feld leer, gilt der Standardwert, der blass im Feld steht. Erscheint nur, wenn das Modell für die Suche nach Bedeutung installiert ist (<a href="rykv.html#meaning">so suchen Sie nach Bedeutung</a>).</td>
     </tr>
     <tr>
       <td>Status der Bedeutungssuche</td>
@@ -341,6 +349,26 @@
   </ul>
 
   <h2>Wenn etwas nicht klappt</h2>
+  <h3>„Anwenden“, „Neu laden“ oder „Abmelden“ hat keine Wirkung</h3>
+  <p>Damit keine angefangenen Änderungen verloren gehen, hält gkill in diesen Fällen an und nennt den Grund.</p>
+  <table>
+    <tr>
+      <th>Meldung</th>
+      <th>Was tun</th>
+    </tr>
+    <tr>
+      <td>„Ein Bearbeitungsfenster ist noch geöffnet. Klicken Sie dort auf „Anwenden“ oder schließen Sie es und versuchen Sie es erneut.“</td>
+      <td>Ein aus den Einstellungen geöffnetes Fenster, z. B. „Tag-Struktur“ oder „Servereinstellungen“, ist noch offen. Drücken Sie dort „Anwenden“ oder schließen Sie es mit „ד.</td>
+    </tr>
+    <tr>
+      <td>„Es gibt nicht gespeicherte Änderungen. Speichern Sie sie mit „Anwenden“, oder schließen Sie mit „Abbrechen“, öffnen Sie die Einstellungen erneut und versuchen Sie es noch einmal.“</td>
+      <td>Drücken Sie in den Einstellungen „Anwenden“, um die Änderungen zu behalten, oder „Abbrechen“, um sie zu verwerfen. Öffnen Sie danach die Einstellungen erneut und drücken Sie „Neu laden“ oder „Abmelden“.</td>
+    </tr>
+    <tr>
+      <td>„Gib für die kleinste Nähe bei der Suche nach Bedeutung eine Zahl von -1 bis 1 ein“</td>
+      <td>Tragen Sie dort eine Zahl von -1 bis 1 ein oder leeren Sie das Feld und drücken Sie „Anwenden“. Ist es leer, gilt der Standardwert.</td>
+    </tr>
+  </table>
   <h3>Geänderte Einstellungen sind wieder zurückgesetzt</h3>
   <p>Prüfen Sie, ob Sie in den Einstellungen „Anwenden“ gedrückt haben. „Anwenden“ auf Bildschirmen wie „Tag-Struktur“ allein speichert nicht. Wenn Sie mit „Abbrechen“ oder × schließen, werden die Änderungen verworfen.</p>
   <h3>Die Liste bleibt in der Lebenslog-Ansicht oder bei den Aufgaben leer</h3>

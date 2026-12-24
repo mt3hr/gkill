@@ -2,7 +2,7 @@
   <nav class="breadcrumb"><a href="getting-started.html">Primeros pasos</a> &gt; <span>Vista del registro de vida</span></nav>
   <h1>Pantalla Vista del registro de vida</h1>
   <p>Es la pantalla para repasar los registros filtrándolos por condiciones. Puede crear una «columna» por cada condición y colocarlas una al lado de otra, así que puede comparar registros vistos desde ángulos distintos, como «los registros con la etiqueta trabajo» y «los registros de estado de ánimo».</p>
-  <p>Llega a esta pantalla al pulsar «Cambiar a la vista detallada» en la configuración de la Vista de registros. Desde otras pantallas, se abre con «Vista del registro de vida» en el menú que aparece al pulsar el título de arriba. También puede abrir a la derecha de la lista los detalles del registro, la agregación, el mapa y el calendario.</p>
+  <p>Llega a esta pantalla al pulsar «Cambiar a la vista detallada» en la configuración de la Vista de registros. Desde otras pantallas, se abre con «Vista del registro de vida» en el menú que aparece al pulsar el título de arriba (el nombre de la pantalla con «▾»). También puede abrir a la derecha de la lista los detalles del registro, la agregación, el mapa y el calendario.</p>
 
   <figure>
     <img src="images/rykv-overview.png" alt="Pantalla de la Vista del registro de vida. A la izquierda la barra lateral y a la derecha dos columnas de registros; la segunda columna está filtrada con la palabra clave «駅» (estación)">
@@ -101,16 +101,26 @@
 
   <h3 id="meaning">Quiero buscar registros de significado parecido</h3>
   <p>Si elige «Significado» en «Palabra clave», puede encontrar registros de contenido parecido aunque no contengan las mismas palabras. Todo se calcula en el ordenador donde funciona gkill y no se envía ningún registro. Está pensado para registros escritos en japonés; con registros en otros idiomas puede que no encuentre lo que busca.</p>
-  <p>Antes de usarlo, prepárelo en el ordenador donde funciona gkill. Si lo instaló con el instalador de Windows, <code>gkill_server.exe</code> está en <code>%LOCALAPPDATA%\Programs\gkill</code>.</p>
+  <p>Antes de usarlo, prepárelo en el ordenador donde funciona gkill.</p>
+  <p><strong>Si lo instaló con el instalador de Windows</strong></p>
   <ol>
-    <li>Instale el «Modelo de búsqueda por significado» (unos 280 MB). Abra el símbolo del sistema u otra terminal y ejecute <code>gkill_server install_tools semantic</code>. También puede volver a ejecutar el instalador de Windows, elegir «Añadir o quitar herramientas adicionales» y marcar «Modelo de búsqueda por significado».</li>
+    <li>Vuelva a ejecutar el instalador y elija «Añadir o quitar herramientas adicionales».</li>
+    <li>Marque «Modelo de búsqueda por significado» (unos 280 MB) y «Preparar cada día los datos para la búsqueda por significado», y siga hasta el final.</li>
+    <li>Los datos de búsqueda se preparan cada día a las 3:00. Si el ordenador estaba apagado, se preparan la próxima vez que lo use. Para usarla enseguida, ejecute la segunda orden de abajo.</li>
+  </ol>
+  <p><strong>Con órdenes (para usarla enseguida o si no usa Windows)</strong></p>
+  <ol>
+    <li>En el símbolo del sistema u otra terminal, ejecute <code>gkill_server install_tools semantic</code> para instalar el «Modelo de búsqueda por significado» (no hace falta si ya lo instaló con el instalador).</li>
     <li>Con gkill en marcha, ejecute <code>gkill_server generate_semantic_cache all</code> para preparar los datos de búsqueda. Si tiene muchos registros, la primera vez tarda bastante. Si lo detiene a medias, la próxima vez continúa desde ahí.</li>
+  </ol>
+  <p>Si lo instaló con el instalador de Windows, <code>gkill_server.exe</code> está en <code>%LOCALAPPDATA%\Programs\gkill</code>.</p>
+  <p><strong>Cómo buscar</strong></p>
+  <ol>
     <li>Recargue la pantalla y elija «Significado» en «Palabra clave», en la barra lateral. Escriba lo que busca como una frase y pulse la tecla Enter.</li>
   </ol>
   <ul>
     <li>De los registros que cumplen las demás condiciones, como las etiquetas y el periodo, se muestran todos los de contenido parecido. Pueden mezclarse registros con poca relación. Primero aparecen los más parecidos. Para verlos en otro orden, use el icono de orden del pie de la columna. Si aparecen demasiados o muy pocos, cambie «Cercanía mínima que se muestra al buscar por significado» en la configuración (<a href="application-config.html">Configuración</a>).</li>
     <li>Los registros nuevos no se encuentran con «Significado» hasta que se preparan sus datos. Si hay registros sin datos, su número aparece debajo del campo.</li>
-    <li>Si marca «Preparar cada día los datos para la búsqueda por significado» en la página «Herramientas adicionales» del instalador de Windows, se preparan solos cada día a las 3:00. Si el ordenador estaba apagado, se preparan la próxima vez que lo use.</li>
     <li>También funciona al abrir gkill desde otro dispositivo, como un teléfono. Si gkill_server funciona en Termux, en Android, se prepara con las mismas órdenes. No se puede usar si solo utiliza la aplicación del teléfono (Android).</li>
     <li>Las condiciones que usan «Significado» o «Similar» no se pueden compartir. Cambie a «And» u «Or» antes de compartir.</li>
     <li>Si gkill funciona con otra carpeta de inicio, indíquela en las dos órdenes, así: <code>gkill_server --gkill_home_dir "〈carpeta de inicio〉" install_tools semantic</code>. Para quitar el modelo, ejecute <code>gkill_server install_tools semantic --remove</code>. Una vez quitado, «Significado» deja de aparecer y las condiciones guardadas que lo usaban pasan a ser una búsqueda por palabras clave con el mismo texto.</li>
@@ -120,7 +130,7 @@
   <p>«Significado» busca no solo en el texto escrito en los registros, sino también en lo siguiente.</p>
   <ul>
     <li><strong>Dentro de archivos</strong> — busca en lo que está escrito en los archivos PDF, Word, Excel, PowerPoint, de texto, ZIP, etc. adjuntos. El registro encontrado indica dónde estaba, por ejemplo «Página 3».</li>
-    <li><strong>Imágenes, vídeos, grabaciones</strong> — busca con una frase lo que se ve o se oye. Funciona mejor si describe lo que se ve, como «puesta de sol en la playa». Para usarlo, ejecute <code>gkill_server install_tools semantic_image</code> (unos 890 MB) en el ordenador donde funciona gkill y vuelva a ejecutar <code>gkill_server generate_semantic_cache all</code>. Preparar los datos usa cerca de 1 GB de memoria y tarda unos segundos por imagen, así que con muchas fotos puede llevar días. Si hay una GPU rápida, se usa automáticamente y tarda mucho menos (añada <code>--image_device cpu</code> para no usar la GPU). Con <code>--max_minutes 60</code> se detiene a los 60 minutos y la próxima vez continúa desde ahí. Empieza por lo más reciente, de modo que las fotos recientes se pueden buscar antes de que termine. En Termux, en Android, ejecute antes <code>pkg upgrade</code> (haga lo mismo si aparece que el modelo de búsqueda de imágenes no funciona).</li>
+    <li><strong>Imágenes, vídeos, grabaciones</strong> — busca con una frase lo que se ve o se oye. Funciona mejor si describe lo que se ve, como «puesta de sol en la playa». Hay que prepararlo. Si usó el instalador de Windows, marque también «Modelo de búsqueda de imágenes» en los pasos de arriba. Con órdenes, ejecute <code>gkill_server install_tools semantic_image</code> (unos 890 MB) en el ordenador donde funciona gkill y vuelva a ejecutar <code>gkill_server generate_semantic_cache all</code>. Preparar los datos usa cerca de 1 GB de memoria y tarda unos segundos por imagen, así que con muchas fotos puede llevar días. Si hay una GPU rápida, se usa automáticamente y tarda mucho menos (añada <code>--image_device cpu</code> para no usar la GPU). Con <code>--max_minutes 60</code> se detiene a los 60 minutos y la próxima vez continúa desde ahí. Empieza por lo más reciente, de modo que las fotos recientes se pueden buscar antes de que termine. En Termux, en Android, ejecute antes <code>pkg upgrade</code> (haga lo mismo si aparece que el modelo de búsqueda de imágenes no funciona).</li>
   </ul>
 
   <h3 id="similar">Buscar registros similares a uno que ya tengo</h3>
@@ -188,6 +198,13 @@
   </table>
   <p>El archivo exportado es de solo lectura: no se pueden añadir ni editar registros ni ponerles etiquetas. Si hace doble clic en un registro, se abren los detalles, y desde ahí también puede seguir los registros relacionados. Solo el mapa se carga desde fuera, así que el recorrido aparece cuando quien lo recibe escribe su propia clave del mapa. La clave escrita no se guarda y se borra al cerrar la página.</p>
 
+  <h3 id="switch-page">Quiero ir a otra pantalla</h3>
+  <ol>
+    <li>Pulse «Vista del registro de vida ▾» (el título de la pantalla) en la barra de arriba.</li>
+    <li>En el menú que aparece, elija la pantalla que quiere abrir.</li>
+  </ol>
+  <p>Funciona igual en las demás pantallas de la vista detallada, como Tareas, Bloc de notas o Panel. Los títulos de la Vista de registros y de Saihate no abren este menú.</p>
+
   <h2>Elementos de la pantalla</h2>
   <h3>Barra superior</h3>
   <table>
@@ -203,7 +220,7 @@
     </tr>
     <tr>
       <td><span class="mark">2</span></td>
-      <td>Vista del registro de vida (título)</td>
+      <td>Vista del registro de vida ▾ (título)</td>
       <td>Abre el menú para ir a otras pantallas (Tareas, Bloc de notas, En curso, Bloc de notas de tiempo, Panel, Puerto, Saihate).</td>
     </tr>
     <tr>

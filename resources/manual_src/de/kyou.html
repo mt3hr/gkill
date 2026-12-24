@@ -25,7 +25,7 @@
   <p>Im Menü des Eintrags gibt es nur „Hinzufügen“. Zum Korrigieren oder Löschen klicken Sie mit der rechten Maustaste (lange drücken) auf das angehängte Tag, den Text oder die Benachrichtigung selbst. Es erscheinen Punkte wie „Tag bearbeiten“, „Tag löschen“ oder „Benachrichtigung bearbeiten“. Um z. B. den nächsten Erinnerungszeitpunkt zu ändern, klicken Sie mit der rechten Maustaste auf die Benachrichtigung und wählen „Benachrichtigung bearbeiten“. Die Liste der Punkte steht unter <a href="records.html#attached">Aktionen für Angehängtes</a>.</p>
 
   <h3>Den Eintrag selbst korrigieren oder löschen</h3>
-  <p>Klicken Sie mit der rechten Maustaste (lange drücken) auf den Eintrag und wählen Sie „Bearbeiten“ oder „Löschen“. Unter „Verlauf“ sehen Sie, wie dieser Eintrag bisher geändert wurde. Bei Git-Commits und über Plugins übernommenen Einträgen erscheinen „Bearbeiten“, „Verlauf“ und „Löschen“ nicht.</p>
+  <p>Klicken Sie mit der rechten Maustaste (lange drücken) auf den Eintrag und wählen Sie „Bearbeiten“ oder „Löschen“. Unter „Verlauf“ sehen Sie, wie dieser Eintrag bisher geändert wurde. Was vor dem Löschen zu prüfen ist, steht unter <a href="records.html#delete">Ich möchte einen Eintrag löschen</a>. Bei Git-Commits und über Plugins übernommenen Einträgen erscheinen „Bearbeiten“ und „Löschen“ nicht.</p>
 
   <h3>Einen laufenden Zeiteintrag beenden</h3>
   <p>Wird ein Zeiteintrag ohne Enddatum/-zeit angezeigt, erscheinen „Laufend“ und „Ende“. Wenn Sie „Ende“ drücken, öffnet sich der Bildschirm „Zeiteintrag beenden“; prüfen Sie Enddatum/-zeit und drücken Sie „Ende“ (<a href="records.html#timeis">Zeiteinträge starten und beenden</a>).</p>
@@ -130,8 +130,9 @@
   </table>
 
   <h2>Wenn etwas nicht klappt</h2>
-  <h3>Die Meldungen der Benachrichtigungen erscheinen nicht</h3>
+  <h3 id="notification">Die Meldungen der Benachrichtigungen erscheinen nicht</h3>
   <ul>
+    <li>Öffnen Sie per Rechtsklick (lange drücken) auf einen Eintrag das Fenster „Benachrichtigung hinzufügen“ und sehen Sie nach, ob oben ein Grund steht. Ist „Benachrichtigungsdienst aktivieren“ ausgeschaltet, melden Sie sich mit dem Administratorkonto (<code>admin</code>) an und schalten Sie es unter Einstellungen → „Servereinstellungen“ ein.</li>
     <li>Prüfen Sie, ob Sie im Browser bzw. auf dem Smartphone Benachrichtigungen von gkill erlaubt haben.</li>
     <li>Die Anmeldung zum Empfang von Meldungen erfolgt, wenn Sie einen der Bildschirme Lebenslog-Ansicht, Aufgaben, Notizblock, Zeiteintrag-Notizblock oder Laufend öffnen. Wenn Sie nur Eintragsansicht, Port, Dashboard oder Saihate verwenden, öffnen Sie einmal z. B. die Lebenslog-Ansicht und erlauben Sie Benachrichtigungen.</li>
     <li>Den Zeitpunkt einer Benachrichtigung prüfen Sie, indem Sie mit der rechten Maustaste (lange drücken) auf die an den Eintrag angehängte Benachrichtigung klicken und „Benachrichtigung bearbeiten“ wählen.</li>

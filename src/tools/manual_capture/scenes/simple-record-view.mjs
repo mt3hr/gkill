@@ -90,6 +90,11 @@ export default [
     viewport: { width: 1100, height: 900 },
     prepare: async ({ page }) => {
       // メニューは押した位置から下へ開く。項目が多い（削除まで12項目）ので、記録の上のほう（タグのラベルを避けた日時の行）を押して画面に収める
+      // メニューを出すのは記録の本文の部品なので、本文が読み込まれる前に押すと何も出ない。本文が出るまで待つ。
+      // さらに時計を1秒進める。Vue は「部品が付いた時刻より後の操作か」を時計で見るので、止めた時計のままだと、
+      // 行の枠を付ける処理（kyou-view.vue）の次にあるメニューの処理が飛ばされる
+      await page.locator(FIRST_RECORD).first().locator('.v-card').first().waitFor({ state: 'visible' })
+      await page.clock.setFixedTime(await page.evaluate(() => Date.now()) + 1000)
       await page.locator(FIRST_RECORD).first().click({ button: 'right', position: { x: 400, y: 40 } })
       await page.locator('.v-overlay--active .v-list').waitFor({ state: 'visible' })
       // 押した位置の項目が強調されて写らないよう、マウスをサイドバーの空いた所へ動かす

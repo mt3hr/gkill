@@ -7,8 +7,11 @@
     <strong>Using a smartphone:</strong> Choose “Add to Home Screen” (iOS Safari) or “Install app” (Android Chrome) from the browser's menu, and you can start gkill directly from the home screen like an app.
   </div>
 
-  <h2>1. Choose the right screen</h2>
-  <p>On screens such as the Life Log View, press the <strong>screen title</strong> shown in the toolbar at the top (for example, “Life Log View” or “Tasks”) to open a menu and move to other screens.</p>
+  <h2>What do you want to do?</h2>
+
+  <h3>Go to another screen</h3>
+  <p>On screens such as the Life Log View, press the <strong>screen title</strong> shown in the toolbar at the top (for example, “Life Log View ▾” or “Tasks ▾”) to open a menu and move to other screens.</p>
+  <p>The Record View and Saihate do not have this menu. From the Record View, press “Switch to the detailed view” in the settings.</p>
   <table>
     <tr><th>Screen</th><th>What you can do</th><th>Use it when</th></tr>
     <tr><td>Record View</td><td>Add, list and narrow down records (a screen with only the operations you use most)</td><td>You are using gkill for the first time, or you only make records and look back over them</td></tr>
@@ -22,27 +25,11 @@
     <tr><td>Port</td><td>Arrange the Life Log View, Tasks, In Progress and the Dashboard in several windows</td><td>You want to compare screens side by side on a large computer screen</td></tr>
   </table>
 
-  <h3>Toolbar buttons</h3>
-  <p>The buttons on the right of the toolbar switch what is shown inside the current screen.</p>
-  <table>
-    <tr><th>Button</th><th>What it does</th><th>Screens where it appears</th></tr>
-    <tr><td><span class="icon">&#9776;</span> Sidebar</td><td>Shows/hides the sidebar for searching and narrowing down</td><td>Life Log View, Tasks</td></tr>
-    <tr><td><span class="icon">&#128196;</span> Details</td><td>Shows/hides the details panel for the selected record</td><td>Life Log View, Tasks</td></tr>
-    <tr><td><span class="icon">&#128202;</span> Aggregation View</td><td>Shows/hides the aggregation</td><td>Life Log View</td></tr>
-    <tr><td><span class="icon">&#128197;</span> Calendar</td><td>Shows/hides the calendar</td><td>Life Log View, Tasks</td></tr>
-    <tr><td><span class="icon">&#128506;</span> Map</td><td>Shows/hides the map of your location records</td><td>Life Log View</td></tr>
-    <tr><td>&#10068; Help</td><td>Shows the help for the current screen</td><td>All</td></tr>
-    <tr><td><span class="icon">&#9881;</span> Settings</td><td>Opens the settings screen</td><td>All</td></tr>
-  </table>
-
-  <h3>About the words</h3>
-  <p>In gkill, kinds of records are called “record types” (Memo, Time Entry, Task and so on), and the screens for making records are called by their screen names (Notepad, Time Entry Notepad, Tasks and so on). For example, “Memo” is the kind of record that holds text, and “Notepad” is the screen for entering it.</p>
-
-  <h2>2. Search in the Life Log View</h2>
-  <p>The Life Log View lists records for a period of time, and you can narrow them down in the sidebar.</p>
+  <h3>Find a record I made before</h3>
+  <p>On the Life Log View screen, you narrow down records by setting conditions in the sidebar. At first, the list is not limited to a period. Check the heading of the condition you want to use, then set its details.</p>
   <ul>
     <li><strong>Narrow down by tag:</strong> Show only records that have a particular tag.</li>
-    <li><strong>Date range:</strong> Choose a start date and end date in the calendar (and a start time and end time if needed) to narrow down the period. Clear a time field with the “×” inside it. To remove the period condition itself, press “Clear”.</li>
+    <li><strong>Period:</strong> Choose days in the calendar, or fill in “Start Date” and “End Date” (and “Start Time” and “End Time” if needed). To stop, press “Clear” or uncheck the heading.</li>
     <li><strong>Keyword:</strong> Find records that contain a word.</li>
     <li><strong>Meaning:</strong> Find records whose content is close, even if they do not contain the same words. It is not available at first; “Meaning” appears under “Keyword” after you <a href="rykv.html#meaning">prepare it</a>.</li>
   </ul>
@@ -50,7 +37,7 @@
     <strong>Tip:</strong> Making “Life Log View Display Days” shorter on the settings screen speeds up loading.
   </div>
 
-  <h2>3. Add many records at once with the Notepad</h2>
+  <h3>Write several records at once (Notepad)</h3>
   <p>On the Notepad screen, you can create several records at once just by writing text. If you put one of the set symbols at the start of a line, the lines from there on become a record other than a memo.</p>
   <ol>
     <li>Choose “Notepad” from the “+” menu.</li>
@@ -58,7 +45,187 @@
     <li>Press “Save” (writing a line with only <code>!</code> and pressing Enter also saves).</li>
   </ol>
 
-  <h3>Common symbols</h3>
+  <p>The symbols and an example are in <a href="#symbols">Symbols often used in the Notepad</a> below.</p>
+
+  <h3>Avoid typing the same things every time (templates)</h3>
+  <p>If you turn things you often write into templates, you do not have to type them every time.</p>
+  <ol>
+    <li>Press “Template” on the Notepad screen and choose the template to use.</li>
+    <li>The template's contents open in a new tab. The tab you were writing in stays as it is.</li>
+    <li>Add what you need and save. A template that has a line break after a <code>!</code> line is saved as soon as you choose it.</li>
+  </ol>
+
+  <p>In “Template Structure” on the settings screen, you can add, edit and delete templates. After pressing “Apply” on the Template Structure screen, <strong>press “Apply” on the settings screen as well</strong> to save.</p>
+  <p>For example, you can make a template for a daily diary like this:</p>
+  <pre>#diary
+,
+/mood
+</pre>
+  <p>After choosing this template, write about your day on the top line, add a mood number on the line after <code>/mood</code> at the bottom, and save. The memo you wrote at the top gets the “diary” tag, and a mood record is made along with it.</p>
+  <div class="tip">
+    <strong>Tip:</strong> Grouping templates by kind using folders makes them easier to find.
+  </div>
+
+  <h3>Record how long something took (time entries)</h3>
+  <p>With time entries, you can record when you started and finished a task or activity.</p>
+  <table>
+    <tr><th>Screen</th><th>Use</th></tr>
+    <tr><td>Time Entry</td><td>Open it from the “+” menu, and enter a title and the start date/time (and the end date/time if you have finished).</td></tr>
+    <tr><td>Time Entry Notepad</td><td>Handles Notepad input and the list of time entries you are running on one screen.</td></tr>
+    <tr><td>In Progress</td><td>A list of the time entries you are currently running. Press “End” to open a screen where you can check and correct the end date/time.</td></tr>
+    <tr><td>Notepad</td><td>With <code>/start</code> (start) and <code>/end</code> (end), you can write them together with other records. <code>/end</code> ends the time entry with the same title.</td></tr>
+  </table>
+  <div class="tip">
+    <strong>Tip:</strong> If you use <code>/end?</code> in the Notepad, there is no error even when there is no time entry with the same title.
+  </div>
+
+  <h3>Organize things to do (tasks)</h3>
+  <p>On the Tasks screen, you can arrange and manage tasks by “board”.</p>
+  <ol>
+    <li>Open the Tasks screen and add a task with “+”.</li>
+    <li>Enter the title, board name, due date and so on, and save; the task appears on that board.</li>
+    <li>When a task is done, check the checkbox on its left.</li>
+  </ol>
+  <div class="tip">
+    <strong>Tip:</strong> Dividing boards into, for example, “Work”, “Personal” and “Shopping” makes things easier to organize.
+  </div>
+
+  <h3>Turn an existing record into a task for later</h3>
+  <p>A record you think “I'll deal with this later” can be made into a task as it is, without rewriting it.</p>
+  <ol>
+    <li>Right-click the record (long-press on a smartphone).</li>
+    <li>Choose “Make Task”.</li>
+    <li>Decide the board name, due date, planned start and planned end, and save.</li>
+    <li>It appears on the board on the Tasks screen, and you can check it off just like an ordinary task.</li>
+  </ol>
+  <div class="tip">
+    <strong>Tip:</strong> A task made this way has no title field, because the contents of the original record are shown as they are. If you delete the original record, the task made from it is deleted too.
+  </div>
+
+  <h3>Look back on changes in mood and spending (Aggregation View)</h3>
+  <p>The Aggregation View on the Life Log View screen shows tables that summarize your records.</p>
+  <ol>
+    <li>Use the sidebar to narrow down to the period or tags you want to look back on. The records in the selected column are aggregated.</li>
+    <li>Press the “Toggle Aggregation View” button in the toolbar to show the summary tables.</li>
+  </ol>
+  <p>What to aggregate, and how, is decided in “Aggregation View” on the settings screen.</p>
+  <div class="tip">
+    <strong>Tip:</strong> Lining up how your mood and spending change day by day reveals the habits of your life.
+  </div>
+
+  <h3>Keep the web page I am viewing (bookmarklet)</h3>
+  <p>If you register the bookmarklet on your browser's bookmarks bar, you can keep the page you are viewing in gkill with one click.</p>
+  <ol>
+    <li>Copy the text shown in “Bookmarklet” on the settings screen.</li>
+    <li>Register it as a new bookmark on your browser's bookmarks bar.</li>
+    <li>While a page you want to keep is open, press the bookmark you registered.</li>
+  </ol>
+
+  <h3>See where I went on a map</h3>
+  <p>If you have location records, you can show where you moved on a map.</p>
+  <ol>
+    <li>Enter the “Google Map API Key” on the settings screen.</li>
+    <li>If you have location records, you can show the map in the Life Log View.</li>
+  </ol>
+  <div class="tip">
+    <strong>Tip:</strong> Get a Google Map API key by enabling the Maps JavaScript API in the Google Cloud Console.
+  </div>
+
+  <h3>See records from other services too (plugins)</h3>
+  <p>With plugins, records left in services other than gkill can be listed and viewed in the same list. ChatGPT, Claude.ai, Claude Code, Codex, Antigravity and others are provided as standard.</p>
+  <ol>
+    <li>On Windows, run the installer again, choose “Add or remove plugins”, and check the plugins you want.</li>
+    <li>Set where the data to import is. How to do this depends on the plugin.</li>
+    <li>When you search in the Life Log View, the records appear alongside your other records.</li>
+  </ol>
+  <div class="tip">
+    <strong>Tip:</strong> For installing without the installer and for setting the source, see <a href="plugin.html">Plugins</a>.
+  </div>
+
+  <h3>Show records to other people (sharing)</h3>
+  <p>You can turn the conditions you are currently narrowing down by into a share link as they are, and show the results to other people. What is shared is not a single record but the set of records that match those conditions.</p>
+
+  <ol>
+    <li>Turn on “Show Share Footer” on the settings screen. It is off at first, so you need to do this once.</li>
+    <li>Open the sidebar in the Life Log View or the Tasks screen. The share footer appears at the bottom of the sidebar.</li>
+    <li>Adjust the narrowing-down conditions in the sidebar until they show what you want to share.</li>
+    <li>Press “Share” on the left of the share footer, and on the screen for choosing how to share, choose “Share this view”.</li>
+    <li>Decide the title, the share view type and the data to include, and press “OK”. “What others will see” lets you check conditions such as the period and tags. Records you add later are also visible if they match.</li>
+    <li>A share URL is created. Use one of the following URLs depending on who you are giving it to.</li>
+  </ol>
+  <table>
+    <tr><th>URL type</th><th>Use</th></tr>
+    <tr><td>Local</td><td>Open it on the same device that runs gkill</td></tr>
+    <tr><td>Local Network</td><td>Open it on another device on the same network</td></tr>
+    <tr><td>Global</td><td>Open it from outside over the internet</td></tr>
+  </table>
+  <div class="tip">
+    <strong>To use the Local Network and Global URLs:</strong> Log in with the admin account (admin), open “Server Settings”, set “Address” to a value other devices can reach, and uncheck “Allow Local Access Only” (it is checked at first, so gkill can be opened only from the same device). Share links you have created can be listed, edited and deleted from “Share Management” on the right of the share footer.
+  </div>
+
+  <h3>Choose what sharing shows</h3>
+  <table>
+    <tr><th>Option</th><th>Description</th></tr>
+    <tr><td>Include tags in share</td><td>Include the tags attached to records</td></tr>
+    <tr><td>Include texts in share</td><td>Include the texts attached to records</td></tr>
+    <tr><td>Include time entries in share</td><td>Include time entry times</td></tr>
+    <tr><td>Include location info in share</td><td>Include location records. If the search has no period, this covers the oldest to the newest day of the shared records</td></tr>
+    <tr><td>Include task times only in share</td><td>Show only the dates and times of tasks. Titles and board names become “Scheduled”, and neither completion nor other kinds of records are shown. While this is on, the other items cannot be selected</td></tr>
+  </table>
+
+  <h3>I received a share link</h3>
+  <p>When you open a share link, you can view the records even without a gkill account.</p>
+  <ul>
+    <li>Which records you can see is decided by the settings of the person who created the link.</li>
+    <li>You cannot edit or delete records (it is view-only).</li>
+    <li>If the link does not open, check with the person who sent it.</li>
+  </ul>
+  <div class="tip">
+    <strong>You can also hand it over as an HTML file:</strong> If you want someone to see it even when gkill is not running for them, choose “Export HTML” from “Share” in the share footer to write it out as an HTML file that opens with just a local browser. For details, see the help for the <a href="rykv.html">Life Log View screen</a> and the <a href="mi.html">Tasks screen</a>.
+  </div>
+
+  <h3>Back up my data</h3>
+  <p>All gkill data is stored in the home directory (default: <code>~/gkill</code>; <code>/sdcard/gkill</code> in the Android app). To back it up, <strong>quit gkill and then copy this directory</strong>. If you copy it while gkill is running, you may capture a state in the middle of writing, and the save points of the several databases will not line up, so you may not notice it is broken until you restore it. If you cannot stop gkill, use your file system's snapshot feature (which copies the whole state at a single point in time).</p>
+  <div class="tip">
+    <strong>Tip:</strong> We recommend backing up regularly. The <code>datas/</code> and <code>configs/</code> directories, and <code>skills/</code> (the instructions given to the AI) if it exists, are especially important. <code>caches/</code> and <code>logs/</code> are recreated at startup, so you do not need to include them.
+  </div>
+  <div class="tip">
+    <strong>Note:</strong> Repositories can also be set outside the home directory. If you bring in files from folders outside it, Git commit history and so on, copying only the home directory will miss them. Include the storage locations of all the repositories you have set in your backup as well, at the same time as the main data.
+  </div>
+  <div class="tip">
+    <strong>Check that you can restore:</strong> A backup is only “a success once you can restore it”. Now and then, actually restore it to a place other than the one you normally use, and make sure gkill starts normally and your records can be searched. That way you find anything missing or out of step before you really need it. Even when you restore to another place, if a repository still points to the original place, <strong>records you write as a test go into your original data</strong>. If you see “Note: some records are written outside this home” when gkill starts, quit without writing anything. Running <code>gkill_server migrate</code> also tells you “Note: N of the places records are written to are outside this home”. In that case, check where records are written before you start gkill.
+  </div>
+
+  <h2>What's on the screen</h2>
+
+  <h3>Toolbar buttons</h3>
+  <p>The buttons in the toolbar switch what is shown inside the current screen. Point at a button to see its name. When the screen is narrow, the buttons from the detail view to the calendar, and the help, are inside the “&#8942;” menu.</p>
+  <table>
+    <tr><th>Button</th><th>What it does</th><th>Screens where it appears</th></tr>
+    <tr><td><span class="icon">&#9776;</span> Toggle Sidebar</td><td>Shows/hides the sidebar for searching and narrowing down</td><td>Life Log View, Tasks</td></tr>
+    <tr><td><span class="icon">&#128196;</span> Toggle Detail View</td><td>Shows/hides the details panel for the selected record</td><td>Life Log View, Tasks</td></tr>
+    <tr><td><span class="icon">&#128202;</span> Toggle Aggregation View</td><td>Shows/hides the aggregation</td><td>Life Log View</td></tr>
+    <tr><td><span class="icon">&#128506;</span> Toggle Map</td><td>Shows/hides the map of your location records</td><td>Life Log View</td></tr>
+    <tr><td><span class="icon">&#128197;</span> Toggle Calendar</td><td>Shows/hides the calendar</td><td>Life Log View, Tasks</td></tr>
+    <tr><td>&#10068; Show Help</td><td>Shows the help for the current screen</td><td>All</td></tr>
+    <tr><td><span class="icon">&#9881;</span> Settings</td><td>Opens the settings screen</td><td>All</td></tr>
+  </table>
+
+  <h3>Settings</h3>
+  <p>In “Settings” on screens such as the Life Log View, you can change more items than on the Record View screen. After changing them, press “Apply”. Pressing “Cancel” discards the changes.</p>
+  <table>
+    <tr><th>Setting</th><th>Description</th></tr>
+    <tr><td>Display</td><td>Set it to “Simple view” to go back to the Record View screen.</td></tr>
+    <tr><td>Language</td><td>Changes the display language of the screens.</td></tr>
+    <tr><td>Dark Theme</td><td>Switches to a dark color scheme.</td></tr>
+    <tr><td>Default View on Startup</td><td>Chooses the screen shown first after logging in.</td></tr>
+    <tr><td>Life Log View Image Columns</td><td>Changes the number of columns in the image list.</td></tr>
+  </table>
+  <p>For logging in and accounts, see <a href="getting-started.html">Getting Started</a> and the <a href="login.html">Login Screen</a>. A login stays valid for 30 days, and you do not need to log in again during that time.</p>
+
+  <h2>Good to know</h2>
+
+  <h3 id="symbols">Symbols often used in the Notepad</h3>
   <table>
     <tr><th>Symbol</th><th>Kind</th><th>Example</th></tr>
     <tr><td>(none)</td><td>Memo</td><td><code>It was nice weather today</code></td></tr>
@@ -95,162 +262,8 @@ Go shopping
     <strong>Tip:</strong> For the details of how to write, see the <a href="kftl-syntax.html">Notepad Syntax Reference</a>.
   </div>
 
-  <h2>4. Use templates</h2>
-  <p>If you turn things you often write into templates, you do not have to type them every time.</p>
-  <ol>
-    <li>Press “Template” on the Notepad screen and choose the template to use.</li>
-    <li>The template's contents open in a new tab. The tab you were writing in stays as it is.</li>
-    <li>Add what you need and save. A template that has a line break after a <code>!</code> line is saved as soon as you choose it.</li>
-  </ol>
-
-  <h3>Create or change templates</h3>
-  <p>In “Template Structure” on the settings screen, you can add, edit and delete templates. After pressing “Apply” on the Template Structure screen, <strong>press “Apply” on the settings screen as well</strong> to save.</p>
-  <p>For example, you can make a template for a daily diary like this:</p>
-  <pre>#diary
-,
-/mood
-</pre>
-  <p>After choosing this template, write about your day on the top line, add a mood number on the line after <code>/mood</code> at the bottom, and save. The memo you wrote at the top gets the “diary” tag, and a mood record is made along with it.</p>
-  <div class="tip">
-    <strong>Tip:</strong> Grouping templates by kind using folders makes them easier to find.
-  </div>
-
-  <h2>5. Record time with time entries</h2>
-  <p>With time entries, you can record when you started and finished a task or activity.</p>
-  <table>
-    <tr><th>Screen</th><th>Use</th></tr>
-    <tr><td>Time Entry</td><td>Open it from the “+” menu, and enter a title and the start date/time (and the end date/time if you have finished).</td></tr>
-    <tr><td>Time Entry Notepad</td><td>Handles Notepad input and the list of time entries you are running on one screen.</td></tr>
-    <tr><td>In Progress</td><td>A list of the time entries you are currently running. Press “End” to open a screen where you can check and correct the end date/time.</td></tr>
-    <tr><td>Notepad</td><td>With <code>/start</code> (start) and <code>/end</code> (end), you can write them together with other records. <code>/end</code> ends the time entry with the same title.</td></tr>
-  </table>
-  <div class="tip">
-    <strong>Tip:</strong> If you use <code>/end?</code> in the Notepad, there is no error even when there is no time entry with the same title.
-  </div>
-
-  <h2>6. Manage tasks</h2>
-  <p>On the Tasks screen, you can arrange and manage tasks by “board”.</p>
-  <ol>
-    <li>Open the Tasks screen and add a task with “+”.</li>
-    <li>Enter the title, board name, due date and so on, and save; the task appears on that board.</li>
-    <li>When a task is done, check the checkbox on its left.</li>
-  </ol>
-  <div class="tip">
-    <strong>Tip:</strong> Dividing boards into, for example, “Work”, “Personal” and “Shopping” makes things easier to organize.
-  </div>
-
-  <h3>Turn an existing record into a task</h3>
-  <p>A record you think “I'll deal with this later” can be made into a task as it is, without rewriting it.</p>
-  <ol>
-    <li>Right-click the record (long-press on a smartphone).</li>
-    <li>Choose “Make Task”.</li>
-    <li>Decide the board name, due date, planned start and planned end, and save.</li>
-    <li>It appears on the board on the Tasks screen, and you can check it off just like an ordinary task.</li>
-  </ol>
-  <div class="tip">
-    <strong>Tip:</strong> A task made this way has no title field, because the contents of the original record are shown as they are. If you delete the original record, the task made from it is deleted too.
-  </div>
-
-  <h2>7. Reflect with the Aggregation View</h2>
-  <p>The Aggregation View on the Life Log View screen shows tables that summarize your records.</p>
-  <ol>
-    <li>Press the aggregation button in the toolbar of the Life Log View to show the Aggregation View.</li>
-    <li>Choose the kind of aggregation and the period.</li>
-    <li>The summary table appears.</li>
-  </ol>
-  <p>What to aggregate, and how, is decided in “Aggregation View” on the settings screen.</p>
-  <div class="tip">
-    <strong>Tip:</strong> Lining up how your mood and spending change day by day reveals the habits of your life.
-  </div>
-
-  <h2>8. Connect with other apps and services</h2>
-
-  <h3>Keep the page you are viewing with a bookmarklet</h3>
-  <p>If you register the bookmarklet on your browser's bookmarks bar, you can keep the page you are viewing in gkill with one click.</p>
-  <ol>
-    <li>Copy the text shown in “Bookmarklet” on the settings screen.</li>
-    <li>Register it as a new bookmark on your browser's bookmarks bar.</li>
-    <li>While a page you want to keep is open, press the bookmark you registered.</li>
-  </ol>
-
-  <h3>See location records on a map</h3>
-  <p>If you have location records, you can show where you moved on a map.</p>
-  <ol>
-    <li>Enter the “Google Map API Key” on the settings screen.</li>
-    <li>If you have location records, you can show the map in the Life Log View.</li>
-  </ol>
-  <div class="tip">
-    <strong>Tip:</strong> Get a Google Map API key by enabling the Maps JavaScript API in the Google Cloud Console.
-  </div>
-
-  <h3>Bring in records from other services with plugins</h3>
-  <p>With plugins, records left in services other than gkill can be listed and viewed in the same list. ChatGPT, Claude.ai, Claude Code, Codex, Antigravity and others are provided as standard.</p>
-  <ol>
-    <li>Put the plugin's executable file in the designated folder.</li>
-    <li>When you start gkill, a settings file is created automatically in the same folder.</li>
-    <li>In the settings file, write the folder that contains the data you want to bring in.</li>
-    <li>When you search in the Life Log View, the records appear alongside your other records.</li>
-  </ol>
-  <div class="tip">
-    <strong>Tip:</strong> For detailed steps, see <a href="plugin.html">Plugins</a>.
-  </div>
-
-  <h2>9. Share records</h2>
-  <p>You can turn the conditions you are currently narrowing down by into a share link as they are, and show the results to other people. What is shared is not a single record but the set of records that match those conditions.</p>
-
-  <h3>How to create a share link</h3>
-  <ol>
-    <li>Turn on “Show Share Footer” on the settings screen. It is off at first, so you need to do this once.</li>
-    <li>Open the sidebar in the Life Log View or the Tasks screen. The share footer appears at the bottom of the sidebar.</li>
-    <li>Adjust the narrowing-down conditions in the sidebar until they show what you want to share.</li>
-    <li>Press “Share” on the left of the share footer, and on the screen for choosing how to share, choose “Share this view”.</li>
-    <li>Decide the title, the share view type and the data to include, and save. “What others will see” lets you check conditions such as the period and tags. Records you add later are also visible if they match.</li>
-    <li>A share URL is created. Use one of the following URLs depending on who you are giving it to.</li>
-  </ol>
-  <table>
-    <tr><th>URL type</th><th>Use</th></tr>
-    <tr><td>Local</td><td>Open it on the same device that runs gkill</td></tr>
-    <tr><td>Local Network</td><td>Open it on another device on the same network</td></tr>
-    <tr><td>Global</td><td>Open it from outside over the internet</td></tr>
-  </table>
-  <div class="tip">
-    <strong>To use the Local Network and Global URLs:</strong> Log in with the admin account (admin), open “Server Settings”, set “Address” to a value other devices can reach, and uncheck “Allow Local Access Only” (it is checked at first, so gkill can be opened only from the same device). Share links you have created can be listed, edited and deleted from “Share Management” on the right of the share footer.
-  </div>
-
-  <h3>Choose the data to share</h3>
-  <table>
-    <tr><th>Option</th><th>Description</th></tr>
-    <tr><td>Tags</td><td>Include the tags attached to records</td></tr>
-    <tr><td>Texts</td><td>Include the texts attached to records</td></tr>
-    <tr><td>Time entries</td><td>Include time entry times</td></tr>
-    <tr><td>Location</td><td>Include location records. If the search has no period, this covers the oldest to the newest day of the shared records</td></tr>
-    <tr><td>Times only</td><td>Show only the dates and times of tasks. Titles and board names become “Scheduled”, and neither completion nor other kinds of records are shown. While this is on, the other items cannot be selected</td></tr>
-  </table>
-
-  <h3>If you received a share link</h3>
-  <p>When you open a share link, you can view the records even without a gkill account.</p>
-  <ul>
-    <li>Which records you can see is decided by the settings of the person who created the link.</li>
-    <li>You cannot edit or delete records (it is view-only).</li>
-    <li>If the link does not open, check with the person who sent it.</li>
-  </ul>
-  <div class="tip">
-    <strong>You can also hand it over as an HTML file:</strong> If you want someone to see it even when gkill is not running for them, choose “Export HTML” from “Share” in the share footer to write it out as an HTML file that opens with just a local browser. For details, see the help for the <a href="rykv.html">Life Log View screen</a> and the <a href="mi.html">Tasks screen</a>.
-  </div>
-
-  <h2>10. Change settings</h2>
-  <p>In “Settings” on screens such as the Life Log View, you can change more items than on the Record View screen. After changing them, press “Apply”. Pressing “Cancel” discards the changes.</p>
-  <table>
-    <tr><th>Setting</th><th>Description</th></tr>
-    <tr><td>Display</td><td>Set it to “Simple view” to go back to the Record View screen.</td></tr>
-    <tr><td>Language</td><td>Changes the display language of the screens.</td></tr>
-    <tr><td>Dark Theme</td><td>Switches to a dark color scheme.</td></tr>
-    <tr><td>Default View on Startup</td><td>Chooses the screen shown first after logging in.</td></tr>
-    <tr><td>Life Log View Image Columns</td><td>Changes the number of columns in the image list.</td></tr>
-  </table>
-  <p>For logging in and accounts, see <a href="getting-started.html">Getting Started</a> and the <a href="login.html">Login Screen</a>. A login stays valid for 30 days, and you do not need to log in again during that time.</p>
-
-  <h2>11. Backing up and managing data</h2>
+  <h3>About the words</h3>
+  <p>In gkill, kinds of records are called “record types” (Memo, Time Entry, Task and so on), and the screens for making records are called by their screen names (Notepad, Time Entry Notepad, Tasks and so on). For example, “Memo” is the kind of record that holds text, and “Notepad” is the screen for entering it.</p>
 
   <h3>Server Settings (for administrators)</h3>
   <p>When you log in with the admin account (admin), “Server Settings” appears on the settings screen.</p>
@@ -262,18 +275,6 @@ Go shopping
 
   <h3>Account Management</h3>
   <p>On the “Account Management” screen, the administrator can add, enable and disable accounts.</p>
-
-  <h3>Backing up your data</h3>
-  <p>All gkill data is stored in the home directory (default: <code>~/gkill</code>; <code>/sdcard/gkill</code> in the Android app). To back it up, <strong>quit gkill and then copy this directory</strong>. If you copy it while gkill is running, you may capture a state in the middle of writing, and the save points of the several databases will not line up, so you may not notice it is broken until you restore it. If you cannot stop gkill, use your file system's snapshot feature (which copies the whole state at a single point in time).</p>
-  <div class="tip">
-    <strong>Tip:</strong> We recommend backing up regularly. The <code>datas/</code> and <code>configs/</code> directories are especially important. <code>caches/</code> and <code>logs/</code> are recreated at startup, so you do not need to include them.
-  </div>
-  <div class="tip">
-    <strong>Note:</strong> Repositories can also be set outside the home directory. If you bring in files from folders outside it, Git commit history and so on, copying only the home directory will miss them. Include the storage locations of all the repositories you have set in your backup as well, at the same time as the main data.
-  </div>
-  <div class="tip">
-    <strong>Check that you can restore:</strong> A backup is only “a success once you can restore it”. Now and then, actually restore it to a place other than the one you normally use, and make sure gkill starts normally and your records can be searched. That way you find anything missing or out of step before you really need it. Even when you restore to another place, if a repository still points to the original place, <strong>records you write as a test go into your original data</strong>. If you see “Note: some records are written outside this home” when gkill starts, quit without writing anything.
-  </div>
 
   <h2>Related pages</h2>
   <ul>

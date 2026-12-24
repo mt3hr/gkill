@@ -11,7 +11,7 @@
     <li>Pulse «Agregar cuenta» arriba a la derecha.</li>
     <li>Escriba en «ID de usuario» el nombre de la cuenta de esa persona y pulse «Agregar cuenta». Normalmente no se marca «Crear solo la cuenta (no configurar almacenamiento)» (vea la tabla de abajo).</li>
     <li>Se abre la ventana «Contraseña restablecida» con 3 direcciones: «Local», «Red local» y «Global». Pulse la dirección que corresponda al dispositivo que usará esa persona para copiarla, y désela.</li>
-    <li>Cuando esa persona abra la dirección, escriba dos veces la contraseña nueva y pulse «Configuración de contraseña», ya podrá iniciar sesión (vea «He recibido un enlace para volver a fijar la contraseña» en la <a href="login.html">Pantalla de inicio de sesión</a>).</li>
+    <li>Cuando esa persona abra la dirección, escriba dos veces la contraseña nueva (al menos 8 caracteres) y pulse «Configuración de contraseña», ya podrá iniciar sesión (vea «He recibido un enlace para volver a fijar la contraseña» en la <a href="login.html">Pantalla de inicio de sesión</a>).</li>
   </ol>
   <table>
     <tr>
@@ -43,7 +43,7 @@
     <li>Pulse «Restablecer contraseña» en la fila de esa persona.</li>
     <li>Aparece «Restablecer la contraseña de la siguiente cuenta»; pulse «Configuración de contraseña». En este momento, la contraseña anterior deja de servir.</li>
     <li>La ventana «Contraseña restablecida» muestra 3 direcciones; pulse la que corresponda para copiarla y désela a esa persona (vea la tabla de arriba).</li>
-    <li>Esa persona abre la dirección, escribe dos veces la contraseña nueva y pulsa «Configuración de contraseña».</li>
+    <li>Esa persona abre la dirección, escribe dos veces la contraseña nueva (al menos 8 caracteres) y pulsa «Configuración de contraseña».</li>
   </ol>
   <div class="tip">
     <strong>Validez del enlace:</strong> el enlace solo se puede usar una vez y deja de servir 72 horas después de emitirse. La fecha límite aparece en «Válido hasta» de la ventana. Aun después de cerrar la ventana, hasta que esa persona fije la contraseña nueva, puede volver a abrirla con «Contraseña restablecida» en la misma fila. Si caduca, pulse «Volver a emitir el enlace» y dele el enlace nuevo. Hasta que fije la contraseña nueva, esa persona no puede iniciar sesión.
@@ -55,7 +55,7 @@
     <li>Abra el símbolo del sistema u otra terminal y ejecute <code>gkill_server reset_password admin</code>. Si lo instaló con el instalador de Windows, <code>gkill_server.exe</code> está en <code>%LOCALAPPDATA%\Programs\gkill</code>.</li>
     <li>Después de «パスワードを無効化しました。下記のURLから設定しなおしてください。» («Contraseña invalidada. Vuelva a fijarla desde la URL de abajo»), aparece la línea <code>admin : /set_new_password?…</code>.</li>
     <li>En el navegador, abra la dirección de gkill seguida de ese <code>/set_new_password?…</code> (por ejemplo, <code>http://localhost:9999/set_new_password?…</code>).</li>
-    <li>En la pantalla «Configuración de contraseña», escriba dos veces la contraseña nueva y pulse «Configuración de contraseña».</li>
+    <li>En la pantalla «Configuración de contraseña», escriba dos veces la contraseña nueva (al menos 8 caracteres) y pulse «Configuración de contraseña».</li>
   </ol>
   <div class="tip">
     <strong>Consejo:</strong> las cuentas de otras personas también se pueden volver a fijar de la misma manera con <code>gkill_server reset_password 〈ID de usuario〉</code>. Si gkill funciona con una carpeta de inicio distinta de la predeterminada (<code>gkill</code> en su carpeta personal), indíquela así: <code>gkill_server --gkill_home_dir "〈carpeta de inicio〉" reset_password admin</code>.

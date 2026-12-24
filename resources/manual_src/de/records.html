@@ -46,13 +46,13 @@
     <li><strong>Tag</strong> — Eine Markierung wie „Arbeit“ oder „Spaziergang“. Mehrere Tags trennen Sie mit „,“ (auch das japanische „、“ geht). Darunter stehen bei „Tag aus Verlauf hinzufügen“ die zuletzt in diesem Browser vergebenen Tags; wenn Sie eines drücken, wird es dem Feld hinzugefügt. Später können Sie in der Seitenleiste nach Tags suchen.</li>
   </ul>
 
-  <p>Das Datum können Sie im Kalender und die Uhrzeit auf der Uhr wählen oder beides eintippen (Datum wie <code>2026-01-31</code> oder <code>1/31</code>, Uhrzeit wie <code>9:30</code>, <code>930</code> oder <code>9</code>). Auf dem Smartphone tippen Sie dazu unter dem Kalender oder der Uhr auf „Mit Tastatur eingeben“. Ist die Eingabe nicht lesbar, erscheint der Grund unter dem Feld und der Wert ändert sich nicht.<br>Wenn Sie mit „ד, der <kbd>Esc</kbd>-Taste oder „Zurück“ im Browser schließen, obwohl Sie etwas eingegeben haben, werden Sie gefragt, ob ohne Speichern geschlossen werden soll.</p>
+  <p>Das Datum können Sie im Kalender und die Uhrzeit auf der Uhr wählen oder beides eintippen (Datum wie <code>2026-01-31</code> oder <code>1/31</code>, Uhrzeit wie <code>9:30</code>, <code>930</code> oder <code>9</code>). Auf dem Smartphone tippen Sie dazu unter dem Kalender oder der Uhr auf „Mit Tastatur eingeben“. Ist die Eingabe nicht lesbar, erscheint der Grund unter dem Feld und der Wert ändert sich nicht.<br>Wenn Sie mit „ד, der <kbd>Esc</kbd>-Taste oder „Zurück“ im Browser schließen, obwohl Sie etwas eingegeben haben, erscheint eine Rückfrage. Mit „Weiter bearbeiten“ kehren Sie zu Ihrer Eingabe zurück, mit „Ohne Speichern schließen“ verwerfen Sie sie.</p>
 
   <h3 id="kc">Numerische Datensätze</h3>
   <p>Geben Sie „Titel“ (wofür die Zahl steht, z. B. Gewicht) und „Zahlenwert“ (die Zahl) ein und drücken Sie „Speichern“. Der Titel ist Pflicht. Wenn Sie fortlaufend mit demselben Titel eintragen, können Sie in der Aggregationsansicht Durchschnitt und Summe bilden.</p>
 
   <h3 id="urlog">Lesezeichen</h3>
-  <p>Geben Sie bei „URL“ die Adresse der Seite und bei „Titel“ einen gut verständlichen Namen ein und drücken Sie „Speichern“. Die URL ist Pflicht. Wenn Sie die im Browser angezeigte Seite mit einem Klick festhalten möchten, können Sie auch das Bookmarklet aus den Einstellungen verwenden (<a href="application-config.html">Einstellungen</a>). Lässt sich die Seite nicht laden, wird das Lesezeichen trotzdem gespeichert, und eine Meldung weist darauf hin, dass Titel und Beschreibung nicht ausgefüllt werden konnten. Sie können sie später über „Bearbeiten“ ergänzen.</p>
+  <p>Geben Sie bei „URL“ die Adresse der Seite und bei „Titel“ einen gut verständlichen Namen ein und drücken Sie „Speichern“. Die URL ist Pflicht. Wenn Sie die im Browser angezeigte Seite mit einem Klick festhalten möchten, können Sie auch das Bookmarklet aus den Einstellungen verwenden (<a href="application-config.html">Einstellungen</a>). Das Lesezeichen wird auch dann gespeichert, wenn die Angaben der Seite nicht geladen werden können (<a href="#urlog-failed">wenn Titel oder Beschreibung fehlen</a>).</p>
 
   <h3 id="timeis">Zeiteintrag (Start- und Endzeit)</h3>
   <ol>
@@ -123,13 +123,21 @@
     <li><strong>Inhalt kopieren / ID kopieren</strong> — Kopiert den Text des Eintrags oder seine ID (eine Zeichenfolge, an der Einträge unterschieden werden).</li>
     <li><strong>ZIP-Inhalt durchsuchen</strong> — Erscheint nur bei Einträgen mit einer ZIP-Datei. Zeigt die Liste der enthaltenen Dateien, ohne zu entpacken.</li>
     <li><strong>Ordner öffnen / Datei öffnen</strong> — Erscheint bei Datei-Einträgen und öffnet die Datei (Git-Commits haben nur „Ordner öffnen“). Erscheint nur, wenn Sie gkill auf demselben PC öffnen, auf dem es läuft.</li>
-    <li><strong>Löschen</strong> — Löscht den Eintrag. Angehängte Tags, Texte und Benachrichtigungen werden mitgelöscht.</li>
+    <li><strong>Löschen</strong> — Löscht den Eintrag samt allem, was daran hängt (<a href="#delete">Ich möchte einen Eintrag löschen</a>).</li>
   </ul>
   </div>
   </div>
-  <p>Bei Git-Commits und über Plugins übernommenen Einträgen erscheinen „Bearbeiten“ und „Löschen“ nicht, weil sie außerhalb von gkill liegen.</p>
+  <p>Einträge, die außerhalb von gkill liegen, lassen sich hier nicht ändern. Bei Git-Commits und bei Einträgen, die ein Plugin in eigener Form anzeigt (z. B. Unterhaltungen), erscheinen „Bearbeiten“, „Verlauf“ und „Löschen“ nicht. Bei Einträgen, die ein Plugin als Notiz, numerischer Datensatz usw. übernimmt, erscheint „Verlauf“, aber nicht „Bearbeiten“ und „Löschen“.</p>
 
-  <p>Solange das Menü offen ist, wird der betroffene Eintrag umrandet. Im Bestätigungsfenster für das Teilen können Sie einen optionalen Kommentar hinzufügen; er wird als Text am geteilten Eintrag gespeichert.</p>
+  <p>Solange das Menü offen ist, wird der betroffene Eintrag umrandet. Im Bestätigungsfenster von „Repost“ können Sie „Kommentar (optional)“ ausfüllen; das Geschriebene wird als Text am Repost gespeichert.</p>
+
+  <h3 id="delete">Ich möchte einen Eintrag löschen</h3>
+  <ol>
+    <li>Klicken Sie mit der rechten Maustaste auf den Eintrag (auf dem Smartphone lange drücken) und wählen Sie „Löschen“.</li>
+    <li>Prüfen Sie im Fenster „Datensatz löschen“ die Liste „Wird ebenfalls gelöscht“. Dort stehen angehängte Tags, Texte und Benachrichtigungen sowie Reposts und Repost-Aufgaben des Eintrags. Mit dem Häkchen bei „Ziel anzeigen“ sehen Sie den Eintrag, den Sie löschen wollen.</li>
+    <li>Wenn alles passt, drücken Sie „Löschen“. Zum Abbrechen schließen Sie das Fenster mit „ד.</li>
+  </ol>
+  <p><strong>Ein gelöschter Eintrag lässt sich auf dem Bildschirm nicht wiederherstellen.</strong> Wenn Sie nur den Inhalt korrigieren möchten, verwenden Sie „Bearbeiten“.</p>
 
   <h3 id="attached">Aktionen für angehängte Tags, Texte und Benachrichtigungen</h3>
   <p>Wenn Sie mit der rechten Maustaste auf ein angehängtes Tag, einen Text oder eine Benachrichtigung klicken (lange drücken), öffnen sich die Aktionen für genau dieses Element. Im Menü des Eintrags gibt es nur „Hinzufügen“; zum Korrigieren oder Löschen von Angehängtem verwenden Sie daher diese Menüs.</p>
@@ -154,6 +162,46 @@
       <td>Unter dem Eintrag angezeigte Zeiteinträge (Zeiteinträge, die liefen, als der Eintrag angelegt wurde)</td>
       <td>Zeiteintrag bearbeiten, Zeiteintrag-Verlauf, Zeiteintrag-Inhalt kopieren, Zeiteintrag-ID kopieren, Zeiteintrag löschen</td>
     </tr>
+
+  <h2 id="trouble">Wenn etwas nicht klappt</h2>
+
+  <h3>„Dieses Feld ist erforderlich“ erscheint, und das Speichern klappt nicht</h3>
+  <p>Das Feld mit dieser Meldung ist leer. Füllen Sie es aus, dann verschwindet die Meldung, und drücken Sie erneut „Speichern“. Diese Felder sind Pflicht.</p>
+  <ul>
+    <li>Numerischer Datensatz — „Titel“ und die Zahl (z. B. 64.2)</li>
+    <li>Ausgabe — „Geschäftsname“, „Titel“ und „Betrag“ (der Betrag muss eine ganze Zahl ohne Nachkommastellen und Buchstaben sein)</li>
+    <li>Lesezeichen — „URL“ (beginnend mit <code>http://</code> oder <code>https://</code>)</li>
+    <li>Zeiteintrag und Aufgabe — „Titel“</li>
+    <li>Später angehängte Tags, Texte und Benachrichtigungen — der Tag-Name, der Text und „Benachrichtigungsinhalt“</li>
+  </ul>
+
+  <h3>„Bitte die Sterne für die Stimmung auswählen“ erscheint</h3>
+  <p>Sie haben noch keinen Stern gedrückt. Drücken Sie den Stern für Ihre Stimmung und danach erneut „Speichern“. Die niedrigste Stimmung ist die linke Hälfte des ersten Sterns.</p>
+
+  <h3>Datum oder Uhrzeit wird nicht angenommen oder nicht gespeichert</h3>
+  <ul>
+    <li>Erscheint unter dem Feld ein Grund und der Wert ändert sich nicht, konnte gkill die Eingabe nicht lesen. Tippen Sie das Datum wie <code>2026-01-31</code> oder <code>1/31</code> (Jahr, Monat, Tag) und die Uhrzeit wie <code>9:30</code> oder <code>0930</code>. Beim Drücken des Feldes wird der Inhalt markiert; tippen Sie einfach, um ihn zu ersetzen.</li>
+    <li>Erscheint „Geben Sie sowohl das Datum als auch die Uhrzeit ein“, ist eines der beiden leer. Mit „Aktuelles Datum/Uhrzeit“ werden beide mit dem jetzigen Zeitpunkt gefüllt.</li>
+    <li>Beginn, Ende und Fälligkeit einer Aufgabe lassen sich auch nur mit einem Datum speichern (die Uhrzeit wird automatisch ergänzt). Nur mit einer Uhrzeit geht es nicht; geben Sie auch das Datum ein.</li>
+  </ul>
+
+  <h3>Ich habe einen Tag hinzugefügt, aber es kommt keiner dazu</h3>
+  <p>Erscheint eine Meldung wie „Der Tag „Arbeit“ ist bereits vergeben“, hat der Eintrag schon einen Tag mit diesem Namen. Ein Eintrag kann keinen Tag doppelt haben (Groß- und Kleinschreibung gelten als gleich).</p>
+
+  <h3>Die Benachrichtigung kommt nicht zur festgelegten Zeit</h3>
+  <p>Öffnen Sie per Rechtsklick (lange drücken) auf den Eintrag das Fenster „Benachrichtigung hinzufügen“. Wenn gkill den Grund kennt, warum nichts ankommt, steht er oben.</p>
+  <ul>
+    <li>Steht dort, dass „Benachrichtigungsdienst aktivieren“ ausgeschaltet ist, melden Sie sich mit dem Administratorkonto (<code>admin</code>) an und schalten Sie „Benachrichtigungsdienst aktivieren“ unter Einstellungen → „Servereinstellungen“ ein.</li>
+    <li>Steht dort, dass sie in diesem Browser nicht erlaubt sind, erlauben Sie Benachrichtigungen von gkill in den Browsereinstellungen.</li>
+    <li>Erscheint keins von beiden und es kommt trotzdem nichts an, folgen Sie <a href="kyou.html#notification">Die Meldungen der Benachrichtigungen erscheinen nicht</a>.</li>
+  </ul>
+
+  <h3 id="urlog-failed">Titel oder Beschreibung eines Lesezeichens fehlen</h3>
+  <p>Lassen sich die Angaben der Seite nicht laden, wird nur das Lesezeichen gespeichert, und eine Meldung nennt den Grund. Sie können sie später auf eine dieser Arten ergänzen.</p>
+  <ul>
+    <li>Selbst eintragen: Klicken Sie mit der rechten Maustaste (lange drücken) auf das Lesezeichen, wählen Sie „Bearbeiten“, füllen Sie „Titel“ aus und drücken Sie „Speichern“.</li>
+    <li>Erneut laden: Setzen Sie im selben Fenster „Bearbeiten“ das Häkchen bei „Erneut abrufen“ und drücken Sie „Speichern“. Hat die Website nicht geantwortet, versuchen Sie es später noch einmal.</li>
+  </ul>
   </table>
 
   <h2>Verwandte Seiten</h2>

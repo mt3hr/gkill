@@ -2,9 +2,37 @@
   <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>AI Integration</span></nav>
   <h1>AI Integration</h1>
   <p>By connecting gkill with an AI assistant such as Claude, you can search, add and edit your life log through conversation.</p>
-  <p>On Windows, connecting is just a matter of checking a box in the installer (see “Easy setup (installer)” below). The instructions you give the AI (skills) are managed in “Skills” on the Settings screen. “?” on that screen also opens this page.</p>
+  <p>On Windows, connecting is just a matter of checking a box in the installer (<a href="#connect">Connect an AI app to gkill</a>). The instructions you give the AI (skills) are managed in “Skills” on the Settings screen. “?” on that screen also opens this page.</p>
 
-  <h2>What you can do</h2>
+  <h2>What do you want to do?</h2>
+
+  <h3 id="connect">Connect an AI app to gkill</h3>
+  <p>When you install gkill with the Windows installer, you can register gkill with the AI apps installed on this PC (Claude Desktop, Claude Code, ChatGPT, Codex and Antigravity). You do not need to write settings files by hand.</p>
+  <ol>
+    <li>On the installer's “AI connection (MCP)” page, check the AI apps to connect (only apps installed on this PC are listed).</li>
+    <li>Choose what the AI may do. “Read only” (recommended) only searches and reads records; “Read and write” can also add, edit and delete records.</li>
+    <li>When the installation is done, reopen the AI apps.</li>
+  </ol>
+  <p>To connect to an already installed gkill, or to change the apps to connect or what they may do, run the installer again and choose “Change the AI connection settings”. Apps you uncheck are unregistered. Uninstalling also unregisters them.</p>
+  <div class="tip">
+    <strong>Tip:</strong> Claude Desktop writes its settings file back while it is running, so quit it before registering. ChatGPT and Codex read the same settings file, so they are combined into one choice. If you rewrite the gkill entry on the AI app's side after registering, gkill does not remove that entry (delete it yourself if you no longer need it).
+  </div>
+  <div class="tip">
+    <strong>Tip:</strong> This registration works with an account that can get in without a password from this PC (such as the quick install account). For an account that logs in with a password, add <code>GKILL_USER</code> and <code>GKILL_PASSWORD_SHA256</code> (or <code>GKILL_PASSWORD</code>) as in “Setup” below.
+  </div>
+
+  <p>If you do not use the Windows installer, or the AI app is not listed there, follow <a href="#manual">Connect with settings files or commands</a> below.</p>
+
+  <h3>Try it before using my own records (sample data)</h3>
+  <p>The sample data folder has batch files that connect it to AI apps and disconnect it. You can try AI integration without using your own records.</p>
+  <ol>
+    <li>Start gkill with the sample data using <code>LAUNCH_GKILL_SAMPLE_DATA.bat</code> (keep it running while you use it from AI).</li>
+    <li>If you use Claude Desktop, quit it first, then run <code>CONNECT_AI_SAMPLE_DATA.bat</code>. A read-only connection (entry name <code>gkill_sample_data</code>) is registered with the AI apps installed on this PC.</li>
+    <li>Reopen the AI app and ask something like “Find travel records in the sample data”.</li>
+    <li>To disconnect, run <code>DISCONNECT_AI_SAMPLE_DATA.bat</code>.</li>
+  </ol>
+
+  <h3>See what I can ask the AI to do</h3>
   <table>
     <tr><th>Operation</th><th>Example</th></tr>
     <tr><td>Search records</td><td>“Show me my lunch records from last week”, “Total up my spending this month”</td></tr>
@@ -20,18 +48,18 @@
     <tr><td>Use skills</td><td>The AI reads the instructions (skills) registered on the Settings screen and works as they describe. You can also have the AI create or fix skills</td></tr>
   </table>
 
-  <h2>Kinds of connection</h2>
+  <h3>Keep the AI from changing records, or change what it may do</h3>
+  <p>If you are not sure, choose “Read only”: the AI cannot change or delete records. To change it later, run the Windows installer again, choose “Change the AI connection settings”, and pick “Read only” or “Read and write” under “What the AI may do”. Then restart the AI app.</p>
+  <p>When connecting with settings files or commands, you can choose from these three kinds.</p>
   <table>
     <tr><th>Kind</th><th>What it can do</th><th>Start command</th></tr>
     <tr><td>Read only</td><td>Only viewing and searching records. Cannot add or change them. Can read skills</td><td><code>gkill_server mcp --kind read</code></td></tr>
     <tr><td>Write only</td><td>Adding, updating and deleting records. It can also get repository names, tag names and board names. Besides reading skills, it can create and rewrite them</td><td><code>gkill_server mcp --kind write</code></td></tr>
     <tr><td>Read and write</td><td>Everything: viewing, adding, updating and deleting. Besides reading skills, it can create and rewrite them</td><td><code>gkill_server mcp --kind readwrite</code></td></tr>
   </table>
-  <p>If you are unsure, start with read only. Then there is no worry about the AI rewriting or deleting your records.</p>
-  <p>The MCP server is part of gkill_server and is started with <code>gkill_server mcp --kind &lt;kind&gt;</code> (gkill_server itself must be running). The server to connect to and the credentials can be specified with environment variables, and also in the settings file <code>configs/gkill_mcp.json</code>, which is made automatically the first time it starts. Logs go to <code>logs/gkill_mcp_&lt;kind&gt;.log</code> (files for each level use the same prefix).</p>
   <p>With any kind, the AI can see the list of installed plugins, and also receives the content of records imported by plugins along with search results (<a href="plugin.html">Plugins</a>).</p>
 
-  <h2>Skills</h2>
+  <h3 id="skills">Have the AI follow set steps (skills)</h3>
   <p>A skill is a set of instructions you give the AI in advance (for example: how to make a weekly summary, or which tags to put on a certain kind of record). Skills are saved for each user, and the same skills can be used whichever AI assistant connects. Before working, the AI checks the list of skills, and reads the skills that fit before it starts.</p>
   <p>In AI apps that support receiving skills (such as recent versions of Claude, Claude Code and VS Code), gkill's skills are listed automatically as the app's skills. In apps that do not support it (such as ChatGPT), the AI can still ask gkill and read the same skills. Neither needs any setting in gkill.</p>
   <p>A skill is one folder, with <code>SKILL.md</code> at its top. At the start of <code>SKILL.md</code>, write the name and description in the following form, followed by the steps. You can also put files such as reference material, scripts and assets in the same folder.</p>
@@ -62,42 +90,23 @@ description: Steps for making the weekly summary
   </div>
   <p>A skill whose description column in the skill list shows “Cannot be read:” with a reason could not be read, for example because there is no <code>SKILL.md</code> or the name and description at the top are written incorrectly. Fix the “Download”ed zip on your side and upload it again.</p>
 
-  <h2>Passing files</h2>
-  <p>How file records (images, videos, documents) are shown to the AI switches automatically depending on how it is connected.</p>
+  <h3>Show photos and files to the AI</h3>
+  <p>Ask, for example, “Look at the photos from last week's trip and write your impressions”. How the files reach the AI depends on how it is connected.</p>
   <table>
     <tr><th>Connection</th><th>How files are passed</th></tr>
     <tr><td>Local connection (AI on the same PC)</td><td>The file's location (its actual path) is passed to the AI, and the AI can read the file directly.</td></tr>
-    <tr><td>Remote connection (AI over the internet)</td><td>A dedicated URL with an expiry is issued, and the AI gets the file from that URL. For images, both a thumbnail and the full size are passed. You do not need to make gkill itself public.</td></tr>
+    <tr><td>Remote connection (AI over the internet)</td>
+      <td>The AI receives images directly and looks at them. The contents of other files are passed to the AI too. Neither requires making gkill itself public on the internet. Only when you ask, for example “Give me a link to the photo”, is a link (URL) with an expiry created. Anyone can open the link, so be careful who you give it to.</td></tr>
   </table>
   <div class="tip">
     <strong>Tip:</strong> The size limit for embedded transfer (8 MB by default) can be adjusted with the environment variable <code>GKILL_MCP_MAX_FILE_BYTES</code>, and the URL expiry (1 hour by default) with <code>GKILL_MCP_FILE_LINK_TTL_MS</code>. The size limit for embedded transfer also applies when the AI reads a skill's files; files other than <code>SKILL.md</code> that exceed the limit appear in the list, but their contents are not passed (if needed, take them out on your side with the “Download” zip). When the AI reads a skill without specifying a file (the usual way), <code>SKILL.md</code> is passed in full regardless of its size (when <code>SKILL.md</code> is read by specifying it as a file, the same limit as other files applies).
   </div>
 
-  <h2>Easy setup (installer)</h2>
-  <p>When you install gkill with the Windows installer, you can register gkill with the AI apps installed on this PC (Claude Desktop, Claude Code, ChatGPT, Codex and Antigravity). You do not need to write settings files by hand.</p>
-  <ol>
-    <li>On the installer's “AI connection (MCP)” page, check the AI apps to connect (only apps installed on this PC are listed).</li>
-    <li>Choose what the AI may do. “Read only” (recommended) only searches and reads records; “Read and write” can also add, edit and delete records.</li>
-    <li>When the installation is done, reopen the AI apps.</li>
-  </ol>
-  <p>To connect to an already installed gkill, or to change the apps to connect or what they may do, run the installer again and choose “Change the AI connection settings”. Apps you uncheck are unregistered. Uninstalling also unregisters them.</p>
-  <div class="tip">
-    <strong>Tip:</strong> Claude Desktop writes its settings file back while it is running, so quit it before registering. ChatGPT and Codex read the same settings file, so they are combined into one choice. If you rewrite the gkill entry on the AI app's side after registering, gkill does not remove that entry (delete it yourself if you no longer need it).
-  </div>
-  <div class="tip">
-    <strong>Tip:</strong> This registration works with an account that can get in without a password from this PC (such as the quick install account). For an account that logs in with a password, add <code>GKILL_USER</code> and <code>GKILL_PASSWORD_SHA256</code> (or <code>GKILL_PASSWORD</code>) as in “Setup” below.
-  </div>
+  <h2 id="manual">Connect with settings files or commands</h2>
+  <p>If you connected with the installer, you do not need the steps below.</p>
+  <p>The MCP server is part of gkill_server and is started with <code>gkill_server mcp --kind &lt;kind&gt;</code> (gkill_server itself must be running). The server to connect to and the credentials can be specified with environment variables, and also in the settings file <code>configs/gkill_mcp.json</code>, which is made automatically the first time it starts. Logs go to <code>logs/gkill_mcp_&lt;kind&gt;.log</code> (files for each level use the same prefix).</p>
 
-  <h2>Connect the sample data to AI</h2>
-  <p>The sample data folder has batch files that connect it to AI apps and disconnect it. You can try AI integration without using your own records.</p>
-  <ol>
-    <li>Start gkill with the sample data using <code>LAUNCH_GKILL_SAMPLE_DATA.bat</code> (keep it running while you use it from AI).</li>
-    <li>If you use Claude Desktop, quit it first, then run <code>CONNECT_AI_SAMPLE_DATA.bat</code>. A read-only connection (entry name <code>gkill_sample_data</code>) is registered with the AI apps installed on this PC.</li>
-    <li>Reopen the AI app and ask something like “Find travel records in the sample data”.</li>
-    <li>To disconnect, run <code>DISCONNECT_AI_SAMPLE_DATA.bat</code>.</li>
-  </ol>
-
-  <h2>Where the settings files are</h2>
+  <h3>Where the settings files are</h3>
   <p>To set it up by hand, write in the following files. After writing, reopen the AI app.</p>
   <table>
     <tr><th>AI app</th><th>Settings file</th><th>How to write</th></tr>
@@ -110,10 +119,10 @@ description: Steps for making the weekly summary
     <strong>Tip:</strong> gkill_server installed with the installer is at <code>%LOCALAPPDATA%\Programs\gkill\gkill_server.exe</code> and is not on the PATH. Write the full path in the settings file's <code>command</code> (in JSON, double each <code>\</code> as <code>\\</code>).
   </div>
 
-  <h2>Setup (Claude Desktop)</h2>
+  <h3>Setup (Claude Desktop)</h3>
   <p>Add the following to Claude Desktop's settings file (<code>claude_desktop_config.json</code>).</p>
 
-  <h3>For an account that can get in without a password from this PC</h3>
+  <p><strong>For an account that can get in without a password from this PC</strong></p>
   <p>For an account that can get in without a password from this PC, such as one made with the installer's “Quick install”, <code>env</code> is not needed. This works only when the AI app and gkill run on the same PC.</p>
   <pre><code>{
   "mcpServers": {
@@ -125,7 +134,7 @@ description: Steps for making the weekly summary
 }</code></pre>
   <p>If two or more accounts can get in without a password, write only <code>"GKILL_USER"</code> in <code>env</code>.</p>
 
-  <h3>To connect read only</h3>
+  <p><strong>To connect read only</strong></p>
   <pre><code>{
   "mcpServers": {
     "gkill": {
@@ -145,7 +154,7 @@ description: Steps for making the weekly summary
 -join ([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($p)) | ForEach-Object { $_.ToString('x2') })</code></pre>
   <p>Instead of making a hash, you may change the <code>GKILL_PASSWORD_SHA256</code> line to <code>"GKILL_PASSWORD": "password"</code> and write the password as it is. gkill turns it into SHA256 before using it (if both are written, <code>GKILL_PASSWORD_SHA256</code> is used). However, the password then stays in the settings file as it is, so if you use the password elsewhere too, use <code>GKILL_PASSWORD_SHA256</code>. <code>GKILL_PASSWORD</code> is accepted only as an environment variable (<code>env</code>) and cannot be written in <code>configs/gkill_mcp.json</code>.</p>
 
-  <h2>Setup (Claude Code)</h2>
+  <h3>Setup (Claude Code)</h3>
   <p>Run the following command in a terminal.</p>
   <pre><code># Add read only (write --env after the name, and the command to run after --)
 claude mcp add gkill --scope user \
@@ -160,7 +169,7 @@ claude mcp add gkill --scope user \
     <strong>Tip:</strong> For an account that can get in without a password from this PC, <code>--env</code> is not needed (<code>claude mcp add gkill --scope user -- "…\gkill_server.exe" mcp --kind read</code>). If you chose Claude Code in the installer's “AI connection”, the same registration has already been done.
   </div>
 
-  <h2>Use it remotely (HTTP connection)</h2>
+  <h3>Use it remotely (HTTP connection)</h3>
   <p>If the AI is not on the same PC, you can have the MCP server itself listen over HTTP so that an AI over the internet can connect. With this method, authorization by OAuth takes place when connecting, so you do not need to make gkill itself public on the internet.</p>
   <p>Authorization is done separately for each kind of connection (read only, write, read and write). A connection authorized as read only cannot be used for writing as it is. When you change the kind, or when a connection that used to work starts failing because of insufficient permissions, disconnect it on the AI side and authorize again.</p>
   <p>If you do not set the listening port, it is 8808 for read only, 8809 for write only and 8810 for read and write. To change it, specify <code>MCP_PORT</code>.</p>
@@ -173,6 +182,14 @@ gkill_server mcp --kind readwrite --transport http</code></pre>
   <div class="tip">
     <strong>Tip:</strong> You can also make the gkill server itself public on the internet and use it. In that case, specify the public address in <code>GKILL_BASE_URL</code>, and enable TLS (HTTPS) in the <a href="server-config.html">Server Settings</a>.
   </div>
+
+  <h2>If something goes wrong</h2>
+  <h3>The AI cannot find gkill records</h3>
+  <ul>
+    <li>Check that gkill is running. If gkill opens in the browser, it is running.</li>
+    <li>Check that you quit and reopened the AI app after connecting or changing the settings.</li>
+    <li>If it is connected but finds nothing, ask “Check the gkill help and search again”.</li>
+  </ul>
 
   <h2>Related pages</h2>
   <ul>
