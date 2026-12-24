@@ -57,21 +57,14 @@ func (g *GkillServerAPI) HandleGetRelatedKyous(w http.ResponseWriter, r *http.Re
 			return err
 		}
 
-		minScore := semantic_search.DefaultMinScore
-		config, err := g.GkillDAOManager.ConfigDAOs.ApplicationConfigDAO.GetApplicationConfig(r.Context(), auth.UserID, auth.Device)
-		if err != nil {
-			return fmt.Errorf("error at get application config for related kyous: %w", err)
-		}
-		if config.SemanticMinScore != nil {
-			minScore = *config.SemanticMinScore
-		}
+		// 記録どうしの近さは、検索文との近さより全体に高く出る。検索文用の下限（利用者の設定も含む）は使わない（ADR-0126）
 		related, err := semantic_search.FindRelated(r.Context(), auth.UserID, auth.Repositories, &target,
-			semantic_search.RelatedOptions{MinScore: minScore, ImageMinScore: semantic_search.DefaultImageMinScore, Limit: limit}, eachKyou(kyous))
+			semantic_search.RelatedOptions{MinScore: semantic_search.DefaultSimilarMinScore, ImageMinScore: semantic_search.DefaultSimilarImageMinScore, Limit: limit}, eachKyou(kyous))
 		if err != nil {
 			return err
 		}
 		response.SemanticStatus = string(related.Status)
-		response.SimilarInMeaning = req_res.RelatedKyouGroup{TotalCount: len(related.Similar), Kyous: []req_res.RelatedKyou{}}
+		response.SimilarInMeaning = req_res.RelatedKyouGroup{TotalCount: related.TotalCount, Kyous: []req_res.RelatedKyou{}}
 		for _, similar := range related.Similar {
 			dto := req_res.RelatedKyou{
 				ID: similar.ID, DataType: similar.DataType, RelatedTime: localTime(similar.RelatedTime),

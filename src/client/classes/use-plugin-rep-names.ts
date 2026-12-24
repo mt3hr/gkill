@@ -27,7 +27,8 @@ async function load_plugin_rep_names(): Promise<void> {
     // 成功時 errors は null で返ってくるので、そのままスプレッドしない
     const errors = res.errors ?? []
     if (errors.length !== 0) {
-        return
+        // 呼び出し元の catch が、次に使うときに取り直せるよう戻す
+        throw new Error('プラグインの一覧を取得できませんでした')
     }
     const names = new Set<string>()
     for (const plugin of res.plugins ?? []) {

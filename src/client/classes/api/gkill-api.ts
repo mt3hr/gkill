@@ -2942,7 +2942,7 @@ export class GkillAPI {
                                 case "ERR000238": // AccountDisabledError
                                 case "ERR000373": // AccountSessionExpiredError
                                         // **ログイン画面にいるときは飛ばさない。**
-                                        // ログイン失敗（存在しないユーザIDは ERR000002）もここを通るので、
+                                        // ログイン失敗でもここを通ることがあるので（存在しないユーザIDを ERR000002 で返す古いサーバなど。今のサーバは ERR000005）、
                                         // そのまま移動させると location.replace("/") でページごと作り直され、
                                         // login-page.vue がいま出したばかりのエラー表示が消える。
                                         // 利用者から見ると「画面が一瞬光って、理由も出ないまま元のまま」になる。

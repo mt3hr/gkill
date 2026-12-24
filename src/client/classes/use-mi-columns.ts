@@ -29,7 +29,7 @@ import { useRegisteredKyouLocalInsert } from '@/classes/use-registered-kyou-loca
 import { useRegisteredTagColumnFilter } from '@/classes/use-registered-tag-column-filter'
 import { take_reload_needed_messages } from '@/classes/reload-needed-notice'
 import { tag_exists_in_tag_struct } from '@/classes/tag-struct'
-import { remove_kyou_from_list_by_id, apply_mi_projection, insert_kyou_sorted } from '@/classes/kyou-local-insert'
+import { apply_mi_projection, has_mi_sort_key, insert_kyou_sorted, reload_query_of, remove_kyou_from_list_by_id, to_refreshed_row } from '@/classes/kyou-local-insert'
 import type { OpenedRykvDialog, RykvDialogKind, RykvDialogPayload } from '@/pages/views/rykv-dialog-kind'
 import type { ComponentRef } from '@/classes/component-ref'
 import { MI_ALL_BOARD_KEY } from '@/classes/mi-board-names'
@@ -221,6 +221,11 @@ export function useMiColumns(options: {
         let target_kyou: Kyou | null = null
         for (let i = 0; i < focused_kyous_list.value.length; i++) {
             const kyou = focused_kyous_list.value[i]
+            // 並び順の日時が未設定の行は related_time が作成日時なので、押した日の行とは見なさない
+            // （use-kyou-list-view.ts の scroll_to_time と同じ判定）
+            if (!has_mi_sort_key(kyou, focused_column_query.mi_sort_type)) {
+                continue
+            }
             if (kyou.related_time.getTime() >= focused_time.value.getTime()) {
                 target_kyou = kyou
                 break
@@ -442,16 +447,19 @@ export function useMiColumns(options: {
         })();
         (async (): Promise<void> => {
             if (focused_kyou.value && focused_kyou.value.id === kyou.id) {
-                const refreshed = await refresh_kyou(kyou, find_column_query_for(kyou.id), requested_at)
+                const previous = focused_kyou.value
+                const column_query = find_column_query_for(kyou.id)
+                const refreshed = await refresh_kyou(kyou, reload_query_of(column_query), requested_at)
                 if (refreshed) {
-                    focused_kyou.value = refreshed
+                    focused_kyou.value = to_refreshed_row(refreshed, previous, column_query)
                 }
             }
         })();
         (async (): Promise<void> => {
             const target_dialogs = opened_dialogs.value.filter(dialog => dialog.kyou.id === kyou.id)
             const dialog_reloads = target_dialogs.map(async (target_dialog): Promise<void> => {
-                const refreshed = await refresh_kyou(kyou, find_column_query_for(kyou.id), requested_at)
+                const column_query = find_column_query_for(kyou.id)
+                const refreshed = await refresh_kyou(kyou, reload_query_of(column_query), requested_at)
                 if (!refreshed) {
                     return
                 }
@@ -461,7 +469,10 @@ export function useMiColumns(options: {
                 if (current_index === -1) {
                     return
                 }
-                opened_dialogs.value[current_index] = { ...opened_dialogs.value[current_index], kyou: refreshed }
+                opened_dialogs.value[current_index] = {
+                    ...opened_dialogs.value[current_index],
+                    kyou: to_refreshed_row(refreshed, target_dialog.kyou, column_query),
+                }
             })
             await Promise.all(dialog_reloads)
         })();

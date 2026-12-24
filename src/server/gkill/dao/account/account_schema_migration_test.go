@@ -606,3 +606,39 @@ func TestListEnabledGeneralUserIDsOnFreshHome(t *testing.T) {
 		t.Errorf("空のファイル: got %v, err %v", got, err)
 	}
 }
+
+// TestIsPasswordlessFlaggedWithoutPasswordOnOldSchema は、フラグの列が無い移行の前の DB とファイルが無いホームでは、
+// エラーにせず false を返し、DB を書き換えないことを固定する。setup のやり直しは移行の前にこれを読む（ADR-0715）。
+func TestIsPasswordlessFlaggedWithoutPasswordOnOldSchema(t *testing.T) {
+	ctx := context.Background()
+	for name, filename := range map[string]string{
+		"1.0.0":            newSchema100AccountDB(t, map[string]*string{"testuser": nil}),
+		"1.0.0（バージョンの行なし）": newSchema100AccountDBWithoutVersionRow(t, map[string]*string{"testuser": nil}),
+		"1.1.0":            newSchema110AccountDB(t),
+	} {
+		t.Run(name, func(t *testing.T) {
+			before, err := os.ReadFile(filename)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := IsPasswordlessFlaggedWithoutPassword(ctx, filename, "testuser")
+			if err != nil || got {
+				t.Errorf("got %v, err %v", got, err)
+			}
+			after, err := os.ReadFile(filename)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(before, after) {
+				t.Error("読んだだけで DB が変わった")
+			}
+		})
+	}
+	missing := filepath.Join(t.TempDir(), "account.db")
+	if got, err := IsPasswordlessFlaggedWithoutPassword(ctx, missing, "testuser"); err != nil || got {
+		t.Errorf("ファイルなし: got %v, err %v", got, err)
+	}
+	if _, err := os.Stat(missing); !errors.Is(err, os.ErrNotExist) {
+		t.Error("調べただけで account.db を作った")
+	}
+}

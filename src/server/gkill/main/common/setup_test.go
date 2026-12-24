@@ -30,6 +30,9 @@ type fakeSetupServer struct {
 	configDir string
 	mu        sync.Mutex
 	events    *[]string
+	// failPath と failUserID が一致した要求を1回だけ失敗させる（途中で止まった setup を作る）
+	failPath   string
+	failUserID string
 }
 
 func (f *fakeSetupServer) openDAO(ctx context.Context) account.AccountDAO {
@@ -53,6 +56,12 @@ func (f *fakeSetupServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	dao := f.openDAO(ctx)
 	defer func() { _ = dao.Close(ctx) }()
 	ok := map[string]any{"messages": []any{}, "errors": []any{}}
+	if f.failPath == r.URL.Path && strings.Contains(string(body), `"`+f.failUserID+`"`) {
+		f.failPath = ""
+		ok["errors"] = []map[string]string{{"error_code": "ERR_TEST", "error_message": "stopped"}}
+		_ = json.NewEncoder(w).Encode(ok)
+		return
+	}
 	switch r.URL.Path {
 	case "/api/set_new_password":
 		req := req_res.SetNewPasswordRequest{}
@@ -192,7 +201,8 @@ func (h *setupTestHome) account(t *testing.T, userID string) *account.Account {
 }
 
 // TestRunSetupQuickFreshRunsStepsInOrder は新規のクイックインストールの順序を固定する。
-// 止める → 移行 → タスク登録 → （プラグイン）→ 起動 → 待つ → admin のパスワード → 利用者を作る → 利用者のパスワード → フラグ → AI 連携。
+// 止める → 移行 → タスク登録 → （プラグイン）→ 起動 → 待つ → admin のフラグ → admin のパスワード → 利用者を作る → 利用者のフラグ → 利用者のパスワード → AI 連携。
+// フラグはパスワードより先（途中で止まっても続きから用意できる。TestRunSetupRetryAfterFailureLeavesUsableAccounts）。
 // 移行より前に起動すると移行が止まり、起動より前に API を呼び出すと繋がらない。AI 連携は、MCP が入る利用者（フラグつき）ができてから。
 func TestRunSetupQuickFreshRunsStepsInOrder(t *testing.T) {
 	h := newSetupTestHome(t)
@@ -207,8 +217,8 @@ func TestRunSetupQuickFreshRunsStepsInOrder(t *testing.T) {
 	}
 	want := []string{
 		"autostart:stop", "migrate", "autostart:register", "autostart:start", "wait",
-		"set_new_password:admin", "add_user:testuser", "get_server_configs", "set_new_password:testuser",
-		"passwordless:testuser", "passwordless:admin", "ai_clients",
+		"passwordless:admin", "set_new_password:admin",
+		"add_user:testuser", "passwordless:testuser", "get_server_configs", "set_new_password:testuser", "ai_clients",
 	}
 	if !slices.Equal(h.events, want) {
 		t.Errorf("手順の順序\n got  %v\n want %v", h.events, want)
@@ -274,7 +284,7 @@ func TestRunSetupCustomIgnoresAdminPasswordWhenAdminIsSet(t *testing.T) {
 	}
 	want := []string{
 		"autostart:stop", "migrate", "autostart:register", "autostart:start", "wait",
-		"add_user:testuser2", "get_server_configs", "set_new_password:testuser2", "passwordless:testuser2",
+		"add_user:testuser2", "passwordless:testuser2", "get_server_configs", "set_new_password:testuser2",
 	}
 	if !slices.Equal(h.events, want) {
 		t.Errorf("got  %v\nwant %v", h.events, want)
@@ -287,6 +297,52 @@ func TestRunSetupCustomIgnoresAdminPasswordWhenAdminIsSet(t *testing.T) {
 	}
 	if !pluginInstalled(pluginUserDirIn(h.homeDir, "testuser2"), "gkill_plugin_alpha") || pluginInstalled(pluginUserDirIn(h.homeDir, "testuser2"), "gkill_plugin_beta") {
 		t.Error("選んだプラグインだけが入っていない")
+	}
+}
+
+// TestRunSetupRetryAfterFailureLeavesUsableAccounts は、アカウントを用意する途中で失敗しても、もう一度実行すれば
+// 利用者と管理者の両方が使える形（パスワードとフラグの両方がある）になることを固定する。
+// 以前はフラグをパスワードの後に付けていて、間で失敗すると、誰も知らないパスワードだけが決まってフラグの無い、誰も入れない利用者が残っていた。
+func TestRunSetupRetryAfterFailureLeavesUsableAccounts(t *testing.T) {
+	const passwordAPI, flagAPI = "/api/set_new_password", "/api/update_account_passwordless_local_login"
+	customFile := func(t *testing.T) string {
+		accountFile := filepath.Join(t.TempDir(), "account.txt")
+		if err := os.WriteFile(accountFile, []byte("user_id=testuser\npassword=\npasswordless_local_login=true\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return accountFile
+	}
+	cases := map[string]struct{ mode, failPath, failUserID string }{
+		"クイック・管理者のフラグ":   {setupAccountQuick, flagAPI, "admin"},
+		"クイック・管理者のパスワード": {setupAccountQuick, passwordAPI, "admin"},
+		"クイック・利用者のパスワード": {setupAccountQuick, passwordAPI, "testuser"},
+		"カスタム・利用者のフラグ":   {setupAccountCustom, flagAPI, "testuser"},
+		"カスタム・利用者のパスワード": {setupAccountCustom, passwordAPI, "testuser"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			h := newSetupTestHome(t)
+			run := func() error {
+				opts := h.options(c.mode, pluginSelectionNone)
+				if c.mode == setupAccountCustom {
+					opts.AccountFile = customFile(t)
+				}
+				return runSetup(context.Background(), opts, io.Discard)
+			}
+			h.server.failPath, h.server.failUserID = c.failPath, c.failUserID
+			if err := run(); err == nil {
+				t.Fatal("途中で失敗させたのに成功した")
+			}
+			if err := run(); err != nil {
+				t.Fatalf("やり直し: %v", err)
+			}
+			for _, userID := range []string{"testuser", "admin"} {
+				a := h.account(t, userID)
+				if a == nil || a.PasswordHash == nil || a.PasswordResetToken != nil || !a.AllowPasswordlessLocalLogin {
+					t.Errorf("やり直しても %s が使えない: %+v", userID, a)
+				}
+			}
+		})
 	}
 }
 

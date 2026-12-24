@@ -29,8 +29,11 @@ type SimilarRecord struct {
 // Related は、1つの記録に意味の近い記録。
 type Related struct {
 	// Status は ok / disabled / model_unavailable / not_indexed / no_searchable_text
-	Status  Status
+	Status Status
+	// Similar は近い順（文どうし、画像どうしの順）。それぞれ RelatedOptions.Limit 件まで
 	Similar []SimilarRecord
+	// TotalCount は、Similar に入りきらなかった分も含む数
+	TotalCount int
 }
 
 // RelatedOptions は探し方。
@@ -188,7 +191,9 @@ func (s *userState) selectRelated(ctx context.Context, own map[space][][]float32
 		}
 	}
 	byTarget := map[space][]SimilarRecord{}
+	foundIDs := map[string]struct{}{}
 	for _, similar := range best {
+		foundIDs[similar.ID] = struct{}{}
 		sp := similar.Target.space()
 		byTarget[sp] = append(byTarget[sp], *similar)
 	}
@@ -199,6 +204,7 @@ func (s *userState) selectRelated(ctx context.Context, own map[space][][]float32
 		})
 		related.Similar = append(related.Similar, records[:min(len(records), options.Limit)]...)
 	}
+	related.TotalCount = len(foundIDs)
 	// 同じ記録が文でも画像でも近ければ、文のほうだけにする（読む文を1つに決めるため）
 	seen := map[string]struct{}{}
 	related.Similar = slices.DeleteFunc(related.Similar, func(similar SimilarRecord) bool {

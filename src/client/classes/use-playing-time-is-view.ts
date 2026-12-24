@@ -62,6 +62,8 @@ export function usePlayingTimeIsView(options: {
     const has_searched_once = ref(false)
     const skip_search_this_tick = ref(false)
     const abort_controller: Ref<AbortController> = ref(new AbortController())
+    /** 検索中に頼まれた一覧の取り直し。何度頼まれても、検索が終わってから1回だけ行う */
+    let reload_after_search: { update_cache: boolean } | null = null
 
     // ── Computed ──
     const kyou_list_view_height = computed(() => props.app_content_height)
@@ -136,17 +138,24 @@ export function usePlayingTimeIsView(options: {
             replace: (next_list) => { match_kyous_list.value = next_list },
         })
         if (focused_kyou.value && focused_kyou.value.id === kyou.id) {
+            const previous = focused_kyou.value
             const refreshed = await refresh_kyou(kyou, undefined, requested_at)
-            if (refreshed) {
-                focused_kyou.value = to_refreshed_row(refreshed, focused_kyou.value)
+            // 待っている間に別の記録を選んでいたら、選んだほうを上書きしない
+            if (refreshed && focused_kyou.value?.id === kyou.id) {
+                focused_kyou.value = to_refreshed_row(refreshed, previous)
             }
         }
-        for (let i = 0; i < opened_dialogs.value.length; i++) {
-            if (opened_dialogs.value[i].kyou.id === kyou.id) {
-                const refreshed = await refresh_kyou(kyou, undefined, requested_at)
-                if (refreshed) {
-                    opened_dialogs.value[i] = { ...opened_dialogs.value[i], kyou: to_refreshed_row(refreshed, opened_dialogs.value[i].kyou) }
-                }
+        const target_dialogs = opened_dialogs.value.filter(dialog => dialog.kyou.id === kyou.id)
+        for (const target_dialog of target_dialogs) {
+            const refreshed = await refresh_kyou(kyou, undefined, requested_at)
+            // 待っている間にダイアログの開閉で並びが変わりうるので、書き戻し先はIDで取り直す
+            const current_index = opened_dialogs.value.findIndex(dialog => dialog.id === target_dialog.id)
+            if (!refreshed || current_index === -1) {
+                continue
+            }
+            opened_dialogs.value[current_index] = {
+                ...opened_dialogs.value[current_index],
+                kyou: to_refreshed_row(refreshed, target_dialog.kyou),
             }
         }
     }
@@ -220,9 +229,19 @@ export function usePlayingTimeIsView(options: {
             is_loading.value = false
             has_searched_once.value = true
         }
+        if (reload_after_search) {
+            const update_cache_again = reload_after_search.update_cache
+            reload_after_search = null
+            await reload_list(update_cache_again)
+        }
     }
 
     async function reload_list(update_cache: boolean): Promise<void> {
+        if (is_loading.value) {
+            // 実行中の検索は、記録の追加・更新より前の内容を返すかもしれない。終わってからもう一度探す
+            reload_after_search = { update_cache: update_cache || (reload_after_search?.update_cache ?? false) }
+            return
+        }
         // nextTickでまとめる
         match_kyous_list.value.splice(0)
 

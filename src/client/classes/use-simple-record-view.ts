@@ -222,12 +222,17 @@ export function useSimpleRecordView(options: {
             // 条件を渡すと、打刻の終了などで行の数・日時が変わったとき、並び順の位置へ入れ直す（ADR-0424）
             await refresh_kyou_in_list(list, kyou, { requested_at: requested_at, column_query: querys.value[0] })
         }
-        for (let i = 0; i < opened_dialogs.value.length; i++) {
-            if (opened_dialogs.value[i].kyou.id === kyou.id) {
-                const refreshed = await refresh_kyou(kyou, undefined, requested_at)
-                if (refreshed) {
-                    opened_dialogs.value[i] = { ...opened_dialogs.value[i], kyou: to_refreshed_row(refreshed, opened_dialogs.value[i].kyou, querys.value[0]) }
-                }
+        const target_dialogs = opened_dialogs.value.filter(dialog => dialog.kyou.id === kyou.id)
+        for (const target_dialog of target_dialogs) {
+            const refreshed = await refresh_kyou(kyou, undefined, requested_at)
+            // 待っている間にダイアログの開閉で並びが変わりうるので、書き戻し先はIDで取り直す
+            const current_index = opened_dialogs.value.findIndex(dialog => dialog.id === target_dialog.id)
+            if (!refreshed || current_index === -1) {
+                continue
+            }
+            opened_dialogs.value[current_index] = {
+                ...opened_dialogs.value[current_index],
+                kyou: to_refreshed_row(refreshed, target_dialog.kyou, querys.value[0]),
             }
         }
     }

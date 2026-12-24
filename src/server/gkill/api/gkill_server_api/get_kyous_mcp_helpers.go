@@ -663,7 +663,7 @@ func emptyPluginIndexHint(repositories *reps.GkillRepositories, dataType string)
 		hint := fmt.Sprintf("data_type %q belongs to plugin %q, whose index is %s with %d record(s), so this filter matches nothing",
 			dataType, manifest.Name, stats.State, stats.RecordCount)
 		if stats.LastBuildError != "" {
-			hint += "; the last index build failed (the reason is withheld because it describes the user's own machine — read it from get_plugin_list on the server console)"
+			hint += "; the last index build failed (the reason is withheld because it describes the user's own machine — read it from gkill_get_plugin_list on the server console)"
 		}
 		return hint + ". Check gkill_get_plugin_list"
 	}
@@ -693,7 +693,7 @@ func nonKyouPluginHint(repositories *reps.GkillRepositories, value string) strin
 			hint += fmt.Sprintf(" (provides: %s)", strings.Join(provides, ", "))
 		}
 		if manifest.ProvidesKind(gkill_plugin.PluginProvidesGPSLog) {
-			hint += "; read its data with get_gps_log"
+			hint += "; read its data with gkill_get_gps_log"
 		}
 		return hint
 	}
@@ -1107,7 +1107,7 @@ func collectMCPUnknownValueWarnings(ctx context.Context, repositories *reps.Gkil
 					warnings = append(warnings, fmt.Sprintf("unknown rep %q in query.reps: %s", repName, hint))
 					continue
 				}
-				warnings = append(warnings, fmt.Sprintf("unknown rep %q in query.reps (rep names are case-sensitive; list them with get_rep_infos)", repName))
+				warnings = append(warnings, fmt.Sprintf("unknown rep %q in query.reps (rep names are case-sensitive; list them with gkill_get_rep_infos)", repName))
 			}
 		}
 	}
@@ -1130,7 +1130,7 @@ func collectMCPUnknownValueWarnings(ctx context.Context, repositories *reps.Gkil
 				warnings = append(warnings, fmt.Sprintf("unknown data_type %q: %s", dataType, hint))
 				continue
 			}
-			warnings = append(warnings, fmt.Sprintf("unknown data_type %q (built-in projections plus plugin data types; list plugin types with get_plugin_list)", dataType))
+			warnings = append(warnings, fmt.Sprintf("unknown data_type %q (built-in projections plus plugin data types; list plugin types with gkill_get_plugin_list)", dataType))
 		}
 	}
 
@@ -1247,7 +1247,7 @@ func unknownMiBoardNameWarnings(ctx context.Context, repositories *reps.GkillRep
 	if slices.Contains(boardNames, *query.MiBoardName) {
 		return nil
 	}
-	return []string{fmt.Sprintf("unknown mi_board_name %q (no board with this name exists; board names are case-sensitive — list them with get_mi_board_list)", *query.MiBoardName)}
+	return []string{fmt.Sprintf("unknown mi_board_name %q (no board with this name exists; board names are case-sensitive — list them with gkill_get_mi_board_list)", *query.MiBoardName)}
 }
 
 // pluginManifestRepNameHint は query.reps の値が「プラグインの manifest の rep_name」に一致するが、
@@ -1255,7 +1255,7 @@ func unknownMiBoardNameWarnings(ctx context.Context, repositories *reps.GkillRep
 // 一致しなければ空文字。
 //
 // zip の Git リポジトリをまとめるプラグインは manifest に "ArchivedGit" と書きつつ、Kyou の rep_name は
-// リポジトリ名。get_plugin_list の rep_name をそのまま query.reps へ渡すと必ず 0 件だった（実利用報告）。
+// リポジトリ名。gkill_get_plugin_list の rep_name をそのまま query.reps へ渡すと必ず 0 件だった（実利用報告）。
 // 綴りは合っているので「綴りを確かめろ」では直せない —— 使う値がどこにあるかを具体的に示す。
 func pluginManifestRepNameHint(ctx context.Context, repositories *reps.GkillRepositories, value string) string {
 	for _, pluginRep := range repositories.PluginReps {
@@ -1265,12 +1265,12 @@ func pluginManifestRepNameHint(ctx context.Context, repositories *reps.GkillRepo
 		}
 		repNames, err := pluginRep.GetRepNames(ctx)
 		if err != nil {
-			return fmt.Sprintf("%q is the manifest name of plugin %q, not a searchable rep name; its records use the rep names listed in get_plugin_list rep_names[] (get_rep_infos plugins[] lists them too)", value, manifest.Name)
+			return fmt.Sprintf("%q is the manifest name of plugin %q, not a searchable rep name; its records use the rep names listed in gkill_get_plugin_list rep_names[] (gkill_get_rep_infos plugins[] lists them too)", value, manifest.Name)
 		}
 		if len(repNames) == 0 {
 			return fmt.Sprintf("%q is the manifest name of plugin %q, not a searchable rep name; the plugin has declared no rep names yet (its index is probably not built), so it currently matches nothing", value, manifest.Name)
 		}
-		return fmt.Sprintf("%q is the manifest name of plugin %q, not a searchable rep name; its records use %d rep name(s) listed in get_plugin_list rep_names[] (e.g. %q)", value, manifest.Name, len(repNames), repNames[0])
+		return fmt.Sprintf("%q is the manifest name of plugin %q, not a searchable rep name; its records use %d rep name(s) listed in gkill_get_plugin_list rep_names[] (e.g. %q)", value, manifest.Name, len(repNames), repNames[0])
 	}
 	return ""
 }

@@ -47,7 +47,7 @@ vi.mock('@/classes/kyou-reload', () => ({
     refresh_kyou_in_list: vi.fn(),
 }))
 
-import { createApp, defineComponent, h, nextTick, reactive } from 'vue'
+import { createApp, defineComponent, h, nextTick, reactive, toRaw } from 'vue'
 import router from '@/router'
 import { useSimpleRecordView } from '@/classes/use-simple-record-view'
 import { useSimpleRecordViewQuerySidebar } from '@/classes/use-simple-record-view-query-sidebar'
@@ -56,7 +56,7 @@ import delete_gkill_kyou_cache from '@/classes/delete-gkill-cache'
 import { GkillAPI } from '@/classes/api/gkill-api'
 import { ApplicationConfig } from '@/classes/datas/config/application-config'
 import { TagStructElementData } from '@/classes/datas/config/tag-struct-element-data'
-import { refresh_kyou } from '@/classes/kyou-reload'
+import { refresh_kyou, refresh_kyou_in_list } from '@/classes/kyou-reload'
 import { reset_reload_needed_notice_for_test } from '@/classes/reload-needed-notice'
 import { GkillMessageCodes } from '@/classes/api/message/gkill_message'
 import type { GkillMessage } from '@/classes/api/gkill-message'
@@ -438,6 +438,84 @@ describe('useSimpleRecordView', () => {
 
         expect(view.match_kyous_list.value[0]).toBe(list)
         expect(list.map(kyou => kyou.id)).toEqual(['b'])
+    })
+
+    // サーバの get_kyou は打刻を必ず開始の行で返すので、そのまま差し替えると「終了」が「開始」に変わる
+    test('記録の更新は再検索せず、一覧へは条件を渡して取り直し、ダイアログに出している打刻は「終了」のままにする', async () => {
+        const start_time = new Date(2024, 0, 1, 9, 0, 0)
+        const end_time = new Date(2024, 0, 1, 10, 0, 0)
+        const make_timeis_row = (data_type: string, related_time: Date): Kyou => {
+            const row = { ...make_kyou('timeis-1'), data_type, related_time, typed_timeis: { start_time, end_time } }
+            return { ...row, clone: () => make_timeis_row(data_type, related_time) } as unknown as Kyou
+        }
+        const { view, api, emitted } = mount_view()
+        await flush()
+        api.get_kyous.mockClear()
+        const refresh_in_list_mock = vi.mocked(refresh_kyou_in_list)
+        refresh_in_list_mock.mockClear()
+        refresh_kyou_mock.mockResolvedValue(make_timeis_row('timeis_start', start_time))
+        view.open_rykv_dialog('kyou', make_timeis_row('timeis_end', end_time))
+        view.open_rykv_dialog('kyou', make_kyou('other'))
+        const updated = make_timeis_row('timeis_end', end_time)
+
+        view.simpleRecordViewHandlers.updated_kyou(updated)
+        await flush()
+
+        expect(api.get_kyous, '記録を更新しただけで検索をしている').not.toHaveBeenCalled()
+        // 一覧は配列を作り直さず、その一覧の条件で行を組み立て直す。通信は同じ値でまとめる
+        expect(refresh_in_list_mock).toHaveBeenCalledTimes(1)
+        const [list, refreshed_target, reload_options] = refresh_in_list_mock.mock.calls[0]
+        expect(list).toBe(view.match_kyous_list.value[0])
+        expect(refreshed_target.id).toBe('timeis-1')
+        expect(reload_options).toEqual({ requested_at: 1, column_query: view.querys.value[0] })
+        expect(refresh_kyou_mock.mock.calls.map(call => call[2])).toEqual([1])
+
+        const [timeis_dialog, other_dialog] = view.opened_dialogs.value
+        expect(timeis_dialog.kyou.data_type).toBe('timeis_end')
+        expect(timeis_dialog.kyou.related_time).toEqual(end_time)
+        expect(other_dialog.kyou.id).toBe('other')
+        expect(emitted.some(e => e.event === 'updated_kyou')).toBe(true)
+    })
+
+    test('取り直しを待つ間に手前のダイアログを閉じても、残ったダイアログの中身を取り違えない', async () => {
+        const { view } = mount_view()
+        await flush()
+        view.open_rykv_dialog('kyou', make_kyou('first'))
+        view.open_rykv_dialog('kyou', make_kyou('a'))
+        view.open_rykv_dialog('kyou', make_kyou('last'))
+        const refreshed = make_kyou('a')
+        refresh_kyou_mock.mockImplementation(async () => {
+            view.opened_dialogs.value.splice(0, 1)
+            return refreshed
+        })
+
+        view.simpleRecordViewHandlers.requested_reload_kyou(make_kyou('a'))
+        await flush()
+
+        expect(view.opened_dialogs.value.map(opened => opened.kyou.id)).toEqual(['a', 'last'])
+        expect(toRaw(view.opened_dialogs.value[0].kyou)).toBe(refreshed)
+    })
+
+    // タグ・テキスト・通知の変更が出すのは requested_reload_kyou だけ
+    test('requested_reload_kyou でも一覧とダイアログを取り直す。取り直しに失敗したら今の中身を残す', async () => {
+        const { view, api } = mount_view()
+        await flush()
+        api.get_kyous.mockClear()
+        vi.mocked(refresh_kyou_in_list).mockClear()
+        view.open_rykv_dialog('kyou', make_kyou('a'))
+        const before = view.opened_dialogs.value[0].kyou
+
+        view.simpleRecordViewHandlers.requested_reload_kyou(make_kyou('a'))
+        await flush()
+        expect(vi.mocked(refresh_kyou_in_list)).toHaveBeenCalledTimes(1)
+        expect(view.opened_dialogs.value[0].kyou).toBe(before)
+
+        const refreshed = make_kyou('a')
+        refresh_kyou_mock.mockResolvedValue(refreshed)
+        view.simpleRecordViewHandlers.requested_reload_kyou(make_kyou('a'))
+        await flush()
+        expect(toRaw(view.opened_dialogs.value[0].kyou)).toBe(refreshed)
+        expect(api.get_kyous).not.toHaveBeenCalled()
     })
 
     test('「検索」の長押しは、SW キャッシュを消してキャッシュを更新する検索にする', async () => {

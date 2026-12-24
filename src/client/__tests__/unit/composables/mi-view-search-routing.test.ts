@@ -33,11 +33,12 @@ vi.mock('@/classes/kyou-reload', () => ({
 // 本番同様に gkill-api を先に評価させる(mi-re-kyou-view.test.ts と同じ事情)
 import '@/classes/api/gkill-api'
 import { useMiColumns } from '@/classes/use-mi-columns'
-import { refresh_kyou_in_list } from '@/classes/kyou-reload'
+import { refresh_kyou, refresh_kyou_in_list } from '@/classes/kyou-reload'
 import type { MiColumnsViewProps } from '@/pages/views/mi-columns-view-props'
 import type { MiColumnsViewEmits } from '@/pages/views/mi-columns-view-emits'
 import type { Kyou } from '@/classes/datas/kyou'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
+import { MiSortType } from '@/classes/api/find_query/mi-sort-type'
 import {
   createColumnViewMockApi,
   makeColumnQuery,
@@ -304,6 +305,184 @@ describe('useMiColumns 列(ボード)×検索ルーティング', () => {
     expect(requested_ats[0]).toBe(requested_ats[1])
   })
 
+  // ここから5件は rykv-view-search-routing.test.ts の同名テストと対（理由の説明は向こうにある）
+  test('検索は期間が広くても1回で取得する', async () => {
+    const { pending_get_kyous, view } = createView()
+    const query_a = makeColumnQuery('col-a')
+    // 以前は分割対象だった期間(数年)
+    query_a.calendar_start_time = new Date('2020-01-01T00:00:00+09:00')
+    query_a.calendar_end_time = new Date('2026-08-18T00:00:00+09:00')
+    query_a.for_mi = true
+    setupColumns(view, [query_a], [[]])
+
+    view.reload_list(0)
+    await flushAsync()
+    expect(pending_get_kyous.length, '検索が分割されている').toBe(1)
+
+    pending_get_kyous[0].resolve({ kyous: kyous(['new1', 'old1', 'old2']), messages: [], errors: [] })
+    await flushAsync()
+
+    expect(kyouIds(view.match_kyous_list.value[0])).toEqual(['new1', 'old1', 'old2'])
+    // 追加の検索は飛ばない
+    expect(pending_get_kyous.length, '2回目の検索が飛んでいる').toBe(1)
+  })
+
+  test('検索中の列に部分的な結果を出さない', async () => {
+    const { pending_get_kyous, view } = createView()
+    const query_a = makeColumnQuery('col-a')
+    const fakes = setupColumns(view, [query_a], [kyous(['before1', 'before2'])])
+
+    view.reload_list(0)
+    await flushAsync()
+
+    // 取得している間は列が空。古い行も途中の行も見せない
+    expect(view.match_kyous_list.value[0].length, '検索中に行が残っている').toBe(0)
+    expect(fakes.get('col-a')!.get_is_loading(), '検索中なのにスピナーが出ていない').toBe(true)
+
+    pending_get_kyous[0].resolve({ kyous: kyous(['a', 'b']), messages: [], errors: [] })
+    await flushAsync()
+
+    expect(kyouIds(view.match_kyous_list.value[0])).toEqual(['a', 'b'])
+    expect(fakes.get('col-a')!.get_is_loading()).toBe(false)
+  })
+
+  test('reload_kyouは列の再検索と交錯しても新しい結果を古いリストで上書きしない', async () => {
+    const { view } = createView()
+    const query_a = makeColumnQuery('col-a')
+    const query_b = makeColumnQuery('col-b')
+    const list_a = kyous(['a1'])
+    const list_b = kyous(['b1'])
+    setupColumns(view, [query_a, query_b], [list_a, list_b])
+
+    // reload_kyou は replace を渡さず、refresh_kyou_in_list のデフォルトの in-place splice に任せる。
+    // 「遅れて届いたreload結果が新しい検索結果を上書きしない」という保証は、
+    // 書き戻し先が**dispatch時点で保持した配列**であることから来る:
+    // 列が再検索されると match_kyous_list[i] は別の配列に差し替わるので、
+    // 保持していた配列はもう誰も見ておらず、そこへ書いても表示は変わらない。
+    type RefreshCall = { list: Array<{ id: string }>; resolve: () => void }
+    const pending_refreshes: Array<RefreshCall> = []
+    vi.mocked(refresh_kyou_in_list).mockImplementation(((
+      list: Array<{ id: string }>,
+      _kyou: unknown,
+      _options: unknown,
+    ) =>
+      new Promise<void>((resolve) => {
+        pending_refreshes.push({ list, resolve })
+      })) as never)
+
+    // リアクティブなrefに入れた配列はProxy越しに見えるので、元の list_a ではなく
+    // 列から取り直したものと比べる
+    const dispatched_list_a = view.match_kyous_list.value[0]
+    view.reload_kyou({ id: 'a1' } as unknown as Kyou)
+    await flushAsync()
+    // 全列ぶんが同じtickで dispatch される(a1を含まない列1は実実装ではno-op)
+    expect(pending_refreshes.length).toBe(2)
+    // dispatch時点の配列を保持していること(ここが保証の根拠)
+    expect(pending_refreshes[0].list).toBe(dispatched_list_a)
+
+    // 列0の検索が完了してリストが差し替わった状況
+    view.match_kyous_list.value[0] = kyous(['fresh'])
+
+    // 遅れて届いたreload結果は、保持していた古い配列へ書き戻される(＝表示は変わらない)
+    pending_refreshes[0].list.splice(0, 1, { id: 'a1', refreshed: true } as never)
+    expect(kyouIds(view.match_kyous_list.value[0])).toEqual(['fresh'])
+    pending_refreshes[0].resolve()
+    pending_refreshes[1].resolve()
+    await flushAsync()
+
+    // 交錯しなければ、該当行だけが新しいインスタンスに差し替わる
+    view.reload_kyou({ id: 'b1' } as unknown as Kyou)
+    await flushAsync()
+    expect(pending_refreshes.length).toBe(4)
+    pending_refreshes[2].resolve()
+    await flushAsync()
+    // 交錯していない列は、保持した配列がそのまま現在の列なので反映される
+    expect(pending_refreshes[3].list).toBe(view.match_kyous_list.value[1])
+    pending_refreshes[3].list.splice(0, 1, { id: 'b1', refreshed: true } as never)
+    expect(kyouIds(view.match_kyous_list.value[1])).toEqual(['b1'])
+    expect((view.match_kyous_list.value[1][0] as { refreshed?: boolean }).refreshed).toBe(true)
+    pending_refreshes[3].resolve()
+  })
+
+  test('reload_kyouは列の配列を作り直さない(focused_kyous_listのエイリアスが切れない)', async () => {
+    const { view } = createView()
+    const query_a = makeColumnQuery('col-a')
+    const list_a = kyous(['a1', 'a2'])
+    setupColumns(view, [query_a], [list_a])
+    view.is_show_kyou_count_calendar.value = true
+    view.focused_kyous_list.value = view.match_kyous_list.value[0]
+
+    const before = view.match_kyous_list.value[0]
+
+    vi.mocked(refresh_kyou_in_list).mockImplementation((async () => { }) as never)
+    view.reload_kyou({ id: 'a1' } as unknown as Kyou)
+    await flushAsync()
+
+    expect(view.match_kyous_list.value[0]).toBe(before)
+    expect(view.focused_kyous_list.value).toBe(view.match_kyous_list.value[0])
+  })
+
+  test('reload_kyou中に列を閉じても、残った列に別列の内容が書き込まれない', async () => {
+    const { view } = createView()
+    const query_a = makeColumnQuery('col-a')
+    const query_b = makeColumnQuery('col-b')
+    const list_b = kyous(['b1'])
+    setupColumns(view, [query_a, query_b], [kyous(['a1']), list_b])
+
+    type RefreshCall = { list: Array<{ id: string }>; resolve: () => void }
+    const pending_refreshes: Array<RefreshCall> = []
+    vi.mocked(refresh_kyou_in_list).mockImplementation(((
+      list: Array<{ id: string }>,
+      _kyou: unknown,
+      _options: unknown,
+    ) =>
+      new Promise<void>((resolve) => {
+        pending_refreshes.push({ list, resolve })
+      })) as never)
+
+    view.reload_kyou({ id: 'a1' } as unknown as Kyou)
+    await flushAsync()
+    // 全列ぶんが同じtickで dispatch される(列1は実実装ではno-op)
+    expect(pending_refreshes.length).toBe(2)
+
+    // 列0(col-a)がreload中に閉じられ、indexがずれた状況
+    await view.close_list_view(0)
+    await flushAsync()
+
+    // 遅れて届いたreload結果は閉じた列の配列へ書き戻されるので、残った列は無傷
+    pending_refreshes[0].list.splice(0, 1, { id: 'a1', refreshed: true } as never)
+    expect(view.match_kyous_list.value.length).toBe(1)
+    expect(kyouIds(view.match_kyous_list.value[0])).toEqual(['b1'])
+    pending_refreshes[0].resolve()
+    pending_refreshes[1].resolve()
+  })
+
+  // 一覧に出ている行ではなく、詳細とダイアログに出している1行。サーバは打刻を必ず開始の行で返すので、
+  // そのまま差し替えると、終了を出していたダイアログの日時が開始の日時に変わる
+  test('reload_kyou は、詳細とダイアログに出している打刻の「終了」を「開始」に変えない', async () => {
+    const { view } = createView()
+    setupColumns(view, [makeColumnQuery('col-a')], [[]])
+    const start_time = new Date(2024, 0, 1, 9, 0, 0)
+    const end_time = new Date(2024, 0, 1, 10, 0, 0)
+    const make_timeis_row = (data_type: string, related_time: Date): Kyou => {
+      const row = { id: 'timeis-1', data_type, related_time, typed_timeis: { start_time, end_time } }
+      return { ...row, clone: () => make_timeis_row(data_type, related_time) } as unknown as Kyou
+    }
+    vi.mocked(refresh_kyou).mockImplementation(async () => make_timeis_row('timeis_start', start_time))
+    view.focused_kyou.value = make_timeis_row('timeis_end', end_time)
+    view.open_rykv_dialog('kyou', make_timeis_row('timeis_end', end_time))
+
+    view.reload_kyou({ id: 'timeis-1' } as unknown as Kyou)
+    await flushAsync()
+
+    for (const row of [view.focused_kyou.value as Kyou, view.opened_dialogs.value[0].kyou]) {
+      expect(row.data_type).toBe('timeis_end')
+      expect(row.related_time).toEqual(end_time)
+    }
+    // 列に出ていない記録なので、Mi の条件を渡して取り直さない（渡すと打刻にも Mi の取得を送る）
+    expect(vi.mocked(refresh_kyou).mock.calls.map((call) => call[1])).toEqual([undefined, undefined])
+  })
+
   test('列を閉じたら最近傍の列にフォーカスが移る', async () => {
     const { view } = createView()
     const query_a = makeColumnQuery('col-a')
@@ -402,8 +581,8 @@ describe('useMiColumns 列(ボード)×検索ルーティング', () => {
  */
 describe('useMiColumns 押した日へのスクロール', () => {
   const list = [
-    { id: 'a1', related_time: new Date(2024, 0, 1, 10, 0, 0) },
-    { id: 'a2', related_time: new Date(2024, 0, 5, 10, 0, 0) },
+    { id: 'a1', data_type: 'mi_start', related_time: new Date(2024, 0, 1, 10, 0, 0) },
+    { id: 'a2', data_type: 'mi_start', related_time: new Date(2024, 0, 5, 10, 0, 0) },
   ] as unknown as Kyou[]
 
   async function focus(time: Date) {
@@ -419,6 +598,23 @@ describe('useMiColumns 押した日へのスクロール', () => {
     const scroll_to_kyou = await focus(new Date(2024, 0, 3))
     expect(scroll_to_kyou).toHaveBeenCalledTimes(1)
     expect(scroll_to_kyou.mock.calls[0][0].id).toBe('a2')
+  })
+
+  // 期限順の列では、期限の無いタスクは末尾に並び、日時は作成日時になる。期限の日付として扱わない
+  test('並び順の日時が未設定のタスクへは移らない', async () => {
+    const tasks = [
+      { id: 'limit-1', data_type: 'mi_limit', related_time: new Date(2024, 0, 1, 10, 0, 0) },
+      { id: 'no-limit', data_type: 'mi_create', related_time: new Date(2024, 0, 5, 10, 0, 0) },
+    ] as unknown as Kyou[]
+    const { view } = createView()
+    const query = makeColumnQuery('col-a')
+    query.for_mi = true
+    query.mi_sort_type = MiSortType.limit_time
+    const fakes = setupColumns(view, [query], [tasks])
+    view.focused_kyous_list.value = tasks
+    view.onRequestedFocusTime(new Date(2024, 0, 3))
+    await flushAsync()
+    expect(fakes.get('col-a')!.scroll_to_kyou).not.toHaveBeenCalled()
   })
 
   test('最後の記録より後の日を押しても、列の位置を変えない', async () => {

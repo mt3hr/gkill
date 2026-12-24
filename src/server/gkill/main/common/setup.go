@@ -268,6 +268,16 @@ func runSetup(ctx context.Context, opts setupRunOptions, out io.Writer) error {
 
 	// クイックは、もう一般の利用者がいればアカウントを作らず、設定も変えない。
 	// 作ると、フラグ（ADR-0715）が付くのは新しいほうだけなので、以後は記録の無いアカウントへ自動でログインしてしまう
+	// ただし、前の setup が途中で止まって残った利用者（フラグは付いたがパスワードが未設定で、誰も入れない）なら続きから作る
+	if opts.Account == setupAccountQuick && slices.Equal(generalUserIDs, []string{input.UserID}) {
+		unfinished, err := account.IsPasswordlessFlaggedWithoutPassword(ctx, filepath.Join(opts.ConfigDir, "account.db"), input.UserID)
+		if err != nil {
+			return fmt.Errorf("今あるアカウントを確かめられません: %w", err)
+		}
+		if unfinished {
+			generalUserIDs = nil
+		}
+	}
 	if opts.Account == setupAccountQuick && len(generalUserIDs) != 0 {
 		fmt.Fprintf(out, "今あるアカウント（%s）をそのまま使います（新しいアカウントは作りません）\n", strings.Join(generalUserIDs, ", "))
 		input = nil
@@ -583,7 +593,11 @@ func pluginUserDirIn(homeDir string, userID string) string {
 //     読むのはサーバへ入る前に要るトークンだけで、reset_password と同じ扱い（ADR-1004 の例外）
 //   - 管理者のセッションは自己発行（issueLocalAdminSession）。quick は admin のパスワードを乱数にして捨てるので、
 //     修復のときにログインし直す手段はこれしかない
-//   - フラグ（ADR-0715）は、この実行で作ったアカウントにだけ付ける。既にあるアカウントの設定は変えない（管理者が外したフラグを戻さない）
+//   - フラグ（ADR-0715）は、この実行で用意したアカウント（作ったか、未設定だったパスワードを設定するもの）にだけ付ける。
+//     パスワードのあるアカウントの設定は変えない（管理者が外したフラグを戻さない）
+//   - フラグはパスワードより先に付ける。パスワードを最後にすると「パスワードが未設定」がそのまま「用意が終わっていない」になり、
+//     途中で失敗しても、やり直したときに続きから用意できる。逆の順だと、パスワード（クイックは誰も知らない乱数）だけが決まって
+//     フラグの無い、誰も入れない利用者が残る。パスワードが未設定の間は、フラグがあってもログインできない（リセット待ちは拒否される）
 func setupAccounts(ctx context.Context, opts setupRunOptions, endpoint *LocalServerEndpoint, input setupAccountInput, out io.Writer) error {
 	adminAccount, userAccount, err := readSetupAccounts(ctx, opts.ConfigDir, input.UserID)
 	if err != nil {
@@ -594,8 +608,19 @@ func setupAccounts(ctx context.Context, opts setupRunOptions, endpoint *LocalSer
 	}
 	client := &addTagAPIClient{Endpoint: endpoint}
 
-	adminCreated := false
+	sessionID, cleanup, err := opts.IssueAdminSess(ctx, opts.ConfigDir, endpoint.Device)
+	if err != nil {
+		return fmt.Errorf("管理者のセッションを作成できませんでした: %w", err)
+	}
+	defer cleanup()
+	client.SessionID = sessionID
+
 	if adminAccount.PasswordHash == nil && adminAccount.PasswordResetToken != nil {
+		if input.Passwordless {
+			if err := setupAllowPasswordless(ctx, client, setupAdminUserID, out); err != nil {
+				return err
+			}
+		}
 		adminPassword := input.AdminPassword
 		if adminPassword == "" {
 			adminPassword, err = opts.NewPassword()
@@ -606,16 +631,8 @@ func setupAccounts(ctx context.Context, opts setupRunOptions, endpoint *LocalSer
 		if err := setupSetNewPassword(ctx, client, setupAdminUserID, *adminAccount.PasswordResetToken, adminPassword); err != nil {
 			return err
 		}
-		adminCreated = true
 		fmt.Fprintln(out, "管理者 admin のパスワードを設定しました")
 	}
-
-	sessionID, cleanup, err := opts.IssueAdminSess(ctx, opts.ConfigDir, endpoint.Device)
-	if err != nil {
-		return fmt.Errorf("管理者のセッションを作成できませんでした: %w", err)
-	}
-	defer cleanup()
-	client.SessionID = sessionID
 
 	userCreated := false
 	if userAccount == nil {
@@ -636,6 +653,11 @@ func setupAccounts(ctx context.Context, opts setupRunOptions, endpoint *LocalSer
 	}
 
 	if userCreated || (userAccount.PasswordHash == nil && userAccount.PasswordResetToken != nil) {
+		if input.Passwordless {
+			if err := setupAllowPasswordless(ctx, client, input.UserID, out); err != nil {
+				return err
+			}
+		}
 		token, err := setupFindResetToken(ctx, client, input.UserID)
 		if err != nil {
 			return err
@@ -648,29 +670,24 @@ func setupAccounts(ctx context.Context, opts setupRunOptions, endpoint *LocalSer
 		fmt.Fprintf(out, "利用者 %s は既にあります（変更しません）\n", input.UserID)
 	}
 
-	if input.Passwordless {
-		for _, target := range []struct {
-			userID  string
-			created bool
-		}{{input.UserID, userCreated}, {setupAdminUserID, adminCreated}} {
-			if !target.created {
-				continue
-			}
-			response := &req_res.UpdateAccountPasswordlessLocalLoginResponse{}
-			if err := client.post(ctx, "/api/update_account_passwordless_local_login", &req_res.UpdateAccountPasswordlessLocalLoginRequest{
-				SessionID:    sessionID,
-				TargetUserID: target.userID,
-				Allow:        true,
-				LocaleName:   addTagLocaleName,
-			}, response); err != nil {
-				return err
-			}
-			if err := addTagResponseError("/api/update_account_passwordless_local_login", response.Errors); err != nil {
-				return err
-			}
-			fmt.Fprintf(out, "%s に「同じ PC からならパスワードなし」を有効にしました\n", target.userID)
-		}
+	return nil
+}
+
+// setupAllowPasswordless は「同じ PC からならパスワードなし」のフラグ（ADR-0715）を付ける。
+func setupAllowPasswordless(ctx context.Context, client *addTagAPIClient, userID string, out io.Writer) error {
+	response := &req_res.UpdateAccountPasswordlessLocalLoginResponse{}
+	if err := client.post(ctx, "/api/update_account_passwordless_local_login", &req_res.UpdateAccountPasswordlessLocalLoginRequest{
+		SessionID:    client.SessionID,
+		TargetUserID: userID,
+		Allow:        true,
+		LocaleName:   addTagLocaleName,
+	}, response); err != nil {
+		return err
 	}
+	if err := addTagResponseError("/api/update_account_passwordless_local_login", response.Errors); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "%s に「同じ PC からならパスワードなし」を有効にしました\n", userID)
 	return nil
 }
 

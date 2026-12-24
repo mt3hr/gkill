@@ -6,8 +6,9 @@
  *    連続発火するので、集計し直しは 300ms まとめて1回にする。
  *    差し込めないとき（判定できない・取得し直せない）は取り直さず、再読込を促す通知を出す。
  * 2. アンマウント後にタイマーが残らないこと。残ると画面を離れたあとに集計が走る。
- * 3. reload_kyou は Mi リスト / チェック済み / 開いているダイアログの3箇所を、
- *    同じ requested_at で取得し直す。同じ値を渡さないと3系統が別々に通信する。
+ * 3. reload_kyou は Mi リスト / チェック済み / Dnote の記録 / 開いているダイアログの4箇所を、
+ *    同じ requested_at で取得し直す。同じ値を渡さないと別々に通信する。
+ *    編集・削除でも、Dnote を手元の記録で集計し直す（追加のときだけだと、直した値が集計に出ない）。
  * 4. dashboardKyouHandlers の接続。以前は RykvDialogHost に closed と
  *    received_* しか接続しておらず、何を編集しても画面が更新されなかった。
  *
@@ -455,6 +456,71 @@ describe('reload_kyou', () => {
         ).toBe(batch)
     })
 
+    /** 打刻の行。サーバは必ず開始の行で返す */
+    function make_timeis_row(data_type: string, related_time: Date): Kyou {
+        const typed_timeis = {
+            start_time: new Date(2024, 0, 1, 9, 0, 0),
+            end_time: new Date(2024, 0, 1, 10, 0, 0),
+        }
+        return {
+            id: 'timeis-1',
+            data_type: data_type,
+            related_time: related_time,
+            attached_tags: [],
+            typed_timeis: typed_timeis,
+            clone: () => make_timeis_row(data_type, related_time),
+        } as unknown as Kyou
+    }
+
+    test('集計に使っている記録を編集したら、差し替えて集計し直す', async () => {
+        const reload_all = vi.fn().mockResolvedValue(undefined)
+        const reaggregate_dnote = vi.fn().mockResolvedValue(undefined)
+        const { view, api } = mount_view({ reload_all: reload_all, reaggregate_dnote: reaggregate_dnote })
+        view.dnote_kyous.value = [make_insertable_kmemo('kyou-1'), make_insertable_kmemo('kyou-2')]
+        const refreshed = make_insertable_kmemo('kyou-1')
+        refreshed.clone = () => Object.assign(make_insertable_kmemo('kyou-1'), { rep_name: 'updated_rep' })
+        refresh_kyou_mock.mockResolvedValue(refreshed)
+
+        view.dashboardKyouHandlers.updated_kyou(make_kyou('kyou-1'))
+        await vi.advanceTimersByTimeAsync(1000)
+
+        expect(view.dnote_kyous.value.map(kyou => kyou.rep_name)).toEqual(['updated_rep', 'kmemo_rep'])
+        expect(reaggregate_dnote, '編集しても集計が変わらない').toHaveBeenCalledTimes(1)
+        expect(reload_all, '集計のために全体を取り直している').not.toHaveBeenCalled()
+        expect(api.get_kyous).not.toHaveBeenCalled()
+    })
+
+    test('集計に使っていない記録を編集しても、集計し直さない', async () => {
+        const reaggregate_dnote = vi.fn().mockResolvedValue(undefined)
+        const { view } = mount_view({ reaggregate_dnote: reaggregate_dnote })
+        view.dnote_kyous.value = [make_insertable_kmemo('kyou-2')]
+
+        view.dashboardKyouHandlers.updated_kyou(make_kyou('kyou-1'))
+        await vi.advanceTimersByTimeAsync(1000)
+
+        expect(refresh_kyou_mock).not.toHaveBeenCalled()
+        expect(reaggregate_dnote).not.toHaveBeenCalled()
+    })
+
+    test('ダイアログに出している打刻の「終了」を「開始」に変えず、Mi の条件も渡さない', async () => {
+        const { view } = mount_view()
+        const end_time = new Date(2024, 0, 1, 10, 0, 0)
+        view.opened_dialogs.value = [{
+            id: 'dialog-1',
+            kind: 'kyou',
+            kyou: make_timeis_row('timeis_end', end_time),
+            payload: null,
+            opened_at: 0,
+        } as OpenedRykvDialog]
+        refresh_kyou_mock.mockResolvedValue(make_timeis_row('timeis_start', new Date(2024, 0, 1, 9, 0, 0)))
+
+        await view.reload_kyou(make_kyou('timeis-1', 'timeis_start'))
+
+        expect(view.opened_dialogs.value[0].kyou.data_type).toBe('timeis_end')
+        expect(view.opened_dialogs.value[0].kyou.related_time).toEqual(end_time)
+        expect(refresh_kyou_mock.mock.calls[0][1], '打刻の取得し直しに Mi の条件を渡している').toBeUndefined()
+    })
+
     test('Mi リストの再取得には Mi 用の検索条件を渡す（並び順が変わらないように）', async () => {
         const { view } = mount_view()
         view.mi_kyous.value = [make_kyou('kyou-1', 'mi_create')]
@@ -552,6 +618,20 @@ describe('dashboardKyouHandlers の結線', () => {
         expect(view.mi_kyous.value.map((kyou) => kyou.id)).toEqual(['kyou-2'])
         expect(view.checked_kyous.value).toHaveLength(0)
         expect(view.dnote_kyous.value).toHaveLength(0)
+    })
+
+    test('集計に使っている記録を消したら集計し直す（使っていなければし直さない）', async () => {
+        const reaggregate_dnote = vi.fn().mockResolvedValue(undefined)
+        const { view } = mount_view({ reaggregate_dnote: reaggregate_dnote })
+        view.dnote_kyous.value = [make_kyou('kyou-1')]
+
+        view.dashboardKyouHandlers.deleted_kyou(make_kyou('kyou-other'))
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(reaggregate_dnote).not.toHaveBeenCalled()
+
+        view.dashboardKyouHandlers.deleted_kyou(make_kyou('kyou-1'))
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(reaggregate_dnote, '消した記録が集計に残る').toHaveBeenCalledTimes(1)
     })
 
     // 追加した記録を取得できなかったときの処理。取り直さず再読込を促す（ADR-0424）

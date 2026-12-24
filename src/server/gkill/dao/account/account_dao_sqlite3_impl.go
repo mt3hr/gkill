@@ -796,6 +796,35 @@ func ListEnabledGeneralUserIDs(ctx context.Context, filename string) ([]string, 
 	return userIDs, nil
 }
 
+// IsPasswordlessFlaggedWithoutPassword は、userID が「同じ PC からならパスワードなし」のフラグを持ち、パスワードが未設定（リセット待ち）かを返す。
+//
+// setup はフラグ → パスワードの順に書くので、この形は途中で止まった setup が残したもの。クイックのやり直しで続きから作るために使う。
+// ListEnabledGeneralUserIDs と同じく移行の前に、読み取り専用の接続で読む。フラグの列が無い古い DB では、必ず false。
+func IsPasswordlessFlaggedWithoutPassword(ctx context.Context, filename string, userID string) (bool, error) {
+	db, err := sqlite3impl.OpenExistingDBReadOnly(filename)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	defer sqlite3impl.CloseQuietly(db)
+
+	for _, column := range []string{"ALLOW_PASSWORDLESS_LOCAL_LOGIN", "PASSWORD_HASH", "PASSWORD_RESET_TOKEN"} {
+		exists, err := columnExists(ctx, db, "ACCOUNT", column)
+		if err != nil || !exists {
+			return false, err
+		}
+	}
+	countSQL := `SELECT COUNT(*) FROM ACCOUNT WHERE USER_ID = ? AND ALLOW_PASSWORDLESS_LOCAL_LOGIN AND PASSWORD_HASH IS NULL AND PASSWORD_RESET_TOKEN IS NOT NULL`
+	gkill_log.LogSQLQuery(ctx, countSQL, []any{userID})
+	count := 0
+	if err := db.QueryRowContext(ctx, countSQL, userID).Scan(&count); err != nil {
+		return false, fmt.Errorf("error at check account without password: %w", err)
+	}
+	return count != 0, nil
+}
+
 // AccountSchemaMigrationNeeded は account.db に何らかの移行が要るかを返す（テストと点検用）。
 func AccountSchemaMigrationNeeded(ctx context.Context, db *sql.DB) (bool, error) {
 	if needed, err := Account100To110Needed(ctx, db); err != nil || needed {

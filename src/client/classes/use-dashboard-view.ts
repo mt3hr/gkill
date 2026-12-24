@@ -1,6 +1,6 @@
 import { i18n } from '@/i18n'
 import router from '@/router'
-import { computed, onUnmounted, ref, type Ref } from 'vue'
+import { computed, onUnmounted, ref, toRaw, type Ref } from 'vue'
 import { GetKyousRequest } from '@/classes/api/req_res/get-kyous-request'
 import type { GkillError } from '@/classes/api/gkill-error'
 import type { GkillMessage } from '@/classes/api/gkill-message'
@@ -18,7 +18,7 @@ import { build_kyou_dialog_host_handlers } from '@/classes/kyou-view-relay'
 import { new_reload_batch, refresh_kyou, refresh_kyou_in_list } from '@/classes/kyou-reload'
 import type { KyouChange } from '@/classes/kyou-change-bus'
 import { useKyouChangeSubscriber } from '@/classes/use-kyou-change-subscriber'
-import { can_decide_query_locally, decide_local_insert, insert_kyou_rows_sorted } from '@/classes/kyou-local-insert'
+import { can_decide_query_locally, decide_local_insert, insert_kyou_rows_sorted, reload_query_of, remove_kyou_from_list_by_id, replace_kyou_rows, to_refreshed_row } from '@/classes/kyou-local-insert'
 import { hydrate } from '@/classes/api/hydrate'
 import { take_reload_needed_messages } from '@/classes/reload-needed-notice'
 import type { Tag } from '@/classes/datas/tag'
@@ -290,9 +290,12 @@ export function useDashboardView(options: {
         // 再検索ではなく該当Kyouだけ差し替える。再検索するとソート順もヒット集合も変わって
         // スクロール位置がずれるし、KyouListView は配列参照の差し替えでフル再描画する。
         // 再検索したいときは requested_reload_list という別のイベントが届く
-        // 3ブロックは同じ更新から発生しているので、同じ値を渡して1回の通信にまとめる
+        // 4か所は同じ更新から発生しているので、同じ値を渡して1回の通信にまとめる。
+        // まとまるのは先の取得が終わる前に呼んだときだけなので、1つずつ待たずに全部呼び出してから待つ
         const requested_at = requested_at_arg ?? new_reload_batch()
-        await refresh_kyou_in_list(mi_kyous.value, kyou, {
+        // Mi の条件は、Mi リストに出ているタスクのときだけ使う。ほかの記録に渡すと、打刻やメモにも Mi の取得を送る
+        const dialog_query = toRaw(mi_kyous.value).some(row => row.id === kyou.id) ? mi_kyou_query.value : undefined
+        const reload_mi_list = refresh_kyou_in_list(mi_kyous.value, kyou, {
             requested_at: requested_at,
             column_query: mi_kyou_query.value,
             replace: (next_list) => { mi_kyous.value = next_list },
@@ -301,29 +304,52 @@ export function useDashboardView(options: {
         // mi_kyous は KyouListView へ渡していて配列参照の差し替えで再描画を仕掛けるが、
         // checked_kyous はこのビューの中だけで読む普通の Ref なので、
         // 全長ぶんコピーする意味が無い
-        await refresh_kyou_in_list(checked_kyous.value, kyou, { requested_at: requested_at })
-        for (let i = 0; i < opened_dialogs.value.length; i++) {
-            if (opened_dialogs.value[i].kyou.id === kyou.id) {
-                const refreshed = await refresh_kyou(kyou, mi_kyou_query.value, requested_at)
-                if (refreshed) {
-                    opened_dialogs.value[i] = { ...opened_dialogs.value[i], kyou: refreshed }
-                }
+        const reload_checked = refresh_kyou_in_list(checked_kyous.value, kyou, { requested_at: requested_at })
+        const target_dialogs = opened_dialogs.value.filter(dialog => dialog.kyou.id === kyou.id)
+        const reload_dialogs = target_dialogs.map(async (target_dialog): Promise<void> => {
+            const refreshed = await refresh_kyou(kyou, reload_query_of(dialog_query), requested_at)
+            if (!refreshed) {
+                return
             }
-        }
+            // 待っている間にダイアログの開閉で並びが変わりうるので、書き戻し先はIDで取り直す
+            const current_index = opened_dialogs.value.findIndex(dialog => dialog.id === target_dialog.id)
+            if (current_index === -1) {
+                return
+            }
+            opened_dialogs.value[current_index] = {
+                ...opened_dialogs.value[current_index],
+                kyou: to_refreshed_row(refreshed, target_dialog.kyou, dialog_query),
+            }
+        })
+        await Promise.all([reload_mi_list, reload_checked, reload_dnote_kyou(kyou, requested_at), ...reload_dialogs])
     }
 
-    function remove_kyou_by_id(list: Array<Kyou>, deleted_id: string): void {
-        for (let i = list.length - 1; i >= 0; i--) {
-            if (list[i].id === deleted_id) {
-                list.splice(i, 1)
-            }
+    /** 集計に使っている記録を差し替えて、手元の記録で集計し直す（取り直さない）。集計に無い記録なら何もしない */
+    async function reload_dnote_kyou(kyou: Kyou, requested_at: number): Promise<void> {
+        const is_in_dnote = () => toRaw(dnote_kyous.value).some(row => row.id === kyou.id)
+        if (!is_in_dnote()) {
+            return
         }
+        // Mi の条件は渡さない（insert_into_dnote_kyous と同じ理由）
+        const refreshed = await refresh_kyou(kyou, undefined, requested_at)
+        // 待っている間に日付が変わる・ほかの記録が入ることがあるので、書き戻すときの一覧を元にする
+        if (!refreshed || !is_in_dnote()) {
+            return
+        }
+        const next_list = dnote_kyous.value.concat()
+        replace_kyou_rows(next_list, refreshed, dnote_query.value)
+        dnote_kyous.value = next_list
+        reaggregate_dnote_debounce.schedule()
     }
 
     function onDeletedKyou(deleted_kyou: Kyou): void {
-        remove_kyou_by_id(mi_kyous.value, deleted_kyou.id)
-        remove_kyou_by_id(dnote_kyous.value, deleted_kyou.id)
-        remove_kyou_by_id(checked_kyous.value, deleted_kyou.id)
+        remove_kyou_from_list_by_id(mi_kyous.value, deleted_kyou.id)
+        remove_kyou_from_list_by_id(checked_kyous.value, deleted_kyou.id)
+        const dnote_count = dnote_kyous.value.length
+        remove_kyou_from_list_by_id(dnote_kyous.value, deleted_kyou.id)
+        if (dnote_kyous.value.length !== dnote_count) {
+            reaggregate_dnote_debounce.schedule()
+        }
     }
 
     function update_check_kyous(kyous: Array<Kyou>, is_checked: boolean): void {

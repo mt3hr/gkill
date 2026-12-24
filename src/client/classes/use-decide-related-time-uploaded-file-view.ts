@@ -68,7 +68,10 @@ export function useDecideRelatedTimeUploadedFileView(options: {
         'received_messages': (messages: Array<GkillMessage>) => emits('received_messages', messages),
         'focused_kyou': (kyou: Kyou) => focused_kyou.value = kyou,
         'clicked_kyou': (kyou: Kyou) => focused_kyou.value = kyou,
-        'requested_reload_kyou': (kyou: Kyou) => emits('requested_reload_kyou', kyou),
+        'requested_reload_kyou': (kyou: Kyou) => {
+            reload_kyou(kyou)
+            emits('requested_reload_kyou', kyou)
+        },
         'deleted_kyou': (kyou: Kyou) => onDeletedKyou(kyou),
         'deleted_tag': (tag: Tag) => emits('deleted_tag', tag),
         'deleted_text': (text: Text) => emits('deleted_text', text),

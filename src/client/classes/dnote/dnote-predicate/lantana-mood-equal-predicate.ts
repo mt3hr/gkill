@@ -12,7 +12,7 @@ export default class LantanaMoodEqualPredicate implements DnotePredicate {
     }
     async is_match(loaded_kyou: Kyou, _: Kyou | null): Promise<boolean> {
         const lantana_mood = loaded_kyou.typed_lantana?.mood
-        if (lantana_mood) {
+        if (lantana_mood !== undefined && lantana_mood !== null) {
             if (lantana_mood.valueOf() === this.lantana_mood_equal_target) {
                 return true
             }
