@@ -382,7 +382,7 @@ func (c *cache) loadFileCache() (map[string]scannedFile, error) {
 // フィルタと重複除去はSQLで行う。
 // 重複除去がファイル横断なので書き込み時にはできない
 // （ファイル単位の差分更新が、他のファイルにもある点を消してしまう）。
-// 実データでは、ワークアウトのトラックが Fitbit App と Pixel Watch 2 の
+// 実データでは、ワークアウトのトラックが Fitbit App と時計（機種名が入る）の
 // 2重に書き出されており、行数の約半分の点数になる。
 func (c *cache) GetGPSLogs(pluginDir string, config pluginConfig, q sdk.GPSLogQuery) (sdk.GPSLogPage, error) {
 	// スキャンはバックグラウンドに投げて、ここでは待たない。

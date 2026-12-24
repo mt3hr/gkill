@@ -13,11 +13,11 @@ func TestParseTimestamp(t *testing.T) {
 		wantOK       bool
 	}{
 		// UTCの瞬間
-		{"2024-04-03T02:05:00Z", time.Date(2024, 4, 3, 2, 5, 0, 0, time.UTC).Unix(), false, true},
+		{"2024-04-03T02:00:00Z", time.Date(2024, 4, 3, 2, 0, 0, 0, time.UTC).Unix(), false, true},
 		// オフセット無し = 現地の暦日に見せかけの時刻を付けたもの
 		{"2024-04-04T00:00:00", time.Date(2024, 4, 4, 0, 0, 0, 0, time.UTC).Unix(), true, true},
 		// 日付のみ
-		{"2024-11-13", time.Date(2024, 11, 13, 0, 0, 0, 0, time.UTC).Unix(), true, true},
+		{"2024-11-10", time.Date(2024, 11, 10, 0, 0, 0, 0, time.UTC).Unix(), true, true},
 		// 正しくないもの
 		{"", 0, false, false},
 		{"not-a-time", 0, false, false},

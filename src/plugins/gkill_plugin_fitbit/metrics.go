@@ -174,7 +174,7 @@ var metricRegistry = []metricDef{
 	// ---- 既に日次のもの: タイムスタンプの日付部分をそのまま使う ----
 	//
 	// これらの時刻は「現地の暦日に見せかけの時刻を付けたもの」であって、
-	// UTCの瞬間ではない（daily_readiness.csv は日付だけの 2024-11-13 と書く）。
+	// UTCの瞬間ではない（daily_readiness.csv は日付だけの 2024-11-10 と書く）。
 	// タイムゾーン変換すると全部1日ずれるので Daily で分けている。
 	{Key: "resting_heart_rate", Unit: unitBpm, Daily: true,
 		FilePrefix: "daily_resting_heart_rate", TimeCol: "timestamp", ValueCol: "beatsperminute",

@@ -434,21 +434,21 @@ func TestCache_UnitConversion(t *testing.T) {
 
 	metrics := buildAndRead(t, c, pluginDir, config)
 
-	// 90000g → 90.0kg
+	// 60000g → 60.0kg
 	weight, exist := metrics["weight|2024-04-03"]
 	if !exist {
 		t.Fatalf("体重が無い: %v", metrics)
 	}
-	if weight.NumValue != "90.0" {
-		t.Errorf("体重 = %s, want 90.0", weight.NumValue)
+	if weight.NumValue != "60.0" {
+		t.Errorf("体重 = %s, want 60.0", weight.NumValue)
 	}
-	// 1650mm → 165.0cm
+	// 1700mm → 170.0cm
 	height, exist := metrics["height|2024-04-02"]
 	if !exist {
 		t.Fatalf("身長が無い: %v", metrics)
 	}
-	if height.NumValue != "165.0" {
-		t.Errorf("身長 = %s, want 165.0", height.NumValue)
+	if height.NumValue != "170.0" {
+		t.Errorf("身長 = %s, want 170.0", height.NumValue)
 	}
 }
 
@@ -515,16 +515,16 @@ func TestCache_QueryFiltersByPeriod(t *testing.T) {
 func TestCache_TrackerWinsOverPhoneWithinADay(t *testing.T) {
 	sourceDir := stepsSourceDir(t, stepsCSV(
 		// JST 2024-03-10: 時計 100+200、スマホ 150+250（スマホは足さない）
-		[3]string{"2024-03-10T02:00:00Z", "100", "Pixel Watch 2"},
+		[3]string{"2024-03-10T02:00:00Z", "100", "Test Watch A"},
 		[3]string{"2024-03-10T02:30:00Z", "150", "Phone Health Connect"},
-		[3]string{"2024-03-10T03:00:00Z", "200", "Pixel Watch 2"},
+		[3]string{"2024-03-10T03:00:00Z", "200", "Test Watch A"},
 		[3]string{"2024-03-10T03:30:00Z", "250", "Phone Health Connect"},
 		// JST 2024-03-11: スマホだけ（時計を着けていない日）。スマホの値を使う
 		[3]string{"2024-03-11T02:00:00Z", "50", "Phone Health Connect"},
 		[3]string{"2024-03-11T03:00:00Z", "60", "Phone Health Connect"},
 		// JST 2024-03-12: 日の途中で時計を替えた。時計どうしは足し、スマホは足さない
-		[3]string{"2024-03-12T02:00:00Z", "10", "Pixel Watch 2"},
-		[3]string{"2024-03-12T03:00:00Z", "20", "Pixel Watch 3"},
+		[3]string{"2024-03-12T02:00:00Z", "10", "Test Watch A"},
+		[3]string{"2024-03-12T03:00:00Z", "20", "Test Watch B"},
 		[3]string{"2024-03-12T03:30:00Z", "5", "Phone Health Connect"},
 	))
 	pluginDir := t.TempDir()
@@ -532,8 +532,8 @@ func TestCache_TrackerWinsOverPhoneWithinADay(t *testing.T) {
 	metrics := buildAndRead(t, c, pluginDir, testConfig(t, sourceDir))
 
 	both := metrics["steps_daily|2024-03-10"]
-	if both.NumValue != "300" || both.SampleCount != 2 || both.Devices != "Pixel Watch 2" {
-		t.Errorf("時計とスマホが並ぶ日 = %s (%d件, %q), want 300 (2件, \"Pixel Watch 2\")",
+	if both.NumValue != "300" || both.SampleCount != 2 || both.Devices != "Test Watch A" {
+		t.Errorf("時計とスマホが並ぶ日 = %s (%d件, %q), want 300 (2件, \"Test Watch A\")",
 			both.NumValue, both.SampleCount, both.Devices)
 	}
 	// 時刻別の内訳にもスマホの行が漏れていないこと（02:00Z = JST 11時、03:00Z = JST 12時）
@@ -548,8 +548,8 @@ func TestCache_TrackerWinsOverPhoneWithinADay(t *testing.T) {
 	}
 
 	twoTrackers := metrics["steps_daily|2024-03-12"]
-	if twoTrackers.NumValue != "30" || twoTrackers.Devices != "Pixel Watch 2\nPixel Watch 3" {
-		t.Errorf("時計を替えた日 = %s (%q), want 30 (\"Pixel Watch 2\nPixel Watch 3\")", twoTrackers.NumValue, twoTrackers.Devices)
+	if twoTrackers.NumValue != "30" || twoTrackers.Devices != "Test Watch A\nTest Watch B" {
+		t.Errorf("時計を替えた日 = %s (%q), want 30 (\"Test Watch A\nTest Watch B\")", twoTrackers.NumValue, twoTrackers.Devices)
 	}
 }
 
@@ -557,9 +557,9 @@ func TestCache_TrackerWinsOverPhoneWithinADay(t *testing.T) {
 // 取り込み直さずに全日が再集計されることを確認する。
 func TestCache_SecondaryDataSourcesChangeRefolds(t *testing.T) {
 	sourceDir := stepsSourceDir(t, stepsCSV(
-		[3]string{"2024-03-10T02:00:00Z", "100", "Pixel Watch 2"},
+		[3]string{"2024-03-10T02:00:00Z", "100", "Test Watch A"},
 		[3]string{"2024-03-10T02:30:00Z", "150", "Phone Health Connect"},
-		[3]string{"2024-03-10T03:00:00Z", "200", "Pixel Watch 2"},
+		[3]string{"2024-03-10T03:00:00Z", "200", "Test Watch A"},
 		[3]string{"2024-03-10T03:30:00Z", "250", "Phone Health Connect"},
 	))
 	pluginDir := t.TempDir()
@@ -574,7 +574,7 @@ func TestCache_SecondaryDataSourcesChangeRefolds(t *testing.T) {
 	sumAll := testConfig(t, sourceDir)
 	sumAll.SecondaryDataSources = []string{}
 	summed := buildAndRead(t, c, pluginDir, sumAll)["steps_daily|2024-03-10"]
-	if summed.NumValue != "700" || summed.Devices != "Phone Health Connect\nPixel Watch 2" {
+	if summed.NumValue != "700" || summed.Devices != "Phone Health Connect\nTest Watch A" {
 		t.Errorf("全部合算 = %s (%q), want 700", summed.NumValue, summed.Devices)
 	}
 	if c.meta("build_total_files") != "0" {
@@ -583,7 +583,7 @@ func TestCache_SecondaryDataSourcesChangeRefolds(t *testing.T) {
 
 	// 時計のほうを補助にすればスマホが優先される
 	preferPhone := testConfig(t, sourceDir)
-	preferPhone.SecondaryDataSources = []string{"Pixel Watch 2"}
+	preferPhone.SecondaryDataSources = []string{"Test Watch A"}
 	phone := buildAndRead(t, c, pluginDir, preferPhone)["steps_daily|2024-03-10"]
 	if phone.NumValue != "400" || phone.Devices != "Phone Health Connect" {
 		t.Errorf("時計を補助にした = %s (%q), want 400 (\"Phone Health Connect\")", phone.NumValue, phone.Devices)
@@ -594,7 +594,7 @@ func TestCache_SecondaryDataSourcesChangeRefolds(t *testing.T) {
 // 違えば sample_daily にある全 (指標, 日) を dirty_day に入れる。
 func TestCache_RefoldOnlyWhenFoldRuleChanges(t *testing.T) {
 	sourceDir := stepsSourceDir(t, stepsCSV(
-		[3]string{"2024-03-10T02:00:00Z", "100", "Pixel Watch 2"},
+		[3]string{"2024-03-10T02:00:00Z", "100", "Test Watch A"},
 		[3]string{"2024-03-11T02:00:00Z", "50", "Phone Health Connect"},
 	))
 	pluginDir := t.TempDir()

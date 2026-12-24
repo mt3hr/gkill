@@ -144,7 +144,7 @@ func testConfig(sourceDir string) pluginConfig {
 
 // TestCache_DedupesAcrossDuplicatedRows は重複除去を確認する。
 //
-// ワークアウトのトラックは全行が Fitbit App と Pixel Watch 2 の2重に書き出される。
+// ワークアウトのトラックは全行が Fitbit App と時計（機種名が入る）の2重に書き出される。
 // 実データでは行数の約半分の点数になる。
 func TestCache_DedupesAcrossDuplicatedRows(t *testing.T) {
 	sourceDir := copyTestData(t, "gps_location_2024-01-15.csv")

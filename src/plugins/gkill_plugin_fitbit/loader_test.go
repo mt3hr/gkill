@@ -92,20 +92,20 @@ func ingestForTestBySource(t *testing.T, fileName string, prefix string) map[str
 func TestIngestFile_StepsSumsPerLocalDay(t *testing.T) {
 	partials := ingestForTestBySource(t, "steps_2024-04-01.csv", "steps")
 
-	// 02:05Z / 02:28Z / 10:00Z はすべて JST の 2024-04-03。時計2行(40+29)とアプリ1行(31)
-	watch, exist := partials["steps_daily|2024-04-03|Pixel Watch 2"]
+	// 02:00Z / 02:30Z / 10:00Z はすべて JST の 2024-04-03。時計2行(40+30)とアプリ1行(30)
+	watch, exist := partials["steps_daily|2024-04-03|Test Watch A"]
 	if !exist {
 		t.Fatalf("2024-04-03 の時計の歩数が無い: %v", partials)
 	}
-	if watch.SumValue != 69 || watch.CountValue != 2 {
-		t.Errorf("時計の歩数 = %v (%d件), want 69 (2件)", watch.SumValue, watch.CountValue)
+	if watch.SumValue != 70 || watch.CountValue != 2 {
+		t.Errorf("時計の歩数 = %v (%d件), want 70 (2件)", watch.SumValue, watch.CountValue)
 	}
 	app, exist := partials["steps_daily|2024-04-03|Fitbit App"]
 	if !exist {
 		t.Fatalf("2024-04-03 のアプリの歩数が無い: %v", partials)
 	}
-	if app.SumValue != 31 || app.CountValue != 1 {
-		t.Errorf("アプリの歩数 = %v (%d件), want 31 (1件)", app.SumValue, app.CountValue)
+	if app.SumValue != 30 || app.CountValue != 1 {
+		t.Errorf("アプリの歩数 = %v (%d件), want 30 (1件)", app.SumValue, app.CountValue)
 	}
 	if len(partials) != 2 {
 		t.Errorf("部分集計 = %d件, want 2（データソース別）: %v", len(partials), partials)
@@ -142,18 +142,18 @@ func TestIngestFile_HeartRateCrossesLocalDayBoundary(t *testing.T) {
 // TestIngestFile_DailyFileKeepsLiteralDate は、既に日次のファイルが
 // タイムゾーン変換されないことを確認する。
 //
-// daily_readiness.csv の 2024-11-13 は現地の暦日そのもの。
-// UTCとして解釈してJSTに直すと 2024-11-13 09:00 になり、
+// daily_readiness.csv の 2024-11-10 は現地の暦日そのもの。
+// UTCとして解釈してJSTに直すと 2024-11-10 09:00 になり、
 // 日付は偶然合うが、Z付きで書かれた daily_resting_heart_rate.csv の
 // 2024-04-04T00:00:00Z は 2024-04-04 09:00 JST → 2024-04-04 のまま……ではなく
 // 変換すると1日ずれる場合があるので、literal を使うのが正しい。
 func TestIngestFile_DailyFileKeepsLiteralDate(t *testing.T) {
 	readiness := ingestForTest(t, "daily_readiness.csv", "daily_readiness")
-	if _, exist := readiness["readiness_score|2024-11-13"]; !exist {
-		t.Errorf("2024-11-13 がそのまま使われていない: %v", readiness)
+	if _, exist := readiness["readiness_score|2024-11-10"]; !exist {
+		t.Errorf("2024-11-10 がそのまま使われていない: %v", readiness)
 	}
-	if _, exist := readiness["readiness_score|2024-11-14"]; !exist {
-		t.Errorf("2024-11-14 がそのまま使われていない: %v", readiness)
+	if _, exist := readiness["readiness_score|2024-11-11"]; !exist {
+		t.Errorf("2024-11-11 がそのまま使われていない: %v", readiness)
 	}
 
 	// Z付きでも日付部分をそのまま使う
@@ -162,8 +162,8 @@ func TestIngestFile_DailyFileKeepsLiteralDate(t *testing.T) {
 	if !exist {
 		t.Fatalf("2024-04-04 の安静時心拍が無い: %v", resting)
 	}
-	if partial.LastValue != 68.982 {
-		t.Errorf("安静時心拍 = %v, want 68.982", partial.LastValue)
+	if partial.LastValue != 60.5 {
+		t.Errorf("安静時心拍 = %v, want 60.5", partial.LastValue)
 	}
 }
 
@@ -179,8 +179,8 @@ func TestIngestFile_SkipsNaN(t *testing.T) {
 	if !exist {
 		t.Fatalf("2024-04-04 が無い: %v", partials)
 	}
-	if partial.LastValue != 32.16 {
-		t.Errorf("= %v, want 32.16", partial.LastValue)
+	if partial.LastValue != 33.5 {
+		t.Errorf("= %v, want 33.5", partial.LastValue)
 	}
 }
 

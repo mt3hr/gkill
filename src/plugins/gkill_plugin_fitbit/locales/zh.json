@@ -64,7 +64,7 @@
     "METRIC_HTML_BY_HOUR": "按小时",
     "METRIC_HTML_HOUR": "{hour}时",
     "METRIC_HTML_NOT_FOUND": "在已导入的数据中找不到此记录。请在设置界面确认导入状态。",
-    "CONFIG_COMMENT": "在 source_dirs 中填写放置 Google Takeout ZIP 的文件夹。请将 ZIP 原样放置，不要解压（不会读取解压后的文件夹）。指定文件夹时会递归查找其中的 *.zip，也可以直接指定 ZIP。可以使用 * ** ? [] 通配符、开头的 ~ 和环境变量（如 $HOME）。放在同一文件夹中的 ZIP 会作为同一次导出合并，因此分卷的 takeout-....-001.zip / -002.zip 可以直接并排放置。新的导出请放到另一个文件夹。日期重叠时只使用较新导出的值（不相加）。timezone 是决定“数据属于哪一天”的时区（默认 Asia/Tokyo），更改后会重新汇总。metrics 留空则导入全部指标。secondary_data_sources 是“仅在没有手表数据的日子使用”的数据源名称（CSV 中 data source 列的值，不区分大小写）。Takeout 的步数 CSV 中有时同一天会同时出现手机（Phone Health Connect）和手表（如 Pixel Watch 2）的行，两者相加会使步数变成 2 倍。这里填写的数据源在有手表数据的日子不会使用，只在没有的日子按填写顺序采用。留空则全部相加。scan_workers 是同时读取的文件数，0 表示自动。在 language 中填写显示语言（ja / en / zh / ko / es / fr / de），不填则跟随操作系统语言。编辑从下一次搜索开始生效（无需重启 gkill）。以 _ 开头的键仅为说明，可以删除。",
+    "CONFIG_COMMENT": "在 source_dirs 中填写放置 Google Takeout ZIP 的文件夹。请将 ZIP 原样放置，不要解压（不会读取解压后的文件夹）。指定文件夹时会递归查找其中的 *.zip，也可以直接指定 ZIP。可以使用 * ** ? [] 通配符、开头的 ~ 和环境变量（如 $HOME）。放在同一文件夹中的 ZIP 会作为同一次导出合并，因此分卷的 takeout-....-001.zip / -002.zip 可以直接并排放置。新的导出请放到另一个文件夹。日期重叠时只使用较新导出的值（不相加）。timezone 是决定“数据属于哪一天”的时区（默认 Asia/Tokyo），更改后会重新汇总。metrics 留空则导入全部指标。secondary_data_sources 是“仅在没有手表数据的日子使用”的数据源名称（CSV 中 data source 列的值，不区分大小写）。Takeout 的步数 CSV 中有时同一天会同时出现手机（Phone Health Connect）和手表（如 Pixel Watch）的行，两者相加会使步数变成 2 倍。这里填写的数据源在有手表数据的日子不会使用，只在没有的日子按填写顺序采用。留空则全部相加。scan_workers 是同时读取的文件数，0 表示自动。在 language 中填写显示语言（ja / en / zh / ko / es / fr / de），不填则跟随操作系统语言。编辑从下一次搜索开始生效（无需重启 gkill）。以 _ 开头的键仅为说明，可以删除。",
     "CONFIG_TITLE": "Fitbit（Google Takeout）插件",
     "PROGRESS_UNIT_FILES": "个文件",
     "PROGRESS_NOTE": "首次导入可能需要 1～2 分钟。导入完成的日期会依次显示。",

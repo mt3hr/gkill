@@ -63,8 +63,8 @@ func TestUsedKeysExist(t *testing.T) {
 func buildStepsForLanguageTest(t *testing.T) (*cache, string, pluginConfig) {
 	t.Helper()
 	sourceDir := stepsSourceDir(t, stepsCSV(
-		[3]string{"2024-03-10T02:00:00Z", "4000", "Pixel Watch 2"},
-		[3]string{"2024-03-10T03:00:00Z", "6000", "Pixel Watch 2"},
+		[3]string{"2024-03-10T02:00:00Z", "4000", "Test Watch A"},
+		[3]string{"2024-03-10T03:00:00Z", "6000", "Test Watch A"},
 	))
 	pluginDir := t.TempDir()
 	c := newTestCache(t, pluginDir)

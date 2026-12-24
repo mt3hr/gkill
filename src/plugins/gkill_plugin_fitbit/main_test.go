@@ -64,8 +64,8 @@ func TestPostConfigSecondaryDataSourcesEmptyMeansSumAll(t *testing.T) {
 // 戻った時点でキャッシュが引けること。
 func TestBuildCacheBuildsSynchronously(t *testing.T) {
 	sourceDir := stepsSourceDir(t, stepsCSV(
-		[3]string{"2024-03-10T02:00:00Z", "100", "Pixel Watch 2"},
-		[3]string{"2024-03-10T03:00:00Z", "200", "Pixel Watch 2"},
+		[3]string{"2024-03-10T02:00:00Z", "100", "Test Watch A"},
+		[3]string{"2024-03-10T03:00:00Z", "200", "Test Watch A"},
 	))
 	pluginDir := t.TempDir()
 	c := newTestCache(t, pluginDir)

@@ -23,7 +23,7 @@ android {
     defaultConfig {
         // Must match phone_companion applicationId for Wearable MessageClient to work
         applicationId = "com.mt3hr.gkill.wear"
-        minSdk = 30  // Wear OS 3+ (Pixel Watch 2 runs Wear OS 4)
+        minSdk = 30  // Wear OS 3+
         targetSdk = 36
         versionCode = (findProperty("versionCode") as? String)?.toIntOrNull() ?: 1
         versionName = (findProperty("versionName") as? String) ?: "1.0.0"

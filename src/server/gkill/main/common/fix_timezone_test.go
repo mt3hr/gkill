@@ -114,7 +114,7 @@ func TestPosixTZString(t *testing.T) {
 		{"Etc/GMT+5", "<-05>+5"}, // 略称が英字でないので <> で囲む
 	}
 	// 夏時間の無いゾーンだけ選んでいるので、時点はいつでも同じ答えになる
-	at := time.Date(2026, 9, 16, 12, 9, 4, 0, time.UTC)
+	at := time.Date(2024, 1, 15, 12, 0, 0, 0, time.UTC)
 	for _, c := range cases {
 		z, err := time.LoadLocation(c.zone)
 		if err != nil {

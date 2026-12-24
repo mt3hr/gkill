@@ -30,12 +30,12 @@ func TestChooseDataSources(t *testing.T) {
 		secondary []string
 		want      []string
 	}{
-		{"補助が空なら全部", []string{"Pixel Watch 2", "Phone Health Connect"}, nil, []string{"Pixel Watch 2", "Phone Health Connect"}},
-		{"時計があれば時計だけ", []string{"Phone Health Connect", "Pixel Watch 2"}, secondary, []string{"Pixel Watch 2"}},
-		{"時計が複数なら全部足す", []string{"Pixel Watch 2", "Phone Health Connect", "Pixel Watch 3"}, secondary, []string{"Pixel Watch 2", "Pixel Watch 3"}},
+		{"補助が空なら全部", []string{"Test Watch A", "Phone Health Connect"}, nil, []string{"Test Watch A", "Phone Health Connect"}},
+		{"時計があれば時計だけ", []string{"Phone Health Connect", "Test Watch A"}, secondary, []string{"Test Watch A"}},
+		{"時計が複数なら全部足す", []string{"Test Watch A", "Phone Health Connect", "Test Watch B"}, secondary, []string{"Test Watch A", "Test Watch B"}},
 		{"時計が無ければ補助の先頭", []string{"Google Health App", "Phone Health Connect"}, secondary, []string{"Phone Health Connect"}},
 		{"補助の先頭が無ければ次", []string{"Google Health App"}, secondary, []string{"Google Health App"}},
-		{"大小と前後の空白は無視", []string{"  phone health connect ", "Pixel Watch 2"}, []string{"PHONE HEALTH CONNECT"}, []string{"Pixel Watch 2"}},
+		{"大小と前後の空白は無視", []string{"  phone health connect ", "Test Watch A"}, []string{"PHONE HEALTH CONNECT"}, []string{"Test Watch A"}},
 		{"データソース列が無い（空）は時計扱い", []string{"", "Phone Health Connect"}, secondary, []string{""}},
 		{"1つしか無ければそのまま", []string{"Phone Health Connect"}, secondary, []string{"Phone Health Connect"}},
 	}
@@ -55,9 +55,9 @@ func TestMergeFoldedSources(t *testing.T) {
 		t.Error("0件で ok=true")
 	}
 	merged, ok := mergeFoldedSources([]foldedSource{
-		{dataSource: "Pixel Watch 3", sum: 20, count: 2, minValue: 5, maxValue: 15, maxMtime: 10,
+		{dataSource: "Test Watch B", sum: 20, count: 2, minValue: 5, maxValue: 15, maxMtime: 10,
 			lastValue: 15, lastUnix: 200, hourSums: "a", hourCounts: "b", sourcePaths: "p1"},
-		{dataSource: "Pixel Watch 2", sum: 10, count: 1, minValue: 10, maxValue: 10, maxMtime: 20,
+		{dataSource: "Test Watch A", sum: 10, count: 1, minValue: 10, maxValue: 10, maxMtime: 20,
 			lastValue: 10, lastUnix: 100, hourSums: "c", hourCounts: "d", sourcePaths: "p2"},
 	})
 	if !ok {
@@ -70,7 +70,7 @@ func TestMergeFoldedSources(t *testing.T) {
 	if merged.lastValue != 15 || merged.lastUnix != 200 {
 		t.Errorf("last = %v@%d, want 15@200", merged.lastValue, merged.lastUnix)
 	}
-	if merged.dataSource != "Pixel Watch 2\nPixel Watch 3" {
+	if merged.dataSource != "Test Watch A\nTest Watch B" {
 		t.Errorf("devices = %q（名前順に並ぶこと）", merged.dataSource)
 	}
 	if merged.hourSums != "a\nc" || merged.hourCounts != "b\nd" || merged.sourcePaths != "p1\np2" {

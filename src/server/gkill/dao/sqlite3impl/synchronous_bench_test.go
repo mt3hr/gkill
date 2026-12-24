@@ -16,7 +16,7 @@ package sqlite3impl
 // synchronous が影響するのは fsync の回数ぶんなので、前者で差が大きく出る。
 //
 // 実測(100行, go test -run '^$' -bench BenchmarkSynchronous -benchmem -benchtime 20x -count 3)
-// Intel Core i7-10510U / 書き込み先は内蔵NVMe SSD
+// ノート PC（8 論理コア）/ 書き込み先は内蔵NVMe SSD
 //
 //	書き方                        NORMAL(1)   FULL(2)     差
 //	----------------------------  ----------  ----------  ----

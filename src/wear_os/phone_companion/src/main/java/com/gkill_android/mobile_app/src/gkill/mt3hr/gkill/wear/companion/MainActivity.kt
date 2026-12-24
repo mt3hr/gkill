@@ -24,7 +24,7 @@ import java.security.MessageDigest
 /**
  * Settings screen for the Phone Companion app.
  * Users enter the gkill server URL, user ID, and password here.
- * Also provides a button to push the watch APK to the paired Pixel Watch 2.
+ * Also provides a button to push the watch APK to the paired watch.
  */
 class MainActivity : AppCompatActivity() {
 

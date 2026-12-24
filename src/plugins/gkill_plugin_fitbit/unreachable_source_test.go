@@ -20,7 +20,7 @@ func writeStepsExport(t *testing.T, dir string, steps string, exported time.Time
 	t.Helper()
 	zipName := "takeout-" + exported.Format("20060102T150405Z") + "-1-001.zip"
 	return writeTestZip(t, dir, zipName, map[string][]byte{
-		"steps_2024-03-10.csv": stepsCSV([3]string{"2024-03-10T02:00:00Z", steps, "Pixel Watch 2"}),
+		"steps_2024-03-10.csv": stepsCSV([3]string{"2024-03-10T02:00:00Z", steps, "Test Watch A"}),
 	}, exported)
 }
 

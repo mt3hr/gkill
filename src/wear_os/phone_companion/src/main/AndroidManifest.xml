@@ -19,7 +19,7 @@
             </intent-filter>
         </activity>
 
-        <!-- WearableListenerService: receives messages from Pixel Watch 2 -->
+        <!-- WearableListenerService: receives messages from the watch -->
         <service
             android:name=".GkillWearableListenerService"
             android:exported="true">

@@ -60,7 +60,7 @@ type dailyMetric struct {
 // 変化したファイルの寄与だけを差し替えて、日次の値は再集計できる。
 //
 // データソース（CSV の `data source` 列）単位でも分けて持つ。同じファイルの同じ日に
-// 時計（Pixel Watch 2）とスマホ（Phone Health Connect）の行が並ぶことがあり、
+// 時計（機種名が入る）とスマホ（Phone Health Connect）の行が並ぶことがあり、
 // ここで混ぜて足すと再集計のときに「どちらを採るか」を選べなくなる（歩数が2倍になる）。
 type partialDaily struct {
 	MetricKey  string
