@@ -2,6 +2,13 @@
   "note": "npm run codeql が「既知」として扱う指摘の一覧。ここに無い指摘が出たら失敗する。 GitHub 側で棄却した指摘や、修正しないと決めた指摘を入れておく。 更新するときは npm run codeql -- --update-baseline。 lang は記録した言語。指定した言語ぶんだけが差し替わる。",
   "findings": [
     {
+      "fingerprint": "go/clear-text-logging|src/server/gkill/main/common/gkill_log/sql_log.go|5051f052c8fed879:1",
+      "lang": "go",
+      "rule": "go/clear-text-logging",
+      "file": "src/server/gkill/main/common/gkill_log/sql_log.go",
+      "message": "[Sensitive data returned by an access to AllowPasswordlessLocalLogin](1) flows to a logging call."
+    },
+    {
       "fingerprint": "go/disabled-certificate-check|src/server/gkill/main/common/common.go|26a8d23b4fc877c4:1",
       "lang": "go",
       "rule": "go/disabled-certificate-check",
@@ -48,6 +55,20 @@
       "lang": "go",
       "rule": "go/path-injection",
       "file": "src/server/gkill/dao/plugin_manager.go",
+      "message": "This path depends on a [user-provided value](1)."
+    },
+    {
+      "fingerprint": "go/path-injection|src/server/gkill/mcp/upload_files.go|44875e8e7a99a15b:1",
+      "lang": "go",
+      "rule": "go/path-injection",
+      "file": "src/server/gkill/mcp/upload_files.go",
+      "message": "This path depends on a [user-provided value](1)."
+    },
+    {
+      "fingerprint": "go/path-injection|src/server/gkill/mcp/upload_files.go|898c98a0337add5d:1",
+      "lang": "go",
+      "rule": "go/path-injection",
+      "file": "src/server/gkill/mcp/upload_files.go",
       "message": "This path depends on a [user-provided value](1)."
     },
     {
@@ -604,6 +625,13 @@
       "message": "Unresolved path from an archive header, which may point outside the archive root, is used in [symlink creation](1)."
     },
     {
+      "fingerprint": "go/weak-sensitive-data-hashing|src/server/gkill/main/common/setup.go|ccc41aef48a50d9c:1",
+      "lang": "go",
+      "rule": "go/weak-sensitive-data-hashing",
+      "file": "src/server/gkill/main/common/setup.go",
+      "message": "[Sensitive data (password)](1) is used in a hashing algorithm (SHA256) that is insecure for password hashing, since it is not a computationally expensive hash function."
+    },
+    {
       "fingerprint": "go/weak-sensitive-data-hashing|src/server/gkill/mcp/gkill_client.go|6536a53f6c50ddb6:1",
       "lang": "go",
       "rule": "go/weak-sensitive-data-hashing",
@@ -674,11 +702,39 @@
       "message": "JavaScript execution enabled in WebView."
     },
     {
+      "fingerprint": "java/android/webview-addjavascriptinterface|src/android/app/src/main/java/com/gkill_android/mobile_app/src/gkill/mt3hr/gkill/MainActivity.kt|963f7987dc036c34:1",
+      "lang": "java-kotlin",
+      "rule": "java/android/webview-addjavascriptinterface",
+      "file": "src/android/app/src/main/java/com/gkill_android/mobile_app/src/gkill/mt3hr/gkill/MainActivity.kt",
+      "message": "JavaScript interface to Java object added in Android WebView."
+    },
+    {
       "fingerprint": "java/android/webview-addjavascriptinterface|src/android/app/src/main/java/com/gkill_android/mobile_app/src/gkill/mt3hr/gkill/MainActivity.kt|c2c980915d835f10:1",
       "lang": "java-kotlin",
       "rule": "java/android/webview-addjavascriptinterface",
       "file": "src/android/app/src/main/java/com/gkill_android/mobile_app/src/gkill/mt3hr/gkill/MainActivity.kt",
       "message": "JavaScript interface to Java object added in Android WebView."
+    },
+    {
+      "fingerprint": "java/android/webview-addjavascriptinterface|src/android/app/src/main/java/com/gkill_android/mobile_app/src/gkill/mt3hr/gkill/MainActivity.kt|d99c54cf7bae7c1f:1",
+      "lang": "java-kotlin",
+      "rule": "java/android/webview-addjavascriptinterface",
+      "file": "src/android/app/src/main/java/com/gkill_android/mobile_app/src/gkill/mt3hr/gkill/MainActivity.kt",
+      "message": "JavaScript interface to Java object added in Android WebView."
+    },
+    {
+      "fingerprint": "java/deprecated-call|src/android/app/src/main/java/com/gkill_android/mobile_app/src/gkill/mt3hr/gkill/MainActivity.kt|bf1dfcfbccaadd6d:1",
+      "lang": "java-kotlin",
+      "rule": "java/deprecated-call",
+      "file": "src/android/app/src/main/java/com/gkill_android/mobile_app/src/gkill/mt3hr/gkill/MainActivity.kt",
+      "message": "Invoking [Window.setStatusBarColor](1) should be avoided because it has been deprecated."
+    },
+    {
+      "fingerprint": "java/deprecated-call|src/android/app/src/main/java/com/gkill_android/mobile_app/src/gkill/mt3hr/gkill/MainActivity.kt|ecf513e65a9078bc:1",
+      "lang": "java-kotlin",
+      "rule": "java/deprecated-call",
+      "file": "src/android/app/src/main/java/com/gkill_android/mobile_app/src/gkill/mt3hr/gkill/MainActivity.kt",
+      "message": "Invoking [Window.setNavigationBarColor](1) should be avoided because it has been deprecated."
     },
     {
       "fingerprint": "js/clear-text-storage-of-sensitive-data|src/client/classes/api/gkill-api.ts|3b69bff77e043f47:1",
