@@ -250,6 +250,7 @@ describe('ログイン済みならログイン画面を出さない', () => {
       props: {
         gkill_api: {
           get_session_id: vi.fn(() => sessionID),
+          has_default_page_cookie: vi.fn(() => true),
           get_default_page_from_cookie: vi.fn(() => 'rykv'),
           local_auto_login: vi.fn(() => new Promise(() => {})),
         },
@@ -292,5 +293,49 @@ describe('ログイン済みならログイン画面を出さない', () => {
       process.removeListener('unhandledRejection', on_rejection)
       existing.forEach((listener) => process.on('unhandledRejection', listener))
     }
+  })
+})
+
+// 起動時の画面の Cookie は、設定を取得したときにしか書かれない。ログインの直後、取得する前（「準備中」の間）に
+// ページが読み直されると、セッションだけがある状態でログイン画面が開く。そのまま Cookie のデフォルト値へ進むと、
+// 記録ビューから始まるはずのアカウント（ADR-0423）が、ライフログビューから始まっていた
+describe('ログイン済みで、起動時の画面の Cookie がまだ無いとき', () => {
+  const api = GkillAPI.get_instance()
+  const clear_cookies = () => ['gkill_session', 'gkill_default_page'].forEach((key) => { document.cookie = `${key}=; path=/; max-age=0` })
+  const get_application_config = vi.spyOn(api, 'get_application_config')
+  beforeEach(() => {
+    clear_cookies()
+    vi.mocked(router.replace).mockReset()
+    get_application_config.mockReset().mockImplementation(async () => {
+      api.set_default_page_to_cookie('simple_record_view')
+      return {} as Awaited<ReturnType<typeof api.get_application_config>>
+    })
+    api.set_session_id('session-in-cookie')
+  })
+  afterEach(clear_cookies)
+
+  function open_login_view() {
+    useLoginView({
+      props: { gkill_api: api, app_content_height: 600, app_content_width: 800 } as unknown as Parameters<typeof useLoginView>[0]['props'],
+      emits: vi.fn() as unknown as Parameters<typeof useLoginView>[0]['emits'],
+    })
+  }
+
+  test('設定を取得してから、設定された画面へ移る', async () => {
+    expect(api.has_default_page_cookie()).toBe(false)
+    open_login_view()
+    await flush()
+    expect(get_application_config).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(router.replace).mock.calls).toEqual([['/simple_record_view']])
+    expect(api.get_session_id()).toBe('session-in-cookie')
+  })
+
+  test('Cookie があれば、設定を取得せずにすぐ移る', async () => {
+    api.set_default_page_to_cookie('mi')
+    expect(api.has_default_page_cookie()).toBe(true)
+    open_login_view()
+    await flush()
+    expect(get_application_config).not.toHaveBeenCalled()
+    expect(vi.mocked(router.replace).mock.calls).toEqual([['/mi']])
   })
 })

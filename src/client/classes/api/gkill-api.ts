@@ -3202,6 +3202,13 @@ export class GkillAPI {
                 document.cookie = this.default_page_cookie_key + "=" + default_page + "; path=/; max-age=" + 86400 * 400
         }
 
+        /** 起動時の画面の Cookie があるか。設定を一度も取得していないブラウザには無い */
+        has_default_page_cookie(): boolean {
+                return document.cookie.split(';').some(
+                        (cookie) => cookie.split('=')[0].trim() === this.default_page_cookie_key && cookie.split('=').slice(1).join('=').trim() !== ""
+                )
+        }
+
         get_default_page_from_cookie(): string {
                 const cookies = document.cookie.split(';')
                 const default_page_string = cookies.find(

@@ -7,6 +7,7 @@ import router from '@/router'
 import { GkillError } from '@/classes/api/gkill-error'
 import { GkillErrorCodes } from '@/classes/api/message/gkill_error'
 import { useTheme } from 'vuetify'
+import { enter_after_login } from '@/classes/enter-after-login'
 import { reset_dialog_history } from '@/classes/use-dialog-history-stack'
 import { LocalAutoLoginRequest } from '@/classes/api/req_res/local-auto-login-request'
 import { clear_explicit_logout_mark, has_explicit_logout_mark } from '@/classes/explicit-logout-mark'
@@ -56,6 +57,12 @@ export function useLoginView(options: {
         if (session_id && session_id !== "" && default_page && default_page !== "") {
             // 移り終わるまでログイン画面は隠したまま（login-page.vue がプログレスを出している）
             try {
+                // ログインの直後、設定を取得する前（「準備中」の間）にページが読み直されると、起動時の画面の Cookie が無い。
+                // そのまま進むと、設定に関係なく rykv へ移ってしまうので、設定を取得してから移る
+                if (!props.gkill_api.has_default_page_cookie()) {
+                    await enter_after_login(session_id)
+                    return
+                }
                 await reset_dialog_history()
                 await router.replace("/" + default_page)
             } catch (e) {
