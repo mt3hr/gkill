@@ -6,7 +6,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"maps"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,10 +20,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/account"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/migration"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
+	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 )
 
 // fakeSetupServer は setup が呼び出す API だけを持つモックのサーバ。状態は実物の account.db に書くので、
@@ -33,6 +38,23 @@ type fakeSetupServer struct {
 	// failPath と failUserID が一致した要求を1回だけ失敗させる（途中で止まった setup を作る）
 	failPath   string
 	failUserID string
+	// sessions は有効なセッション（ID → 利用者）。本物と同じく、パスワードを設定した利用者のものは全部消える
+	sessions map[string]string
+	issued   int
+}
+
+// issueAdminSession は管理者のセッションを1つ作る。返す関数で消す。
+func (f *fakeSetupServer) issueAdminSession(context.Context, string, string) (string, func(), error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.issued++
+	sessionID := fmt.Sprintf("test_session_%d", f.issued)
+	f.sessions[sessionID] = "admin"
+	return sessionID, func() {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		delete(f.sessions, sessionID)
+	}, nil
 }
 
 func (f *fakeSetupServer) openDAO(ctx context.Context) account.AccountDAO {
@@ -62,6 +84,20 @@ func (f *fakeSetupServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(ok)
 		return
 	}
+	if r.URL.Path != "/api/set_new_password" {
+		req := struct {
+			SessionID string `json:"session_id"`
+		}{}
+		_ = json.Unmarshal(body, &req)
+		f.mu.Lock()
+		userID := f.sessions[req.SessionID]
+		f.mu.Unlock()
+		if userID != "admin" {
+			ok["errors"] = []map[string]string{{"error_code": message.AccountSessionNotFoundError, "error_message": "no session"}}
+			_ = json.NewEncoder(w).Encode(ok)
+			return
+		}
+	}
 	switch r.URL.Path {
 	case "/api/set_new_password":
 		req := req_res.SetNewPasswordRequest{}
@@ -76,6 +112,9 @@ func (f *fakeSetupServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.PasswordResetToken = nil
 		a.PasswordResetTokenExpiration = nil
 		_, _ = dao.UpdateAccount(ctx, a)
+		f.mu.Lock()
+		maps.DeleteFunc(f.sessions, func(_ string, userID string) bool { return userID == req.UserID })
+		f.mu.Unlock()
 		f.record("set_new_password:" + req.UserID)
 	case "/api/add_user":
 		req := req_res.AddAccountRequest{}
@@ -154,7 +193,7 @@ func newSetupTestHome(t *testing.T) *setupTestHome {
 	writeBundledPlugin(t, h.fromDir, "gkill_plugin_alpha")
 	writeBundledPlugin(t, h.fromDir, "gkill_plugin_beta")
 
-	h.server = &fakeSetupServer{t: t, configDir: h.configDir, events: &h.events}
+	h.server = &fakeSetupServer{t: t, configDir: h.configDir, events: &h.events, sessions: map[string]string{}}
 	srv := httptest.NewServer(h.server)
 	t.Cleanup(srv.Close)
 	h.endpoint = &LocalServerEndpoint{BaseURL: srv.URL, Device: "test_device", Client: srv.Client()}
@@ -177,11 +216,9 @@ func (h *setupTestHome) options(accountMode string, plugins string) setupRunOpti
 			h.server.record("wait")
 			return h.endpoint, nil
 		},
-		NewPassword: func() (string, error) { return "random-password", nil },
-		WindowsUser: func() (string, error) { return `TESTPC\TestUser`, nil },
-		IssueAdminSess: func(context.Context, string, string) (string, func(), error) {
-			return "test_session", func() {}, nil
-		},
+		NewPassword:    func() (string, error) { return "random-password", nil },
+		WindowsUser:    func() (string, error) { return `TESTPC\TestUser`, nil },
+		IssueAdminSess: h.server.issueAdminSession,
 	}
 }
 
@@ -228,6 +265,57 @@ func TestRunSetupQuickFreshRunsStepsInOrder(t *testing.T) {
 	}
 	if a := h.account(t, "testuser"); a == nil || a.PasswordHash == nil || !a.AllowPasswordlessLocalLogin || a.IsAdmin {
 		t.Errorf("利用者の状態がおかしい: %+v", a)
+	}
+	if len(h.server.sessions) != 0 {
+		t.Errorf("管理者のセッションが残っている: %v", h.server.sessions)
+	}
+}
+
+// TestRunSetupQuickFreshAgainstRealServer は、新規のクイックインストールのアカウントの用意が、本物のサーバを相手に最後まで通ることを確かめる。
+// モックだけで見ていたとき、管理者のパスワードを設定するとサーバが管理者のセッションを全部消すことを再現できておらず、
+// 新しい PC へのインストールが ERR000013 で必ず止まるのに、テストは通っていた。
+func TestRunSetupQuickFreshAgainstRealServer(t *testing.T) {
+	newHomeForCacheCommand(t)
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	origAddress := gkill_options.ServerAddress
+	gkill_options.ServerAddress = listener.Addr().String()
+	t.Cleanup(func() { gkill_options.ServerAddress = origAddress })
+	if err := errors.Join(listener.Close(), InitGkillServerAPI()); err != nil {
+		t.Fatal(err)
+	}
+	serveCtx, stopServer := context.WithCancel(context.Background())
+	served := make(chan error, 1)
+	go func() { served <- gkillServerAPI.Serve(serveCtx) }()
+	t.Cleanup(func() {
+		stopServer()
+		if err := <-served; err != nil && !errors.Is(err, http.ErrServerClosed) {
+			t.Errorf("サーバの終了: %v", err)
+		}
+		if err := gkillServerAPI.Close(); err != nil {
+			t.Errorf("サーバの後片付け: %v", err)
+		}
+	})
+
+	h := &setupTestHome{homeDir: gkill_options.GkillHomeDir, configDir: gkill_options.ConfigDir, fromDir: t.TempDir()}
+	h.server = &fakeSetupServer{t: t, events: &h.events}
+	opts := h.options(setupAccountQuick, pluginSelectionNone)
+	opts.WaitServer = waitLocalServer(h.configDir, time.Minute)
+	opts.IssueAdminSess = issueLocalAdminSession
+	// 2回目は修復。すでにあるアカウントのまま成功する
+	for _, name := range []string{"新規", "修復"} {
+		var out strings.Builder
+		if err := runSetup(context.Background(), opts, &out); err != nil {
+			t.Fatalf("%s: %v\n%s", name, err, out.String())
+		}
+		for _, userID := range []string{"admin", "testuser"} {
+			a := h.account(t, userID)
+			if a == nil || a.PasswordHash == nil || a.PasswordResetToken != nil || !a.AllowPasswordlessLocalLogin {
+				t.Errorf("%s: %s が使えない: %+v", name, userID, a)
+			}
+		}
 	}
 }
 

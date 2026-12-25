@@ -607,17 +607,25 @@ func setupAccounts(ctx context.Context, opts setupRunOptions, endpoint *LocalSer
 		return errors.New("管理者 admin が見つかりません（サーバの初回起動が済んでいません）")
 	}
 	client := &addTagAPIClient{Endpoint: endpoint}
-
-	sessionID, cleanup, err := opts.IssueAdminSess(ctx, opts.ConfigDir, endpoint.Device)
-	if err != nil {
-		return fmt.Errorf("管理者のセッションを作成できませんでした: %w", err)
+	openAdminSession := func() (func(), error) {
+		sessionID, cleanup, err := opts.IssueAdminSess(ctx, opts.ConfigDir, endpoint.Device)
+		if err != nil {
+			return nil, fmt.Errorf("管理者のセッションを作成できませんでした: %w", err)
+		}
+		client.SessionID = sessionID
+		return cleanup, nil
 	}
-	defer cleanup()
-	client.SessionID = sessionID
 
 	if adminAccount.PasswordHash == nil && adminAccount.PasswordResetToken != nil {
 		if input.Passwordless {
-			if err := setupAllowPasswordless(ctx, client, setupAdminUserID, out); err != nil {
+			// このセッションはフラグのためだけに使う。パスワードを設定すると、サーバが管理者のセッションを全部消す
+			cleanup, err := openAdminSession()
+			if err != nil {
+				return err
+			}
+			err = setupAllowPasswordless(ctx, client, setupAdminUserID, out)
+			cleanup()
+			if err != nil {
 				return err
 			}
 		}
@@ -634,11 +642,18 @@ func setupAccounts(ctx context.Context, opts setupRunOptions, endpoint *LocalSer
 		fmt.Fprintln(out, "管理者 admin のパスワードを設定しました")
 	}
 
+	// 管理者のパスワードを設定した後に作る（前に作ったセッションは、もう使えない）
+	cleanup, err := openAdminSession()
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+
 	userCreated := false
 	if userAccount == nil {
 		response := &req_res.AddAccountResponse{}
 		if err := client.post(ctx, "/api/add_user", &req_res.AddAccountRequest{
-			SessionID:    sessionID,
+			SessionID:    client.SessionID,
 			AccountInfo:  &req_res.Account{UserID: input.UserID, IsAdmin: false, IsEnable: true},
 			DoInitialize: true,
 			LocaleName:   addTagLocaleName,
