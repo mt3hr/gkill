@@ -87,16 +87,8 @@ const CLAUDE_POINTS = {
         stopButton: { x: 1322, y: 970 },
         // 答えを見せるときにマウスを置く場所（答えの右の余白）
         rest: { x: 1600, y: 500 },
-        // 起動した直後の画面の入力欄の「+」→「プラグイン」→「コネクタ」→ 一覧の1行目。
-        // 「プラグイン」から右のサブメニューへは横にまっすぐ動かす（斜めに動かすと、ほかの行に触れてサブメニューが閉じる）
-        plus: { x: 654, y: 570 },
-        plugins: { x: 720, y: 701 },
-        pluginsToSub: [{ x: 860, y: 701 }, { x: 1000, y: 701 }],
-        connectors: { x: 1000, y: 538 },
-        firstConnector: { x: 1175, y: 544 },
     },
-    // 英語版（claude_max_en で測った位置）。最初の画面のあいさつが1行で、入力欄から下が日本語版より 47 上にある。
-    // メニュー・会話の中の位置は日本語版と同じ
+    // 英語版（claude_max_en で測った位置）。メニュー・会話の中の位置は日本語版と同じ
     en: {
         menu: { x: 26, y: 21 },
         menuFile: { x: 70, y: 47 },
@@ -110,12 +102,26 @@ const CLAUDE_POINTS = {
         allowRightX: 976,
         stopButton: { x: 1322, y: 970 },
         rest: { x: 1600, y: 500 },
-        plus: { x: 654, y: 523 },
-        plugins: { x: 720, y: 655 },
-        pluginsToSub: [{ x: 860, y: 655 }, { x: 1000, y: 655 }],
-        connectors: { x: 1000, y: 491 },
-        firstConnector: { x: 1175, y: 497 },
     },
+}
+
+// 起動した直後の画面の入力欄の「+」→「プラグイン」→「コネクタ」→ 一覧の1行目（仕様値）。
+// 入力欄の高さは、言語が同じでも起動のたびに変わることがあるので、「+」は画面の色で探し、ほかは「+」の中心からの距離で決める。
+// 「プラグイン」から右のサブメニューへは横にまっすぐ動かす（斜めに動かすと、ほかの行に触れてサブメニューが閉じる）
+const CONNECTOR_MENU = {
+    // 「+」を探す縦の線（ウィンドウの左上からの位置。「+」の縦棒の上）と、横棒の左右の端までの距離
+    scanX: 654,
+    scanFrom: 400,
+    scanTo: 700,
+    armX: 5,
+    // 「+」の中心からの距離
+    plugins: { x: 66, y: 159 },
+    pluginsToSub: [{ x: 206, y: 159 }, { x: 346, y: 159 }],
+    connectors: { x: 346, y: 1 },
+    firstConnector: { x: 516, y: 1 },
+    // 1行目の右端のスイッチ（つながっていると青い）を探す横の範囲。一覧の幅が言語（文字の種類）で違うので、位置を決め打ちしない
+    switchFrom: 500,
+    switchTo: 680,
 }
 
 // インストーラーのページの見出し（UI Automation の要素）の左上からの位置（仕様値。同じ画面の大きさで測った位置）
@@ -152,6 +158,10 @@ function isDark(c) {
     return c.r < 70 && c.g < 70 && c.b < 70
 }
 
+function isBlue(c) {
+    return c.b > 180 && c.b - c.r > 100
+}
+
 function at(origin, point) {
     return { x: origin.x + point.x, y: origin.y + point.y }
 }
@@ -168,10 +178,11 @@ function installerFile() {
 }
 
 // UI Automation の要素が現れるまで待つ（見つからない間は uia_find が投げる）
-async function waitForUia(ctx, target, { timeoutMs = 30000, what } = {}) {
+// VM のメモリが足りないときは、インストーラーのウィンドウが出るまでに30秒を超えることがあるので、長めに待つ
+async function waitForUia(ctx, target, { timeoutMs = 120000, what } = {}) {
     return waitFor(async () => {
         try {
-            return await ctx.agent.request('uia_find', target)
+            return await ctx.agent.request('uia_find', target, { timeoutMs })
         } catch {
             return null
         }
@@ -191,10 +202,18 @@ async function waitForGone(ctx, target, { timeoutMs = 30000, what } = {}) {
 
 const claudePane = (ctx) => ({ windowMatch: labels(ctx).claudeWindow, name: 'Claude', controlType: 'Pane' })
 
-// Claude Desktop のウィンドウの左上（画面の座標）
-async function claudeOrigin(ctx) {
-    const box = await waitForUia(ctx, claudePane(ctx), { timeoutMs: 120000, what: 'Claude Desktop のウィンドウ' })
-    return { x: box.left, y: box.top }
+// Claude Desktop のウィンドウの左上（画面の座標）。調べるのは起動を待つとき（waitClaudeReady。早送りの中）だけにして、あとは使い回す。
+// 問い合わせに数十秒かかることがあり、場面の中で調べると、何も動かない時間がそのまま動画に残る。ウィンドウはいつも最大化で、場所は変わらない
+const claudeOrigins = new WeakMap()
+function claudeOrigin(ctx) {
+    const origin = claudeOrigins.get(ctx.agent)
+    if (!origin) throw new Error('Claude Desktop のウィンドウの位置をまだ調べていません（先に waitClaudeReady を呼ぶ）')
+    return origin
+}
+
+async function measureClaudeOrigin(ctx) {
+    const box = await waitForUia(ctx, claudePane(ctx), { timeoutMs: 300000, what: 'Claude Desktop のウィンドウ' })
+    claudeOrigins.set(ctx.agent, { x: box.left, y: box.top })
 }
 
 // 許可のウィンドウの「今回のみ許可」（黒い横長のボタン）を探す。無ければ null。縦の線の色は1回の問い合わせでまとめて読む
@@ -218,6 +237,39 @@ async function findAllowButton(ctx, origin) {
     return null
 }
 
+// 入力欄の「+」の中心を探す。縦棒の長さ（10〜14）と、左右に横棒があることで、入力欄の文字やカーソルと見分ける
+export async function findPlus(ctx, origin) {
+    const m = CONNECTOR_MENU
+    const isInk = (c) => c.r < 150 && c.g < 150 && c.b < 150
+    const x = origin.x + m.scanX
+    const ys = []
+    for (let y = origin.y + m.scanFrom; y < origin.y + m.scanTo; y++) ys.push(y)
+    const { colors } = await ctx.agent.request('pixels', { points: ys.map((y) => [x, y]) })
+    let run = 0
+    for (let i = 0; i <= ys.length; i++) {
+        if (i < ys.length && isInk(colors[i])) {
+            run++
+            continue
+        }
+        if (run >= 10 && run <= 14) {
+            const y = ys[i - 1] - Math.floor(run / 2) + 1
+            const arms = await ctx.agent.request('pixels', { points: [[x - m.armX, y], [x + m.armX - 1, y]] })
+            if (arms.colors.every(isInk)) return { x, y }
+        }
+        run = 0
+    }
+    throw new Error('Claude Desktop の入力欄の「+」が見つかりません（画面の並びが変わっていないかを見て、CONNECTOR_MENU を測り直す）')
+}
+
+// コネクタの一覧が開いて、1行目がつながっている（スイッチが青い）か
+export async function connectorListed(ctx, plus) {
+    const m = CONNECTOR_MENU
+    const points = []
+    for (let x = plus.x + m.switchFrom; x < plus.x + m.switchTo; x += 2) points.push([x, plus.y + m.firstConnector.y])
+    const { colors } = await ctx.agent.request('pixels', { points })
+    return colors.filter(isBlue).length >= 5
+}
+
 async function answering(ctx, origin) {
     return isDark(await ctx.agent.request('pixel', at(origin, points(ctx).stopButton)))
 }
@@ -237,16 +289,25 @@ async function waitForNextStep(ctx, origin) {
     }, { timeoutMs: 300000, intervalMs: 500, what: 'Claude の答え' })
 }
 
-// ≡ →「ファイル」→「終了」。ウィンドウが消えるまでの待ちは早送り
+// ≡ →「ファイル」→「終了」。終わるまでの待ちは早送り。
+// ウィンドウが消えた後もプロセスは少し残り、その間は gkill が「Claude Desktop が起動しています」と登録を断るので、プロセスが無くなるまで待つ
 async function quitClaude(ctx, { inChat = false } = {}) {
     const p = points(ctx)
-    const origin = await claudeOrigin(ctx)
+    const origin = claudeOrigin(ctx)
     await ctx.input.click(at(origin, p.menu))
     await sleep(800)
     await ctx.input.hover(at(origin, p.menuFile))
     await sleep(1000)
-    await ctx.input.click(at(origin, inChat ? p.menuQuitInChat : p.menuQuit))
-    await ctx.fastForward(FAST.wait, () => waitForGone(ctx, claudePane(ctx), { what: 'Claude Desktop の終了' }))
+    // 右のメニューへ横に入ってから下へ動かす（斜めに動かすと「編集」などの行に触れ、右のメニューが入れ替わって「終了」を押せない）
+    const quit = inChat ? p.menuQuitInChat : p.menuQuit
+    await ctx.input.hover(at(origin, { x: quit.x, y: p.menuFile.y }))
+    await sleep(300)
+    await ctx.input.click(at(origin, quit))
+    await ctx.fastForward(FAST.wait, async () => {
+        await waitForGone(ctx, claudePane(ctx), { what: 'Claude Desktop の終了' })
+        await waitFor(async () => (await ctx.agent.request('process_count', { name: 'claude' })).count === 0,
+            { timeoutMs: 180000, intervalMs: 500, what: 'Claude Desktop のプロセスの終了' })
+    })
 }
 
 // スタートメニューから Claude Desktop を起動する（起動を待つのは呼び出し側）
@@ -258,10 +319,13 @@ async function launchClaude(ctx) {
     await ctx.agent.request('key', { keys: ['enter'] })
 }
 
-// ウィンドウが出てから中身（入力欄）を描き終えるまで少しかかる
+// ウィンドウが出てから中身（入力欄）を描き終えるまで少しかかる。起動の途中に UI Automation で探すと、1回の問い合わせが
+// 1分以上返らないことがあるので、すぐに返るプロセスの情報で待ち、描き終えてから探す（前面になるとは限らないので、前面かどうかでは待たない）
 async function waitClaudeReady(ctx) {
-    await claudeOrigin(ctx)
+    await waitFor(async () => (await ctx.agent.request('process_count', { name: 'claude' })).windows > 0,
+        { timeoutMs: 180000, intervalMs: 500, what: 'Claude Desktop のウィンドウが出ること' })
     await sleep(15000)
+    await measureClaudeOrigin(ctx)
 }
 
 // 前面のウィンドウが合うときだけ Alt+F4 で閉じる（前面がデスクトップだと、Windows の終了のウィンドウが出てしまう）。
@@ -296,7 +360,8 @@ export const take = {
         })
         await ctx.agent.request('start_process', { file: 'C:\\Windows\\explorer.exe', args: ['shell:AppsFolder\\Claude_pzs8sxrjxfjjc!Claude'], cwd: 'C:\\' })
         await waitClaudeReady(ctx)
-        await ctx.agent.request('path', { points: [[1500, 600]], stepMs: 10 })
+        // 前面になっていないと、タスクバーのアイコンが点滅して映る。何も無い余白を押して前面にする
+        await ctx.input.click({ x: 1500, y: 600 })
     },
     scenes: [
         {
@@ -360,7 +425,7 @@ export const take = {
             id: 'v3_ask',
             async act(ctx) {
                 const l = labels(ctx)
-                const origin = await claudeOrigin(ctx)
+                const origin = claudeOrigin(ctx)
                 // 起動した直後は入力欄にカーソルがあるので、そのまま打つ
                 await sleep(1000)
                 await ctx.input.type(l.question, { intervalMs: 90 })
@@ -458,17 +523,21 @@ export const take = {
             // 起動し直した Claude Desktop の入力欄の「+」→「プラグイン」→「コネクタ」に gkill が並ぶのを見せる
             id: 'v3_setup_check',
             async act(ctx) {
-                const p = points(ctx)
-                const origin = await claudeOrigin(ctx)
-                await ctx.input.click(at(origin, p.plus))
+                const p = CONNECTOR_MENU
+                const plus = await findPlus(ctx, claudeOrigin(ctx))
+                await ctx.input.click(plus)
                 await sleep(1000)
-                await ctx.input.hover(at(origin, p.plugins))
+                await ctx.input.hover(at(plus, p.plugins))
                 await sleep(1200)
-                for (const point of p.pluginsToSub) await ctx.input.hover(at(origin, point))
-                await ctx.input.hover(at(origin, p.connectors))
+                for (const point of p.pluginsToSub) await ctx.input.hover(at(plus, point))
+                await ctx.input.hover(at(plus, p.connectors))
                 await sleep(1200)
-                await ctx.input.hover(at(origin, p.firstConnector))
+                await ctx.input.hover(at(plus, p.firstConnector))
                 await sleep(2000)
+                // Claude Desktop の更新でメニューの項目が増えると、別の項目が開いたまま撮り終えてしまうので確かめる
+                if (!await connectorListed(ctx, plus)) {
+                    throw new Error('コネクタの一覧が開いていません（「+」のメニューの並びが変わっていないかを見て、CONNECTOR_MENU を測り直す）')
+                }
             },
         },
         {

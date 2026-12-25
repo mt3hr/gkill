@@ -41,6 +41,36 @@ public static class GkillInput {
     [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr hwnd);
     [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr hwnd, IntPtr hdc);
     [DllImport("gdi32.dll")] static extern uint GetPixel(IntPtr hdc, int x, int y);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleBitmap(IntPtr hdc, int w, int h);
+    [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
+    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
+    [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr hdc);
+    [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr dst, int dx, int dy, int w, int h, IntPtr src, int sx, int sy, uint op);
+
+    // 何点もの色を読む。画面から1点ずつ読むと1点ごとに画面の合成を待たされて遅いので、点を囲む範囲を1回でコピーしてから読む
+    public static int[][] Pixels(int[] xs, int[] ys) {
+        int[][] result = new int[xs.Length][];
+        if (xs.Length == 0) return result;
+        int left = int.MaxValue, top = int.MaxValue, right = int.MinValue, bottom = int.MinValue;
+        for (int i = 0; i < xs.Length; i++) {
+            left = Math.Min(left, xs[i]); right = Math.Max(right, xs[i]);
+            top = Math.Min(top, ys[i]); bottom = Math.Max(bottom, ys[i]);
+        }
+        int w = right - left + 1, h = bottom - top + 1;
+        IntPtr screen = GetDC(IntPtr.Zero), memory = CreateCompatibleDC(screen), bitmap = CreateCompatibleBitmap(screen, w, h);
+        IntPtr previous = SelectObject(memory, bitmap);
+        try {
+            if (!BitBlt(memory, 0, 0, w, h, screen, left, top, 0x00CC0020)) throw new InvalidOperationException("BitBlt failed");
+            for (int i = 0; i < xs.Length; i++) {
+                uint c = GetPixel(memory, xs[i] - left, ys[i] - top);
+                result[i] = new int[] { (int)(c & 0xFF), (int)((c >> 8) & 0xFF), (int)((c >> 16) & 0xFF) };
+            }
+        } finally {
+            SelectObject(memory, previous); DeleteObject(bitmap); DeleteDC(memory); ReleaseDC(IntPtr.Zero, screen);
+        }
+        return result;
+    }
 
     // 画面の1点の色（r, g, b）。UI Automation から見えないウィンドウが出たかを、ウィンドウの色で確かめるのに使う
     public static int[] Pixel(int x, int y) {
@@ -293,7 +323,7 @@ function Invoke-Op($req) {
         'ping' {
             $size = [GkillInput]::ScreenSize()
             # version はホストの AGENT_VERSION（vm_commands.mjs）と揃える。古ければホストが入れ替える
-            return @{ version = 14; pid = $PID; user = $env:USERNAME; screen = @{ width = $size[0]; height = $size[1] } }
+            return @{ version = 17; pid = $PID; user = $env:USERNAME; screen = @{ width = $size[0]; height = $size[1] } }
         }
         'cursor' { $p = [GkillInput]::Cursor(); return @{ x = $p[0]; y = $p[1] } }
         'path' {
@@ -453,12 +483,16 @@ function Invoke-Op($req) {
         'pixel' { $c = [GkillInput]::Pixel([int]$req.x, [int]$req.y); return @{ r = $c[0]; g = $c[1]; b = $c[2] } }
         'pixels' {
             # 縦や横の線の色をまとめて読む（1点ずつ問い合わせると、通信の回数の分だけ遅い）
+            $xs = [int[]]@($req.points | ForEach-Object { [int]$_[0] })
+            $ys = [int[]]@($req.points | ForEach-Object { [int]$_[1] })
             $out = New-Object System.Collections.ArrayList
-            foreach ($pt in $req.points) {
-                $c = [GkillInput]::Pixel([int]$pt[0], [int]$pt[1])
-                [void]$out.Add(@{ r = $c[0]; g = $c[1]; b = $c[2] })
-            }
+            foreach ($c in [GkillInput]::Pixels($xs, $ys)) { [void]$out.Add(@{ r = $c[0]; g = $c[1]; b = $c[2] }) }
             return @{ colors = $out.ToArray() }
+        }
+        # プロセスの数と、そのうちウィンドウを出しているものの数（UI Automation と違い、アプリが起動の途中でもすぐに返る）
+        'process_count' {
+            $processes = @(Get-Process -Name ([string]$req.name) -ErrorAction SilentlyContinue)
+            return @{ count = $processes.Count; windows = @($processes | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero }).Count }
         }
         'foreground' { return @{ title = [GkillInput]::ForegroundTitle() } }
         default { throw "unknown op: $($req.op)" }

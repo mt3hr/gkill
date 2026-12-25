@@ -113,14 +113,14 @@ async function waitForColor(ctx, probe, { timeoutMs = 30000, what } = {}) {
 }
 
 // 前面のウィンドウの名前が合うまで待つ（UI Automation から見えないウィンドウでも名前は取れる）
-async function waitForForeground(ctx, pattern, { timeoutMs = 30000, what } = {}) {
+async function waitForForeground(ctx, pattern, { timeoutMs = 120000, what } = {}) {
     const re = new RegExp(pattern)
     return waitFor(async () => re.test((await ctx.agent.request('foreground')).title ?? ''),
         { timeoutMs, intervalMs: 300, what: what ?? `前面のウィンドウ ${pattern}` })
 }
 
 // UI Automation の要素が現れるまで待つ（見つからない間は uia_find が投げる）
-async function waitForUia(ctx, target, { timeoutMs = 30000, what } = {}) {
+async function waitForUia(ctx, target, { timeoutMs = 120000, what } = {}) {
     return waitFor(async () => {
         try {
             return await ctx.agent.request('uia_find', target)

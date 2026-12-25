@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
 import {
     AGENT_VERSION, VM_DEFAULTS, agentUpdateScript, biosTimeOffsetMs, createVmCommands, customizeUnattendedTemplate,
-    encodePowerShell, findOsTypeId, findVBoxManage, guestAuthArgs, guestRecordArgs, parseMachineReadable, pickSampleDataAsset, postInstallCommand,
+    encodePowerShell, guestClockScript, findOsTypeId, findVBoxManage, guestAuthArgs, guestRecordArgs, parseMachineReadable, pickSampleDataAsset, postInstallCommand,
     sampleDataGuestHome, sampleDataInstallScript, sampleDataReplaceScript, snapshotForLang, snapshotNames, unattendedArgs,
     AI_APPS, aiAppsInstallScript, parseAiAppsResult,
 } from '../intro_video/vm_commands.mjs'
@@ -32,7 +32,7 @@ import { passToolsPage } from '../intro_video/setup_wizard.mjs'
 import { RECORD_COUNT } from '../intro_video/sample_data.mjs'
 import { LABELS as HOOK_LABELS } from '../intro_video/scripts/v1_hook.mjs'
 import { LABELS as TOUR_LABELS } from '../intro_video/scripts/v2_tour.mjs'
-import { LABELS as AI_LABELS } from '../intro_video/scripts/v3_ai.mjs'
+import { LABELS as AI_LABELS, connectorListed, findPlus } from '../intro_video/scripts/v3_ai.mjs'
 import { stampNarrationDigests, withNarrationHolds } from '../intro_video/capture_vm.mjs'
 import { HYPERVISOR_SWITCHES, afterMessage, beforeMessage, createHypervisorNotice, parseHostState } from '../intro_video/host_hypervisor.mjs'
 
@@ -231,10 +231,25 @@ describe('vm_commands', () => {
         expect(() => biosTimeOffsetMs('きのう', now)).toThrow('日付として読めません')
     })
 
+    test('VM の中の時計を合わせる命令は、Windows Update を更新元へつながらなくしてから、UTC の時刻を VM の地域の時刻に直して渡す。読めない時刻は投げる', () => {
+        const lines = guestClockScript(Date.parse('2024-01-01T00:00:00Z')).split('\n')
+        expect(lines.slice(0, -1).join('\n')).toContain('-Name UseWUServer -Value 1')
+        expect(lines.at(-1)).toBe('Set-Date -Date ([DateTimeOffset]::FromUnixTimeMilliseconds(1704067200000).LocalDateTime)')
+        expect(() => guestClockScript(Number.NaN)).toThrow('読めません')
+    })
+
     test('showvminfo --machinereadable の行を読む（引用符付きのキーと値）', () => {
         const parsed = parseMachineReadable('name="gkill_intro_video"\r\nVMState="poweroff"\r\nmemory=8192\r\n"CfgFile"="D:\\vms\\a.vbox"')
         expect(parsed).toEqual({ name: 'gkill_intro_video', VMState: 'poweroff', memory: '8192', CfgFile: 'D:\\vms\\a.vbox' })
     })
+})
+
+test('前に撮ったものを消すのは、ハイパーバイザーの確認を通ってから', () => {
+    const source = fs.readFileSync(path.resolve(__dirname, '..', 'intro_video', 'capture_vm.mjs'), 'utf8')
+    const checked = source.indexOf('hypervisor.before()')
+    const removed = source.indexOf('fs.rmSync(outDir')
+    expect(checked).toBeGreaterThan(-1)
+    expect(removed).toBeGreaterThan(checked)
 })
 
 // 台本は画面の要素を文言で探す。gkill か Vuetify の文言だけが変わると、公開した後の撮る日に初めて止まるので、ここで食い違いを見つける
@@ -347,6 +362,28 @@ describe('インストーラーの「追加ツール」のページ', () => {
             expect(`gkill ${version} セットアップ`).toMatch(new RegExp(AI_LABELS.ja.setupWindow))
             expect(`Setup - gkill ${version}`).toMatch(new RegExp(AI_LABELS.en.setupWindow))
         }
+    })
+
+    test('Claude Desktop の「+」は、入力欄の高さが変わっても見つけ、文字やカーソルとは間違えない', async () => {
+        const ink = { r: 110, g: 110, b: 110 }
+        const paper = { r: 255, g: 255, b: 255 }
+        // 「+」の中心の高さ。縦棒は中心の6つ上から5つ下まで、横棒は中心の高さで左右に広がる
+        const screen = (plusY) => (x, y) => {
+            if (plusY !== null && x >= 653 && x <= 654 && y >= plusY - 6 && y <= plusY + 5) return ink
+            if (plusY !== null && x >= 648 && x <= 659 && (y === plusY - 1 || y === plusY)) return ink
+            return x === 654 && y >= 455 && y <= 466 ? ink : paper // 横棒の無い縦の線（入力欄のカーソル）
+        }
+        const ctx = (at) => ({ agent: { request: async (_op, { points }) => ({ colors: points.map(([x, y]) => at(x, y)) }) } })
+        for (const y of [524, 571]) expect(await findPlus(ctx(screen(y)), { x: 0, y: 0 })).toEqual({ x: 654, y })
+        await expect(findPlus(ctx(screen(null)), { x: 0, y: 0 })).rejects.toThrow('見つかりません')
+    })
+
+    test('コネクタの一覧が開いたかは、一覧の幅が変わっても青いスイッチで見分け、別のメニューなら false にする', async () => {
+        const ctx = (from) => ({ agent: { request: async (_op, { points }) => ({
+            colors: points.map(([x]) => (from !== null && x >= from && x < from + 28 ? { r: 37, g: 125, b: 224 } : { r: 240, g: 240, b: 240 })),
+        }) } })
+        for (const from of [1218, 1274]) expect(await connectorListed(ctx(from), { x: 654, y: 571 })).toBe(true)
+        expect(await connectorListed(ctx(null), { x: 654, y: 571 })).toBe(false)
     })
 
     test('台本が探すページの見出しは、gkill.iss の文言と同じ（文言だけ変えると、撮る日に初めて止まる）', () => {

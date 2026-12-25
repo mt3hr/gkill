@@ -2,7 +2,7 @@
 // 台本（scripts/<名前>.mjs）の1テイクを、VM の中で本物のマウスとキーボードで操作しながら、VM の中の ffmpeg で録画する。
 //   0. 読み上げの結果（intro_video_tts が作る build/video/tts/<lang>/manifest.json）が今の説明文と合うかを確かめ、
 //      場面ごとに「読み上げの長さ」と台本の holdMs の長いほうまで待つようにする
-//   1. スナップショットを戻し（--snapshot none で戻さない）、撮影の日付（--date）を VM の時計に入れて起動する
+//   1. スナップショットを戻し（--snapshot none で戻さない）、起動して VM の時計を今（--date があればその日付）に合わせる
 //   2. 入力エージェントの応答を待つ。入力エージェントが古ければ入れ替え、VM の中に ffmpeg を置き、テイクの前処理（映さない準備）を済ませる
 //   3. 録画を始め、場面を順に実行して開始・終了の時刻を記録する（時刻はホストだけで測る）
 //   4. 録画を止めて VM から受け取り、build/video/takes/<名前>/<lang>/ に take.mkv・timeline.json・cursor.json を置く
@@ -13,7 +13,7 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium } from '@playwright/test'
-import { AGENT_VERSION, LOCAL_SAMPLE_DATA, VM_DEFAULTS, agentUpdateScript, biosTimeOffsetMs, encodePowerShell, guestAuthArgs, guestRecordArgs, sampleDataReplaceScript, snapshotForLang } from './vm_commands.mjs'
+import { AGENT_VERSION, LOCAL_SAMPLE_DATA, VM_DEFAULTS, agentUpdateScript, biosTimeOffsetMs, encodePowerShell, guestAuthArgs, guestClockScript, guestRecordArgs, sampleDataReplaceScript, snapshotForLang } from './vm_commands.mjs'
 import { createVBox, powerOffVm, runWhenUnlocked, waitFor } from './vbox.mjs'
 import { connectAgent, createInput, waitForAgent } from './agent_client.mjs'
 import { alignToRecording, createTimeline, fastForward, runScenes } from './timeline.mjs'
@@ -123,6 +123,30 @@ async function ensureCurrentAgent(cfg, desk, agent, info) {
     }, { timeoutMs: 120000, intervalMs: 2000, what: `入力エージェント（バージョン ${AGENT_VERSION}）の応答` })
 }
 
+// VM の時計を今の時刻（--date があればその日付）に合わせ、合ったかを読んで確かめる。
+// 動いたまま取ったスナップショット（claude_max など）は、戻すと時計が取った日のままになる。何日もずれると、
+// Claude Desktop が「端末の日付と時刻を確認してください」と出して画面を読み込まない
+async function setGuestClock(vbox, cfg, agent, offsetMs) {
+    const target = () => Date.now() + offsetMs
+    const passwordFile = path.join(repoRoot, 'build', 'video', 'vm', 'guest_password.local.txt')
+    const readMs = () => Number(vbox.run(['guestcontrol', cfg.name, 'run', ...guestAuthArgs(cfg, passwordFile),
+        '--profile', `--exe=${POWERSHELL}`, '--wait-stdout', '--',
+        'powershell.exe', '-NoProfile', '-EncodedCommand', encodePowerShell('[DateTimeOffset]::Now.ToUnixTimeMilliseconds()')], { quiet: true }).trim())
+    await agent.request('start_process', {
+        file: 'powershell.exe',
+        args: ['-NoProfile', '-WindowStyle', 'Hidden', '-EncodedCommand', encodePowerShell(guestClockScript(target()))],
+        windowStyle: 'Hidden',
+    })
+    await waitFor(() => {
+        try {
+            return Math.abs(readMs() - target()) < 60000
+        } catch {
+            return false // 起動した直後は guestcontrol がまだ応答しないことがある
+        }
+    }, { timeoutMs: 120000, intervalMs: 2000, what: 'VM の時計が合うこと' })
+    console.log('VM の時計を合わせました')
+}
+
 // VM の中のサンプルデータを zip で入れ替える（--sample_data）。zip はファイル受け渡しサーバーから入力エージェントがダウンロードし、
 // 展開は guestcontrol の PowerShell で行う（入力エージェントの start_process は終わりを待たない）
 async function replaceSampleData(vbox, cfg, desk, agent, zipFile) {
@@ -195,19 +219,20 @@ async function main() {
     checkManifest(manifest, { sceneIds: take.scenes.map((scene) => scene.id), ...readNarrationFiles(options.lang), lang: options.lang })
     const scenes = withNarrationHolds(take.scenes, manifest.scenes)
     const outDir = path.join(repoRoot, 'build', 'video', 'takes', take.id, options.lang)
-    fs.rmSync(outDir, { recursive: true, force: true })
-    fs.mkdirSync(outDir, { recursive: true })
     const { files: ffmpegFiles, ffmpeg, ffprobe } = findFfmpegFiles()
 
     // VM を起動する前に、ホストのハイパーバイザーが止まっているかを確かめる（動いていれば止め方を出して止める）
     hypervisor.before()
+    // 前に撮ったものを消すのは、ここまでの確認を通ってから（先に消すと、撮れないのに前の撮影だけが無くなる）
+    fs.rmSync(outDir, { recursive: true, force: true })
+    fs.mkdirSync(outDir, { recursive: true })
     const vbox = createVBox()
+    const offset = biosTimeOffsetMs(options.date ?? take.date ?? null, Date.now())
     if (snapshotName !== 'none') {
         await powerOffVm(vbox, cfg.name)
         await runWhenUnlocked(vbox, ['snapshot', cfg.name, 'restore', snapshotName])
     }
     if (vbox.state(cfg.name) !== 'running') {
-        const offset = biosTimeOffsetMs(options.date ?? take.date ?? null, Date.now())
         if (offset !== null) await runWhenUnlocked(vbox, ['modifyvm', cfg.name, `--bios-system-time-offset=${offset}`])
         await runWhenUnlocked(vbox, ['startvm', cfg.name, `--type=${options.gui ? 'gui' : 'headless'}`])
     }
@@ -232,6 +257,8 @@ async function main() {
                 return res.screen.width === cfg.width && res.screen.height === cfg.height
             }, { timeoutMs: 480000, intervalMs: 2000, what: `画面が ${cfg.width}x${cfg.height} になること` })
         }
+
+        await setGuestClock(vbox, cfg, agent, offset ?? 0)
 
         // VM の中に ffmpeg を置く（同じ大きさのファイルがあれば入力エージェントがダウンロードしない）
         for (const f of ffmpegFiles) desk.offer(f.name, f.file)

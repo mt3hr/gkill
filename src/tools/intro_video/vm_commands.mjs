@@ -183,7 +183,7 @@ export function unattendedArgs(cfg, { iso, passwordFile, imageIndex = null, scri
 
 // 入力エージェント（vm/agent.ps1）のバージョン。ping の version がこれより古ければ、撮影の前にファイル受け渡しサーバーから入れ替える。
 // agent.ps1 の命令を足したり変えたりしたら、agent.ps1 の ping の version と一緒に上げる
-export const AGENT_VERSION = 14
+export const AGENT_VERSION = 17
 
 // VM の中で録る ffmpeg の引数。VirtualBox の録画は、ホストが描くマウスカーソルを映さず、Hyper-V の上では
 // 画面の更新も届かなかった（最初の1コマのまま）。gdigrab で VM の中の画面を取る。
@@ -372,6 +372,26 @@ export function biosTimeOffsetMs(target, nowMs) {
     const targetMs = Date.parse(target)
     if (Number.isNaN(targetMs)) throw new Error(`日付として読めません: ${target}`)
     return targetMs - nowMs
+}
+
+// VM の中の Windows の時計を合わせる PowerShell（管理者の権限が要るので、入力エージェントから実行する）。
+// 動いたまま取ったスナップショットは、戻すと時計も取ったときの時刻に戻り、BIOS の時計のずれ（biosTimeOffsetMs）は効かない。
+// 時計が何日も進むと Windows Update がすぐ動き出し、VM が重くなって操作も AI の検索も間に合わなくなるので、先に更新元へつながらなくする。
+// サービスを無効にするだけでは Windows が十数秒で元に戻し、自動更新を止めるポリシー（boot.ps1）は Defender の定義と
+// Store のアプリの更新には効かなかった。VM の中だけの設定で、スナップショットを戻せば元に戻る
+export function guestClockScript(targetMs) {
+    if (!Number.isSafeInteger(targetMs)) throw new Error(`時刻（ms）として読めません: ${targetMs}`)
+    return [
+        "$update = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate'",
+        "$store = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\WindowsStore'",
+        'foreach ($key in $update, "$update\\AU", $store) { if (-not (Test-Path $key)) { New-Item -Path $key -Force | Out-Null } }',
+        "foreach ($name in 'WUServer', 'WUStatusServer') { Set-ItemProperty -Path $update -Name $name -Value 'http://127.0.0.1:9' }",
+        'Set-ItemProperty -Path $update -Name DoNotConnectToWindowsUpdateInternetLocations -Value 1 -Type DWord',
+        'Set-ItemProperty -Path "$update\\AU" -Name UseWUServer -Value 1 -Type DWord',
+        'Set-ItemProperty -Path $store -Name AutoDownload -Value 2 -Type DWord',
+        'Stop-Service -Name UsoSvc, wuauserv -Force -ErrorAction SilentlyContinue',
+        `Set-Date -Date ([DateTimeOffset]::FromUnixTimeMilliseconds(${targetMs}).LocalDateTime)`,
+    ].join('\n')
 }
 
 // showvminfo --machinereadable の出力（key="value" の行）を読む
