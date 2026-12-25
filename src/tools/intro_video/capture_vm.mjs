@@ -13,7 +13,7 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium } from '@playwright/test'
-import { AGENT_VERSION, SAMPLE_DATA_ASSET, VM_DEFAULTS, agentUpdateScript, biosTimeOffsetMs, encodePowerShell, guestAuthArgs, guestRecordArgs, sampleDataReplaceScript, snapshotForLang } from './vm_commands.mjs'
+import { AGENT_VERSION, LOCAL_SAMPLE_DATA, VM_DEFAULTS, agentUpdateScript, biosTimeOffsetMs, encodePowerShell, guestAuthArgs, guestRecordArgs, sampleDataReplaceScript, snapshotForLang } from './vm_commands.mjs'
 import { createVBox, powerOffVm, runWhenUnlocked, waitFor } from './vbox.mjs'
 import { connectAgent, createInput, waitForAgent } from './agent_client.mjs'
 import { alignToRecording, createTimeline, fastForward, runScenes } from './timeline.mjs'
@@ -57,7 +57,7 @@ export function parseCaptureArgs(argv) {
     }
     if (!options.script || !/^[a-z0-9_]+$/.test(options.script)) throw new Error('--script <名前>（scripts/ の下のファイル名。英小文字・数字・_）を指定してください')
     if (!TTS_LANGS.includes(options.lang)) throw new Error(`--lang は ${TTS_LANGS.join(' / ')} のどれかです: ${options.lang}`)
-    if (options.sampleData !== null && !SAMPLE_DATA_ASSET.test(path.basename(options.sampleData ?? ''))) {
+    if (options.sampleData !== null && !LOCAL_SAMPLE_DATA.test(path.basename(options.sampleData ?? ''))) {
         throw new Error(`--sample_data は gkill_sample_data_<バージョン>.zip を指定してください: ${options.sampleData}`)
     }
     return options

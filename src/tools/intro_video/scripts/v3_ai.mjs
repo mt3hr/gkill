@@ -26,7 +26,7 @@ const INSTALLER_DIR = path.join(REPO_ROOT, 'build', 'installer', 'out')
 const FAST = { wait: 4, answer: 8, install: 8 }
 
 // 言語ごとの文言（Windows・エクスプローラー・Inno Setup の表示と、Claude に聞く文。聞く文はサンプルデータの旅行の年月に合わせる）
-const LABELS = {
+export const LABELS = {
     ja: {
         claudeWindow: '^Claude$',
         explorerWindow: 'gkill_sample_data - エクスプローラー$',
@@ -35,10 +35,10 @@ const LABELS = {
         consoleWindow: 'cmd\\.exe$',
         startSearch: 'Claude',
         question: '2025年8月の旅行で、カラオケにはいつ行って、いくら使った？',
-        setupItem: '^gkill_setup_[0-9.]+$',
+        setupItem: '^gkill_setup_[0-9.]+(-dev)?$',
         setupLanguageWindow: 'セットアップに使用する言語の選択',
         setupLanguageOk: 'OK',
-        setupWindow: '^gkill [0-9.]+ セットアップ$',
+        setupWindow: '^gkill [0-9.]+(-dev)? セットアップ$',
         setupNext: '次へ(N)',
         setupInstall: 'インストール(I)',
         setupAiPage: '^AI 連携（MCP）$',
@@ -55,10 +55,10 @@ const LABELS = {
         consoleWindow: 'cmd\\.exe$',
         startSearch: 'Claude',
         question: 'On my August 2025 trip, when did I go to karaoke and how much did I spend?',
-        setupItem: '^gkill_setup_[0-9.]+$',
+        setupItem: '^gkill_setup_[0-9.]+(-dev)?$',
         setupLanguageWindow: 'Select Setup Language',
         setupLanguageOk: 'OK',
-        setupWindow: '^Setup - gkill [0-9.]+$',
+        setupWindow: '^Setup - gkill [0-9.]+(-dev)?$',
         setupNext: 'Next',
         setupInstall: 'Install',
         setupAiPage: '^AI connection \\(MCP\\)$',
@@ -156,10 +156,10 @@ function at(origin, point) {
     return { x: origin.x + point.x, y: origin.y + point.y }
 }
 
-// 撮るバージョンのインストーラー（いちばん新しいもの）
+// 撮るバージョンのインストーラー（いちばん新しいもの）。公開の前の下見では、開発版（-dev）のものも使う
 function installerFile() {
     const found = fs.existsSync(INSTALLER_DIR)
-        ? fs.readdirSync(INSTALLER_DIR).filter((name) => /^gkill_setup_[0-9.]+\.exe$/.test(name))
+        ? fs.readdirSync(INSTALLER_DIR).filter((name) => /^gkill_setup_[0-9.]+(-dev)?\.exe$/.test(name))
             .map((name) => path.join(INSTALLER_DIR, name))
             .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)
         : []

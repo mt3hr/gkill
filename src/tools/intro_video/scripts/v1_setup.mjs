@@ -7,6 +7,7 @@
 //   - Edge の枠・エクスプローラー・インストーラーは UI Automation の名前（言語ごとの文言は LABELS）
 //   - SmartScreen・添付ファイルの警告は UI Automation から見えない（権限の高いウィンドウ）ので、
 //     画面の座標で押す（VM の画面の大きさは仕様値で固定。ウィンドウは画面の中央に出る）
+import { RECORD_COUNT } from '../sample_data.mjs'
 import { passToolsPage } from '../setup_wizard.mjs'
 import { waitFor } from '../vbox.mjs'
 
@@ -42,7 +43,7 @@ const LABELS = {
         // UI Automation から見えないウィンドウは、前面のウィンドウの名前で出たのを確かめる
         attachmentWarningTitle: 'セキュリティの警告$',
         // 記録ビューの下のバー。記録を読み終えると件数が出る（読み込み中は「取得中」）
-        recordCount: /^[0-9]+件のアイテム$/,
+        recordCount: RECORD_COUNT.ja,
     },
     // インストーラーの文言は Inno Setup の Default.isl と gkill.iss の値（& と「 >」を除いたもの。UI Automation の名前）、gkill の文言は src/locales/en.json の値
     en: {
@@ -65,7 +66,7 @@ const LABELS = {
         extractWindow: 'Extract Compressed (Zipped) Folders',
         extractButton: 'Extract',
         attachmentWarningTitle: 'Security Warning$',
-        recordCount: /^[0-9]+ items$/,
+        recordCount: RECORD_COUNT.en,
     },
 }
 

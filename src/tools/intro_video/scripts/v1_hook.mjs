@@ -9,7 +9,7 @@ import { waitFor } from '../vbox.mjs'
 const PERIOD = { start: '2025-08-09', end: '2025-08-14' }
 
 // 言語ごとの UI の文言（gkill のライフログビューの表示）
-const LABELS = {
+export const LABELS = {
     ja: {
         period: '期間',
         startDate: '開始日付',

@@ -29,6 +29,10 @@ import {
 } from '../intro_video/narration.mjs'
 import { parseTtsArgs } from '../intro_video/tts.mjs'
 import { passToolsPage } from '../intro_video/setup_wizard.mjs'
+import { RECORD_COUNT } from '../intro_video/sample_data.mjs'
+import { LABELS as HOOK_LABELS } from '../intro_video/scripts/v1_hook.mjs'
+import { LABELS as TOUR_LABELS } from '../intro_video/scripts/v2_tour.mjs'
+import { LABELS as AI_LABELS } from '../intro_video/scripts/v3_ai.mjs'
 import { stampNarrationDigests, withNarrationHolds } from '../intro_video/capture_vm.mjs'
 import { HYPERVISOR_SWITCHES, afterMessage, beforeMessage, createHypervisorNotice, parseHostState } from '../intro_video/host_hypervisor.mjs'
 
@@ -233,6 +237,67 @@ describe('vm_commands', () => {
     })
 })
 
+// 台本は画面の要素を文言で探す。gkill か Vuetify の文言だけが変わると、公開した後の撮る日に初めて止まるので、ここで食い違いを見つける
+describe('台本が探す画面の文言', () => {
+    const root = path.resolve(__dirname, '..', '..', '..')
+    const locale = (lang) => JSON.parse(fs.readFileSync(path.join(root, 'src', 'locales', `${lang}.json`), 'utf8'))
+    const KEYS = {
+        switchToDetail: 'SWITCH_TO_DETAIL_VIEW_TITLE',
+        lifelogTitle: 'RYKV_APP_NAME',
+        dashboard: 'DASHBOARD_APP_NAME',
+        situation: 'PLAYING_TIMEIS_QUERY_TITLE',
+        situationKeyword: 'PLAYING_TIMEIS_QUERY_KEYWORD_TITLE',
+        search: 'SEARCH_TITLE',
+        period: 'CALENDAR_QUERY_TITLE',
+        startDate: 'CALENDAR_QUERY_START_DATE_TITLE',
+        endDate: 'CALENDAR_QUERY_END_DATE_TITLE',
+        calendarTab: 'KYOU_CALENDAR_DISPLAY_CALENDAR_TITLE',
+        dayView: 'KYOU_CALENDAR_VIEW_DAY_TITLE',
+        noResults: 'NO_RESULTS_MESSAGE',
+        place: 'MAP_QUERY_TITLE',
+        range: 'RANGE_TITLE',
+        dnoteSettings: 'EDIT_DNOTE_TITLE',
+        loading: 'DNOTE_GETTING_DATA',
+    }
+    const ADD_MENU_KEYS = ['ADD_DNOTE_ITEM_MENU_TITLE', 'ADD_DNOTE_LIST_MENU_TITLE', 'ADD_DNOTE_TREND_GRAPH_MENU_TITLE', 'ADD_DNOTE_CORRELATION_GRAPH_MENU_TITLE']
+    // gkill の文言ではないもの（サンプルデータの値・Google マップ）と、下の別のテストで見るもの
+    const NOT_GKILL = ['situationWord', 'expense', 'cameraControl', 'zoomOut', 'recordCount', 'dnoteAddMenu', 'monthPicker', 'month', 'yearPicker', 'previousYear', 'day']
+
+    test.each([['v1_hook', HOOK_LABELS], ['v2_tour', TOUR_LABELS]])('%s の文言は src/locales と同じ', (_name, table) => {
+        for (const lang of ['ja', 'en']) {
+            for (const [label, value] of Object.entries(table[lang])) {
+                if (NOT_GKILL.includes(label)) continue
+                expect(KEYS, `${label} の文言のキーを KEYS に足す`).toHaveProperty(label)
+                const text = locale(lang)[KEYS[label]]
+                if (value instanceof RegExp) expect(text, `${lang} ${label}`).toMatch(value)
+                else expect(value, `${lang} ${label}`).toBe(text)
+            }
+        }
+        if (table.ja.dnoteAddMenu) {
+            for (const lang of ['ja', 'en']) expect(table[lang].dnoteAddMenu).toEqual(ADD_MENU_KEYS.map((key) => locale(lang)[key]))
+        }
+    })
+
+    test('件数は、行と記録の数が同じときも違うときも読める', () => {
+        for (const lang of ['ja', 'en']) {
+            const text = locale(lang)
+            expect(`12${text.N_COUNT_ITEMS_TITLE}`).toMatch(RECORD_COUNT[lang])
+            expect(text.N_ROWS_N_ITEMS_TITLE.replace('{0}', '34').replace('{1}', '12')).toMatch(RECORD_COUNT[lang])
+            expect(text.NO_RESULTS_MESSAGE).not.toMatch(RECORD_COUNT[lang])
+        }
+    })
+
+    test('日付選びの読み上げ名は、Vuetify の訳と同じ', async () => {
+        const vuetify = await import('vuetify/locale')
+        for (const [lang, month, year] of [['ja', '12月', '2026年'], ['en', 'Dec', '2026']]) {
+            const names = vuetify[lang].datePicker.ariaLabel
+            expect(`${month}, ${names.selectMonth}`).toMatch(TOUR_LABELS[lang].monthPicker)
+            expect(TOUR_LABELS[lang].yearPicker.exec(`${year}, ${names.selectYear}`)?.[1]).toBe('2026')
+            expect(TOUR_LABELS[lang].previousYear).toBe(names.previousYear)
+        }
+    })
+})
+
 describe('インストーラーの「追加ツール」のページ', () => {
     const labels = { setupWindow: '^ウィンドウ$', setupToolsPage: '^追加ツール$', setupNext: '次へ(N)', setupInstall: 'インストール(I)' }
 
@@ -274,6 +339,14 @@ describe('インストーラーの「追加ツール」のページ', () => {
         const { ctx, clicks } = fakeWizard([['インストール準備完了', 'インストール(I)']])
         await passToolsPage(ctx, labels, { factor: 4, showMs: 0 })
         expect(clicks).toEqual([])
+    })
+
+    test('3本目は、公開したバージョンでも開発版でもインストーラーを探せる（公開の前に下見をするため）', () => {
+        for (const version of ['1.2.3', '1.2.3-dev']) {
+            for (const lang of ['ja', 'en']) expect(`gkill_setup_${version}`).toMatch(new RegExp(AI_LABELS[lang].setupItem))
+            expect(`gkill ${version} セットアップ`).toMatch(new RegExp(AI_LABELS.ja.setupWindow))
+            expect(`Setup - gkill ${version}`).toMatch(new RegExp(AI_LABELS.en.setupWindow))
+        }
     })
 
     test('台本が探すページの見出しは、gkill.iss の文言と同じ（文言だけ変えると、撮る日に初めて止まる）', () => {
@@ -1008,6 +1081,8 @@ describe('YouTube 用の一式', () => {
         expect(() => captureVersion([of('v1_hook', '9.9.9'), of('v2_tour', '9.9.8')])).toThrow('そろっていません')
         expect(() => captureVersion([{ take: 'v1_setup' }])).toThrow('記録がありません')
         expect(() => captureVersion([{ take: 'v2_tour', sampleData: 'unknown' }])).toThrow('v2_tour')
+        // 公開の前の下見（開発版）で撮ったテイクが残っていたら、公開したバージョンと取り違えずに止まる
+        expect(() => captureVersion([of('v1_hook', '9.9.9'), of('v2_tour', '9.9.9-dev')])).toThrow('開発版')
     })
 })
 
@@ -1036,6 +1111,9 @@ describe('引数', () => {
         const zipArg = path.join('build', 'video', 'gkill_sample_data_9.9.9.zip')
         expect(parseCaptureArgs(['--script', 'v2_tour', '--sample_data', zipArg]).sampleData).toBe(zipArg)
         expect(() => parseCaptureArgs(['--script', 'v2_tour', '--sample_data', 'other.zip'])).toThrow('--sample_data')
+        // 公開の前の下見では開発版の zip も使える
+        expect(parseCaptureArgs(['--script', 'v2_tour', '--sample_data', 'gkill_sample_data_9.9.9-dev.zip']).sampleData).toBe('gkill_sample_data_9.9.9-dev.zip')
+        expect(sampleDataReplaceScript(VM_DEFAULTS, `${VM_DEFAULTS.guestDir}\\sample_zip\\gkill_sample_data_9.9.9-dev.zip`)).toContain('gkill_sample_data_9.9.9-dev.zip')
         expect(() => parseCaptureArgs(['--script', '../x'])).toThrow('--script')
         expect(() => parseCaptureArgs(['--script', 'smoke', '--fps', '60'])).toThrow('不明な引数')
     })

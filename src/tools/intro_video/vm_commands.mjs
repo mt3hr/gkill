@@ -221,6 +221,8 @@ export function agentUpdateScript(cfg, files) {
 
 // サンプルデータの zip（GitHub のリリースの資産。名前にバージョンが入る）
 export const SAMPLE_DATA_ASSET = /^gkill_sample_data_[0-9.]+\.zip$/
+// 撮る直前に入れ替える zip（手元のファイル）。公開の前の下見では、開発版（-dev）のものも使う
+export const LOCAL_SAMPLE_DATA = /^gkill_sample_data_[0-9.]+(-dev)?\.zip$/
 const SAMPLE_DATA_URL = /^https:\/\/github\.com\/mt3hr\/gkill\/releases\/download\/[A-Za-z0-9._-]+\/gkill_sample_data_[0-9.]+\.zip$/
 
 // GitHub の API（releases/latest）の応答から、サンプルデータの zip の名前と URL を選ぶ。
@@ -272,7 +274,7 @@ function sampleDataCheckLines(cfg) {
 // zip は入力エージェントが作業フォルダへダウンロードしたもの。終わりに入った gkill_server のバージョンの行と完了を示す行（sample_data_ok）を出す
 export function sampleDataReplaceScript(cfg, zipGuestPath) {
     const name = zipGuestPath.split('\\').pop()
-    if (!SAMPLE_DATA_ASSET.test(name) || zipGuestPath.includes("'")) throw new Error(`サンプルデータの zip の名前が想定と違います: ${zipGuestPath}`)
+    if (!LOCAL_SAMPLE_DATA.test(name) || zipGuestPath.includes("'")) throw new Error(`サンプルデータの zip の名前が想定と違います: ${zipGuestPath}`)
     return [
         "$ErrorActionPreference = 'Stop'",
         "$ProgressPreference = 'SilentlyContinue'",

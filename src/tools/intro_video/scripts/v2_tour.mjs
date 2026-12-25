@@ -3,7 +3,7 @@
 // 集計（Dnote）→ 集計の項目を変える画面 → カレンダー → 地図までを、本物のマウスで操作する。
 // サンプルデータには Google マップのキーが無く、地図を出すと読み込みのエラーのウィンドウが出るので、ウィンドウを閉じるまでは合成で切る（ctx.cut）。
 // 地図の開発用の表示はそのまま映し、説明文で断る
-import { openSampleData } from '../sample_data.mjs'
+import { RECORD_COUNT, openSampleData } from '../sample_data.mjs'
 import { waitFor } from '../vbox.mjs'
 
 // 集計する期間と、カレンダーで見せる日（サンプルデータの旅行の日付。サンプルデータの値）
@@ -15,7 +15,7 @@ const PLACE = { lat: 35.103, lng: 139.078, overviewZoom: 7, zoomInSteps: 4, radi
 const FAST = { wait: 4, heavy: 16 }
 
 // 言語ごとの UI の文言（gkill と Vuetify の日付選びの表示）
-const LABELS = {
+export const LABELS = {
     ja: {
         switchToDetail: '詳細表示に切り替える',
         lifelogTitle: 'ライフログビュー',
@@ -26,17 +26,17 @@ const LABELS = {
         situationWord: 'カラオケ',
         search: '検索',
         period: '期間',
-        // Vuetify の日付選びの読み上げ名（gkill は Vuetify の文言を訳していないので英語が混ざる）
-        monthPicker: /月, Select month$/,
+        // Vuetify の日付選びの読み上げ名（文言は Vuetify の訳。gkill の表示言語に従う）
+        monthPicker: /月, 月を選択$/,
         month: (m) => `${m}月`,
-        yearPicker: /^([0-9]+)年, Select year$/,
-        previousYear: 'Previous year',
+        yearPicker: /^([0-9]+)年, 年を選択$/,
+        previousYear: '前の年',
         day: (y, m, d) => new RegExp(`^${y}年${m}月${d}日`),
         loading: /データ取得中/,
         calendarTab: 'カレンダー',
         dayView: '日',
         expense: '支出',
-        recordCount: /^[0-9]+件のアイテム$/,
+        recordCount: RECORD_COUNT.ja,
         noResults: '対象なし',
         // 場所で絞り込む欄と、Google マップの操作の読み上げ名（Google マップの文言。地図の表示言語に従う）
         place: '場所',
@@ -66,7 +66,7 @@ const LABELS = {
         calendarTab: 'Calendar',
         dayView: 'Day',
         expense: '支出',
-        recordCount: /^[0-9]+ items$/,
+        recordCount: RECORD_COUNT.en,
         noResults: 'No items',
         place: 'Location',
         range: 'Range',
@@ -87,7 +87,7 @@ function sleep(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-// 一覧の下の件数（「N件のアイテム」）。集計を開く前は一覧の1つだけ
+// 一覧の下の件数（RECORD_COUNT）。集計を開く前は一覧の1つだけ
 async function recordCount(ctx) {
     return (await ctx.page.getByText(labels(ctx).recordCount).first().innerText()).trim()
 }
@@ -127,7 +127,7 @@ async function scrollList(ctx, ticks) {
     }
 }
 
-// 一覧の下の表示（「N件のアイテム」か「対象なし」）。読み込み中は空
+// 一覧の下の表示（件数か「対象なし」）。読み込み中は空
 async function listState(ctx) {
     const l = labels(ctx)
     const shown = ctx.page.getByText(l.recordCount).or(ctx.page.getByText(l.noResults, { exact: true }))

@@ -42,6 +42,8 @@ export function captureVersion(timelines) {
         if (sampleData === undefined || sampleData === null) continue
         const match = /^gkill_server:\s*v?(\d+\.\d+\.\d+)\b/m.exec(sampleData)
         if (!match) throw new Error(`${take} の timeline.json の sampleData からバージョンを読めません: ${sampleData}`)
+        // 公開の前の下見で撮ったもの。公開したバージョンと取り違えないように止める
+        if (/^-dev\b/.test(sampleData.slice(match.index + match[0].length))) throw new Error(`${take} は開発版の gkill で撮ったものです。公開したバージョンで撮り直してください: ${match[0]}-dev`)
         versions.add(match[1])
     }
     if (versions.size !== 1) throw new Error(versions.size === 0 ? '撮影に使ったバージョンの記録がありません' : `撮影に使ったバージョンがそろっていません: ${[...versions].join(' / ')}`)

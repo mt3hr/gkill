@@ -229,6 +229,16 @@ node src/tools/intro_video/compose.mjs --join v1 --lang ja
   ffmpeg は成功したまま途中から映像が崩れるので、つなぐ前に ffprobe の値（`extradata_hash` まで）を比べ、違えば止める。字幕は各テイクの合成が残す
   `work/cues.json` を、前のテイクの実際の長さの分だけずらしてつなぐ
 
+## 公開の前に、台本を下見する
+
+画面が変わったリリースでは、公開した後の撮影が止まらないように、公開の前に開発版で台本を通しておく。撮ったものは動画に使わない。
+
+- 台本が探す文言（gkill・Vuetify・インストーラー）が今のものと同じかは、`npm run test_tools` が確かめる。押す位置と画面の順は VM で確かめる
+- 2本目と1本目の冒頭部分は、`--sample_data release/gkill_sample_data_<バージョン>-dev.zip` を付けて撮る
+- 3本目は `build/installer/out/` の開発版のインストーラーも使える（`v3_ai.mjs` の `installerFile`）
+- 1本目の本編（`v1_setup`）は GitHub で公開済みの最新版を VM の中でダウンロードするので、公開の前は1つ前のバージョンでしか通せない
+- VM を動かすので、下の「リリース前の AI 連携の検証」と同じ再起動のうちに、検証より先に行う（台本を直すと追跡するファイルが変わり、検証とテストの記録が使えなくなる）
+
 ## 公開したバージョンを撮る
 
 GitHub に公開した後に、公開したものだけを使って撮る。撮るテイクは `compose.mjs` の `VIDEOS`、言語は `tts.mjs` の `TTS_LANGS` の全部。
