@@ -124,7 +124,7 @@ $GKILL_HOME/plugins/{userID}/gkill_plugin_google_locationhistory/
 | `rep_name` | `GoogleLocation` |
 | `provides` | `gpslog` |
 | プロトコルバージョン | `1` |
-| 最小 gkill バージョン | `1.1.14` |
+| 最小 gkill バージョン | `1.1.15` |
 
 ## ファイル構成
 
