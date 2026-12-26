@@ -716,6 +716,32 @@ export function findKyouByText(page: Page, text: string) {
 }
 
 /**
+ * 一覧を先頭から終端まで少しずつ送りながら record を探す。見つかればそこで止まって true、終端まで無ければ false。
+ * 一覧は表示範囲の外の行を描かないので、「ある」も「無い」も、送って見ないと確かめられない。
+ */
+export async function scrollListToRecord(list: Locator, record: Locator): Promise<boolean> {
+  // 送った直後は、前の位置の行がまだ描かれている。描き直しは2〜3コマ後なので、待ってから見る
+  const scrollTo = (from_top: boolean) => list.evaluate(async (element, from_top) => {
+    const before = element.scrollTop
+    // 半分ずつ重ねて送る
+    element.scrollTop = from_top ? 0 : before + element.clientHeight / 2
+    for (let frame = 0; frame < 4; frame++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    }
+    return element.scrollTop <= before
+  }, from_top)
+
+  await scrollTo(true)
+  let found = await record.isVisible()
+  let reached_end = false
+  while (!found && !reached_end) {
+    reached_end = await scrollTo(false)
+    found = await record.isVisible()
+  }
+  return found
+}
+
+/**
  * findKyouByText の待機つきバージョン。
  * リストの描画が終わるまで待ってから locator を返す。
  * 並列実行時は描画が間に合わずに count 0 になることがあるため、
@@ -741,17 +767,7 @@ export async function waitForKyouByText(page: Page, text: string, timeout = 3000
     }
     // 一覧の読み込みがまだ終わっていないこともあるので、見つかるまで先頭からやり直す
     await expect(async () => {
-      await list.evaluate((element) => { element.scrollTop = 0 })
-      let reached_end = false
-      while (!reached_end && !await record.isVisible()) {
-        // 半分ずつ重ねて送り、送った先の行が描かれるのを待つ
-        reached_end = await list.evaluate(async (element) => {
-          const before = element.scrollTop
-          element.scrollTop = before + element.clientHeight / 2
-          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-          return element.scrollTop <= before
-        })
-      }
+      await scrollListToRecord(list, record)
       await expect(record).toBeVisible({ timeout: 1000 })
     }, `一覧を先頭から終端まで見ても見つからない: ${text}`).toPass({ timeout: 20000 })
     return record
