@@ -124,6 +124,19 @@ const CONNECTOR_MENU = {
     switchTo: 680,
 }
 
+// 起動した直後に右上へ出ることがあるお知らせ（「このバージョンの Claude アプリは最新ではありません」など）の「×」（仕様値）。
+// お知らせの文が短いと高さが変わることがあるので、位置に幅を持たせて「×」の形で探す
+const NOTICE_CLOSE = {
+    // 「×」の中心を探す範囲（ウィンドウの左上からの位置）と、中心から斜めの4つの先・縦横のすき間までの距離
+    fromX: 1870,
+    toX: 1890,
+    fromY: 66,
+    toY: 120,
+    arm: 3,
+    // 閉じた後に押す入力欄（「+」の中心からの距離）。「×」を押すと入力欄からカーソルが外れ、続けて文字を打てない
+    input: { x: 200, y: -60 },
+}
+
 // インストーラーのページの見出し（UI Automation の要素）の左上からの位置（仕様値。同じ画面の大きさで測った位置）
 const SETUP_POINTS = {
     ja: {
@@ -202,7 +215,7 @@ async function waitForGone(ctx, target, { timeoutMs = 30000, what } = {}) {
 
 const claudePane = (ctx) => ({ windowMatch: labels(ctx).claudeWindow, name: 'Claude', controlType: 'Pane' })
 
-// Claude Desktop のウィンドウの左上（画面の座標）。調べるのは起動を待つとき（waitClaudeReady。早送りの中）だけにして、あとは使い回す。
+// Claude Desktop のウィンドウの左上（画面の座標）。調べるのは起動を待つとき（waitClaudeReady。録画では切る区間の中）だけにして、あとは使い回す。
 // 問い合わせに数十秒かかることがあり、場面の中で調べると、何も動かない時間がそのまま動画に残る。ウィンドウはいつも最大化で、場所は変わらない
 const claudeOrigins = new WeakMap()
 function claudeOrigin(ctx) {
@@ -270,6 +283,38 @@ export async function connectorListed(ctx, plus) {
     return colors.filter(isBlue).length >= 5
 }
 
+// 右上のお知らせの「×」の中心を探す。無ければ null。中心と斜めの4つの先が黒く、上下左右が空いている形で見分ける
+export async function findNoticeClose(ctx, origin) {
+    const m = NOTICE_CLOSE
+    const left = m.fromX - m.arm, top = m.fromY - m.arm
+    const width = m.toX - m.fromX + m.arm * 2 + 1, height = m.toY - m.fromY + m.arm * 2 + 1
+    const area = []
+    for (let i = 0; i < width * height; i++) area.push([origin.x + left + i % width, origin.y + top + Math.floor(i / width)])
+    const { colors } = await ctx.agent.request('pixels', { points: area })
+    const dark = (x, y) => isDark(colors[(y - top) * width + (x - left)])
+    for (let y = m.fromY; y <= m.toY; y++) {
+        for (let x = m.fromX; x <= m.toX; x++) {
+            if (!dark(x, y)) continue
+            const diagonal = [[-m.arm, -m.arm], [m.arm, m.arm], [m.arm, -m.arm], [-m.arm, m.arm]].filter(([dx, dy]) => dark(x + dx, y + dy))
+            const straight = [[0, -m.arm], [0, m.arm], [-m.arm, 0], [m.arm, 0]].filter(([dx, dy]) => dark(x + dx, y + dy))
+            // 線の太さの中心が偶数の幅のとき、斜めの先の1つか2つは1画素ずれて薄くなる
+            if (diagonal.length >= 2 && straight.length === 0) return { x: origin.x + x, y: origin.y + y }
+        }
+    }
+    return null
+}
+
+// お知らせが出ていれば閉じる（起動のたびに出る）。閉じた後は入力欄を押して、文字を打てる状態に戻す
+async function dismissNotice(ctx) {
+    const origin = claudeOrigin(ctx)
+    const close = await findNoticeClose(ctx, origin)
+    if (!close) return
+    await ctx.input.click(close)
+    await waitFor(async () => !await findNoticeClose(ctx, origin), { timeoutMs: 10000, intervalMs: 500, what: 'Claude Desktop のお知らせが閉じること' })
+    await ctx.input.click(at(await findPlus(ctx, origin), NOTICE_CLOSE.input))
+    await sleep(500)
+}
+
 async function answering(ctx, origin) {
     return isDark(await ctx.agent.request('pixel', at(origin, points(ctx).stopButton)))
 }
@@ -321,11 +366,21 @@ async function launchClaude(ctx) {
 
 // ウィンドウが出てから中身（入力欄）を描き終えるまで少しかかる。起動の途中に UI Automation で探すと、1回の問い合わせが
 // 1分以上返らないことがあるので、すぐに返るプロセスの情報で待ち、描き終えてから探す（前面になるとは限らないので、前面かどうかでは待たない）
-async function waitClaudeReady(ctx) {
+async function waitClaudeWindow(ctx) {
     await waitFor(async () => (await ctx.agent.request('process_count', { name: 'claude' })).windows > 0,
         { timeoutMs: 180000, intervalMs: 500, what: 'Claude Desktop のウィンドウが出ること' })
+}
+
+async function waitClaudeReady(ctx) {
     await sleep(15000)
     await measureClaudeOrigin(ctx)
+    await dismissNotice(ctx)
+}
+
+// 録画の中で起動を待つ。ウィンドウが出るまでは早送り、出てから使えるようになるまで（お知らせを閉じる操作も）は映さずに切る
+async function waitClaudeLaunch(ctx) {
+    await ctx.fastForward(FAST.wait, () => waitClaudeWindow(ctx))
+    await ctx.cut(() => waitClaudeReady(ctx))
 }
 
 // 前面のウィンドウが合うときだけ Alt+F4 で閉じる（前面がデスクトップだと、Windows の終了のウィンドウが出てしまう）。
@@ -359,6 +414,7 @@ export const take = {
             windowStyle: 'Minimized',
         })
         await ctx.agent.request('start_process', { file: 'C:\\Windows\\explorer.exe', args: ['shell:AppsFolder\\Claude_pzs8sxrjxfjjc!Claude'], cwd: 'C:\\' })
+        await waitClaudeWindow(ctx)
         await waitClaudeReady(ctx)
         // 前面になっていないと、タスクバーのアイコンが点滅して映る。何も無い余白を押して前面にする
         await ctx.input.click({ x: 1500, y: 600 })
@@ -417,7 +473,7 @@ export const take = {
                 await launchClaude(ctx)
             },
             async settle(ctx) {
-                await ctx.fastForward(FAST.wait, () => waitClaudeReady(ctx))
+                await waitClaudeLaunch(ctx)
             },
         },
         {
@@ -516,7 +572,7 @@ export const take = {
                 await closeForeground(ctx, l.downloadsWindow, { windowMatch: l.downloadsWindow, nameMatch: l.setupItem, controlType: 'ListItem' })
                 await sleep(800)
                 await launchClaude(ctx)
-                await ctx.fastForward(FAST.wait, () => waitClaudeReady(ctx))
+                await waitClaudeLaunch(ctx)
             },
         },
         {

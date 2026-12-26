@@ -32,7 +32,7 @@ import { passToolsPage } from '../intro_video/setup_wizard.mjs'
 import { RECORD_COUNT } from '../intro_video/sample_data.mjs'
 import { LABELS as HOOK_LABELS } from '../intro_video/scripts/v1_hook.mjs'
 import { LABELS as TOUR_LABELS } from '../intro_video/scripts/v2_tour.mjs'
-import { LABELS as AI_LABELS, connectorListed, findPlus } from '../intro_video/scripts/v3_ai.mjs'
+import { LABELS as AI_LABELS, connectorListed, findNoticeClose, findPlus } from '../intro_video/scripts/v3_ai.mjs'
 import { stampNarrationDigests, withNarrationHolds } from '../intro_video/capture_vm.mjs'
 import { HYPERVISOR_SWITCHES, afterMessage, beforeMessage, createHypervisorNotice, parseHostState } from '../intro_video/host_hypervisor.mjs'
 
@@ -384,6 +384,26 @@ describe('インストーラーの「追加ツール」のページ', () => {
         }) } })
         for (const from of [1218, 1274]) expect(await connectorListed(ctx(from), { x: 654, y: 571 })).toBe(true)
         expect(await connectorListed(ctx(null), { x: 654, y: 571 })).toBe(false)
+    })
+
+    test('Claude Desktop のお知らせの「×」を、高さが変わっても形で見つけ、文字や縦横の線では見つけない', async () => {
+        const ink = { r: 27, g: 27, b: 27 }
+        const paper = { r: 255, g: 255, b: 255 }
+        const ctx = (isInk) => ({ agent: { request: async (_op, { points }) => ({ colors: points.map(([x, y]) => (isInk(x, y) ? ink : paper)) }) } })
+        // 10 画素四方の「×」（中心は偶数の幅なので2画素。撮った画面と同じ形）
+        const cross = (left, top) => (x, y) => {
+            const dx = x - left, dy = y - top
+            return dx >= 0 && dx < 10 && dy >= 0 && dy < 10 && (dx === dy || dx === 9 - dy)
+        }
+        for (const top of [77, 90]) {
+            const found = await findNoticeClose(ctx(cross(1875, top)), { x: 0, y: 0 })
+            expect(Math.abs(found.x - 1879.5)).toBeLessThanOrEqual(1)
+            expect(Math.abs(found.y - (top + 4.5))).toBeLessThanOrEqual(1)
+        }
+        expect(await findNoticeClose(ctx(() => false), { x: 0, y: 0 })).toBeNull()
+        expect(await findNoticeClose(ctx((x) => x === 1880), { x: 0, y: 0 })).toBeNull()
+        expect(await findNoticeClose(ctx((x, y) => y === 82 || x === 1880), { x: 0, y: 0 })).toBeNull()
+        expect(await findNoticeClose(ctx((x, y) => y > 80), { x: 0, y: 0 })).toBeNull()
     })
 
     test('台本が探すページの見出しは、gkill.iss の文言と同じ（文言だけ変えると、撮る日に初めて止まる）', () => {

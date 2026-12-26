@@ -127,6 +127,28 @@ async function scrollList(ctx, ticks) {
     }
 }
 
+// 一覧の画面に見えている写真が全部出るまで待つ（待ちは早送り）。待たないと、写真の枠が空のまま「写真が出てくる」と説明してしまう
+async function waitForListPhotos(ctx) {
+    await ctx.fastForward(FAST.wait, () => waitFor(() => ctx.page.locator('.kyou_list_view img.kyou_image').evaluateAll((images) => {
+        const shown = images.filter((el) => {
+            const box = el.getBoundingClientRect()
+            return box.width > 0 && box.bottom > 0 && box.top < window.innerHeight
+        })
+        return shown.length !== 0 && shown.every((el) => el.complete && el.naturalWidth > 0)
+    }), { timeoutMs: 120000, intervalMs: 200, what: '一覧の写真が出ること' }))
+}
+
+// カレンダーの打刻は、記録の中身を読み終えるまで出ない。上端の読み込み中のバーが消えて、しばらく出なくなるまで待つ。
+// 早送りの区間の中からも呼ぶので、ここでは早送りにしない
+async function waitForCalendarEvents(ctx) {
+    const loading = ctx.page.locator('.kyou_calendar_view .v-progress-linear--active')
+    let since = Date.now()
+    await waitFor(async () => {
+        if ((await loading.count()) !== 0) since = Date.now()
+        return Date.now() - since >= 1500
+    }, { timeoutMs: 180000, intervalMs: 200, what: 'カレンダーの打刻が出ること' })
+}
+
 // 一覧の下の表示（件数か「対象なし」）。読み込み中は空
 async function listState(ctx) {
     const l = labels(ctx)
@@ -276,6 +298,8 @@ export const take = {
                 await searchAndWait(ctx, checked)
                 await sleep(1200)
                 await scrollList(ctx, 5)
+                await waitForListPhotos(ctx)
+                await sleep(2000)
             },
         },
         {
@@ -435,7 +459,7 @@ export const take = {
                     await pickDate(ctx, picker, { year: PERIOD.year, month: PERIOD.month, day: PERIOD.calendarDay })
                     const pad = (n) => String(n).padStart(2, '0')
                     await panel.getByRole('button', { name: new RegExp(`^${PERIOD.year}/${pad(PERIOD.month)}/`) }).waitFor({ timeout: 30000 })
-                    await sleep(1000)
+                    await waitForCalendarEvents(ctx)
                 })
             },
         },
@@ -450,6 +474,7 @@ export const take = {
                 await ctx.input.click(panel.locator('.v-select'))
                 await sleep(600)
                 await ctx.input.click(page.getByRole('option', { name: l.dayView, exact: true }))
+                await ctx.fastForward(FAST.wait, () => waitForCalendarEvents(ctx))
                 await sleep(3000)
             },
             // 説明を読み終えたらカレンダーを閉じて地図を開く。開いてからエラーのウィンドウを閉じるまでは切る

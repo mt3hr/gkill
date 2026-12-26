@@ -41,7 +41,7 @@
             ],
             "notes": [
                 "When you ask a question, the records the AI reads to answer it are sent to that AI service.",
-                "The Claude Desktop screens and the sample records are in Japanese.",
+                "The sample records are in Japanese.",
                 "gkill is developed by an individual and is not affiliated with Anthropic."
             ]
         }

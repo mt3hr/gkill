@@ -366,12 +366,15 @@ export const take = {
                 await sleep(800)
                 await ctx.input.click(p.attachmentRun)
                 // サンプルデータの待受は 127.0.0.1 だけなので、ファイアウォールの確認は出ない
-                // サーバの起動と記録の読み込みを待つ間も早送り。読み終わった一覧は普通の速さで見せる
-                await ctx.fastForward(FAST.wait, async () => {
+                // バッチのウィンドウを少し見せたら、サーバが応答するまでは映さずに切る。バッチはサーバの起動より先にブラウザを開くので、
+                // 遅い VM では Edge の「このページに到達できません」が映ることがある（サーバが応答すると自動で開き直す）
+                await sleep(3000)
+                await ctx.cut(async () => {
                     await usePage(ctx, /:8888\//, { timeoutMs: 180000 })
                     await ctx.page.waitForURL(/simple_record_view/, { timeout: 60000 })
-                    await ctx.page.getByText(l.recordCount).first().waitFor({ timeout: 120000 })
                 })
+                // 記録の読み込みを待つ間は早送り。読み終わった一覧は普通の速さで見せる
+                await ctx.fastForward(FAST.wait, () => ctx.page.getByText(l.recordCount).first().waitFor({ timeout: 120000 }))
                 await sleep(2000)
             },
         },
