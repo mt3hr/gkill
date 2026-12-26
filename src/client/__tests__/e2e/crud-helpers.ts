@@ -742,6 +742,22 @@ export async function scrollListToRecord(list: Locator, record: Locator): Promis
 }
 
 /**
+ * container の中の「実行中」の一覧に、その打刻がある（ない）こと。
+ *
+ * 一覧には並行して動くほかのテストの打刻も並び、表示範囲（2行ほど）の外の行は描かれない。
+ * 見えている行だけで判定すると、あるのに「無い」、残っているのに「消えた」となるので、最後まで送って確かめる。
+ * 最初の検索の前と読み直しの間は一覧が空なので、検索が終わっているときだけ見る。
+ */
+export async function expectInPlayingList(container: Locator, label: string, exists: boolean, message: string): Promise<void> {
+  const view = container.locator('.playing_timeis_view_wrap[data-gkill-view-ready]')
+  const record = view.locator('.kyou_list_view .kyou_view_root').filter({ hasText: label }).first()
+  await expect(async () => {
+    await expect(view).toHaveAttribute('data-gkill-view-ready', 'true', { timeout: 1000 })
+    expect(await scrollListToRecord(view.locator('.kyou_list_view'), record)).toBe(exists)
+  }, message).toPass({ timeout: 30000 })
+}
+
+/**
  * findKyouByText の待機つきバージョン。
  * リストの描画が終わるまで待ってから locator を返す。
  * 並列実行時は描画が間に合わずに count 0 になることがあるため、

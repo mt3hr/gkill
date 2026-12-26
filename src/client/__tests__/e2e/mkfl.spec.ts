@@ -1,8 +1,8 @@
-import { test, expect, type Locator } from '@playwright/test'
+import { test, expect } from '@playwright/test'
 import { checkGkillServer, checkGkillApiViaVite } from './check-server'
 import { loginAsAdmin } from './helpers'
 import {
-  clickFabButton, makeUniqueLabel, navigateToRykv, scrollListToRecord, searchByKeyword, submitKftlText,
+  clickFabButton, expectInPlayingList, makeUniqueLabel, navigateToRykv, searchByKeyword, submitKftlText,
 } from './crud-helpers'
 
 let apiReachable = false
@@ -11,21 +11,6 @@ test.beforeAll(async () => {
   test.skip(!alive, 'gkill server is not running')
   apiReachable = await checkGkillApiViaVite()
 })
-
-/**
- * 実行中の一覧に、その打刻がある（ない）こと。
- *
- * 一覧には並行して動くほかのテストの打刻も並び、表示範囲（2行ほど）の外の行は描かれない。
- * 見えている行だけで判定すると、あるのに「無い」、残っているのに「消えた」となるので、最後まで送って確かめる。
- * 読み直しの間は一覧が空になるので、読み込み中のマークが消えてから見る。
- */
-async function expectInPlayingList(container: Locator, label: string, exists: boolean, message: string): Promise<void> {
-  const record = container.locator('.kyou_list_view .kyou_view_root').filter({ hasText: label }).first()
-  await expect(async () => {
-    await expect(container.locator('.kyou_list_view_card > .v-overlay--active')).toHaveCount(0, { timeout: 1000 })
-    expect(await scrollListToRecord(container.locator('.kyou_list_view'), record)).toBe(exists)
-  }, message).toPass({ timeout: 30000 })
-}
 
 test.describe('MKFL Page', () => {
   test.beforeEach(async ({ page }) => {
@@ -75,14 +60,14 @@ test.describe('MKFL Dialog', () => {
     await expect(mkfl, '打刻メモ帳ダイアログが開かない').toHaveCount(1, { timeout: 30000 })
     await expectInPlayingList(mkfl, label, true, '実行中の一覧に打刻が出ない')
 
+    // 終了時刻は画面を開いた時刻。同じ秒のうちに押しても一覧から消えることを見たいので、秒が変わった直後に開く
+    // （サーバは終了時刻と同じ秒も実行中に含めるので、以前は開いてすぐ押すと一覧に残っていた）
+    const waiting_second = Math.floor(Date.now() / 1000)
+    await expect.poll(() => Math.floor(Date.now() / 1000), { intervals: [20] }).toBeGreaterThan(waiting_second)
     await mkfl.locator('.v-card').filter({ hasText: label }).last()
       .locator('button').filter({ hasText: '終了' }).first().click()
     const end_dialog = page.locator('.gkill-floating-dialog').filter({ hasNot: page.locator('textarea.kftl_text_area') })
     await expect(end_dialog, '終了ダイアログが開かない').toHaveCount(1, { timeout: 15000 })
-    // 終了時刻は画面を開いた時刻で、実行中かどうかは秒単位で比べる（終了時刻と同じ秒は、まだ実行中に入る）。
-    // 同じ秒のうちに一覧を取り直すと、終了した打刻が残るので、次の秒になってから押す
-    const opened_second = Math.floor(Date.now() / 1000)
-    await expect.poll(() => Math.floor(Date.now() / 1000), { intervals: [100] }).toBeGreaterThan(opened_second)
     await end_dialog.locator('.gkill-dialog-actions button').filter({ hasText: '終了' }).first().click()
 
     // 終了ダイアログが閉じ、一覧の再取得が終わって打刻が消えるまで待つ（漏れた go(-1) はこの間に発火していた）

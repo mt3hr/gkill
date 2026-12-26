@@ -3,7 +3,7 @@ import { checkGkillServer, checkGkillApiViaVite } from './check-server'
 import { loginAsAdmin } from './helpers'
 import {
   submitKftlText, navigateToRykv, navigateToPlaying,
-  makeUniqueLabel, expectPageToContainText, expectPageNotToContainText,
+  makeUniqueLabel, expectInPlayingList,
 } from './crud-helpers'
 
 let apiReachable = false
@@ -30,13 +30,13 @@ test.describe('KFTL TimeIs End Flows', () => {
     const label = makeUniqueLabel('timeis_end_title')
     await submitKftlText(page, `ーた\n${label}`)
     await navigateToPlaying(page)
-    await expectPageToContainText(page, label)
+    await expectInPlayingList(page.locator('#app'), label, true, '始めた打刻が実行中の一覧に出ない')
 
     // End it by title
     await submitKftlText(page, `ーえ\n${label}`)
     // 終了した打刻は実行中画面から消える
     await navigateToPlaying(page)
-    await expectPageNotToContainText(page, label)
+    await expectInPlayingList(page.locator('#app'), label, false, '終了した打刻が実行中の一覧に残っている')
     await navigateToRykv(page)
     const app = page.locator('#app')
     await expect(app).toBeVisible()
@@ -48,13 +48,13 @@ test.describe('KFTL TimeIs End Flows', () => {
     const label = makeUniqueLabel('timeis_end_ifexist')
     await submitKftlText(page, `ーた\n${label}`)
     await navigateToPlaying(page)
-    await expectPageToContainText(page, label)
+    await expectInPlayingList(page.locator('#app'), label, true, '始めた打刻が実行中の一覧に出ない')
 
     // End it with "if exists" — should succeed without error
     await submitKftlText(page, `ーいえ\n${label}`)
     // 終了した打刻は実行中画面から消える
     await navigateToPlaying(page)
-    await expectPageNotToContainText(page, label)
+    await expectInPlayingList(page.locator('#app'), label, false, '終了した打刻が実行中の一覧に残っている')
     await navigateToRykv(page)
     const app = page.locator('#app')
     await expect(app).toBeVisible()
@@ -73,13 +73,13 @@ test.describe('KFTL TimeIs End Flows', () => {
     const tagName = makeUniqueLabel('endtag')
     await submitKftlText(page, `。${tagName}\nーた\n${label}`)
     await navigateToPlaying(page)
-    await expectPageToContainText(page, label)
+    await expectInPlayingList(page.locator('#app'), label, true, '始めた打刻が実行中の一覧に出ない')
 
     // End the running TimeIs with that tag
     await submitKftlText(page, `ーたえ\n${tagName}`)
     // 終了した打刻は実行中画面から消える
     await navigateToPlaying(page)
-    await expectPageNotToContainText(page, label)
+    await expectInPlayingList(page.locator('#app'), label, false, '終了した打刻が実行中の一覧に残っている')
     await navigateToRykv(page)
     const app = page.locator('#app')
     await expect(app).toBeVisible()
@@ -92,13 +92,13 @@ test.describe('KFTL TimeIs End Flows', () => {
     const tagName = makeUniqueLabel('endtagie')
     await submitKftlText(page, `。${tagName}\nーた\n${label}`)
     await navigateToPlaying(page)
-    await expectPageToContainText(page, label)
+    await expectInPlayingList(page.locator('#app'), label, true, '始めた打刻が実行中の一覧に出ない')
 
     // End with "if tag exists" — should succeed
     await submitKftlText(page, `ーいたえ\n${tagName}`)
     // 終了した打刻は実行中画面から消える
     await navigateToPlaying(page)
-    await expectPageNotToContainText(page, label)
+    await expectInPlayingList(page.locator('#app'), label, false, '終了した打刻が実行中の一覧に残っている')
     await navigateToRykv(page)
     const app = page.locator('#app')
     await expect(app).toBeVisible()

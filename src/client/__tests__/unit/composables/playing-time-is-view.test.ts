@@ -211,6 +211,44 @@ describe('usePlayingTimeIsView 取り直しを待つ間の操作', () => {
     })
 })
 
+describe('usePlayingTimeIsView 実行中を探す時刻', () => {
+    // サーバ（time_is_repository_*_sqlite3_impl.go の playing_time の条件）と同じ、秒単位・両端を含む比べ方
+    const to_unix = (time: Date) => Math.floor(time.getTime() / 1000)
+    const is_playing = (start_time: Date, end_time: Date | null, playing_time: Date) =>
+        to_unix(playing_time) >= to_unix(start_time) && (end_time === null || to_unix(playing_time) <= to_unix(end_time))
+
+    async function playing_time_after_update(now: Date, last_added_request_time: Date | null = null): Promise<Date> {
+        const { view, get_kyous } = await mount_view([make_row('timeis-1')])
+        if (last_added_request_time) {
+            view.set_last_added_request_time(last_added_request_time)
+        }
+        vi.spyOn(Date, 'now').mockReturnValue(now.getTime())
+        view.crudRelayHandlers.updated_kyou(make_row('timeis-1'))
+        await flushAsync()
+        const requests = get_kyous.mock.calls as unknown as Array<[{ query: { playing_time: Date } }]>
+        expect(requests).toHaveLength(2)
+        return requests[1][0].query.playing_time
+    }
+
+    test('終了と同じ秒に取り直しても、終了した打刻は実行中に入らず、終了していない打刻は入る', async () => {
+        for (const milliseconds of [0, 500, 999]) {
+            const now = new Date(2024, 0, 1, 10, 0, 0, milliseconds)
+            const playing_time = await playing_time_after_update(now)
+            expect(is_playing(START_TIME, OLD_END_TIME, playing_time), `終了から ${milliseconds} ミリ秒後`).toBe(false)
+            expect(is_playing(START_TIME, null, playing_time)).toBe(true)
+            expect(is_playing(OLD_END_TIME, null, playing_time), '同じ秒に始めた打刻').toBe(true)
+            mounted_app?.unmount()
+            vi.restoreAllMocks()
+            reload_api.get_saved_application_config = vi.fn(() => null)
+        }
+    })
+
+    test('メモ帳で少し先の時刻から始めた打刻も、保存した直後の一覧に入る', async () => {
+        const playing_time = await playing_time_after_update(OLD_END_TIME, NEW_END_TIME)
+        expect(is_playing(NEW_END_TIME, null, playing_time)).toBe(true)
+    })
+})
+
 describe('usePlayingTimeIsView 一覧の取り直し', () => {
     test('記録を追加・更新したら一覧を取り直し、親とほかのウィンドウへ知らせる', async () => {
         const bus = create_kyou_change_bus()

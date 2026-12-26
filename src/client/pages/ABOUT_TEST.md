@@ -85,7 +85,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/kftl-dialog.spec.ts` | `/kftl` — メモ帳の本文に複数行を入力でき、保存ボタンが出ること |
 | `src/client/__tests__/e2e/mi-board.spec.ts` | `/mi` — タスクボード。JS エラーが無いこと、画面の幅の変更、列がコンテンツ領域をぴったり埋めること |
 | `src/client/__tests__/e2e/rykv.spec.ts` | `/rykv` — JS エラーチェック、モバイルビューポート、URL の保持 |
-| `src/client/__tests__/e2e/mkfl.spec.ts` | `/mkfl` — 打刻メモ帳。このページで打刻を始めると下の実行中の一覧に出る。打刻メモ帳ダイアログの中で実行中の打刻を終了しても、打刻メモ帳ダイアログは閉じず履歴にも1件だけ残る |
+| `src/client/__tests__/e2e/mkfl.spec.ts` | `/mkfl` — 打刻メモ帳。このページで打刻を始めると下の実行中の一覧に出る。打刻メモ帳ダイアログの中で実行中の打刻を終了しても、打刻メモ帳ダイアログは閉じず履歴にも1件だけ残る。終了の画面を開いてすぐ（同じ秒のうちに）終了しても、実行中の一覧から消える |
 | `src/client/__tests__/e2e/playing.spec.ts` | `/playing` — 実行中（アクティブ打刻一覧） |
 | `src/client/__tests__/e2e/settings.spec.ts` | `/saihate` — 最果て。JS エラーが無いこと |
 | `src/client/__tests__/e2e/kyou-list.spec.ts` | `/kyou` — レコード一覧 |
@@ -104,7 +104,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | ファイル | テスト内容 |
 |---------|-----------|
 | `src/client/__tests__/e2e/kftl-crud.spec.ts` | KFTL経由で全データ型記録 + 画面表示確認 |
-| `src/client/__tests__/e2e/kftl-timeis-end.spec.ts` | TimeIs終了の全4バリエーション（タイトル/タグ × 指定/存在すれば） |
+| `src/client/__tests__/e2e/kftl-timeis-end.spec.ts` | TimeIs終了の全4バリエーション（タイトル/タグ × 指定/存在すれば）。実行中の一覧を最後まで送って、始めた打刻があり、終了した打刻が無いことを確かめる |
 | `src/client/__tests__/e2e/add-dialog-crud.spec.ts` | FAB→追加ダイアログ (Mi/Lantana/Nlog/TimeIs/URLog/KC) + コンテキストメニューからのTag/Text追加 |
 | `src/client/__tests__/e2e/edit-dialog-crud.spec.ts` | 右クリック→編集 (Kmemo/Mi/TimeIs/Nlog/URLog/Tag/Text) + Playing画面でのTimeIs終了、リポスト |
 | `src/client/__tests__/e2e/delete-crud.spec.ts` | 右クリック→削除 (Kmemo/Mi/Nlog/URLog/TimeIs/Tag/Text/ReKyou)。作成→一覧に出る→削除→一覧から消える、を通しで確認 |
@@ -255,7 +255,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/edit-attached-views.test.ts` | 付けたタグ・テキスト・通知の編集。変えていないままなら送らずに理由を出す、同じ ID の新しいバージョンを送る、変更は `requested_reload_kyou` でだけ知らせる（`updated_kyou` は出さない）、断られたら閉じずにもう一度押せる |
 | `src/client/__tests__/unit/composables/kyou-page.test.ts` | 記録1件のページ（`/kyou?kyou_id=…`）。最新の記録を中身とタグまで読むこと、見つからないときの表示、出している記録が変わったときだけ取り直すこと、「類似検索」の開閉 |
 | `src/client/__tests__/unit/composables/page-switch-title.test.ts` | 上のバーの題名から画面を切り替えるメニューとその一覧。どの行き先にも画面があること、ポートの中で開ける4画面、言語を変えるとメニューの文字も変わること |
-| `src/client/__tests__/unit/composables/playing-time-is-view.test.ts` | 打刻メモ帳（実行中の打刻の一覧）の取り直し。1件だけの取り直しでは並びを変えず「終了」の行が「開始」に変わらないこと、失敗しても行を残すこと、ほかのウィンドウの変更を知らせ返さないこと |
+| `src/client/__tests__/unit/composables/playing-time-is-view.test.ts` | 打刻メモ帳（実行中の打刻の一覧）の取り直し。1件だけの取り直しでは並びを変えず「終了」の行が「開始」に変わらないこと、失敗しても行を残すこと、ほかのウィンドウの変更を知らせ返さないこと。終了と同じ秒に取り直しても、終了した打刻が一覧に残らない時刻で探すこと |
 | `src/client/__tests__/unit/composables/saihate-shared-data.test.ts` | 最果てが端末の共有を受け取る処理（ADR-0724）。「保存」を押すまで何も保存しないこと、失敗しても確認待ちに残ること、同じ内容は保存し直すかを尋ねること、保存の結果の知らせ方 |
 | `src/client/__tests__/unit/composables/set-new-password-view.test.ts` | パスワード設定画面。短すぎる・一致しないなどは送らずに理由を出す（短すぎることはサーバでは分からない）、成功したらログイン画面へ移る、断られたら理由を出して残る |
 | `src/client/__tests__/unit/composables/share-kyou-views.test.ts` | 共有リンクの作成と、作った後の変更。送る検索条件と含める内容、開いている一覧の条件を書き換えないこと、断られたら閉じないこと、リンクのコピー |
