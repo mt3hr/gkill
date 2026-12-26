@@ -64,8 +64,13 @@ test('「タスクにする」の下に出る元の記録が、高さ0になら�
   await clickContextMenuItemOn(page, page.locator('.kyou_view_root').filter({ hasText: label }).first(), 'タスクにする')
   const target = page.locator('.gkill-floating-dialog').last().locator('.kyou_view_root').filter({ hasText: label })
   await expect(target).toHaveCount(1, { timeout: 30000 })
-  await target.scrollIntoViewIfNeeded()
-  await expect(target).toBeInViewport({ ratio: 0.5 })
+  // 記録の欄は、開いた後にも高さが変わる（その時刻に実行中だった打刻が、読み込みの後から並ぶ。並行して動くほかのテストの打刻も出る）。
+  // 欄全体のうち見えている割合では判定できないので、本文が全部見えるところまで送れることを、ずれたら送り直しながら確かめる
+  const body = target.getByText(label).first()
+  await expect(async () => {
+    await body.scrollIntoViewIfNeeded({ timeout: 1000 })
+    await expect(body).toBeInViewport({ ratio: 1, timeout: 1000 })
+  }, '元の記録の本文が見えるところまで送れない').toPass({ timeout: 15000 })
 })
 
 test('最初のアカウントの登録画面を、一番下の「登録」までスクロールできる', async ({ page }) => {
