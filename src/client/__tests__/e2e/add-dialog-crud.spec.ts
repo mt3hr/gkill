@@ -4,8 +4,8 @@ import { checkGkillServer, checkGkillApiViaVite } from './check-server'
 import { loginAsAdmin } from './helpers'
 import {
   submitKftlText, navigateToRykv, navigateToMi, navigateToPlaying,
-  makeUniqueLabel, expectPageToContainText, clickFabButton,
-  clickContextMenuItem, clickDialogButton, waitForKyouByText,
+  makeUniqueLabel, expectInPlayingList, expectPageToContainText, clickFabButton,
+  clickContextMenuItem, clickDialogButton, searchByKeyword, waitForKyouByText,
   MENU, SAVE_BUTTON,
 } from './crud-helpers'
 
@@ -15,6 +15,8 @@ import {
  * 以前は追加メニューや入力欄が見つからない場合に `if (await x.count() > 0)` で
  * 何も検証せずに成功していたため、追加が動かなくてもテストは成功したままだった。
  * ここでは各手順を「見つかる前提」にし、追加したものが一覧に出るところまで見る。
+ *
+ * 一覧は見えている行しか描かない。並行して動くほかのテストの記録に押し出されないように、rykv と mi では絞り込んでから見る。
  */
 
 let apiReachable = false
@@ -60,6 +62,7 @@ test.describe('GUI Add Dialog Flows', () => {
     await clickDialogButton(page, SAVE_BUTTON)
 
     await navigateToMi(page)
+    await searchByKeyword(page, label)
     await expectPageToContainText(page, label)
   })
 
@@ -72,6 +75,7 @@ test.describe('GUI Add Dialog Flows', () => {
     await clickDialogButton(page, SAVE_BUTTON)
 
     await navigateToMi(page)
+    await searchByKeyword(page, label)
     await expectPageToContainText(page, label)
   })
 
@@ -83,7 +87,7 @@ test.describe('GUI Add Dialog Flows', () => {
     await clickDialogButton(page, SAVE_BUTTON)
 
     await navigateToPlaying(page)
-    await expectPageToContainText(page, label)
+    await expectInPlayingList(page.locator('#app'), label, true, '始めた打刻が実行中の一覧に出ない')
   })
 
   // 項番28: TimeIs追加(全項目入力)
@@ -95,7 +99,7 @@ test.describe('GUI Add Dialog Flows', () => {
     await clickDialogButton(page, SAVE_BUTTON)
 
     await navigateToPlaying(page)
-    await expectPageToContainText(page, label)
+    await expectInPlayingList(page.locator('#app'), label, true, '始めた打刻が実行中の一覧に出ない')
   })
 
   // 項番30: URLog追加(全項目入力)
@@ -108,6 +112,7 @@ test.describe('GUI Add Dialog Flows', () => {
     await clickDialogButton(page, SAVE_BUTTON)
 
     await navigateToRykv(page)
+    await searchByKeyword(page, label)
     await expectPageToContainText(page, label)
   })
 
@@ -136,6 +141,7 @@ test.describe('GUI Add Dialog Flows', () => {
     await expect(dialog, '保存してもダイアログが閉じない').toBeHidden({ timeout: 30000 })
 
     await navigateToRykv(page)
+    await searchByKeyword(page, label)
     await expectPageToContainText(page, label)
     await expectPageToContainText(page, tagLabel)
   })
@@ -149,6 +155,7 @@ test.describe('GUI Add Dialog Flows', () => {
     await clickDialogButton(page, SAVE_BUTTON)
 
     await navigateToRykv(page)
+    await searchByKeyword(page, label)
     await expectPageToContainText(page, label)
   })
 
@@ -166,6 +173,7 @@ test.describe('GUI Add Dialog Flows', () => {
     await clickDialogButton(page, SAVE_BUTTON)
 
     await navigateToRykv(page)
+    await searchByKeyword(page, label)
     await expectPageToContainText(page, label)
     await expectPageToContainText(page, shop)
   })
@@ -188,6 +196,7 @@ test.describe('GUI Add Dialog Flows', () => {
     await expect(dialog, '保存してもダイアログが閉じない').toBeHidden({ timeout: 15000 })
 
     await navigateToRykv(page)
+    await searchByKeyword(page, shop)
     await expectPageToContainText(page, first_label)
     await expectPageToContainText(page, second_label)
   })
@@ -216,6 +225,7 @@ test.describe('GUI Add Dialog Flows', () => {
 
     await submitKftlText(page, recordLabel)
     await navigateToRykv(page)
+    await searchByKeyword(page, recordLabel)
 
     const record = await waitForKyouByText(page, recordLabel)
     await record.click({ button: 'right', force: true })
@@ -227,6 +237,7 @@ test.describe('GUI Add Dialog Flows', () => {
     await clickDialogButton(page, SAVE_BUTTON)
 
     await navigateToRykv(page)
+    await searchByKeyword(page, recordLabel)
     await expectPageToContainText(page, tagLabel)
   })
 

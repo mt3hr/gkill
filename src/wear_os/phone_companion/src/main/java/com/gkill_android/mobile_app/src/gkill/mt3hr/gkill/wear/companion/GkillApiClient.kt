@@ -265,9 +265,12 @@ class GkillApiClient(
         val tag = "GkillApiClient"
         try {
             // get_kyous with a non-null playing_time (all other filters unused = omitted)
-            val now = java.time.OffsetDateTime.now().format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+            // 現在時刻の1秒後で探す。サーバは秒単位で比べ、終了時刻と同じ秒も実行中に含めるので、
+            // 現在時刻のまま探すと、たったいま終了した打刻が一覧に残る（Web の generate-get-playing-timeis-kyous-query.ts と同じ）
+            val playingTime = java.time.OffsetDateTime.now().plusSeconds(1)
+                .format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME)
             Log.d(tag, "getPlayingTimeis: querying get_kyous")
-            val findQuery = buildPlayingFindQuery(now)
+            val findQuery = buildPlayingFindQuery(playingTime)
             val getKyousBody = JsonObject(mapOf(
                 "session_id" to JsonPrimitive(sessionId),
                 "query" to findQuery,

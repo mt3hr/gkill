@@ -4,7 +4,7 @@ import { checkGkillServer, checkGkillApiViaVite } from './check-server'
 import { loginAsAdmin } from './helpers'
 import {
   submitKftlText, navigateToRykv, navigateToMi, navigateToPlaying,
-  makeUniqueLabel, expectPageToContainText, expectPageNotToContainText,
+  makeUniqueLabel, expectInPlayingList, expectPageToContainText, expectPageNotToContainText,
   clickContextMenuItem, clickDialogButton, waitForKyouByText, waitForAttachedText, openKyouDetailPane,
   searchByKeyword, searchFromSidebar, waitForKyouRowByKindName,
   MENU, SAVE_BUTTON,
@@ -136,6 +136,7 @@ test.describe('GUI Edit Dialog Flows', () => {
       await clickDialogButton(page, SAVE_BUTTON)
 
       await navigateToRykv(page)
+      await searchByKeyword(page, edited)
       await expectPageToContainText(page, edited)
     })
   }
@@ -225,6 +226,8 @@ test.describe('GUI Edit Dialog Flows', () => {
     const label = makeUniqueLabel('timeis_running_end')
     await submitKftlText(page, `ーた\n${label}`)
     await navigateToPlaying(page)
+    // 一覧は見えている行しか描かないので、この打刻の行まで送ってから押す
+    await expectInPlayingList(page.locator('#app'), label, true, '始めた打刻が実行中の一覧に出ない')
 
     // TimeIsのビューは v-card がルートで、タイトルと終了ボタンを同じカードに持つ
     const card = page.locator('.v-card').filter({ hasText: label }).last()

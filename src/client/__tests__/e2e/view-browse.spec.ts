@@ -3,7 +3,7 @@ import { checkGkillServer, checkGkillApiViaVite } from './check-server'
 import { loginAsAdmin } from './helpers'
 import {
   submitKftlText, navigateToRykv, navigateToPlaying,
-  makeUniqueLabel, expectPageToContainText, findKyouByText, clickContextMenuItem, searchByKeyword,
+  makeUniqueLabel, expectInPlayingList, expectPageToContainText, findKyouByText, clickContextMenuItem, searchByKeyword,
 } from './crud-helpers'
 
 let apiReachable = false
@@ -62,6 +62,6 @@ test.describe('View/Browse Flows', () => {
     // expectPageToContainText がリトライしながら待つので、固定sleepは要らない
 
     await navigateToPlaying(page)
-    await expectPageToContainText(page, label)
+    await expectInPlayingList(page.locator('#app'), label, true, '始めた打刻が実行中の一覧に出ない')
   })
 })

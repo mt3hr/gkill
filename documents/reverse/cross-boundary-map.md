@@ -405,7 +405,7 @@ KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UU
 |---|---|---|
 | `/api/login` | `loginWithError()` `login()` | パスワードは SHA-256 の 64 桁 hex（§11） |
 | `/api/get_application_config` | `getKftlTemplateStructJson()` | テンプレートのツリーを取り出す。セッションの生存確認にも使う |
-| `/api/get_kyous` | `getPlayingTimeis()` | 検索条件は `playing_time` だけ |
+| `/api/get_kyous` | `getPlayingTimeis()` | 検索条件は `playing_time`（現在時刻の1秒後）だけ |
 | `/api/get_timeis` | `getPlayingTimeis()` `endTimeis()` | 履歴はサーバが新しい順に返すので先頭が最新版 |
 | `/api/update_timeis` | `endTimeis()` | 最新版に `end_time` を付けて書き戻す |
 | `/api/submit_kftl_text` | `submitKFTLText()` | `idempotency_key` と `create_app` を付ける（§11） |

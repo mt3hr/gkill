@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { checkGkillServer, checkGkillApiViaVite } from './check-server'
 import { loginAsAdmin } from './helpers'
-import { submitKftlText, navigateToRykv, navigateToMi, navigateToPlaying, makeUniqueLabel, pageContainsText, expectPageToContainText, searchByKeyword } from './crud-helpers'
+import { submitKftlText, navigateToRykv, navigateToMi, navigateToPlaying, makeUniqueLabel, pageContainsText, expectInPlayingList, expectPageToContainText, searchByKeyword } from './crud-helpers'
 
 let apiReachable = false
 test.beforeAll(async () => {
@@ -21,6 +21,7 @@ test.describe('KFTL CRUD Flows', () => {
     const label = makeUniqueLabel('kmemo_kftl')
     await submitKftlText(page, label)
     await navigateToRykv(page)
+    await searchByKeyword(page, label)
     await expectPageToContainText(page, label)
   })
 
@@ -46,6 +47,7 @@ test.describe('KFTL CRUD Flows', () => {
     const label = makeUniqueLabel('mi_kftl')
     await submitKftlText(page, `ーみ\n${label}`)
     await navigateToMi(page)
+    await searchByKeyword(page, label)
     await expectPageToContainText(page, label)
   })
 
@@ -81,7 +83,7 @@ test.describe('KFTL CRUD Flows', () => {
     const label = makeUniqueLabel('timeis_kftl')
     await submitKftlText(page, `ーた\n${label}`)
     await navigateToPlaying(page)
-    await expectPageToContainText(page, label)
+    await expectInPlayingList(page.locator('#app'), label, true, '始めた打刻が実行中の一覧に出ない')
   })
 
   test('submit nlog via KFTL', async ({ page }) => {
@@ -122,10 +124,13 @@ test.describe('KFTL CRUD Flows', () => {
   })
 
   test('submit multiple records via KFTL split', async ({ page }) => {
-    const label1 = makeUniqueLabel('split1')
-    const label2 = makeUniqueLabel('split2')
+    const marker = makeUniqueLabel('split')
+    const label1 = `${marker}_1`
+    const label2 = `${marker}_2`
     await submitKftlText(page, `${label1}\n、\n${label2}`)
     await navigateToRykv(page)
+    // 並行して動くほかのテストの記録に押し出されると、一覧に描かれないので絞り込む
+    await searchByKeyword(page, marker)
     await expectPageToContainText(page, label1)
     await expectPageToContainText(page, label2)
   })

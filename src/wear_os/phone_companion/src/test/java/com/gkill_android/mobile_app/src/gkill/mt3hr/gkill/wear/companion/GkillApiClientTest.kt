@@ -444,6 +444,34 @@ class GkillApiClientTest {
         assertNotNull(timeis["end_time"])
     }
 
+    // サーバは秒単位で比べ、終了時刻と同じ秒も実行中に含める。時計は終了した直後に一覧を取り直すので、
+    // 現在時刻のまま探すと、たったいま終了した打刻が一覧に残る。終了時刻より後の秒で探すこと
+    @Test
+    fun getPlayingTimeis_rightAfterEndTimeis_searchesInLaterSecond() {
+        val getTimeisJson = """{"timeis_histories":[{"id":"timeis-1","title":"work","start_time":"2026-01-01T10:00:00+09:00","data_type":"timeis_start","is_deleted":false}],"errors":null}"""
+        mockServer.enqueue(MockResponse().setBody(getTimeisJson).setResponseCode(200))
+        mockServer.enqueue(MockResponse().setBody(writerConfigJson).setResponseCode(200))
+        mockServer.enqueue(MockResponse().setBody("""{"errors":null}""").setResponseCode(200))
+        mockServer.enqueue(MockResponse().setBody("""{"kyous":[],"errors":null}""").setResponseCode(200))
+
+        assertNull(client.endTimeis("session-123", "timeis-1", "TimeIs"))
+        assertEquals("[]", client.getPlayingTimeis("session-123"))
+
+        mockServer.takeRequest() // get_timeis
+        mockServer.takeRequest() // get_application_config
+        fun nextTime(objectKey: String, timeKey: String): java.time.OffsetDateTime {
+            val body = kotlinx.serialization.json.Json.parseToJsonElement(mockServer.takeRequest().body.readUtf8())
+            val value = body.jsonObject[objectKey]!!.jsonObject[timeKey] as kotlinx.serialization.json.JsonPrimitive
+            return java.time.OffsetDateTime.parse(value.content)
+        }
+        val endTime = nextTime("timeis", "end_time")
+        val playingTime = nextTime("query", "playing_time")
+        assertTrue(
+            "playing_time $playingTime must be in a later second than end_time $endTime",
+            playingTime.toEpochSecond() > endTime.toEpochSecond()
+        )
+    }
+
     // Non-2xx update_timeis with an errors body: the body's error_message is
     // returned instead of "HTTP 409" (the status-only fallback applies only when
     // the body is empty).
