@@ -57,18 +57,23 @@ test.describe('Login page', () => {
       .toHaveURL(new RegExp(`${after_login_url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`), { timeout: 30000 })
   })
 
-  test('ログイン済みで / を開き直しても、ログイン画面は一度も見えない', async ({ page }) => {
+  test('ログイン済みで / を開き直すと、ログイン画面は一度も見えず、アプリバーには gkill と出る', async ({ page }) => {
     await submitLogin(page, E2E_USER, E2E_PASSWORD)
     await expect(page).not.toHaveURL(/\/(\?.*)?$/, { timeout: 30000 })
 
-    // 描画のたびに、ログイン画面の入力欄が見えているかと、プログレスが出ているかを記録する
+    // 描画のたびに、ログイン画面の入力欄が見えているか・プログレスが出ているか・アプリバーの文字を記録する
     await page.addInitScript(() => {
-      const seen = { login: false, progress: false }
+      const seen = { login: false, progress: false, app_bar_texts: [] as Array<string> }
       Object.assign(window, { __seen_on_startup: seen })
       const watch = () => {
         const is_visible = (selector: string) => document.querySelector(selector)?.checkVisibility() ?? false
         seen.login ||= is_visible('#username')
         seen.progress ||= location.pathname === '/' && is_visible('.v-overlay .v-progress-circular')
+        const app_bar = document.querySelector('.app_bar')
+        const app_bar_text = app_bar?.textContent?.trim() ?? ''
+        if (location.pathname === '/' && app_bar && !seen.app_bar_texts.includes(app_bar_text)) {
+          seen.app_bar_texts.push(app_bar_text)
+        }
         requestAnimationFrame(watch)
       }
       requestAnimationFrame(watch)
@@ -76,9 +81,10 @@ test.describe('Login page', () => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
     await expect(page, '起動時の画面へ移らない').not.toHaveURL(/\/(\?.*)?$/, { timeout: 30000 })
 
-    const seen = await page.evaluate(() => (window as unknown as { __seen_on_startup: { login: boolean, progress: boolean } }).__seen_on_startup)
+    const seen = await page.evaluate(() => (window as unknown as { __seen_on_startup: { login: boolean, progress: boolean, app_bar_texts: Array<string> } }).__seen_on_startup)
     expect(seen.login, 'ログイン済みなのにログイン画面が見えた').toBe(false)
     expect(seen.progress, '移るまでの間にプログレスが出ていない').toBe(true)
+    expect(seen.app_bar_texts, 'ログイン済みか確かめる間のアプリバーが gkill ではない').toEqual(['gkill'])
   })
 
   test('navigating to authenticated route without session redirects to login', async ({ page }) => {

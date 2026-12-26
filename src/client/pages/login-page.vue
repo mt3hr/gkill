@@ -1,6 +1,8 @@
 <template>
     <v-app-bar :height="app_title_bar_height.valueOf()" class="app_bar" app color="app-bar" flat>
-        <template v-if="!is_loading">
+        <!-- ログイン済みか確かめる間と、ログインしてから画面が移るまでは、アプリの名前だけを出す -->
+        <v-toolbar-title v-if="is_loading">gkill</v-toolbar-title>
+        <template v-else>
             <v-toolbar-title>{{ i18n.global.t("LOGIN_TITLE") }}</v-toolbar-title>
             <v-spacer />
             <span class="gkill_version">{{ i18n.global.t("VERSION_TITLE") }}: {{ gkill_version }}</span>

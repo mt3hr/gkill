@@ -81,7 +81,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 
 | ファイル | テスト対象ルート |
 |---------|----------------|
-| `src/client/__tests__/e2e/login.spec.ts` | `/` — セッションの保持、認証リダイレクト、パスワードマスキング、ログイン済みで開いたときにログイン画面が一度も見えないこと |
+| `src/client/__tests__/e2e/login.spec.ts` | `/` — セッションの保持、認証リダイレクト、パスワードマスキング、ログイン済みで開いたときにログイン画面が一度も見えず、アプリバーに gkill と出ること |
 | `src/client/__tests__/e2e/kftl-dialog.spec.ts` | `/kftl` — メモ帳の本文に複数行を入力でき、保存ボタンが出ること |
 | `src/client/__tests__/e2e/mi-board.spec.ts` | `/mi` — タスクボード。JS エラーが無いこと、画面の幅の変更、列がコンテンツ領域をぴったり埋めること |
 | `src/client/__tests__/e2e/rykv.spec.ts` | `/rykv` — JS エラーチェック、モバイルビューポート、URL の保持 |
