@@ -55,4 +55,5 @@ claude.ai は再ログインを求めず、利用者からは「繋がらない�
 ## Related tests
 
 - `src/server/gkill/mcp/caller_session_test.go` — 3サーバの HTTP の受信処理が、期限切れのセッションのトークンに 401 invalid_token を返すこと、同じセッションのアクセストークンと更新トークンが消えて更新が `invalid_grant` になること、別のセッションのトークンは残ること、読み取りツールでも同じになること、`CallApi` / `FetchFile` が呼び出し側のセッションのときだけフラグを付けること、オブジェクトが無ければ何も起きないこと、`RevokeGkillSession` が指定のセッションだけを消すこと
+- `src/server/gkill/api/gkill_server_api/handle_file_serve_test.go` — 実際の `/files/` が、無効・期限切れのセッションに 401 を返し、`FetchFile` がそれをセッション切れとして扱うこと（以前は 403 を返していて、ファイルの取得だけでは認可のやり直しにつながらなかった）
 - `src/server/gkill/mcp/http_transport_test.go` — Bearer の無いリクエストが今までどおり 401（`resource_metadata` だけを返す）であること

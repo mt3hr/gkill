@@ -6,9 +6,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/mt3hr/gkill/src/server/gkill/dao/account_state"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
+	"github.com/mt3hr/gkill/src/server/gkill/mcp"
 )
 
 // TestFileServeSetsSecurityHeaders は、/files/ の応答にも /zip_cache/ と同じ
@@ -93,4 +97,87 @@ func TestHandleFileServe_GetRepositoriesFailureReturns500(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Errorf("status = %d, want 500 (リポジトリ取得の失敗は認可の失敗ではなくサーバ障害)", rec.Code)
 	}
+}
+
+// setupFileServeSessionTest は、/files/ を serve.go と同じ形で登録し、読めるファイルを1つ置いたサーバと、
+// 有効なセッション・期限切れのセッションを用意します。
+func setupFileServeSessionTest(t *testing.T) (tsURL string, filePath string, validSessionID string, expiredSessionID string) {
+	t.Helper()
+	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
+	t.Cleanup(cleanup)
+	gkillAPI.GkillDAOManager.GetRouter().PathPrefix("/files/").HandlerFunc(
+		withUserContentSecurityHeaders(gkillAPI.wrapNoAuth(gkillAPI.HandleFileServe)))
+
+	const repName = "directory_dir"
+	if err := os.WriteFile(filepath.Join(gkill_options.GkillHomeDir, "datas", repName, "session.txt"), []byte("hello"), 0o600); err != nil {
+		t.Fatalf("failed to write the test file: %v", err)
+	}
+
+	validSessionID = loginAndGetSession(t, tsURL, gkillAPI, "admin", regressionTestPasswordHash)
+	expiredSessionID = "expired-session"
+	if _, err := gkillAPI.GkillDAOManager.ConfigDAOs.LoginSessionDAO.AddLoginSession(context.Background(), &account_state.LoginSession{
+		ID:              "id-" + expiredSessionID,
+		UserID:          "admin",
+		Device:          "TestPC",
+		ApplicationName: "gkill",
+		SessionID:       expiredSessionID,
+		ClientIPAddress: "127.0.0.1",
+		LoginTime:       time.Now().Add(-2 * time.Hour),
+		ExpirationTime:  time.Now().Add(-time.Hour),
+	}); err != nil {
+		t.Fatalf("AddLoginSession: %v", err)
+	}
+	return tsURL, "/files/" + repName + "/session.txt", validSessionID, expiredSessionID
+}
+
+// /files/ は errors 配列を返さないので、「ログインし直せば通る」ことはステータスでしか伝わらない。
+// 以前はセッション切れもクッキー無しも 403 で、MCP の FetchFile（401 だけを見る）が再ログインしなかった。
+func TestHandleFileServe_InvalidSessionReturns401(t *testing.T) {
+	tsURL, filePath, validSessionID, expiredSessionID := setupFileServeSessionTest(t)
+	for _, c := range []struct {
+		name      string
+		sessionID string
+		want      int
+	}{
+		{"有効なセッション", validSessionID, http.StatusOK},
+		{"期限切れのセッション", expiredSessionID, http.StatusUnauthorized},
+		{"存在しないセッション", "unknown-session", http.StatusUnauthorized},
+		{"クッキーが無い", "", http.StatusForbidden},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			resp := getWithSessionCookie(t, tsURL+filePath, c.sessionID)
+			defer resp.Body.Close()
+			if resp.StatusCode != c.want {
+				t.Errorf("status = %d, want %d", resp.StatusCode, c.want)
+			}
+		})
+	}
+}
+
+// 実際の HandleFileServe と MCP の FetchFile をつなぎ、セッション切れの判定が合っていることを見る。
+// mcp パッケージのテストは期限切れを 401 で返すモックを使うので、サーバの応答がずれても気づけない。
+func TestHandleFileServe_MCPFetchFileDetectsExpiredSession(t *testing.T) {
+	tsURL, filePath, _, expiredSessionID := setupFileServeSessionTest(t)
+	config := mcp.ClientConfig{BaseURL: tsURL, UserID: "admin", PasswordSha256: regressionTestPasswordHash, SessionID: expiredSessionID, Locale: "en"}
+
+	t.Run("MCP 自身のセッションが切れたら、ログインし直して読める", func(t *testing.T) {
+		file, err := mcp.NewGkillClient(config).FetchFile(context.Background(), filePath, "")
+		if err != nil {
+			t.Fatalf("FetchFile: %v", err)
+		}
+		if string(file.Buffer) != "hello" {
+			t.Errorf("body = %q, want %q", file.Buffer, "hello")
+		}
+	})
+
+	t.Run("利用者のセッションが切れたら、別のアカウントで入り直さずに記録する", func(t *testing.T) {
+		ctx, watch := mcp.WithCallerSessionWatch(context.Background())
+		_, err := mcp.NewGkillClient(config).FetchFile(ctx, filePath, expiredSessionID)
+		if err == nil || !strings.Contains(err.Error(), "HTTP 401") {
+			t.Errorf("err = %v, want HTTP 401", err)
+		}
+		if rejected, _ := watch.Rejected(); !rejected {
+			t.Error("利用者のセッションが拒否されたことが記録されていない")
+		}
+	})
 }

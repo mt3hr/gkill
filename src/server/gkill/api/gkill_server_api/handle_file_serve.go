@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/share_kyou_info"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
@@ -19,7 +20,9 @@ import (
 // リクエストボディを読まないので、認証はクッキーで行います。
 // gkill_session_id があればそのセッションの利用者、無ければ gkill_shared_id を
 // 共有IDとみなして共有設定の作成者を利用者とします
-// （共有ページから画像などを表示するための経路）。どちらも解決できなければ403です。
+// （共有ページから画像などを表示するための経路）。
+// セッションが無効・期限切れなら401、クッキーが無い・共有IDが無効・アカウントが無効化されているなら403です。
+// 401 は「ログインし直せば通る」の意味で、MCP の FetchFile はこれだけをセッション切れとして扱います（ADR-0639）。
 // パスの /files/ に続くセグメントをrep名として扱い、名前が一致するIDFリポジトリへ
 // StripPrefixして委譲するので、?thumb= の解釈やサムネイル・互換動画の生成は委譲先が行います。
 // 一致するrepが無ければ404です。
@@ -44,13 +47,19 @@ func (g *GkillServerAPI) HandleFileServe(w http.ResponseWriter, r *http.Request)
 	}
 
 	// アカウントを取得
-	// NGであれば403でreturn
+	// NGであれば401か403でreturn
 	userID := ""
 	var sharedKyouInfo *share_kyou_info.ShareKyouInfo
 	if sessionID != "" {
 		account, gkillError, err := g.getAccountFromSessionID(r.Context(), sessionID, "")
 		if account == nil || gkillError != nil || err != nil {
-			w.WriteHeader(http.StatusForbidden)
+			// /files/ は errors 配列を返さないので、セッション切れはステータスでしか伝わらない。
+			// /api/* と同じ表で決め、セッションの問題だけを401にする（アカウントの無効化などは403のまま）。
+			status := http.StatusForbidden
+			if gkillError != nil && message.HTTPStatusOf(gkillError.ErrorCode) == http.StatusUnauthorized {
+				status = http.StatusUnauthorized
+			}
+			w.WriteHeader(status)
 			err = fmt.Errorf("error at handle file serve: %w", err)
 			slog.Log(r.Context(), gkill_log.Warn, "file serve denied: invalid session", "error", fmt.Sprintf("%q", err))
 			return

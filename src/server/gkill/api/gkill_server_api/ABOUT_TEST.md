@@ -80,7 +80,7 @@ Go `testing` パッケージ
 | `kftl_idempotency_test.go` | 再送の重複を防ぐキーの処理済み一覧（`markDone` 後の処理済み判定、TTL が切れたら再び実行できること、`markDone` 時の GC） |
 | `shared_file_authz_test.go` | 共有経路のファイル配信の認可。共有クエリの結果に含まれるファイルだけを許可し、同一 rep 内のほかのファイルは 403 にすること（許可一覧との比較と URL パスの正規化） |
 | `web_push_test.go` | WebPush 送信失敗（`webpush.SendNotification` が nil resp を返す）で panic しないこと |
-| `handle_file_serve_test.go` | `/files/` 配信で `GetRepositories` 失敗が 500 になること。req_res を使わずファイル本体を返す経路で `response_status_guard_test.go` の免除対象のため、ここで直に固定する（かつては 403 で、認可の失敗とサーバ障害がステータスから区別できなかった）。加えて `/files/` の利用者ファイル配信のセキュリティヘッダ（`TestFileServeSetsSecurityHeaders`、後述） |
+| `handle_file_serve_test.go` | `/files/` 配信で `GetRepositories` 失敗が 500 になること。req_res を使わずファイル本体を返す経路で `response_status_guard_test.go` の免除対象のため、ここで直に固定する（かつては 403 で、認可の失敗とサーバ障害がステータスから区別できなかった）。セッションが無効・期限切れなら 401、クッキーが無ければ 403 になること、実際のハンドラに MCP の `FetchFile` をつなぐとセッション切れを見分けられること（ADR-0639）。加えて `/files/` の利用者ファイル配信のセキュリティヘッダ（`TestFileServeSetsSecurityHeaders`、後述） |
 | `web_manifest_theme_test.go` | PWA の manifest（`/manifest.webmanifest`）が、同じ URL のまま Cookie のテーマに合った色の中身になること。テーマを切り替えたあとの確認で 304 にならず、新しい色が返ること |
 | `embed_static_server_test.go` | embed した画面のファイルの配信（`embedStaticServer`。ADR-0905）。返す中身・状態コード・リダイレクト先が `http.FileServer` と同じこと（index.html の無いディレクトリの一覧だけは返さず 404）、ハッシュ付きの `/assets/` だけ `immutable` でほかは `no-cache`、`ETag` に 304、テキストだけ gzip で展開すると元と同じこと（画像・小さいファイル・Range 付き・gzip を受け付けない要求は圧縮しない）、HEAD |
 | `handle_get_plugin_list_test.go` | `/api/get_plugin_list` が provides 宣言のあるプラグインに型別索引の統計（typed_index）と State / LastBuildError / LastAttemptAt を返すこと（「is_alive=true なのに0件」の理由を API から診断できるようにするため） |
