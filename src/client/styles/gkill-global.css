@@ -322,6 +322,17 @@ div.v-sheet.v-picker.v-date-picker > .v-picker__header-wrapper {
   display: none;
 }
 
+/* 日付ピッカーで選んでいる日の数字。Vuetify も読める色を指定しているが、塗りつぶしのボタンの文字色が後から効き、
+   濃い背景に濃い文字（ダークテーマでは薄い背景に白い文字）になって読めない */
+.v-date-picker-month__day--selected:not(.v-date-picker-month__day--range-middle) .v-btn.v-btn--variant-flat {
+  color: rgb(var(--v-theme-on-surface-variant));
+}
+
+/* 期間のカレンダー（calendar-query.vue）は選んでいる日の背景が primary なので、文字もそれに合わせる */
+.v-date-picker-month__day--selected:not(.v-date-picker-month__day--range-middle) .v-btn.v-btn--variant-flat.bg-primary {
+  color: rgb(var(--v-theme-on-primary));
+}
+
 .v-date-picker-month {
   padding-left: 0px !important;
 }

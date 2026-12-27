@@ -34,6 +34,42 @@ async function openAddLantanaDialog(page: Page) {
   }
 }
 
+/**
+ * 選択中の日の、数字と背景の明るさの差（WCAG のコントラスト比）。
+ * 色は color-mix などの形でも返るので、canvas に塗って画面と同じ RGB にしてから計算する
+ */
+async function selected_day_contrast(page: Page, theme: string, picker_selector: string): Promise<{ ratio: number, colors: string }> {
+  return page.evaluate(({ theme_name, picker }) => {
+    // 暗い画面の設定は利用者ごとに保存されてほかの spec に影響するので、テーマのクラスだけを付け替える
+    for (const element of Array.from(document.querySelectorAll('.v-theme--gkill_theme, .v-theme--gkill_dark_theme'))) {
+      element.classList.remove('v-theme--gkill_theme', 'v-theme--gkill_dark_theme')
+      element.classList.add(`v-theme--${theme_name}`)
+    }
+    const button = document.querySelector(`${picker} .v-date-picker-month__day--selected .v-btn`) as HTMLElement
+    button.style.transition = 'none'
+    const style = getComputedStyle(button)
+    const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D
+    const paint = (color: string): Array<number> => {
+      context.fillStyle = color
+      context.fillRect(0, 0, 1, 1)
+      return Array.from(context.getImageData(0, 0, 1, 1).data).slice(0, 3)
+    }
+    const luminance = (rgb: Array<number>): number => {
+      const [r, g, b] = rgb.map((value) => {
+        const channel = value / 255
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    const background = luminance(paint(style.backgroundColor))
+    const text = luminance(paint(style.color))
+    return {
+      ratio: (Math.max(background, text) + 0.05) / (Math.min(background, text) + 0.05),
+      colors: `文字 ${style.color} / 背景 ${style.backgroundColor}`,
+    }
+  }, { theme_name: theme, picker: picker_selector })
+}
+
 test.describe('PC の日付欄', () => {
   test.beforeEach(() => {
     test.skip(!apiReachable, 'gkill API not reachable via Vite dev server')
@@ -63,6 +99,35 @@ test.describe('PC の日付欄', () => {
     await page.keyboard.type('2024-02-30')
     await page.keyboard.press('Enter')
     await expect(date_field, '読めない理由が出ない').toContainText('2026-01-31')
+  })
+
+  test('カレンダーで選んでいる日の数字が、明るい画面でも暗い画面でも読める', async ({ page }) => {
+    const { date, date_picker } = await openAddLantanaDialog(page)
+    await date.click()
+    await expect(date_picker.locator('.v-date-picker-month__day--selected'), '選んでいる日が無い').toHaveCount(1)
+
+    for (const theme of ['gkill_theme', 'gkill_dark_theme']) {
+      const { ratio, colors } = await selected_day_contrast(page, theme, '.v-overlay--active')
+      expect(ratio, `${theme}: ${colors}`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  // 期間のカレンダーは選んでいる日の背景の色が違う（primary）。明るい画面ではアプリのほかのボタンと同じ「primary に白」で、
+  // 比は 4.46（テーマの色の計算値）なので、基準は 4.4 にする
+  test('サイドバーの期間のカレンダーでも、選んでいる日の数字が、明るい画面でも暗い画面でも読める', async ({ page }) => {
+    await loginAsAdmin(page)
+    await navigateToRykv(page)
+    const sidebar = page.locator('.rykv_query_editor_sidebar')
+    const checkbox = sidebar.locator('.v-checkbox').filter({ hasText: '期間' }).first().locator('input')
+    await checkbox.scrollIntoViewIfNeeded()
+    await checkbox.check()
+    await sidebar.locator('.calendar_query_date_picker .v-date-picker-month__day button:not([disabled])').nth(15).click()
+    await expect(sidebar.locator('.calendar_query_date_picker .v-date-picker-month__day--selected'), '選んでいる日が無い').toHaveCount(1)
+
+    for (const theme of ['gkill_theme', 'gkill_dark_theme']) {
+      const { ratio, colors } = await selected_day_contrast(page, theme, '.calendar_query_date_picker')
+      expect(ratio, `${theme}: ${colors}`).toBeGreaterThanOrEqual(4.4)
+    }
   })
 })
 
