@@ -107,29 +107,30 @@ describe('集計項目のダブルクリック', () => {
 
 describe('集計リストの行のダブルクリック', () => {
     function make_row(editable: boolean) {
+        const emits = vi.fn()
+        const aggregated_item = { title: '店A', value: '1' }
         const view = useAggregatedListItem({
             props: {
                 editable,
-                aggregated_item: { value: '1' },
+                aggregated_item,
                 dnote_list_query: { aggregate_target: { to_json: () => ({ type: 'AgregateCountKyou' }) } },
             } as unknown as AggregatedListItemProps,
-            emits: vi.fn() as unknown as AggregatedListItemViewEmits,
+            emits: emits as unknown as AggregatedListItemViewEmits,
         })
-        const list_dialog = { show: vi.fn() }
-        view.kyou_list_view_dialog.value = list_dialog
-        return { view, list_dialog }
+        return { view, emits, aggregated_item }
     }
 
-    test('閲覧画面では一覧を開く', () => {
-        const { view, list_dialog } = make_row(false)
+    test('閲覧画面では、その行の一覧を開くよう親に頼む', () => {
+        const { view, emits, aggregated_item } = make_row(false)
         view.onDblclick()
-        expect(list_dialog.show).toHaveBeenCalledTimes(1)
+        expect(emits).toHaveBeenCalledTimes(1)
+        expect(emits).toHaveBeenCalledWith('requested_open_kyou_list', aggregated_item)
     })
 
     test('編集画面では開かない', () => {
-        const { view, list_dialog } = make_row(true)
+        const { view, emits } = make_row(true)
         view.onDblclick()
-        expect(list_dialog.show).not.toHaveBeenCalled()
+        expect(emits).not.toHaveBeenCalled()
     })
 })
 

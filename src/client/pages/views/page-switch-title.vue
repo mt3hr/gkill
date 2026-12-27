@@ -1,8 +1,9 @@
 <template>
     <!-- 上のバーの題名。押すと画面切替のメニューが開く。▾ が無いと、題名が押せることに気づけない -->
-    <v-menu location="bottom start">
+    <v-menu v-model="is_menu_open" location="bottom start">
         <template v-slot:activator="{ props: menu_props }">
-            <v-tooltip :text="i18n.global.t('SWITCH_PAGE_TITLE')" location="bottom start">
+            <!-- 説明はメニューと同じ位置に出るので、開いている間は出さない（先頭の項目に重なる） -->
+            <v-tooltip :text="i18n.global.t('SWITCH_PAGE_TITLE')" location="bottom start" :disabled="is_menu_open">
                 <template v-slot:activator="{ props: tooltip_props }">
                     <button type="button" class="page_switch_title" v-bind="mergeProps(menu_props, tooltip_props)">
                         <span class="page_switch_title_text">{{ title }}</span>
@@ -22,12 +23,14 @@
 </template>
 
 <script lang="ts" setup>
-import { mergeProps } from 'vue'
+import { mergeProps, ref } from 'vue'
 import { i18n } from '@/i18n'
 import { gkill_page_list } from '@/classes/gkill-page-list'
 
 defineProps<{ title: string }>()
 const emits = defineEmits<{ (e: 'requested_navigate_page', page_name: string): void }>()
+
+const is_menu_open = ref(false)
 </script>
 
 <style lang="css" scoped>

@@ -60,7 +60,7 @@ export function useKyouListViewDialog(options: {
 
     async function reload_kyou(kyou: Kyou): Promise<void> {
         // model_value は親（dnote-item-view の related_kyous /
-        // aggregated-list-item の aggregated_item.match_kyous）の配列そのものなので、
+        // dnote-list-view の opened_kyous）の配列そのものなので、
         // in-placeで差し替える。新しい配列に差し替えると親と縁が切れる
         // リストと開いているダイアログは同じ更新から発生しているので、
         // 同じ値を渡して1回の通信にまとめる

@@ -1,7 +1,5 @@
-import type DnoteListQuery from "./dnote-list-query";
-import type { KyouViewEmits } from "./kyou-view-emits";
+import type AggregatedItem from "../../classes/dnote/aggregate-grouping-list-result-record";
 
-export default interface AggregatedListItemViewEmits extends KyouViewEmits {
-    (e: 'requested_delete_dnote_list_query', dnote_list_query_id: string): void
-    (e: 'requested_update_dnote_list_query', dnote_list_query: DnoteListQuery): void
+export default interface AggregatedListItemViewEmits {
+    (e: 'requested_open_kyou_list', aggregated_item: AggregatedItem): void
 }

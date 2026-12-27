@@ -20,8 +20,8 @@ const locale = i18n.global.locale as unknown as { value: string }
 
 // メニューは開いた状態にし、行と文字の入れ子だけを残す
 const stubs = {
-    'v-menu': { template: '<div><slot name="activator" :props="{ \'aria-haspopup\': \'menu\' }" /><slot /></div>' },
-    'v-tooltip': { props: ['text'], template: '<div class="tooltip" :data-text="text"><slot name="activator" :props="{}" /></div>' },
+    'v-menu': { name: 'v-menu', props: ['modelValue'], emits: ['update:modelValue'], template: '<div><slot name="activator" :props="{ \'aria-haspopup\': \'menu\' }" /><slot /></div>' },
+    'v-tooltip': { props: ['text', 'disabled'], template: '<div class="tooltip" :data-text="text" :data-disabled="String(disabled)"><slot name="activator" :props="{}" /></div>' },
     'v-list': { template: '<ul><slot /></ul>' },
     'v-list-item': { template: '<li><slot /></li>' },
     'v-list-item-title': { template: '<span><slot /></span>' },
@@ -58,6 +58,20 @@ describe('PageSwitchTitle', () => {
             await row.trigger('click')
         }
         expect(wrapper.emitted('requested_navigate_page')).toEqual(gkill_page_list.value.map(page => [page.page_name]))
+    })
+
+    test('メニューを開いている間は、題名の説明を出さない（先頭の項目に重なるため）', async () => {
+        const wrapper = mount(PageSwitchTitle, { props: { title: '画面の題名' }, global: { stubs } })
+        const tooltip = wrapper.find('.tooltip')
+        expect(tooltip.attributes('data-disabled')).toBe('false')
+
+        wrapper.findComponent({ name: 'v-menu' }).vm.$emit('update:modelValue', true)
+        await nextTick()
+        expect(tooltip.attributes('data-disabled'), 'メニューを開いても説明が出る').toBe('true')
+
+        wrapper.findComponent({ name: 'v-menu' }).vm.$emit('update:modelValue', false)
+        await nextTick()
+        expect(tooltip.attributes('data-disabled'), '閉じたのに説明が出ない').toBe('false')
     })
 
     test('言語を変えると、メニューの文字も変わる', async () => {

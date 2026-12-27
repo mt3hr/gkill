@@ -292,7 +292,7 @@ stateDiagram-v2
 
 **記録一覧ダイアログ:** KyouListViewDialog（`kyou-list-view-dialog.vue`）。閲覧中に集計項目や集計リストの行をダブルクリックすると、その集計に使った記録の一覧を開く
 
-ダブルクリックの割り当ては要素ごとに違う（`use-dnote-item-view.ts` / `use-aggregated-list-item.ts` / `use-dnote-correlation-graph-view.ts`）。
+ダブルクリックの割り当ては要素ごとに違う（`use-dnote-item-view.ts` / `use-aggregated-list-item.ts`（一覧を開くのは親の `use-dnote-list-view.ts`） / `use-dnote-correlation-graph-view.ts`）。
 
 | 要素 | 閲覧中（ライフログビュー・ダッシュボード） | 編集画面（設定の集計ビュー設定） |
 |---|---|---|
