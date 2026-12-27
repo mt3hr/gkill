@@ -15,7 +15,7 @@ import { clear_explicit_logout_mark } from '@/classes/explicit-logout-mark'
 import { enter_after_login } from '@/classes/enter-after-login'
 import { reset_dialog_history } from '@/classes/use-dialog-history-stack'
 import { UpdateAccountPasswordlessLocalLoginRequest } from '@/classes/api/req_res/update-account-passwordless-local-login-request'
-import { MIN_PASSWORD_LENGTH, check_register_password, generate_discarded_password, is_loopback_hostname, sha256_hex } from '@/classes/register-first-account-password'
+import { MIN_PASSWORD_LENGTH, check_register_password, generate_discarded_password, is_loopback_hostname, is_password_too_short, sha256_hex } from '@/classes/register-first-account-password'
 import type { RegisterFirstAccountViewProps } from '@/pages/views/register-first-account-view-props'
 import type { RegisterFirstAccountViewEmits } from '@/pages/views/register-first-account-view-emits'
 
@@ -92,17 +92,19 @@ export function useRegisterFirstAccountView(options: {
     }
 
     // パスワード欄の組を検査し、だめなら欄の下に出す文を返す
+    // 短すぎることは、再入力欄がまだ空でも食い違っていても出す（再入力を直してから初めて分かると、打ち直しが2回になる）
     function check_password_pair(input: string, retype: string): { password: string, retype: string } {
+        const too_short = is_password_too_short(input) ? i18n.global.t("PASSWORD_TOO_SHORT_MESSAGE", { min: MIN_PASSWORD_LENGTH }) : ""
         const check = check_register_password(input, retype, is_passwordless())
         if (check === 'blank') {
             const request_input = i18n.global.t("REQUEST_INPUT_PASSWORD_MESSAGE")
-            return { password: input === "" ? request_input : "", retype: retype === "" ? request_input : "" }
+            return { password: input === "" ? request_input : too_short, retype: retype === "" ? request_input : "" }
         }
         if (check === 'mismatch') {
-            return { password: "", retype: i18n.global.t("INVALID_RETYPED_PASSWORD_MESSAGE") }
+            return { password: too_short, retype: i18n.global.t("INVALID_RETYPED_PASSWORD_MESSAGE") }
         }
         if (check === 'too_short') {
-            return { password: i18n.global.t("PASSWORD_TOO_SHORT_MESSAGE", { min: MIN_PASSWORD_LENGTH }), retype: "" }
+            return { password: too_short, retype: "" }
         }
         return { password: "", retype: "" }
     }

@@ -46,7 +46,7 @@ func TestURLogPageNotFetchedMessage_TellsReason(t *testing.T) {
 		return fmt.Errorf("%w: %w", reps.ErrURLogPageNotFetched, fmt.Errorf("failed to get body: %w", err))
 	}
 
-	base := newURLogPageNotFetchedMessage("ja", errors.New("分類できない失敗")).Message
+	base := newURLogPageNotFetchedMessage("ja", "", errors.New("分類できない失敗")).Message
 	for name, tc := range map[string]struct {
 		err  error
 		want string
@@ -56,7 +56,7 @@ func TestURLogPageNotFetchedMessage_TellsReason(t *testing.T) {
 		"接続できない":   {fetch(closedURL, 10*time.Second), "接続できません"},
 		"分類できない失敗": {errors.New("分類できない失敗"), ""},
 	} {
-		got := newURLogPageNotFetchedMessage("ja", tc.err)
+		got := newURLogPageNotFetchedMessage("ja", "", tc.err)
 		if got.MessageCode != message.URLogPageNotFetchedWarningMessage || got.Level != message.MessageLevelWarning {
 			t.Errorf("%s: コードか種類が違う: %+v", name, got)
 		}
@@ -70,8 +70,24 @@ func TestURLogPageNotFetchedMessage_TellsReason(t *testing.T) {
 	}
 
 	// ホスト名を引けない失敗は、環境によって待ち時間が変わるので組み立てたエラーで確かめる
-	dns := newURLogPageNotFetchedMessage("ja", fmt.Errorf("wrap: %w", &net.DNSError{Err: "no such host", Name: "example.invalid"}))
+	dns := newURLogPageNotFetchedMessage("ja", "", fmt.Errorf("wrap: %w", &net.DNSError{Err: "no such host", Name: "example.invalid"}))
 	if !strings.Contains(dns.Message, "接続できません") {
 		t.Errorf("ホスト名を引けない: %q", dns.Message)
+	}
+}
+
+// タイトルを入力して保存した人に「タイトルを入れられませんでした」と言わない。理由は同じように足す。
+func TestURLogPageNotFetchedMessage_KeepsQuietAboutEnteredTitle(t *testing.T) {
+	err := fmt.Errorf("wrap: %w", &net.DNSError{Err: "no such host", Name: "example.invalid"})
+	for _, locale := range []string{"ja", "en", "zh", "ko", "es", "fr", "de"} {
+		without := newURLogPageNotFetchedMessage(locale, "", err).Message
+		with := newURLogPageNotFetchedMessage(locale, "入力したタイトル", err).Message
+		if with == without {
+			t.Errorf("%s: タイトルがあっても同じ文になっている: %q", locale, with)
+		}
+	}
+	got := newURLogPageNotFetchedMessage("ja", "入力したタイトル", err).Message
+	if strings.Contains(got, "タイトルや") || !strings.Contains(got, "接続できません") {
+		t.Errorf("文 = %q", got)
 	}
 }

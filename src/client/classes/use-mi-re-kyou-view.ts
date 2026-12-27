@@ -8,18 +8,12 @@ import { GkillError } from '@/classes/api/gkill-error'
 import { GkillErrorCodes } from '@/classes/api/message/gkill_error'
 import { Kyou } from '@/classes/datas/kyou'
 import { get_kyou_content_text } from '@/classes/kyou-content-text'
+import { format_time_line } from '@/classes/format-date-time'
 import { is_row_height } from '@/classes/kyou-row-height'
 import delete_gkill_kyou_cache from '@/classes/delete-gkill-cache'
 import type { ComponentRef } from '@/classes/component-ref'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
 import { useDeviceKind } from '@/classes/use-device-kind'
-
-/** 一覧の行で日時を1行だけ出すときの優先順。Miの並びに合わせる */
-const MI_RE_KYOU_TIME_PRIORITY = [
-    { key: 'estimate_start_time', label_key: 'MI_START_DATE_TIME_TITLE' },
-    { key: 'estimate_end_time', label_key: 'MI_END_DATE_TIME_TITLE' },
-    { key: 'limit_time', label_key: 'MI_LIMIT_DATE_TIME_TITLE' },
-] as const
 
 export function useMiReKyouView(options: {
     props: MiReKyouViewProps,
@@ -51,16 +45,12 @@ export function useMiReKyouView(options: {
     let loaded_target_id = ''
 
     // ── Computed ──
-    /** 一覧の行では日時を1行しか出せないので、先に来る1つだけを選ぶ */
-    const primary_time = computed(() => {
-        for (const candidate of MI_RE_KYOU_TIME_PRIORITY) {
-            const time = props.mirekyou[candidate.key]
-            if (time) {
-                return { label_key: candidate.label_key, time: time }
-            }
-        }
-        return null
-    })
+    /** 一覧の行に出す、日時をまとめた1行。タスクの行（use-mi-kyou-view.ts）と同じ書き方・同じ順にする。幅が足りないときは後ろから見えなくなるので期限を先に置く */
+    const time_line = computed(() => format_time_line([
+        ['MI_ROW_LIMIT_LABEL', props.mirekyou.limit_time],
+        ['MI_ROW_START_LABEL', props.mirekyou.estimate_start_time],
+        ['MI_ROW_END_LABEL', props.mirekyou.estimate_end_time],
+    ]))
 
     // ── Watchers ──
     watch(() => props.kyou, () => get_target_kyou())
@@ -262,7 +252,7 @@ export function useMiReKyouView(options: {
 
         // Computed
         is_compact,
-        primary_time,
+        time_line,
 
         // Business logic
         show_context_menu,

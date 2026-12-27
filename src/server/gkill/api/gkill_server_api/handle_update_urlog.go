@@ -141,7 +141,7 @@ func (g *GkillServerAPI) HandleUpdateURLog(w http.ResponseWriter, r *http.Reques
 		if err != nil {
 			if errors.Is(err, reps.ErrURLogPageNotFetched) {
 				// 保存はそのまま続ける。取得できなかったことだけを利用者へ伝える（詳しい原因は取得側が debug で残す）
-				response.Messages = append(response.Messages, newURLogPageNotFetchedMessage(request.LocaleName, err))
+				response.Messages = append(response.Messages, newURLogPageNotFetchedMessage(request.LocaleName, request.URLog.Title, err))
 			} else {
 				slog.Log(r.Context(), gkill_log.Warn, "error at fill urlog field", "error", fmt.Sprintf("%q", err))
 			}

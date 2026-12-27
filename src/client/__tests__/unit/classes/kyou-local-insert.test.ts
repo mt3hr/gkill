@@ -93,11 +93,21 @@ describe('can_decide_query_locally', () => {
     })
 
     it('本文検索が指定されていたら判定できない', () => {
-        expect(can_decide_query_locally(make_query({ words: [] })).ok).toBe(false)
+        expect(can_decide_query_locally(make_query({ words: ['x'] })).ok).toBe(false)
         expect(can_decide_query_locally(make_query({ not_words: ['x'] })).ok).toBe(false)
         // 意味検索は「近いほうから何件」で区切る。1件だけを見て差し込むと、無関係な記録が列に出る
         expect(can_decide_query_locally(make_query({ semantic_text: '旅行の計画' })).ok).toBe(false)
         expect(can_decide_query_locally(make_query({ similar_kyou_id: 'kyou-a' })).ok).toBe(false)
+    })
+
+    it('キーワードにチェックだけ入れて文字が無いときは、絞り込みなしとして判定できる', () => {
+        expect(can_decide_query_locally(make_query({ words: [] })).ok).toBe(true)
+        expect(can_decide_query_locally(make_query({ words: [], not_words: [], keywords: ' ' })).ok).toBe(true)
+        // 画面が持つ条件では、文字は keywords だけに入り words は [] のまま
+        expect(can_decide_query_locally(make_query({ words: [], keywords: '旅行' })).ok).toBe(false)
+        expect(can_decide_query_locally(make_query({ words: [], keywords: '-旅行' })).ok).toBe(false)
+        // チェックを外しても文字は keywords に残る。使っていない条件なので絞り込みなし
+        expect(can_decide_query_locally(make_query({ words: null, not_words: null, keywords: '旅行' })).ok).toBe(true)
     })
 
     it('timeis_words は空配列でも判定できない(「任意のTimeIsに覆われたKyou」という有効な指定)', () => {
@@ -584,7 +594,7 @@ describe('find_insert_index / insert_kyou_sorted', () => {
 
 describe('decide_local_insert', () => {
     it('判定できない条件の列は undecidable', () => {
-        const decision = decide_local_insert(make_kyou(), make_query({ words: [] }))
+        const decision = decide_local_insert(make_kyou(), make_query({ words: ['x'] }))
         expect(decision.kind).toBe('undecidable')
     })
 

@@ -10,6 +10,7 @@ import { GkillErrorCodes } from '@/classes/api/message/gkill_error'
 import delete_gkill_kyou_cache from '@/classes/delete-gkill-cache'
 import { parse_kc_num_value } from '@/classes/kc-num-value'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
+import { useRequiredFieldMessage } from '@/classes/use-required-field-message'
 import type { ComponentRef } from '@/classes/component-ref'
 import { useConfirmUnknownTag } from '@/classes/use-confirm-unknown-tag'
 import { apply_kyou_tag_changes, record_added_tag_history, type ApplyTagChangesResult } from '@/classes/kyou-tags'
@@ -28,6 +29,9 @@ export function useEditKCView(options: {
     // ── Confirm unknown tag ──
     const confirm_unknown_tag = useConfirmUnknownTag({ application_config: () => props.application_config })
 
+    // ── Required field messages ──
+    const required_field = useRequiredFieldMessage()
+
     // ── State refs ──
     const is_loading = ref(true)
     const is_requested_submit = ref(false)
@@ -40,6 +44,11 @@ export function useEditKCView(options: {
     const related_time_string: Ref<string> = ref(moment(cloned_kyou.value.related_time).format("HH:mm:ss"))
     const show_kyou: Ref<boolean> = ref(false)
     const show_related_time_menu = ref(false)
+
+    // ── Computed ──
+    // 欄の下に出すエラー。判定は save() の入力チェックと同じ
+    const title_errors = computed(() => required_field.required_errors(title.value))
+    const num_value_errors = computed(() => required_field.field_errors(parse_kc_num_value(num_value.value) === null ? "KC_NUM_VALUE_IS_BLANK_MESSAGE" : ""))
 
     // ── Business logic ──
     async function load(): Promise<void> {
@@ -72,6 +81,7 @@ export function useEditKCView(options: {
     }
 
     async function save(): Promise<void> {
+        required_field.begin_showing()
         try {
             is_requested_submit.value = true
             cloned_kyou.value.abort_controller.abort()
@@ -269,6 +279,7 @@ export function useEditKCView(options: {
     }
 
     function reset(): void {
+        required_field.stop_showing()
         title.value = cloned_kyou.value.typed_kc ? cloned_kyou.value.typed_kc.title : ""
         num_value.value = cloned_kyou.value.typed_kc ? cloned_kyou.value.typed_kc.num_value : 0
         related_date_typed.value = moment(cloned_kyou.value.related_time).toDate()
@@ -304,6 +315,8 @@ export function useEditKCView(options: {
         related_time_string,
         show_kyou,
         show_related_time_menu,
+        title_errors,
+        num_value_errors,
 
         // Methods
         save,

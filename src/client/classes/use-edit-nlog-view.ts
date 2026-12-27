@@ -9,6 +9,7 @@ import { GkillErrorCodes } from '@/classes/api/message/gkill_error'
 import delete_gkill_kyou_cache from '@/classes/delete-gkill-cache'
 import type { KyouViewEmits } from '@/pages/views/kyou-view-emits'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
+import { useRequiredFieldMessage } from '@/classes/use-required-field-message'
 import type { ComponentRef } from '@/classes/component-ref'
 import { useConfirmUnknownTag } from '@/classes/use-confirm-unknown-tag'
 import { apply_kyou_tag_changes, record_added_tag_history, type ApplyTagChangesResult } from '@/classes/kyou-tags'
@@ -28,6 +29,9 @@ export function useEditNlogView(options: {
     // ── Confirm unknown tag ──
     const confirm_unknown_tag = useConfirmUnknownTag({ application_config: () => props.application_config })
 
+    // ── Required field messages ──
+    const required_field = useRequiredFieldMessage()
+
     // ── State refs ──
     const is_loading = ref(true)
     const is_requested_submit = ref(false)
@@ -45,6 +49,15 @@ export function useEditNlogView(options: {
     const related_time_string: Ref<string> = ref(moment(cloned_kyou.value.related_time).format("HH:mm:ss"))
     const show_kyou: Ref<boolean> = ref(false)
     const show_related_time_menu = ref(false)
+
+    // ── Computed ──
+    // 欄の下に出すエラー。判定は save() の入力チェックと同じ
+    const shop_errors = computed(() => required_field.required_errors(nlog_shop_value.value))
+    const title_errors = computed(() => required_field.required_errors(nlog_title_value.value))
+    const amount_errors = computed(() => {
+        const amount = parse_nlog_amount(nlog_amount_value.value, nlog_kind.value)
+        return required_field.field_errors(amount.ok ? "" : amount.message_key)
+    })
 
     // ── CRUD relay handlers ──
     const crudRelayHandlers = build_kyou_view_relay(emits)
@@ -108,6 +121,7 @@ export function useEditNlogView(options: {
     }
 
     async function save(): Promise<void> {
+        required_field.begin_showing()
         try {
             is_requested_submit.value = true
             cloned_kyou.value.abort_controller.abort()
@@ -309,6 +323,7 @@ export function useEditNlogView(options: {
     }
 
     function reset(): void {
+        required_field.stop_showing()
         nlog_title_value.value = cloned_kyou.value.typed_nlog ? cloned_kyou.value.typed_nlog.title : ""
         reset_amount()
         nlog_shop_value.value = cloned_kyou.value.typed_nlog ? cloned_kyou.value.typed_nlog.shop : ""
@@ -344,6 +359,9 @@ export function useEditNlogView(options: {
         related_time_string,
         show_kyou,
         show_related_time_menu,
+        shop_errors,
+        title_errors,
+        amount_errors,
 
         // Methods
         save,

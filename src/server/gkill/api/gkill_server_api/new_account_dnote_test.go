@@ -44,8 +44,8 @@ func TestNewAccountDnoteJSONData(t *testing.T) {
 		t.Errorf("項目の題名 = %v, want 英語の Spent,Income,Mood", titles)
 	}
 	list := definitions[0].Lists[0]
-	if list.KeyGetter == nil || list.KeyGetter.Type != "NlogShopNameGetter" || list.SortOrder != "asc" {
-		t.Errorf("支出の内訳のリスト = %+v, want 店ごと・多く使った店が上（支出は負の値なので asc）", list)
+	if list.KeyGetter == nil || list.KeyGetter.Type != "NlogShopNameGetter" || list.SortOrder != "desc" {
+		t.Errorf("支出の内訳のリスト = %+v, want 店ごと・多く使った店が上（絶対値で比べるので desc）", list)
 	}
 
 	// 項目ごとに新しい ID を発行する（同じ ID が2つあると、画面で編集したときに別の項目まで変わる）

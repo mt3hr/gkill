@@ -2,7 +2,7 @@
 
 ## 概要
 
-ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、59 specファイル219テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
+ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、59 specファイル224テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
 
 ## E2E の書き方の規約
 
@@ -75,7 +75,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 
 ## テストファイル一覧
 
-### E2E テスト（59 specファイル, 219テスト宣言）
+### E2E テスト（59 specファイル, 224テスト宣言）
 
 #### ページ表示・ナビゲーション系（17ファイル）
 
@@ -151,7 +151,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/plugin-config.spec.ts` | プラグイン設定の導線（ADR-0714）: 管理者は設定 → サーバ設定 → アカウント管理 → 行の「プラグイン設定」で5枚目のダイアログまで開いて「プラグインはまだありません」が出ること、一般利用者には設定画面に「サーバ設定」ボタンが出ないこと |
 | `src/client/__tests__/e2e/user-content-sandbox.spec.ts` | 取り込んだ HTML ファイルを `/files/` で開くと、中のスクリプトは動くが `document.cookie` と `localStorage` は例外になること（ADR-0711。CSP は `sandbox allow-scripts allow-downloads allow-modals` で `allow-same-origin` 無し）。合成の HTML を `/api/upload_files` で `Files` rep へ上げて開く。拡張子ごとのヘッダの値は Go の `handle_file_serve_test.go` / `handle_zip_cache_file_serve_test.go` が固定する |
 
-### Composable ユニットテスト（104ファイル）
+### Composable ユニットテスト（105ファイル）
 
 | ファイル | テスト内容 |
 |---------|-----------|
@@ -177,6 +177,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/re-kyou-view.test.ts` | ReKyou ビュー Composable（元の記録の解決、リポスト自身のメニュー表示） |
 | `src/client/__tests__/unit/composables/mi-re-kyou-view.test.ts` | MiReKyou ビュー Composable（既存記録のタスク化。タイトルを持たず target_id 先の内容を表示する） |
 | `src/client/__tests__/unit/composables/gps-log-map.test.ts` | GPSログ地図ビュー Composable。経路・訪問・記録の切り替え |
+| `src/client/__tests__/unit/composables/google-map-api-key-blank.test.ts` | Google Maps の API キーが無いときの案内（地図の表示・場所の検索条件）。共有ページと出力 HTML では出さないこと |
 | `src/client/__tests__/unit/composables/use-gps-heatmap.test.ts` | 地図のヒートマップ（訪問・記録）の取得と集計。1か月ずつの取得、途中で切り替えたときの中断と古い結果を出さないこと、検索条件の期間と一覧からの期間の決め方、記録の無い月は取らないこと（ADR-0426） |
 | `src/client/__tests__/unit/classes/gps-heatmap.test.ts` | ヒートマップの数え方。滞在 4分59秒／5分、離脱 29分／30分、通り過ぎただけ、位置情報の途切れ、月またぎ、記録の前後15分、マスの境目、色の濃さ |
 | `src/client/__tests__/unit/composables/exported-kyou-page.test.ts` | 「HTML で出力」した画面の入口。HTML 自身へ埋め込まれた JSON（`<script type="application/json">`）から読むこと、`screen` フラグ（rykv / mi）の読み分け（フラグが mi ならボードツリーも組む・フラグが無ければ rykv）、サイドバーのツリーを、埋め込んだ記録とチェック済みの項目だけで組み直すこと、埋め込みが無い・`{}` だけ・不正な JSON のいずれでも例外を投げず「記録が含まれていません」側の表示になること、ロケールの埋め込みが無い／不正でもエラーにならないこと |
@@ -254,7 +255,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/decide-related-time-uploaded-file-view.test.ts` | アップロードした直後の画面。一覧の右クリックから付けたタグが、右の編集欄にもすぐ出ること（一覧と編集欄は記録を別に持つ）、選んでいない記録の変更では取得し直さないこと、消した記録が両方から消えること |
 | `src/client/__tests__/unit/composables/edit-attached-views.test.ts` | 付けたタグ・テキスト・通知の編集。変えていないままなら送らずに理由を出す、同じ ID の新しいバージョンを送る、変更は `requested_reload_kyou` でだけ知らせる（`updated_kyou` は出さない）、断られたら閉じずにもう一度押せる |
 | `src/client/__tests__/unit/composables/kyou-page.test.ts` | 記録1件のページ（`/kyou?kyou_id=…`）。最新の記録を中身とタグまで読むこと、見つからないときの表示、出している記録が変わったときだけ取り直すこと、「類似検索」の開閉 |
-| `src/client/__tests__/unit/composables/page-switch-title.test.ts` | 上のバーの題名から画面を切り替えるメニューとその一覧。どの行き先にも画面があること、ポートの中で開ける4画面、言語を変えるとメニューの文字も変わること |
+| `src/client/__tests__/unit/composables/page-switch-title.test.ts` | 上のバーの題名から画面を切り替えるメニューとその一覧。どの行き先にも画面があること、ポートの中で開ける4画面、言語を変えるとメニューの文字も変わること、メニューを開いている間は題名の説明を出さないこと |
 | `src/client/__tests__/unit/composables/playing-time-is-view.test.ts` | 打刻メモ帳（実行中の打刻の一覧）の取り直し。1件だけの取り直しでは並びを変えず「終了」の行が「開始」に変わらないこと、失敗しても行を残すこと、ほかのウィンドウの変更を知らせ返さないこと。終了と同じ秒に取り直しても、終了した打刻が一覧に残らない時刻で探すこと |
 | `src/client/__tests__/unit/composables/saihate-shared-data.test.ts` | 最果てが端末の共有を受け取る処理（ADR-0724）。「保存」を押すまで何も保存しないこと、失敗しても確認待ちに残ること、同じ内容は保存し直すかを尋ねること、保存の結果の知らせ方 |
 | `src/client/__tests__/unit/composables/set-new-password-view.test.ts` | パスワード設定画面。短すぎる・一致しないなどは送らずに理由を出す（短すぎることはサーバでは分からない）、成功したらログイン画面へ移る、断られたら理由を出して残る |

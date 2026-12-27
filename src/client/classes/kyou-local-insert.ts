@@ -63,6 +63,18 @@ function get_typed_task(kyou: Kyou): Mi | MiReKyou | null {
 // ── Query gate ──
 
 /**
+ * キーワードの条件が、記録を絞り込むか。
+ * 「キーワード」にチェックだけ入れて文字を入れていないとき、words は [] になる。サーバは語が1つも無ければ絞り込まないので、
+ * 条件なしと同じに扱う。画面が持つ条件では、入力した文字は keywords だけに入っていて words は [] のままなので、keywords も見る
+ */
+function has_word_condition(query: FindKyouQuery): boolean {
+    if (query.words === null && query.not_words === null) {
+        return false
+    }
+    return (query.words ?? []).length !== 0 || (query.not_words ?? []).length !== 0 || query.keywords.trim() !== ''
+}
+
+/**
  * rep_typesがクライアントで無視して良い形か。
  * クライアントには rep_name からサーバのrep_typeを引く対応表が存在しない
  * (`ApplicationConfig.get_rep_type_from_rep_name()` が返すのはdvnfのプレフィックスという別のもの)。
@@ -83,7 +95,7 @@ function is_rep_types_no_op(query: FindKyouQuery): boolean {
 export function can_decide_query_locally(query: FindKyouQuery): LocalDecidability {
     // 本文検索はrepごとの内容カラムのLIKEと、別系統のTextリポジトリ検索の2経路。
     // Kyouは本文フィールドを持たない
-    if (query.words !== null || query.not_words !== null) {
+    if (has_word_condition(query)) {
         return { ok: false, reason: 'words' }
     }
     // 意味検索は、記録の文と、検索文や元になる記録との近さをサーバで計算しないと入るかどうか決まらない

@@ -468,6 +468,22 @@ describe('useEditNlogView', () => {
     expect(reqs.map(req => req.nlog.amount)).toEqual([500])
   })
 
+  test('空の欄のエラーは、保存を押してから欄の下に出し、入力すると消える', async () => {
+    const view = useEditNlogView({ props: createNlogProps(-500), emits: vi.fn() })
+    await vi.waitFor(() => expect(view.is_loading.value).toBe(false))
+    view.nlog_shop_value.value = ''
+    view.nlog_title_value.value = ''
+    view.nlog_amount_value.value = ''
+    const errors = () => [view.shop_errors.value, view.title_errors.value, view.amount_errors.value]
+    expect(errors(), '保存を押す前から赤くなる').toEqual([[], [], []])
+    await view.save()
+    expect(errors()).toEqual([['REQUIRED_FIELD_MESSAGE'], ['REQUIRED_FIELD_MESSAGE'], ['NLOG_AMOUNT_IS_BLANK_MESSAGE']])
+    view.nlog_shop_value.value = 'テスト店'
+    expect(view.shop_errors.value).toEqual([])
+    view.reset()
+    expect(errors(), 'リセットしても残っている').toEqual([[], [], []])
+  })
+
   test('保存済みの金額を触らずに保存すると、更新なしとして止まる', async () => {
     const props = createNlogProps(-500)
     // 記録本体と支出で日時がずれていると、日時の変更として更新になってしまう
@@ -643,6 +659,25 @@ describe('useEditKCView', () => {
     const emits = vi.fn()
     const view = useEditKCView({ props, emits })
     expect(view.title.value).toBe('テストKC')
+  })
+
+  test('空の欄のエラーは、保存を押してから欄の下に出し、リセットで消える', async () => {
+    const props = createTypedKyouProps('kc', 'typed_kc', {
+      id: 'kc-1', title: 'テストKC', num_value: 42,
+      related_time: new Date(), create_time: new Date(), update_time: new Date(),
+      create_app: 'gkill', create_device: 'test', create_user: 'admin',
+      update_app: 'gkill', update_device: 'test', update_user: 'admin',
+    })
+    const view = useEditKCView({ props, emits: vi.fn() })
+    await vi.waitFor(() => expect(view.is_loading.value).toBe(false))
+    view.title.value = ''
+    view.num_value.value = ''
+    expect([view.title_errors.value, view.num_value_errors.value], '保存を押す前から赤くなる').toEqual([[], []])
+    await view.save()
+    expect([view.title_errors.value, view.num_value_errors.value])
+      .toEqual([['REQUIRED_FIELD_MESSAGE'], ['KC_NUM_VALUE_IS_BLANK_MESSAGE']])
+    view.reset()
+    expect([view.title_errors.value, view.num_value_errors.value]).toEqual([[], []])
   })
 
   test('欄が返す文字列は数値にして update_kc へ送り、リセットで数値も元に戻る', async () => {

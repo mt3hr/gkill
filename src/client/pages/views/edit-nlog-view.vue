@@ -20,11 +20,11 @@
         </v-card-title>
         <!-- 追加画面（とメモ帳の支出）と同じく店名を先に置く -->
         <v-text-field v-if="cloned_kyou.typed_nlog" v-model="nlog_shop_value" :label="i18n.global.t('NLOG_SHOP_NAME_TITLE')"
-            :readonly="is_busy" />
+            :readonly="is_busy" :error-messages="shop_errors" />
         <v-text-field v-if="cloned_kyou.typed_nlog" v-model="nlog_title_value" :label="i18n.global.t('NLOG_TITLE_TITLE')"
-            :readonly="is_busy" />
+            :readonly="is_busy" :error-messages="title_errors" />
         <v-text-field v-if="cloned_kyou.typed_nlog" v-model="nlog_amount_value" type="number"
-            :label="i18n.global.t('NLOG_AMOUNT_TITLE')" :readonly="is_busy" />
+            :label="i18n.global.t('NLOG_AMOUNT_TITLE')" :readonly="is_busy" :error-messages="amount_errors" />
         <!-- 金額の符号はここで選ぶ（使ったお金がマイナスで保存される） -->
         <div class="pb-2">
             <v-btn-toggle v-model="nlog_kind" mandatory density="compact" variant="outlined" divided
@@ -134,6 +134,9 @@ const {
     nlog_amount_value,
     nlog_kind,
     nlog_shop_value,
+    shop_errors,
+    title_errors,
+    amount_errors,
     related_date_typed,
     related_time_string,
     show_kyou,

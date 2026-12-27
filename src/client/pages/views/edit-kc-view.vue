@@ -19,9 +19,9 @@
             </v-row>
         </v-card-title>
         <v-text-field v-model="title" :label="i18n.global.t('KC_TITLE_TITLE')"
-            :readonly="is_busy" />
+            :readonly="is_busy" :error-messages="title_errors" />
         <v-text-field type="number" v-model="num_value" :label="i18n.global.t('KC_NUM_VALUE_TITLE')"
-            :readonly="is_busy" />
+            :readonly="is_busy" :error-messages="num_value_errors" />
         <v-row class="pa-0 ma-0">
             <v-col cols="auto" class="pa-0 ma-0">
                 <table>
@@ -115,6 +115,8 @@ const {
     cloned_kyou,
     title,
     num_value,
+    title_errors,
+    num_value_errors,
     related_date_typed,
     related_time_string,
     show_kyou,

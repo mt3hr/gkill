@@ -119,7 +119,7 @@ test.describe('MiReKyou (既存Kyouのタスク化)', () => {
     // 参照先の要約・ボード名・日時が行の中にあること
     await expect(row).toContainText(label)
     await expect(row).toContainText(board)
-    await expect(row, '日時が行に出ていない').toContainText('開始日時')
+    await expect(row, '日時が行に出ていない').toContainText(/開始 \d{2}\/\d{2}/)
 
     // 外側と内側のKyouViewで時刻が二重に出ていないこと
     expect(await row.locator('.kyou_related_time').count(), '行に時刻が2つ以上出ている')

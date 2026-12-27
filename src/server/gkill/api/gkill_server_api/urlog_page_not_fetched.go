@@ -16,9 +16,14 @@ import (
 // newURLogPageNotFetchedMessage は、ブックマークは保存するがページを取得できなかったことを伝える警告を作る。
 // 原因が分かるときは、待てばよいのか・サイトが断っているのか・つながらないのかを利用者が見分けられるように、文の後ろに足す。
 // 詳しい原因は取得側が debug で残す。
-func newURLogPageNotFetchedMessage(localeName string, err error) *message.GkillMessage {
+// title は保存するブックマークのタイトル。利用者が入力していれば、「タイトルを入れられなかった」とは言わない。
+func newURLogPageNotFetchedMessage(localeName string, title string, err error) *message.GkillMessage {
 	localizer := api.GetLocalizer(localeName)
-	text := localizer.MustLocalizeMessage(&i18n.Message{ID: "URLOG_PAGE_NOT_FETCHED_MESSAGE"})
+	messageID := "URLOG_PAGE_NOT_FETCHED_MESSAGE"
+	if title != "" {
+		messageID = "URLOG_PAGE_NOT_FETCHED_WITH_TITLE_MESSAGE"
+	}
+	text := localizer.MustLocalizeMessage(&i18n.Message{ID: messageID})
 	if reasonID := urlogPageFetchFailureReasonID(err); reasonID != "" {
 		text += localizer.MustLocalizeMessage(&i18n.Message{ID: reasonID})
 	}

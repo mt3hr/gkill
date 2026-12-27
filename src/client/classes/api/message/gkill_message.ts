@@ -33,5 +33,7 @@ export enum GkillMessageCodes {
     reload_needed_for_added_kyou = "MSG9000029",
     tag_is_already_attached = "MSG9000030",
     // ログイン・アカウント登録ができてから、最初の画面へ移るまでのあいだ
-    now_preparing = "MSG9000031"
+    now_preparing = "MSG9000031",
+    // GPSLog の欄に GPX ではないファイルを入れたとき
+    skipped_not_gpx_files = "MSG9000032"
 }

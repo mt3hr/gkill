@@ -2,6 +2,9 @@ import { nextTick, type Ref, ref } from 'vue'
 import type { UploadFileViewProps } from '@/pages/views/upload-file-view-props'
 import type { UploadFileViewEmits } from '@/pages/views/upload-file-view-emits'
 import type { Kyou } from '@/classes/datas/kyou'
+import { i18n } from '@/i18n'
+import { GkillMessage } from '@/classes/api/gkill-message'
+import { GkillMessageCodes } from '@/classes/api/message/gkill_message'
 import type { Repository } from '@/classes/datas/config/repository'
 import { FileUploadConflictBehavior } from '@/classes/api/req_res/file-upload-conflict-behavior'
 import { UploadFilesRequest } from '@/classes/api/req_res/upload-files-request'
@@ -234,11 +237,22 @@ export function useUploadFileView(options: {
         e.stopPropagation()
         is_dragging_over_gps_file.value = false
         if (!e.dataTransfer) return
-        const dropped_files = Array.from(e.dataTransfer.files).filter(
-            (f: File) => f.name.toLowerCase().endsWith('.gpx')
-        )
-        if (dropped_files.length === 0) return
-        gps_log_files.value = dropped_files
+        await upload_only_gpx_files(Array.from(e.dataTransfer.files))
+    }
+
+    /** GPX だけを取り込む。ほかのファイルは取り込まず、そのことを知らせる（何も出さないと、入れた人には理由が分からない） */
+    async function upload_only_gpx_files(selected_files: Array<File>): Promise<void> {
+        const gpx_files = selected_files.filter(file => file.name.toLowerCase().endsWith('.gpx'))
+        const skipped_count = selected_files.length - gpx_files.length
+        if (skipped_count !== 0) {
+            const message = new GkillMessage()
+            message.message_code = GkillMessageCodes.skipped_not_gpx_files
+            message.message = i18n.global.t('GPS_LOG_FILE_NOT_GPX_SKIPPED_MESSAGE', { count: skipped_count })
+            message.level = 'warning'
+            emits('received_messages', [message])
+        }
+        if (gpx_files.length === 0) return
+        gps_log_files.value = gpx_files
         await upload_gps_log_files()
     }
 
@@ -261,8 +275,7 @@ export function useUploadFileView(options: {
     async function onGpsFileInputChange(event: Event): Promise<void> {
         const input = event.target as HTMLInputElement
         if (!input.files?.length) return
-        gps_log_files.value = Array.from(input.files)
-        await upload_gps_log_files()
+        await upload_only_gpx_files(Array.from(input.files))
         input.value = ''
     }
 

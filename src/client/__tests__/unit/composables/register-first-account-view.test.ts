@@ -99,6 +99,25 @@ describe('初回登録', () => {
         expect(emits).not.toHaveBeenCalled()
     })
 
+    test('短すぎることは、再入力欄が空でも食い違っていても出す', async () => {
+        const { view, calls } = mount()
+        fill(view)
+        view.password.value = 'short'
+        view.password_retype.value = ''
+        view.admin_password.value = 'short'
+        view.admin_password_retype.value = '違う文字'
+
+        expect(await view.try_register_account()).toBe(false)
+        expect(view.field_errors.value).toEqual({
+            user_id: '',
+            password: 'PASSWORD_TOO_SHORT_MESSAGE',
+            password_retype: 'REQUEST_INPUT_PASSWORD_MESSAGE',
+            admin_password: 'PASSWORD_TOO_SHORT_MESSAGE',
+            admin_password_retype: 'INVALID_RETYPED_PASSWORD_MESSAGE',
+        })
+        expect(calls).toEqual([])
+    })
+
     test('管理者のセッションを捨ててから、登録した利用者でログインして最初の画面へ移る', async () => {
         const { view, emits, calls } = mount()
         fill(view)

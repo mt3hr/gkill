@@ -20,12 +20,9 @@
             </v-card-title>
         </div>
         <div class="mirekyou_times">
-            <!-- 一覧の行には1行しか入らないので、先に来る日時だけを出す -->
-            <div v-if="is_compact && primary_time">
-                <span>{{ i18n.global.t(primary_time.label_key) }}：</span>
-                <span>{{ format_time(primary_time.time) }}</span>
-            </div>
-            <template v-if="!is_compact">
+            <!-- 一覧の行には1行しか入らないので、タスクの行と同じ1行にまとめる -->
+            <div v-if="is_compact" class="mirekyou_times_in_list" :title="time_line">{{ time_line }}</div>
+            <template v-else>
                 <div v-if="mirekyou.estimate_start_time">
                     <span>{{ i18n.global.t("MI_START_DATE_TIME_TITLE") }}：</span>
                     <span>{{ format_time(mirekyou.estimate_start_time) }}</span>
@@ -85,7 +82,7 @@ const {
     is_target_not_found,
     effective_draggable,
     is_compact,
-    primary_time,
+    time_line,
     show_context_menu,
     clicked_mi_check,
     onDragStart,
@@ -152,6 +149,12 @@ defineExpose({ show_context_menu })
 .mirekyou_times {
     flex: 0 0 auto;
     margin-top: auto;
+}
+
+.mirekyou_times_in_list {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .mirekyou_target {

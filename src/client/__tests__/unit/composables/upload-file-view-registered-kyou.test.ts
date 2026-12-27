@@ -37,13 +37,14 @@ function make_view(upload_response: { uploaded_kyous: Array<{ id: string }>, err
     const gkill_api = {
         get_repositories: vi.fn(async () => ({ repositories: [], messages: [], errors: [] })),
         upload_files: vi.fn(async () => ({ ...upload_response, messages: [] })),
+        upload_gpslog_files: vi.fn(async (_req: { gps_log_files: Array<{ file_name: string }> }) => ({ messages: [], errors: [] })),
     }
     const emits = vi.fn()
     const view = useUploadFileView({
         props: { gkill_api: gkill_api } as unknown as UploadFileViewProps,
         emits: emits as unknown as UploadFileViewEmits,
     })
-    return { view, emits }
+    return { view, emits, gkill_api }
 }
 
 function select_files(view: ReturnType<typeof useUploadFileView>, names: Array<string>): Promise<void> {
@@ -69,5 +70,35 @@ describe('アップロード後の registered_kyou', () => {
 
         expect(emits.mock.calls.some(call => call[0] === 'registered_kyou')).toBe(false)
         expect(emits.mock.calls.some(call => call[0] === 'received_errors')).toBe(true)
+    })
+})
+
+describe('GPSLog の欄に入れたファイル', () => {
+    const files_of = (names: Array<string>) => names.map(name => new File(['x'], name))
+    const drop = (view: ReturnType<typeof useUploadFileView>, names: Array<string>) => view.onDropGpsFile({
+        preventDefault: () => undefined, stopPropagation: () => undefined, dataTransfer: { files: files_of(names) },
+    } as unknown as DragEvent)
+    const select = (view: ReturnType<typeof useUploadFileView>, names: Array<string>) => {
+        const input = document.createElement('input')
+        Object.defineProperty(input, 'files', { value: files_of(names) })
+        return view.onGpsFileInputChange({ target: input } as unknown as Event)
+    }
+
+    // 何も出さずに捨てていたので、入れた人には取り込めなかった理由が分からなかった
+    test.each([
+        ['ドロップで GPX 以外だけ', drop, ['a.kml'], [], 1],
+        ['ドロップで混ざっている', drop, ['a.GPX', 'b.kml', 'c.txt'], ['a.GPX'], 1],
+        ['ファイル選択で混ざっている', select, ['a.gpx', 'b.kml'], ['a.gpx'], 1],
+        ['GPX だけ', drop, ['a.gpx'], ['a.gpx'], 0],
+    ])('%s', async (_label, put, names, uploaded, warning_count) => {
+        const { view, emits, gkill_api } = make_view({ uploaded_kyous: [], errors: [] })
+
+        await put(view, names)
+
+        const sent = gkill_api.upload_gpslog_files.mock.calls.flatMap(call => call[0].gps_log_files.map(file => file.file_name))
+        expect(sent).toEqual(uploaded)
+        const warnings = emits.mock.calls.filter(call => call[0] === 'received_messages')
+            .flatMap(call => call[1] as Array<{ level: string, message: string }>).filter(message => message.level === 'warning')
+        expect(warnings.map(warning => warning.message)).toEqual(Array(warning_count).fill('GPS_LOG_FILE_NOT_GPX_SKIPPED_MESSAGE'))
     })
 })

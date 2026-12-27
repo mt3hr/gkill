@@ -20,6 +20,12 @@
         <div v-if="is_google_map_load_failed && !gmap?.ready" class="google_map_load_failed pa-3" role="status">
             {{ i18n.global.t('GOOGLE_MAP_LOAD_FAILED_MESSAGE') }}
         </div>
+        <!-- キーが無くても地図は出るが、Google が地図に重ねて出す警告だけでは何を直せばよいか分からない。
+             共有ページと出力 HTML の閲覧者は設定を開けないので出さない -->
+        <div v-else-if="google_map_api_key === '' && !application_config.for_share_kyou"
+            class="google_map_api_key_is_blank pa-3" role="note">
+            {{ i18n.global.t('GOOGLE_MAP_API_KEY_IS_BLANK_MESSAGE') }}
+        </div>
         <GoogleMap ref="gmap" :center="center" :zoom="zoom" :apiKey="google_map_api_key" @click="handle_map_click"
             style="width: 100%; height: 400px" class="googlemap search_google_map"
             :key="application_config.google_map_api_key + (application_config.use_dark_theme ? '_dark' : '_light')"

@@ -74,7 +74,7 @@ Vitest
 | `src/client/__tests__/unit/classes/reload-needed-notice.test.ts` | 追加した記録を列へ挿入できなかったときの再読込を促す通知（ADR-0424）。info の通知を1件作ること、表示中（2.5 秒）は同じ通知を重ねて出さないこと |
 | `src/client/__tests__/unit/classes/kyou-calendar-model.test.ts` | rykv の件数カレンダーの「カレンダー表示」の描き分け（`kyou-calendar-model.ts`）。種類の判定（`mirekyou_*` を mi と取り違えない）、TimeIs の2行（開始・終了）を1件にまとめる、表示範囲と画面送り、型付きデータを取得する対象（Mi は全部・TimeIs はさかのぼる期間の範囲まで・月表示は点の記録の本文を取得しない）、TimeIs のブロック（実行中は今まで伸ばす・日またぎ・重なり・不正なデータ）、Mi の予定ブロックと期限のマークと作成日の終日欄、点の記録の時間帯×種類のまとめと月表示の件数バッジ、画像の idf も描くこと、チップの積み方（「+N」へのまとめ）、DTO の読み方（Go のゼロ値の時刻は値なし） |
 | `src/client/__tests__/unit/classes/kyou-card-text.test.ts` | 記録のカードの右上に種類の名前を出すこと（git・ファイルのフォルダ・プラグインは保管場所の名前のまま。`kyou-kind-name.ts`）と、行の数と記録の件数が違うときだけ一覧の件数に両方を出すこと（`kyou-count.ts`） |
-| `src/client/__tests__/unit/classes/exported-kyou-payload.test.ts` | 「HTML で出力」したファイルへ埋め込まれた JSON からのインスタンス生成。データクラスへ詰め替えて日時を `Date` へ戻すこと、列が `kyou_ids` の参照から本体へ解決されること（列をまたいで同じ記録を指すこと）、項目が欠けていても空で埋めること |
+| `src/client/__tests__/unit/classes/exported-kyou-payload.test.ts` | 「HTML で出力」したファイルへ埋め込まれた JSON からのインスタンス生成。データクラスへ詰め替えて日時を `Date` へ戻すこと、列が `kyou_refs`（ID と行の種類）の参照から本体へ解決されること（列をまたいで同じ記録を指すこと）、項目が欠けていても空で埋めること |
 | `src/client/__tests__/unit/classes/export-i18n.test.ts` | 出力 HTML の中のロケール（`export-i18n.ts`）。7言語だけを受け入れ（`is_supported_locale`）、ja・未対応のロケール・不正なメッセージでは埋め込みを適用しない（`apply_baked_locale`）。出力 HTML は通信をしないので、ja 以外のメッセージは埋め込みから読む |
 | `src/client/__tests__/unit/classes/kyou-row-refresh.test.ts` | 記録を更新したときの一覧の行の作り直し: 打刻の「終了」の行が「開始」に変わらない・終了すると「終了」の行が増える・非 Mi の列のタスクは再検索したときと同じ1行・条件に合わなくなった行は消さない |
 | `src/client/__tests__/unit/classes/kyou-local-insert-mi-parity.test.ts` | 上の mi 部分がサーバ側 `find_filter_mi_test.go` と同じ答えを出すこと（対で維持する） |

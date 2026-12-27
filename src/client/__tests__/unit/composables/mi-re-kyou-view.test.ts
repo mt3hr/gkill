@@ -284,36 +284,29 @@ describe('useMiReKyouView 参照先なしの終端状態', () => {
     })
 })
 
-describe('useMiReKyouView primary_time', () => {
-    const start = new Date('2026-08-05T09:00:00+09:00')
-    const end = new Date('2026-08-05T12:00:00+09:00')
-    const limit = new Date('2026-08-10T23:59:00+09:00')
+describe('useMiReKyouView time_line', () => {
+    const start = new Date(2026, 7, 5, 9, 0, 0)
+    const end = new Date(2026, 7, 5, 12, 0, 0)
+    const limit = new Date(2026, 7, 10, 23, 0, 0)
 
-    // 一覧の行には1行しか入らない。Miと同じ 開始 → 終了 → 制限 の順で先に来るものを選ぶ
+    // 以前は開始があると期限が行に出なかった。タスクの行と同じく、ある日時を期限から順に全部並べる
     test.each([
-        { name: '開始だけ', mirekyou: { estimate_start_time: start }, label: 'MI_START_DATE_TIME_TITLE', time: start },
-        { name: '終了だけ', mirekyou: { estimate_end_time: end }, label: 'MI_END_DATE_TIME_TITLE', time: end },
-        { name: '制限だけ', mirekyou: { limit_time: limit }, label: 'MI_LIMIT_DATE_TIME_TITLE', time: limit },
+        { name: '開始だけ', mirekyou: { estimate_start_time: start }, labels: ['開始'] },
+        { name: '終了だけ', mirekyou: { estimate_end_time: end }, labels: ['終了'] },
+        { name: '期限だけ', mirekyou: { limit_time: limit }, labels: ['期限'] },
         {
-            name: '全部あれば開始',
+            name: '全部あれば期限・開始・終了の順',
             mirekyou: { estimate_start_time: start, estimate_end_time: end, limit_time: limit },
-            label: 'MI_START_DATE_TIME_TITLE',
-            time: start,
+            labels: ['期限', '開始', '終了'],
         },
-        {
-            name: '開始が無ければ終了',
-            mirekyou: { estimate_end_time: end, limit_time: limit },
-            label: 'MI_END_DATE_TIME_TITLE',
-            time: end,
-        },
-    ])('$name', ({ mirekyou, label, time }) => {
-        const { primary_time } = useMiReKyouView({ props: createProps({ mirekyou }), emits: noop_emits })
-        expect(primary_time.value).toEqual({ label_key: label, time: time })
+    ])('$name', ({ mirekyou, labels }) => {
+        const { time_line } = useMiReKyouView({ props: createProps({ mirekyou }), emits: noop_emits })
+        expect(time_line.value.split('\u3000').map(part => part.split(' ')[0])).toEqual(labels)
     })
 
-    test('日時が1つも無ければnull', () => {
-        const { primary_time } = useMiReKyouView({ props: createProps(), emits: noop_emits })
-        expect(primary_time.value).toBeNull()
+    test('日時が1つも無ければ空', () => {
+        const { time_line } = useMiReKyouView({ props: createProps(), emits: noop_emits })
+        expect(time_line.value).toBe('')
     })
 })
 

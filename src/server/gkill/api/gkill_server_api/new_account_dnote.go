@@ -44,9 +44,9 @@ func newAccountDnoteJSONData(localeName string) (*json.RawMessage, error) {
 
 	expenseByShop := item(t("DNOTE_DEFAULT_EXPENSE_BY_SHOP_TITLE"), "AggregateSumNlogAmount", expense)
 	expenseByShop["key_getter"] = map[string]any{"type": "NlogShopNameGetter"}
-	// 支出は負の値なので、昇順にすると多く使った店が上に来る
+	// 並べ替えは絶対値で比べる（dnote-list-sort.ts）ので、降順にすると多く使った店が上に来る
 	expenseByShop["sort_target"] = "value"
-	expenseByShop["sort_order"] = "asc"
+	expenseByShop["sort_order"] = "desc"
 
 	definitions := []map[string]any{{
 		"name": t("DNOTE_DEFINITION_DEFAULT_NAME"),
