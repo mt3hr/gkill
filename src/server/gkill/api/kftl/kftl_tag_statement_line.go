@@ -5,6 +5,19 @@ import (
 	"strings"
 )
 
+// splitTagNames は、1行に並べて書いたタグの名前を分ける。前後の空白を取り、空の名前は捨てる。
+// 区切りは「、」「,」「，」の3文字で、画面のタグ欄（kyou-tags.ts の tag_name_separators）と同じにする。
+// タグの名前を書ける行はどれもこの関数を使う（行の種類ごとに書くと、区切れる文字が食い違う）。
+func splitTagNames(text string) []string {
+	names := []string{}
+	for _, name := range strings.FieldsFunc(text, func(r rune) bool { return r == '、' || r == ',' || r == '，' }) {
+		if name = strings.TrimSpace(name); name != "" {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
 // kftlTagStatementLine handles tag lines (starting with "。").
 // Mirrors: src/classes/kftl/kftl_tag/kftl-tag-statement-line.ts
 type kftlTagStatementLine struct {
@@ -36,15 +49,11 @@ func (l *kftlTagStatementLine) ApplyThisLineToRequestMap(_ context.Context, requ
 		req, _ = requestMap.Get(targetID)
 	}
 
-	// Parse tags: remove "。" or "#" prefix, split by "、" or ","
+	// Parse tags: remove "。" or "#" prefix
 	tagStr := strings.TrimPrefix(l.lineText, splitterTag)
 	tagStr = strings.TrimPrefix(tagStr, splitterTagAscii)
-	tags := strings.FieldsFunc(tagStr, func(r rune) bool { return r == '、' || r == ',' })
-	for _, tag := range tags {
-		tag = strings.TrimSpace(tag)
-		if tag != "" {
-			req.AddTag(tag)
-		}
+	for _, tag := range splitTagNames(tagStr) {
+		req.AddTag(tag)
 	}
 	return nil
 }

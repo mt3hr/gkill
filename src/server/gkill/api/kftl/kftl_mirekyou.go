@@ -411,12 +411,8 @@ func (l *kftlMiReKyouTagStatementLine) ApplyThisLineToRequestMap(_ context.Conte
 	}
 	tagStr := strings.TrimPrefix(l.lineText, splitterTag)
 	tagStr = strings.TrimPrefix(tagStr, splitterTagAscii)
-	tags := strings.FieldsFunc(tagStr, func(r rune) bool { return r == '、' || r == ',' })
-	for _, tag := range tags {
-		tag = strings.TrimSpace(tag)
-		if tag != "" {
-			l.req.AddTag(tag)
-		}
+	for _, tag := range splitTagNames(tagStr) {
+		l.req.AddTag(tag)
 	}
 	return nil
 }

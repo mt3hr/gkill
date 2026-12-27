@@ -36,8 +36,8 @@ import { i18n } from '@/i18n'
 
 /**
  * タグ名の区切りとして受け付ける文字。読点「、」・半角「,」・全角「，」。
- * サーバのメモ帳のタグ行（`kftl_tag_statement_line.go`）も「、」と「,」で区切るので、
- * 英語などの利用者が「,」で書いても同じに分かれる。KFTLのタグプレフィックス「。」(句点)とは別物。
+ * サーバのメモ帳（`kftl_tag_statement_line.go` の `splitTagNames`）も同じ3文字で区切るので、
+ * どちらに書いても同じに分かれる。片方だけ変えないこと。KFTLのタグプレフィックス「。」(句点)とは別物。
  * 中国語の「、」は日本語と同じ文字（U+3001）。
  */
 export const tag_name_separators: ReadonlyArray<string> = ["、", ",", "，"]

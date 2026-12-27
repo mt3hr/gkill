@@ -865,7 +865,7 @@ func (l *kftlStartTimeIsEndByTagIfExistStatementLine) GetStatementLineText() str
 }
 
 // kftlTimeIsEndByTagTagStatementLine reads the tag name (plain text, no 。 prefix)
-// for ーたえ / ーいたえ. Multiple tags can be separated by 、.
+// for ーたえ / ーいたえ. 複数書くときの区切りは splitTagNames。
 type kftlTimeIsEndByTagTagStatementLine struct {
 	lineText string
 	ctx      *KFTLStatementLineContext
@@ -880,11 +880,8 @@ func newKFTLTimeIsEndByTagTagStatementLine(lineText string, ctx *KFTLStatementLi
 }
 
 func (l *kftlTimeIsEndByTagTagStatementLine) ApplyThisLineToRequestMap(_ context.Context, _ *KFTLRequestMap) error {
-	for _, tag := range strings.FieldsFunc(l.lineText, func(r rune) bool { return r == '、' || r == ',' }) {
-		tag = strings.TrimSpace(tag)
-		if tag != "" {
-			l.req.addSearchTag(tag)
-		}
+	for _, tag := range splitTagNames(l.lineText) {
+		l.req.addSearchTag(tag)
 	}
 	return nil
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -214,6 +215,44 @@ func TestStatement_MultipleTagsParsed(t *testing.T) {
 		if tags[i] != e {
 			t.Errorf("tag[%d]: expected %s, got %s", i, e, tags[i])
 		}
+	}
+}
+
+// TestStatement_TagSeparatorsAreSameEverywhere は、タグの名前を書けるどの行でも、
+// 「、」「,」「，」の3文字が同じように区切りになることを確認する（画面のタグ欄 kyou-tags.ts と同じ3文字）。
+func TestStatement_TagSeparatorsAreSameEverywhere(t *testing.T) {
+	const names = "TagA， TagB、TagC,TagD，"
+	want := []string{"TagA", "TagB", "TagC", "TagD"}
+	searchTags := func(t *testing.T, requestMap *KFTLRequestMap) []string {
+		t.Helper()
+		for _, request := range requestMap.All() {
+			if endRequest, ok := request.(*kftlTimeIsEndByTagRequest); ok {
+				return endRequest.searchTags
+			}
+		}
+		t.Fatal("タグで打刻を終了する要求が無い")
+		return nil
+	}
+	cases := []struct {
+		name string
+		text string
+		tags func(t *testing.T, requestMap *KFTLRequestMap) []string
+	}{
+		{"タグ行", "。" + names + "\nメモ", func(_ *testing.T, requestMap *KFTLRequestMap) []string {
+			return requestMap.All()[0].GetTags()
+		}},
+		{"リポストタスクの中のタグ行", "メモ\n～～\n。" + names + "\n仕事\n～～", func(t *testing.T, requestMap *KFTLRequestMap) []string {
+			return helperMiReKyouRequest(t, requestMap).GetTags()
+		}},
+		{"タグで打刻を終了", "ーたえ\n" + names, searchTags},
+		{"タグで打刻を終了（あれば）", "ーいたえ\n" + names, searchTags},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := c.tags(t, helperApplyToRequestMap(t, c.text)); !slices.Equal(got, want) {
+				t.Errorf("タグ = %q, want %q", got, want)
+			}
+		})
 	}
 }
 
