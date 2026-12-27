@@ -292,9 +292,9 @@ func (g *GkillServerAPI) buildExportPayload(ctx context.Context, request *req_re
 			return nil, gkillErr
 		}
 
-		kyouIDs := make([]string, 0, len(bundle.Kyous))
+		kyouRefs := make([]exportedKyouRef, 0, len(bundle.Kyous))
 		for _, kyou := range bundle.Kyous {
-			kyouIDs = append(kyouIDs, kyou.ID)
+			kyouRefs = append(kyouRefs, exportedKyouRef{ID: kyou.ID, DataType: kyou.DataType})
 		}
 		// 埋め込むのは**送られてきた JSON そのまま**。型に変換すると query_id が消える
 		bakedQuery, err := column.BakedQueryJSON()
@@ -304,7 +304,7 @@ func (g *GkillServerAPI) buildExportPayload(ctx context.Context, request *req_re
 		}
 		semanticResult := semantic_search.ReportOf(columnCtx)
 		payload.Columns = append(payload.Columns, exportedColumn{
-			Query: bakedQuery, KyouIDs: kyouIDs,
+			Query: bakedQuery, KyouRefs: kyouRefs,
 			SemanticScores: semanticResult.Scores(),
 		})
 		merged.add(bundle)

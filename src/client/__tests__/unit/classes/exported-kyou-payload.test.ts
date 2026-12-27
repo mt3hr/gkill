@@ -2,8 +2,8 @@
  * 埋め込み JSON をクラスのインスタンスにする処理。
  *
  * JSON.parse の結果はただのオブジェクトでメソッドを持たないので、hydrate で
- * データクラスへ詰め替える（日時のキーは Date に戻る）。列は kyou_ids の参照で
- * 持っているので、ここで ID から本体へ解決する —— 列ごとに本体を持つと、
+ * データクラスへ詰め替える（日時のキーは Date に戻る）。列は kyou_refs（ID と行の種類）の
+ * 参照で持っているので、ここで本体へ解決する —— 列ごとに本体を持つと、
  * 列をまたいで同じ記録が出るぶんだけ出力が膨らむ。
  */
 import { describe, it, expect, beforeEach } from 'vitest'
@@ -31,6 +31,11 @@ function reset(): GkillAPIForExportedKyou {
 beforeEach(() => {
     reset()
 })
+
+/** 列の参照。行の種類を省いた記録（data_type は空文字）を指す */
+function refs(...ids: Array<string>): Array<{ id: string, data_type: string }> {
+    return ids.map(id => ({ id, data_type: '' }))
+}
 
 describe('parse_exported_payload', () => {
     it('schema_version が数値でなければ null（外枠だけの template.html は {}）', () => {
@@ -89,13 +94,13 @@ describe('build_exported_api', () => {
         expect(typeof api.kyous[0].clone).toBe('function')
     })
 
-    it('列は kyou_ids から本体へ解決する', () => {
+    it('列は kyou_refs から本体へ解決する', () => {
         const api = build_exported_api({
             schema_version: 1,
             kyous: [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
             columns: [
-                { query: { query_id: 'q1' }, kyou_ids: ['a'] },
-                { query: { query_id: 'q2' }, kyou_ids: ['b', 'c'] },
+                { query: { query_id: 'q1' }, kyou_refs: refs('a') },
+                { query: { query_id: 'q2' }, kyou_refs: refs('b', 'c') },
             ],
         })
         expect(api.columns).toHaveLength(2)
@@ -111,21 +116,47 @@ describe('build_exported_api', () => {
             schema_version: 1,
             kyous: [{ id: 'a' }],
             columns: [
-                { query: { query_id: 'q1' }, kyou_ids: ['a'] },
-                { query: { query_id: 'q2' }, kyou_ids: ['a'] },
+                { query: { query_id: 'q1' }, kyou_refs: refs('a') },
+                { query: { query_id: 'q2' }, kyou_refs: refs('a') },
             ],
         })
         expect(api.kyous).toHaveLength(1)
         expect(api.columns[0].kyous[0]).toBe(api.columns[1].kyous[0])
     })
 
-    it('kyou_ids に実体の無い ID が混ざっていても例外にならない（取りこぼすだけ）', () => {
+    it('kyou_refs に実体の無い参照が混ざっていても例外にならない（取りこぼすだけ）', () => {
         const api = build_exported_api({
             schema_version: 1,
             kyous: [{ id: 'a' }],
-            columns: [{ query: { query_id: 'q1' }, kyou_ids: ['a', 'missing', 42] }],
+            columns: [{ query: { query_id: 'q1' }, kyou_refs: [...refs('a', 'missing'), 42] }],
         })
         expect(api.columns[0].kyous.map(k => k.id)).toEqual(['a'])
+    })
+
+    // 終了した打刻は「開始」と「終了」、タスクは「作成」「期限」などの行に分かれる。
+    // ID だけで本体を引くと、どちらの行も最後に入れた種類で出る
+    it('ID が同じで行の種類が違う行を、列の並びのまま別々に解決する', () => {
+        const api = build_exported_api({
+            schema_version: 1,
+            kyous: [
+                { id: 't', data_type: 'timeis_end', related_time: '2026-07-01T10:00:00.000Z' },
+                { id: 'm', data_type: 'mi_limit' },
+                { id: 't', data_type: 'timeis_start', related_time: '2026-07-01T09:00:00.000Z' },
+                { id: 'm', data_type: 'mi_create' },
+            ],
+            columns: [{
+                query: { query_id: 'q1' },
+                kyou_refs: [
+                    { id: 't', data_type: 'timeis_end' },
+                    { id: 'm', data_type: 'mi_limit' },
+                    { id: 't', data_type: 'timeis_start' },
+                    { id: 'm', data_type: 'mi_create' },
+                ],
+            }],
+        })
+        const kyous = api.columns[0].kyous
+        expect(kyous.map(k => k.data_type)).toEqual(['timeis_end', 'mi_limit', 'timeis_start', 'mi_create'])
+        expect(kyous[2].related_time.getTime()).toBe(new Date('2026-07-01T09:00:00.000Z').getTime())
     })
 
     it('設定をインスタンスにする（集計の定義も入る）', () => {
@@ -243,7 +274,7 @@ describe('build_exported_api が設定する絞り込みの関数', () => {
             attached_tags: [
                 { id: 't1', target_id: 'a', tag: 'タグA', related_time: '2026-07-01T09:00:00.000+09:00' },
             ],
-            columns: [{ query: all_checked, kyou_ids: ['a', 'b'] }],
+            columns: [{ query: all_checked, kyou_refs: refs('a', 'b').map(ref => ({ ...ref, data_type: 'kmemo' })) }],
         })
     }
 

@@ -33,16 +33,23 @@ const (
 	exportDataMarker       = `<script type="application/json" id="gkill-export-data">{}</script>`
 )
 
+// exportedKyouRef は列に出ている行1つの参照。
+// ID だけでは行が決まらない（終了した打刻は、同じ ID の「開始」と「終了」の2行になる）ので、行の種類も持つ。
+type exportedKyouRef struct {
+	ID       string `json:"id"`
+	DataType string `json:"data_type"`
+}
+
 // exportedColumn は出力する列1本。
 //
-// 記録の本体は kyou_ids の参照で持つ（列をまたいで同じ記録が出るのは普通で、
+// 記録の本体は kyou_refs の参照で持つ（列をまたいで同じ記録が出るのは普通で、
 // 列ごとに本体を持つと素直に膨らむ）。
 // Query は**クライアントが送ってきた JSON そのまま**（req_res.ExportKyouHTMLColumn.Raw）。
 // find.FindQuery の型に変換して再 marshal すると query_id などが消え、
 // 出力先が列を引けなくなる（2列以上で全列が先頭列に一致する）。
 type exportedColumn struct {
-	Query   json.RawMessage `json:"query"`
-	KyouIDs []string        `json:"kyou_ids"`
+	Query    json.RawMessage   `json:"query"`
+	KyouRefs []exportedKyouRef `json:"kyou_refs"`
 	// SemanticScores は記録の ID → 検索文との近さ（意味検索の列だけ）。出力先で近い順に並べ替えるために使う
 	SemanticScores map[string]float64 `json:"semantic_scores,omitempty"`
 }

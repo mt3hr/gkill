@@ -16,6 +16,7 @@ import { ApplicationConfig } from '@/classes/datas/config/application-config'
 import { Kyou } from '@/classes/datas/kyou'
 import { GPSLog } from '@/classes/datas/gps-log'
 import { Notification } from '@/classes/datas/notification'
+import { GetKyouRequest } from '@/classes/api/req_res/get-kyou-request'
 import { GetKyousRequest } from '@/classes/api/req_res/get-kyous-request'
 import { GetApplicationConfigRequest } from '@/classes/api/req_res/get-application-config-request'
 import { GetNotificationsByTargetIDRequest } from '@/classes/api/req_res/get-notifications-by-target-id-request'
@@ -164,6 +165,27 @@ describe('GkillAPIForExportedKyou', () => {
             // 打刻が1件も無いので0件。列を探しには行かない
             expect(res.kyous).toEqual([])
         })
+    })
+
+    // 打刻の「開始」と「終了」は、同じバージョンの記録が2行に分かれたもの
+    it('get_kyou は1つのバージョンにつき1件だけ返す', async () => {
+        const make_row = (data_type: string, update_time: string) => {
+            const kyou = make_kyou('t')
+            kyou.data_type = data_type
+            kyou.update_time = new Date(update_time)
+            return kyou
+        }
+        api.kyous = [
+            make_row('timeis_end', '2026-07-01T10:00:00.000Z'),
+            make_row('timeis_start', '2026-07-01T10:00:00.000Z'),
+            make_row('timeis_start', '2026-07-01T09:00:00.000Z'),
+            make_kyou('other'),
+        ]
+        const req = new GetKyouRequest()
+        req.id = 't'
+        const res = await api.get_kyou(req)
+        expect(res.kyou_histories.map(kyou => kyou.update_time.toISOString()))
+            .toEqual(['2026-07-01T10:00:00.000Z', '2026-07-01T09:00:00.000Z'])
     })
 
     it('get_application_config は埋め込んだ設定を返す（集計の定義が入っている）', async () => {

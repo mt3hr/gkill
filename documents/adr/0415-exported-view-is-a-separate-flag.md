@@ -81,5 +81,5 @@ template が見るのは次の4つの computed だけにし、組み合わせの
 ## Related tests
 
 - `src/client/__tests__/unit/api/exported-kyou-api.test.ts` — 上書き1点ずつ（query_id で列を引く・埋め込んだ設定を返す・通知を埋め込みから引く・プラグイン本文が fetch を使わない・API キーが localStorage と退避先）
-- `src/client/__tests__/unit/classes/exported-kyou-payload.test.ts` — 埋め込みデータをインスタンスに変換することと、列の `kyou_ids` からの解決
+- `src/client/__tests__/unit/classes/exported-kyou-payload.test.ts` — 埋め込みデータをインスタンスに変換することと、列の `kyou_refs`（ID と行の種類）からの解決
 - `src/client/__tests__/unit/composables/exported-kyou-page.test.ts` — 埋め込みが読めないときに「記録が含まれていません」の表示になること

@@ -1,6 +1,7 @@
 package gkill_server_api
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -77,5 +78,36 @@ func TestExportMerger_DeduplicatesAcrossColumnsAndKeepsVersions(t *testing.T) {
 	// 何も足されていない種別は空配列のまま残る（nil にしない）
 	if payload.KCs == nil || len(payload.KCs) != 0 {
 		t.Errorf("KCs = %#v, want empty non-nil slice", payload.KCs)
+	}
+}
+
+// TestExportMerger_KeepsRowsOfDifferentKind は、同じ ID・同じ更新時刻でも行の種類（data_type）が違えば
+// 両方残ることを確認する。終了した打刻は「開始」と「終了」、タスクは「作成」「期限」などの行に分かれて出るので、
+// 1件へまとめると出力先で片方の行が消えるか、別の種類の行として表示される。
+func TestExportMerger_KeepsRowsOfDifferentKind(t *testing.T) {
+	updateTime := time.Date(2024, 1, 1, 10, 0, 0, 0, time.UTC)
+	rows := func() []reps.Kyou {
+		return []reps.Kyou{
+			{ID: "t1", UpdateTime: updateTime, DataType: "timeis_end"},
+			{ID: "t1", UpdateTime: updateTime, DataType: "timeis_start"},
+			{ID: "m1", UpdateTime: updateTime, DataType: "mi_create"},
+			{ID: "m1", UpdateTime: updateTime, DataType: "mi_limit"},
+		}
+	}
+
+	merger := newExportMerger()
+	merger.add(&kyouBundle{Kyous: rows()})
+	merger.add(&kyouBundle{Kyous: rows()})
+
+	payload := minimalExportPayload("行の種類の確認")
+	merger.writeTo(payload)
+
+	got := []string{}
+	for _, kyou := range payload.Kyous {
+		got = append(got, kyou.ID+":"+kyou.DataType)
+	}
+	want := []string{"t1:timeis_end", "t1:timeis_start", "m1:mi_create", "m1:mi_limit"}
+	if !slices.Equal(got, want) {
+		t.Errorf("Kyous = %v, want %v", got, want)
 	}
 }

@@ -3963,7 +3963,7 @@ export interface ExportedKyouColumn {
  * 片方だけ古くなる。代わりに、上書きした各点をユニットテストで1つずつ確かめている
  * （__tests__/unit/api/exported-kyou-api.test.ts）。
  *
- * 共有用の API から変えたのは次の5点で、**どれも上書きを忘れるとエラーも出ずに正しく動かなくなる**:
+ * 共有用の API から変えたのは次の6点で、**どれも上書きを忘れるとエラーも出ずに正しく動かなくなる**:
  *   1. get_kyous … 共有用の API はクエリを見ずに this.kyous を丸ごと返す。出力は複数列なので、
  *      query_id で列を引かないと**全列が同じ中身になる**（画面は動いているのに内容が違う）
  *   2. get_application_config … 共有用の API は空の設定を返す。集計（Dnote）の定義が
@@ -3974,6 +3974,8 @@ export interface ExportedKyouColumn {
  *      つまりそのまま使うと通信する
  *   5. get_google_map_api_key / set_google_map_api_key … 共有用の API は "" 固定と throw。
  *      出力先では閲覧者が自分のキーを入れられる
+ *   6. get_kyou … 埋め込みには同じ記録の行が種類ごと（打刻の「開始」「終了」など）に入っている。
+ *      そのまま返すと、履歴に同じバージョンが2回並ぶ
  *
  * あわせて get_saved_rykv_find_kyou_querys が埋め込んだ列を返す（列の復元経路）。
  */
@@ -4066,6 +4068,21 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
                         ? this.narrow_column_kyous(column, req.query)
                         : column.kyous
                 res.semantic_scores = column.semantic_scores
+                return res
+        }
+
+        /** サーバの /api/get_kyou と同じく、1つのバージョンにつき1件だけ返す */
+        async get_kyou(req: GetKyouRequest): Promise<GetKyouResponse> {
+                const res = await super.get_kyou(req)
+                const seen_update_times = new Set<number>()
+                res.kyou_histories = res.kyou_histories.filter(kyou => {
+                        const update_time = kyou.update_time.getTime()
+                        if (seen_update_times.has(update_time)) {
+                                return false
+                        }
+                        seen_update_times.add(update_time)
+                        return true
+                })
                 return res
         }
 

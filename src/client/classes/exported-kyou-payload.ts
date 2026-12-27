@@ -82,6 +82,11 @@ function as_string(value: unknown, fallback: string): string {
     return typeof value === 'string' ? value : fallback
 }
 
+/** 一覧の行1つを表すキー。サーバ側（export_bundle_merge.go の kyouRowKey）と同じく、行の種類まで見る */
+function kyou_row_key(id: string, data_type: string): string {
+    return `${id}\u0000${data_type}`
+}
+
 /**
  * 埋め込み JSON から「出力の説明」だけを読む。
  *
@@ -110,8 +115,8 @@ export function parse_exported_payload(raw: unknown): ExportedKyouPayload | null
 /**
  * 埋め込み JSON を GkillAPIForExportedKyou に読み込ませ、そのインスタンスを返す。
  *
- * 列は `kyou_ids` の参照で持つ（列をまたいで同じ記録が出るのは普通で、
- * 列ごとに本体を持つとそのぶん大きくなる）。ここで ID から本体へ解決する。
+ * 列は `kyou_refs`（ID と行の種類）の参照で持つ（列をまたいで同じ記録が出るのは普通で、
+ * 列ごとに本体を持つとそのぶん大きくなる）。ここで参照から本体へ解決する。
  */
 export function build_exported_api(raw: unknown): GkillAPIForExportedKyou {
     const source = as_record(raw)
@@ -236,20 +241,20 @@ export function build_exported_api(raw: unknown): GkillAPIForExportedKyou {
             : to_sorted_kyous(kyous, sort_type, column.semantic_scores)
     }
 
-    // 列。kyou_ids から本体へ解決する
-    const kyou_by_id = new Map<string, Kyou>()
-    for (let i = 0; i < api.kyous.length; i++) {
-        kyou_by_id.set(api.kyous[i].id, api.kyous[i])
+    // 列。kyou_refs から本体へ解決する。
+    // **ID だけで引かない。** 終了した打刻は同じ ID の「開始」と「終了」の2行になり、
+    // タスクも「作成」「期限」などの行に分かれるので、どの行も同じ種類で出てしまう
+    const kyou_by_row_key = new Map<string, Kyou>()
+    for (const kyou of api.kyous) {
+        kyou_by_row_key.set(kyou_row_key(kyou.id, kyou.data_type), kyou)
     }
     api.columns = as_array(source.columns).map((raw_column) => {
         const column = as_record(raw_column)
         const query = FindKyouQuery.parse_find_kyou_query(column.query ?? {})
         const kyous: Array<Kyou> = []
-        for (const id of as_array(column.kyou_ids)) {
-            if (typeof id !== 'string') {
-                continue
-            }
-            const kyou = kyou_by_id.get(id)
+        for (const raw_ref of as_array(column.kyou_refs)) {
+            const ref = as_record(raw_ref)
+            const kyou = kyou_by_row_key.get(kyou_row_key(as_string(ref.id, ''), as_string(ref.data_type, '')))
             if (kyou) {
                 kyous.push(kyou)
             }

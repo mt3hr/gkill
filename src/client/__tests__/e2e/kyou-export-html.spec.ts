@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { checkGkillServer } from './check-server'
 import { loginAsAdmin } from './helpers'
+import { makeUniqueLabel, submitKftlText } from './crud-helpers'
 
 /**
  * 「HTML で出力」したファイル。埋め込む側の画面に依らない。
@@ -152,5 +153,37 @@ test.describe('HTML export', () => {
     rmSync(saved_dir, { recursive: true, force: true })
 
     expect(broken_images, `読み込めなかった画像がある: ${broken_images.join(' / ')}`).toEqual([])
+  })
+
+  // 終了した打刻は、一覧で開始と終了の2行に出る（同じ ID）。以前は出力のときに片方が捨てられ、2行とも「終了」になっていた
+  test('終了した打刻は「開始」と「終了」が1行ずつ、実行中の打刻は1行だけ出る', async ({ page }) => {
+    await loginAsAdmin(page)
+    const label = makeUniqueLabel('export_timeis')
+    await submitKftlText(page, `ーち\n${label}_finished\n2025-03-15 10:00\n2025-03-15 11:30`)
+    await submitKftlText(page, `？2025-03-15 12:00\nーた\n${label}_running`)
+
+    const body = await post_export(page, export_request((request) => {
+      // 画面の条件では、入力した文字は keywords に入り、words は「この条件を使う」ことを示す [] になる
+      request.columns = [{ query_id: 'e2e-export-timeis', keywords: label, words: [], tags: null, reps: null, include_end_timeis: true }]
+      request.include_dnote = false
+    }))
+    const html = (body.html ?? '') as string
+    expect(html, '出力に打刻が入っていない').toContain(`${label}_finished`)
+
+    const saved_dir = mkdtempSync(join(tmpdir(), 'gkill-export-e2e-'))
+    const saved = join(saved_dir, 'gkill_export.html')
+    writeFileSync(saved, html, 'utf-8')
+    await page.goto(pathToFileURL(saved).href, { waitUntil: 'domcontentloaded' })
+
+    const finished_rows = page.locator('.kyou_in_list').filter({ hasText: `${label}_finished` })
+    const running_rows = page.locator('.kyou_in_list').filter({ hasText: `${label}_running` })
+    await expect(finished_rows, '終了した打刻が2行で出ない').toHaveCount(2, { timeout: 30000 })
+    // 新しい順なので、終了の行が上
+    await expect(finished_rows.locator('.timeis_row_edge')).toHaveText([/終了/, /開始/])
+    await expect(running_rows, '実行中の打刻が1行で出ない').toHaveCount(1)
+
+    // 開いたままだとファイルを使用中のままになるので、先に解放してから消す
+    await page.goto('about:blank')
+    rmSync(saved_dir, { recursive: true, force: true })
   })
 })

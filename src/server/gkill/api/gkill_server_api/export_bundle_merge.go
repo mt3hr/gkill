@@ -3,10 +3,12 @@ package gkill_server_api
 // 列ごとの収集結果を和集合にまとめる。
 //
 // 列をまたいで同じ記録が出るのは普通で、列ごとに本体を持つと素直に膨らむので、
-// 本体は1回だけ持ち、列は ID の参照で持つ。
+// 本体は1回だけ持ち、列は ID と行の種類の参照（exportedKyouRef）で持つ。
 //
 // 型別データ・付随データはバージョンを絞らずに取得するので、**ID だけで重複と判断しない**
 // （同じ ID の複数バージョンが来るのは正しい）。キーは ID と更新時刻の組にする。
+// 一覧の行（Kyou）はさらに行の種類（data_type）も見る。終了した打刻は「開始」と「終了」、
+// タスクは「作成」「期限」などの行に分かれ、どれも ID と更新時刻が同じになる。
 
 import (
 	"strconv"
@@ -69,6 +71,11 @@ func versionKey(id string, updateTime time.Time) string {
 	return id + "\x00" + updateTime.Format(time.RFC3339Nano)
 }
 
+// kyouRowKey は一覧の行1つを表すキー。同じ記録の種類違いの行を1件へまとめないために data_type も入れる。
+func kyouRowKey(v reps.Kyou) string {
+	return versionKey(v.ID, v.UpdateTime) + "\x00" + v.DataType
+}
+
 func mergeInto[T any](m *exportMerger, kind string, dst []T, src []T, key func(T) string) []T {
 	for _, item := range src {
 		if m.isNew(kind, key(item)) {
@@ -80,8 +87,7 @@ func mergeInto[T any](m *exportMerger, kind string, dst []T, src []T, key func(T
 
 // add は1列ぶんの収集結果を足す。
 func (m *exportMerger) add(bundle *kyouBundle) {
-	m.kyous = mergeInto(m, "kyou", m.kyous, bundle.Kyous,
-		func(v reps.Kyou) string { return versionKey(v.ID, v.UpdateTime) })
+	m.kyous = mergeInto(m, "kyou", m.kyous, bundle.Kyous, kyouRowKey)
 	m.kmemos = mergeInto(m, "kmemo", m.kmemos, bundle.Kmemos,
 		func(v reps.Kmemo) string { return versionKey(v.ID, v.UpdateTime) })
 	m.kcs = mergeInto(m, "kc", m.kcs, bundle.KCs,
@@ -119,6 +125,7 @@ func (m *exportMerger) add(bundle *kyouBundle) {
 		func(v reps.Notification) string { return versionKey(v.ID, v.UpdateTime) })
 	m.attachedTimeIss = mergeInto(m, "attached_timeis", m.attachedTimeIss, bundle.AttachedTimeIss,
 		func(v reps.TimeIs) string { return versionKey(v.ID, v.UpdateTime) })
+	// 付随する打刻は、集める側（collectAttachedTimeIss）が打刻1件につき1行にしているので、行の種類を見ない
 	m.attachedTimeIsKyous = mergeInto(m, "attached_timeis_kyou", m.attachedTimeIsKyous, bundle.AttachedTimeIsKyous,
 		func(v reps.Kyou) string { return versionKey(v.ID, v.UpdateTime) })
 }

@@ -121,7 +121,7 @@ describe('サイドバーのチェックツリーは埋め込んだデータか�
             ],
             columns: [{
                 query: { query_id: 'q1', tags: ['タグA', 'no tags'], reps: ['RepA'] },
-                kyou_ids: ['a'],
+                kyou_refs: [{ id: 'a', data_type: 'kmemo' }],
             }],
         }))
     }
@@ -189,7 +189,7 @@ describe('サイドバーのチェックツリーは埋め込んだデータか�
             ],
             columns: [{
                 query: { query_id: 'q1', tags: ['タグA', 'no tags'], reps: ['RepA'] },
-                kyou_ids: ['a'],
+                kyou_refs: [{ id: 'a', data_type: 'kmemo' }],
             }],
         }))
         const { is_ready, application_config } = useExportedKyouPage()
@@ -217,7 +217,7 @@ describe('サイドバーのチェックツリーは埋め込んだデータか�
                 { id: 't2', target_id: 'a', tag: 'タグB', related_time: '2026-07-01T09:00:00.000+09:00' },
             ],
             // チェックされていたのは タグA と RepA だけ
-            columns: [{ query: { query_id: 'q1', tags: ['タグA'], reps: ['RepA'] }, kyou_ids: ['a', 'b'] }],
+            columns: [{ query: { query_id: 'q1', tags: ['タグA'], reps: ['RepA'] }, kyou_refs: [{ id: 'a', data_type: 'kmemo' }, { id: 'b', data_type: 'kmemo' }] }],
         }))
         const { is_ready, application_config } = useExportedKyouPage()
         await wait_ready(is_ready)
@@ -279,7 +279,7 @@ describe('画面のフラグで組むツリーを選ぶ', () => {
             ],
             columns: [{
                 query: { query_id: 'q1', tags: ['タグA', 'no tags'], mi_board_name: 'BoardA' },
-                kyou_ids: ['a'],
+                kyou_refs: [{ id: 'a', data_type: 'mi' }],
             }],
         }))
     }
