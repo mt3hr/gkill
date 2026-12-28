@@ -10,6 +10,10 @@
 #    verify_docs.mjs --count-phrases が出す語句があれば対象外にする。検査の実体はこの PC の利用者設定側
 #    （$HOME/.claude/hooks/check_personal_info.mjs）にあり、無い環境（CI・別の PC）では省略する。
 #    線引きと直し方は AGENTS.md「AI エージェントへの約束」と .claude/skills/gkill-docs/SKILL.md。
+
+# マニュアルの生成物（追跡しない）が無いと verify_docs が失敗するので、クローンした直後の1回目だけここで作る
+[ -d build/manual ] || npm run build_manuals || exit 1
+
 npm run verify_docs || {
   echo ""
   echo "verify_docs が失敗したためコミットを中止しました。"

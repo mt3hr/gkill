@@ -34,9 +34,11 @@ gkill プロジェクト用のユーティリティスクリプト。
 | `gradle_wrapper.mjs` | gradlew を絶対パスで呼ぶ共有部品。Windows では `cmd /d /s /c <絶対パス>gradlew.bat`、それ以外は `<絶対パス>gradlew`。パスなしの `gradlew.bat` は `NoDefaultCurrentDirectoryInExePath` が設定された環境で見つからない |
 | `build_mobile.mjs` | Android 向け `gkill_server`（`server arm` / `server arm64`。環境変数 `NDK` と embed 済みのフロントエンドが要る）、APK への同梱（`copy_server`）、APK のビルド（`apk android` / `apk wear_companion` / `apk wear_watch`。`versionCode` は package.json のバージョンから計算し、未署名の出力なら止める）。`npm run build_android_*` / `build_wear_os_*` / `copy_android_release` の実体 |
 | `package_release.mjs` | `release/` の zip 化（`binaries`）とサンプルデータの zip（`sample_data`）。7za を使う。作る名前は `verify_release_artifacts.mjs` の一覧と同じ（一致をテストで確かめる）。`npm run release` / `prepare_gkill_sample_data` の実体 |
-| `setup_gkill_develop_env.mjs` | `npm run setup_gkill_develop_env` の実体。下の `.sh` を実行する。`-- --check` では何も入れず、リリースに使う実物（Go・JDK 17・7za・rsrc・NDK の clang・`apksigner` など）があるかだけを調べ、必須のものが足りなければ終了コード 1 を返す |
-| `setup_gkill_develop_env.sh` | 開発ツールの導入本体。Node.js の無い Ubuntu / WSL からも始められるように bash だけで書いてある。入れるものは `documents/reverse/dev-setup.md` の9章 |
-| `__tests__/setup_gkill_develop_env.test.mjs` | 不足の判定・終了コード・署名鍵の値を出さないこと・入れるバージョンがビルド設定と一致することのテスト |
+| `setup_gkill_develop_env.mjs` | `npm run setup_gkill_develop_env` の入口と検査。Ubuntu / WSL では下の `.sh`、Windows では `setup_gkill_develop_env_windows.mjs` を実行する。`-- --minimal` で普段の開発に使うものだけ、`-- --check` で何も入れずに検査だけ。使う実物（Go・Chromium の起動・JDK 17・NDK の clang・`apksigner` など）があるかを調べ、必須のものが足りなければ終了コード 1 を返す |
+| `setup_gkill_develop_env.sh` | Ubuntu / WSL への導入。Node.js の無い状態からも始められるように bash だけで書いてある。入れるものは `documents/reverse/dev-setup.md` の9章 |
+| `setup_gkill_develop_env_windows.mjs` | Windows への導入（winget と公式のコマンド）。npm の依存パッケージを入れる前に動くので、Node.js の標準の機能だけで書いてある |
+| `check_develop_packages.mjs` | npm の依存パッケージ（`packages`）と Playwright の Chromium（`chromium`）が、この OS で実際に動くかを確かめる。上の3つが別のプロセスで呼ぶ |
+| `__tests__/setup_gkill_develop_env.test.mjs` | 引数の読み方・不足の判定・終了コード・署名鍵の値を出さないこと・自動で同意しないこと・今ある `node_modules` を変えないこと・入れるバージョンがビルド設定と一致することのテスト |
 | `codeql.mjs` | `npm run codeql` の実体。CI と同じ設定で CodeQL をローカル実行し、ベースラインに無い指摘が出たら失敗する。CodeQL CLI が無ければスキップして正常終了する |
 | `__tests__/codeql.test.mjs` | codeql の結果の読み取りと、ベースラインとの比較のテスト |
 | `__tests__/dev.test.mjs` | dev の接続先の指定（Vite へ渡す前に取り除く・短い書き方を補う）のテスト |
@@ -165,6 +167,8 @@ npm run dev -- --api=19999 --port 5180
 ```
 
 優先順位は `--api` > 環境変数 `GKILL_API_PROXY_TARGET` > デフォルト値。
+
+PowerShell では `--` が npm に届かず、`--api` は引数ではなく環境変数 `npm_config_api` に入るので、それも読む（読み落とすと、指定したつもりでもデフォルトの 9999 につながる）。
 
 ## license_getter.mjs
 

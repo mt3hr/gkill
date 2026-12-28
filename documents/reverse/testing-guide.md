@@ -16,10 +16,10 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 | フロントエンド ユニット | 2994 | 269 | Vitest |
 | フロントエンド E2E | 224 | 59（+auth.setup.ts） | Playwright |
 | MCP サーバ | 1222 | 51 | Go `testing` |
-| ツール | 336 | 13 | Vitest |
+| ツール | 354 | 13 | Vitest |
 | Android | 63 | 5 | JUnit 4 |
 | Wear OS | 252 | 21 | JUnit 4 + MockK |
-| **合計** | **7,293** | **770** | （テスト由来の件数） |
+| **合計** | **7,311** | **770** | （テスト由来の件数） |
 
 数え直すコマンド:
 
@@ -597,14 +597,28 @@ API モック (`src/client/__tests__/helpers/mock-api.ts`) は `GkillAPI` シン
 ### 全テスト共通
 
 ```bash
-# Node.js 依存パッケージのインストール（初回 or package.json 変更時）
-npm install
+# 開発ツールと npm の依存パッケージを入れる（初回。入っているものは入れ直さない）
+npm run setup_gkill_develop_env -- --minimal   # Android / Wear OS のテストも実行するなら --minimal を外す
+
+# npm の依存パッケージを更新する（package-lock.json が変わったとき）
+npm ci
 ```
+
+何が入るかは [dev-setup.md](dev-setup.md) の 9 章にあります。
 
 ### Go テスト
 
 - Go 1.26.12 以上（`src/server/go.mod` の `go` ディレクティブ）
-- 追加のセットアップ不要（インメモリ DB 使用のため）
+- クローンした直後は、先に埋め込み用のファイルを用意する。無いと、`gkill/api` を使うパッケージが `open embed/i18n/locales: file does not exist` で終了する
+  （`npm run build_test_server` を一度実行してあれば不要）
+
+  ```bash
+  npm run copy_i18n_to_app_embed
+  npm run put_version_info_embed
+  ```
+
+- ffmpeg・vips が PATH に無いと、サムネイルと動画のテストは**スキップされ、成功と表示される**。`go test -v` の `SKIP` の行で分かる
+- CI は `go test -race ./gkill/dao/...` も実行する。`-race` には C コンパイラ（gcc）が要るので、手元で試すなら Linux / WSL で実行する
 
 ### フロントエンド ユニットテスト
 
@@ -614,11 +628,11 @@ npm install
 ### フロントエンド E2E テスト
 
 ```bash
-# Playwright ブラウザのインストール（初回のみ）
-npx playwright install
+# Playwright のブラウザのインストール（setup_gkill_develop_env を使わないとき。使うのは Chromium だけ）
+npx playwright install chromium             # Linux では --with-deps も付ける（Chromium が使うライブラリを入れる）
 
-# gkill_server のビルド（初回 or サーバコード変更時）
-cd src/server/gkill/main/gkill_server && go install
+# テスト用の gkill_server のビルド（初回と、画面かサーバのコードを変えたとき）。PATH の gkill_server は使わない
+npm run build_test_server
 
 # 自動実行（推奨）— サーバ起動・クリーン・停止を自動で行う
 npm run test_client_e2e
@@ -630,6 +644,9 @@ npm run test_client_e2e -- kyou-export-html.spec.ts --debug
 # 手動実行 — 自分で起動したサーバに繋ぐときだけ（手順は「Playwright E2E テスト」節の Note。デフォルトの接続先は :9997 / :9996）
 npx playwright test
 ```
+
+**同じフォルダで `npm run dev` を動かしているときは、先に止めてください。** Vite は同じプロジェクトの開発サーバーを2つ起動しないので、
+`Vite dev server failed to start within 60 seconds` で失敗します。
 
 E2E テストは `$HOME/gkill_test` をテスト専用のホームディレクトリとして使用します。毎回クリーンな状態（admin アカウント/パスワードなし）で実行されます。
 

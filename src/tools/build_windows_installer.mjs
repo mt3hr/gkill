@@ -196,7 +196,7 @@ function main() {
 
   const iscc = isWSL() ? findISCC(process.env, fs.existsSync, installBasesFromEnv(windowsEnvFromWSL())) : findISCC()
   if (!iscc) {
-    throw new Error('ISCC.exe（Inno Setup 6）が見つかりません。Windows 側で `winget install JRSoftware.InnoSetup` で入れてください')
+    throw new Error('ISCC.exe（Inno Setup 6）が見つかりません。Windows 側で `winget install JRSoftware.InnoSetup --source winget` で入れてください')
   }
   console.log(`ISCC: ${iscc}`)
 

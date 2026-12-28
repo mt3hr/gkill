@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -57,10 +58,32 @@ func ParseFrontmatter(content []byte) (map[string]any, error) {
 	if err := document.Decode(&fields); err != nil {
 		return nil, detailError(ErrInvalidFrontmatter, fmt.Sprintf("YAML could not be parsed: %v", err))
 	}
+	if hasNonStringKey(fields) {
+		return nil, detailError(ErrInvalidFrontmatter, "the frontmatter cannot be represented as JSON: a mapping has a key that is not a string")
+	}
 	if _, err := json.Marshal(fields); err != nil {
 		return nil, detailError(ErrInvalidFrontmatter, fmt.Sprintf("the frontmatter cannot be represented as JSON: %v", err))
 	}
 	return fields, nil
+}
+
+// hasNonStringKey は、文字列でないキーを持つ対応表が中にあるかを返す（YAML のライブラリは、そういう表だけを
+// map[any]any で返す）。json.Marshal のエラーに任せると、Go 1.27 からはキーを文字列に変えて通してしまい、
+// 書かれたものと違う値を渡すことになる。
+func hasNonStringKey(value any) bool {
+	switch value := value.(type) {
+	case map[any]any:
+		return true
+	case map[string]any:
+		for _, child := range value {
+			if hasNonStringKey(child) {
+				return true
+			}
+		}
+	case []any:
+		return slices.ContainsFunc(value, hasNonStringKey)
+	}
+	return false
 }
 
 // keepScalarsAsWritten は、JSON に対応する型が無い値（日付・バイナリ）を、書かれたとおりの文字列として読ませる。

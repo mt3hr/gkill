@@ -39,6 +39,14 @@ description: "gkill のビルド・テスト・E2E 実行・リリースゲー�
 
 **Dev server backend target:** `npm run dev` runs `src/tools/dev.mjs`, a thin wrapper that strips `--api` / `--api-target` (Vite errors on unknown CLI options) and passes the value to Vite as `GKILL_API_PROXY_TARGET`; all other args pass through untouched. Accepts a full URL, a bare port (`--api=19999` → `http://127.0.0.1:19999`), or `host:port`. Precedence: `--api` > `GKILL_API_PROXY_TARGET` > `http://localhost:9999`. `vite.config.ts` proxies `/api`, `/files`, `/zip_cache` and `/resources/manual` to that target — SPA routes (`/rykv`, `/kftl`, `/mi`, `/rudbeckia`, …) are deliberately not proxied since vue-router owns them in dev.
 
+**PowerShell drops the `--` of `npm run x -- --flag`** before npm sees it, so the flag never reaches the script and only survives as `npm_config_<flag>`. `dev.mjs` (`--api`) and `setup_gkill_develop_env.mjs` (`--check` / `--minimal`) read that variable too: without it, `--api` silently falls back to `:9999` (possibly the developer's real gkill) and `--check` installs everything. Do the same for any new flag whose loss would touch real data or install something.
+
+**開発ツールの導入（`npm run setup_gkill_develop_env`）:** 引数なしで全部、`--minimal` で普段の開発用だけ、`--check` で検査だけ（[ADR-0907](../../../documents/adr/0907-setup-command-installs-everything.md)）。Ubuntu / WSL は `.sh`、Windows は `setup_gkill_develop_env_windows.mjs`、検査は両方とも `setup_gkill_develop_env.mjs`。
+- **ビルドやテストに新しい外部のツールを使い始めたら、3つとも（導入2つと検査）に足し、`dev-setup.md` の1章と9章の表も直す。** 足し忘れても作者の PC では動くので気づけない
+- npm の依存パッケージを入れる前に動くので、`setup_gkill_develop_env*.mjs` から（import をたどった先も含めて）npm のパッケージを読み込まない
+- 今ある `node_modules` を変えない・利用規約に自動で同意しない・`go install` で gkill_server を入れない（普段使っている gkill を上書きする）
+- `.sh` の作業は `run_step` で呼ぶ。`||` や `if` に付けて呼ぶと、bash は中の `set -e` を効かせず、失敗したまま先へ進む
+
 **E2E test environment:** `$HOME/gkill_test` as dedicated gkill home. `npm run test_client_e2e` automatically cleans, starts `build/test_bin/gkill_server(.exe)` (fresh admin, no password; build it first with `npm run build_test_server` — `npm test` does) and a Vite dev server, runs Playwright, and stops both. See `src/client/__tests__/e2e/run-e2e.mjs`.
 
 **サンプル用のホームは起動の前に `migrate` を実行する。** `run-e2e.mjs` はサンプルデータのコピーに `gkill_server migrate` を同期で実行してから2台目を起動する（ADR-0224）。コミット済みのサンプルが古いバージョンのまま残っていると、2台目は起動を拒否し、待ち合わせは「時間内に起動しなかった」としか言えず、理由が分からないため。本体（空のホーム）は新規なので要らない。移行の手順を足した直後は `npm run build_test_server` で exe を作り直してから実行する（古い exe は新しいサンプルを「新しすぎる」と拒否する）。
@@ -50,7 +58,7 @@ description: "gkill のビルド・テスト・E2E 実行・リリースゲー�
 - 出力は `build/installer/`（追跡しない）。**単独で実行して作ったものはテスト済みゲートを通らないので配らない。** 配るのは `npm run release` の中の `--skip-prepare --release`（ADR-0904）が `release/` に置く `gkill_setup_<バージョン>.exe` と `windows_amd64_gkill_plugins_<バージョン>.zip` だけ
 - `verify_release_artifacts` はこの2つの欠けと、プラグインの zip に `src/plugins/gkill_plugin_*` の全モジュールの exe と manifest.json が入っているかを検査する（インストーラーの exe は 7za で一覧できないので、同じビルド物の zip で確かめる）。同梱プラグインを足しても一覧を手動で直す必要は無い
 - リリースは WSL で作るので、`ISCC.exe` は Windows 側の `cmd.exe` から `ProgramFiles` / `LOCALAPPDATA` を聞いて探す。リリースする PC の Windows 側に Inno Setup が要る
-- Inno Setup 6 が要る（`winget install JRSoftware.InnoSetup`）。見つからなければ止める（警告だけで飛ばすと、インストーラーの無い成果物ができる）
+- Inno Setup 6 が要る（`winget install JRSoftware.InnoSetup --source winget`）。見つからなければ止める（警告だけで飛ばすと、インストーラーの無い成果物ができる）
 - `.iss` は画面と呼び出しだけを持つ。`src/tools/__tests__/windows_installer.test.mjs` が、呼ぶサブコマンドの登録と `[Code]` に処理が無いことを検査する
 - **通しの確認は VM で行う。** 試験用の隠し引数（`.iss` の先頭のコメント）で分かれるのはホーム・ポート・タスクだけで、アンインストールの登録とショートカットは本番と同じ。gkill を使っている PC で実行するとショートカットを上書きし、アンインストールで消す
 - 「追加ツール」のページの「毎日作る」は、モデルの下の子のチェック（`CheckListBox.AddCheckBox` のレベル 1）。親子のチェックの連動は Inno に任せ、Pascal に条件を書かない。無人実行は `/GKILLTOOLS=ffmpeg|vips|semantic|semantic_image|all|none` と `/GKILLSEMANTICTASK=on|off`（ADR-1007）

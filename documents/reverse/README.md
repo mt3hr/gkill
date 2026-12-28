@@ -15,7 +15,9 @@ gkillは長期にわたって開発されてきたライフログアプリケー
 
 ## 推奨する読み順
 
-以下の順番で読むことを推奨します。前の資料の知識が後の資料の理解を助けます。
+**まず動かしたいときは、[dev-setup.md](dev-setup.md) の 1・2 章だけを先に読んでください。** 開発ツールの導入から、開発用のホームで起動するまでの手順があります。
+
+全体を理解するには、以下の順番で読むことを推奨します。前の資料の知識が後の資料の理解を助けます。
 
 ### 開発者向け
 
@@ -71,7 +73,7 @@ gkillは長期にわたって開発されてきたライフログアプリケー
 | [cross-boundary-map.md](cross-boundary-map.md) | 言語・プロセス境界の対応表（TS ↔ /api ↔ Go ハンドラ ↔ usecase、MCP・モバイル・CLI・プラグイン・iframe） | 言語をまたいで呼び出しを追うとき、境界を足すとき |
 | [error-handling-and-security.md](error-handling-and-security.md) | エラー処理方針・セキュリティ設計 | エラー処理実装、セキュリティレビュー |
 | [operations-guide.md](operations-guide.md) | デプロイ・バックアップ・保守手順 | 運用担当者、環境構築時 |
-| [dev-setup.md](dev-setup.md) | 開発環境構築手順（ビルド、クロスコンパイル） | 新規開発者のオンボーディング |
+| [dev-setup.md](dev-setup.md) | 開発環境構築手順（開発ツールの導入、最初の起動、ビルド、クロスコンパイル） | 新規開発者のオンボーディング。最初に開発環境を作るとき |
 | [testing-guide.md](testing-guide.md) | テスト実行・アーキテクチャ・追加ガイドライン | テスト実行、テスト追加時の参照 |
 | [mcp-setup-guide.md](mcp-setup-guide.md) | MCP サーバーセットアップ手順 | Claude連携のセットアップ、トラブルシューティング |
 | [user-guide.md](user-guide.md) | ユーザ向け導入・操作ガイド | エンドユーザ、導入担当者 |

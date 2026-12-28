@@ -415,8 +415,10 @@ src/tools/
 ├── gradle_wrapper.mjs           # gradlew を絶対パスで呼ぶ共有部品（gradle_test.mjs / build_mobile.mjs が使う）
 ├── build_mobile.mjs             # Android 向け gkill_server と APK（Android・Wear OS）のビルド（npm run build_android_* / build_wear_os_*）
 ├── package_release.mjs          # release/ の zip 化とサンプルデータの zip（npm run release / prepare_gkill_sample_data）
-├── setup_gkill_develop_env.sh   # 何も無い Ubuntu / WSL に、リリースを作るための開発ツールを入れる
-├── setup_gkill_develop_env.mjs  # 上の npm からの入口と検査（npm run setup_gkill_develop_env。-- --check で検査だけ）
+├── setup_gkill_develop_env.mjs  # 開発ツールの導入の入口と検査（npm run setup_gkill_develop_env。-- --minimal / -- --check。ADR-0907）
+├── setup_gkill_develop_env.sh   # 上の Ubuntu / WSL 用（Node.js が無くても直接実行できる）
+├── setup_gkill_develop_env_windows.mjs # 上の Windows 用（winget）
+├── check_develop_packages.mjs   # npm の依存パッケージと Chromium が、この OS で動くかを確かめる（上の3つが使う）
 ├── manual_capture/              # マニュアルの画像を撮る（npm run manual_capture / manual_capture_wear）
 ├── intro_video/                 # 導入動画を作る（npm run intro_video_*）
 ├── ai_clients_vm/               # リリース前に VM で AI 連携を確かめる（npm run test_ai_clients_vm）

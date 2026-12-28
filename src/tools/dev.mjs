@@ -47,10 +47,21 @@ export function normalizeTarget(value) {
 }
 
 /**
+ * PowerShell では `npm run dev -- --api=19999` の `--` が npm へ渡る前に消え、--api は npm の設定として扱われる
+ * （引数には残らず、環境変数 npm_config_api だけに入る）。見落とすと、指定したつもりの接続先ではなく
+ * デフォルトの 9999（普段使っている gkill かもしれない）につながる。
+ * `--api 19999` と空白で区切った場合は値が "true" になるので、読み取れない値として扱い、エラーにする
+ */
+function apiFromNpmConfig(env) {
+  const value = env.npm_config_api ?? env.npm_config_api_target ?? null
+  return value === 'true' ? '' : value
+}
+
+/**
  * --api=<value> / --api <value> を取り除きつつ値を取り出す。最後に指定されたものを採用する。
  * 指定が無ければ apiArg は null
  */
-export function parseDevArgs(argv) {
+export function parseDevArgs(argv, env = {}) {
   const viteArgs = []
   let apiArg = null
 
@@ -67,11 +78,12 @@ export function parseDevArgs(argv) {
       apiArg = arg.slice(matched.length + 1)
     }
   }
+  apiArg ??= apiFromNpmConfig(env)
   return { viteArgs, apiArg }
 }
 
 function main(argv) {
-  const { viteArgs, apiArg } = parseDevArgs(argv)
+  const { viteArgs, apiArg } = parseDevArgs(argv, process.env)
 
   let target = process.env.GKILL_API_PROXY_TARGET || DEFAULT_TARGET
   if (apiArg !== null) {

@@ -214,6 +214,7 @@ func TestParseFrontmatterKeepsEveryFieldAsWritten(t *testing.T) {
 		"no frontmatter": "# weekly\n",
 		"not a mapping":  "---\n- a\n---\n",
 		"non-string key": "---\nname: weekly\nmetadata:\n  1: a\n  b: c\n---\n",
+		"nested key":     "---\nname: weekly\nmetadata:\n  list:\n    - 1: a\n---\n",
 		"infinity":       "---\nname: weekly\nscore: .inf\n---\n",
 	} {
 		if fields, err := ParseFrontmatter([]byte(content)); !errors.Is(err, ErrInvalidFrontmatter) {

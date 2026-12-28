@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# gkill のリリースを作る Ubuntu / WSL に、必要な開発ツールを入れる。
+# gkill を開発する Ubuntu / WSL に、必要な開発ツールを入れる。
 #
 #   何も入っていない Ubuntu から:  bash src/tools/setup_gkill_develop_env.sh
 #   Node.js が入っていれば:        npm run setup_gkill_develop_env
+#   普段の開発に使うものだけ:      どちらにも --minimal を付ける（npm では -- --minimal）
 #   入れずに検査だけする:          npm run setup_gkill_develop_env -- --check
 #
+# 引数が無ければ、Android とリリースに使うものまで全部入れる（ADR-0907）。
 # 何度実行しても同じ結果になる。すでに条件を満たすものは入れ直さず、設定済みの環境変数も書き換えない。
+# 1つ入れられなくても残りを続け、最後の検査で足りないものを全部出す。
 # Node.js が無い状態から始められるように、ここは bash だけで書く。検査は setup_gkill_develop_env.mjs が行う。
 #
 # Android SDK の利用規約には自動で同意しない。入れる前に規約の URL を出し、利用者が答える。
@@ -31,10 +34,23 @@ ENV_FILE="$HOME/.config/gkill/develop_env.sh"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+WORK_DIR="$(mktemp -d)"
+trap 'rm -rf "$WORK_DIR"' EXIT
 
 step() { printf '\n== %s\n' "$*"; }
 info() { printf '   %s\n' "$*"; }
 fail() { printf '\nエラー: %s\n' "$*" >&2; exit 1; }
+
+# run_step は1つの作業を、失敗したらそこで止まる設定（set -e）のサブシェルで実行する。失敗しても、次の作業へ進む。
+# 「|| 」や if に付けて呼ぶと、中の set -e が効かなくなるので、終了コードは変数で受け取る
+run_step() {
+  local status
+  set +e
+  (set -e; "$@")
+  status=$?
+  set -e
+  [ "$status" -eq 0 ] || info "入れ終えていません（終了コード $status）。残りを続けます"
+}
 
 # version_at_least 1.26.12 1.26.3 … 1つ目が2つ目以上なら成功
 version_at_least() {
@@ -55,34 +71,49 @@ apt_install() {
     info "入っています: $*"
     return
   fi
-  if [ -z "${APT_UPDATED:-}" ]; then
-    run_as_root apt-get update
-    APT_UPDATED=1
-  fi
+  apt_update_once
   run_as_root apt-get install -y "${missing[@]}"
+}
+
+# 作業ごとにサブシェルが分かれるので、済んだことは変数ではなくファイルで覚える
+apt_update_once() {
+  [ ! -e "$WORK_DIR/apt_updated" ] || return 0
+  run_as_root apt-get update
+  touch "$WORK_DIR/apt_updated"
 }
 
 download() {
   curl -fL --retry 3 --progress-bar -o "$2" "$1"
 }
 
-setup_apt_packages() {
-  step 'apt のパッケージ（JDK 17・7za・curl・unzip など）'
+setup_base_packages() {
+  step 'apt のパッケージ（curl・git など）'
+  apt_install ca-certificates curl git xz-utils
+}
+
+# ffmpeg と vips が無いと、サムネイルのテストはスキップされて成功扱いになる。gcc は go test -race が使う
+setup_test_packages() {
+  step 'apt のパッケージ（テストに使う ffmpeg・vips・gcc）'
+  apt_install ffmpeg libvips-tools gcc libc6-dev
+}
+
+setup_release_packages() {
+  step 'apt のパッケージ（JDK 17・7za・unzip）'
   # default-jdk は Ubuntu 22.04 以前だと JDK 11 が入り、今の Gradle では APK を作れない
-  apt_install ca-certificates curl git openjdk-17-jdk unzip xz-utils
+  apt_install openjdk-17-jdk unzip
   if command -v 7za >/dev/null; then
     info '7za は入っています'
     return
   fi
   # 新しい Ubuntu では 7zip、古い Ubuntu では p7zip-full に 7za が入っている
   # （7zip という名前でも、7za が入っていないバージョンがある）
-  [ -n "${APT_UPDATED:-}" ] || { run_as_root apt-get update; APT_UPDATED=1; }
+  apt_update_once
   run_as_root apt-get install -y 7zip || true
   command -v 7za >/dev/null || run_as_root apt-get install -y p7zip-full
 }
 
 setup_go() {
-  local required installed='' tmp arch=amd64 file checksum
+  local required installed='' tmp="$WORK_DIR/go" arch=amd64 file checksum
   required="$(sed -n 's/^go \([0-9.]*\)\r\{0,1\}$/\1/p' "$REPO_ROOT/src/server/go.mod")"
   [ -n "$required" ] || fail 'src/server/go.mod から Go のバージョンを読み取れません'
   step "Go（$required 以上）"
@@ -96,18 +127,17 @@ setup_go() {
   fi
   file="go${required}.linux-${arch}.tar.gz"
   checksum="$(curl -fsSL "https://dl.google.com/go/${file}.sha256")"
-  tmp="$(mktemp -d)"
+  mkdir -p "$tmp"
   download "https://dl.google.com/go/${file}" "$tmp/$file"
   (cd "$tmp" && echo "$checksum  $file" | sha256sum -c -)
   mkdir -p "$INSTALL_DIR"
   tar -C "$tmp" -xzf "$tmp/$file"
   rm -rf "$INSTALL_DIR/go"
   mv "$tmp/go" "$INSTALL_DIR/go"
-  rm -rf "$tmp"
 }
 
 setup_node() {
-  local installed='' tmp line file
+  local installed='' tmp="$WORK_DIR/node" line file
   step "Node.js（$NODE_MAJOR）"
   if command -v node >/dev/null; then
     installed="$(node --version 2>/dev/null | sed 's/^v//')" || installed=''
@@ -116,7 +146,7 @@ setup_node() {
     info "入っています: $installed"
     return
   fi
-  tmp="$(mktemp -d)"
+  mkdir -p "$tmp"
   line="$(curl -fsSL "https://nodejs.org/dist/latest-v${NODE_MAJOR}.x/SHASUMS256.txt" | grep -- '-linux-x64.tar.xz$')"
   file="${line##* }"
   download "https://nodejs.org/dist/latest-v${NODE_MAJOR}.x/${file}" "$tmp/$file"
@@ -125,7 +155,34 @@ setup_node() {
   tar -C "$tmp" -xJf "$tmp/$file"
   rm -rf "$INSTALL_DIR/node"
   mv "$tmp/${file%.tar.xz}" "$INSTALL_DIR/node"
-  rm -rf "$tmp"
+}
+
+# node_modules があれば触らない。Windows と WSL で同じフォルダを使っていると、OS ごとに違う部品を入れ替えてしまい、
+# もう一方で動かなくなる。この OS で使えないときは、最後の検査が「不足」と出す
+setup_npm_packages() {
+  local npm
+  step 'npm の依存パッケージ'
+  if [ -e "$REPO_ROOT/node_modules" ]; then
+    info 'node_modules があるので、変えません'
+    return
+  fi
+  # WSL では、Linux 側に npm が無いと Windows 側の npm が見つかり、Windows 用の部品を入れてしまう
+  npm="$(command -v npm || true)"
+  case "$npm" in
+    '' | /mnt/*) fail 'Linux 側の npm が見つかりません（Node.js と一緒に入る npm を入れてください）' ;;
+  esac
+  (cd "$REPO_ROOT" && npm ci)
+}
+
+setup_playwright() {
+  step 'Playwright の Chromium（E2E テスト）'
+  if node "$SCRIPT_DIR/check_develop_packages.mjs" chromium >/dev/null 2>&1; then
+    info '入っています'
+    return
+  fi
+  [ -f "$REPO_ROOT/node_modules/@playwright/test/cli.js" ] || fail 'npm の依存パッケージが入っていないので、入れられません'
+  # --with-deps は、Chromium が使う Linux のライブラリも apt で入れる
+  (cd "$REPO_ROOT" && node node_modules/@playwright/test/cli.js install --with-deps chromium)
 }
 
 # write_env_file は、このスクリプトが入れたものの場所を1つのファイルにまとめ、~/.bashrc からはそれを読むだけにする。
@@ -190,13 +247,14 @@ confirm_android_terms() {
   return 1
 }
 
-# main から「|| 」付きで呼ぶので、この関数の中では set -e が効かない。失敗したら || return 1 で抜ける
 setup_android() {
-  local sdkmanager tmp packages=() clang
+  local sdkmanager tmp="$WORK_DIR/android" packages=() clang
   step "Android SDK・NDK（$ANDROID_HOME）"
   [ -d "$ANDROID_HOME/platforms/${ANDROID_PLATFORM#*;}" ] || packages+=("$ANDROID_PLATFORM")
   # apksigner は build-tools のどのバージョンのものでもよい
   compgen -G "$ANDROID_HOME/build-tools/*/apksigner" >/dev/null || packages+=("$ANDROID_BUILD_TOOLS")
+  # 時計アプリを入れる・マニュアルの画像を撮るときに使う adb
+  [ -x "$ANDROID_HOME/platform-tools/adb" ] || packages+=(platform-tools)
   clang="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang"
   if [ ! -x "$clang" ]; then
     if [ "$NDK" = "$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION" ]; then
@@ -213,7 +271,7 @@ setup_android() {
   confirm_android_terms || return 1
   sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
   if [ ! -x "$sdkmanager" ]; then
-    tmp="$(mktemp -d)" || return 1
+    mkdir -p "$tmp" || return 1
     download "https://dl.google.com/android/repository/$ANDROID_CMDLINE_TOOLS" "$tmp/$ANDROID_CMDLINE_TOOLS" || return 1
     (cd "$tmp" && echo "$ANDROID_CMDLINE_TOOLS_SHA1  $ANDROID_CMDLINE_TOOLS" | sha1sum -c -) || return 1
     unzip -q "$tmp/$ANDROID_CMDLINE_TOOLS" -d "$tmp" || return 1
@@ -221,34 +279,50 @@ setup_android() {
     # latest があるのに sdkmanager が無いのは、途中まで入った状態。消さずに名前を変えて残す
     [ ! -e "$ANDROID_HOME/cmdline-tools/latest" ] || mv "$ANDROID_HOME/cmdline-tools/latest" "$ANDROID_HOME/cmdline-tools/latest.$(date +%Y%m%d%H%M%S)" || return 1
     mv "$tmp/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest" || return 1
-    rm -rf "$tmp"
   fi
   "$sdkmanager" --sdk_root="$ANDROID_HOME" --install "${packages[@]}"
 }
 
 main() {
-  [ "$(uname -s)" = Linux ] || fail 'Ubuntu / WSL で実行してください'
+  local minimal='' status=0 arg
+  for arg in "$@"; do
+    case "$arg" in
+      --minimal) minimal=--minimal ;;
+      *) fail "未対応の引数: $arg（使えるのは --minimal だけ。検査だけなら npm run setup_gkill_develop_env -- --check）" ;;
+    esac
+  done
+  [ "$(uname -s)" = Linux ] || fail 'Ubuntu / WSL で実行してください（Windows では npm run setup_gkill_develop_env）'
   command -v apt-get >/dev/null || fail 'apt-get が無い環境には対応していません（Ubuntu / Debian 用です）'
   # NDK の Linux 版は x86_64 用しか配られていない
   [ "$(uname -m)" = x86_64 ] || fail "$(uname -m) には対応していません（Android NDK の Linux 版が x86_64 用だけのため）"
 
-  setup_apt_packages
+  run_step setup_base_packages
   write_env_file
   load_env_file
-  setup_go
+  run_step setup_go
   load_env_file
-  setup_node
+  run_step setup_node
   load_env_file
-  setup_rsrc
-  # ~/go/bin は rsrc を入れて初めてできる。読み直さないと PATH に入らず、下の検査で「不足」になる
-  load_env_file
-  # 利用規約に同意しなかった・途中で止めた場合も、最後の検査で何が足りないかを出す
-  setup_android || info 'Android SDK・NDK を入れ終えていません'
+  run_step setup_test_packages
+  run_step setup_npm_packages
+  run_step setup_playwright
+  if [ -z "$minimal" ]; then
+    run_step setup_release_packages
+    # JDK を入れて初めて JAVA_HOME が決まる
+    load_env_file
+    run_step setup_rsrc
+    # ~/go/bin は rsrc を入れて初めてできる。読み直さないと PATH に入らず、下の検査で「不足」になる
+    load_env_file
+    # 利用規約に同意しなかった・途中で止めた場合も、最後の検査で何が足りないかを出す
+    run_step setup_android
+  fi
 
   step '検査'
-  local status=0
-  node "$SCRIPT_DIR/setup_gkill_develop_env.mjs" --check || status=$?
+  # minimal が空のときは、引数を渡さない（引用符を付けると空の引数になる）
+  # shellcheck disable=SC2086
+  node "$SCRIPT_DIR/setup_gkill_develop_env.mjs" --check $minimal || status=$?
   printf '\n新しく開いた端末から使えます。いまの端末で続けるときは、先に次を実行してください:\n  . "%s"\n' "$ENV_FILE"
+  printf '次は npm run build_test_server を実行してください（続きは documents/reverse/dev-setup.md の 2 章）。\n'
   return "$status"
 }
 

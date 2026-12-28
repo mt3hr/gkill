@@ -128,7 +128,7 @@ function collectGoLicenses() {
     if (res.error || res.status !== 0) {
       const detail = res.error ? res.error.message : (res.stderr || '').trim()
       if (modDir === serverDir) {
-        fail(`src/server の go list に失敗: ${detail}\n   go.mod / go.sum の不整合なら先に npm run go_mod を実行すること`)
+        fail(`src/server の go list に失敗: ${detail}\n   go.mod / go.sum の不整合なら src/server で go mod tidy を実行すること`)
       }
       // プラグイン（特に go.sum の無い gkill_example）の失敗は警告スキップ。
       // 依存は src/server の部分集合なので一覧の網羅性には影響しない。

@@ -78,19 +78,21 @@ func TestMain(m *testing.M) {
 		runFakePlugin()
 		return
 	}
-	os.Exit(runTestsWithoutInstalledTools(m))
+	os.Exit(runTestsOutsideGkillHome(m))
 }
 
-// runTestsWithoutInstalledTools は、install_tools の保存先を空の一時フォルダーへ向けてからテストを実行する。
-// デフォルトは $HOME/gkill/tools なので、そのままだと、テストを実行した PC の本番の gkill に入れた ffmpeg を使ってしまう。
-func runTestsWithoutInstalledTools(m *testing.M) int {
-	toolsDir, err := os.MkdirTemp("", "gkill-test-tools-")
+// runTestsOutsideGkillHome は、install_tools とキャッシュの保存先を空の一時フォルダーへ向けてからテストを実行する。
+// デフォルトは $HOME/gkill の下なので、そのままだと、テストを実行した PC の本番の gkill に入れた ffmpeg を使ってしまう。
+// キャッシュは、gkill を使っていない PC にも $HOME/gkill/caches を作ってしまう（NewGkillRepositories）。
+func runTestsOutsideGkillHome(m *testing.M) int {
+	home, err := os.MkdirTemp("", "gkill-test-home-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	defer func() { _ = os.RemoveAll(toolsDir) }()
-	gkill_options.ToolsDir = toolsDir
+	defer func() { _ = os.RemoveAll(home) }()
+	gkill_options.ToolsDir = filepath.Join(home, "tools")
+	gkill_options.CacheDir = filepath.Join(home, "caches")
 	return m.Run()
 }
 

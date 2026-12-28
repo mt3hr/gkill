@@ -182,7 +182,7 @@ npm run go_install
 | `build_mobile.mjs` | Android 向け `gkill_server` と、Android / Wear OS の APK のビルド |
 | `build_windows_installer.mjs` | Windows インストーラー（Inno Setup）のビルド（ADR-1004） |
 | `package_release.mjs` | リリースの zip とサンプルデータの zip を作る |
-| `setup_gkill_develop_env.mjs` / `setup_gkill_develop_env.sh` | 開発ツールの導入と、足りないものの確認（`-- --check`） |
+| `setup_gkill_develop_env.mjs` / `setup_gkill_develop_env.sh` / `setup_gkill_develop_env_windows.mjs` | 開発ツールの導入（Ubuntu / WSL・Windows）と、足りないものの確認（`-- --check`） |
 | `ai_clients_vm/` | リリース前に、VM で AI 連携とサンプルデータを確かめる（`npm run test_ai_clients_vm`） |
 | `intro_video/` | 導入動画の撮影（[intro_video/README.md](tools/intro_video/README.md)） |
 | `manual_capture/` | マニュアルの画像の撮影（`npm run manual_capture`） |

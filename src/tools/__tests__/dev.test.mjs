@@ -26,6 +26,20 @@ describe('parseDevArgs', () => {
   })
 })
 
+// 読み落とすと、指定した接続先ではなくデフォルトの 9999（普段使っている gkill かもしれない）につながる
+describe('PowerShell が -- を消して、npm の設定になった --api', () => {
+  test('引数に無ければ読む。引数があれば引数を使う', () => {
+    expect(parseDevArgs([], { npm_config_api: '19999' }).apiArg).toBe('19999')
+    expect(parseDevArgs([], { npm_config_api_target: '19999' }).apiArg).toBe('19999')
+    expect(parseDevArgs(['--api=11111'], { npm_config_api: '19999' }).apiArg).toBe('11111')
+    expect(parseDevArgs([], {}).apiArg).toBeNull()
+  })
+
+  test('空白で区切ると値が失われるので、読めない接続先として起動を止める', () => {
+    expect(normalizeTarget(parseDevArgs(['19999'], { npm_config_api: 'true' }).apiArg)).toBeNull()
+  })
+})
+
 describe('normalizeTarget', () => {
   test.each([
     ['19999', 'http://127.0.0.1:19999'],

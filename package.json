@@ -19,7 +19,6 @@
     "lint": "eslint --fix",
     "verify_docs": "node src/tools/run_test_suite.mjs verify_docs",
     "license_getter": "node src/tools/license_getter.mjs",
-    "go_mod": "rimraf src/server/go.mod && rimraf src/server/go.sum && cd src/server && go mod init github.com/mt3hr/gkill/src/server && cd gkill/main/gkill_server && go mod tidy",
     "go_install": "cd src/server/gkill/main/gkill_server && go install",
     "clean_app_embed": "rimraf src/server/gkill/api/embed/html && rimraf src/server/gkill/api/embed/i18n && rimraf src/server/gkill/api/embed/manual && rimraf src/server/gkill/api/embed/export && rimraf src/server/gkill/api/embed/version.json",
     "clean_web": "rimraf build/web",

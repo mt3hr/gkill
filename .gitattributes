@@ -9,5 +9,8 @@ src/wear_os/gradlew text eol=lf
 resources/manual_src/** text eol=lf
 src/tools/*.mjs text eol=lf
 
+# MCP の出力とバイト単位で比べるファイル。CRLF に変わると、新しくクローンした Windows でだけテストが失敗する。
+src/server/gkill/mcp/testdata/** text eol=lf
+
 # Termux 用のセットアップなど、Linux / Android の bash で実行するスクリプトは LF 固定（CRLF だと bash が構文エラーになる）。
 *.sh text eol=lf

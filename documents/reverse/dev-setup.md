@@ -1,10 +1,14 @@
 # 環境構築資料（開発者向け）
 
+初めての方は、[2章](#2-リポジトリクローン最初の起動)の手順を上から実行すれば、開発を始められます。PR の出し方は [CONTRIBUTING.md](../../CONTRIBUTING.md) にあります。
+
 ## 1. 前提ソフトウェア
 
-gkillの開発・ビルドに必要なソフトウェアは以下の通りです。
+Ubuntu / WSL と Windows では、下の2つの表のものを `npm run setup_gkill_develop_env` でまとめて入れられます（[9章](#9-開発ツールの一括セットアップ)）。
 
-### 必須
+### 普段の開発（ビルド・起動・テスト）
+
+`npm run setup_gkill_develop_env -- --minimal` で入るもの。
 
 | ソフトウェア | バージョン | 用途 |
 |---|---|---|
@@ -12,51 +16,97 @@ gkillの開発・ビルドに必要なソフトウェアは以下の通りです
 | Node.js | 20.19以上（24.x推奨） | フロントエンドビルド、ビルドスクリプト実行。`package.json` に `engines` は無いため強制はされない |
 | npm | Node.js付属 | パッケージ管理、ビルドスクリプト実行 |
 | Git | — | ソースコード管理、バージョン情報取得 |
+| Playwright の Chromium | `package-lock.json` の Playwright に対応するもの | E2E テスト |
+| ffmpeg・vips | — | サムネイルと動画のテスト。無いとそのテストはスキップされ、成功と表示される |
+| gcc（Linux だけ） | — | CI と同じ `go test -race`。ビルドには使わない。Windows では入れないので、CI か WSL で確かめる |
 
-> **Note:** SQLite3 ドライバは `modernc.org/sqlite`（pure Go）を使用しているため、CGO およびCコンパイラは不要です。
+> **Note:** SQLite3 ドライバは `modernc.org/sqlite`（pure Go）を使用しているため、ビルドに CGO およびCコンパイラは不要です。
 
 > **CPU:** `npm run build_test_server` が作るテスト用の exe と、配布物の amd64 版は `GOAMD64=v3` でビルドするので、AVX2 の使える CPU
 > （目安は Intel の Core i シリーズ第4世代以降・AMD の Ryzen 以降）が要ります。対応していない開発機では、環境変数 `GOAMD64=v1` を指定すると、
 > テスト用の exe をその値でビルドします。`go install`（`install_server`・`go_install`）には付けていません（[ADR-0906](../adr/0906-build-amd64-with-goamd64-v3.md)）。
 
-### オプション（クロスコンパイル・リリースビルド用）
+### Android とリリース
+
+Android / Wear OS のアプリを触るときと、配布物を作るときに使うもの。サーバーと Web の画面だけを触るなら要りません。
 
 | ソフトウェア | 用途 |
 |---|---|
-| Android SDK（Platform 37・Build-Tools） | Android / Wear OS の APK のビルドと署名の検査（`apksigner`） |
-| Android NDK（r26） | Android 用 gkill_server のビルド（CGO の clang） |
 | Java JDK 17以上 | Gradleビルド（Android/Wear OS）。JDK 11 では動かない |
-| 7-Zip (7za) | リリースZIP作成 |
+| Android SDK（Platform 37・Build-Tools・Platform-Tools） | Android / Wear OS の APK のビルドと署名の検査（`apksigner`）、端末への転送（`adb`） |
+| Android NDK（r26、Linux 版） | Android 用 gkill_server のビルド（CGO の clang） |
+| 7-Zip (7za) | リリースZIP作成（Linux / WSL） |
 | rsrc | Windowsリソース埋め込み |
 | Inno Setup 6（Windows 側） | Windows インストーラーの作成 |
 
-Ubuntu / WSL では、Inno Setup 以外を [9章](#9-ubuntuwsl一括セットアップ) のスクリプトでまとめて入れられます。
+`npm run release` は WSL で実行する前提なので、NDK と 7za は Windows には入れません。
 
-## 2. リポジトリクローン〜初回ビルド
+## 2. リポジトリクローン〜最初の起動
 
 ### 手順
 
+先に Git と Node.js を用意します。
+
+- **Windows**: `winget install Git.Git --source winget` と `winget install OpenJS.NodeJS.24 --source winget` を実行し、終わったら **Git Bash** を開いて、下の手順を実行する
+  （初期設定の PowerShell では `npm` が動かない。PowerShell を使うなら、`npm` の代わりに `npm.cmd` と打つ）
+- **Ubuntu / WSL**: `sudo apt install git` だけでよい。Node.js も入っていなければ、下の `npm run setup_gkill_develop_env` の代わりに
+  `bash src/tools/setup_gkill_develop_env.sh` を実行し、終わったら新しい端末を開く
+- **macOS**: [9章の「macOS」](#macos手動)の手順で入れ、下の `npm run setup_gkill_develop_env` は飛ばす
+
+**ホームフォルダの直下にはクローンしないでください。** フォルダの名前が、gkill が普段の記録を保存する `$HOME/gkill` と同じになり、
+ソースコードと記録が同じフォルダに混ざります。
+
 ```bash
-# 1. リポジトリのクローン
+# 1. リポジトリのクローン（ホームの直下を避けて、開発用のフォルダの中に作る）
+mkdir -p "$HOME/src"
+cd "$HOME/src"
 git clone https://github.com/mt3hr/gkill.git
 cd gkill
 
-# 2. npm依存パッケージのインストール
-npm install
+# 2. 開発ツールと npm の依存パッケージを入れる（Android とリリースのものは要らなければ、最後に -- --minimal を付ける）
+npm run setup_gkill_develop_env
 
-# 3. Goモジュールの初期化（初回のみ、またはgo.modを再生成する場合）
-npm run go_mod
+# 3. ビルド（build/test_bin/ に gkill_server ができる）
+npm run build_test_server
 
-# 4. ビルド＆インストール（サーバーモード）
-npm run install_server
+# 4. 開発用のホームとポートで起動
+./build/test_bin/gkill_server --gkill_home_dir "$HOME/gkill_develop" --address 127.0.0.1:19999 --disable_tls
 ```
 
-### 確認
+`http://127.0.0.1:19999` を開くと、アカウント登録の画面が出ます。ユーザーID とパスワードを決めて登録し、ログインすると使えます。
+
+画面を直しながら確かめるときは、サーバーを動かしたまま、別の端末で次を実行します（保存するとすぐ画面に反映されます）。
 
 ```bash
-# インストール成功の確認
-gkill_server version
+npm run dev -- --api=19999
 ```
+
+### 普段の記録と混ぜない
+
+**`--gkill_home_dir` と `--address` を必ず付けてください。** 付けずに起動すると、普段使う gkill と同じ `$HOME/gkill` とポート 9999 を使います。
+gkill を使っている PC では、開発中のコードが自分の記録を書き換えます。`npm run dev` も、`--api` を付けないと 9999 につながります。
+
+`npm run install_server` と `npm run go_install` は、`go install` で PATH の `gkill_server` を上書きします。普段使っている gkill がある PC では、
+代わりに上の `npm run build_test_server` を使ってください。
+
+開発用の記録を消して最初からやり直すときは、サーバーを止めて `$HOME/gkill_develop` を消します。
+
+### 記録が入った状態で試す
+
+リポジトリのサンプルデータをコピーして使えます（元のファイルを変えないように、必ずコピーします）。
+
+```bash
+cp -r resources/gkill_sample_data "$HOME/gkill_develop_sample"
+./build/test_bin/gkill_server --gkill_home_dir "$HOME/gkill_develop_sample" --address 127.0.0.1:18888 --disable_tls migrate
+./build/test_bin/gkill_server --gkill_home_dir "$HOME/gkill_develop_sample" --address 127.0.0.1:18888 --disable_tls
+```
+
+`http://127.0.0.1:18888` を開くと、同じ PC からはパスワード無しでログインできます（ID とパスワードは `resources/gkill_sample_data/README.txt`）。
+`migrate` は、サンプルデータの形をいまのコードに合わせるためのものです（合っていれば何もしません）。
+
+### コミットの前に
+
+`npm i` / `npm ci` が、コミットのたびに `npm run verify_docs` を実行するフックを設定します。テストの実行方法は [testing-guide.md](testing-guide.md) にあります。
 
 ## 3. npm scripts一覧
 
@@ -74,10 +124,9 @@ gkill_server version
 
 | コマンド | 説明 |
 |---|---|
-| `npm run install_server` | フルビルド → `go install`（ヘッドレスHTTPサーバー） |
+| `npm run install_server` | フルビルド → `go install`（ヘッドレスHTTPサーバー）。PATH の `gkill_server` を上書きする |
 | `npm run build_test_server` | フルビルド → `go build -o build/test_bin/gkill_server(.exe)`（テスト用。E2E とその記録はこれだけを使う。`go install` しないので、PATH にある本番の exe を上書きしない。`npm test` の先頭） |
-| `npm run go_install` | Goのみインストール（フロントエンド再ビルドなし） |
-| `npm run go_mod` | `go.mod`と`go.sum`を再生成 |
+| `npm run go_install` | Goのみインストール（フロントエンド再ビルドなし）。これも PATH の `gkill_server` を上書きする |
 
 ### ビルドパイプライン補助
 
@@ -204,7 +253,7 @@ GitHub の Code scanning アラートをローカルで再現するためのコ�
 
 | コマンド | 説明 |
 |---|---|
-| `npm run setup_gkill_develop_env` | Ubuntu/WSL用の開発環境一括セットアップ。`-- --check` を付けると、何も入れずに足りないものだけを調べる（[9章](#9-ubuntuwsl一括セットアップ)） |
+| `npm run setup_gkill_develop_env` | 開発ツールの一括セットアップ（Ubuntu / WSL・Windows）。`-- --minimal` で普段の開発に使うものだけ、`-- --check` で何も入れずに足りないものだけを調べる（[9章](#9-開発ツールの一括セットアップ)） |
 | `gkill_server mcp --kind read` | Read MCPサーバー起動 |
 | `gkill_server mcp --kind read --transport http` | 同上（HTTPモード。`MCP_TRANSPORT=http MCP_PORT=8808`） |
 | `gkill_server mcp --kind write` | Write MCPサーバー起動 |
@@ -326,16 +375,31 @@ npm run dev -- --api-target=19999   # --api のエイリアス
 npm run dev -- --api=19999 --port 5180  # --api以外の引数はそのままviteへ渡る
 ```
 
+> **PowerShell では、`npm run 〈名前〉 -- 〈引数〉` の `--` が npm に届きません。** `--api` と、`setup_gkill_develop_env` の `--minimal`・`--check` は、
+> それでも読めるようにしてあります。ほかの引数（上の `--port` や、`npm run test_client_e2e -- login.spec.ts --headed` など）を渡すときは、
+> `npm run dev '--' --api=19999 --port 5180` のように `--` を引用符で囲んでください。
+
 `npm run dev`は`src/tools/dev.mjs`経由でViteを起動します（Viteは未知のCLIオプションをエラーにするため）。`--api`の値は環境変数`GKILL_API_PROXY_TARGET`としてViteに渡され、`vite.config.ts`のproxyが`/api`・`/files`・`/zip_cache`・`/resources/manual`をまとめてその宛先へ転送します。環境変数を直接指定しても同じです（`--api`のほうが優先）。
 
 ### バックエンド起動
 
+Go のコードを直したら、サーバーを止めて次のように起動し直します。フロントエンドを作り直さないので、`npm run build_test_server` より速く確かめられます。
+
 ```bash
 cd src/server/gkill/main/gkill_server
-go run .
+go run . --gkill_home_dir "$HOME/gkill_develop" --address 127.0.0.1:19999 --disable_tls
 ```
 
-デフォルトでポート9999で起動します。起動オプションは以下の通りです。
+- **フラグを付けずに `go run .` を実行すると、普段使う `$HOME/gkill` とポート 9999 で起動します**（[2章](#普段の記録と混ぜない)）。
+- 翻訳ファイルが埋め込み用のフォルダに無いと、起動直後に `open embed/i18n/locales: file does not exist` と出て終了します。`npm run build_test_server` を
+  一度実行してあればそろっています。フロントエンドをビルドせずに Go だけを触るときは、先に次の2つを実行します。画面は `npm run dev` で開きます。
+
+```bash
+npm run copy_i18n_to_app_embed
+npm run put_version_info_embed
+```
+
+起動オプションは以下の通りです。
 
 | フラグ | デフォルト | 説明 |
 |---|---|---|
@@ -355,7 +419,7 @@ go run .
 
 ### フロント＋バック同時開発
 
-フロントエンド開発サーバー（`npm run dev`）とバックエンド（`go run`）を同時に起動して開発できます。バックエンドをデフォルト以外のポートで起動した場合は`npm run dev -- --api=<url>`で向き先を合わせてください。プロキシ設定の実体は`vite.config.ts`の`server.proxy`です。
+フロントエンド開発サーバー（`npm run dev`）とバックエンド（`go run`）を同時に起動して開発できます。`npm run dev -- --api=<url>`で、起動したバックエンドのポートに向き先を合わせてください。プロキシ設定の実体は`vite.config.ts`の`server.proxy`です。
 
 ## 7. Android NDK/SDK設定
 
@@ -373,7 +437,7 @@ export NDK=$ANDROID_HOME/ndk/26.3.11579264
 ```
 
 `NDK` に渡すのは Linux 版の NDK です（`src/tools/build_mobile.mjs` が `linux-x86_64` の clang を使う）。
-[9章](#9-ubuntuwsl一括セットアップ) のスクリプトで入れた場合は、どちらも自動で設定されます。
+[9章](#9-開発ツールの一括セットアップ) のコマンドで入れた場合は、自動で設定されます（Windows では `ANDROID_HOME` だけ）。
 
 ## 8. Wear OSビルド前準備
 
@@ -400,42 +464,68 @@ npm run install_wear_os_companion
 npm run install_wear_os_watch
 ```
 
-## 9. Ubuntu/WSL一括セットアップ
+## 9. 開発ツールの一括セットアップ
 
-x86_64 の Ubuntu/WSL では、必要なものを1つのスクリプトで入れられます。Node.js が無い状態から始められます。
+x86_64 の Ubuntu / WSL と Windows では、必要なものを1つのコマンドで入れられます。
 
 ```bash
-# 何も入っていない Ubuntu から
+npm run setup_gkill_develop_env                          # 全部（Android とリリースのものまで。Android SDK などで数 GB 使う）
+npm run setup_gkill_develop_env -- --minimal             # 普段の開発（ビルド・起動・テスト）に使うものだけ
+npm run setup_gkill_develop_env -- --check               # 何も入れずに、足りないものだけを調べる
+npm run setup_gkill_develop_env -- --minimal --check     # 普段の開発に使うものだけを調べる
+
+# Node.js が無い Ubuntu から始めるとき（--minimal も付けられる）
 bash src/tools/setup_gkill_develop_env.sh
-
-# Node.js が入っていれば npm からでも同じ
-npm run setup_gkill_develop_env
-
-# 何も入れずに、足りないものだけを調べる
-npm run setup_gkill_develop_env -- --check
 ```
 
-入れるもの（すでに条件を満たすものは入れ直しません。何度実行しても同じ結果になります）:
+入れるもの:
 
-| 入れるもの | バージョンの決め方 |
-|---|---|
-| `openjdk-17-jdk`・7za・curl・unzip など（apt） | Ubuntu のパッケージ |
-| Go | `src/server/go.mod` の `go` の行 |
-| Node.js | CI と同じ 24 系の最新 |
-| `rsrc` | スクリプトに書いた固定のバージョン |
-| Android SDK Platform・Build-Tools・NDK | 同上。Platform は `build.gradle.kts` の `compileSdk` と同じ数（`npm run test_tools` が比べて検査する） |
+| 入れるもの | Ubuntu / WSL | Windows |
+|---|---|---|
+| Go | 公式の配布物（`src/server/go.mod` の `go` の行のバージョン） | winget `GoLang.Go` |
+| Node.js | 公式の配布物（CI と同じ 24 系の最新） | 先に自分で入れる（2章） |
+| ffmpeg・vips | apt `ffmpeg`・`libvips-tools` | winget `Gyan.FFmpeg`・`libvips.libvips` |
+| gcc | apt `gcc`・`libc6-dev` | 入れない |
+| npm の依存パッケージ | `npm ci` | 同左 |
+| Playwright の Chromium | `playwright install --with-deps chromium`（使うライブラリも apt で入れる） | `playwright install chromium` |
+| **ここから下は `--minimal` では入れない** | | |
+| JDK 17 | apt `openjdk-17-jdk` | winget `EclipseAdoptium.Temurin.17.JDK` |
+| rsrc | `go install`（スクリプトに書いた固定のバージョン） | 同左 |
+| Android SDK Platform・Build-Tools・Platform-Tools | 公式の `sdkmanager`。Platform は `build.gradle.kts` の `compileSdk` と同じ数（`npm run test_tools` が比べて検査する） | 同左 |
+| Android NDK・7za | `sdkmanager`・apt | 入れない（配布物は WSL で作る） |
+| Inno Setup 6 | 入れない（Windows 側で入れる） | winget `JRSoftware.InnoSetup` |
 
-- Go・Node.js・Android のコマンドラインツールは、公式のチェックサムと比べてから使います。
-- 入れる場所は `~/.local/share/gkill_develop/` です。環境変数と PATH は `~/.config/gkill/develop_env.sh` に書き、`~/.bashrc` にはそれを読む1行だけを足します。
-  **設定済みの `ANDROID_HOME`・`NDK`・`JAVA_HOME` は変えません。**
-- **Android SDK の利用規約には自動で同意しません。** 入れる前に規約の URL を出すので、内容を確かめて `y` か `N` で答えます。
+- **入っているものは入れ直しません。** 何度実行しても同じ結果になります。設定済みの `ANDROID_HOME`・`NDK`・`JAVA_HOME` も変えません。
+- **`node_modules` があれば変えません。** `node_modules` には OS ごとに違う部品が入るので、Windows と WSL で同じフォルダを使っているときに入れ直すと、
+  もう一方で動かなくなるためです。両方の OS で開発するなら、フォルダを分けてクローンしてください。
+- **利用規約には自動で同意しません。** Android SDK は、入れる前に規約の URL を出すので、内容を確かめて `y` か `N` で答えます。
   `sdkmanager` に任せないのは、今のものは答えを待たずに同意済みとして入れるためです。答えられない所（CI など）では入れません。
-- 最後に検査し、項目ごとに OK / 不足 / 注意 と直し方を出します。必須のものが足りなければ終了コードは 1 です。
-  環境変数があるかではなく、NDK の clang や `apksigner` などの実物があるかを見ます。
-- Inno Setup（Windows 側で `winget install JRSoftware.InnoSetup`）と APK の署名鍵は、リリースを作るときにだけ必要なので「注意」として出します。
+  winget が同意を求めたときも、自分で答えてください。
+- 1つ入れられなくても、残りを続けます。最後に検査し、項目ごとに OK / 不足 / 注意 と直し方を出します。必須のものが足りなければ終了コードは 1 です。
+  環境変数やフォルダがあるかではなく、Chromium が起動するか、NDK の clang や `apksigner` の実物があるかを見ます。
+- Ubuntu / WSL では、公式のチェックサムと比べてから `~/.local/share/gkill_develop/` に入れます。環境変数と PATH は `~/.config/gkill/develop_env.sh` に書き、
+  `~/.bashrc` にはそれを読む1行だけを足します。
+- Windows では、Android SDK を Android Studio と同じ `%LOCALAPPDATA%\Android\Sdk` に入れ、`ANDROID_HOME` を利用者の環境変数に設定します。
+- Windows では、途中で「変更を許可しますか」が何度か出ます。**2分答えないと、入れずに次へ進みます。** 手前に出ず、タスクバーで盾のアイコンが
+  点滅するだけのこともあります。入れ損ねたものは、もう一度実行すると、それだけを入れます。
+- APK の署名鍵（と、Ubuntu / WSL では Windows 側の Inno Setup）は、配布物を作る人にだけ必要なので「注意」として出します。
   署名鍵は設定されていない項目の名前だけを出し、値は出しません。
 
-本体は `src/tools/setup_gkill_develop_env.sh`、npm からの入口と検査は `src/tools/setup_gkill_develop_env.mjs` です。
+本体は `src/tools/setup_gkill_develop_env.sh`（Ubuntu / WSL）と `src/tools/setup_gkill_develop_env_windows.mjs`（Windows）、npm からの入口と検査は
+`src/tools/setup_gkill_develop_env.mjs` です。この形にした理由は [ADR-0907](../adr/0907-setup-command-installs-everything.md) にあります。
+
+### macOS（手動）
+
+macOS 用の導入コマンドはありません。Homebrew などで入れてください。
+
+```bash
+brew install go node@24 git ffmpeg vips
+npm ci
+npx playwright install chromium
+npm run setup_gkill_develop_env -- --minimal --check   # 足りないものを調べる
+```
+
+**macOS は作者の環境に無く、動くことを確かめていません**（`gkill_server` のコンパイルが通ることだけ確かめています）。配布物もありません。
 
 ## 10. トラブルシューティング
 
@@ -444,7 +534,14 @@ npm run setup_gkill_develop_env -- --check
 | 症状 | 原因 | 解決方法 |
 |---|---|---|
 | `vue-tsc`でメモリ不足 | Node.jsのヒープメモリ制限 | `npm run type_check`は`--max-old-space-size=8192`付きで実行されます |
-| `go.mod`のエラー | モジュール定義の不整合 | `npm run go_mod`で再生成 |
+| `go.mod` / `go.sum` のエラー | 依存の宣言とコードの不一致 | `cd src/server && go mod tidy`。`src/server` の依存を変えたら、それを参照する `src/plugins/` の各モジュールでも `go mod tidy` を実行する |
+| `gkill_server` やサーバーの Go のテストが `open embed/i18n/locales: file does not exist` で終了する | クローンした直後で、埋め込み用のファイルがまだ無い | `npm run copy_i18n_to_app_embed` と `npm run put_version_info_embed` を実行してからビルドし直す（`npm run build_test_server` なら自動） |
+| `verify_docs` が「build/manual が存在しない」で失敗する | マニュアルをまだ生成していない（追跡していない生成物） | `npm run build_manuals`（コミット前のフックは、無ければ自動で作る） |
+| `gkill_server` が見つからない（`npm run mcp_*` など） | PATH に無い | `./build/test_bin/gkill_server` を直接実行するか、`$(go env GOPATH)/bin` を PATH に足して `npm run install_server` を実行する（普段使っている gkill を上書きすることに注意） |
+| PowerShell で `npm` を実行すると「スクリプトの実行が無効になっている」と出る | Windows の初期設定では、PowerShell が `npm.ps1` を実行できない | コマンドプロンプトで実行するか、`npm` の代わりに `npm.cmd` と打つ |
+| E2E テストが `Vite dev server failed to start within 60 seconds` で失敗する | 同じフォルダで `npm run dev` が動いている。Vite は同じプロジェクトの開発サーバーを2つ起動しない | `npm run dev` を止めてから実行する |
+| `npm run` に付けた引数が使われない（PowerShell） | `--` が npm に届く前に消える | `'--'` と引用符で囲む（[6章](#6-開発サーバー起動)） |
+| Vite や Vitest が「native binding が見つからない」で起動しない | `node_modules` を別の OS で入れた | 使う OS で `npm ci` を実行する。Windows と WSL ではフォルダを分ける |
 | Wear OSビルドで`gradlew not found` | ラッパーが破損している/消えている（通常はコミット済み） | `npm run setup_wear_os_gradle`で`src/android/`から入れ直す |
 
 ## 関連資料

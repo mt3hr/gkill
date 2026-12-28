@@ -1100,6 +1100,7 @@ function docMarkdownFiles() {
     out.push('documents/adr/' + f)
   }
   if (exists('README.md')) out.push('README.md')
+  if (exists('CONTRIBUTING.md')) out.push('CONTRIBUTING.md')
   if (exists('CLAUDE.md')) out.push('CLAUDE.md')
   if (exists('AGENTS.md')) out.push('AGENTS.md')
   // 規約スキル（領域別の必ず守る条件の基準）。SKILL.md すべてを検査対象にする。

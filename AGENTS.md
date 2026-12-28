@@ -73,7 +73,6 @@ All commands are npm scripts defined in `package.json`. No CGO required (pure Go
 | `npm run install_server` | Full build: frontend → embed → `go install` (headless HTTP server) |
 | `npm run build_test_server` | Full build → `go build -o build/test_bin/`（テスト用。`go install` しない。E2E はこれだけを起動する） |
 | `npm run go_install` | Go install only (skip frontend rebuild) |
-| `npm run go_mod` | Regenerate `go.mod` and `go.sum` from scratch |
 | `npm test` | Run all tests (`build_test_server` + docs verification + server + client + MCP + tools + plugins + Android + Wear OS)。各 `test_*` は `src/tools/run_test_suite.mjs` 経由で、成功時に `test_attestation.local.json` へ記録する |
 | `npm run test_plugins` | Go tests for each standalone plugin module under `src/plugins/` |
 | `npm run vet_plugins` | `go vet` for the same plugin modules (CI runs it before `test_plugins`; `npm test` does not) |
