@@ -89,7 +89,9 @@ type installer struct {
 	runCommand    func(ctx context.Context, out io.Writer, name string, args ...string) error
 	// listGPUs は SemanticImageModel.ListGPUs
 	listGPUs func(ctx context.Context, model SemanticImageModel) ([]semantic_engine.Device, error)
-	out      io.Writer
+	// hasGPUDevice は、OS に GPU の装置があるか（使えるとは限らない）。分からなければ false
+	hasGPUDevice func() bool
+	out          io.Writer
 }
 
 func newInstaller(out io.Writer) *installer {
@@ -107,8 +109,19 @@ func newInstaller(out io.Writer) *installer {
 		listGPUs: func(ctx context.Context, model SemanticImageModel) ([]semantic_engine.Device, error) {
 			return model.ListGPUs(ctx)
 		},
-		out: out,
+		hasGPUDevice: hasGPUDevice,
+		out:          out,
 	}
+}
+
+// hasGPUDevice は、Linux の GPU の装置のファイルを探す。GPU があるのに、使うための部品が足りないことを見分けるため。
+func hasGPUDevice() bool {
+	for _, pattern := range []string{"/dev/dri/renderD*", "/dev/nvidia0"} {
+		if found, err := filepath.Glob(pattern); err == nil && len(found) != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // findTermuxPkg は、Termux の中で動いていれば pkg コマンドの場所を返す。
@@ -167,15 +180,35 @@ func (i *installer) usesTermuxPkg(name string) bool {
 	return i.termuxPkg != "" && termuxPackages[name] != ""
 }
 
+// hasTermuxLlamaServer は、画像用のモデルを動かすプログラムを Termux のパッケージで入れられるか。32ビットの Termux には無い。
+func (i *installer) hasTermuxLlamaServer() bool {
+	return i.termuxPkg != "" && !strings.HasSuffix(i.platform, "/arm") && !strings.HasSuffix(i.platform, "/386")
+}
+
 // unsupportedError は、この環境では自動で入れられない理由（配布物が無い・glibc が古い）。
 // ダウンロードの失敗などと違い、何度やり直しても変わらないので、all のときは飛ばす。
 type unsupportedError struct{ error }
 
 // distribution は、この環境で使える配布物を返す。無ければ、その理由（unsupportedError）を返す。
-func (i *installer) distribution(name string) (dist distribution, unsupported error) {
+//
+// 画像用のモデルを動かすプログラムの配布物が無くても（32ビットの ARM や、glibc の古い Linux）、利用者が用意した llama-server が
+// PATH にあれば、モデルだけの配布物を返す。配布物が動く環境では、PATH にあっても配布物のほうを使う（バージョンが合うと分かっているため）。
+func (i *installer) distribution(name string) (distribution, error) {
+	dist, unsupported := i.officialDistribution(name)
+	if unsupported == nil || name != PackageSemanticImage {
+		return dist, unsupported
+	}
+	modelOnly, ok := i.distributions[name][termuxPlatform]
+	if _, found := findInPath(LlamaServer); !ok || !found {
+		return dist, unsupported
+	}
+	modelOnly.UsesProgramInPath = true
+	return modelOnly, nil
+}
+
+func (i *installer) officialDistribution(name string) (dist distribution, unsupported error) {
 	dist, ok := i.distributions[name][anyPlatform]
-	if !ok && i.termuxPkg != "" && !strings.HasSuffix(i.platform, "/arm") && !strings.HasSuffix(i.platform, "/386") {
-		// 32ビットの Termux には、画像用のモデルを動かすプログラムのパッケージが無い
+	if !ok && i.hasTermuxLlamaServer() {
 		dist, ok = i.distributions[name][termuxPlatform]
 	}
 	if !ok {
@@ -335,12 +368,12 @@ func (i *installer) install(ctx context.Context, name string, options InstallOpt
 		if allFromGkill(tools) {
 			record, _ := readInstallRecord(i.packageDir(name))
 			if !supported || record.Version == dist.Version {
-				if supported && name == PackageSemanticImage && i.termuxPkg != "" {
+				if supported && name == PackageSemanticImage && i.hasTermuxLlamaServer() {
 					i.installGPUPartByTermuxPkg(ctx) // GPU を使わなかったころに入れた端末のため
 				}
 				if err := i.verifyAll(ctx, tools); err == nil {
 					i.printf(cli_lang.Text("%s: %s が入っています（%s）\n", "%s: %s is already installed (%s)\n"), name, record.Version, tools[0].Path)
-					if name == PackageSemanticImage && i.termuxPkg != "" {
+					if name == PackageSemanticImage {
 						i.printGPUs(ctx)
 					}
 					return nil
@@ -373,7 +406,11 @@ func (i *installer) install(ctx context.Context, name string, options InstallOpt
 		if ctx.Err() != nil {
 			return errors.New(cli_lang.Text("中止しました。途中までダウンロードしたファイルは削除しました", "cancelled; the partly downloaded files were removed"))
 		}
-		return fmt.Errorf(cli_lang.Text("インストールできませんでした。何も変更していません: %w。%s", "could not be installed; nothing was changed: %w. %s"), err, i.manualGuide(name))
+		guide := i.manualGuide(name)
+		if dist.UsesProgramInPath {
+			guide = programInPathGuide()
+		}
+		return fmt.Errorf(cli_lang.Text("インストールできませんでした。何も変更していません: %w。%s", "could not be installed; nothing was changed: %w. %s"), err, guide)
 	}
 	return nil
 }
@@ -382,11 +419,19 @@ func (i *installer) install(ctx context.Context, name string, options InstallOpt
 // 途中で失敗したら新しいフォルダーを消すだけでよく、今まで使っていたバージョンはそのまま残る。
 // 今までのバージョンのフォルダーは、動いている ffmpeg が使用中のことがあるので、ここでは消さない（次の実行で消える）。
 func (i *installer) installDistribution(ctx context.Context, name string, dist distribution) (err error) {
-	if name == PackageSemanticImage && i.termuxPkg != "" {
+	if name == PackageSemanticImage && i.hasTermuxLlamaServer() {
 		if err := i.installLlamaServerByTermuxPkg(ctx); err != nil {
 			return err
 		}
 		i.installGPUPartByTermuxPkg(ctx)
+	}
+	if dist.UsesProgramInPath {
+		// 大きいモデルを取ってから動かないと分かることがないように、先に確かめる
+		program, _ := findInPath(LlamaServer)
+		if err := i.verifyAll(ctx, []Tool{{Name: LlamaServer, Path: program}}); err != nil {
+			return err
+		}
+		i.printf(cli_lang.Text("%s: この環境向けの配布物が無いので、この端末にある %s を使います（%s）\n", "%s: there is no build for this environment, so %s on this device is used (%s)\n"), name, LlamaServer, program)
 	}
 	i.printf(cli_lang.Text("%s: %s をインストールします（ダウンロード %s、配布元 %s）\n", "%s: installing %s (download %s, from %s)\n"), name, dist.Version, megabytes(i.bytesToDownload(name, dist)), dist.Origin)
 
@@ -480,9 +525,7 @@ func (i *installer) installDistribution(ctx context.Context, name string, dist d
 		return nil
 	}
 	if name == PackageSemanticImage {
-		if i.termuxPkg != "" {
-			i.printGPUs(ctx)
-		}
+		i.printGPUs(ctx)
 		i.printf("%s", cli_lang.Text(
 			"  画像を意味で探すには、画像を調べたデータも要ります。gkill を動かしたまま gkill_server generate_semantic_cache all を実行してください（GPU が使えなければ1枚に数秒かかります。新しい画像から作り、途中で止めても続きから作れます）\n",
 			"  Searching images by meaning also needs data prepared from your images. While gkill is running, run: gkill_server generate_semantic_cache all (without a usable GPU this takes a few seconds per image, starting with the newest; you can stop it and continue later)\n"))
@@ -565,13 +608,39 @@ func (i *installer) printGPUs(ctx context.Context) {
 	}
 	if len(devices) == 0 {
 		i.printf("%s", cli_lang.Text("  使える GPU が見つからないので、CPU で計算します\n", "  no usable GPU was found, so the CPU is used\n"))
+		if guide := i.gpuGuide(model); guide != "" {
+			i.printf("  %s\n", guide)
+		}
 		return
 	}
 	names := []string{}
 	for _, device := range devices {
 		names = append(names, device.Name)
 	}
-	i.printf(cli_lang.Text("  GPU が見つかりました（%s）。初めて画像を計算するときに速さを測り、CPU よりずっと速ければ使います\n", "  found a GPU (%s). Its speed is measured the first time images are computed, and it is used if it is much faster than the CPU\n"), strings.Join(names, ", "))
+	i.printf(cli_lang.Text("  GPU が見つかりました（%s）。初めて画像を計算するときに、CPU と GPU の速さを測り、一番速い方法を使います\n", "  found a GPU (%s). The CPU and the GPU are measured the first time images are computed, and the fastest way is used\n"), strings.Join(names, ", "))
+}
+
+// gpuGuide は、GPU があるはずなのに見つからないときに、次にすることの案内。無ければ空。
+// GPU は画像を計算するたびに探し直すので、後から使えるようになれば、入れ直さなくても使われる。
+func (i *installer) gpuGuide(model SemanticImageModel) string {
+	goos, _, _ := strings.Cut(i.platform, "/")
+	switch {
+	case i.termuxPkg != "":
+		return ""
+	case goos == "windows":
+		return cli_lang.Text(
+			"GPU があるのに見つからないときは、GPU のドライバーを新しくしてください。使えるようになれば、入れ直さなくても自動で使います",
+			"If this PC has a GPU, update its driver. Once it works, it is used automatically without reinstalling")
+	case goos != "linux" || !i.hasGPUDevice():
+		return ""
+	case !strings.HasPrefix(model.Program, i.toolsDir):
+		return fmt.Sprintf(cli_lang.Text(
+			"GPU はありますが、使えません。GPU で計算するには、GPU に対応した %s と、GPU のドライバーが要ります",
+			"There is a GPU, but it cannot be used. It needs a %s built with GPU support and the GPU driver"), LlamaServer)
+	}
+	return cli_lang.Text(
+		"GPU はありますが、使えません。Ubuntu や Debian では sudo apt install libvulkan1 mesa-vulkan-drivers を実行してください（NVIDIA の GPU では、NVIDIA のドライバーも要ります）。使えるようになれば、入れ直さなくても自動で使います",
+		"There is a GPU, but it cannot be used. On Ubuntu or Debian, run: sudo apt install libvulkan1 mesa-vulkan-drivers (NVIDIA GPUs also need the NVIDIA driver). Once it works, it is used automatically without reinstalling")
 }
 
 func (i *installer) remove(name string) error {
@@ -663,9 +732,21 @@ func (i *installer) manualGuide(name string) string {
 	return fmt.Sprintf(cli_lang.Text("手動でインストールする場合: %s", "To install it yourself: %s"), command)
 }
 
-// manualGuideForUnsupported は、この環境に配布物が無いときの案内。モデルには、手動で入れる方法が無い。
+// programInPathGuide は、利用者が用意した llama-server で動かなかったときの案内。
+func programInPathGuide() string {
+	return fmt.Sprintf(cli_lang.Text(
+		"PATH にある %s が古いか、この端末のメモリーが足りない可能性があります。新しい %s に替えてから、もう一度実行してください",
+		"The %s in PATH may be too old, or this device may not have enough memory. Replace %s with a newer one, then try again"), LlamaServer, LlamaServer)
+}
+
+// manualGuideForUnsupported は、この環境に配布物が無いときの案内。
 func (i *installer) manualGuideForUnsupported(name string) string {
-	if name == PackageSemantic || name == PackageSemanticImage {
+	if name == PackageSemanticImage {
+		return fmt.Sprintf(cli_lang.Text(
+			"llama.cpp（https://github.com/ggml-org/llama.cpp）の %s を自分で用意して PATH に置くと、使えることがあります。無くても、gkill のほかの機能はそのまま使えます",
+			"It may work if you build %s from llama.cpp (https://github.com/ggml-org/llama.cpp) yourself and put it in PATH. The rest of gkill works as usual without it"), LlamaServer)
+	}
+	if name == PackageSemantic {
 		return cli_lang.Text("手動でインストールする方法もありません。gkill のほかの機能は、そのまま使えます", "There is no way to install it yourself either; the rest of gkill works as usual")
 	}
 	return i.manualGuide(name)
@@ -676,6 +757,8 @@ var toolVersionChecks = map[string]struct{ argument, linePrefix string }{
 	FFMPEG:  {"-version", "ffmpeg version "},
 	FFPROBE: {"-version", "ffprobe version "},
 	VIPS:    {"--version", "vips-"},
+	// 利用者が用意したもの（distribution.UsesProgramInPath）
+	LlamaServer: {"--version", "version: "},
 }
 
 // verifyTool は、置いたものがこの端末で動くかを確かめる。path は実行ファイル（モデルはフォルダー）。

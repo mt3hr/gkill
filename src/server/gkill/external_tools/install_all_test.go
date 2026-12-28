@@ -295,6 +295,117 @@ func TestInstallGPUPartOnTermux(t *testing.T) {
 	}
 }
 
+// どの環境でも、入れたプログラムで使える GPU を知らせる。見つからなければ、次にすることを出す。GPU のことでインストールは失敗しない。
+func TestInstallReportsGPU(t *testing.T) {
+	gpu := []semantic_engine.Device{{ID: "Vulkan0", Name: "Test GPU"}}
+	for name, c := range map[string]struct {
+		platform  string
+		devices   []semantic_engine.Device
+		listErr   error
+		hasDevice bool
+		want      string
+		notWant   string
+	}{
+		"Windows":         {"windows/amd64", gpu, nil, false, "GPU が見つかりました（Test GPU）", "見つからない"},
+		"Windows で見つからない": {"windows/amd64", nil, nil, false, "GPU のドライバーを新しくしてください", "libvulkan1"},
+		"Linux":           {"linux/arm64", gpu, nil, true, "GPU が見つかりました（Test GPU）", "見つからない"},
+		"Linux で部品が足りない":  {"linux/amd64", nil, nil, true, "libvulkan1", "ドライバーを新しく"},
+		"Linux で GPU が無い": {"linux/amd64", nil, nil, false, "使える GPU が見つからない", "libvulkan1"},
+		"調べるだけで止まる":       {"linux/amd64", nil, errors.New("crashed"), true, "GPU を調べられなかった", "libvulkan1"},
+	} {
+		site := newFakeSite(t)
+		i, out := newTestInstallerOfAll(t, site)
+		i.platform = c.platform
+		i.distributions[PackageSemanticImage] = map[string]distribution{c.platform: site.publishImageModel(t, "engine1")}
+		i.listGPUs = func(context.Context, SemanticImageModel) ([]semantic_engine.Device, error) {
+			return c.devices, c.listErr
+		}
+		i.hasGPUDevice = func() bool { return c.hasDevice }
+		for n := range 2 { // 2回目は、もう入っているとき
+			before := len(out())
+			if err := i.install(t.Context(), PackageSemanticImage, InstallOptions{}); err != nil {
+				t.Errorf("%s: %v", name, err)
+			}
+			if printed := out()[before:]; !strings.Contains(printed, c.want) || strings.Contains(printed, c.notWant) {
+				t.Errorf("%s: %d回目\n%s", name, n+1, printed)
+			}
+		}
+	}
+}
+
+// 配布物が無い環境と glibc の古い Linux では、利用者が PATH に用意した llama-server を使い、モデルだけを取る。
+func TestInstallUsesLlamaServerInPath(t *testing.T) {
+	for name, c := range map[string]struct {
+		platform, glibc string
+		isTermux        bool
+	}{
+		"32ビットの ARM":      {"linux/arm", "", false},
+		"glibc の古い Linux": {"linux/amd64", "2.31", false},
+		"32ビットの Termux":   {"android/arm", "", true},
+		"配布物の無い OS":       {"darwin/arm64", "", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			site := newFakeSite(t)
+			i, out := newTestInstallerOfAll(t, site)
+			official := site.publishImageModel(t, "engine1")
+			official.MinGlibc = "2.34"
+			modelOnly := official
+			modelOnly.Version, modelOnly.Archives, modelOnly.MinGlibc = "model@1", official.Archives[1:], ""
+			i.platform, i.glibcVersion = c.platform, func() string { return c.glibc }
+			i.distributions[PackageSemanticImage] = map[string]distribution{termuxPlatform: modelOnly, "linux/amd64": official}
+			if c.isTermux {
+				i.termuxPkg = filepath.Join(t.TempDir(), "bin", "pkg") // runCommand は失敗するので、pkg を呼ばないことも確かめている
+			}
+
+			// 用意していなければ、取りに行かずに、用意する方法を案内する
+			err := i.installSelected(t.Context(), mustParse(t, PackageSemanticImage), InstallOptions{})
+			if err == nil || !strings.Contains(err.Error(), "PATH に置く") || i.status(PackageSemanticImage).Installable {
+				t.Errorf("err = %v, status = %+v", err, i.status(PackageSemanticImage))
+			}
+
+			// 動かないものなら、モデルを取る前に終わる
+			putToolsOnPath(t, LlamaServer)
+			verified := []string{}
+			i.verify = func(_ context.Context, tool string, _ string) error {
+				verified = append(verified, tool)
+				return errors.New("exec format error")
+			}
+			if err := i.install(t.Context(), PackageSemanticImage, InstallOptions{}); err == nil || !strings.Contains(err.Error(), "PATH にある llama-server") {
+				t.Errorf("err = %v", err)
+			}
+			if site.requestCount() != 0 || !slices.Equal(verified, []string{LlamaServer}) {
+				t.Errorf("動かないのに %d 回取りに行った。確かめたもの = %v", site.requestCount(), verified)
+			}
+
+			i.verify = func(context.Context, string, string) error { return nil }
+			if err := i.install(t.Context(), PackageSemanticImage, InstallOptions{}); err != nil {
+				t.Fatalf("%v\n%s", err, out())
+			}
+			model, ok := LookupSemanticImageModel()
+			if !ok || strings.HasPrefix(model.Program, i.toolsDir) || site.requestCount() != 2 {
+				t.Errorf("model = %+v, %t、取った回数 = %d", model, ok, site.requestCount())
+			}
+			if status := i.status(PackageSemanticImage); !status.Installed || status.UpdateAvailable {
+				t.Errorf("status = %+v", status)
+			}
+		})
+	}
+}
+
+// 配布物が動く環境では、PATH に別の llama-server があっても、配布物のほうを入れる。
+func TestInstallPrefersOfficialLlamaServer(t *testing.T) {
+	site := newFakeSite(t)
+	i, _ := newTestInstallerOfAll(t, site)
+	i.distributions[PackageSemanticImage][termuxPlatform] = distribution{Version: "model@1"}
+	putToolsOnPath(t, LlamaServer)
+	if err := i.install(t.Context(), PackageSemanticImage, InstallOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if model, ok := LookupSemanticImageModel(); !ok || !strings.HasPrefix(model.Program, i.toolsDir) {
+		t.Errorf("model = %+v, %t", model, ok)
+	}
+}
+
 // install_tools all でも、GPU で計算する部品まで入る（名前で指定しなくてよい）。
 func TestInstallAllIncludesGPUPartOnTermux(t *testing.T) {
 	selection, err := ParsePackageNames([]string{"all"})

@@ -168,9 +168,10 @@ func newTestInstaller(t *testing.T, site *fakeSite, dist distribution) (*install
 			return errors.New("runCommand must not be called")
 		},
 		listGPUs: func(context.Context, SemanticImageModel) ([]semantic_engine.Device, error) {
-			return nil, errors.New("listGPUs must not be called")
+			return []semantic_engine.Device{{ID: "Vulkan0", Name: "Test GPU"}}, nil
 		},
-		out: out,
+		hasGPUDevice: func() bool { return false },
+		out:          out,
 	}, out
 }
 

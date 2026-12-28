@@ -38,6 +38,9 @@ ADR-1009 では、install_tools が入れる `llama-server` を Vulkan 版に替
   - **端末のドライバーには、パッケージではなく、`llama-server` を動かすときの環境変数でつなぐ。** Android 本体の `/system/lib64/libvulkan.so` を指すリンクだけを置いたフォルダーを `$PREFIX/var/lib/gkill` の中に作り（モデルのフォルダーは共有ストレージにあることが多く、そこにはリンクを作れない）、`LD_LIBRARY_PATH` の先頭に足す。`ffmpeg` と一緒に入る `vulkan-loader-generic` が同じ名前の部品を置いていて、そのままでは端末の GPU が見えない
   - `LD_LIBRARY_PATH` を渡すのは、GPU の一覧を調べるときと GPU で計算するときだけ。CPU で計算するときにも渡すと、端末のドライバーの不具合で CPU でも計算できなくなる
   - `pkg` は、モデルのフォルダーを変えずにプログラムだけを新しくする。測った結果にはプログラムの大きさと日時も残し、変わったら測り直す
+- （2026-12-28 追記）**GPU の有無で配布物を選び分けず、どの環境でも、使える GPU の名前を `install_tools semantic_image` の出力に出す。** 見つからなければ、次にすること（ドライバーや `libvulkan1`）を出す
+  - 判定は、入れた `llama-server` に GPU の一覧を聞いて行う。OS の情報だけで決めると、GPU があってもドライバーが古くて使えない場合を見分けられない
+  - GPU が無い環境に CPU 版を入れる案は採らない。大きさの差は数 MB（配布元の値）で、後から GPU やドライバーを入れても使われなくなる
 - `--semantic_gpu_layers` は廃止した。公開したバージョンには入っていない
 
 ## Rejected alternatives

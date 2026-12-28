@@ -87,6 +87,8 @@ type distribution struct {
 	// MinGlibc は、動かすのに要る glibc のバージョン（Linux の配布物だけ）。足りない端末では、ダウンロードする前にやめる
 	MinGlibc string
 	Archives []archive
+	// UsesProgramInPath は、動かすプログラムに、利用者が PATH に用意したものを使うか（installer.distribution が付ける）
+	UsesProgramInPath bool
 }
 
 func (d distribution) downloadBytes() int64 {
@@ -174,6 +176,7 @@ var semanticImageModelArchives = []archive{
 // （Windows の ARM64 だけは ggml-cpu.dll の1つ）。部品が多く、
 // 環境で名前も違うので、使わない実行ファイルを除いたフォルダーごと取り出す。
 // Termux（termuxPlatform）ではモデルだけを取り、プログラムは Termux のパッケージ（llama-cpp）で入れる。
+// ここに無い環境でも、利用者が用意した llama-server が PATH にあれば、同じくモデルだけを取る（installer.distribution）。
 var semanticImageDistributions = func() map[string]distribution {
 	const release = "https://github.com/ggml-org/llama.cpp/releases/download/b13505/llama-b13505-bin-"
 	windowsFiles := regexp.MustCompile(`^(llama-server(-impl)?\.(exe|dll)|llama(-common)?\.dll|ggml(-base|-vulkan|-cpu(-[a-z0-9.]+)?)?\.dll|mtmd\.dll|libomp.*\.dll|LICENSE.*)$`)

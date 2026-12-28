@@ -101,6 +101,7 @@ JSON の読み込みは厳格で、次の指定は**サーバに触る前に exi
 **`install_tools [all|ffmpeg|vips|semantic|semantic_image] [--list|--remove|--ignore_path]` は、ffmpeg / ffprobe・vips・意味検索のモデル（文用と画像用）を `$GKILL_HOME/tools/<名前>/` へ入れる。**（ADR-1006・ADR-1009。`main/common/install_tools.go` は引数だけで、中身はパッケージ `external_tools`）サーバには触らず、DB もログも開かない。
 - **`all`（引数なしも同じ）は扱うものの全部。入れる・見る・消すで同じ一覧（`PackageNames`）を使う。**（ADR-1009、2026-12-22）消す側だけ別の一覧にすると、対象を足したときに消し残しが出る（画像用のモデル 約 890 MB が残っていた。`catalog.go` の値）
   - `all` から来たもののうち、その環境向けの配布物が無い・glibc が古いものは、理由を出して飛ばし、終了コードは 0。**名前で指定したときは失敗にする。** 配布スクリプトが毎回 `all` を呼ぶので、直しようのない理由で失敗させない
+  - 画像用のモデルだけは、配布物が無い環境（32 ビット ARM・glibc の古い Linux）でも、利用者が用意した `llama-server` が PATH にあれば、モデルだけを取って使う（`distribution.UsesProgramInPath`）。大きいモデルを取る前に、起動するかを確かめる。配布物が動く環境では PATH のものを使わない（バージョンが合うか分からない）
   - ダウンロードの失敗・ハッシュの不一致・入れたのに動かない場合は、`all` でも失敗にする（残りは続ける）。飛ばす扱いを広げると、もう一度実行すれば直る失敗に気付けなくなる
   - `--remove` は、その環境で入れられるかを調べない。PATH や `pkg` のものは消さない
 - **探す・入れるは `external_tools` の1か所だけ。** 探す順は「install_tools が入れたもの → PATH」で、使うたびに探す（結果は2秒だけ使い回す）。`exec.Command("ffmpeg", …)` のように名前で起動したり、起動時に1回だけ探して覚えたりしないこと —— 入れたのに使われない、がエラーも警告も出ずに起きる（`dao/reps/idf_ffmpeg_input_formats_test.go` がソースをスキャンし、見つけたら失敗する）
@@ -109,6 +110,7 @@ JSON の読み込みは厳格で、次の指定は**サーバに触る前に exi
 - **取り出すファイル名は環境で違う。** Windows の ARM64 だけ、CPU の部品が `ggml-cpu.dll` の1つ。llama.cpp のバージョンを上げるときは4つの環境の中身の名前を見て、`install_all_test.go` の表も直す（取り出し忘れは、約 890 MB をダウンロードした後の確認で初めて分かる。`catalog.go` の値）
 - **モデルのファイルは使い回す。** 今入っているバージョンに大きさと SHA-256 が同じファイルがあれば、取らずにハードリンクする（`reuseInstalledFile`）。動かすプログラムだけを新しくするときは `semanticImageEngineVersion` だけを変え、`SemanticImageModelVersion` は変えない（変えると画像のデータが全部作り直しになる）
 - **画像用のモデルを動かす `llama-server` は Vulkan 版。GPU を使うのは `generate_semantic_cache` の画像と録音だけ。**（[ADR-0130](../../../documents/adr/0130-compute-images-on-the-fastest-device.md)）`semantic_image_device.go` が CPU と、GPU のいろいろな計算のしかた（`gpuMethods`）を測り、CPU と同じ値になる中で一番速いものを保存して使う。検索文の計算と、入れた後の確認は CPU のまま
+  - **GPU があるかを見て配布物を選び分けない。** いつも Vulkan 版を入れ、入れた `llama-server` に GPU を聞いて知らせる（`printGPUs`。全部の環境で呼ぶ）。GPU やドライバーは後から入ることがあり、CPU 版を入れると、そのとき使われない
   - **Termux では、GPU の部品も `pkg` で入れる**（`installGPUPartByTermuxPkg`）。入れられなくても失敗にしない
     - 端末のドライバーには、`LD_LIBRARY_PATH` でつなぐ（`gpuLibraryDir`）。リンクは `$PREFIX` の中に作る（共有ストレージには作れない）。`vulkan-loader-android` は入れない（`ffmpeg` と一緒に入る `vulkan-loader-generic` が消える）
     - 渡すのは GPU を使うときだけ。CPU のときにも渡すと、ドライバーの不具合で CPU でも計算できなくなる

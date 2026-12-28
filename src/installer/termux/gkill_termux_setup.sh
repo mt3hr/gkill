@@ -507,8 +507,8 @@ tool=semantic_image installed=0"
           "To search photos and videos by a description, install the image search model (about 870 MB; preparing data uses about 1 GB of memory) with these two lines (if it says the model does not run, repeat from pkg upgrade):"
       say "  pkg upgrade" ""
       say "  gkill_server --gkill_home_dir \"$GKILL_HOME_DIR\" install_tools semantic_image" ""
-      say "  入れた後、上と同じ generate_semantic_cache を実行します（1枚に数十秒かかることがあります）" \
-          "  Then run generate_semantic_cache as above (it can take tens of seconds per image)." ;;
+      say "  入れた後、上と同じ generate_semantic_cache を実行します（スマホの GPU が使えて、CPU より速ければ、自動で使います。1枚に数十秒かかることがあります）" \
+          "  Then run generate_semantic_cache as above (the phone's GPU is used automatically if it works and is faster; it can take tens of seconds per image)." ;;
   esac
 }
 

@@ -55,7 +55,7 @@ func findSemanticImageModel(toolsDir string) (SemanticImageModel, bool) {
 	return SemanticImageModel{Dir: dir, Version: modelVersion + "/" + semantic_engine.VectorFormat, Program: program}, true
 }
 
-// findLlamaServer は、モデルと一緒に入れたプログラムを探し、無ければ PATH（Termux のパッケージ）を見る。
+// findLlamaServer は、モデルと一緒に入れたプログラムを探し、無ければ PATH（Termux のパッケージか、利用者が用意したもの）を見る。
 func findLlamaServer(dir string) (string, bool) {
 	name := LlamaServer
 	if runtime.GOOS == "windows" {
@@ -104,7 +104,7 @@ const androidVulkanLibrary = "/system/lib64/libvulkan.so"
 // 場所は $PREFIX の中にする。モデルのフォルダーは共有ストレージにあることが多く、そこにはリンクを作れない。
 func gpuLibraryDir() string {
 	pkg := findTermuxPkg()
-	if pkg == "" {
+	if pkg == "" || runtime.GOARCH == "arm" || runtime.GOARCH == "386" { // 32 ビットのプログラムは、64 ビットの部品を読めない
 		return ""
 	}
 	if _, err := os.Stat(androidVulkanLibrary); err != nil {
