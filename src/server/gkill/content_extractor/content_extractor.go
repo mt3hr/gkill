@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
@@ -41,6 +42,9 @@ type Limits struct {
 	// MaxEntries は、ZIP の中のファイルの数。MaxDepth は ZIP の中の ZIP をたどる深さ
 	MaxEntries int
 	MaxDepth   int
+	// VideoFramesAtOnce は、動画のコマを、ffmpeg の1回の起動でいくつまで取るか。1 以下なら1コマずつ。
+	// 多いほど速いが、CPU とメモリーを多く使う。取り出すコマは変わらない
+	VideoFramesAtOnce int
 }
 
 // DefaultLimits は普段の上限。
@@ -71,7 +75,8 @@ type Image struct {
 	Key string
 	// IsAudio なら、画像ではなく音声（録音や動画の一部。WAV）
 	IsAudio bool
-	// Load は、計算に渡すもの（縮めた JPEG か、WAV）を返す。時間がかかるので、要るものだけ呼ぶ。Result.Close の後は使えない
+	// Load は、計算に渡すもの（縮めた JPEG か、WAV）を返す。時間がかかるので、要るものだけ呼ぶ。Result.Close の後は使えない。
+	// 同時に呼んでよい（Extractor と違う）
 	Load func(ctx context.Context) ([]byte, error)
 }
 
@@ -82,6 +87,9 @@ type Result struct {
 	Images []Image
 	// Reason は OK でないときの理由（ログ用。ファイルの中身は含まない）
 	Reason string
+	// IsIncomplete は、動画・録音・画像の全部か一部を、上限のほかの理由で取り出せなかったか。メモリー不足や時間切れのこともあるので、
+	// ほかの処理と同時に調べたときは、1件だけでもう一度調べると取り出せるかもしれない（要るツールが無いだけなら false）
+	IsIncomplete bool
 
 	dir string
 }
@@ -167,6 +175,10 @@ func (e *Extractor) Extract(ctx context.Context, path string, kind semantic_sear
 	w.result.Status = w.status(fileCtx, err)
 	if err != nil {
 		w.result.Reason = err.Error()
+		w.result.IsIncomplete = w.result.IsIncomplete || !errors.Is(err, errLimit)
+	}
+	if reps.IsMediaToolMissing(err) {
+		w.result.IsIncomplete = false
 	}
 	return w.result, nil
 }
@@ -181,8 +193,9 @@ type walker struct {
 	// readBytes は ZIP から展開した合計
 	readBytes int64
 	// skipped は、ZIP の中に調べられなかったもの（大きすぎる・暗号化・破損している）があった
-	skipped  error
-	tempFile int
+	skipped error
+	// tempFile は一時ファイルの番号。Image.Load は同時に呼ばれるので、数え上げを1回の操作で行う
+	tempFile atomic.Int64
 }
 
 func (w *walker) status(ctx context.Context, err error) semantic_search.FileStatus {
@@ -222,7 +235,7 @@ func (w *walker) asTemporary(err error) error {
 	if errors.Is(err, ErrTemporary) {
 		return err
 	}
-	probe := filepath.Join(w.result.dir, "probe")
+	probe := w.tempPath(".probe")
 	defer func() { _ = os.Remove(probe) }()
 	if writeErr := os.WriteFile(probe, make([]byte, 1<<20), 0o600); writeErr != nil {
 		return fmt.Errorf("%w: %w: %w", ErrTemporary, writeErr, err)
@@ -289,6 +302,5 @@ func joinLocator(outer string, inner string) string {
 }
 
 func (w *walker) tempPath(suffix string) string {
-	w.tempFile++
-	return filepath.Join(w.result.dir, fmt.Sprintf("%d%s", w.tempFile, suffix))
+	return filepath.Join(w.result.dir, fmt.Sprintf("%d%s", w.tempFile.Add(1), suffix))
 }

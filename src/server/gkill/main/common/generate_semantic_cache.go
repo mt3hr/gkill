@@ -21,19 +21,18 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
 
+	"github.com/mt3hr/gkill/src/server/gkill/api"
 	"github.com/mt3hr/gkill/src/server/gkill/api/find"
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
 	"github.com/mt3hr/gkill/src/server/gkill/cli_lang"
-	"github.com/mt3hr/gkill/src/server/gkill/content_extractor"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/account"
 	"github.com/mt3hr/gkill/src/server/gkill/external_tools"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
@@ -52,6 +51,7 @@ var (
 	semanticCacheKinds         []string
 	semanticCacheRetryFailed   bool
 	semanticCacheImageDevice   string
+	semanticCacheRemeasure     bool
 )
 
 // --image_device の値。auto は、この PC で一番速い装置（ADR-0130）。
@@ -68,8 +68,8 @@ var semanticCacheKindNames = []string{semanticCacheKindText, string(semantic_sea
 // GenerateSemanticCacheCmd は `gkill_server generate_semantic_cache`。
 var GenerateSemanticCacheCmd = &cobra.Command{
 	Use:   "generate_semantic_cache",
-	Short: `generate_semantic_cache <all|user_id...> [--rules_file <path>] [--max_minutes <n>] [--kinds <text,document,image,audio>] [--retry_failed] [--image_device <auto|cpu>]`,
-	Long: `generate_semantic_cache <all|user_id...> [--rules_file <path>] [--max_minutes <n>] [--kinds <text,document,image,audio>] [--retry_failed] [--image_device <auto|cpu>]
+	Short: `generate_semantic_cache <all|user_id...> [--rules_file <path>] [--max_minutes <n>] [--kinds <text,document,image,audio>] [--retry_failed] [--image_device <auto|cpu>] [--remeasure]`,
+	Long: `generate_semantic_cache <all|user_id...> [--rules_file <path>] [--max_minutes <n>] [--kinds <text,document,image,audio>] [--retry_failed] [--image_device <auto|cpu>] [--remeasure]
 
 意味検索用のデータ（記録の文・ファイルの中身・画像）を作る。起動中の gkill に接続し、まだ作っていないものだけを計算する。
 途中で止めても、次に動かしたときに続きから作る。
@@ -78,8 +78,12 @@ var GenerateSemanticCacheCmd = &cobra.Command{
 画像と録音は、画像用のモデル（gkill_server install_tools semantic_image）が入っているときだけ作る。
 --kinds で作る種類を選べる（text = 記録の文、document = PDF・Office・ZIP などの中身、image = 画像と動画、audio = 録音）。
 --retry_failed は、前に開けなかったファイルをもう一度調べる。
-画像と録音は、GPU があって CPU より十分に速ければ GPU で計算する（初めてのときに1〜2分かけて測る）。GPU が動かなければ CPU で続ける。
+画像と録音は、GPU があって CPU より速ければ GPU で計算する。GPU が動かなければ CPU で続ける。
 --image_device cpu なら、いつも CPU で計算する。
+
+一番速い計算のしかた（GPU と CPU のどちらを使うか、CPU をいくつ使うか）は、初めてのときに数分かけて測って保存し、次からは保存したものを使う。
+GPU・CPU の数・プログラムかモデルのバージョンが変わったときは、自動で測り直す。
+--remeasure は、保存したものを消して測り直す（GPU のドライバーを新しくしたときなど）。
 
 --rules_file には add_tag と同じ形のルール（{"query": {<FindKyouQuery JSON>}} かその配列。tag は書いても使わない）を渡すと、
 その検索条件に一致する記録についてだけ作る。省略すると全部の記録が対象になる。
@@ -103,6 +107,7 @@ func init() {
 	GenerateSemanticCacheCmd.Flags().StringSliceVar(&semanticCacheKinds, "kinds", nil, "what to prepare: text, document, image, audio (comma separated; default: all)")
 	GenerateSemanticCacheCmd.Flags().BoolVar(&semanticCacheRetryFailed, "retry_failed", false, "look again into files that could not be read before")
 	GenerateSemanticCacheCmd.Flags().StringVar(&semanticCacheImageDevice, "image_device", semanticImageDeviceAuto, "what computes images and recordings: auto (the fastest GPU or the CPU) or cpu")
+	GenerateSemanticCacheCmd.Flags().BoolVar(&semanticCacheRemeasure, "remeasure", false, "discard the saved fastest way to compute and measure this computer again")
 	GenerateSemanticCacheCmd.Flags().IntVar(&semanticCacheMaxMinutes, "max_minutes", 0, "stop after this many minutes; the next run continues from there (0 = no limit)")
 }
 
@@ -157,9 +162,13 @@ func runGenerateSemanticCache(ctx context.Context, out io.Writer, args []string)
 		}
 	}()
 
-	workers := max(1, runtime.NumCPU()/2)
 	imageModel, _ := external_tools.LookupSemanticImageModel()
-	images := newImageEmbedder(out, imageModel, workers, semanticCacheImageDevice == semanticImageDeviceCPU)
+	if semanticCacheRemeasure {
+		if err := external_tools.ForgetFastestWay(installed, imageModel); err != nil {
+			return fmt.Errorf("error at remove measured result: %w", err)
+		}
+	}
+	images := newImageEmbedder(out, imageModel, semanticCacheImageDevice == semanticImageDeviceCPU)
 	defer func() {
 		if err := images.Close(); err != nil {
 			slog.Log(ctx, gkill_log.Warn, "error at close semantic image model", "error", fmt.Sprintf("%q", err))
@@ -174,6 +183,13 @@ func runGenerateSemanticCache(ctx context.Context, out io.Writer, args []string)
 		}
 	}
 
+	chooseTextWorkers := sync.OnceValue(func() int {
+		gkillVersion := ""
+		if version, err := api.GetVersion(); err == nil {
+			gkillVersion = version.Version
+		}
+		return installed.ChooseTextThreads(ctx, out, model, gkillVersion)
+	})
 	var errs []error
 	for _, userID := range userIDs {
 		sessionID, refreshSession, cleanupSession, err := issueLocalSession(ctx, configDBRootDir, endpoint.Device, userID)
@@ -186,14 +202,15 @@ func runGenerateSemanticCache(ctx context.Context, out io.Writer, args []string)
 			refreshSession: refreshSession,
 			modelVersion:   installed.Version,
 			embed:          model.EmbedDocument,
-			workers:        workers,
+			chooseWorkers:  chooseTextWorkers,
 			deadline:       deadline,
 			out:            out,
 			userID:         userID,
 			kinds:          semanticCacheKinds,
 			files: &semanticFileGenerator{
-				imageModelVersion: imageModel.Version, embedImage: images.embed, limits: content_extractor.DefaultLimits(),
+				imageModelVersion: imageModel.Version, embedImage: images.embed, newExtractor: newFileExtractor,
 				retryFailed: semanticCacheRetryFailed, stageTime: semanticFileStageTime, done: map[string]struct{}{},
+				prepareWorkers: images.prepareWorkers,
 			},
 		}
 		err = generator.run(ctx, rules)
@@ -261,10 +278,11 @@ type semanticCacheGenerator struct {
 	refreshSession func() error
 	modelVersion   string
 	embed          func(ctx context.Context, text string) ([]float32, error)
-	workers        int
-	deadline       time.Time // ゼロなら無制限
-	out            io.Writer
-	userID         string
+	// chooseWorkers は、文をいくつ同時に計算するかを返す。初めての端末では測るので、計算する文があるときだけ呼ぶ
+	chooseWorkers func() int
+	deadline      time.Time // ゼロなら無制限
+	out           io.Writer
+	userID        string
 	// kinds は作る種類（semanticCacheKindNames）。空なら全部
 	kinds []string
 	// files が nil なら、ファイルは作らない
@@ -416,6 +434,10 @@ func (g *semanticCacheGenerator) computeAndSend(ctx context.Context, texts []req
 		vector []float32
 		err    error
 	}
+	if len(texts) == 0 {
+		return 0, nil
+	}
+	workerCount := g.chooseWorkers()
 	computeCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	jobs := make(chan req_res.SemanticPendingText)
@@ -434,7 +456,7 @@ func (g *semanticCacheGenerator) computeAndSend(ctx context.Context, texts []req
 		}
 	}()
 	workers := sync.WaitGroup{}
-	for range g.workers {
+	for range workerCount {
 		workers.Go(func() {
 			for text := range jobs {
 				vector, err := g.embed(computeCtx, text.Text)

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strings"
 )
 
 const mediaFrameJPEGQuality = 90
@@ -44,9 +45,63 @@ func WriteVideoFrameJPEG(ctx context.Context, src string, dst string, seconds fl
 	return nil
 }
 
+// WriteVideoFramesJPEG は、動画の seconds の各時刻のコマを、ffmpeg の1回の起動でまとめて取り、長辺 side 以下の JPEG にして dsts へ書く。
+// 1コマずつより速いが、コマの数だけ同時に復号するので、CPU とメモリーを多く使う。書く画像は WriteVideoFrameJPEG と同じ。
+// 取れなかったコマは、1コマずつ取り直す。返すのは、それぞれのコマの失敗（取れていれば nil）。
+func WriteVideoFramesJPEG(ctx context.Context, src string, dsts []string, seconds []float64, side int) []error {
+	errs := make([]error, len(dsts))
+	isWritten := make([]bool, len(dsts))
+	if len(dsts) > 1 {
+		isWritten = runFFmpegFrames(ctx, src, dsts, seconds, side)
+	}
+	for i, dst := range dsts {
+		if !isWritten[i] {
+			errs[i] = WriteVideoFrameJPEG(ctx, src, dst, seconds[i], side)
+		}
+	}
+	return errs
+}
+
+// runFFmpegFrames は、取れたコマを true にして返す。1つの時刻だけの失敗でも ffmpeg 全体が失敗で終わることがあり、
+// そのときは書きかけの画像かもしれないので、全部を取れなかったことにする。
+func runFFmpegFrames(ctx context.Context, src string, dsts []string, seconds []float64, side int) []bool {
+	isWritten := make([]bool, len(dsts))
+	ffmpeg, ok := lookupFFMPEG()
+	if !ok {
+		return isWritten
+	}
+	args, outputs, tmps := append([]string{}, ffmpegBaseArgs...), []string{}, []string{}
+	for i, dst := range dsts {
+		tmp := thumbTmpPath(dst)
+		tmps = append(tmps, tmp)
+		args = append(args, "-ss", fmt.Sprintf("%.3f", seconds[i]), "-threads", "1",
+			"-protocol_whitelist", ffmpegInputProtocols, "-format_whitelist", ffmpegInputFormats, "-i", src)
+		outputs = append(outputs, "-map", fmt.Sprintf("%d:v:0", i), "-frames:v", "1", "-filter_threads", "1",
+			"-vf", ffmpegThumbFilter(side, side, thumbModeFit), "-threads", "1", "-q:v", "2", "-f", "image2", tmp)
+	}
+	out := bytes.Buffer{}
+	cmd := exec.CommandContext(ctx, ffmpeg.Path, append(args, outputs...)...)
+	cmd.Stdout, cmd.Stderr = &out, &out
+	err := cmd.Run()
+	for i, tmp := range tmps {
+		if err != nil {
+			_ = os.Remove(tmp)
+			continue
+		}
+		isWritten[i] = finalizeExternalThumbOutput("ffmpeg", src, tmp, dsts[i], out.String()) == nil
+	}
+	return isWritten
+}
+
 // ffmpegAudioInputFormats は、音声を取り出すときに開いてよい形式。ffmpegInputFormats と同じく、
 // 中身が1つのファイルで閉じている形式だけを並べる（ADR-0717）。
 const ffmpegAudioInputFormats = ffmpegInputFormats + ",mp3,aac,flac,wav,w64,ape,wv,tta,amr,aiff,caf,au"
+
+// errNoAudio は、音の入っていない動画だったことを表す。
+var errNoAudio = errors.New("the file has no audio")
+
+// IsNoAudioError は、WriteAudioClipWAV の失敗が、音の入っていない動画だからか（メモリー不足などの失敗と見分ける）。
+func IsNoAudioError(err error) bool { return errors.Is(err, errNoAudio) }
 
 // WriteAudioClipWAV は、録音や動画の start 秒目から seconds 秒間の音を、16kHz・モノラルの WAV にして dst へ書く。
 // 音の無い動画では失敗する。
@@ -65,6 +120,9 @@ func WriteAudioClipWAV(ctx context.Context, src string, dst string, start float6
 	if err := cmd.Run(); err != nil {
 		if isToolMissingError(err) {
 			return fmt.Errorf("%w: %w", errFFToolsNotAvailable, err)
+		}
+		if strings.Contains(out.String(), "does not contain any stream") {
+			return errNoAudio
 		}
 		return fmt.Errorf("error at write audio clip: %w: %s", err, out.String())
 	}

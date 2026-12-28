@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"runtime"
 	"slices"
 	"time"
 
@@ -90,13 +91,13 @@ type imageEmbedder struct {
 	engine         imageEngine
 }
 
-func newImageEmbedder(out io.Writer, model external_tools.SemanticImageModel, threads int, isCPUOnly bool) *imageEmbedder {
+func newImageEmbedder(out io.Writer, model external_tools.SemanticImageModel, isCPUOnly bool) *imageEmbedder {
 	e := &imageEmbedder{out: out, start: func(ctx context.Context, device external_tools.ImageDevice) (imageEngine, error) {
-		return semantic_engine.Start(ctx, model.ImageEngineConfig(threads, device))
+		return semantic_engine.Start(ctx, model.ImageEngineConfig(model.ChooseImageThreads(ctx, out, device), device))
 	}}
 	if !isCPUOnly {
 		e.chooseDevice = func(ctx context.Context) external_tools.ImageDevice {
-			return model.ChooseImageDevice(ctx, out, threads)
+			return model.ChooseImageDevice(ctx, out, max(1, runtime.NumCPU()/2))
 		}
 	}
 	return e
@@ -162,6 +163,18 @@ func (e *imageEmbedder) embedOnDevice(ctx context.Context, content []byte, isAud
 	return vector, nil
 }
 
+// prepareWorkers は、計算している間に、次のファイルをいくつ同時に準備するか。装置を選ぶ前と、CPU で計算しているときは 0。
+func (e *imageEmbedder) prepareWorkers() int {
+	switch {
+	case e.device.ID == "":
+		return 0 // 準備と計算で CPU を取り合うので、速くならない
+	case e.device.SecondsPerImage > 0 && e.device.SecondsPerImage < semanticFastSecondsPerImage:
+		return maxPrepareWorkers(runtime.NumCPU())
+	default:
+		return 1 // 計算のほうが長いので、1件で足りる
+	}
+}
+
 func (e *imageEmbedder) Close() error {
 	if e.engine == nil {
 		return nil
@@ -176,11 +189,13 @@ type semanticFileGenerator struct {
 	// imageModelVersion が空なら、画像と音声は作らない
 	imageModelVersion string
 	embedImage        func(ctx context.Context, content []byte, isAudio bool) ([]float32, error)
-	limits            content_extractor.Limits
+	newExtractor      func(videoFramesAtOnce int) fileExtractor
 	retryFailed       bool
 	// stageTime は semanticFileStageTime。nextStage は、次に作る種類（semanticFileStages の番号）
 	stageTime time.Duration
 	nextStage int
+	// prepareWorkers は imageEmbedder.prepareWorkers。nil なら、計算している間は準備しない
+	prepareWorkers func() int
 
 	// done は、この実行で調べ終えた記録（計算に失敗して残ったものを、何度もやり直さない）
 	done map[string]struct{}
@@ -190,6 +205,8 @@ type semanticFileGenerator struct {
 	imageCount     int
 	failedCount    int
 	engineFailures int
+	// recoveredCount は、同時に準備すると失敗し、1件だけでやり直すと成功した数
+	recoveredCount int
 }
 
 // pendingFiles は、調べていないファイルの一覧をサーバに聞く。
@@ -291,16 +308,26 @@ func (g *semanticCacheGenerator) runFileStage(ctx context.Context, kind semantic
 	}
 
 	// PDF を読む部品は数百 MB のメモリーを使うので、この一覧が終わったら片付ける
-	extractor := content_extractor.New(g.files.limits)
-	defer func() {
-		if err := extractor.Close(); err != nil {
-			slog.Log(ctx, gkill_log.Warn, "error at close content extractor", "error", fmt.Sprintf("%q", err))
-		}
-	}()
+	extractor := g.files.newExtractor(1)
+	defer closeExtractor(ctx, extractor)
 	startedAt, processed := time.Now(), 0
-	for batch := range slices.Chunk(files, semanticFilesPerBatch) {
+	batches := slices.Collect(slices.Chunk(files, semanticFilesPerBatch))
+	// next は、計算している間に進めておく、次のまとまりの準備
+	next := g.startPreparation(ctx, kind, batches[0], g.parallelism())
+	defer func() { next.close(ctx) }()
+	for i, batch := range batches {
 		doneBefore := len(g.files.done)
-		err := g.processFiles(ctx, extractor, kind, batch)
+		current := next
+		err := g.finishPreparation(ctx, extractor, current)
+		if err == nil {
+			following := []req_res.SemanticPendingFile{}
+			if i+1 < len(batches) {
+				following = batches[i+1]
+			}
+			next = g.startPreparation(ctx, kind, following, g.parallelism())
+			err = g.computeFiles(ctx, kind, current.files, next)
+			current.close(ctx)
+		}
 		count := g.files.counts[kind]
 		count.Pending = max(0, count.Pending-(len(g.files.done)-doneBefore))
 		g.files.counts[kind] = count
@@ -322,10 +349,11 @@ func (g *semanticCacheGenerator) runFileStage(ctx context.Context, kind semantic
 	return total - processed, nil
 }
 
-// processFiles は、ファイルを調べて結果を登録し、まだベクトルの無い文と画像だけを計算して送る。
+// computeFiles は、ファイルを調べた結果を登録し、まだベクトルの無い文と画像だけを計算して送る。
 //
 // 先に結果を登録するので、同じ中身のファイルや、前に途中まで作ったファイルは、足りない分だけの計算で済む。
-func (g *semanticCacheGenerator) processFiles(ctx context.Context, extractor *content_extractor.Extractor, kind semantic_search.FileKind, batch []req_res.SemanticPendingFile) error {
+// next は、その間に進めている次のまとまりの準備。
+func (g *semanticCacheGenerator) computeFiles(ctx context.Context, kind semantic_search.FileKind, prepared []preparedFile, next *filePreparation) error {
 	entries := []req_res.SemanticFile{}
 	texts := map[string]string{}
 	type imageUse struct {
@@ -334,14 +362,11 @@ func (g *semanticCacheGenerator) processFiles(ctx context.Context, extractor *co
 		files []int
 	}
 	images := map[string]*imageUse{}
-	for _, file := range batch {
-		if g.isTimeUp() {
-			break
+	for _, p := range prepared {
+		if !p.isPrepared {
+			continue // 時間切れで、調べていない
 		}
-		result, err := extractor.Extract(ctx, file.Path, kind)
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
+		file, result, err := p.file, p.result, p.err
 		g.files.done[file.ID] = struct{}{}
 		if err != nil {
 			// 読めないだけかもしれない（使用中・外したディスク）ので、結果は残さず次の実行で試す
@@ -349,12 +374,6 @@ func (g *semanticCacheGenerator) processFiles(ctx context.Context, extractor *co
 			slog.Log(ctx, gkill_log.Warn, "error at extract file for semantic search", "id", fmt.Sprintf("%q", file.ID), "error", fmt.Sprintf("%q", err))
 			continue
 		}
-		// 画像の中身は後で読むので、一時フォルダーはこの関数の終わりに消す。消せなくても、作った結果は使えるので続ける
-		defer func() {
-			if closeErr := result.Close(); closeErr != nil {
-				slog.Log(ctx, gkill_log.Warn, "error at remove temporary directory for semantic search", "error", fmt.Sprintf("%q", closeErr))
-			}
-		}()
 		if result.Status.IsFailure() {
 			g.files.failedCount++
 			slog.Log(ctx, gkill_log.Info, "file could not be read for semantic search", "id", fmt.Sprintf("%q", file.ID), "status", string(result.Status), "reason", fmt.Sprintf("%q", result.Reason))
@@ -407,12 +426,9 @@ func (g *semanticCacheGenerator) processFiles(ctx context.Context, extractor *co
 		return g.sendVectors(ctx, g.files.imageModelVersion, vectors)
 	}
 	broken := map[int]map[string]struct{}{}
-	for _, key := range pendingImages {
-		if g.isTimeUp() || g.files.engineFailures >= semanticMaxEngineFailures {
-			break
-		}
-		use := images[key]
-		content, err := use.image.Load(ctx)
+	// compute は、縮めた画像を計算する。loadErr は、縮められなかった理由。error を返すのは、送れなかったときだけ
+	compute := func(key string, content []byte, loadErr error) error {
+		use, err := images[key], loadErr
 		if err == nil {
 			var vector []float32
 			if vector, err = g.files.embedImage(ctx, content, use.image.IsAudio); err == nil {
@@ -420,11 +436,9 @@ func (g *semanticCacheGenerator) processFiles(ctx context.Context, extractor *co
 				g.files.imageCount++
 				vectors = append(vectors, req_res.SemanticVector{Key: key, Vector: semantic_search.EncodeVector(vector)})
 				if len(vectors) >= semanticImagesPerSend {
-					if err := sendImages(); err != nil {
-						return err
-					}
+					return sendImages()
 				}
-				continue
+				return nil
 			}
 			if ctx.Err() == nil && !errors.Is(err, semantic_engine.ErrRejected) {
 				// モデルの側の失敗。ファイルのせいにしない（次の実行でもう一度試す）
@@ -434,16 +448,16 @@ func (g *semanticCacheGenerator) processFiles(ctx context.Context, extractor *co
 				if g.files.engineFailures >= semanticMaxEngineFailures {
 					fmt.Fprintf(g.out, cli_lang.Text("%s: 画像用のモデルが動かないので、画像は作らずに続けます: %v\n", "%s: the image model does not work, so images are skipped: %v\n"), g.userID, err)
 				}
-				continue
+				return nil
 			}
 		}
 		if ctx.Err() != nil {
-			break
+			return nil
 		}
 		if errors.Is(err, content_extractor.ErrTemporary) {
 			g.files.failedCount++
 			slog.Log(ctx, gkill_log.Warn, "error at load image for semantic search", "error", fmt.Sprintf("%q", err))
-			continue
+			return nil
 		}
 		g.files.failedCount++
 		slog.Log(ctx, gkill_log.Info, "image could not be read for semantic search", "error", fmt.Sprintf("%q", err))
@@ -452,6 +466,46 @@ func (g *semanticCacheGenerator) processFiles(ctx context.Context, extractor *co
 				broken[i] = map[string]struct{}{}
 			}
 			broken[i][key] = struct{}{}
+		}
+		return nil
+	}
+	isStopped := func() bool {
+		return ctx.Err() != nil || g.isTimeUp() || g.files.engineFailures >= semanticMaxEngineFailures
+	}
+	loader := &imageLoader{}
+	for _, key := range pendingImages {
+		loader.images = append(loader.images, images[key].image)
+	}
+	defer loader.stop()
+	suspicious := []string{} // 同時に縮めたせいで失敗したかもしれない画像
+	for i, key := range pendingImages {
+		if isStopped() {
+			break
+		}
+		if g.parallelism() < 1 {
+			next.pause() // 途中で CPU に替わったときなど
+		}
+		content, isConcurrent, err := loader.load(ctx, i, g.parallelism())
+		if err != nil && isConcurrent {
+			suspicious = append(suspicious, key)
+			continue
+		}
+		if err := compute(key, content, err); err != nil {
+			return err
+		}
+	}
+	loader.stop()
+	for _, key := range suspicious {
+		if isStopped() {
+			break // 登録した結果には残っているので、次の実行で作る
+		}
+		next.pause()
+		content, err := images[key].image.Load(ctx)
+		if err == nil {
+			g.noteRecovered(ctx)
+		}
+		if err := compute(key, content, err); err != nil {
+			return err
 		}
 	}
 	if err := sendImages(); err != nil {

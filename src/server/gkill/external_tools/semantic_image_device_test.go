@@ -155,6 +155,15 @@ func TestChooseImageDeviceRemembersMeasurement(t *testing.T) {
 	if tester.choose(t.Context()); len(tester.measured) == 0 {
 		t.Error("プログラムが新しくなったのに測り直していない")
 	}
+	for cpus, isMeasured := range map[int]bool{0: false, runtime.NumCPU(): false, runtime.NumCPU() + 1: true} { // 0 は、CPU の数を保存していなかったときの記録
+		record, ok := readImageDeviceRecord(tester.path)
+		if record.CPUs = cpus; !ok || writeImageDeviceRecord(tester.path, record) != nil {
+			t.Fatal("記録を書き換えられない")
+		}
+		if tester.choose(t.Context()); (len(tester.measured) != 0) != isMeasured {
+			t.Errorf("測ったときの CPU の数が %d のとき、測ったもの = %v", cpus, tester.measured)
+		}
+	}
 	// 方法を増やす前の形の記録（is_done も methods も無い）は使わない
 	if err := os.WriteFile(tester.path, []byte(`{"gpus":["Another GPU","Fast GPU"],"program":"build 2","device":"","seconds_per_image":8,"cpu_seconds_per_image":8}`), 0o644); err != nil {
 		t.Fatal(err)

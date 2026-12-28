@@ -116,6 +116,7 @@ func (w *walker) video(ctx context.Context, path string) error {
 	if reps.IsMediaToolMissing(err) {
 		return err
 	}
+	w.result.IsIncomplete = err != nil
 	if err != nil || duration <= 0 {
 		duration = 0 // 長さが分からない動画は、先頭の1コマだけ
 	}
@@ -123,31 +124,42 @@ func (w *walker) video(ctx context.Context, path string) error {
 	if duration >= 2 {
 		frames = min(max(int(math.Ceil(duration/secondsPerFrame)), minFrames), maxFrames)
 	}
-	var errs []error
+	times, outs := []float64{}, []string{}
 	for i := range frames {
+		times = append(times, math.Round((float64(i)+0.5)/float64(frames)*duration*10)/10)
+		outs = append(outs, w.tempPath(".jpg"))
+	}
+	var errs []error
+	atOnce := max(1, w.limits.VideoFramesAtOnce)
+	for first := 0; first < frames; first += atOnce {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		seconds := math.Round((float64(i)+0.5)/float64(frames)*duration*10) / 10
-		out := w.tempPath(".jpg")
-		if err := reps.WriteVideoFrameJPEG(ctx, path, out, seconds, imageSide); err != nil {
-			errs = append(errs, err)
-			continue
-		}
-		content, err := os.ReadFile(out)
-		if err != nil {
-			return err
-		}
-		if err := w.addImage(Image{
-			Locator: fmt.Sprintf("time:%g", seconds),
-			Key:     semantic_search.KeyOfContent(content),
-			Load:    func(context.Context) ([]byte, error) { return os.ReadFile(out) },
-		}); err != nil {
-			return err
+		last := min(first+atOnce, frames)
+		for i, err := range reps.WriteVideoFramesJPEG(ctx, path, outs[first:last], times[first:last], imageSide) {
+			if err != nil {
+				errs = append(errs, err)
+				w.result.IsIncomplete = true
+				continue
+			}
+			seconds, out := times[first+i], outs[first+i]
+			content, err := os.ReadFile(out)
+			if err != nil {
+				return err
+			}
+			if err := w.addImage(Image{
+				Locator: fmt.Sprintf("time:%g", seconds),
+				Key:     semantic_search.KeyOfContent(content),
+				Load:    func(context.Context) ([]byte, error) { return os.ReadFile(out) },
+			}); err != nil {
+				return err
+			}
 		}
 	}
 	if err := w.audio(ctx, path, duration, maxVideoAudioClips); errors.Is(err, errLimit) || ctx.Err() != nil {
-		return err // ほかの失敗は、音の入っていない動画
+		return err
+	} else if err != nil && !reps.IsNoAudioError(err) {
+		w.result.IsIncomplete = true // コマは使えるので、失敗にはしない
 	}
 	return errors.Join(errs...)
 }

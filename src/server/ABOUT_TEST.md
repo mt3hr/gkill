@@ -2,7 +2,7 @@
 
 ## 概要
 
-Go バックエンドのテスト。2185テスト関数、349テストファイル、45パッケージで構成される。API ハンドラ統合テスト、DAO 層テスト、プラグインのサブプロセス管理テスト、プラグインSDKテスト、KFTL パーサテスト、CLI テストを網羅する。
+Go バックエンドのテスト。2199テスト関数、352テストファイル、45パッケージで構成される。API ハンドラ統合テスト、DAO 層テスト、プラグインのサブプロセス管理テスト、プラグインSDKテスト、KFTL パーサテスト、CLI テストを網羅する。
 
 ## テストフレームワーク
 
@@ -40,7 +40,7 @@ src/server/gkill/
 │   ├── skills/                   # スキルのファイルストア（rep ではない普通のフォルダ。ADR-0634）
 │   ├── sqlite3impl/              # SQLite3 ユーティリティ
 │   ├── unused_cache/             # 使われなくなったキャッシュを30日後に消す共通処理（ADR-0232）
-│   └── reps/                     # リポジトリ実装 (91ファイル)
+│   └── reps/                     # リポジトリ実装 (92ファイル)
 ├── dvnf/                    # DVNF ファイル管理 (3ファイル)
 ├── cli_lang/                # CLI の文言を日本語か英語から選ぶ (1ファイル)
 ├── external_tools/          # 外部ツール（ffmpeg / ffprobe / vips）と意味検索のモデルを探す・入れる (4ファイル)
@@ -76,17 +76,17 @@ src/server/gkill/
 | スキル | 1 | 利用者が AI 向けに書くスキルのファイルストア `skills.Store`（rep ではない普通のフォルダ。ADR-0634）。名前の検証、パスの正規化、`joinWithin` で決めたフォルダの外へ出ないこと、zip の取り込みと dry_run の計画、削除 |
 | データの移行 | 3 | `migrate` の手順と起動時の確認（`dao/migration`。ADR-0224）。バージョンを飛ばさない並び、未移行・ダウングレードの拒否、バックアップを取ってから移行すること、何度実行しても同じ結果になること、`--dry_run` |
 | ユーティリティ | 16 | キャッシュを30日の猶予を置いて消す共通処理 `dao/unused_cache`（ADR-0232）、SQLite3 ユーティリティ（無いDBファイルを作らないこと・DB のパスを file: URI 用にエスケープして埋め込むこと（本体とプラグインのソーススキャンを含む）・バージョンの行の INSERT が同時に開いた別の接続と競合しても失敗しないことのソーススキャンを含む・ワード検索の LIKE から LOWER を外しても一致する行が変わらないこと）、ファイル非表示 |
-| リポジトリ | 93 | `reps/` 直下91（13データ型の SQLite3 実装 + キャッシュ + 一時 + 作成・更新の欄を全層で書いて読み戻すことと SQL 列順のソーススキャン + プラグイン + プラグイン診断 + プラグインの GitCommitLog 型別アダプタ + デッドロック/ネスト並列回帰 + gitキャッシュUNIQUE + gitキャッシュが構築済みなら外れた ID で下層へ問い合わせないこと + extensions.worktreeConfig が有効な git リポジトリを開けること + GPS集約dedup + 最新版アドレスのrep名スキャン + URLog取得抑止フラグ + URLog の URL のスキーム（ADR-0716） + URLog のタイトル取得が og:title・twitter:title を代わりに使うこと + get_kyou のバージョン履歴がキャッシュrepを順に調べること + 検索中の rep 別所要時間 + gitの永続キャッシュの期間索引 + GPX のパース結果の表 + サムネイルの vips 経路・EXIF 回転・外部ツール引数・ベンチ + 互換動画の「変換不要」のマーク + ffmpeg が後から入ったときの振る舞い（ADR-1006） + 利用者 ID を含む表名の引用）+ `reps/cache/`・`reps/rep_cache_updater/` の2 |
+| リポジトリ | 94 | `reps/` 直下92（13データ型の SQLite3 実装 + キャッシュ + 一時 + 作成・更新の欄を全層で書いて読み戻すことと SQL 列順のソーススキャン + プラグイン + プラグイン診断 + プラグインの GitCommitLog 型別アダプタ + デッドロック/ネスト並列回帰 + gitキャッシュUNIQUE + gitキャッシュが構築済みなら外れた ID で下層へ問い合わせないこと + extensions.worktreeConfig が有効な git リポジトリを開けること + GPS集約dedup + 最新版アドレスのrep名スキャン + URLog取得抑止フラグ + URLog の URL のスキーム（ADR-0716） + URLog のタイトル取得が og:title・twitter:title を代わりに使うこと + get_kyou のバージョン履歴がキャッシュrepを順に調べること + 検索中の rep 別所要時間 + gitの永続キャッシュの期間索引 + GPX のパース結果の表 + サムネイルの vips 経路・EXIF 回転・外部ツール引数・ベンチ + 互換動画の「変換不要」のマーク + ffmpeg が後から入ったときの振る舞い（ADR-1006） + 利用者 ID を含む表名の引用 + 動画のコマをまとめて取っても1コマずつと同じこと（ADR-0132））+ `reps/cache/`・`reps/rep_cache_updater/` の2 |
 | ページの続きの位置 | 1 | `kyou_cursor`（`kyou_cursor_test.go`）。並び順ごとの cursor の読み書きと、条件が変わるとハッシュ値が変わること（ADR-0121） |
 | DVNF | 3 | ファイル管理、CLI コマンドの引数解析、copy/move 共用 `copyFile` の実ファイル操作（内容一致・copyLastMod の mtime 保存） |
 | CLI の表示言語 | 1 | `cli_lang`。表示言語の判定（いちばん好む言語だけを見る・`ja-JP` / `ja_JP.UTF-8` は日本語・`ja` で始まるだけの別の名前は日本語にしない）、判定は最初の1回だけ、判定用のエラーが `Error()` のときの言語で出て `errors.Is` で比べられること |
-| 外部ツール | 4 | `external_tools`（`external_tools_test.go`・`semantic_model_test.go`・`install_all_test.go`・`semantic_image_device_test.go`。ADR-1006・ADR-1009・ADR-0130）。`all` の中身と飛ばすもの・vips・モデルの使い回しと、モックの https の配布サーバを相手に ffmpeg / ffprobe を入れる: 検証・やり直し・打ち切り・切り替えと後片付け・PATH との優先順・Termux・入れられない環境（glibc の古い Linux を含む）・削除・別のプロセスが入れたことに気付くこと・配布物の表の形。意味検索のモデルも同じ仕組みで入れる（どの環境でも同じもの・読めないモデルでは今までのバージョンが残る）。画像の計算に使う装置（GPU か CPU）の選び方 |
+| 外部ツール | 5 | `external_tools`（`external_tools_test.go`・`semantic_model_test.go`・`install_all_test.go`・`semantic_image_device_test.go`・`compute_threads_test.go`。ADR-1006・ADR-1009・ADR-0130・ADR-0132）。`all` の中身と飛ばすもの・vips・モデルの使い回しと、モックの https の配布サーバを相手に ffmpeg / ffprobe を入れる: 検証・やり直し・打ち切り・切り替えと後片付け・PATH との優先順・Termux・入れられない環境（glibc の古い Linux を含む）・削除・別のプロセスが入れたことに気付くこと・配布物の表の形。意味検索のモデルも同じ仕組みで入れる（どの環境でも同じもの・読めないモデルでは今までのバージョンが残る）。画像の計算に使う装置（GPU か CPU）と、使う CPU の数の選び方 |
 | 意味検索 | 9 | モデルの計算 `semantic`（`model_test.go`。PyTorch の出力と一致すること・並行に使えること・破損したモデルを読まないこと）と、データの保存 `api/semantic_search`（`vector_store_test.go`。追記・破損したファイルからの回復・使わなくなった分の片付け）・複数の対象の並べ方（`select_matches_test.go`）・付随テキストの文のキーを覚える処理（`attached_key_cache_test.go`）・ファイルごとの取り出し結果の索引（`file_index_test.go`）・データ作成の進み具合（`cache_status_test.go`）、画像検索のモデルを動かす子プロセス `semantic_engine`（`semantic_engine_test.go`。テストの exe 自身を相手に、起動・GPU の一覧・やり取りの形・止まったときの区別）、ファイルの中身の取り出し `content_extractor`（`content_extractor_test.go`。形式ごとの場所の形・上限・破損したファイル・暗号化・展開すると巨大になる ZIP）。検索としての動きは `gkill_server_api/semantic_search_test.go`・`semantic_files_test.go`・`semantic_similar_test.go`（API 統合に数える）。ADR-0118・0123・0125・0126 |
 | 子プロセスの後始末 | 1 | `child_process`（`child_process_windows_test.go`。Windows だけ）。gkill が強制終了されても、起動した子プロセスが残らないこと |
-| CLI/Main | 33 | pprof の待受をループバックに限ること（ADR-0716）、共有ロジック（`clear_cache` の各モード・サブコマンド登録・`migrate` サブコマンドと起動時の確認を含む）、書き込み先がホームの外にあるときの注意とホームの中かどうかの判定（ADR-0233）、Windows インストーラーが呼ぶ `setup`（手順の順序と、何度実行しても同じ結果になること）・`plugin`（利用者の設定と保管したログを残す）・`setup --plugin_language`（言語は無いときだけ書く。ADR-0323）・`setup --plugin_archive_sources`（対応するプラグインにだけ書く。ADR-0324）・`autostart`（ログオン時と、意味検索用のデータを毎日作るタスクの XML・両方を止める順序。ADR-1007）とウィンドウなしの起動用 exe、オプション、ログ（子プロセスへ引き継ぐ環境変数と panic しない `InitNamedWith`、ログレベルの規約のソーススキャンを含む）、スレッド、エントリポイント（登録するサブコマンドの集合）、パスワード管理、add_tag バッチ（ルール JSON の検証・HTTP投稿と応答判定を含む）、generate_plugin_cache（テスト用プラグインをテストバイナリ自身で起動し、結果行の分類・stdin nil・利用者確認の順序・引数不足で usage だけを返すことを固定）、`install_tools` の引数とホームの決まり方（ADR-1006）、Android のタイムゾーン適用（展開済み絶対パスを渡すこと・packed tzdata の候補順・SQLite と Go の壁時計が食い違ったときの Error 1行）、MCP サブコマンドのつなぎ込み（OAuth 状態ファイルの保存先を含む）、stdio の MCP の自己発行セッション（ADR-0638）、AI アプリへの MCP 登録 `ai_clients`（gkill が書いたままの設定項目だけ消す・AI アプリが起動した gkill を止める。ADR-1005） |
+| CLI/Main | 34 | pprof の待受をループバックに限ること（ADR-0716）、共有ロジック（`clear_cache` の各モード・サブコマンド登録・`migrate` サブコマンドと起動時の確認を含む）、書き込み先がホームの外にあるときの注意とホームの中かどうかの判定（ADR-0233）、Windows インストーラーが呼ぶ `setup`（手順の順序と、何度実行しても同じ結果になること）・`plugin`（利用者の設定と保管したログを残す）・`setup --plugin_language`（言語は無いときだけ書く。ADR-0323）・`setup --plugin_archive_sources`（対応するプラグインにだけ書く。ADR-0324）・`autostart`（ログオン時と、意味検索用のデータを毎日作るタスクの XML・両方を止める順序。ADR-1007）とウィンドウなしの起動用 exe、オプション、ログ（子プロセスへ引き継ぐ環境変数と panic しない `InitNamedWith`、ログレベルの規約のソーススキャンを含む）、スレッド、エントリポイント（登録するサブコマンドの集合）、パスワード管理、add_tag バッチ（ルール JSON の検証・HTTP投稿と応答判定を含む）、generate_plugin_cache（テスト用プラグインをテストバイナリ自身で起動し、結果行の分類・stdin nil・利用者確認の順序・引数不足で usage だけを返すことを固定）、`install_tools` の引数とホームの決まり方（ADR-1006）、Android のタイムゾーン適用（展開済み絶対パスを渡すこと・packed tzdata の候補順・SQLite と Go の壁時計が食い違ったときの Error 1行）、MCP サブコマンドのつなぎ込み（OAuth 状態ファイルの保存先を含む）、stdio の MCP の自己発行セッション（ADR-0638）、AI アプリへの MCP 登録 `ai_clients`（gkill が書いたままの設定項目だけ消す・AI アプリが起動した gkill を止める。ADR-1005） |
 | プラグイン SDK | 20 | `Run()` の stdio ループ（22本）+ `--gkill-build-cache` の単独モードと言語の書き足し・同梱プラグインのつなぎ込みのスキャン（8本）+ `EnsureConfig`（4本）+ ZIPスキャン（20本）+ 多言語（7本。ADR-0323）+ 取り込み元のログの保管（9本。ADR-0324）+ 見つからない取り込み元が消えたのか確かめられないのかの判定（10本。ADR-0325）+ キャッシュDBパス（5本）+ ワード判定 `Query.MatchText`（3本）+ 検索条件の全体 `find_query` の受け取りと `MatchID` / `IDMatcher` / `MatchRep`（5本）+ Android で `time.Local` を端末のゾーンへ直すこと（2本。ADR-0319）+ gkill_log へのログ（8本。`LogDebug` がファイルだけへ出ること・`closeLogging` が何度呼んでも安全なことを含む）+ `chatview/` の本文 HTML（15本。head の決まりと postMessage キー集合・エスケープ・チップ・作業の経過・コードフェンス）+ `configview/` の設定画面 HTML（26本。head の決まりと CSS 変数の定義・postMessage キー集合・エスケープ・進捗の出し分け・フォームと保存スクリプト・Prose 記法） |
 
-**合計 349 ファイル**（上表の合計。`node src/tools/verify_docs.mjs --list` が出す `goTestFiles` と一致する。
+**合計 352 ファイル**（上表の合計。`node src/tools/verify_docs.mjs --list` が出す `goTestFiles` と一致する。
 ずれたら `checkCounts` がエラーにする）。
 
 ## 規約のソーススキャン（`usecase/source_conventions_scan_test.go`）

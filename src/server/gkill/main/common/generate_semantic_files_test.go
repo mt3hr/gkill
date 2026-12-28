@@ -19,7 +19,6 @@ import (
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
-	"github.com/mt3hr/gkill/src/server/gkill/content_extractor"
 	"github.com/mt3hr/gkill/src/server/gkill/external_tools"
 	"github.com/mt3hr/gkill/src/server/gkill/semantic_engine"
 )
@@ -113,7 +112,7 @@ func newFakeFileServer(t *testing.T) (*fakeSemanticServer, *semanticCacheGenerat
 	embedded := 0
 
 	generator.files = &semanticFileGenerator{
-		imageModelVersion: "v1", limits: content_extractor.DefaultLimits(), done: map[string]struct{}{},
+		imageModelVersion: "v1", newExtractor: newFileExtractor, done: map[string]struct{}{},
 		embedImage: func(context.Context, []byte, bool) ([]float32, error) { embedded++; return []float32{1}, nil },
 	}
 	return fake, generator, out, &embedded
@@ -384,7 +383,7 @@ func TestImageEmbedderChoosesDeviceOnce(t *testing.T) {
 	if chosen != 1 {
 		t.Errorf("chosen %d times", chosen)
 	}
-	if newImageEmbedder(io.Discard, external_tools.SemanticImageModel{}, 1, true).chooseDevice != nil {
+	if newImageEmbedder(io.Discard, external_tools.SemanticImageModel{}, true).chooseDevice != nil {
 		t.Error("CPU だけを使う指定なのに、装置を選ぼうとしている")
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"time"
 
@@ -114,6 +115,8 @@ type imageDeviceRecord struct {
 	GPUs    []string `json:"gpus"`
 	Program string   `json:"program"`
 	Methods []string `json:"methods"`
+	// CPUs は測ったときの CPU の数。今と違えば測り直す（0 は、数を保存していなかったときの結果で、そのまま使う）
+	CPUs int `json:"cpus,omitempty"`
 	// IsDone は、使う方法が決まったか
 	IsDone  bool           `json:"is_done"`
 	Results []methodResult `json:"results"`
@@ -192,8 +195,9 @@ func (c *imageDeviceChooser) choose(ctx context.Context) ImageDevice {
 		methods = append(methods, method.id)
 	}
 	record, ok := readImageDeviceRecord(c.recordPath)
-	if !ok || record.Program != c.program || !slices.Equal(record.GPUs, names) || !slices.Equal(record.Methods, methods) {
-		record = imageDeviceRecord{GPUs: names, Program: c.program, Methods: methods}
+	if !ok || record.Program != c.program || !slices.Equal(record.GPUs, names) || !slices.Equal(record.Methods, methods) ||
+		(record.CPUs != 0 && record.CPUs != runtime.NumCPU()) {
+		record = imageDeviceRecord{GPUs: names, Program: c.program, Methods: methods, CPUs: runtime.NumCPU()}
 	}
 	c.record = record
 	if c.record.IsDone {

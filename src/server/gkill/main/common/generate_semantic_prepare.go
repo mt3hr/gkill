@@ -1,0 +1,268 @@
+package common
+
+// generate_semantic_cache のうち、画像・動画・録音の「準備」（コマや音の取り出しと、縮小）を、計算している間に進める部分。
+//
+// 速い GPU では、計算より準備のほうが長くかかり、GPU が待つ。計算を待たせないために、次のファイルを何件か同時に準備しておく。
+// 遅い GPU（内蔵 GPU やスマホ）では、計算のほうが長いので、1件だけ準備する。CPU で計算するときは、CPU を取り合うだけで速くならないので、
+// 計算している間は準備しない。
+//
+// documents/adr/0132-prepare-media-while-computing.md
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"sync"
+	"sync/atomic"
+
+	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
+	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
+	"github.com/mt3hr/gkill/src/server/gkill/cli_lang"
+	"github.com/mt3hr/gkill/src/server/gkill/content_extractor"
+	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
+)
+
+const (
+	// semanticPrepareWorkers は、CPU の多い PC で同時に準備する数の上限。1件ごとに、ffmpeg などが百 MB ほどのメモリーを使う（ベンチ）
+	semanticPrepareWorkers = 8
+	// semanticVideoFramesAtOnce は、同時に準備するときに、動画のコマを ffmpeg の1回の起動でいくつまで取るか
+	semanticVideoFramesAtOnce = 4
+	// semanticFastSecondsPerImage は、何件も同時に準備するほど計算が速いとみなす、1枚の時間の上限
+	semanticFastSecondsPerImage = 1.0
+	// semanticMaxRecovered 回、同時だと失敗し、1件だけなら成功したら、その回の残りは1件ずつにする（メモリーなどが足りていない）
+	semanticMaxRecovered = 3
+)
+
+// fileExtractor はファイルを調べる部品（content_extractor.Extractor）。同時に使えるのは1か所だけ。
+type fileExtractor interface {
+	Extract(ctx context.Context, path string, kind semantic_search.FileKind) (*content_extractor.Result, error)
+	Close() error
+}
+
+// newFileExtractor は、ファイルを調べる部品を作る。videoFramesAtOnce は content_extractor.Limits.VideoFramesAtOnce。
+func newFileExtractor(videoFramesAtOnce int) fileExtractor {
+	limits := content_extractor.DefaultLimits()
+	limits.VideoFramesAtOnce = videoFramesAtOnce
+	return content_extractor.New(limits)
+}
+
+// maxPrepareWorkers は、CPU が cpus 個ある端末で同時に準備する数。準備のプログラムは CPU を1つより多く使うので、半分までにする。
+func maxPrepareWorkers(cpus int) int {
+	return max(1, min(semanticPrepareWorkers, cpus/2))
+}
+
+// parallelism は、今、計算している間に同時に準備してよい数。0 なら、計算している間は準備しない。
+func (g *semanticCacheGenerator) parallelism() int {
+	if g.files.prepareWorkers == nil || g.files.recoveredCount >= semanticMaxRecovered {
+		return 0
+	}
+	return g.files.prepareWorkers()
+}
+
+// noteRecovered は、同時だと失敗したものが、1件だけなら成功したことを数える。
+func (g *semanticCacheGenerator) noteRecovered(ctx context.Context) {
+	g.files.recoveredCount++
+	if g.files.recoveredCount != semanticMaxRecovered {
+		return
+	}
+	fmt.Fprintf(g.out, cli_lang.Text("%s: 同時に準備すると失敗することがあるので、残りは1件ずつ準備します\n", "%s: preparing several files at once sometimes fails, so the rest is prepared one at a time\n"), g.userID)
+	slog.Log(ctx, gkill_log.Warn, "preparing files for semantic search one at a time, because preparing them at once failed", "count", g.files.recoveredCount)
+}
+
+// preparedFile は、1つのファイルを調べた結果。
+type preparedFile struct {
+	file req_res.SemanticPendingFile
+	// isPrepared が false なら、まだ調べていない
+	isPrepared bool
+	// isConcurrent なら、ほかの準備や計算と同時に調べた。失敗していても、ファイルのせいとは限らない
+	isConcurrent bool
+	result       *content_extractor.Result
+	err          error
+}
+
+// isSuspicious は、同時に動かしたせいで失敗したかもしれないか。
+func (f preparedFile) isSuspicious() bool {
+	return f.isPrepared && f.isConcurrent && !f.isComplete()
+}
+
+func (f preparedFile) isComplete() bool {
+	return f.err == nil && !f.result.IsIncomplete
+}
+
+func (f preparedFile) close(ctx context.Context) {
+	if f.result == nil {
+		return
+	}
+	// 消せなくても、作った結果は使えるので続ける
+	if err := f.result.Close(); err != nil {
+		slog.Log(ctx, gkill_log.Warn, "error at remove temporary directory for semantic search", "error", fmt.Sprintf("%q", err))
+	}
+}
+
+// filePreparation は、1つのまとまりのファイルの準備。使い終わったら close する。
+type filePreparation struct {
+	kind   semantic_search.FileKind
+	files  []preparedFile
+	cancel context.CancelFunc
+	// workers は動いている goroutine、allowed はそのうち次のファイルへ進んでよい数、next は次に調べるファイルの番号
+	workers sync.WaitGroup
+	allowed atomic.Int32
+	next    atomic.Int32
+}
+
+// startPreparation は、batch の準備を始める。workers が 0 なら、ここでは始めず、finishPreparation が1件ずつ準備する。
+func (g *semanticCacheGenerator) startPreparation(ctx context.Context, kind semantic_search.FileKind, batch []req_res.SemanticPendingFile, workers int) *filePreparation {
+	ctx, cancel := context.WithCancel(ctx)
+	p := &filePreparation{kind: kind, files: make([]preparedFile, len(batch)), cancel: cancel}
+	for i, file := range batch {
+		p.files[i].file = file
+	}
+	// 文書は同時に調べない（PDF を読む部品が、1つで数百 MB のメモリーを使う）
+	if workers < 1 || kind == semantic_search.FileKindDocument {
+		return p
+	}
+	videoFramesAtOnce := semanticVideoFramesAtOnce
+	if workers == 1 {
+		videoFramesAtOnce = 1 // 急がないので、メモリーを増やさない
+	}
+	p.allowed.Store(int32(workers))
+	for number := range int32(workers) {
+		p.workers.Go(func() {
+			extractor := g.files.newExtractor(videoFramesAtOnce)
+			defer closeExtractor(ctx, extractor)
+			for number < p.allowed.Load() && ctx.Err() == nil && !g.isTimeUp() {
+				i := int(p.next.Add(1)) - 1
+				if i >= len(p.files) {
+					return
+				}
+				prepared := g.extractFile(ctx, extractor, kind, p.files[i].file)
+				prepared.isConcurrent = true
+				p.files[i] = prepared
+			}
+		})
+	}
+	return p
+}
+
+func closeExtractor(ctx context.Context, extractor fileExtractor) {
+	if err := extractor.Close(); err != nil {
+		slog.Log(ctx, gkill_log.Warn, "error at close content extractor", "error", fmt.Sprintf("%q", err))
+	}
+}
+
+// pause は、調べている途中のファイルが終わるのを待ち、次のファイルへは進ませない。残りは finishPreparation が準備する。
+func (p *filePreparation) pause() {
+	p.allowed.Store(0)
+	p.workers.Wait()
+}
+
+// close は、準備を止めて一時ファイルを消す。
+func (p *filePreparation) close(ctx context.Context) {
+	p.cancel()
+	p.workers.Wait()
+	for i := range p.files {
+		p.files[i].close(ctx)
+		p.files[i] = preparedFile{}
+	}
+}
+
+// extractFile は1つのファイルを調べる。途中で止められたら、調べていないものとして返す。
+func (g *semanticCacheGenerator) extractFile(ctx context.Context, extractor fileExtractor, kind semantic_search.FileKind, file req_res.SemanticPendingFile) preparedFile {
+	result, err := extractor.Extract(ctx, file.Path, kind)
+	prepared := preparedFile{file: file, isPrepared: true, result: result, err: err}
+	if ctx.Err() != nil {
+		prepared.close(ctx)
+		return preparedFile{file: file}
+	}
+	return prepared
+}
+
+// finishPreparation は、始めてあった準備が終わるのを待ち、残っているものと、同時に動かしたせいで失敗したかもしれないものを、1件ずつ準備する。
+// ほかに何も動いていないときに呼ぶ。時間切れになったら、そこまでの分だけが準備できている。
+func (g *semanticCacheGenerator) finishPreparation(ctx context.Context, extractor fileExtractor, p *filePreparation) error {
+	p.workers.Wait()
+	for i, before := range p.files {
+		if before.isPrepared && !before.isSuspicious() {
+			continue
+		}
+		p.files[i] = preparedFile{file: before.file}
+		if !g.isTimeUp() && ctx.Err() == nil {
+			p.files[i] = g.extractFile(ctx, extractor, p.kind, before.file)
+			if before.isPrepared && p.files[i].isPrepared && p.files[i].isComplete() {
+				g.noteRecovered(ctx)
+			}
+		}
+		before.close(ctx)
+	}
+	return ctx.Err()
+}
+
+// loadedImage は、計算に渡せる形にした画像か音声。
+type loadedImage struct {
+	content []byte
+	err     error
+}
+
+// imageLoader は、計算に渡す画像を、順番を守って何枚か先まで縮めておく。使い終わったら stop する。
+type imageLoader struct {
+	images []content_extractor.Image
+
+	// cancel は、先に縮めている間だけ入っている
+	cancel  context.CancelFunc
+	workers sync.WaitGroup
+	loaded  []chan loadedImage
+	// slots は、縮めている途中のものと、縮め終えて待っているものの数を抑える
+	slots chan struct{}
+}
+
+// load は i 番目の画像を返す。i は呼ぶたびに1つずつ増やす。parallel が 0 なら、先には縮めない。
+// isConcurrent なら、ほかの画像と同時に縮めた（失敗していても、画像のせいとは限らない）。
+func (l *imageLoader) load(ctx context.Context, i int, parallel int) (content []byte, isConcurrent bool, err error) {
+	if parallel < 1 {
+		l.stop()
+		content, err = l.images[i].Load(ctx)
+		return content, false, err
+	}
+	if l.cancel == nil {
+		l.start(ctx, i, parallel)
+	}
+	select {
+	case image := <-l.loaded[i]:
+		<-l.slots
+		return image.content, true, image.err
+	case <-ctx.Done():
+		return nil, true, ctx.Err()
+	}
+}
+
+func (l *imageLoader) start(ctx context.Context, first int, parallel int) {
+	ctx, l.cancel = context.WithCancel(ctx)
+	l.slots = make(chan struct{}, parallel)
+	l.loaded = make([]chan loadedImage, len(l.images))
+	for i := range l.loaded {
+		l.loaded[i] = make(chan loadedImage, 1)
+	}
+	l.workers.Go(func() {
+		for i := first; i < len(l.images); i++ {
+			select {
+			case l.slots <- struct{}{}:
+			case <-ctx.Done():
+				return
+			}
+			l.workers.Go(func() {
+				content, err := l.images[i].Load(ctx)
+				l.loaded[i] <- loadedImage{content: content, err: err}
+			})
+		}
+	})
+}
+
+// stop は、先に縮めるのをやめ、動いているものが終わるのを待つ。
+func (l *imageLoader) stop() {
+	if l.cancel == nil {
+		return
+	}
+	l.cancel()
+	l.workers.Wait()
+	l.cancel = nil
+}

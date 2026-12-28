@@ -107,6 +107,7 @@ SQLite3 を持たず、ローカルの git リポジトリや GPX ファイル�
 | `ur_log_to_utf8_test.go` | 題名取得で UTF-8 でないページを読んだときの変換（`toUTF8`、x/text）。Shift_JIS・EUC-JP の本文が元の文に戻る。UTF-8 として正しい本文はそのまま |
 | `ur_log_refetch_test.go` | ブックマークの再取得（`RefetchURLogField`）。取れなかった項目には前の値が残り、取れた項目は置き換わること。LAN の中を指す URL の名前や住所を、外部の favicon サービスへ送らないこと |
 | `idf_ffmpeg_input_formats_test.go` | ffmpeg / ffprobe に読ませる形式の制限（`ffmpegInputFormats`）。動画と画像の拡張子ごとに実ファイルを作ってサムネイルが作れること、動画の名前を付けた HLS・DASH・concat の一覧から別のファイルの絵を取り出せないこと、入力のある呼び出しすべてにプロトコルと形式の制限が対で付くこと、外部ツールを名前ではなく `external_tools` の返した場所で起動していること（ADR-0717・ADR-1006。ffmpeg が無い環境では実ファイルの分をスキップ） |
+| `idf_media_frames_test.go` | 動画のコマをまとめて取る処理（[ADR-0132](../../../../../documents/adr/0132-prepare-media-while-computing.md)）。1コマずつ取ったものと同じ絵になること、取れないコマが混ざっていても残りが取れること、途中のファイルが残らないこと |
 | `ur_log_url_scheme_test.go` | ブックマークの URL として保存してよいかの判定 `IsAllowedURLogURL`。空・スキーム無し・http / https は通し、`javascript:`（大文字小文字・先頭の空白・途中のタブ・制御文字を含む）・`data:`・`vbscript:`・`file:`・`ftp:` は拒むこと（ADR-0716） |
 | `attached_cached_unwrap_test.go` | 付随データ（タグ・テキスト）のキャッシュrepの `UnWrapTyped` が leaf まで降りること。1階層しか取り除かないと集約自身が leaf として返り、`GetRepName()` が実在しない "TagReps" / "TextReps" を返して `get_rep_infos_mcp` の書き込み先案内が実際の書き込み先と食い違う（実際に使ったときのレビューで見つかった件の回帰） |
 | `sql_column_order_scan_test.go` | ソースコードをスキャンする検査。`reps/` と `reps/cache/` の SQL を go/ast でまとめ、SELECT の列と `rows.Scan`、INSERT の列と引数（構築関数でプリペアして別の関数で実行する文も欄名で対応を調べる）の順が作成・更新の欄や ID などの位置で食い違えば失敗させる。比較した件数の下限と、入れ替えた合成ソースを見つけることも確かめる |

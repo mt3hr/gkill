@@ -120,9 +120,9 @@ func newFakeSemanticServer(t *testing.T, textCount int, limit int) (*fakeSemanti
 		embed: func(_ context.Context, text string) ([]float32, error) {
 			return []float32{float32(len(text))}, nil
 		},
-		workers: 3,
-		out:     out,
-		userID:  "testuser",
+		chooseWorkers: func() int { return 3 },
+		out:           out,
+		userID:        "testuser",
 	}, out
 }
 
@@ -214,7 +214,7 @@ func TestGenerateSemanticCacheSendsFinishedTextsWhenCanceled(t *testing.T) {
 	defer cancel()
 	embed := generator.embed
 	count := 0
-	generator.workers = 1
+	generator.chooseWorkers = func() int { return 1 }
 	generator.embed = func(ctx context.Context, text string) ([]float32, error) {
 		if count++; count == 11 {
 			cancel()

@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -337,6 +338,67 @@ func TestExtractImages(t *testing.T) {
 	_, result = extract(t, DefaultLimits(), "scan.pdf", pdfOf("", "This page has enough letters to read"))
 	if len(result.Images) != 1 || result.Images[0].Locator != "page:1" {
 		t.Errorf("scanned pdf: %+v", result)
+	}
+}
+
+// 画像は何枚か同時に縮めるので、同じファイルから取り出したものを同時に呼んでも、一時ファイルがぶつからない。
+func TestLoadImagesConcurrently(t *testing.T) {
+	pages := []string{}
+	for i := range 12 {
+		pages = append(pages, fmt.Sprintf("%02d.jpg", i), jpegOf(t, color.Gray{Y: uint8(i * 20)}, 10+i, 10))
+	}
+	_, result := extract(t, DefaultLimits(), "comic.cbz", zipOf(t, pages...))
+	if len(result.Images) != 12 {
+		t.Fatalf("images = %d", len(result.Images))
+	}
+	loads := sync.WaitGroup{}
+	for i, picture := range result.Images {
+		loads.Go(func() {
+			content, err := picture.Load(t.Context())
+			if err != nil {
+				t.Errorf("%d: %v", i, err)
+				return
+			}
+			if config, _, err := image.DecodeConfig(bytes.NewReader(content)); err != nil || config.Width != 10+i {
+				t.Errorf("%d: 別の画像になった: %+v, %v", i, config, err)
+			}
+		})
+	}
+	loads.Wait()
+}
+
+// 動画の一部を取り出せなかったことを、上限に達しただけのときや、音の入っていない動画と見分ける。ffmpeg が無い環境では飛ばす。
+func TestExtractVideoIncomplete(t *testing.T) {
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("ffmpeg is not installed")
+	}
+	path := filepath.Join(t.TempDir(), "silent.mp4")
+	if out, err := exec.Command(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "testsrc=duration=4:size=64x64:rate=10", path).CombinedOutput(); err != nil {
+		t.Skipf("ffmpeg could not make the video: %v: %s", err, out)
+	}
+	broken := filepath.Join(t.TempDir(), "broken.mp4")
+	if err := os.WriteFile(broken, []byte("not a video"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		path           string
+		wantImages     int
+		wantIncomplete bool
+	}{
+		"音の無い動画": {path, 2, false},
+		"破損した動画": {broken, 0, true},
+	} {
+		result, err := New(DefaultLimits()).Extract(t.Context(), c.path, semantic_search.FileKindImage)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(result.Images) != c.wantImages || result.IsIncomplete != c.wantIncomplete {
+			t.Errorf("%s: %d images, IsIncomplete = %t (%s)", name, len(result.Images), result.IsIncomplete, result.Reason)
+		}
+		if err := result.Close(); err != nil {
+			t.Error(err)
+		}
 	}
 }
 

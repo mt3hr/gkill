@@ -213,6 +213,7 @@ src/server/
     │   └── semantic_model.go       # 意味検索のモデルを探す・読めるかを確かめる（$HOME/gkill/tools/semantic/）
     │   ├── semantic_image_model.go # 画像検索のモデルと llama-server を探す・入れる（$HOME/gkill/tools/semantic_image/。ADR-0123）
     │   ├── semantic_image_device.go # 画像の計算に使う装置（GPU か CPU）を選ぶ（ADR-0130）
+    │   ├── compute_threads.go      # 使う CPU の数を端末ごとに測って選ぶ（ADR-0132）
     ├── kyou_cursor/                # MCP のページの続きの位置（cursor）の読み書き。本体と mcp/ の両方が使う（ADR-0121）
     ├── semantic/                   # 意味検索のモデルを動かす（重みの読み込み・文の分割・計算。matrix_{amd64,arm64}.s は CPU のまとめ計算の命令。ADR-0118）
     ├── semantic_engine/            # 画像検索のモデルを動かす llama-server の起動・停止・呼び出し（ADR-0123）
@@ -227,6 +228,7 @@ src/server/
         │   ├── generate_plugin_cache.go # generate_plugin_cache サブコマンド（プラグインを単独起動して同期構築）
         │   ├── generate_semantic_cache.go # generate_semantic_cache サブコマンド（意味検索用のデータを計算してサーバへ送る）
         │   ├── generate_semantic_files.go # 同上のうち、ファイルの中・画像・動画・録音の分（作る順と中断・再開）
+        │   ├── generate_semantic_prepare.go # 同上のうち、計算している間に次のファイルを準備する部分（ADR-0132）
         │   ├── password_admin.go   # reset_password サブコマンド、ローカル管理者セッションの発行
         │   ├── migrate.go          # migrate サブコマンド（dao/migration の手順を実行する）
         │   ├── mcp.go              # mcp サブコマンド（MCP サーバー）
