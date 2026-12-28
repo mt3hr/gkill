@@ -723,7 +723,7 @@ func (i *installer) manualGuide(name string) string {
 			"To install it yourself: extract a zip from https://github.com/libvips/build-win64-mxe/releases and add its bin folder to PATH")
 	}
 	command := map[string]map[string]string{
-		PackageFFMPEG: {"windows": "winget install Gyan.FFmpeg", "darwin": "brew install ffmpeg", "linux": "sudo apt install ffmpeg"},
+		PackageFFMPEG: {"windows": "winget install Gyan.FFmpeg --source winget", "darwin": "brew install ffmpeg", "linux": "sudo apt install ffmpeg"},
 		PackageVIPS:   {"darwin": "brew install vips", "linux": "sudo apt install libvips-tools"},
 	}[name][goos]
 	if command == "" {

@@ -361,7 +361,7 @@ Claude.ai のサーバーからMCPサーバーにHTTPでアクセスできる必
 brew install cloudflare/cloudflare/cloudflared
 
 # Windows (winget)
-winget install Cloudflare.cloudflared
+winget install Cloudflare.cloudflared --source winget
 
 # Linux
 # https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/

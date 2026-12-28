@@ -598,7 +598,7 @@ func TestInstallLeavesNothingWhenCancelled(t *testing.T) {
 // 表に無い環境では、何も作らずに手動でインストールする方法を出す。
 func TestInstallExplainsUnsupportedPlatform(t *testing.T) {
 	site := newFakeSite(t)
-	for platform, want := range map[string]string{"linux/arm": "apt install ffmpeg", "darwin/arm64": "brew install ffmpeg", "windows/arm64": "winget install", "android/arm64": "ffmpeg を使えません"} {
+	for platform, want := range map[string]string{"linux/arm": "apt install ffmpeg", "darwin/arm64": "brew install ffmpeg", "windows/arm64": "winget install Gyan.FFmpeg --source winget", "android/arm64": "ffmpeg を使えません"} {
 		t.Run(platform, func(t *testing.T) {
 			i, _ := newTestInstaller(t, site, distribution{})
 			i.platform = platform
