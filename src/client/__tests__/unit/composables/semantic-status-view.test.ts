@@ -4,6 +4,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import '@/classes/api/gkill-api'
+import { i18n } from '@/i18n'
 import { GetSemanticStatusResponse } from '@/classes/api/req_res/get-semantic-status-response'
 import { useSemanticStatusView } from '@/classes/use-semantic-status-view'
 
@@ -36,12 +37,29 @@ describe('useSemanticStatusView', () => {
         const base = create_view(make_status())
         await base.view.onClickedToggle()
         const { view } = create_view(make_status({
-            works: [{ kind: 'image', remaining_count: 5, counted_at: '2024-01-01T00:00:00Z', is_running: true, remaining_seconds: 61 }],
+            works: [{ kind: 'image', remaining_count: 5, total_count: 8, is_counting: false, counted_at: '2024-01-01T00:00:00Z', is_running: true, remaining_seconds: 61 }],
             files: { ok: 3, broken: 1 },
             failed_files: [{ id: 'a', status: 'broken' }],
         }))
         await view.onClickedToggle()
         expect(view.rows.value).toHaveLength(base.view.rows.value.length + 2)
+    })
+
+    it('全部の数と残りを並べ、数えている間はそう出す', async () => {
+        const t = i18n.global.t
+        const work = { kind: 'image' as const, counted_at: '2024-01-01T00:00:00Z', is_running: true, remaining_seconds: 0 }
+        const total = t('SEMANTIC_STATUS_TOTAL_MESSAGE', { count: 8 })
+        const remaining = t('SEMANTIC_STATUS_REMAINING_MESSAGE', { count: 5 })
+        const counting = t('SEMANTIC_STATUS_COUNTING_MESSAGE')
+        for (const [counts, want] of [
+            [{ total_count: 8, remaining_count: 5, is_counting: false }, `${total} / ${remaining} / ${t('SEMANTIC_STATUS_RUNNING_MESSAGE')}`],
+            [{ total_count: 8, remaining_count: 5, is_counting: true }, `${total} / ${remaining} / ${counting}`],
+            [{ total_count: 0, remaining_count: 0, is_counting: true }, counting],
+        ] as const) {
+            const { view, texts } = create_view(make_status({ works: [{ ...work, ...counts }] }))
+            await view.onClickedToggle()
+            expect(texts()).toContain(want)
+        }
     })
 
     it('使わない設定なら、そのことだけを出す。エラーは親へ渡す', async () => {

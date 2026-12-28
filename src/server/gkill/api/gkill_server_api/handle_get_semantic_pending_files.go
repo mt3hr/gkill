@@ -34,6 +34,9 @@ func (g *GkillServerAPI) HandleGetSemanticPendingFiles(w http.ResponseWriter, r 
 		if options.Limit <= 0 {
 			options.Limit = defaultSemanticPendingFiles
 		}
+		if request.CountOnly {
+			options.Limit = 0
+		}
 		if request.RecentDays > 0 {
 			options.Since = time.Now().AddDate(0, 0, -request.RecentDays)
 		}
@@ -44,11 +47,11 @@ func (g *GkillServerAPI) HandleGetSemanticPendingFiles(w http.ResponseWriter, r 
 				return err
 			}
 		}
-		pending, total, err := semantic_search.PendingFiles(r.Context(), auth.UserID, auth.Repositories, options)
+		pending, count, err := semantic_search.PendingFiles(r.Context(), auth.UserID, auth.Repositories, options)
 		if err != nil {
 			return err
 		}
-		response.TotalCount = total
+		response.TotalCount, response.AllCount = count.Pending, count.All
 		response.ImageModelVersion, _ = semantic_search.ImageModelVersion()
 		response.Files = make([]req_res.SemanticPendingFile, 0, len(pending))
 		for _, file := range pending {

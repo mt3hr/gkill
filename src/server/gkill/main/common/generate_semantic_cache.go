@@ -326,13 +326,23 @@ func (g *semanticCacheGenerator) printFileSummary() {
 	if g.files != nil && g.files.fileCount+g.files.failedCount != 0 {
 		fmt.Fprintf(g.out, cli_lang.Text("%s: 調べたファイル %d 件、作った画像 %d 枚、開けなかったもの %d 件\n", "%s: looked into %d files, prepared %d images, could not read %d\n"),
 			g.userID, g.files.fileCount, g.files.imageCount, g.files.failedCount)
+		for _, kind := range semanticFileKinds {
+			if count := g.files.counts[kind]; count.Pending > 0 {
+				g.printCount(semanticFileKindLabel(kind), count.All, count.Pending, 0)
+			}
+		}
 	}
 }
 
 // runAll は1つの検索条件（nil は全部の記録）について、文とファイルの中身を作る。時間切れなら、残りの文の件数と errSemanticTimeLimit を返す。
 func (g *semanticCacheGenerator) runAll(ctx context.Context, query *find.FindQuery) (int, error) {
+	// 種類ごとの全部の数を先に出す。画面の「意味検索の状態」にも、全部の種類の数が出る
+	if err := g.countFiles(ctx, query); err != nil {
+		return 0, err
+	}
+	isTextWanted := len(g.kinds) == 0 || slices.Contains(g.kinds, semanticCacheKindText)
 	for {
-		if len(g.kinds) == 0 || slices.Contains(g.kinds, semanticCacheKindText) {
+		if isTextWanted {
 			if remaining, err := g.runQuery(ctx, query); err != nil {
 				return remaining, err
 			}
@@ -354,6 +364,9 @@ func (g *semanticCacheGenerator) runQuery(ctx context.Context, query *find.FindQ
 	g.rejectedCount = 0
 	for isFirst := true; ; isFirst = false {
 		g.extendSession(ctx)
+		if isFirst {
+			g.printCounting()
+		}
 		response := &req_res.GetSemanticPendingTextsResponse{}
 		if err := g.client.post(ctx, "/api/get_semantic_pending_texts", &req_res.GetSemanticPendingTextsRequest{
 			SessionID:    g.client.SessionID,
@@ -371,6 +384,10 @@ func (g *semanticCacheGenerator) runQuery(ctx context.Context, query *find.FindQ
 			_, isSent := sent[text.Key]
 			return isSent
 		})
+		label := cli_lang.Text("記録の文", "texts of records")
+		if isFirst {
+			g.printCount(label, response.AllCount, response.TotalCount, 0)
+		}
 		if len(texts) == 0 {
 			if response.TotalCount > g.rejectedCount {
 				// 送ったのに未作成のまま（別のプロセスがキャッシュを消した等）。同じものを計算し続けない
@@ -378,10 +395,12 @@ func (g *semanticCacheGenerator) runQuery(ctx context.Context, query *find.FindQ
 			}
 			return 0, nil
 		}
-		if isFirst {
-			fmt.Fprintf(g.out, cli_lang.Text("%s: 未作成の文 %d 件\n", "%s: %d texts to prepare\n"), g.userID, response.TotalCount)
-		}
-		computed, err := g.computeAndSend(ctx, texts, response.TotalCount, sent)
+		startedAt := time.Now()
+		computed, err := g.computeAndSend(ctx, texts, sent, func(done int) {
+			remaining := response.TotalCount - done
+			// 文の長さは揃っていないので、残り時間はだいたいの目安
+			g.printProgress(label, response.AllCount, remaining, time.Since(startedAt)/time.Duration(done)*time.Duration(remaining))
+		})
 		if err != nil {
 			return response.TotalCount - computed, err
 		}
@@ -390,7 +409,8 @@ func (g *semanticCacheGenerator) runQuery(ctx context.Context, query *find.FindQ
 
 // computeAndSend は texts を計算しながら小分けにサーバへ送り、送った数を返す。
 // 途中で止まっても（Ctrl+C・時間切れ・計算の失敗）、そこまでに計算した分は送る。
-func (g *semanticCacheGenerator) computeAndSend(ctx context.Context, texts []req_res.SemanticPendingText, total int, sent map[string]struct{}) (int, error) {
+// onSent は、送るたびに、それまでに送った数で呼ぶ。
+func (g *semanticCacheGenerator) computeAndSend(ctx context.Context, texts []req_res.SemanticPendingText, sent map[string]struct{}, onSent func(done int)) (int, error) {
 	type result struct {
 		key    string
 		vector []float32
@@ -447,7 +467,7 @@ func (g *semanticCacheGenerator) computeAndSend(ctx context.Context, texts []req
 		}
 		batch = batch[:0]
 		lastPost = time.Now()
-		g.printProgress(sentCount, total)
+		onSent(sentCount)
 	}
 	for r := range results {
 		if errors.Is(r.err, semantic_engine.ErrRejected) {
@@ -519,13 +539,26 @@ func (g *semanticCacheGenerator) extendSession(ctx context.Context) {
 	}
 }
 
-func (g *semanticCacheGenerator) printProgress(done int, total int) {
-	if time.Since(g.lastProgress) < semanticProgressInterval || g.computedCount == 0 {
+// printCounting は、記録を全部調べて数える間（多いと数十秒かかる）に、止まって見えないように出す。
+func (g *semanticCacheGenerator) printCounting() {
+	fmt.Fprintf(g.out, cli_lang.Text("%s: 件数を数えています\n", "%s: counting\n"), g.userID)
+}
+
+// printCount は、label の全部の数と残りの数を出す。残りだけだと、何のうちの残りかが分からない。duration が 0 なら、残り時間は出さない。
+func (g *semanticCacheGenerator) printCount(label string, all int, remaining int, duration time.Duration) {
+	if duration == 0 {
+		fmt.Fprintf(g.out, cli_lang.Text("%s: %s 全 %d 件のうち、残り %d 件\n", "%s: %s: %[4]d of %[3]d left\n"), g.userID, label, all, remaining)
+		return
+	}
+	fmt.Fprintf(g.out, cli_lang.Text("%s: %s 全 %d 件のうち、残り %d 件（およそ %s）\n", "%s: %s: %[4]d of %[3]d left (about %[5]s)\n"),
+		g.userID, label, all, remaining, duration.Round(time.Minute))
+}
+
+// printProgress は printCount を、semanticProgressInterval に1回だけ出す。
+func (g *semanticCacheGenerator) printProgress(label string, all int, remaining int, duration time.Duration) {
+	if time.Since(g.lastProgress) < semanticProgressInterval {
 		return
 	}
 	g.lastProgress = time.Now()
-	// 文の長さは揃っていないので、残り時間はだいたいの目安
-	perText := time.Since(g.startedAt) / time.Duration(g.computedCount)
-	remaining := (time.Duration(total-done) * perText).Round(time.Minute)
-	fmt.Fprintf(g.out, cli_lang.Text("%s: 残り %d 件（およそ %s）\n", "%s: %d left (about %s)\n"), g.userID, total-done, remaining)
+	g.printCount(label, all, remaining, duration)
 }

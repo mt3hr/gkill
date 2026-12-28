@@ -814,23 +814,33 @@ type PendingText struct {
 	Text string
 }
 
-// PendingTexts は、まだベクトルの無い文を新しい記録のものから limit 件まで返す。total は全部の数。
+// Count は、データを作る対象の数。
+type Count struct {
+	// All は作り終えたものも含めた数、Pending はまだ作っていない数
+	All     int
+	Pending int
+}
+
+// PendingTexts は、まだベクトルの無い文を新しい記録のものから limit 件まで返す。count は limit に関わらず全部の数。
 //
 // kyous が nil なら利用者の全部の記録、そうでなければその記録だけが対象。
-func PendingTexts(ctx context.Context, userID string, repositories *reps.GkillRepositories, modelVersion string, kyous []reps.Kyou, limit int) (pending []PendingText, total int, err error) {
-	texts, err := readAllTexts(ctx, repositories, kyous)
-	if err != nil {
-		return nil, 0, err
-	}
+func PendingTexts(ctx context.Context, userID string, repositories *reps.GkillRepositories, modelVersion string, kyous []reps.Kyou, limit int) (pending []PendingText, count Count, err error) {
 	state, err := stateOfUser(userID)
 	if err != nil {
-		return nil, 0, err
+		return nil, Count{}, err
+	}
+	if kyous == nil {
+		defer state.beginCounting(WorkText)()
+	}
+	texts, err := readAllTexts(ctx, repositories, kyous)
+	if err != nil {
+		return nil, Count{}, err
 	}
 	state.mu.Lock()
 	defer state.mu.Unlock()
 	vectors, err := state.openVectors(spaceText, modelVersion)
 	if err != nil {
-		return nil, 0, err
+		return nil, Count{}, err
 	}
 	slices.SortFunc(texts, func(a, b recordText) int {
 		return cmp.Or(b.RelatedTime.Compare(a.RelatedTime), strings.Compare(a.ID, b.ID), strings.Compare(a.Text, b.Text))
@@ -840,18 +850,23 @@ func PendingTexts(ctx context.Context, userID string, repositories *reps.GkillRe
 	state.isTextWork = true
 	for _, text := range texts {
 		key := keyOfText(text.Text)
-		if _, exist := seen[key]; exist || vectors.has(key) {
+		if _, exist := seen[key]; exist {
 			continue
 		}
 		seen[key] = struct{}{}
+		if vectors.has(key) {
+			continue
+		}
+		count.Pending++
 		if len(pending) < limit {
 			pending = append(pending, PendingText{Key: key.String(), Text: text.Text})
 		}
 	}
+	count.All = len(seen)
 	if kyous == nil {
-		state.countWork(WorkText, len(seen))
+		state.countWork(WorkText, count)
 	}
-	return pending, len(seen), nil
+	return pending, count, nil
 }
 
 // readAllTexts は対象の文を全部読む。kyous が nil でなければ、その記録のものだけに絞る。
@@ -1013,6 +1028,9 @@ type userState struct {
 	// works は、データを作る仕事の進み具合。nil なら、まだ status.json を読んでいない
 	works        map[WorkKind]*Work
 	worksSavedAt time.Time
+	// counting は、今数え直している仕事（同時に数えている数）。doneFiles は、最後に数えた後に調べ終えたファイル
+	counting  map[WorkKind]int
+	doneFiles map[WorkKind]map[string]struct{}
 	// isTextWork は、最後に渡した仕事が記録の文か（ファイルの中の文のベクトルを、記録の文の進み具合に数えないため）
 	isTextWork bool
 	// fileWork は、最後に結果を受け取ったファイルの仕事の種類

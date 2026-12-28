@@ -21,4 +21,7 @@ type GetSemanticPendingFilesRequest struct {
 
 	// Limit は返す数の上限。0 以下ならデフォルト値
 	Limit int `json:"limit"`
+
+	// CountOnly なら、数えるだけでファイルは返さない
+	CountOnly bool `json:"count_only"`
 }

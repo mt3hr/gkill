@@ -21,5 +21,8 @@ type GetSemanticPendingTextsResponse struct {
 	// TotalCount は未作成の文の総数（Texts に入りきらなかった分も含む）
 	TotalCount int `json:"total_count"`
 
+	// AllCount は、作り終えたものも含めた違う文の数
+	AllCount int `json:"all_count"`
+
 	RemovedCount int `json:"removed_count"`
 }

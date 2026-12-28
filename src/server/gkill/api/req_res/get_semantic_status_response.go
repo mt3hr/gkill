@@ -14,6 +14,12 @@ type SemanticWork struct {
 	// RemainingCount は残りの数（前に数えたときの数から、終わった数を引いたもの）
 	RemainingCount int `json:"remaining_count"`
 
+	// TotalCount は、作り終えたものも含めた全部の数。0 なら、まだ数えていない
+	TotalCount int `json:"total_count"`
+
+	// IsCounting は、今ちょうど数え直しているところか。数え終わるまで、ほかの値は前に数えたときのもの
+	IsCounting bool `json:"is_counting"`
+
 	CountedAt time.Time `json:"counted_at"`
 
 	IsRunning bool `json:"is_running"`

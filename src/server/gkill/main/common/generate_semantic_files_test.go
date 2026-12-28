@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -51,13 +52,21 @@ func (f *fakeSemanticServer) serveFiles(r *http.Request) any {
 	case "/api/get_semantic_pending_files":
 		request, response := &req_res.GetSemanticPendingFilesRequest{}, &req_res.GetSemanticPendingFilesResponse{}
 		decode(request)
-		f.asked = append(f.asked, fmt.Sprintf("%s %t", request.Kind, request.RecentDays > 0))
+		if !request.CountOnly {
+			f.asked = append(f.asked, fmt.Sprintf("%s %t", request.Kind, request.RecentDays > 0))
+		}
 		for _, file := range f.files {
+			if string(file.kind) == request.Kind && (request.RecentDays == 0 || file.isRecent) {
+				response.AllCount++
+			}
 			registered, exist := f.registered[file.id]
 			if string(file.kind) != request.Kind || (request.RecentDays > 0 && !file.isRecent) || (exist && !slices.ContainsFunc(registered.Segments, f.isMissing)) {
 				continue
 			}
 			response.TotalCount++
+			if request.CountOnly {
+				continue
+			}
 			response.Files = append(response.Files, req_res.SemanticPendingFile{ID: file.id, Path: file.path})
 		}
 		return response
@@ -133,6 +142,34 @@ func TestGenerateSemanticFiles(t *testing.T) {
 	}
 	if *embedded != 2 {
 		t.Errorf("images were embedded again: %d", *embedded)
+	}
+}
+
+// 出す数は、いつも種類の全部のうちの残り。「最近のものだけ」や、文書の中の文の数を「残り」として出さない。
+func TestGenerateSemanticFilesPrintsWholeCounts(t *testing.T) {
+	_, generator, out, _ := newFakeFileServer(t)
+	generator.files.embedImage = func(context.Context, []byte, bool) ([]float32, error) {
+		generator.lastProgress = time.Time{} // 次の進み具合を、間を空けずに出させる
+		return []float32{1}, nil
+	}
+	if err := generator.run(t.Context(), nil); err != nil {
+		t.Fatal(err)
+	}
+	got := []string{}
+	for line := range strings.Lines(out.String()) {
+		if strings.Contains(line, "画像と動画") || strings.Contains(line, "数えています") {
+			line, _, _ = strings.Cut(strings.TrimSpace(line), "（")
+			got = append(got, strings.TrimPrefix(line, "testuser: "))
+		}
+	}
+	want := []string{
+		"件数を数えています", "画像と動画 全 2 件のうち、残り 2 件", // ファイルの数
+		"件数を数えています", // 記録の文の数
+		"画像と動画を、最近 30 日のものから作ります", "画像と動画 全 2 件のうち、残り 1 件",
+		"画像と動画を作ります", "画像と動画 全 2 件のうち、残り 0 件",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("出力 = %q\nwant %q\n全部 = %s", got, want, out)
 	}
 }
 

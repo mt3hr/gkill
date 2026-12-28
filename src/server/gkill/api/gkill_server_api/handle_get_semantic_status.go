@@ -42,7 +42,7 @@ func (g *GkillServerAPI) HandleGetSemanticStatus(w http.ResponseWriter, r *http.
 				continue
 			}
 			response.Works = append(response.Works, req_res.SemanticWork{
-				Kind: string(kind), RemainingCount: work.Remaining(), CountedAt: work.CountedAt, IsRunning: work.IsRunning(now),
+				Kind: string(kind), RemainingCount: work.Remaining(), TotalCount: work.Total, IsCounting: work.IsCounting, CountedAt: work.CountedAt, IsRunning: work.IsRunning(now),
 				RemainingSeconds: int64(work.SecondsPerItem * float64(work.Remaining())),
 			})
 		}

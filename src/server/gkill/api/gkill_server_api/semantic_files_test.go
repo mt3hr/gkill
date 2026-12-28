@@ -444,6 +444,7 @@ func TestSemanticPendingFilesConditions(t *testing.T) {
 		{"条件なし（新しい記録のものから）", map[string]any{}, []string{recent, old}, 2},
 		{"最近の1日", map[string]any{"recent_days": 1}, []string{recent}, 1},
 		{"1件まで。全部の数は変わらない", map[string]any{"limit": 1}, []string{recent}, 2},
+		{"数えるだけ", map[string]any{"count_only": true}, []string{}, 2},
 		{"検索条件", map[string]any{"query": &find.FindQuery{IDs: []string{old}}}, []string{old}, 1},
 		{"検索条件と最近の1日", map[string]any{"query": &find.FindQuery{IDs: []string{old}}, "recent_days": 1}, []string{}, 0},
 		// 当てはまる記録が1件も無いときに、「全部の記録」として扱わない
@@ -463,7 +464,7 @@ func TestSemanticPendingFilesConditions(t *testing.T) {
 	// 一部だけを調べたときの数で、全部を数えたときの残りの数を置き換えない
 	status := req_res.GetSemanticStatusResponse{}
 	s.postOK("/api/get_semantic_status", map[string]any{}, &status)
-	if len(status.Works) != 1 || status.Works[0].Kind != "document" || status.Works[0].RemainingCount != 2 {
+	if len(status.Works) != 1 || status.Works[0].Kind != "document" || status.Works[0].RemainingCount != 2 || status.Works[0].TotalCount != 2 || status.Works[0].IsCounting {
 		t.Errorf("進み具合 = %+v, want document の残り2件", status.Works)
 	}
 }

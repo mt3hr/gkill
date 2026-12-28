@@ -1236,6 +1236,8 @@
     "SEMANTIC_STATUS_REMAINING_MESSAGE": "Noch {count}",
     "SEMANTIC_STATUS_REMAINING_MINUTES_MESSAGE": "Noch {count} (etwa {minutes} Min.)",
     "SEMANTIC_STATUS_RUNNING_MESSAGE": "Wird vorbereitet",
+    "SEMANTIC_STATUS_TOTAL_MESSAGE": "Insgesamt {count}",
+    "SEMANTIC_STATUS_COUNTING_MESSAGE": "Wird gezählt",
     "SEMANTIC_STATUS_WORK_IMAGE_TITLE": "Bilder und Videos",
     "SEMANTIC_STATUS_WORK_AUDIO_TITLE": "Aufnahmen",
     "SEMANTIC_STATUS_FILES_TITLE": "Geprüfte Dateien",

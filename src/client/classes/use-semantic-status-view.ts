@@ -48,11 +48,20 @@ export function useSemanticStatusView(options: {
             const remaining = work.remaining_count !== 0 && minutes !== 0
                 ? t('SEMANTIC_STATUS_REMAINING_MINUTES_MESSAGE', { count: work.remaining_count, minutes })
                 : t('SEMANTIC_STATUS_REMAINING_MESSAGE', { count: work.remaining_count })
-            const is_running = work.is_running && work.remaining_count !== 0
-            result.push({
-                title: t(WORK_TITLE_KEYS[work.kind]),
-                text: is_running ? `${remaining} ${t('SEMANTIC_STATUS_RUNNING_MESSAGE')}` : remaining,
-            })
+            const parts: Array<string> = []
+            if (work.total_count) {
+                parts.push(t('SEMANTIC_STATUS_TOTAL_MESSAGE', { count: work.total_count }))
+            }
+            // 一度も数え終えていないうちは、残り0件と出さない（終わったように見える）
+            if (work.total_count || work.remaining_count !== 0 || !work.is_counting) {
+                parts.push(remaining)
+            }
+            if (work.is_counting) {
+                parts.push(t('SEMANTIC_STATUS_COUNTING_MESSAGE'))
+            } else if (work.is_running && work.remaining_count !== 0) {
+                parts.push(t('SEMANTIC_STATUS_RUNNING_MESSAGE'))
+            }
+            result.push({ title: t(WORK_TITLE_KEYS[work.kind]), text: parts.join(' / ') })
         }
         const file_count = Object.values(current.files).reduce((sum, count) => sum + count, 0)
         if (file_count !== 0) {

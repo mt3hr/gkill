@@ -15,7 +15,7 @@ import (
 func TestWorkCountsAndReloads(t *testing.T) {
 	dir := t.TempDir()
 	state := &userState{dir: dir}
-	state.countWork(WorkDocument, 3)
+	state.countWork(WorkDocument, Count{All: 5, Pending: 3})
 	state.addWork(WorkDocument, 0)
 	if work := state.work(WorkDocument); work.Remaining() != 3 || !work.LastDoneAt.IsZero() {
 		t.Errorf("0件を足した後 = %+v, want 残り3件のまま", *work)
@@ -34,15 +34,31 @@ func TestWorkCountsAndReloads(t *testing.T) {
 
 	// 残りが無くなったときは間を空けずに保存するので、別のプロセスからも見える
 	reloaded := (&userState{dir: dir}).work(WorkDocument)
-	if reloaded.Done != 4 || reloaded.Pending != 3 || !reloaded.LastDoneAt.Equal(last.LastDoneAt) {
+	if reloaded.Done != 4 || reloaded.Pending != 3 || reloaded.Total != 5 || !reloaded.LastDoneAt.Equal(last.LastDoneAt) {
 		t.Errorf("読み直した進み具合 = %+v, want %+v", *reloaded, last)
 	}
 
 	// 数え直すと終わった数は0に戻り、速さと最後に終わった日時は残る
 	state.work(WorkDocument).SecondsPerItem = 2
-	state.countWork(WorkDocument, 7)
+	state.countWork(WorkDocument, Count{All: 9, Pending: 7})
 	if work := state.work(WorkDocument); work.Remaining() != 7 || work.Done != 0 || !work.FirstDoneAt.IsZero() || work.SecondsPerItem != 2 || !work.LastDoneAt.Equal(last.LastDoneAt) {
 		t.Errorf("数え直した後 = %+v", *work)
+	}
+}
+
+// 同じファイルの結果が何度届いても、終わった数は1つ。数え直した後は、また数える。
+func TestFileWorkCountsEachFileOnce(t *testing.T) {
+	state := &userState{dir: t.TempDir()}
+	state.countWork(WorkImage, Count{All: 10, Pending: 10})
+	state.addFileWork(WorkImage, []string{"a", "b"})
+	state.addFileWork(WorkImage, []string{"b"}) // 開けなかった画像を外して、登録し直した
+	if got := state.work(WorkImage).Remaining(); got != 8 {
+		t.Errorf("残り = %d, want 8", got)
+	}
+	state.countWork(WorkImage, Count{All: 10, Pending: 8})
+	state.addFileWork(WorkImage, []string{"b"})
+	if got := state.work(WorkImage).Remaining(); got != 7 {
+		t.Errorf("数え直した後の残り = %d, want 7", got)
 	}
 }
 
@@ -100,7 +116,7 @@ func TestWorkStartsEmptyFromBrokenFile(t *testing.T) {
 		if state.loadWorks(); len(state.works) != 0 {
 			t.Errorf("%s: 進み具合 = %v, want 空", name, state.works)
 		}
-		state.countWork(WorkText, 2)
+		state.countWork(WorkText, Count{All: 2, Pending: 2})
 		if got := (&userState{dir: state.dir}).work(WorkText).Pending; got != 2 {
 			t.Errorf("%s: 数え直した後の残り = %d, want 2", name, got)
 		}
@@ -132,7 +148,10 @@ func TestStatusOfUser(t *testing.T) {
 	if err := openTestFileIndex(t, filepath.Join(state.dir, filesFileName)).put(records); err != nil {
 		t.Fatal(err)
 	}
-	state.countWork(WorkAudio, 4)
+	state.countWork(WorkAudio, Count{All: 6, Pending: 4})
+	endFirst, endSecond := state.beginCounting(WorkAudio), state.beginCounting(WorkAudio)
+	endImage := state.beginCounting(WorkImage)
+	endFirst()
 
 	status, err = StatusOfUser(t.Context(), "testuser")
 	if err != nil {
@@ -144,6 +163,15 @@ func TestStatusOfUser(t *testing.T) {
 	// 開けなかったファイルは ID の順に上限まで。パスワード付きなど、もう一度試しても変わらないものは入れない
 	if len(status.FailedFiles) != FailedFilesLimit || status.FailedFiles[0] != (FailedFile{ID: "broken_000", Status: FileStatusBroken}) {
 		t.Errorf("開けなかったファイル = %d 件・先頭 %+v", len(status.FailedFiles), status.FailedFiles[0])
+	}
+	// 数えている間は、前に数えた値のまま「数えている」と分かる。1度も数えていない種類も出す
+	if work := status.Works[WorkAudio]; !work.IsCounting || work.Total != 6 || !status.Works[WorkImage].IsCounting {
+		t.Errorf("数えている途中 = %+v", status.Works)
+	}
+	endSecond()
+	endImage()
+	if after, err := StatusOfUser(t.Context(), "testuser"); err != nil || len(after.Works) != 1 || after.Works[WorkAudio].IsCounting {
+		t.Errorf("数え終わった後 = %+v, %v", after, err)
 	}
 	if status.Works[WorkAudio].Pending != 4 || status.CacheBytes == 0 {
 		t.Errorf("進み具合 = %+v・大きさ = %d", status.Works, status.CacheBytes)

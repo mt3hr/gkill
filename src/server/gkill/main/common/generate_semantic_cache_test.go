@@ -64,6 +64,7 @@ func (f *fakeSemanticServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if f.disabledAfterPosts >= 0 && f.posts >= f.disabledAfterPosts {
 			pending.Errors = message.GkillErrors{{ErrorCode: message.SemanticSearchDisabledError, ErrorMessage: "disabled"}}
 		}
+		pending.AllCount = len(f.texts)
 		for _, text := range f.texts {
 			if _, exist := f.stored[text]; exist {
 				continue
@@ -144,7 +145,7 @@ func TestGenerateSemanticCacheMakesAllPendingTexts(t *testing.T) {
 			t.Errorf("ルールが無いのに検索条件が付いている: %+v", query)
 		}
 	}
-	if !strings.Contains(out.String(), "未作成の文 150 件") || !strings.Contains(out.String(), "作った文 150 件") {
+	if !strings.Contains(out.String(), "記録の文 全 150 件のうち、残り 150 件") || !strings.Contains(out.String(), "作った文 150 件") {
 		t.Errorf("出力 = %q", out)
 	}
 

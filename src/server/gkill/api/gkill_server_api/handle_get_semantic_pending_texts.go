@@ -102,12 +102,12 @@ func (g *GkillServerAPI) HandleGetSemanticPendingTexts(w http.ResponseWriter, r 
 	if limit <= 0 {
 		limit = defaultSemanticPendingTexts
 	}
-	pending, total, err := semantic_search.PendingTexts(r.Context(), auth.UserID, auth.Repositories, request.ModelVersion, kyous, limit)
+	pending, count, err := semantic_search.PendingTexts(r.Context(), auth.UserID, auth.Repositories, request.ModelVersion, kyous, limit)
 	if err != nil {
 		addError(message.GetSemanticPendingTextsError, err)
 		return
 	}
-	response.TotalCount = total
+	response.TotalCount, response.AllCount = count.Pending, count.All
 	response.Texts = make([]req_res.SemanticPendingText, 0, len(pending))
 	for _, text := range pending {
 		response.Texts = append(response.Texts, req_res.SemanticPendingText{Key: text.Key, Text: text.Text})

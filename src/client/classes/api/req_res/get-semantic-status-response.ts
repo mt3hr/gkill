@@ -9,6 +9,10 @@ export type SemanticWorkKind = 'text' | 'document' | 'image' | 'audio'
 export interface SemanticWork {
     kind: SemanticWorkKind
     remaining_count: number
+    /** 作り終えたものも含めた全部の数。0 なら、まだ数えていない */
+    total_count: number
+    /** 今ちょうど数え直しているところか。数え終わるまで、ほかの値は前に数えたときのもの */
+    is_counting: boolean
     /** ISO 8601 の文字列 */
     counted_at: string
     is_running: boolean

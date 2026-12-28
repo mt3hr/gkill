@@ -244,7 +244,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/ryuu-item-view.test.ts` | 流の1項目（中継ハンドラの override。手書きで3件だけ並べていた頃は残り15件を渡し忘れていた）。項目に設定したワードと状況を語へ分けて送り、「Titleが同じ」の条件を上書きしないこと（ADR-0119） |
 | `src/client/__tests__/unit/composables/ryuu-view-apply.test.ts` | 流の定義編集（`apply()` は編集結果を親へ渡すだけにする） |
 | `src/client/__tests__/unit/composables/server-config-view.test.ts` | サーバ設定画面（props の ServerConfig を複製してから編集する） |
-| `src/client/__tests__/unit/composables/semantic-status-view.test.ts` | 「意味検索の状態」。ボタンを押したときだけ取得すること、表示する値 |
+| `src/client/__tests__/unit/composables/semantic-status-view.test.ts` | 「意味検索の状態」。ボタンを押したときだけ取得すること、表示する値（全部の数と残り、数えている途中） |
 | `src/client/__tests__/unit/composables/sidebar-child-query-sync-emission.test.ts` | サイドバー子クエリビューの「props同期では emit しない」原則（TimeIs / Map / Calendar） |
 | `src/client/__tests__/unit/composables/similar-kyous-dialog.test.ts` | 「類似検索」のダイアログ（ADR-0126）。たどる・戻る・見ていた位置、途中で替えたときの中断、変わった記録を含む一覧の探し直し、持っておく一覧の数、「似た記録が無い」と「探せなかった」の区別、件数で絞らず近い順に探すこと、一覧のダイアログへの渡し方 |
 | `src/client/__tests__/unit/composables/similar-kyous-open-route.test.ts` | 「類似検索」を、ライフログビューの中の一覧・記録のダイアログ・打刻メモ帳では上へ渡して列で開き、ほかの画面ではその場のダイアログで開くこと（ADR-0126） |

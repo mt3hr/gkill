@@ -49,6 +49,7 @@ type PendingFilesOptions struct {
 	RetryFailed bool
 	// Kyous が nil でなければ、その記録だけ
 	Kyous []reps.Kyou
+	// Limit は返す数の上限。0 なら、数えるだけで1つも返さない
 	Limit int
 }
 
@@ -113,13 +114,27 @@ func fileKindOf(file *reps.IDFKyou) FileKind {
 	return FileKindDocument
 }
 
-// PendingFiles は、まだ調べていないファイルを新しい記録のものから返す。total は全部の数。
+// PendingFiles は、まだ調べていないファイルを新しい記録のものから返す。count は Limit に関わらず全部の数。
 //
 // ファイルは開かない（大きさと更新日時だけを見る）。読めないファイル（外したディスクなど）は、今は無いものとして飛ばす。
-func PendingFiles(ctx context.Context, userID string, repositories *reps.GkillRepositories, options PendingFilesOptions) (pending []PendingFile, total int, err error) {
+func PendingFiles(ctx context.Context, userID string, repositories *reps.GkillRepositories, options PendingFilesOptions) (pending []PendingFile, count Count, err error) {
+	textVersion, _ := ModelVersion()
+	imageVersion, isImageAvailable := ImageModelVersion()
+	if options.Kind != FileKindDocument && !isImageAvailable {
+		return []PendingFile{}, Count{}, nil
+	}
+	state, err := stateOfUser(userID)
+	if err != nil {
+		return nil, Count{}, err
+	}
+	// 一部だけを調べたときの数は、全体の進み具合にしない
+	isWhole := options.Kyous == nil && options.Since.IsZero()
+	if isWhole {
+		defer state.beginCounting(WorkKind(options.Kind))()
+	}
 	files, err := readFiles(ctx, repositories)
 	if err != nil {
-		return nil, 0, err
+		return nil, Count{}, err
 	}
 	var wanted map[string]struct{}
 	if options.Kyous != nil {
@@ -127,15 +142,6 @@ func PendingFiles(ctx context.Context, userID string, repositories *reps.GkillRe
 		for i := range options.Kyous {
 			wanted[options.Kyous[i].ID] = struct{}{}
 		}
-	}
-	textVersion, _ := ModelVersion()
-	imageVersion, isImageAvailable := ImageModelVersion()
-	if options.Kind != FileKindDocument && !isImageAvailable {
-		return []PendingFile{}, 0, nil
-	}
-	state, err := stateOfUser(userID)
-	if err != nil {
-		return nil, 0, err
 	}
 	slices.SortFunc(files, func(a, b reps.IDFKyou) int {
 		return cmp.Or(b.RelatedTime.Compare(a.RelatedTime), strings.Compare(a.ID, b.ID))
@@ -145,7 +151,7 @@ func PendingFiles(ctx context.Context, userID string, repositories *reps.GkillRe
 	found := []PendingFile{}
 	for i := range files {
 		if i%256 == 0 && ctx.Err() != nil {
-			return nil, 0, ctx.Err()
+			return nil, Count{}, ctx.Err()
 		}
 		file := &files[i]
 		if fileKindOf(file) != options.Kind || file.RelatedTime.Before(options.Since) {
@@ -165,17 +171,18 @@ func PendingFiles(ctx context.Context, userID string, repositories *reps.GkillRe
 	state.mu.Lock()
 	defer state.mu.Unlock()
 	if err := state.openFiles(); err != nil {
-		return nil, 0, err
+		return nil, Count{}, err
 	}
 	texts, err := state.openVectors(spaceText, textVersion)
 	if err != nil {
-		return nil, 0, err
+		return nil, Count{}, err
 	}
 	images, err := state.openVectors(spaceImage, imageVersion)
 	if err != nil {
-		return nil, 0, err
+		return nil, Count{}, err
 	}
 	pending = []PendingFile{}
+	count.All = len(found)
 	for _, file := range found {
 		if record, exist := state.files.records[file.ID]; exist && record.isCurrent(file.Size, file.ModTime) && !(options.RetryFailed && record.status.IsFailure()) {
 			isMissing := func(segment indexedSegment) bool {
@@ -188,16 +195,16 @@ func PendingFiles(ctx context.Context, userID string, repositories *reps.GkillRe
 				continue
 			}
 		}
-		total++
+		count.Pending++
 		if len(pending) < options.Limit {
 			pending = append(pending, file)
 		}
 	}
 	state.isTextWork = false
-	if options.Kyous == nil && options.Since.IsZero() {
-		state.countWork(WorkKind(options.Kind), total)
+	if isWhole {
+		state.countWork(WorkKind(options.Kind), count)
 	}
-	return pending, total, nil
+	return pending, count, nil
 }
 
 // ExtractedFile は、ファイルの中身を調べた結果。
@@ -274,9 +281,13 @@ func AddFiles(userID string, files []ExtractedFile) (missing []string, err error
 	if err := state.files.put(records); err != nil {
 		return nil, err
 	}
+	idsByKind := map[WorkKind][]string{}
 	for _, file := range files {
 		state.fileWork = WorkKind(file.Kind)
-		state.addWork(state.fileWork, 1)
+		idsByKind[state.fileWork] = append(idsByKind[state.fileWork], file.ID)
+	}
+	for kind, ids := range idsByKind {
+		state.addFileWork(kind, ids)
 	}
 	texts, err := state.openVectors(spaceText, textVersion)
 	if err != nil {

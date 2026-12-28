@@ -30,6 +30,8 @@ var WorkKinds = []WorkKind{WorkText, WorkDocument, WorkImage, WorkAudio}
 
 // Work は1種類の仕事の進み具合。数えるのは、文なら違う文の数、ほかはファイルの数。
 type Work struct {
+	// Total は、最後に数えたときの全部の数（作り終えたものも含む）。0 なら、まだ数えていない
+	Total int `json:"total"`
 	// Pending は、最後に数えたときの未処理の数、CountedAt はその日時。Done は、その後に終わった数
 	Pending   int       `json:"pending"`
 	CountedAt time.Time `json:"counted_at"`
@@ -41,6 +43,8 @@ type Work struct {
 	LastActiveAt time.Time `json:"last_active_at"`
 	// SecondsPerItem は、最近の1件あたりの時間。分からなければ 0
 	SecondsPerItem float64 `json:"seconds_per_item"`
+	// IsCounting は、今ちょうど数え直しているところか（数え終わるまで、ほかの値は前に数えたときのもの）。StatusOfUser だけが入れる
+	IsCounting bool `json:"-"`
 }
 
 // Remaining は残りの数。
@@ -124,6 +128,11 @@ func StatusOfUser(ctx context.Context, userID string) (*CacheStatus, error) {
 	for kind, work := range state.works {
 		status.Works[kind] = *work
 	}
+	for kind := range state.counting {
+		work := status.Works[kind]
+		work.IsCounting = true
+		status.Works[kind] = work
+	}
 	err = filepath.WalkDir(state.dir, func(_ string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
 			return err
@@ -176,10 +185,28 @@ func (s *userState) saveWorks() {
 	s.worksSavedAt = time.Now()
 }
 
-// countWork は、未処理の数を数え直した結果を覚える。mu を持った状態で呼ぶ。
-func (s *userState) countWork(kind WorkKind, pending int) {
+// beginCounting は、数えている間だけ StatusOfUser に「数えている」と出す。返した関数を、数え終わったら呼ぶ。mu を持たない状態で呼ぶ。
+func (s *userState) beginCounting(kind WorkKind) (end func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.counting == nil {
+		s.counting = map[WorkKind]int{}
+	}
+	s.counting[kind]++
+	return func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.counting[kind]--; s.counting[kind] <= 0 {
+			delete(s.counting, kind)
+		}
+	}
+}
+
+// countWork は、数え直した結果を覚える。mu を持った状態で呼ぶ。
+func (s *userState) countWork(kind WorkKind, count Count) {
 	work := s.work(kind)
-	*work = Work{Pending: pending, CountedAt: time.Now(), LastDoneAt: work.LastDoneAt, LastActiveAt: work.LastActiveAt, SecondsPerItem: work.SecondsPerItem}
+	delete(s.doneFiles, kind)
+	*work = Work{Total: count.All, Pending: count.Pending, CountedAt: time.Now(), LastDoneAt: work.LastDoneAt, LastActiveAt: work.LastActiveAt, SecondsPerItem: work.SecondsPerItem}
 	s.saveWorks()
 }
 
@@ -209,6 +236,23 @@ func (s *userState) addWork(kind WorkKind, done int) {
 	if now.Sub(s.worksSavedAt) > 30*time.Second || work.Remaining() == 0 {
 		s.saveWorks()
 	}
+}
+
+// addFileWork は、調べ終えたファイルを数える。mu を持った状態で呼ぶ。
+//
+// 開けなかった画像を外すときなど、同じファイルの結果は何度か届く。毎回数えると、残りが実際より少なく出て、数え直したときに増える。
+func (s *userState) addFileWork(kind WorkKind, ids []string) {
+	if s.doneFiles == nil {
+		s.doneFiles = map[WorkKind]map[string]struct{}{}
+	}
+	if s.doneFiles[kind] == nil {
+		s.doneFiles[kind] = map[string]struct{}{}
+	}
+	before := len(s.doneFiles[kind])
+	for _, id := range ids {
+		s.doneFiles[kind][id] = struct{}{}
+	}
+	s.addWork(kind, len(s.doneFiles[kind])-before)
 }
 
 // ParseFileKind は、API で渡された種類を読む。

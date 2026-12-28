@@ -29,6 +29,9 @@ type GetSemanticPendingFilesResponse struct {
 	// TotalCount は調べる必要のあるファイルの総数（Files に入りきらなかった分も含む）
 	TotalCount int `json:"total_count"`
 
+	// AllCount は、調べ終えたものも含めた数
+	AllCount int `json:"all_count"`
+
 	// ImageModelVersion は入っている画像用のモデルのバージョン。無ければ空で、画像は調べない
 	ImageModelVersion string `json:"image_model_version"`
 }
