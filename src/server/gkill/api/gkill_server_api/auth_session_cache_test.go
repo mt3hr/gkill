@@ -197,11 +197,13 @@ func TestAuthSessionCache_OtherProcessAccountDisableTakesEffectImmediately(t *te
 func TestAuthSessionCache_ExpirationCheckedOnEveryRequest(t *testing.T) {
 	gkillAPI, counting, _ := setupAuthCacheTest(t)
 	sessionID := "session-auth-cache-expiring"
-	addAuthCacheTestSession(t, gkillAPI, sessionID, time.Now().Add(time.Second))
+	// DB の日時は秒までなので、保存すると期限が最大1秒早まる。1秒後にすると、認証する前に切れることがある
+	expiration := time.Now().Add(3 * time.Second)
+	addAuthCacheTestSession(t, gkillAPI, sessionID, expiration)
 	mustAuthenticate(t, gkillAPI, sessionID)
 	before := counting.gets.Load()
 
-	time.Sleep(1500 * time.Millisecond)
+	time.Sleep(time.Until(expiration) + 10*time.Millisecond)
 	mustReject(t, gkillAPI, sessionID, message.AccountSessionExpiredError)
 	if got := counting.gets.Load(); got != before {
 		t.Fatalf("期限の判定のために DB を引き直した（覚えた値で判定していない）: %d → %d", before, got)
