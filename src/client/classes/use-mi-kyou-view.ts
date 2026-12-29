@@ -1,6 +1,7 @@
 import { i18n } from '@/i18n'
 import { computed, type Ref, ref, watch } from 'vue'
 import type { Kyou } from '@/classes/datas/kyou'
+import type { Mi } from '@/classes/datas/mi'
 import type { MiKyouViewProps } from '@/pages/views/mi-kyou-view-props'
 import { GkillError } from '@/classes/api/gkill-error'
 import { UpdateMiRequest } from '@/classes/api/req_res/update-mi-request'
@@ -11,6 +12,8 @@ import type { ComponentRef } from '@/classes/component-ref'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
 import { format_time_line } from '@/classes/format-date-time'
 import { useDeviceKind } from '@/classes/use-device-kind'
+import { keep_click_default } from '@/classes/click-default-action'
+import { newer_task_version, next_update_time } from '@/classes/task-check-version'
 
 export function useMiKyouView(options: {
     props: MiKyouViewProps,
@@ -44,14 +47,25 @@ export function useMiKyouView(options: {
     const is_requested_submit = ref(false)
     const cloned_kyou: Ref<Kyou> = ref(props.kyou.clone())
     const is_checked_mi: Ref<boolean> = ref(props.kyou.typed_mi ? props.kyou.typed_mi.is_checked : false)
+    // このチェックボックスで最後に保存した内容。一覧の取り直しが届くまでは props より新しい
+    let saved_mi: Mi | null = null
 
     // ── Watchers ──
-    watch(() => props.kyou, async () => {
+    watch(() => props.kyou, async (kyou, old_kyou) => {
         await load_cloned_kyou()
-        is_checked_mi.value = cloned_kyou.value.typed_mi ? cloned_kyou.value.typed_mi.is_checked : false
+        // 保存中に届くのは前の保存の取り直しなので、切り替えた表示を古い値で上書きしない
+        if (is_requested_submit.value && kyou.id === old_kyou.id) {
+            return
+        }
+        is_checked_mi.value = saved_is_checked(cloned_kyou.value.typed_mi)
     })
 
     // ── Business logic ──
+    /** 分かっている中でいちばん新しい保存済みの値 */
+    function saved_is_checked(mi: Mi | null): boolean {
+        return mi ? newer_task_version(mi, saved_mi).is_checked : false
+    }
+
     async function load_cloned_kyou() {
         const kyou = props.kyou.clone()
         await kyou.load_typed_datas()
@@ -65,7 +79,9 @@ export function useMiKyouView(options: {
     }
 
     // 一覧上のチェックはそのままサーバ更新に繋がる。連打で同じ更新が重なるのを防ぐ
-    async function clicked_mi_check(): Promise<void> {
+    async function clicked_mi_check(e: Event): Promise<void> {
+        // 親に止められると、input の checked だけが押す前の値へ戻る。何もしない場合も含めて最初に呼ぶ
+        keep_click_default(e)
         // 読み取り専用表示だったら何もしない
         if (props.is_readonly_mi_check) {
             return
@@ -74,32 +90,39 @@ export function useMiKyouView(options: {
             return
         }
         is_requested_submit.value = true
+        let is_failed = true
         try {
-            await update_mi_check()
+            is_failed = !await update_mi_check()
         } finally {
+            // 保存できていないのに、完了した（完了を取り消した）ように見せない。例外のときも戻す
+            if (is_failed) {
+                is_checked_mi.value = saved_is_checked(props.kyou.typed_mi)
+            }
             is_requested_submit.value = false
         }
     }
 
-    async function update_mi_check(): Promise<void> {
+    /** 表示を切り替えて保存する。保存できず、表示を元へ戻す必要があるときに false を返す */
+    async function update_mi_check(): Promise<boolean> {
         is_checked_mi.value = !is_checked_mi.value
 
         cloned_kyou.value = props.kyou.clone()
         await cloned_kyou.value.load_typed_datas()
 
         // データがちゃんとあるか確認。なければエラーメッセージを出力する
-        const mi = cloned_kyou.value.typed_mi
-        if (!mi) {
+        const loaded_mi = cloned_kyou.value.typed_mi
+        if (!loaded_mi) {
             const error = new GkillError()
             error.error_code = GkillErrorCodes.client_mi_is_null
             error.error_message = i18n.global.t("CLIENT_MI_IS_NULL_MESSAGE")
             const errors = new Array<GkillError>()
             errors.push(error)
             emits('received_errors', errors)
-            return
+            return false
         }
 
-        // 更新がなかったらエラーメッセージを出力する
+        const mi = newer_task_version(loaded_mi, saved_mi)
+        // 更新がなかったらエラーメッセージを出力する。切り替えた後の表示が保存済みの値と同じなので、戻さない
         if (mi.is_checked === is_checked_mi.value) {
             const error = new GkillError()
             error.error_code = GkillErrorCodes.mi_is_no_update
@@ -107,7 +130,7 @@ export function useMiKyouView(options: {
             const errors = new Array<GkillError>()
             errors.push(error)
             emits('received_errors', errors)
-            return
+            return true
         }
 
         // 更新後mi情報を用意する
@@ -115,7 +138,7 @@ export function useMiKyouView(options: {
         updated_mi.is_checked = is_checked_mi.value
         updated_mi.update_app = "gkill"
         updated_mi.update_device = props.application_config.device
-        updated_mi.update_time = new Date(Date.now())
+        updated_mi.update_time = next_update_time(mi.update_time)
         updated_mi.update_user = props.application_config.user_id
 
         // 更新リクエストを送る
@@ -127,13 +150,14 @@ export function useMiKyouView(options: {
         const res = await props.gkill_api.update_mi(req)
         if (res.errors && res.errors.length !== 0) {
             emits('received_errors', res.errors)
-            return
+            return false
         }
+        saved_mi = updated_mi
         if (res.messages && res.messages.length !== 0) {
             emits('received_messages', res.messages)
         }
         emits('requested_reload_kyou', props.kyou)
-        return
+        return true
     }
 
     function onDragStart(e: DragEvent) {

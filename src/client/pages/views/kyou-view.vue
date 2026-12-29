@@ -1,5 +1,5 @@
 <template>
-    <div @dblclick="show_kyou_dialog()" @click.prevent="onRootClick()" @contextmenu.capture="onRootContextMenu"
+    <div @dblclick="show_kyou_dialog()" @click="onRootClick" @contextmenu.capture="onRootContextMenu"
         :key="kyou.id" class="kyou_view_root"
         :class="['kyou_'.concat(kyou.id), is_context_menu_target ? 'kyou_context_menu_target' : '']">
         <!-- 保存後の再取得中。中身は消さずに重ねる。

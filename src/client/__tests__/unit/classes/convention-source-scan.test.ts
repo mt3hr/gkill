@@ -16,6 +16,8 @@
  *     （一覧の行の中なのに、参照先の画像を原寸で読み、動画のメタデータも読みに行っていた）
  *   - And / Or の切り替えを、アイコンだけのボタンで作る（4か所が別々に作っていて、キーワードだけが
  *     文字つきの2択になり、同じ切り替えに見えなかった）
+ *   - 記録の親が @click.prevent と書く（タスクのチェックボックスの input の checked だけが古い値へ戻り、
+ *     読み上げソフトに逆の状態が伝わっていた。Markdown の外部リンクも開かなかった）
  *   - クリップボードへ直接書く（結果を待たずに「コピーしました」を出し、コピーできていないのに成功に見えた）
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
@@ -354,6 +356,23 @@ describe('クライアントの規約のソーススキャン', () => {
             const source = strip_comments(read_source(join(client_root, 'pages', 'views', file_name)))
             expect(source, file_name).toContain(':is_image_request_to_thumb_size="is_image_request_to_thumb_size"')
             expect(source, file_name).not.toMatch(/:is_image_request_to_thumb_size="(true|false)"/)
+        }
+    })
+
+    // ブラウザの動作を止めるかどうかは click-default-action.ts が決める（ADR-0431）。
+    // @click.prevent と書くと、残すと決めた子（チェックボックス・リンク）のクリックまで止まる。
+    // 外してもいけない: ファイル名とブックマークの URL が2つ開く
+    it('記録の親は @click.prevent と書かず、prevent_click_default を呼んでいる', () => {
+        for (const [view, composable] of [['kyou-view.vue', 'use-kyou-view.ts'], ['kyou-list-view.vue', 'use-kyou-list-view.ts']]) {
+            const template = strip_comments(read_source(join(client_root, 'pages', 'views', view)))
+            const root = /<template>\s*(<[\s\S]*?[^=]>)/.exec(template)
+            expect(root, `${view} のルート要素が見つからない`).not.toBeNull()
+            expect(root![1], view).toMatch(/@click="\w+"/)
+            expect(root![1], view).not.toContain('@click.prevent')
+            expect(strip_comments(read_source(join(client_root, 'classes', composable))), composable).toContain('prevent_click_default(e)')
+        }
+        for (const composable of ['use-mi-kyou-view.ts', 'use-mi-re-kyou-view.ts']) {
+            expect(strip_comments(read_source(join(client_root, 'classes', composable))), composable).toContain('keep_click_default(e)')
         }
     })
 

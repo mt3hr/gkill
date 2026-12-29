@@ -7,6 +7,7 @@ import { UpdateMiReKyouRequest } from '@/classes/api/req_res/update-mi-re-kyou-r
 import { GkillError } from '@/classes/api/gkill-error'
 import { GkillErrorCodes } from '@/classes/api/message/gkill_error'
 import { Kyou } from '@/classes/datas/kyou'
+import type { MiReKyou } from '@/classes/datas/mi-re-kyou'
 import { get_kyou_content_text } from '@/classes/kyou-content-text'
 import { format_time_line } from '@/classes/format-date-time'
 import { is_row_height } from '@/classes/kyou-row-height'
@@ -14,6 +15,8 @@ import delete_gkill_kyou_cache from '@/classes/delete-gkill-cache'
 import type { ComponentRef } from '@/classes/component-ref'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
 import { useDeviceKind } from '@/classes/use-device-kind'
+import { keep_click_default } from '@/classes/click-default-action'
+import { newer_task_version, next_update_time } from '@/classes/task-check-version'
 
 export function useMiReKyouView(options: {
     props: MiReKyouViewProps,
@@ -36,6 +39,8 @@ export function useMiReKyouView(options: {
     const is_requested_submit = ref(false)
     const target_kyou: Ref<Kyou> = ref(new Kyou())
     const is_checked_mi: Ref<boolean> = ref(props.mirekyou.is_checked)
+    // このチェックボックスで最後に保存した内容。一覧の取り直しが届くまでは props より新しい
+    let saved_mirekyou: MiReKyou | null = null
     // 参照先の本文を1行にしたもの。取得できるまでは高さを確定させるために「取得中」を入れておく
     const target_summary: Ref<string> = ref(i18n.global.t('LOADING_MESSAGE'))
     // 参照先が見つからなかったか。終端状態として持たないと、
@@ -54,8 +59,11 @@ export function useMiReKyouView(options: {
 
     // ── Watchers ──
     watch(() => props.kyou, () => get_target_kyou())
-    watch(() => props.mirekyou, () => {
-        is_checked_mi.value = props.mirekyou.is_checked
+    watch(() => props.mirekyou, (mirekyou, old_mirekyou) => {
+        // 保存中に届くのは前の保存の取り直しなので、切り替えた表示を古い値で上書きしない
+        if (!is_requested_submit.value || mirekyou.id !== old_mirekyou.id) {
+            is_checked_mi.value = newer_task_version(mirekyou, saved_mirekyou).is_checked
+        }
         get_target_kyou()
     })
 
@@ -158,7 +166,9 @@ export function useMiReKyouView(options: {
     }
 
     // 一覧上のチェックはそのままサーバ更新に繋がる。連打で同じ更新が重なるのを防ぐ
-    async function clicked_mi_check(): Promise<void> {
+    async function clicked_mi_check(e: Event): Promise<void> {
+        // 親に止められると、input の checked だけが押す前の値へ戻る。何もしない場合も含めて最初に呼ぶ
+        keep_click_default(e)
         // 読み取り専用表示だったら何もしない
         if (props.is_readonly_mi_check) {
             return
@@ -167,31 +177,38 @@ export function useMiReKyouView(options: {
             return
         }
         is_requested_submit.value = true
+        let is_failed = true
         try {
-            await update_mi_check()
+            is_failed = !await update_mi_check()
         } finally {
+            // 保存できていないのに、完了した（完了を取り消した）ように見せない。例外のときも戻す
+            if (is_failed) {
+                is_checked_mi.value = newer_task_version(props.mirekyou, saved_mirekyou).is_checked
+            }
             is_requested_submit.value = false
         }
     }
 
-    async function update_mi_check(): Promise<void> {
+    /** 表示を切り替えて保存する。保存できず、表示を元へ戻す必要があるときに false を返す */
+    async function update_mi_check(): Promise<boolean> {
         is_checked_mi.value = !is_checked_mi.value
 
-        // 更新がなかったらエラーメッセージを出力する
-        if (props.mirekyou.is_checked === is_checked_mi.value) {
+        const mirekyou = newer_task_version(props.mirekyou, saved_mirekyou)
+        // 更新がなかったらエラーメッセージを出力する。切り替えた後の表示が保存済みの値と同じなので、戻さない
+        if (mirekyou.is_checked === is_checked_mi.value) {
             const error = new GkillError()
             error.error_code = GkillErrorCodes.mi_rekyou_is_no_update
             error.error_message = i18n.global.t("MI_REKYOU_IS_NO_UPDATE_MESSAGE")
             emits('received_errors', [error])
-            return
+            return true
         }
 
         // 更新後mirekyou情報を用意する
-        const updated_mirekyou = props.mirekyou.clone()
+        const updated_mirekyou = mirekyou.clone()
         updated_mirekyou.is_checked = is_checked_mi.value
         updated_mirekyou.update_app = "gkill"
         updated_mirekyou.update_device = props.application_config.device
-        updated_mirekyou.update_time = new Date(Date.now())
+        updated_mirekyou.update_time = next_update_time(mirekyou.update_time)
         updated_mirekyou.update_user = props.application_config.user_id
 
         // 更新リクエストを送る
@@ -203,13 +220,14 @@ export function useMiReKyouView(options: {
         const res = await props.gkill_api.update_mirekyou(req)
         if (res.errors && res.errors.length !== 0) {
             emits('received_errors', res.errors)
-            return
+            return false
         }
+        saved_mirekyou = updated_mirekyou
         if (res.messages && res.messages.length !== 0) {
             emits('received_messages', res.messages)
         }
         emits('requested_reload_kyou', props.kyou)
-        return
+        return true
     }
 
     function onDragStart(e: DragEvent) {

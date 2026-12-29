@@ -232,7 +232,33 @@ function queue_open(id: string, dialog: Ref<boolean>) {
   queued_opens.push({ id, dialog })
 }
 
+// ダイアログの履歴エントリを積んだときの URL。エントリは URL を変えない
+let dialog_page_href = ""
+// 別の画面まで戻る popstate を後続のリスナーに渡したか
+let passed_other_page = false
+
+/**
+ * 後続の popstate リスナー（vue-router と、その先の Vuetify のオーバーレイ）に見せない。
+ *
+ * URL が変わらない戻る・進むは、ダイアログの開閉だけなので vue-router が知る必要は無い。
+ * 履歴の長押しなどで別の画面まで戻ったときは、vue-router が画面を切り替えるので渡す。
+ * 渡した戻るを取り消して元の URL へ帰ってきたときも、vue-router の画面を戻すために渡す。
+ */
+function hide_from_later_listeners(e: Event): void {
+  if (location.href !== dialog_page_href) {
+    passed_other_page = true
+    return
+  }
+  if (passed_other_page) {
+    passed_other_page = false
+    return
+  }
+  e.stopImmediatePropagation()
+}
+
 function push_dialog_history(depth: number) {
+  dialog_page_href = location.href
+  passed_other_page = false
   const base = history.state
   history.pushState(with_dialog_markers(base, depth), "")
 }
@@ -385,6 +411,19 @@ const back_only_enabled = false
 let back_only_bounce_pending = 0 // prevents infinite loops when we call history.go(1)
 
 // --- popstate handling ---
+/**
+ * popstate のリスナーを登録する。**router/index.ts が createWebHistory() より前に呼ぶこと。**
+ *
+ * ブラウザは window に直接届くイベントのリスナーを、capture の指定に関係なく登録した順に呼ぶ。
+ * vue-router が先に登録すると、下の hide_from_later_listeners は何も止められない。
+ * すると、列の読み込み中表示（Vuetify のオーバーレイ）が出ている間に1枚閉じたとき、
+ * オーバーレイが vue-router の「戻る」を取り消させ、vue-router がもう1回 go(-1) を呼んで
+ * 残りのダイアログまで閉じる。
+ */
+export function install_dialog_history_pop_listener(): void {
+  ensure_pop_listener_installed()
+}
+
 let pop_listener_installed = false
 function ensure_pop_listener_installed() {
   if (pop_listener_installed) return
@@ -407,7 +446,7 @@ function ensure_pop_listener_installed() {
       //    打刻メモ帳ごと閉じていた）。ダイアログの履歴エントリは URL を持たない
       //    pushState なので、ルーターが知るべきことは何も無い
       if (pending_nav > 0) {
-        try { (e as PopStateEvent).stopImmediatePropagation?.() } catch { /* ignore */ }
+        hide_from_later_listeners(e)
         pending_nav--
         if (pending_nav === 0) after_nav_settled()
         return
@@ -420,7 +459,7 @@ function ensure_pop_listener_installed() {
       // B) Back-only bounce (we called history.go(1) to cancel a back)
       if (back_only_bounce_pending > 0) {
         // A と同じく自前の go(1) なので後続に見せない（取り消した戻るは D で止めてある）
-        try { (e as PopStateEvent).stopImmediatePropagation?.() } catch { /* ignore */ }
+        hide_from_later_listeners(e)
         back_only_bounce_pending = 0
         return
       }
@@ -438,6 +477,9 @@ function ensure_pop_listener_installed() {
           ? ((e as PopStateEvent).state as AnyObj)[DEPTH] as number
           : 0
 
+        // 開閉は下でこの仕組みが行う。vue-router に見せると、A のコメントのとおり余分に閉じる
+        hide_from_later_listeners(e)
+
         // Forward: depth in new state >= current stack → don't close
         if (new_depth >= stack.length) {
           history.replaceState(
@@ -450,7 +492,6 @@ function ensure_pop_listener_installed() {
 
         // Back: 深さの差分だけ閉じる (長押しジャンプで複数エントリ戻った場合も
         // 追従する)。close_dialog_via_history のターゲットがあれば最優先で閉じる。
-        try { (e as PopStateEvent).stopImmediatePropagation?.() } catch { /* ignore */ }
 
         // 閉じてはいけないダイアログが積まれているなら、1つも閉じずに戻るを取り消す。
         // 途中まで閉じてから止めると、履歴の深さと stack がずれる

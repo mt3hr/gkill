@@ -20,6 +20,7 @@ import type MiReKyouView from '@/pages/views/mi-re-kyou-view.vue'
 import type GitCommitLogView from '@/pages/views/git-commit-log-view.vue'
 import type PluginHtmlView from '@/pages/views/plugin-html-view.vue'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
+import { prevent_click_default } from '@/classes/click-default-action'
 import { is_kyou_reloading } from '@/classes/kyou-reload'
 import { kyou_card_label } from '@/classes/kyou-kind-name'
 
@@ -220,7 +221,8 @@ export function useKyouView(options: {
     const crudRelayHandlers = build_kyou_view_relay(emits)
 
     // ── Template event handlers ──
-    function onRootClick(): void {
+    function onRootClick(e: MouseEvent): void {
+        prevent_click_default(e)
         nextTick(() => {
             emits('focused_kyou', cloned_kyou.value)
             emits('clicked_kyou', cloned_kyou.value)

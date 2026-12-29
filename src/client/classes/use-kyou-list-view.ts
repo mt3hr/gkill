@@ -5,6 +5,7 @@ import type { VVirtualScroll } from 'vuetify/components'
 import type { KyouListViewProps } from '@/pages/views/kyou-list-view-props'
 import type { KyouListViewEmits } from '@/pages/views/kyou-list-view-emits'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
+import { prevent_click_default } from '@/classes/click-default-action'
 import { has_mi_sort_key } from '@/classes/kyou-local-insert'
 import { effective_kyou_sort_type, KyouSortType, next_kyou_sort_type } from '@/classes/api/find_query/kyou-sort-type'
 
@@ -279,7 +280,8 @@ export function useKyouListView(options: {
         emits('scroll_list', (e.target as HTMLElement)?.scrollTop ?? 0)
     }
 
-    function onClickedListView(): void {
+    function onClickedListView(e: MouseEvent): void {
+        prevent_click_default(e)
         emits('clicked_list_view')
     }
 

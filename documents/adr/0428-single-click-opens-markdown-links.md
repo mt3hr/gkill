@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| Status | Accepted |
+| Status | Superseded |
 | Date | 2026-12-22 |
 | Sources | `src/client/classes/use-idf-kyou-view.ts` の `onMarkdownContentClick`・`onMarkdownContentDblclick` / `documents/reverse/usecase.md` の「Markdown ファイル内の相対リンクから対象記録を開く」 |
 | Supersedes | なし |
-| Superseded-by | なし |
+| Superseded-by | [ADR-0432](0432-list-rows-open-their-own-record.md) |
 | Anchors | `src/client/classes/use-idf-kyou-view.ts` の `onMarkdownContentClick` の処理コメント |
 
 ## Context

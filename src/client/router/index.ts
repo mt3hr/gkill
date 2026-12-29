@@ -1,8 +1,12 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { install_dialog_history_pop_listener } from '@/classes/use-dialog-history-stack'
 
 // 画面は開いたときに読み込む（最初に読む JS を小さくするため）。
 // サーバのバージョンが入れ替わった直後に古いチャンクが読めないときは、main.ts の
 // vite:preloadError の処理（classes/chunk-load-recovery.ts）が1回だけ読み込み直す
+
+// ダイアログを閉じるための「戻る」を vue-router に見せないため、必ず createWebHistory() より前に呼ぶ
+install_dialog_history_pop_listener()
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),

@@ -105,6 +105,22 @@ test.describe('Dialog History Invariants', () => {
     await page.waitForURL(/\/kftl/, { timeout: 15000 })
   })
 
+  // ダイアログを閉じる戻るは vue-router に見せないが、別の画面まで戻ったときは見せないと、URL だけ変わって画面が残る
+  test('ダイアログを開いたまま別の画面まで一度に戻ると、画面も切り替わる', async ({ page }) => {
+    const label = makeUniqueLabel('dlg_hist_jump')
+    await submitKftlText(page, label)
+    await navigateToRykv(page)
+    expect(await openHistoryFor(page, label)).toBe(true)
+    await expect(page.locator('.gkill-floating-dialog')).toHaveCount(1, { timeout: 15000 })
+
+    // 履歴の長押しで2つ前を選んだのと同じ
+    await page.evaluate(() => history.go(-2))
+
+    await page.waitForURL(/\/kftl/, { timeout: 15000 })
+    await expect(page.locator('textarea.kftl_text_area').first(), 'URL だけ変わって画面が切り替わっていない').toBeVisible({ timeout: 30000 })
+    await expect(page.locator('.gkill-floating-dialog')).toHaveCount(0)
+  })
+
   // ①バック ②× ③Escape を混ぜて開閉してもスタックが残らない (報告された再現手順)
   test('mixing back / X / Escape closes leaves clean back-stack', async ({ page }) => {
     const label = makeUniqueLabel('dlg_hist_mix')

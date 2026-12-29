@@ -130,6 +130,32 @@ export async function submitKftlText(
 }
 
 /**
+ * ファイルを上げて、そのファイルの記録を作る。
+ * 上げる先は、初回登録で作られる directory 型の rep「Files」（use-register-first-account-view.ts の do_initialize）。
+ */
+export async function uploadFileRecord(page: Page, file_name: string, content: string): Promise<void> {
+  // /api は Cookie ではなく本文の session_id で認証する（auth_middleware.go の sessionPeek）
+  const [session] = (await page.context().cookies()).filter((cookie) => cookie.name === 'gkill_session_id')
+  expect(session, 'gkill_session_id クッキーが無い（ログインできていない）').toBeDefined()
+  const upload = await page.request.post('/api/upload_files', {
+    data: {
+      session_id: session.value,
+      target_rep_name: 'Files',
+      conflict_behavior: 'override',
+      files: [{
+        file_name,
+        data_base64: Buffer.from(content, 'utf-8').toString('base64'),
+        last_modified: '2024-01-01T00:00:00Z',
+      }],
+      locale_name: 'ja',
+    },
+  })
+  expect(upload.ok(), `upload_files の HTTP ステータスが ${upload.status()}`).toBe(true)
+  const body = await upload.json() as { errors: Array<unknown> | null }
+  expect(body.errors ?? [], 'upload_files がエラーを返した').toEqual([])
+}
+
+/**
  * 読み込み中オーバーレイ（v-overlay 内の v-progress-circular）が消えるまで待つ。
  *
  * 以前は goto のあとに固定で3秒待っていたが、

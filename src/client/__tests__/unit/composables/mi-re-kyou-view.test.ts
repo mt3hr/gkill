@@ -3,14 +3,18 @@
  * 一覧の行に収まる表示 (compact) への切り替えと、参照先の1行サマリを検証する。
  */
 import { describe, test, expect, vi } from 'vitest'
+import { nextTick, shallowReactive } from 'vue'
 // use-mi-re-kyou-view は req_res 経由で GkillAPIRequest に依存する。
 // GkillAPIRequest→GkillAPI→ApplicationConfig→req_res の循環importがあるため、
 // 本番同様に gkill-api を先に評価させないと class extends が undefined になる。
 import '@/classes/api/gkill-api'
+import { prevent_click_default } from '@/classes/click-default-action'
 import { useMiReKyouView } from '@/classes/use-mi-re-kyou-view'
 import type { MiReKyouViewProps } from '@/pages/views/mi-re-kyou-view-props'
 import type { KyouViewEmits } from '@/pages/views/kyou-view-emits'
 import { makeKyou, makeKyouWithKmemo, makeMiReKyou } from '../../helpers/factory'
+
+vi.mock('@/classes/delete-gkill-cache', () => ({ default: vi.fn().mockResolvedValue(undefined) }))
 
 const noop_emits = (() => { }) as unknown as KyouViewEmits
 
@@ -307,6 +311,105 @@ describe('useMiReKyouView time_line', () => {
     test('日時が1つも無ければ空', () => {
         const { time_line } = useMiReKyouView({ props: createProps(), emits: noop_emits })
         expect(time_line.value).toBe('')
+    })
+})
+
+// タスクの同じ動きは mi-kyou-view.test.ts が見る。片方だけ直すと食い違うので、両方で確かめる
+describe('useMiReKyouView チェックの切り替え', () => {
+    /** 本番の MiReKyou と同じく、コピーしたものもまたコピーできる */
+    function make_cloneable_mirekyou(): Record<string, unknown> {
+        const mirekyou: Record<string, unknown> = makeMiReKyou({ update_time: new Date('2024-01-01T00:00:00Z') })
+        mirekyou.clone = function (this: Record<string, unknown>) { return { ...this } }
+        return mirekyou
+    }
+
+    function setup(update_mirekyou: ReturnType<typeof vi.fn>, is_readonly_mi_check = false) {
+        const props = shallowReactive(createProps())
+        const mirekyou = make_cloneable_mirekyou()
+        Object.assign(props, { mirekyou, is_readonly_mi_check })
+        Object.assign(props.gkill_api, { update_mirekyou })
+        const emits = vi.fn()
+        return { props, emits, mirekyou, ...useMiReKyouView({ props, emits: emits as unknown as KyouViewEmits }) }
+    }
+
+    function new_click(): MouseEvent {
+        return new MouseEvent('click', { bubbles: true, cancelable: true })
+    }
+
+    test('保存できたら新しい状態のまま', async () => {
+        const update_mirekyou = vi.fn().mockResolvedValue({ errors: [], messages: [] })
+        const { clicked_mi_check, is_checked_mi, emits } = setup(update_mirekyou)
+        await clicked_mi_check(new_click())
+        expect(update_mirekyou.mock.calls[0][0].mirekyou.is_checked).toBe(true)
+        expect(is_checked_mi.value).toBe(true)
+        expect(emits).toHaveBeenCalledWith('requested_reload_kyou', expect.anything())
+    })
+
+    test('保存がエラーを返したら元の状態へ戻す', async () => {
+        const errors = [{ error_message: 'ng' }]
+        const { clicked_mi_check, is_checked_mi, is_requested_submit, emits } = setup(vi.fn().mockResolvedValue({ errors, messages: [] }))
+        const clicked = clicked_mi_check(new_click())
+        expect(is_checked_mi.value, '押した直後は応答を待たずに切り替わる').toBe(true)
+        await clicked
+        expect(is_checked_mi.value).toBe(false)
+        expect(is_requested_submit.value).toBe(false)
+        expect(emits).toHaveBeenCalledWith('received_errors', errors)
+    })
+
+    test('保存が例外になったときも元の状態へ戻す', async () => {
+        const { clicked_mi_check, is_checked_mi, is_requested_submit } = setup(vi.fn().mockRejectedValue(new Error('network error')))
+        await expect(clicked_mi_check(new_click())).rejects.toThrow('network error')
+        expect(is_checked_mi.value).toBe(false)
+        expect(is_requested_submit.value).toBe(false)
+    })
+
+    test('保存済みの値と同じになった（更新がない）ときは戻さない', async () => {
+        const update_mirekyou = vi.fn()
+        const { clicked_mi_check, is_checked_mi, mirekyou } = setup(update_mirekyou)
+        mirekyou.is_checked = true
+        await clicked_mi_check(new_click())
+        expect(update_mirekyou).not.toHaveBeenCalled()
+        expect(is_checked_mi.value).toBe(true)
+    })
+
+    test('一覧の取り直しが届く前に続けて押しても、押したとおりに保存し、更新日時は1秒以上ずつ後になる', async () => {
+        const update_mirekyou = vi.fn().mockResolvedValue({ errors: [], messages: [] })
+        const { clicked_mi_check, is_checked_mi } = setup(update_mirekyou)
+        for (const checked of [true, false, true]) {
+            await clicked_mi_check(new_click())
+            expect(is_checked_mi.value).toBe(checked)
+        }
+        const saved = update_mirekyou.mock.calls.map(([req]) => req.mirekyou)
+        expect(saved.map((mirekyou) => mirekyou.is_checked)).toEqual([true, false, true])
+        const seconds = saved.map((mirekyou) => Math.floor(mirekyou.update_time.getTime() / 1000))
+        expect(seconds[1]).toBeGreaterThan(seconds[0])
+        expect(seconds[2]).toBeGreaterThan(seconds[1])
+    })
+
+    test('保存中に前の保存の取り直しが届いても、切り替えた表示を戻さない', async () => {
+        let respond: (value: unknown) => void = () => { }
+        const { clicked_mi_check, is_checked_mi, props } = setup(vi.fn().mockReturnValue(new Promise((resolve) => { respond = resolve })))
+        const clicked = clicked_mi_check(new_click())
+        Object.assign(props, { mirekyou: make_cloneable_mirekyou() })
+        await nextTick()
+        expect(is_checked_mi.value).toBe(true)
+        respond({ errors: [], messages: [] })
+        await clicked
+        expect(is_checked_mi.value).toBe(true)
+    })
+
+    test.each([
+        { name: '切り替えるとき', is_readonly: false },
+        { name: '読み取り専用のとき', is_readonly: true },
+    ])('$nameも、記録の親にブラウザの動作を止めさせない', async ({ is_readonly }) => {
+        const update_mirekyou = vi.fn().mockResolvedValue({ errors: [], messages: [] })
+        const { clicked_mi_check } = setup(update_mirekyou, is_readonly)
+        const e = new_click()
+        const clicked = clicked_mi_check(e)
+        prevent_click_default(e)
+        expect(e.defaultPrevented).toBe(false)
+        await clicked
+        expect(update_mirekyou).toHaveBeenCalledTimes(is_readonly ? 0 : 1)
     })
 })
 

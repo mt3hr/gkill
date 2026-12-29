@@ -2,7 +2,7 @@
 
 ## 概要
 
-ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、59 specファイル224テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
+ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、61 specファイル239テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
 
 ## E2E の書き方の規約
 
@@ -75,7 +75,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 
 ## テストファイル一覧
 
-### E2E テスト（59 specファイル, 224テスト宣言）
+### E2E テスト（61 specファイル, 239テスト宣言）
 
 #### ページ表示・ナビゲーション系（17ファイル）
 
@@ -95,11 +95,11 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/shared-mi.spec.ts` | `/shared_mi` — 旧URL。ルータの redirect で `/shared_page` へ引き継がれること（コンポーネントは無い。setup から `router.replace` すると初回ナビゲーションが完了しなくなる）。共有したタスク画面のカレンダーで予定の無い先の日を押してもエラーを出さないこと、「タスク時間のみ」の共有では「予定あり」と日時だけが見え、題名が応答にも入らないこと |
 | `src/client/__tests__/e2e/register-first-account.spec.ts` | `/register_first_account` — 初回アカウント登録 |
 | `src/client/__tests__/e2e/set-new-password.spec.ts` | `/set_new_password` — パスワード再設定。リンクの利用者が入っていて、確認用のパスワードが違うと送らずに理由を出すこと |
-| `src/client/__tests__/e2e/rudbeckia.spec.ts` | `/rudbeckia` — ポート。4画面をウィンドウとして開き、ホストしたビューのアプリバーとサイドバーがウィンドウの中に収まること、集計ビューの一覧が高さ0にならないこと、画面をまたぐ変更の通知 |
+| `src/client/__tests__/e2e/rudbeckia.spec.ts` | `/rudbeckia` — ポート。4画面をウィンドウとして開き、ホストしたビューのアプリバーとサイドバーがウィンドウの中に収まること、集計ビューの一覧が高さ0にならないこと、画面をまたぐ変更の通知、列の読み込み中に Escape・×・戻るで閉じても1枚だけ閉じること |
 | `src/client/__tests__/e2e/dashboard.spec.ts` | `/dashboard` — ダッシュボード（ナビゲーション、描画、JSエラーなし） |
 | `src/client/__tests__/e2e/simple-record-view.spec.ts` | `/simple_record_view` — 記録ビュー（ADR-0423）。開くと記録が並ぶ、サイドバーのワードとタグ（OR）で絞れる、「詳細表示」でライフログビューへ移る |
 
-#### CRUD 操作フロー系（9ファイル）
+#### CRUD 操作フロー系（11ファイル）
 
 | ファイル | テスト内容 |
 |---------|-----------|
@@ -111,6 +111,8 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/view-browse.spec.ts` | コンテキストメニューからの履歴、いろいろな種類の記録が混ざった一覧、実行中の一覧に打刻が出ること |
 | `src/client/__tests__/e2e/view-history.spec.ts` | Lantana/Mi/Nlog/URLog/ReKyou/Tag/Text の履歴+リポスト+NoImage確認 |
 | `src/client/__tests__/e2e/notification-crud.spec.ts` | Notification の追加/編集/削除/閲覧/履歴 |
+| `src/client/__tests__/e2e/task-checkbox-state.spec.ts` | タスクとリポストタスクのチェックボックスで、アイコン・打ち消し線・`input` の `checked` が一致すること（ADR-0431）。一覧・ダイアログ・Mi 画面、マウスと Tab＋Space、続けて3回、保存の応答の前と後、開き直した後。保存に失敗したら戻ること、名前で探せること、列を並べたときにその列と詳細が選ばれること |
+| `src/client/__tests__/e2e/record-link-click.spec.ts` | 記録の中のリンク（Markdown の外部リンク・Ctrl＋クリック・ファイル名・ブックマークの URL）を押すと、新しいタブがちょうど1つ開くこと（ADR-0431）。一覧の行の Markdown のリンクは、ダブルクリックで行の記録、Enter でリンク先の記録が開くこと（ADR-0432） |
 | `src/client/__tests__/e2e/mi-re-kyou.spec.ts` | MiReKyou（既存Kyouのタスク化）: rykvのコンテキストメニュー「タスクにする」→Mi画面に出る。API面はGo側の TestHandleAddMiReKyou_* 系へ移管 |
 
 #### 認証・ユースケース・設定系（33ファイル）
@@ -126,14 +128,14 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/misc-operations.spec.ts` | 追加ダイアログからの GPS ログのアップロード、使えない共有リンクで理由が出ること |
 | `src/client/__tests__/e2e/clipboard-save.spec.ts` | Ctrl+V でクリップボード保存ダイアログ表示（RYKV/Mi）、テキスト入力中は抑制、ダイアログ閉じ、クリップボードテキストのプレビュー |
 | `src/client/__tests__/e2e/share-target-cross-site.spec.ts` | ほかのサイトのフォームから共有の入口（`/share-target`）へ送っても、確認するまで保存されず、最果ての確認で「保存」を押すと保存される（ADR-0724） |
-| `src/client/__tests__/e2e/dialog-history.spec.ts` | ダイアログ履歴で必ず守る条件（×/Escape/ブラウザバックで閉じてもバックスタックに使用済みエントリが残らない、複数ダイアログを開いたまま画面遷移可能、入力した内容があれば ×・Escape・戻るのどれでも閉じる前に確認する） |
+| `src/client/__tests__/e2e/dialog-history.spec.ts` | ダイアログ履歴で必ず守る条件（×/Escape/ブラウザバックで閉じてもバックスタックに使用済みエントリが残らない、複数ダイアログを開いたまま画面遷移可能、別の画面まで一度に戻ると画面も切り替わる、入力した内容があれば ×・Escape・戻るのどれでも閉じる前に確認する） |
 | `src/client/__tests__/e2e/edit-readonly-loading.spec.ts` | Edit系ダイアログの Loading 中 readonly 化とロード完了後の編集可能復帰（API の応答をわざと遅らせて検証） |
 | `src/client/__tests__/e2e/re-kyou.spec.ts` | ReKyou（リポスト）の行を右クリックしたとき、入れ子の参照先ではなくリポスト自身のコンテキストメニューが出ること |
 | `src/client/__tests__/e2e/context-menu-viewport.spec.ts` | コンテキストメニューの外接矩形がビューポートに収まること（縦に狭い画面で上向きに反転する経路）。「メニューが出た」だけでは自前クランプ時代でも通るので矩形を測る |
 | `src/client/__tests__/e2e/low-height.spec.ts` | 高さの低い画面で、ダイアログが画面に収まって一番下のボタンまで届くこと、最初のアカウントの登録画面をスクロールできること |
 | `src/client/__tests__/e2e/manual-pages.spec.ts` | マニュアルの全ページ（全言語）をスマートフォンの幅で開き、ページが横にはみ出さないこと・画像が全部出ること |
 | `src/client/__tests__/e2e/rykv-columns.spec.ts` | rykv の複数列×検索: 別列で検索した結果が検索した列だけに反映される、列リロード・列削除で他列の絞り込みが変わらない、並び順アイコンで切り替わり開き直しても残る |
-| `src/client/__tests__/e2e/mi-board-columns.spec.ts` | mi のボード列×検索: 各ボードの列に自ボードのタスクだけが出る、ボードクリック後に別列で検索してもボード名表示と検索条件が別の列の内容に変わらない |
+| `src/client/__tests__/e2e/mi-board-columns.spec.ts` | mi のボード列×検索: 各ボードの列に自ボードのタスクだけが出る、ボードクリック後に別列で検索してもボード名表示と検索条件が別の列の内容に変わらない、チェックを付けるとその列が選ばれて追加するタスクのボード名もその列になる |
 | `src/client/__tests__/e2e/saved-find-query.spec.ts` | 保存済み検索条件: 設定画面で登録→設定適用→ライフログビューのサイドバーFABから呼び出してサイドバーへ反映、タスク側は未登録なのでFAB非表示 |
 | `src/client/__tests__/e2e/rykv-sidebar-defaults.spec.ts` | rykv のデフォルト検索条件と「プロファイル×記録分類→記録先詳細」の算出。列を足すと設定由来のデフォルト条件で検索が送られること、記録分類のチェック変更が記録先詳細と検索条件へ反映されること |
 | `src/client/__tests__/e2e/rykv-period-of-time.spec.ts` | rykv サイドバーの「時間帯」の曜日ボタン。チェック直後は全曜日（`[]` の0件指定ではない）で検索して記録が消えないこと、1つ押せばその曜日だけになり今日以外の曜日では今日の記録が消えること、全曜日を指定した条件を読み戻しても、ローカルの未選択が全選択に変わらないこと、選択が塗りつぶし（`v-btn--variant-flat`）・未選択が枠線で `aria-pressed` が付くこと。あわせて時刻欄の × （`clearable`）で開始時刻だけが未指定へ戻ること、空の欄には × が出ないこと、× ではピッカーが開かないこと（ADR-0419） |
@@ -151,7 +153,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/plugin-config.spec.ts` | プラグイン設定の導線（ADR-0714）: 管理者は設定 → サーバ設定 → アカウント管理 → 行の「プラグイン設定」で5枚目のダイアログまで開いて「プラグインはまだありません」が出ること、一般利用者には設定画面に「サーバ設定」ボタンが出ないこと |
 | `src/client/__tests__/e2e/user-content-sandbox.spec.ts` | 取り込んだ HTML ファイルを `/files/` で開くと、中のスクリプトは動くが `document.cookie` と `localStorage` は例外になること（ADR-0711。CSP は `sandbox allow-scripts allow-downloads allow-modals` で `allow-same-origin` 無し）。合成の HTML を `/api/upload_files` で `Files` rep へ上げて開く。拡張子ごとのヘッダの値は Go の `handle_file_serve_test.go` / `handle_zip_cache_file_serve_test.go` が固定する |
 
-### Composable ユニットテスト（105ファイル）
+### Composable ユニットテスト（106ファイル）
 
 | ファイル | テスト内容 |
 |---------|-----------|
@@ -167,7 +169,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/lantana-reset.test.ts` | 気分の追加・編集画面の「リセット」が、押した花を元に戻すこと |
 | `src/client/__tests__/unit/composables/struct-element-description.test.ts` | 設定ツリー6種類（タグ / 記録保管場所 / 記録種別 / プロファイル / ボード / メモ帳テンプレート）の要素追加・編集 Composable。同じテストを表の各行で実行し、`apply()` が「説明」を設定し直すこと、ボードの要素編集が説明以外の欄（key / name / children / is_dir / check_when_inited）を保つこと、ボードの編集ダイアログはルート行では開かないこと |
 | `src/client/__tests__/unit/composables/edit-mi-board-struct-element-dialog.test.ts` | ボードの要素編集ダイアログ Composable。`show(struct)` が編集対象を設定して開き、`hide()` と Escape が履歴を戻す閉じ方（`close_dialog_via_history`）を使うこと |
-| `src/client/__tests__/unit/composables/idf-kyou-view.test.ts` | IDFKyou ビュー Composable（Markdown リッチ表示、拡張子判定、相対リンクの対象記録解決、動画の preload: 詳細ペイン・ダイアログは `metadata` で再生前から全体の長さを出し、一覧は `none` のまま。描画した `<video>` の属性まで見る）。テキストと Markdown の全文表示（一覧の行は2,000文字まで、100万文字を超えるファイルは「全文を表示」を押すまで先頭だけ） |
+| `src/client/__tests__/unit/composables/idf-kyou-view.test.ts` | IDFKyou ビュー Composable（Markdown リッチ表示、拡張子判定、相対リンクの対象記録解決、外部リンクと埋め込んだファイルをブラウザに任せるかどうか、動画の preload: 詳細ペイン・ダイアログは `metadata` で再生前から全体の長さを出し、一覧は `none` のまま。描画した `<video>` の属性まで見る）。テキストと Markdown の全文表示（一覧の行は2,000文字まで、100万文字を超えるファイルは「全文を表示」を押すまで先頭だけ） |
 | `src/client/__tests__/unit/composables/kyou-view-full-text-class.test.ts` | ブックマークの説明・タスクのタイトルが、一覧の行（高さが数値か %）でだけ切り詰め用のクラスを持ち、詳細では持たないこと |
 | `src/client/__tests__/unit/composables/export-kyou-html-view.test.ts` | 「HTML で出力」ダイアログの中身（デフォルト値、**「埋め込まない」へ変えると選択済みの同名フォルダが単一 HTML へ戻ること**、フォーカス列だけの出力、列の条件を作り直さずそのまま渡すこと、rykv / mi による `screen`・`include_dnote`/`include_map`・対象文言の切り替え、単一 HTML と ZIP の保存、警告の `level=warning` 通知、待機中・出力中の `cancel()`、サイズの上限が 0/NaN のときデフォルト値を使うこと、エラーのときは保存も close もしないこと、出力中に二重に送らないこと） |
 | `src/client/__tests__/unit/composables/export-kyou-html-dialog.test.ts` | 「HTML で出力」ダイアログ（`useExportKyouHTMLDialog`）。出力中は `hide()` も履歴の `canClose` も閉じるのを止め、終われば閉じられる |
@@ -175,7 +177,8 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/rykv-detail-pane-metrics.test.ts` | rykv の詳細ペインと Ryuu の寸法（`useRykvDetailPaneMetrics`）。Ryuu の定義が空なら高さを全部詳細ペインへ、あれば 20% を Ryuu へ配り、幅 600px 以下では箱の幅いっぱいを使う（100vw を使わない） |
 | `src/client/__tests__/unit/composables/mi-columns-export-guards.test.ts` | 出力 Mi（`useMiColumns`）の書き込み・空列防止ガード（`enable_open_board_column: false` で既開のボードへフォーカス移動でき未開のボードは増やさないこと、`enable_board_drag_drop: false` で `onDropBoardTask` が書き込み API を呼ばずドロップの中身も読まないこと） |
 | `src/client/__tests__/unit/composables/re-kyou-view.test.ts` | ReKyou ビュー Composable（元の記録の解決、リポスト自身のメニュー表示） |
-| `src/client/__tests__/unit/composables/mi-re-kyou-view.test.ts` | MiReKyou ビュー Composable（既存記録のタスク化。タイトルを持たず target_id 先の内容を表示する） |
+| `src/client/__tests__/unit/composables/mi-kyou-view.test.ts` | Mi ビュー Composable のチェックの切り替え。保存に失敗したら（エラー・例外・データなし）元へ戻し、「更新がない」ときは戻さないこと、続けて押しても押したとおりに保存すること、記録の親にブラウザの動作を止めさせないこと（ADR-0431） |
+| `src/client/__tests__/unit/composables/mi-re-kyou-view.test.ts` | MiReKyou ビュー Composable（既存記録のタスク化。タイトルを持たず target_id 先の内容を表示する）。チェックの切り替えは `mi-kyou-view.test.ts` と同じことを確かめる |
 | `src/client/__tests__/unit/composables/gps-log-map.test.ts` | GPSログ地図ビュー Composable。経路・訪問・記録の切り替え |
 | `src/client/__tests__/unit/composables/google-map-api-key-blank.test.ts` | Google Maps の API キーが無いときの案内（地図の表示・場所の検索条件）。共有ページと出力 HTML では出さないこと |
 | `src/client/__tests__/unit/composables/use-gps-heatmap.test.ts` | 地図のヒートマップ（訪問・記録）の取得と集計。1か月ずつの取得、途中で切り替えたときの中断と古い結果を出さないこと、検索条件の期間と一覧からの期間の決め方、記録の無い月は取らないこと（ADR-0426） |

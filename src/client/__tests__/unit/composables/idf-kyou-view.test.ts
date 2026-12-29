@@ -9,6 +9,7 @@ import { mount } from '@vue/test-utils'
 // 本番同様に gkill-api を先に評価させないと class extends が undefined になる。
 import '@/classes/api/gkill-api'
 import { MAX_TEXT_LENGTH_WITHOUT_CONFIRM, useIDFKyouView } from '@/classes/use-idf-kyou-view'
+import { prevent_click_default } from '@/classes/click-default-action'
 import type { IDFKyouProps } from '@/pages/views/idf-kyou-props'
 import type { KyouViewEmits } from '@/pages/views/kyou-view-emits'
 
@@ -217,7 +218,7 @@ describe('useIDFKyouView Markdown相対リンク → KyouDialog', () => {
         } as unknown as MouseEvent
     }
 
-    // デフォルトは一覧の行（ダブルクリックで開く）。詳細画面のテストは is_image_request_to_thumb_size を false にする
+    // デフォルトは一覧の行（マウスでは開かず、Enter で開く）。詳細画面のテストは is_image_request_to_thumb_size を false にする
     function createPropsWithAPI(api: unknown, enable_dialog = true, enable_md_link_dialog?: boolean): IDFKyouProps {
         const props = createProps('note.md', '/files/rep1/note.md')
         ;(props as unknown as { is_image_request_to_thumb_size: boolean }).is_image_request_to_thumb_size = true
@@ -226,6 +227,14 @@ describe('useIDFKyouView Markdown相対リンク → KyouDialog', () => {
         ;(props as unknown as { enable_dialog: boolean }).enable_dialog = enable_dialog
         ;(props as unknown as { enable_md_link_dialog?: boolean }).enable_md_link_dialog = enable_md_link_dialog
         return props
+    }
+
+    /** リンクを Enter キーで押し、開き終わるまで待つ */
+    async function pressEnterOn(anchor: HTMLAnchorElement, on_click: (e: MouseEvent) => void): Promise<MouseEvent> {
+        const e = createMouseEvent(anchor, { detail: 0 })
+        on_click(e)
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        return e
     }
 
     it('一覧の行では、1回のクリックで開かない（ブラウザの遷移も止める）', () => {
@@ -264,7 +273,7 @@ describe('useIDFKyouView Markdown相対リンク → KyouDialog', () => {
         onMarkdownContentClick(createMouseEvent(anchor, { detail: 1 }))
         onMarkdownContentClick(createMouseEvent(anchor, { detail: 2 }))
         const dblclick = createMouseEvent(anchor, { detail: 2 })
-        await onMarkdownContentDblclick(dblclick)
+        onMarkdownContentDblclick(dblclick)
 
         expect(open_mock).toHaveBeenCalledTimes(1)
         // いま見ている記録のダイアログも開かせない
@@ -278,7 +287,72 @@ describe('useIDFKyouView Markdown相対リンク → KyouDialog', () => {
 
         const e = createMouseEvent(anchor, { ctrlKey: true })
         onMarkdownContentClick(e)
+        // 記録の親（kyou-view.vue）まで伝わっても止められない
+        prevent_click_default(e)
         expect(e.preventDefault).not.toHaveBeenCalled()
+    })
+
+    // 以前は記録の親が必ず止めていて、外部リンクは押しても何も起きなかった
+    it.each([
+        { name: '詳細画面の1回のクリック', is_list: false, href: 'https://example.com/', modifiers: { detail: 1 }, opens: true },
+        { name: '詳細画面のダブルクリックの2回目', is_list: false, href: 'https://example.com/', modifiers: { detail: 2 }, opens: false },
+        { name: '一覧の行の1回のクリック', is_list: true, href: 'https://example.com/', modifiers: { detail: 1 }, opens: false },
+        { name: '一覧の行の Ctrl＋クリック', is_list: true, href: 'https://example.com/', modifiers: { detail: 1, ctrlKey: true }, opens: true },
+        { name: '一覧の行の Enter キー', is_list: true, href: 'https://example.com/', modifiers: { detail: 0 }, opens: true },
+        { name: 'ページ内リンク', is_list: false, href: '#section', modifiers: { detail: 1 }, opens: false },
+        { name: 'data: のリンク', is_list: false, href: 'data:text/plain,a', modifiers: { detail: 1 }, opens: false },
+        { name: '中身が入っていない出力 HTML のリンク', is_list: false, href: 'about:blank', modifiers: { detail: 1 }, opens: false },
+    ])('MDリンク以外のリンクをブラウザが開くか: $name → $opens', ({ is_list, href, modifiers, opens }) => {
+        const anchor = document.createElement('a')
+        anchor.setAttribute('href', href)
+        const open_mock = vi.fn()
+        vi.stubGlobal('open', open_mock)
+        const props = createPropsWithAPI({})
+        ;(props as unknown as { is_image_request_to_thumb_size: boolean }).is_image_request_to_thumb_size = is_list
+        const { onMarkdownContentClick } = useIDFKyouView({ props, emits: noop_emits })
+
+        const e = createMouseEvent(anchor, modifiers)
+        onMarkdownContentClick(e)
+        prevent_click_default(e)
+        expect(e.preventDefault).toHaveBeenCalledTimes(opens ? 0 : 1)
+        // ブラウザに任せるので、自分では開かない（両方やると2つ開く）
+        expect(open_mock).not.toHaveBeenCalled()
+    })
+
+    // 行ではリンク先ではなく行の記録を開くので、親のダブルクリックを止めない（ADR-0432）
+    it.each([
+        { name: '詳細画面の外部リンク', is_list: false, is_md_link: false, stopped: 1 },
+        { name: '詳細画面の MDリンク', is_list: false, is_md_link: true, stopped: 1 },
+        { name: '一覧の行の外部リンク', is_list: true, is_md_link: false, stopped: 0 },
+        { name: '一覧の行の MDリンク', is_list: true, is_md_link: true, stopped: 0 },
+    ])('リンクのダブルクリックで、記録のダイアログを開かせないのは詳細画面だけ: $name', ({ is_list, is_md_link, stopped }) => {
+        const anchor = is_md_link ? createMdLinkAnchor('index.md', '/files/rep1/index.md') : document.createElement('a')
+        if (!is_md_link) anchor.setAttribute('href', 'https://example.com/')
+        const open_mock = vi.fn()
+        vi.stubGlobal('open', open_mock)
+        const props = createPropsWithAPI({}, false)
+        ;(props as unknown as { is_image_request_to_thumb_size: boolean }).is_image_request_to_thumb_size = is_list
+        const { onMarkdownContentDblclick } = useIDFKyouView({ props, emits: noop_emits })
+        const e = createMouseEvent(anchor, { detail: 2 })
+        onMarkdownContentDblclick(e)
+        expect(e.stopPropagation).toHaveBeenCalledTimes(stopped)
+        expect(open_mock).not.toHaveBeenCalled()
+    })
+
+    // HTML で出力したファイルに埋め込んだもの（data:）は、ブラウザが <a download> で保存する
+    it.each([
+        { name: 'gkill のファイル', url: '/files/rep1/a.pdf', opened: 1, prevented: 1 },
+        { name: '埋め込んだファイル', url: 'data:application/pdf;base64,AAAA', opened: 0, prevented: 0 },
+    ])('ファイル名のリンク: $name', ({ url, opened, prevented }) => {
+        const open_mock = vi.fn()
+        vi.stubGlobal('open', open_mock)
+        const props = createPropsWithAPI({ resolve_media_url: () => url })
+        const { open_link } = useIDFKyouView({ props, emits: noop_emits })
+        const e = createMouseEvent(document.createElement('a'))
+        open_link(e)
+        prevent_click_default(e)
+        expect(open_mock).toHaveBeenCalledTimes(opened)
+        expect(e.preventDefault).toHaveBeenCalledTimes(prevented)
     })
 
     it('マークされていない要素のクリックは何もしない', () => {
@@ -292,7 +366,7 @@ describe('useIDFKyouView Markdown相対リンク → KyouDialog', () => {
         expect(e.preventDefault).not.toHaveBeenCalled()
     })
 
-    it('ダブルクリックで対象Kyouを解決し requested_open_rykv_dialog をemitする', async () => {
+    it('対象Kyouを解決し requested_open_rykv_dialog をemitする', async () => {
         const anchor = createMdLinkAnchor('index.md', '/files/rep1/index.md')
         const target_kyou = { id: 'kyou-target' }
         const api = {
@@ -301,13 +375,11 @@ describe('useIDFKyouView Markdown相対リンク → KyouDialog', () => {
         }
         const emits = vi.fn() as unknown as KyouViewEmits
         const props = createPropsWithAPI(api)
-        const { onMarkdownContentDblclick } = useIDFKyouView({ props, emits })
+        const { onMarkdownContentClick } = useIDFKyouView({ props, emits })
 
-        const e = createMouseEvent(anchor)
-        await onMarkdownContentDblclick(e)
+        const e = await pressEnterOn(anchor, onMarkdownContentClick)
 
         expect(e.preventDefault).toHaveBeenCalled()
-        expect(e.stopPropagation).toHaveBeenCalled()
         expect(api.get_idf_kyou_by_relative_path).toHaveBeenCalledWith(
             expect.objectContaining({ target_id: 'kyou-1', relative_path: 'index.md' }),
         )
@@ -321,9 +393,9 @@ describe('useIDFKyouView Markdown相対リンク → KyouDialog', () => {
         }
         vi.stubGlobal('open', vi.fn())
         const props = createPropsWithAPI(api)
-        const { onMarkdownContentDblclick } = useIDFKyouView({ props, emits: noop_emits })
+        const { onMarkdownContentClick } = useIDFKyouView({ props, emits: noop_emits })
 
-        await onMarkdownContentDblclick(createMouseEvent(anchor))
+        await pressEnterOn(anchor, onMarkdownContentClick)
 
         expect(api.get_idf_kyou_by_relative_path).toHaveBeenCalledWith(
             expect.objectContaining({ relative_path: 'index.md' }),
@@ -339,9 +411,9 @@ describe('useIDFKyouView Markdown相対リンク → KyouDialog', () => {
         vi.stubGlobal('open', open_mock)
         const emits = vi.fn() as unknown as KyouViewEmits
         const props = createPropsWithAPI(api)
-        const { onMarkdownContentDblclick } = useIDFKyouView({ props, emits })
+        const { onMarkdownContentClick } = useIDFKyouView({ props, emits })
 
-        await onMarkdownContentDblclick(createMouseEvent(anchor))
+        await pressEnterOn(anchor, onMarkdownContentClick)
 
         expect(open_mock).toHaveBeenCalledWith('/files/rep1/missing.md', '_blank')
         expect(emits).not.toHaveBeenCalled()
@@ -355,9 +427,9 @@ describe('useIDFKyouView Markdown相対リンク → KyouDialog', () => {
         const open_mock = vi.fn()
         vi.stubGlobal('open', open_mock)
         const props = createPropsWithAPI(api)
-        const { onMarkdownContentDblclick } = useIDFKyouView({ props, emits: noop_emits })
+        const { onMarkdownContentClick } = useIDFKyouView({ props, emits: noop_emits })
 
-        await onMarkdownContentDblclick(createMouseEvent(anchor))
+        await pressEnterOn(anchor, onMarkdownContentClick)
 
         expect(open_mock).toHaveBeenCalledWith('/files/rep1/index.md', '_blank')
     })
@@ -370,9 +442,9 @@ describe('useIDFKyouView Markdown相対リンク → KyouDialog', () => {
         const open_mock = vi.fn()
         vi.stubGlobal('open', open_mock)
         const props = createPropsWithAPI(api, false)
-        const { onMarkdownContentDblclick } = useIDFKyouView({ props, emits: noop_emits })
+        const { onMarkdownContentClick } = useIDFKyouView({ props, emits: noop_emits })
 
-        await onMarkdownContentDblclick(createMouseEvent(anchor))
+        await pressEnterOn(anchor, onMarkdownContentClick)
 
         expect(api.get_idf_kyou_by_relative_path).not.toHaveBeenCalled()
         expect(open_mock).toHaveBeenCalledWith('/files/rep1/index.md', '_blank')
@@ -389,9 +461,9 @@ describe('useIDFKyouView Markdown相対リンク → KyouDialog', () => {
         vi.stubGlobal('open', open_mock)
         const emits = vi.fn() as unknown as KyouViewEmits
         const props = createPropsWithAPI(api, true, false)
-        const { onMarkdownContentDblclick } = useIDFKyouView({ props, emits })
+        const { onMarkdownContentClick } = useIDFKyouView({ props, emits })
 
-        await onMarkdownContentDblclick(createMouseEvent(anchor))
+        await pressEnterOn(anchor, onMarkdownContentClick)
 
         expect(emits).toHaveBeenCalledWith('requested_open_rykv_dialog', 'kyou', target_kyou)
         expect(open_mock).not.toHaveBeenCalled()
@@ -408,15 +480,15 @@ describe('useIDFKyouView Markdown相対リンク → KyouDialog', () => {
         vi.stubGlobal('open', open_mock)
         const emits = vi.fn() as unknown as KyouViewEmits
         const props = createPropsWithAPI(api, false, true)
-        const { onMarkdownContentDblclick } = useIDFKyouView({ props, emits })
+        const { onMarkdownContentClick } = useIDFKyouView({ props, emits })
 
-        await onMarkdownContentDblclick(createMouseEvent(anchor))
+        await pressEnterOn(anchor, onMarkdownContentClick)
 
         expect(emits).toHaveBeenCalledWith('requested_open_rykv_dialog', 'kyou', target_kyou)
         expect(open_mock).not.toHaveBeenCalled()
     })
 
-    it('マークされていない要素のダブルクリックは何もしない (親のdblclickに任せる)', async () => {
+    it('マークされていない要素のダブルクリックは何もしない (親のdblclickに任せる)', () => {
         const plain = document.createElement('span')
         document.body.appendChild(plain)
         const api = {
@@ -426,7 +498,7 @@ describe('useIDFKyouView Markdown相対リンク → KyouDialog', () => {
         const { onMarkdownContentDblclick } = useIDFKyouView({ props, emits: noop_emits })
 
         const e = createMouseEvent(plain)
-        await onMarkdownContentDblclick(e)
+        onMarkdownContentDblclick(e)
 
         expect(e.preventDefault).not.toHaveBeenCalled()
         expect(e.stopPropagation).not.toHaveBeenCalled()

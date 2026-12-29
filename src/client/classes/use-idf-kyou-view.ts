@@ -8,8 +8,13 @@ import { render_mermaid_diagrams } from '@/classes/mermaid-render'
 import { GetIDFKyouByRelativePathRequest } from '@/classes/api/req_res/get-idf-kyou-by-relative-path-request'
 import { GetKyouRequest } from '@/classes/api/req_res/get-kyou-request'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
+import { keep_click_default } from '@/classes/click-default-action'
 
 const TEXT_EXTENSIONS = new Set(['txt'])
+
+// Markdown の本文のリンクのうち、押しても開かないもの。ページ内リンクは target="_blank" なので、開くと別のタブになる。
+// data: はブラウザが開くのを拒み、about:blank は「HTML で出力」したファイルで中身が入っていないもの
+const UNOPENABLE_HREF_PATTERN = /^(#|$|data:|about:)/i
 
 // リスト表示では高さが固定でごく一部しか見えないため、
 // 全文をパース・サニタイズせず短く切り詰める。
@@ -143,7 +148,7 @@ export function useIDFKyouView(options: {
         }
     }
 
-    function open_link(): void {
+    function open_link(e: MouseEvent): void {
         const url = props.kyou.typed_idf_kyou?.file_url
         if (!url) {
             return
@@ -156,43 +161,60 @@ export function useIDFKyouView(options: {
         // 単一 HTML へ埋め込んだファイルは、<a download> で保存させる。
         // 同名フォルダ方式では相対パスなので、ここは通って普通に開く
         if (resolved.startsWith('data:')) {
+            // 保存するのはブラウザなので、記録の親に止めさせない
+            keep_click_default(e)
             return
         }
         window.open(resolved, "_blank")
     }
 
-    // ── Markdown内の相対MDリンク → KyouDialog ──
+    // ── Markdown内のリンク ──
+    // 相対のMDリンクは KyouDialog で、それ以外のリンクはブラウザで開く
 
-    function find_md_link_anchor(e: MouseEvent): HTMLAnchorElement | null {
+    function find_link_anchor(e: MouseEvent): HTMLAnchorElement | null {
         const target = e.target
         if (!(target instanceof Element)) return null
-        return target.closest(`a[${MD_LINK_DATA_ATTRIBUTE}]`)
+        const anchor = target.closest('a')
+        if (!anchor) return null
+        // MDリンクは記録を探して開くので、href がブラウザで開けない形でもよい
+        const is_openable = anchor.hasAttribute(MD_LINK_DATA_ATTRIBUTE)
+            || !UNOPENABLE_HREF_PATTERN.test(anchor.getAttribute('href') ?? '')
+        return is_openable ? anchor : null
     }
 
     function onMarkdownContentClick(e: MouseEvent): void {
-        const anchor = find_md_link_anchor(e)
+        const anchor = find_link_anchor(e)
         if (!anchor) return
         // 修飾キー付きクリックはブラウザデフォルトの動作 (新規タブで開く等) に任せる
-        if (e.ctrlKey || e.metaKey || e.shiftKey) return
+        if (e.ctrlKey || e.metaKey || e.shiftKey) {
+            keep_click_default(e)
+            return
+        }
+        // 止めたままなら、ブラウザは遷移しない（記録の親が preventDefault() を呼ぶ）。
+        // 一覧の行の本文はマウスの操作を受けず（idf-kyou-view.vue の pointer-events: none）、
+        // クリックは行を選び、ダブルクリックは行の記録を開く（ADR-0432）。
+        // Enter キーで押したとき（detail が 0）は、行でも開く
+        const is_open_click = e.detail === 0
+            // ダブルクリックの2回目は開かない。1回目で開いている
+            || (!props.is_image_request_to_thumb_size && e.detail === 1)
+        if (!anchor.hasAttribute(MD_LINK_DATA_ATTRIBUTE)) {
+            if (is_open_click) {
+                keep_click_default(e)
+            }
+            return
+        }
         // ブラウザの遷移は止め、開くときは open_md_link で開く
         e.preventDefault()
-        // 一覧の行では1回のクリックが「行を選ぶ」なので開かない（ダブルクリックで開く）。
-        // Enter キーで押したとき（detail が 0）は、行でも開く
-        if (props.is_image_request_to_thumb_size && e.detail !== 0) return
-        // ダブルクリックの2回目。1回目で開いている
-        if (e.detail > 1) return
-        void open_md_link(anchor)
+        if (is_open_click) {
+            void open_md_link(anchor)
+        }
     }
 
-    async function onMarkdownContentDblclick(e: MouseEvent): Promise<void> {
-        const anchor = find_md_link_anchor(e)
-        if (!anchor) return
-        e.preventDefault()
-        // 親KyouViewのダブルクリック (現在のKyouのダイアログ表示) を抑止する
+    function onMarkdownContentDblclick(e: MouseEvent): void {
+        // 一覧の行では、行のほかの場所と同じく記録のダイアログを開かせる
+        if (props.is_image_request_to_thumb_size || !find_link_anchor(e)) return
+        // 詳細画面では1回目のクリックでリンク先を開いているので、いま見ている記録のダイアログまで開かせない
         e.stopPropagation()
-        // 詳細画面では1回目のクリックで開いている
-        if (!props.is_image_request_to_thumb_size) return
-        await open_md_link(anchor)
     }
 
     async function open_md_link(anchor: HTMLAnchorElement): Promise<void> {

@@ -3,7 +3,8 @@
         @dragstart="(e: DragEvent) => onDragStart(e)">
         <div v-if="kyou.typed_mi" class="mi_head">
             <!-- 高さの低い行（ボードの列）では、下の日時の行が収まるように、チェックボックスとボード名の上下を詰める -->
-            <v-checkbox class="mi_check" v-model="is_checked_mi" hide-details @click="clicked_mi_check()"
+            <v-checkbox class="mi_check" v-model="is_checked_mi" hide-details @click="clicked_mi_check"
+                :aria-label="kyou.typed_mi.title"
                 :density="is_row_height(height) ? 'compact' : 'default'"
                 :readonly="is_requested_submit || is_readonly_mi_check" />
             <div class="py-1 mi_title" :class="{ mi_title_checked: is_checked_mi, mi_title_in_list: is_fixed_height(height) }" :title="kyou.typed_mi.title">{{ kyou.typed_mi.title }}</div>

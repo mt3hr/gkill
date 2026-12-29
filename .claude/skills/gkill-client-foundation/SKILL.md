@@ -113,6 +113,12 @@ multipart POST がもう一度届き、そのまま保存すると2件目がで�
 
 **一覧の行のクリックは `v-list-item` に付ける:** `v-list-item-title` は行の中の文字1行ぶん（48px の行に 24px、面積で4割）しか無く、`@click` をそちらに付けると上下12px・左右16pxの余白を押したときにリップルが出てメニューが閉じるだけで何も起きない。画面切替メニュー8画面ぶんが全部この形で、APK（指で押すスマホ）で「メニューを押しても遷移しない」と報告された。`convention-source-scan.test.ts` がスキャンで検査する。画面切替メニューは共通部品 `page-switch-title.vue`（題名と ▾）1つで、8画面は `requested_navigate_page` を受けて自分で移る。
 
+**`window` のイベントを止めるリスナーは、止めたい相手より先に登録する:** ブラウザは、`popstate` のように `window` に直接届くイベントのリスナーを、`capture` の指定に関係なく登録した順に呼ぶ（キーやマウスのように要素から届くイベントでは `capture` が先）。ダイアログの履歴の処理（`use-dialog-history-stack.ts`）は、開閉のための戻るを vue-router に見せないので、`router/index.ts` が `createWebHistory()` より前に `install_dialog_history_pop_listener()` を呼ぶ。この順番を変えると、列の読み込み中にダイアログやポートのウィンドウを1枚閉じただけで、残りまで閉じる。**jsdom は `capture` を先に呼ぶので単体テストでは再現しない**（登録の順番は `router-pop-listener-order.test.ts`、実際の動きは `e2e/rudbeckia.spec.ts` が見る）。
+
+**記録の中でブラウザの動作が要る部品は `keep_click_default(e)` を呼ぶ:** 記録の親（`kyou-view.vue`・`kyou-list-view.vue`）は、中のクリックに `prevent_click_default(e)`（`classes/click-default-action.ts`）を呼ぶ。入力欄・ブラウザに任せるリンク・ダウンロードは、クリックの処理の先頭（`await` より前。何もしないで返る場合も）で `keep_click_default(e)` を呼ぶ。呼ばないと、エラーも出ずに、チェックボックスは見た目だけ変わって `input` の `checked` が古いまま残り（読み上げソフトに逆の状態が伝わる）、リンクは開かない。親を `@click.prevent` に戻さない（`convention-source-scan.test.ts` が検査する）。止めるのをやめてもいけない（自分で `window.open` するリンクが2つ開く）。行と列の選択を止める `@click.stop` で代わりにしない。**要素の `click()` を呼ぶだけのテストでは再現しない**ので、E2E の本物のクリックで確かめる（[ADR-0431](../../../documents/adr/0431-children-decide-to-keep-click-default.md)）。
+
+**一覧のチェックボックスは、最後に保存した内容を基準に次の保存を作る**（`classes/task-check-version.ts`。タスクとリポストタスクの両方）。更新日時は秒単位で保存されるので、`new Date()` をそのまま入れると、同じ秒に2回押したときにどちらが最新版か決まらず、開き直すと古い値が出る。更新日時は `next_update_time()` で必ず1秒以上後にする。`props` は取り直しが届くまで古いので、`newer_task_version()` で自分が保存した内容と比べて新しいほうを使う。
+
 **文字のコピーは `copy_text`（`classes/copy-text.ts`）を使う:** `navigator.clipboard` は https か localhost でしか使えない。直接呼んで結果を待たないと、コピーできていないのに「コピーしました」と出る（`convention-source-scan.test.ts` が検査する）。リンクのアドレスは `build_server_link_urls`（`classes/server-link-urls.ts`）で作る。待ち受けアドレスをそのままつなぐと、`127.0.0.1:9999` のときに開けないリンクになる。
 
 **ダイアログのヘッダのタイトル欄は空:** `.gkill-floating-dialog__title` は全ダイアログで空にそろえる（利用者の指定）。見せたい名前は本文の先頭に置く。`convention-source-scan.test.ts` がスキャンで検査する。

@@ -1,12 +1,12 @@
 import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { checkGkillServer } from './check-server'
 import { loginAsAdmin } from './helpers'
-import { makeUniqueLabel, submitKftlText } from './crud-helpers'
+import { makeUniqueLabel, submitKftlText, uploadFileRecord } from './crud-helpers'
 
 /**
  * 「HTML で出力」したファイル。埋め込む側の画面に依らない。
@@ -181,6 +181,35 @@ test.describe('HTML export', () => {
     // 新しい順なので、終了の行が上
     await expect(finished_rows.locator('.timeis_row_edge')).toHaveText([/終了/, /開始/])
     await expect(running_rows, '実行中の打刻が1行で出ない').toHaveCount(1)
+
+    // 開いたままだとファイルを使用中のままになるので、先に解放してから消す
+    await page.goto('about:blank')
+    rmSync(saved_dir, { recursive: true, force: true })
+  })
+
+  // 保存するのはブラウザなので、記録の親がクリックを止めると、押しても何も起きない（ADR-0431）
+  test('埋め込んだファイルの名前を押すと、元の中身のまま保存される', async ({ page }) => {
+    await loginAsAdmin(page)
+    const label = makeUniqueLabel('export_file')
+    const content = `id,name\n1,${label}\n`
+    await uploadFileRecord(page, `${label}.csv`, content)
+
+    const body = await post_export(page, export_request((request) => {
+      request.columns = [{ query_id: 'e2e-export-file', keywords: label, words: [], tags: null, reps: null }]
+      request.include_dnote = false
+    }))
+    const saved_dir = mkdtempSync(join(tmpdir(), 'gkill-export-e2e-'))
+    const saved = join(saved_dir, 'gkill_export.html')
+    writeFileSync(saved, (body.html ?? '') as string, 'utf-8')
+    await page.goto(pathToFileURL(saved).href, { waitUntil: 'domcontentloaded' })
+
+    const link = page.locator('.kyou_in_list a', { hasText: `${label}.csv` }).first()
+    await expect(link, 'ファイルが埋め込まれていない').toHaveAttribute('href', /^data:/, { timeout: 30000 })
+    const downloading = page.waitForEvent('download', { timeout: 15000 })
+    await link.click()
+    const download = await downloading
+    expect(download.suggestedFilename()).toBe(`${label}.csv`)
+    expect(readFileSync(await download.path(), 'utf-8')).toBe(content)
 
     // 開いたままだとファイルを使用中のままになるので、先に解放してから消す
     await page.goto('about:blank')

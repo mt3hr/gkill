@@ -136,4 +136,32 @@ test.describe('mi board columns', () => {
     await expect(columnAt(page, 1), 'ボードAの列の内容が変わった').toContainText(taskA, { timeout: 30000 })
     await expect(columnAt(page, 2), 'ボードBの列の内容が変わった').toContainText(taskB, { timeout: 30000 })
   })
+
+  // チェックボックスを押しても行と列は選ばれる（ADR-0431）。追加するタスクのボード名は、選んでいる列から決まる
+  test('タスクにチェックを付けるとその列が選ばれ、追加するタスクのボード名もその列になる', async ({ page }) => {
+    const boardA = makeUniqueLabel('checkA')
+    const boardB = makeUniqueLabel('checkB')
+    const taskA = makeUniqueLabel('check_task_a')
+
+    await navigateToMi(page)
+    await addMiTaskWithNewBoard(page, taskA, boardA)
+    await addMiTaskWithNewBoard(page, makeUniqueLabel('check_task_b'), boardB)
+    await openBoardFromSidebar(page, boardA)
+    await clickSidebarSearchButton(page)
+    // 最後に開いたボードBの列が選ばれている
+    await openBoardFromSidebar(page, boardB)
+    await clickSidebarSearchButton(page)
+
+    const row = columnAt(page, 1).locator('.kyou_in_list').filter({ hasText: taskA }).first()
+    const saved = page.waitForResponse((res) => /\/api\/update_mi(\?|$)/.test(res.url()), { timeout: 30000 })
+    await row.locator('.mi_check .v-selection-control__input').click()
+    await saved
+    await expect(row.locator('.mi_check input'), 'input の checked が見た目と食い違う').toBeChecked({ timeout: 15000 })
+
+    await clickFabButton(page)
+    await clickContextMenuItem(page, MENU.addMi)
+    const dialog = page.locator(DIALOG).first()
+    await expect(dialog.locator('.v-select input').first(), '追加するタスクのボード名が、チェックした列のボードでない')
+      .toHaveValue(boardA, { timeout: 15000 })
+  })
 })

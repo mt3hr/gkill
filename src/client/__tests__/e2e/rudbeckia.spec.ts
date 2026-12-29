@@ -310,3 +310,69 @@ test.describe('ポート', () => {
     await expect(page.locator(PAGE_DIALOG), 'Escapeで1枚だけ閉じない').toHaveCount(1)
   })
 })
+
+/**
+ * 列の読み込み中に1枚閉じても、残りのウィンドウまで閉じないこと。
+ *
+ * 読み込み中の表示（Vuetify のオーバーレイ）は、画面が戻ろうとすると、それを取り消させる。
+ * ウィンドウを閉じるための history.go(-1) を vue-router が受け取ると、取り消すためにもう1回 go(-1) を呼び、
+ * 残りのウィンドウまで閉じる。router/index.ts が、vue-router より先にダイアログの履歴の処理を登録して防いでいる。
+ */
+test.describe('ポート（読み込み中に閉じる）', () => {
+  // Service Worker を通る要求は page.route で止められない
+  test.use({ serviceWorkers: 'block' })
+
+  // go_count は、閉じるために画面が呼ぶ history.go の回数
+  const close_operations: Array<{ name: string, go_count: number, close: (page: Page) => Promise<unknown> }> = [
+    { name: 'Escape', go_count: 1, close: (page) => page.keyboard.press('Escape') },
+    { name: '×', go_count: 1, close: (page) => page.locator(PAGE_DIALOG).last().locator('.gkill-floating-dialog__header .mdi-close').click() },
+    { name: 'ブラウザの戻る', go_count: 0, close: (page) => page.goBack({ waitUntil: 'commit' }) },
+  ]
+
+  for (const operation of close_operations) {
+    test(`読み込み中に${operation.name}で閉じると、1枚だけ閉じる`, async ({ page }) => {
+      test.skip(!apiReachable, 'gkill API not reachable via Vite dev server')
+      test.setTimeout(180000)
+      // 画面が呼んだ go の回数を数える。1枚閉じるのに2回以上戻っていたら、残りも閉じる
+      await page.addInitScript(() => {
+        const counter = window as unknown as { __go_count: number }
+        counter.__go_count = 0
+        const original_go = history.go.bind(history)
+        history.go = (delta?: number) => {
+          counter.__go_count++
+          original_go(delta)
+        }
+      })
+      await loginAsAdmin(page)
+      await navigateToRudbeckia(page)
+
+      // 検索の応答を返さず、読み込み中のままにする
+      let release: () => void = () => undefined
+      const released = new Promise<void>((resolve) => { release = resolve })
+      await page.route('**/api/get_kyous', async (route) => {
+        await released
+        await route.continue()
+      })
+
+      await openScreenWindow(page, SCREEN_MENU.rykv)
+      await openScreenWindow(page, SCREEN_MENU.mi)
+      await expect(
+        page.locator(PAGE_DIALOG).last().locator('.v-overlay--active.v-overlay--contained').first(),
+        '読み込み中の表示が出ていない',
+      ).toBeAttached({ timeout: 30000 })
+      // 2枚とも履歴に積まれてから閉じる
+      await expect.poll(() => page.evaluate(() => (history.state as Record<string, unknown>).__gkillDlgDepth)).toBe(2)
+      await page.evaluate(() => { (window as unknown as { __go_count: number }).__go_count = 0 })
+
+      await operation.close(page)
+
+      await expect(page.locator(PAGE_DIALOG), '1枚だけ閉じていない').toHaveCount(1)
+      const go_count = await page.evaluate(() => (window as unknown as { __go_count: number }).__go_count)
+      expect(go_count, '余分に戻っている').toBe(operation.go_count)
+      // 読み込みが終わってからも残っている
+      release()
+      await waitForWindowReady(page.locator(PAGE_DIALOG).first())
+      await expect(page.locator(PAGE_DIALOG), '残りのウィンドウまで閉じた').toHaveCount(1)
+    })
+  }
+})

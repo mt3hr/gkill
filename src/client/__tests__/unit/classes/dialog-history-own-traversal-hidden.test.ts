@@ -20,6 +20,8 @@ import { close_dialog_via_history, useDialogHistoryStack } from '@/classes/use-d
 let entries: Array<unknown> = [null]
 let index = 0
 const go_calls: Array<number> = []
+// 差し替える前の実装。テストの中で URL を変えるのに使う
+const original_replace_state = window.history.replaceState.bind(window.history)
 
 beforeAll(() => {
   Object.defineProperty(window.history, 'state', { configurable: true, get: () => entries[index] })
@@ -91,6 +93,37 @@ describe('ダイアログ履歴の自前の巻き戻しは後続のリスナー�
     } finally {
       window.removeEventListener('popstate', router_listener)
       outer.app.unmount()
+      await settle()
+    }
+  })
+
+  test('ダイアログを閉じる戻るは後続のリスナーに見せず、別の画面まで戻ったときは見せる', async () => {
+    const page_href = window.location.href
+    const router_listener = vi.fn()
+    window.addEventListener('popstate', router_listener)
+    const same_page = mount_dialog()
+    const other_page = mount_dialog()
+    try {
+      same_page.open.value = true
+      await settle()
+      window.history.go(-1)
+      await settle()
+      expect(same_page.open.value).toBe(false)
+      expect(router_listener).not.toHaveBeenCalled()
+
+      // 履歴の長押しなどで、ダイアログの下の画面より前まで一度に戻った
+      other_page.open.value = true
+      await settle()
+      original_replace_state(null, '', '/other-page')
+      window.history.go(-1)
+      await settle()
+      expect(other_page.open.value).toBe(false)
+      expect(router_listener).toHaveBeenCalledTimes(1)
+    } finally {
+      original_replace_state(null, '', page_href)
+      window.removeEventListener('popstate', router_listener)
+      same_page.app.unmount()
+      other_page.app.unmount()
       await settle()
     }
   })

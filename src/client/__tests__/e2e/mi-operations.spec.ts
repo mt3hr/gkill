@@ -143,6 +143,7 @@ test.describe('Mi (Task) Operations', () => {
     const response = page.waitForResponse((res) => res.url().includes('/api/update_mi'), { timeout: 30000 })
     await card.locator('.v-selection-control, .v-checkbox').first().click()
     await response
+    await expect(checkbox, '押したチェックボックスの checked が古いまま').toBeChecked()
 
     // 完了にするとデフォルトの検索条件（未チェック）から外れて一覧から消える
     // （use-mi-extract-check-state-query.ts のデフォルトは MiCheckState.uncheck）

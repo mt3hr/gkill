@@ -666,6 +666,10 @@ playing検索（Kyou付随の実行中表示 `info-base.ts` の `load_attached_t
 - ブラウザバックで最上位ダイアログを閉じる（depth比較でback/forwardを判別）
 - ブラウザフォワードではダイアログを閉じない
 - プログラマティック閉じ（Escape含む）時は履歴を巻き戻し
+- 開閉のための戻る・進む（popstate）は vue-router に見せない。見せると、列の読み込み中表示（Vuetify のオーバーレイ）が
+  出ている間に1枚閉じたとき、vue-router が戻るを取り消そうとしてもう1回戻り、残りのダイアログまで閉じる。
+  ブラウザは `window` のリスナーを登録した順に呼ぶので、`router/index.ts` が `createWebHistory()` より前に
+  `install_dialog_history_pop_listener()` を呼ぶ。URL が変わる戻る（履歴の長押しで別の画面まで戻る）は vue-router に渡す
 
 公開API:
 
@@ -675,6 +679,7 @@ playing検索（Kyou付随の実行中表示 `info-base.ts` の `load_attached_t
 | `close_dialogs_above(show)` | そのダイアログより手前に開いたダイアログを、手前から順に全部閉じる |
 | `close_dialog_via_history()` | **プログラムからダイアログを閉じるときの唯一の正しい手段**。約44のコンポーザブルが使う。`show.value = false` を直接書くと履歴とずれる |
 | `close_top_dialog()` | 最上位のダイアログだけを閉じる |
+| `install_dialog_history_pop_listener()` | popstate のリスナーを登録する。`router/index.ts` だけが、`createWebHistory()` より前に呼ぶ |
 | `reset_dialog_history()` | 履歴スタックを初期化する。ページ遷移時に使う（`navigate_to_page`）。**ポートでホストしたビューからは呼ばない** —— モジュール共有なので、並べて開いている他のウィンドウまで一斉に閉じてしまう |
 
 ### 日付・数値のロケール対応
