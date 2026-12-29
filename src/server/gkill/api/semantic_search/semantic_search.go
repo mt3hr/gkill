@@ -1028,6 +1028,8 @@ type userState struct {
 	// works は、データを作る仕事の進み具合。nil なら、まだ status.json を読んでいない
 	works        map[WorkKind]*Work
 	worksSavedAt time.Time
+	// isWorksOnDisk は、status.json を読めたか、保存できたか。true なのにファイルが無ければ、clear_cache などで消されている
+	isWorksOnDisk bool
 	// counting は、今数え直している仕事（同時に数えている数）。doneFiles は、最後に数えた後に調べ終えたファイル
 	counting  map[WorkKind]int
 	doneFiles map[WorkKind]map[string]struct{}

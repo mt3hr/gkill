@@ -126,7 +126,10 @@ func StatusOfUser(ctx context.Context, userID string) (*CacheStatus, error) {
 	}
 	state.loadWorks()
 	for kind, work := range state.works {
-		status.Works[kind] = *work
+		// 作っている途中で消されると、数え直すまで全部の数が分からない。「残り 0件」に見えるので出さない
+		if !work.CountedAt.IsZero() {
+			status.Works[kind] = *work
+		}
 	}
 	for kind := range state.counting {
 		work := status.Works[kind]
@@ -149,12 +152,22 @@ func StatusOfUser(ctx context.Context, userID string) (*CacheStatus, error) {
 }
 
 // loadWorks は前の進み具合を読む。mu を持った状態で呼ぶ。読めなければ空から始める（数え直せば済む）。
+// 読んだ後や保存した後にファイルが消されていたら、覚えていた分も捨てる（出し続けると、作り終えたように見える）。
 func (s *userState) loadWorks() {
+	path := filepath.Join(s.dir, statusFileName)
 	if s.works != nil {
-		return
+		if !s.isWorksOnDisk {
+			return
+		}
+		if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+			return
+		}
+		s.isWorksOnDisk, s.worksSavedAt = false, time.Time{}
+		clear(s.doneFiles)
 	}
 	s.works = map[WorkKind]*Work{}
-	if b, err := os.ReadFile(filepath.Join(s.dir, statusFileName)); err == nil {
+	if b, err := os.ReadFile(path); err == nil {
+		s.isWorksOnDisk = true
 		if json.Unmarshal(b, &s.works) != nil {
 			clear(s.works)
 		}
@@ -181,6 +194,8 @@ func (s *userState) saveWorks() {
 	}
 	if err != nil {
 		slog.Log(context.Background(), gkill_log.Warn, "error at save semantic cache progress", "error", fmt.Sprintf("%q", err))
+	} else {
+		s.isWorksOnDisk = true
 	}
 	s.worksSavedAt = time.Now()
 }

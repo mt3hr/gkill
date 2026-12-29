@@ -123,13 +123,82 @@ func TestWorkStartsEmptyFromBrokenFile(t *testing.T) {
 	}
 }
 
-func TestStatusOfUser(t *testing.T) {
+// サーバを動かしたまま clear_cache で消すと、ファイルだけが無くなる。
+// 覚えていた進み具合を出し続けると、データが無いのに「残り 0件」（作り終えた）に見える。
+func TestWorksAreForgottenWhenCacheIsCleared(t *testing.T) {
+	useTempSemanticDirs(t)
+	state, err := stateOfUser("testuser")
+	if err != nil {
+		t.Fatal(err)
+	}
+	works := func() map[WorkKind]Work {
+		t.Helper()
+		status, err := StatusOfUser(t.Context(), "testuser")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return status.Works
+	}
+	clearCache := func() {
+		t.Helper()
+		if err := os.RemoveAll(state.dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	state.countWork(WorkImage, Count{All: 2, Pending: 2})
+	state.addFileWork(WorkImage, []string{"a", "b"})
+	if got := works(); got[WorkImage].Total != 2 || got[WorkImage].Remaining() != 0 {
+		t.Fatalf("作り終えた後 = %+v", got)
+	}
+	clearCache()
+	if got := works(); len(got) != 0 {
+		t.Errorf("消した後 = %+v, want 空", got)
+	}
+
+	// 作っている途中で消しても、数え直すまでは件数を出さない（全部の数が分からない）
+	state.countWork(WorkImage, Count{All: 3, Pending: 3})
+	state.addFileWork(WorkImage, []string{"a"})
+	clearCache()
+	state.addFileWork(WorkImage, []string{"b"})
+	if got := works(); len(got) != 0 {
+		t.Errorf("途中で消した後 = %+v, want 空", got)
+	}
+
+	// 数え直すと、前に終えたファイルも改めて数える
+	state.countWork(WorkImage, Count{All: 3, Pending: 3})
+	state.addFileWork(WorkImage, []string{"a"})
+	if got := works()[WorkImage]; got.Total != 3 || got.Remaining() != 2 {
+		t.Errorf("数え直した後 = %+v, want 全部で3件・残り2件", got)
+	}
+}
+
+// 保存に一度も成功していない環境では、ファイルが無いのは消されたからではない。
+func TestWorksAreKeptWhenTheyCannotBeSaved(t *testing.T) {
+	notDir := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(notDir, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	state := &userState{dir: filepath.Join(notDir, "testuser")}
+	state.countWork(WorkText, Count{All: 5, Pending: 5})
+	state.addWork(WorkText, 2)
+	if got := state.work(WorkText); got.Total != 5 || got.Remaining() != 3 {
+		t.Errorf("保存できないとき = %+v, want 全部で5件・残り3件", *got)
+	}
+}
+
+func useTempSemanticDirs(t *testing.T) {
+	t.Helper()
 	origCacheDir, origToolsDir, origDisable := gkill_options.CacheDir, gkill_options.ToolsDir, gkill_options.DisableSemantic
 	t.Cleanup(func() {
 		gkill_options.CacheDir, gkill_options.ToolsDir, gkill_options.DisableSemantic = origCacheDir, origToolsDir, origDisable
 		ReleaseMemory()
 	})
 	gkill_options.CacheDir, gkill_options.ToolsDir, gkill_options.DisableSemantic = t.TempDir(), t.TempDir(), false
+}
+
+func TestStatusOfUser(t *testing.T) {
+	useTempSemanticDirs(t)
 
 	// データがまだ1つも無くても、エラーにしない
 	status, err := StatusOfUser(t.Context(), "testuser")
