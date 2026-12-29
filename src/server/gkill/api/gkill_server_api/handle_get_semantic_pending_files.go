@@ -30,12 +30,9 @@ func (g *GkillServerAPI) HandleGetSemanticPendingFiles(w http.ResponseWriter, r 
 		if err != nil {
 			return err
 		}
-		options := semantic_search.PendingFilesOptions{Kind: kind, RetryFailed: request.RetryFailed, Limit: min(request.Limit, maxSemanticPendingFiles)}
+		options := semantic_search.PendingFilesOptions{Kind: kind, RetryFailed: request.RetryFailed, Limit: min(request.Limit, semantic_search.MaxPendingFiles)}
 		if options.Limit <= 0 {
 			options.Limit = defaultSemanticPendingFiles
-		}
-		if request.CountOnly {
-			options.Limit = 0
 		}
 		if request.RecentDays > 0 {
 			options.Since = time.Now().AddDate(0, 0, -request.RecentDays)
@@ -61,8 +58,5 @@ func (g *GkillServerAPI) HandleGetSemanticPendingFiles(w http.ResponseWriter, r 
 	})
 }
 
-// defaultSemanticPendingFiles と maxSemanticPendingFiles は1回に返すファイルの数。
-const (
-	defaultSemanticPendingFiles = 500
-	maxSemanticPendingFiles     = 5000
-)
+// defaultSemanticPendingFiles は、数を指定されなかったときに返すファイルの数。
+const defaultSemanticPendingFiles = 500

@@ -40,6 +40,10 @@ type PendingFile struct {
 	Kind        FileKind
 }
 
+// MaxPendingFiles は、まだ調べていないファイルを1回に返す数の上限。
+// 1件でも返すには全部のファイルの大きさと更新日時を見るので、小分けにせず、まとめて返す。
+const MaxPendingFiles = 20000
+
 // PendingFilesOptions は探し方。
 type PendingFilesOptions struct {
 	Kind FileKind

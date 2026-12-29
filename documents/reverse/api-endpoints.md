@@ -533,7 +533,7 @@ Append-Only DAO なので「削除」も INSERT で、`is_deleted` を立てた�
 |---|---|
 | `/api/get_semantic_pending_texts` | まだベクトルの無い文を、新しい記録のものから返す（1回にデフォルト 2000 件・最大 5000 件。コード由来。`total_count` は未作成の全部の数、`all_count` は作り終えたものも含めた数）。`query` を渡すと、その検索条件に一致する記録の文だけ。`model_version` がサーバのモデルのバージョンと違う・サーバにモデルが無いときは 409（ERR000472）。`query` 無しで `remove_unused` を true にすると、使われなくなって 30 日過ぎたベクトルを先に消す。 |
 | `/api/add_semantic_vectors` | 計算したベクトルを保存する（`key` は上の応答のもの、`vector` は float32 のリトルエンディアンを base64 にしたもの）。バージョンが違えば 409（ERR000472）、長さや値が不正なら 400（ERR000469）で、1件も保存しない |
-| `/api/get_semantic_pending_files` | 中身を調べていない（または変わった）ファイルを、新しい記録のものから返す。`kind` は `document` / `image` / `audio`。`count_only` なら数だけ（`total_count` と `all_count`）を返す。ファイルの場所（`path`）は、この PC からの要求にだけ付ける |
+| `/api/get_semantic_pending_files` | 中身を調べていない（または変わった）ファイルを、新しい記録のものから返す。`kind` は `document` / `image` / `audio`。`limit` は返す数の上限（省略すると 500、最大 20000。コードの定数）で、`total_count`（残り）と `all_count`（全部）は上限に関わらず全体の数。ファイルの場所（`path`）は、この PC からの要求にだけ付ける |
 | `/api/add_semantic_files` | 調べた結果（場所ごとの部分と抜粋、読めなかった理由）を保存する。部分のベクトルは `/api/add_semantic_vectors` で別に送る |
 | `/api/get_semantic_status` | 入っているモデル・作った数・種類ごとの全部の数と残り・データの大きさ。最後に数えた値を返し、記録を全部は調べない。数え直している間は `is_counting` が true |
 | `/api/get_related_kyous` | 1つの記録の周辺。意味の近い記録・前後の時間・同じタグ・近い場所・参照を、根拠ごとに分けて返す（[ADR-0127](../adr/0127-drop-concept-clusters.md)） |

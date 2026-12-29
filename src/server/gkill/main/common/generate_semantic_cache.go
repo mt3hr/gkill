@@ -293,6 +293,9 @@ type semanticCacheGenerator struct {
 	computedCount int
 	// rejectedCount は、今の検索条件で、モデルが計算できなかった文の数
 	rejectedCount int
+	// switchWait は、種類を切り替えるたびに新しい記録と最近のファイルを調べる時間の、今回の分。lastSwitchWait は前回の分
+	switchWait     time.Duration
+	lastSwitchWait time.Duration
 }
 
 // run はルールごとに（ルールが無ければ全部の記録について）、未作成の文が無くなるまで作る。
@@ -360,6 +363,7 @@ func (g *semanticCacheGenerator) runAll(ctx context.Context, query *find.FindQue
 	}
 	isTextWanted := len(g.kinds) == 0 || slices.Contains(g.kinds, semanticCacheKindText)
 	for {
+		g.lastSwitchWait, g.switchWait = g.switchWait, 0
 		if isTextWanted {
 			if remaining, err := g.runQuery(ctx, query); err != nil {
 				return remaining, err
@@ -385,6 +389,7 @@ func (g *semanticCacheGenerator) runQuery(ctx context.Context, query *find.FindQ
 		if isFirst {
 			g.printCounting()
 		}
+		askedAt := time.Now()
 		response := &req_res.GetSemanticPendingTextsResponse{}
 		if err := g.client.post(ctx, "/api/get_semantic_pending_texts", &req_res.GetSemanticPendingTextsRequest{
 			SessionID:    g.client.SessionID,
@@ -404,6 +409,7 @@ func (g *semanticCacheGenerator) runQuery(ctx context.Context, query *find.FindQ
 		})
 		label := cli_lang.Text("記録の文", "texts of records")
 		if isFirst {
+			g.switchWait += time.Since(askedAt)
 			g.printCount(label, response.AllCount, response.TotalCount, 0)
 		}
 		if len(texts) == 0 {

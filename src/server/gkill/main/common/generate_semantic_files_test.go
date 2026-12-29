@@ -28,6 +28,8 @@ type fakeSemanticFiles struct {
 	files      []fakeFile
 	registered map[string]req_res.SemanticFile
 	asked      []string // 一覧を求められた順（種類と「最近だけか」）
+	fileLimit  int      // 1回に渡すファイルの数。0 なら全部
+	added      []string // 調べた結果を受け取った順
 }
 
 type fakeFile struct {
@@ -51,9 +53,7 @@ func (f *fakeSemanticServer) serveFiles(r *http.Request) any {
 	case "/api/get_semantic_pending_files":
 		request, response := &req_res.GetSemanticPendingFilesRequest{}, &req_res.GetSemanticPendingFilesResponse{}
 		decode(request)
-		if !request.CountOnly {
-			f.asked = append(f.asked, fmt.Sprintf("%s %t", request.Kind, request.RecentDays > 0))
-		}
+		f.asked = append(f.asked, fmt.Sprintf("%s %t", request.Kind, request.RecentDays > 0))
 		for _, file := range f.files {
 			if string(file.kind) == request.Kind && (request.RecentDays == 0 || file.isRecent) {
 				response.AllCount++
@@ -63,7 +63,7 @@ func (f *fakeSemanticServer) serveFiles(r *http.Request) any {
 				continue
 			}
 			response.TotalCount++
-			if request.CountOnly {
+			if f.fileLimit > 0 && len(response.Files) >= f.fileLimit {
 				continue
 			}
 			response.Files = append(response.Files, req_res.SemanticPendingFile{ID: file.id, Path: file.path})
@@ -74,6 +74,7 @@ func (f *fakeSemanticServer) serveFiles(r *http.Request) any {
 		decode(request)
 		for _, file := range request.Files {
 			f.registered[file.ID] = file
+			f.added = append(f.added, file.ID)
 			for _, segment := range file.Segments {
 				if f.isMissing(segment) {
 					response.MissingKeys = append(response.MissingKeys, segment.Key)
@@ -126,9 +127,13 @@ func TestGenerateSemanticFiles(t *testing.T) {
 	if len(fake.registered) != 4 || *embedded != 2 || len(fake.stored) != 2+2+2 {
 		t.Errorf("registered %d files, embedded %d images, stored %d vectors\n%s", len(fake.registered), *embedded, len(fake.stored), out)
 	}
-	// 最近の文書 → 最近の画像 → 昔の文書 → 昔の画像 → 録音
-	if order := slices.Compact(slices.Clone(fake.asked)); !slices.Equal(order, []string{"document true", "image true", "document false", "image false", "audio true", "audio false"}) {
-		t.Errorf("order = %v", order)
+	// 最近の文書 → 最近の画像 → 昔の文書 → 昔の画像
+	if !slices.Equal(fake.added, []string{"new.txt", "new.jpg", "old.txt", "old.jpg"}) {
+		t.Errorf("作った順 = %v", fake.added)
+	}
+	// 全期間の一覧は、最初に数えたときのものを使い、作る番が来ても聞き直さない
+	if !slices.Equal(fake.asked, []string{"document false", "image false", "audio false", "document true", "image true", "audio true"}) {
+		t.Errorf("一覧を求めた順 = %v", fake.asked)
 	}
 	if file := fake.registered["new.txt"]; file.Status != "ok" || file.Segments[0].Locator != "line:1" || file.Segments[0].Excerpt != "最近の文書の中身です" {
 		t.Errorf("new.txt = %+v", file)
@@ -164,6 +169,7 @@ func TestGenerateSemanticFilesPrintsWholeCounts(t *testing.T) {
 	want := []string{
 		"件数を数えています", "画像と動画 全 2 件のうち、残り 2 件", // ファイルの数
 		"件数を数えています", // 記録の文の数
+		"まだ作っていない最近 30 日の画像と動画をサーバに問い合わせています",
 		"画像と動画を、最近 30 日のものから作ります", "画像と動画 全 2 件のうち、残り 1 件",
 		"画像と動画を作ります", "画像と動画 全 2 件のうち、残り 0 件",
 	}
@@ -186,9 +192,81 @@ func TestGenerateSemanticFilesTakesTurns(t *testing.T) {
 	if len(fake.registered) != len(fake.files) {
 		t.Errorf("registered %d / %d files", len(fake.registered), len(fake.files))
 	}
-	order := slices.Compact(slices.Clone(fake.asked))
-	if len(order) < 8 || order[0] != "document true" || order[1] != "image true" || !slices.Contains(order[6:], "document true") {
-		t.Errorf("order = %v", order)
+	first, last := slices.Index(fake.added, "new.jpg"), len(fake.added)-1
+	if first < 0 || first > 2*semanticFilesPerBatch || !strings.HasSuffix(fake.added[last], ".txt") {
+		t.Errorf("文書の途中で画像に移っていない: %v", fake.added)
+	}
+	// 種類を何度切り替えても、全期間の一覧は1回しか求めない。最近の一覧は、番が来るたびに求める
+	count := func(want string) (count int) {
+		for _, asked := range fake.asked {
+			if asked == want {
+				count++
+			}
+		}
+		return count
+	}
+	if whole, recent := count("document false"), count("document true"); whole != 1 || recent < 2 {
+		t.Errorf("一覧を求めた回数: 全期間 %d 回, 最近 %d 回\n%v", whole, recent, fake.asked)
+	}
+}
+
+// 一覧に入りきらない分は受け取り直して全部作り、時間のたった一覧も受け取り直す。
+func TestGenerateSemanticFilesAsksForNextList(t *testing.T) {
+	for name, c := range map[string]struct {
+		fileLimit int
+		age       time.Duration
+		wantAsked int
+	}{
+		"一覧に全部入る":    {0, 0, 1},
+		"1件ずつしか入らない": {1, 0, 3}, // old.jpg・a.jpg・b.jpg
+		"一覧が古くなった":   {0, 2 * semanticFileListTime, 2},
+	} {
+		fake, generator, _, _ := newFakeFileServer(t)
+		picture := fake.files[2] // old.jpg
+		fake.files = []fakeFile{picture, {id: "a.jpg", path: picture.path, kind: picture.kind}, {id: "b.jpg", path: picture.path, kind: picture.kind}}
+		fake.fileLimit = c.fileLimit
+		generator.kinds, generator.files.stageTime = []string{"image"}, time.Minute
+		if err := generator.countFiles(t.Context(), nil); err != nil {
+			t.Fatal(err)
+		}
+		list := generator.files.lists[semanticFileStage{kind: semantic_search.FileKindImage}]
+		list.receivedAt = list.receivedAt.Add(-c.age)
+		if _, err := generator.runFiles(t.Context(), nil); err != nil {
+			t.Fatal(err)
+		}
+		asked := 0
+		for _, a := range fake.asked {
+			if a == "image false" {
+				asked++
+			}
+		}
+		if asked != c.wantAsked || len(fake.registered) != 3 {
+			t.Errorf("%s: 一覧を求めた回数 = %d, want %d。作ったファイル %d 件", name, asked, c.wantAsked, len(fake.registered))
+		}
+	}
+}
+
+// 残り時間には、計算だけでなく、一覧を受け取り直す時間と、種類を切り替えるたびに調べる時間も入れる。
+func TestRemainingTimeIncludesWaits(t *testing.T) {
+	const kind = semantic_search.FileKindImage
+	for name, c := range map[string]struct {
+		pending    int
+		perFile    time.Duration
+		switchWait time.Duration
+		want       time.Duration
+	}{
+		"今の一覧で終わる":          {60, time.Second, time.Minute, time.Minute},
+		"一覧に入りきらない（2回受け取る）": {2 * semantic_search.MaxPendingFiles, 10 * time.Millisecond, 0, 400*time.Second + 2*3*time.Minute},
+		"一覧が古くなる（2回受け取る）":   {7200, time.Second, 0, 2*time.Hour + 2*3*time.Minute},
+		"切り替え8回と一覧2回":       {7200, time.Second, time.Minute, 2*time.Hour + 2*3*time.Minute + 8*time.Minute},
+	} {
+		generator := &semanticCacheGenerator{lastSwitchWait: c.switchWait, files: &semanticFileGenerator{
+			counts:    map[semantic_search.FileKind]semantic_search.Count{kind: {Pending: c.pending}},
+			listWaits: map[semantic_search.FileKind]time.Duration{kind: 3 * time.Minute},
+		}}
+		if got := generator.remainingTime(kind, semanticFilePace{spent: 10 * c.perFile, files: 10}); got != c.want {
+			t.Errorf("%s: %s, want %s", name, got, c.want)
+		}
 	}
 }
 

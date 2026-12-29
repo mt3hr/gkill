@@ -32,6 +32,11 @@ import (
 const (
 	// semanticRecentDays は「最近」のファイルとして先に作る日数
 	semanticRecentDays = 30
+	// semanticFileListTime は、サーバから受け取った全期間の一覧を使い回す時間。一覧を作るには、サーバが全部のファイルの大きさと
+	// 更新日時を見るので、ファイルが多いと数分かかる。その間に増えた記録は「最近」の一覧で見つかる
+	semanticFileListTime = time.Hour
+	// semanticFilesPerExtractor 件ごとに、ファイルを調べる部品を片付ける（PDF を読む部品が、数百 MB のメモリーを使う）
+	semanticFilesPerExtractor = 500
 	// semanticFilesPerBatch は、調べた結果をまとめてサーバへ送るファイルの数
 	semanticFilesPerBatch = 16
 	// semanticImagesPerSend は、計算した画像をまとめてサーバへ送る数。ページの多い PDF が続くと1つのまとまりに
@@ -43,12 +48,36 @@ const (
 	semanticMaxEngineFailures = 3
 )
 
-// semanticFileStages は、ファイルを作る順。1つの種類が多くて時間内に終わらなければ、次の種類へ移り、最後まで行ったら最初へ戻る
-// （画像が何万枚もあっても、録音や昔の文書に順番が回るように）。
-var semanticFileStages = []struct {
+// semanticFileStage は、続けて作るファイルの種類と範囲。recentDays が 0 なら全期間。
+type semanticFileStage struct {
 	kind       semantic_search.FileKind
 	recentDays int
-}{
+}
+
+func (s semanticFileStage) label() string {
+	if s.recentDays > 0 {
+		return fmt.Sprintf(cli_lang.Text("最近 %d 日の%s", "%[2]s from the last %[1]d days"), s.recentDays, semanticFileKindLabel(s.kind))
+	}
+	return semanticFileKindLabel(s.kind)
+}
+
+// semanticFileList は、サーバから受け取った、まだ作っていないファイルの一覧のうち、手を付けていない分。
+type semanticFileList struct {
+	files []req_res.SemanticPendingFile
+	// remaining は、一覧に入りきらなかったものも含めた残りの数
+	remaining  int
+	receivedAt time.Time
+}
+
+// semanticFilePace は、ファイルを作るのにかかった時間と、その数。
+type semanticFilePace struct {
+	spent time.Duration
+	files int
+}
+
+// semanticFileStages は、ファイルを作る順。1つの種類が多くて時間内に終わらなければ、次の種類へ移り、最後まで行ったら最初へ戻る
+// （画像が何万枚もあっても、録音や昔の文書に順番が回るように）。
+var semanticFileStages = []semanticFileStage{
 	{semantic_search.FileKindDocument, semanticRecentDays},
 	{semantic_search.FileKindImage, semanticRecentDays},
 	{semantic_search.FileKindDocument, 0},
@@ -197,6 +226,10 @@ type semanticFileGenerator struct {
 	// prepareWorkers は imageEmbedder.prepareWorkers。nil なら、計算している間は準備しない
 	prepareWorkers func() int
 
+	// lists は、受け取った一覧の残り。listWaits は、全期間の一覧を受け取るのにかかった時間
+	lists     map[semanticFileStage]*semanticFileList
+	listWaits map[semantic_search.FileKind]time.Duration
+
 	// done は、この実行で調べ終えた記録（計算に失敗して残ったものを、何度もやり直さない）
 	done map[string]struct{}
 	// counts は、種類ごとの全部の数と残りの数。「最近のものだけ」を作っている間も、出すのは全体の数にする
@@ -221,26 +254,72 @@ func (g *semanticCacheGenerator) pendingFiles(ctx context.Context, request *req_
 	return response, semanticResponseError(path, response.Errors)
 }
 
-// countFiles は、作る種類のファイルを全部数えて出す。
+// fetchFileList は、まだ作っていないファイルの一覧をサーバから受け取り、覚えておく。
+func (g *semanticCacheGenerator) fetchFileList(ctx context.Context, stage semanticFileStage, query *find.FindQuery) error {
+	startedAt := time.Now()
+	response, err := g.pendingFiles(ctx, &req_res.GetSemanticPendingFilesRequest{
+		Kind: string(stage.kind), RecentDays: stage.recentDays, Query: query, Limit: semantic_search.MaxPendingFiles,
+	})
+	if err != nil {
+		return err
+	}
+	list := &semanticFileList{files: response.Files, remaining: response.TotalCount, receivedAt: time.Now()}
+	// この回に調べ終えたのに一覧に残っているもの（読めなかったもの）は、残りに数えない
+	g.dropDone(list)
+	g.files.lists[stage] = list
+	if stage.recentDays > 0 {
+		g.switchWait += time.Since(startedAt)
+		return nil
+	}
+	g.files.listWaits[stage.kind] = time.Since(startedAt)
+	g.files.counts[stage.kind] = semantic_search.Count{All: response.AllCount, Pending: list.remaining}
+	return nil
+}
+
+// dropDone は、一覧から、この実行で調べ終えたものを除く（最近のものは、全期間の一覧にも入っている）。
+func (g *semanticCacheGenerator) dropDone(list *semanticFileList) {
+	before := len(list.files)
+	list.files = slices.DeleteFunc(list.files, func(file req_res.SemanticPendingFile) bool {
+		_, isDone := g.files.done[file.ID]
+		return isDone
+	})
+	list.remaining = max(len(list.files), list.remaining-(before-len(list.files)))
+}
+
+// countFiles は、作る種類のファイルを全部数えて出す。受け取った一覧は、そのまま作るのに使う。
 func (g *semanticCacheGenerator) countFiles(ctx context.Context, query *find.FindQuery) error {
 	if g.files == nil {
 		return nil
 	}
 	g.files.counts = map[semantic_search.FileKind]semantic_search.Count{}
+	g.files.lists = map[semanticFileStage]*semanticFileList{}
+	g.files.listWaits = map[semantic_search.FileKind]time.Duration{}
 	kinds := slices.DeleteFunc(slices.Clone(semanticFileKinds), func(kind semantic_search.FileKind) bool { return !g.wants(kind) })
 	if len(kinds) == 0 {
 		return nil
 	}
 	g.printCounting()
 	for _, kind := range kinds {
-		response, err := g.pendingFiles(ctx, &req_res.GetSemanticPendingFilesRequest{Kind: string(kind), Query: query, CountOnly: true})
-		if err != nil {
+		if err := g.fetchFileList(ctx, semanticFileStage{kind: kind}, query); err != nil {
 			return err
 		}
-		g.files.counts[kind] = semantic_search.Count{All: response.AllCount, Pending: response.TotalCount}
-		g.printCount(semanticFileKindLabel(kind), response.AllCount, response.TotalCount, 0)
+		count := g.files.counts[kind]
+		g.printCount(semanticFileKindLabel(kind), count.All, count.Pending, 0)
 	}
 	return nil
+}
+
+// remainingTime は、kind の残りを作り終えるまでの時間の目安。計算のほかに、一覧を受け取り直す時間と、
+// 種類を切り替えるたびに新しい記録を調べる時間も入れる（ファイルが多いと、計算より長いことがある）。
+func (g *semanticCacheGenerator) remainingTime(kind semantic_search.FileKind, pace semanticFilePace) time.Duration {
+	if pace.files == 0 {
+		return 0
+	}
+	pending := g.files.counts[kind].Pending
+	computing := pace.spent / time.Duration(pace.files) * time.Duration(pending)
+	lists := max(time.Duration(pending/semantic_search.MaxPendingFiles), computing/semanticFileListTime)
+	switches := computing / semanticFileStageTime
+	return computing + lists*g.files.listWaits[kind] + switches*max(g.switchWait, g.lastSwitchWait)
 }
 
 // runFiles は、どの種類も残りが無くなるまで作る。文の見直しが要るころになったら isMore = true で戻る。
@@ -256,8 +335,9 @@ func (g *semanticCacheGenerator) runFiles(ctx context.Context, query *find.FindQ
 			continue
 		}
 		startedAt := time.Now()
+		pace := semanticFilePace{}
 		for isFirst := true; ; isFirst = false {
-			remaining, err := g.runFileStage(ctx, stage.kind, stage.recentDays, query, startedAt.Add(g.files.stageTime), isFirst)
+			remaining, err := g.runFileStage(ctx, stage, query, startedAt.Add(g.files.stageTime), isFirst, &pace)
 			if err != nil {
 				return false, err
 			}
@@ -280,43 +360,42 @@ func (g *semanticCacheGenerator) wants(kind semantic_search.FileKind) bool {
 	return len(g.kinds) == 0 || slices.Contains(g.kinds, string(kind))
 }
 
-// runFileStage は、サーバから受け取った一覧のファイルを作り、残っている数を返す。
-func (g *semanticCacheGenerator) runFileStage(ctx context.Context, kind semantic_search.FileKind, recentDays int, query *find.FindQuery, until time.Time, isFirst bool) (int, error) {
-	response, err := g.pendingFiles(ctx, &req_res.GetSemanticPendingFilesRequest{
-		Kind: string(kind), RecentDays: recentDays, Query: query, Limit: len(g.files.done) + 500,
-	})
-	if err != nil {
-		return 0, err
+// runFileStage は、サーバから受け取った一覧のファイルを semanticFilesPerExtractor 件まで作り、残っている数を返す。
+// 一覧が無いか、古くなったか、使い切ったときは受け取り直す。
+func (g *semanticCacheGenerator) runFileStage(ctx context.Context, stage semanticFileStage, query *find.FindQuery, until time.Time, isFirst bool, pace *semanticFilePace) (int, error) {
+	kind := stage.kind
+	list := g.files.lists[stage]
+	if list != nil {
+		g.dropDone(list)
 	}
-	files := slices.DeleteFunc(response.Files, func(file req_res.SemanticPendingFile) bool {
-		_, isDone := g.files.done[file.ID]
-		return isDone
-	})
-	// この回に調べ終えたのに一覧に残っているもの（読めなかったもの）は、残りに数えない
-	total := max(len(files), response.TotalCount-(len(response.Files)-len(files)))
-	if recentDays == 0 {
-		g.files.counts[kind] = semantic_search.Count{All: response.AllCount, Pending: total}
+	isUsedUp := list != nil && len(list.files) == 0 && list.remaining > 0
+	// 最近のものは、新しい記録を見つけるためなので、順番が来るたびに受け取り直す
+	if list == nil || isUsedUp || (isFirst && stage.recentDays > 0) || time.Since(list.receivedAt) >= semanticFileListTime {
+		fmt.Fprintf(g.out, cli_lang.Text("%s: まだ作っていない%sをサーバに問い合わせています（ファイルが多いと数分かかります）\n", "%s: asking the server for %s that are not prepared yet (this takes minutes with many files)\n"), g.userID, stage.label())
+		if err := g.fetchFileList(ctx, stage, query); err != nil {
+			return 0, err
+		}
+		list = g.files.lists[stage]
 	}
-	if len(files) == 0 {
+	if len(list.files) == 0 {
 		return 0, nil
 	}
+	files := list.files[:min(len(list.files), semanticFilesPerExtractor)]
 	label := semanticFileKindLabel(kind)
-	if isFirst && recentDays > 0 {
-		fmt.Fprintf(g.out, cli_lang.Text("%s: %sを、最近 %d 日のものから作ります\n", "%s: preparing %s from the last %d days\n"), g.userID, label, recentDays)
+	if isFirst && stage.recentDays > 0 {
+		fmt.Fprintf(g.out, cli_lang.Text("%s: %sを、最近 %d 日のものから作ります\n", "%s: preparing %s from the last %d days\n"), g.userID, label, stage.recentDays)
 	} else if isFirst {
 		fmt.Fprintf(g.out, cli_lang.Text("%s: %sを作ります\n", "%s: preparing %s\n"), g.userID, label)
 	}
 
-	// PDF を読む部品は数百 MB のメモリーを使うので、この一覧が終わったら片付ける
 	extractor := g.files.newExtractor(1)
 	defer closeExtractor(ctx, extractor)
-	startedAt, processed := time.Now(), 0
 	batches := slices.Collect(slices.Chunk(files, semanticFilesPerBatch))
 	// next は、計算している間に進めておく、次のまとまりの準備
 	next := g.startPreparation(ctx, kind, batches[0], g.parallelism())
 	defer func() { next.close(ctx) }()
 	for i, batch := range batches {
-		doneBefore := len(g.files.done)
+		doneBefore, startedAt := len(g.files.done), time.Now()
 		current := next
 		err := g.finishPreparation(ctx, extractor, current)
 		if err == nil {
@@ -332,12 +411,15 @@ func (g *semanticCacheGenerator) runFileStage(ctx context.Context, kind semantic
 		count.Pending = max(0, count.Pending-(len(g.files.done)-doneBefore))
 		g.files.counts[kind] = count
 		if err != nil {
-			return total - processed, err
+			return list.remaining, err
 		}
-		processed += len(batch)
-		g.printProgress(label, count.All, count.Pending, time.Since(startedAt)/time.Duration(processed)*time.Duration(count.Pending))
+		list.files = list.files[len(batch):]
+		list.remaining -= len(batch)
+		pace.spent += time.Since(startedAt)
+		pace.files += len(batch)
+		g.printProgress(label, count.All, count.Pending, g.remainingTime(kind, *pace))
 		if g.isTimeUp() {
-			return total - processed, errSemanticTimeLimit
+			return list.remaining, errSemanticTimeLimit
 		}
 		if !g.wants(kind) {
 			return 0, nil
@@ -346,7 +428,7 @@ func (g *semanticCacheGenerator) runFileStage(ctx context.Context, kind semantic
 			break
 		}
 	}
-	return total - processed, nil
+	return list.remaining, nil
 }
 
 // computeFiles は、ファイルを調べた結果を登録し、まだベクトルの無い文と画像だけを計算して送る。
