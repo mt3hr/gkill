@@ -117,7 +117,6 @@ const {
 
     // Business logic
     reload_cloned_application_config,
-    cancel_pending_changes,
     update_application_config,
     reload_repositories,
 
@@ -136,5 +135,5 @@ const {
     errorMessageRelayHandlers,
 } = useSimpleApplicationConfigView({ props, emits })
 
-defineExpose({ reload_cloned_application_config, cancel_pending_changes })
+defineExpose({ reload_cloned_application_config })
 </script>

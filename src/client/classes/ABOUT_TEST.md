@@ -82,7 +82,7 @@ Vitest
 | `src/client/__tests__/unit/classes/foldable-struct-check.test.ts` | チェック状態をツリーへ単一スキャンで適用すること（旧実装との等価性） |
 | `src/client/__tests__/unit/classes/use-context-menu-position.test.ts` | コンテキストメニューの表示位置（Vuetify の実測配置へ委ねるための状態管理） |
 | `src/client/__tests__/unit/classes/dialog-autofocus.test.ts` | ダイアログを開いたときにカーソルを載せる入力欄の選定規則（チェックボックス・読み取り専用・非表示を除く） |
-| `src/client/__tests__/unit/classes/use-application-config-view.test.ts` | 設定画面。子ダイアログの適用で props を書き換えないこと、キャンセルで言語・テーマ・期間が開いた時点へ戻ること |
+| `src/client/__tests__/unit/classes/use-application-config-view.test.ts` | 設定画面。子ダイアログの適用で props を書き換えないこと、キャンセルで言語・テーマ・期間が開いた時点へ戻ること、閉じて画面が外れるのと同時でも戻ること、「適用」が成功した後は戻らないこと、言語の Cookie は「適用」が成功して変わっていたときだけ書くこと |
 | `src/client/__tests__/unit/classes/use-kyou-list-view-dialog.test.ts` | 一覧ダイアログ。20件のイベント中継と、自分で記録詳細ダイアログをホストする経路 |
 | `src/client/__tests__/unit/classes/mi-board-struct.test.ts` | ボードツリーへのボードの存在判定と追加（何度実行しても重複しない、空文字スキップ、子配列の初期化） |
 | `src/client/__tests__/unit/classes/mi-board-column-layout.test.ts` | ボードの列見出しの高さ定数が CSS と一致すること（2か所で管理している値の食い違いの検出） |
@@ -129,7 +129,7 @@ Vitest
 | `src/client/__tests__/unit/classes/kyou-detail-pane-attached-source-scan.test.ts` | 詳細ペインが付随データを出す処理のつながりをソーススキャンで確かめる |
 | `src/client/__tests__/unit/classes/theme-color.test.ts` | PWA の manifest の `theme_color` が、ライト・ダークとも上のバーと同じこと（Android Chrome が画面の一番下をこの色で塗る）。サーバがテーマに合った manifest を選べるように、Cookie の名前とファイル名が Go 側とそろい、manifest の取得に Cookie が付くこと。端末の通知バーの色（`<meta name="theme-color">`）が、画面の上のバーの色と同じになること。テーマの切り替えと、戻したとき。Android アプリが画面の下の部分に使う背景色（`data-background`）も変わること。最初の色（`index.html`）がライトテーマのバーと同じこと、`main.ts` が最初の await より前に色を合わせること |
 | `src/client/__tests__/unit/classes/google-map-locale.test.ts` | 地図へ渡す表示言語と地域。言語タグから地域を取ること（`ja-JP` → `JP`、数値の地域は採らない）、ロケールが `Ref` でもただの文字列でも読めること、取れないときに `undefined` ではなく空文字・`ja` になること |
-| `src/client/__tests__/unit/classes/choose-ui-locale.test.ts` | 画面の表示言語の決め方。設定で選んだ言語（Cookie）が先、無ければ `en-US` のような地域付きのブラウザの言語から主言語を取り、7言語のどれでも Windows の言語に合う言語で開くこと、繁体字の中国語も zh で開くこと、どれにも当たらなければ英語。以前は Cookie が無いと `ja` を書き込んでいて、英語の PC でも必ず日本語で開いた |
+| `src/client/__tests__/unit/classes/choose-ui-locale.test.ts` | 画面の表示言語の決め方。設定で選んだ言語（Cookie）が先、無ければ `en-US` のような地域付きのブラウザの言語から主言語を取り、7言語のどれでも Windows の言語に合う言語で開くこと、繁体字の中国語も zh で開くこと、どれにも当たらなければ英語。以前は Cookie が無いと `ja` を書き込んでいて、英語の PC でも必ず日本語で開いた。`set_locale` は、文言の読み込み中に別の言語へ変えたら、最後に選んだ言語になること |
 | `src/client/__tests__/unit/classes/google-map-options-source-scan.test.ts` | 地図を描くビューが表示言語と地域をローダへ渡していることをソーススキャンで確かめる。渡さないと読み込み URL に `undefined` が入り、ラベルが表示言語に従わない。ローダは最初の1回だけを採るので、2つの地図が同じ1実装から値を取っていることも確かめる |
 | `src/client/__tests__/unit/classes/service-worker-webmanifest-route-source-scan.test.ts` | PWA の manifest 専用ルートが `precacheAndRoute` より先に登録され、ネットワークを先に見る戦略になっていること。後ろにあると precache の古い manifest が返り続け、theme_color やアイコンを変えても端末へ永久に届かない |
 | `src/client/__tests__/unit/classes/tx-bundle-source-scan.test.ts` | 複数書き込みの保存経路（`use-add-*-view` / `use-edit-*-view` / リポスト作成 / 連鎖削除）が `run_in_tx` を通し、Kyou の add_*/update_* ごとに `tx_id` を付けていること（ADR-0410）。トランザクションを使わずに Kyou を書くのはチェック切り替え・打刻終了の単発書き込み4本の許可リストに限る。守られていなくても型検査も既存テストも通ったまま「本体だけ書けてタグが無い記録」が残るのでスキャンで検査する |

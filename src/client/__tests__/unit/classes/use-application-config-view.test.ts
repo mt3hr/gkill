@@ -35,7 +35,8 @@ vi.mock('@/classes/delete-gkill-cache', () => ({
     delete_gkill_config_cache: vi.fn().mockResolvedValue(undefined),
 }))
 
-import { nextTick, reactive } from 'vue'
+import { mount } from '@vue/test-utils'
+import { defineComponent, nextTick, reactive } from 'vue'
 import router from '@/router'
 import { GkillErrorCodes } from '@/classes/api/message/gkill_error'
 import { ApplicationConfig } from '@/classes/datas/config/application-config'
@@ -303,7 +304,6 @@ describe('cancel_pending_changes', () => {
         cancel_pending_changes()
         await nextTick()
         expect(set_locale_mock, 'キャンセルでロケールが戻らない').toHaveBeenLastCalledWith('ja')
-        expect(props.gkill_api.set_locale_name_to_cookie).toHaveBeenLastCalledWith('ja')
     })
 
     test('変えていなければ何もしない', async () => {
@@ -314,6 +314,89 @@ describe('cancel_pending_changes', () => {
         await nextTick()
         expect(set_locale_mock).not.toHaveBeenCalled()
         expect(theme_stub.global.name.value).toBe('gkill_theme')
+    })
+})
+
+describe('閉じて画面が外れたとき', () => {
+    // 設定ダイアログは閉じると設定画面を外す。「戻る」では値を戻す処理と同じ瞬間に外れるので、
+    // あとから動く watcher に戻すのを任せると、テーマも言語も選んだまま残る
+    function mount_view(props: ReturnType<typeof createProps>) {
+        let view: ReturnType<typeof useApplicationConfigView> | null = null
+        const wrapper = mount(defineComponent({
+            setup() {
+                view = useApplicationConfigView({ props, emits: noop_emits })
+                return () => null
+            },
+        }))
+        return { view: view!, wrapper }
+    }
+
+    test('「適用」していないテーマと言語を、開いた時点へ戻す', async () => {
+        const { view, wrapper } = mount_view(createProps())
+        view.use_dark_theme.value = true
+        view.locale_name.value = 'en'
+        await nextTick()
+        expect(theme_stub.global.name.value).toBe('gkill_dark_theme')
+        expect(set_locale_mock).toHaveBeenLastCalledWith('en')
+
+        wrapper.unmount()
+        expect(theme_stub.global.name.value, '閉じてもテーマが戻らない').toBe('gkill_theme')
+        expect(set_locale_mock, '閉じても言語が戻らない').toHaveBeenLastCalledWith('ja')
+    })
+
+    test('「適用」が成功したあとは、読み直す前に閉じても、適用した内容のまま', async () => {
+        const props = createProps()
+        const { view, wrapper } = mount_view(props)
+        view.use_dark_theme.value = true
+        view.locale_name.value = 'en'
+        vi.useFakeTimers()
+        void view.update_application_config()
+        await vi.advanceTimersByTimeAsync(0)
+        vi.useRealTimers()
+
+        wrapper.unmount()
+        expect(theme_stub.global.name.value).toBe('gkill_dark_theme')
+        expect(set_locale_mock).toHaveBeenLastCalledWith('en')
+        expect(props.gkill_api.set_locale_name_to_cookie).toHaveBeenCalledWith('en')
+    })
+})
+
+describe('選んだ言語を覚える時点', () => {
+    async function apply(view: ReturnType<typeof useApplicationConfigView>): Promise<void> {
+        vi.useFakeTimers()
+        void view.update_application_config()
+        await vi.advanceTimersByTimeAsync(0)
+        vi.useRealTimers()
+    }
+
+    test('選んだだけでは覚えず、「適用」が成功したときに覚える', async () => {
+        const props = createProps()
+        const view = useApplicationConfigView({ props, emits: noop_emits })
+        view.locale_name.value = 'en'
+        await nextTick()
+        expect(props.gkill_api.set_locale_name_to_cookie, '「適用」の前に覚えると、ページを読み直したときに残る').not.toHaveBeenCalled()
+
+        await apply(view)
+        expect(props.gkill_api.set_locale_name_to_cookie.mock.calls).toEqual([['en']])
+    })
+
+    test('「適用」が失敗したら覚えない', async () => {
+        const props = createProps()
+        props.gkill_api.update_application_config.mockResolvedValue({ messages: [], errors: [{ error_code: 'ERR' }] })
+        const view = useApplicationConfigView({ props, emits: noop_emits })
+        view.locale_name.value = 'en'
+        await apply(view)
+        expect(props.gkill_api.set_locale_name_to_cookie).not.toHaveBeenCalled()
+    })
+
+    // 選んでいない人は、ブラウザの言語に合わせて開く（choose_ui_locale）。覚えると合わせなくなる
+    test('言語を変えずに「適用」したときは覚えない', async () => {
+        const props = createProps()
+        const view = useApplicationConfigView({ props, emits: noop_emits })
+        view.use_dark_theme.value = true
+        await apply(view)
+        expect(props.gkill_api.update_application_config).toHaveBeenCalledTimes(1)
+        expect(props.gkill_api.set_locale_name_to_cookie).not.toHaveBeenCalled()
     })
 })
 
@@ -347,22 +430,32 @@ describe('reload_cloned_application_config', () => {
         expect(view.rykv_default_period.value).toBe(-1)
     })
 
-    test('開き直したあとのキャンセルは開き直した時点へ戻す', async () => {
+    test('開いた後に届いた設定でテーマが変わったら、キャンセルではそのテーマへ戻す', async () => {
         const props = createProps()
         const view = useApplicationConfigView({ props, emits: noop_emits })
 
-        // 1回目: ダークテーマにして開き直す（開き直しは適用ではないので、テーマは適用されたまま）
-        view.use_dark_theme.value = true
-        await nextTick()
+        // 画面が、届いた設定のテーマにしてから props を差し替える
+        theme_stub.global.name.value = 'gkill_dark_theme'
         await view.reload_cloned_application_config()
-        expect(theme_stub.global.name.value).toBe('gkill_dark_theme')
+        expect(view.use_dark_theme.value).toBe(true)
 
-        // 2回目: 明るいテーマへ戻してキャンセル → 開き直した時点（ダーク）に戻る
         view.use_dark_theme.value = false
-        await nextTick()
         view.cancel_pending_changes()
-        await nextTick()
         expect(theme_stub.global.name.value).toBe('gkill_dark_theme')
+    })
+
+    // 選んだ値を「開いた時点」として覚え直すと、キャンセルしても戻らず、「適用」しても変えていない扱いになる
+    test('テーマと言語を選んでいる途中で設定が届き直しても、開いた時点の値を覚えている', async () => {
+        const props = createProps()
+        const view = useApplicationConfigView({ props, emits: noop_emits })
+        view.use_dark_theme.value = true
+        view.locale_name.value = 'en'
+        await view.reload_cloned_application_config()
+        expect([view.use_dark_theme.value, view.locale_name.value], '選んだ値が消えた').toEqual([true, 'en'])
+
+        view.cancel_pending_changes()
+        expect(theme_stub.global.name.value).toBe('gkill_theme')
+        expect(set_locale_mock).toHaveBeenLastCalledWith('ja')
     })
 })
 

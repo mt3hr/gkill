@@ -1,5 +1,5 @@
 import { i18n, set_locale } from '@/i18n'
-import { computed, nextTick, type Ref, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, type Ref, ref, watch } from 'vue'
 import { ApplicationConfig } from '@/classes/datas/config/application-config'
 import { GetMiBoardRequest } from '@/classes/api/req_res/get-mi-board-request'
 import { UpdateApplicationConfigRequest } from '@/classes/api/req_res/update-application-config-request'
@@ -105,7 +105,8 @@ export function useApplicationConfigView(options: {
     let navigate_after_apply = false
 
     // ロケールとダークテーマは入力の都度プレビューする（見せないと選べない）。
-    // 「適用」を押さずに閉じたときは開いた時点の状態へ戻すので、そのために覚えておく
+    // 「適用」を押さずに閉じたときは開いた時点の状態へ戻すので、そのために覚えておく。
+    // 閉じると画面ごと外れるので、×・キャンセル・Escape・「戻る」のどれで閉じても onBeforeUnmount が戻す
     const locale_name_on_open: Ref<'ja' | 'en' | 'zh' | 'ko' | 'es' | 'fr' | 'de'> = ref(locale_name.value)
     const use_dark_theme_on_open: Ref<boolean> = ref(use_dark_theme.value)
 
@@ -117,6 +118,8 @@ export function useApplicationConfigView(options: {
     // 画面は、このフラグが立っている間「まだ保存されていません」を出す（子の「適用」で保存し終えたと思われないように）
     const has_pending_child_edits: Ref<boolean> = ref(false)
 
+    onBeforeUnmount(() => cancel_pending_changes())
+
     // ── Watchers ──
     watch(() => props.application_config, async () => {
         if (has_pending_child_edits.value) {
@@ -125,6 +128,7 @@ export function useApplicationConfigView(options: {
         await reload_cloned_application_config()
     })
 
+    // flush: 'sync' は、画面が外れる瞬間に値を戻しても動くようにするため（デフォルトだと動く前に止まる）
     watch(() => locale_name.value, async () => {
         let locale: 'ja' | 'en' | 'zh' | 'ko' | 'es' | 'fr' | 'de'
         switch (locale_name.value) {
@@ -140,9 +144,8 @@ export function useApplicationConfigView(options: {
             default:
                 locale = 'ja'
         }
-        props.gkill_api.set_locale_name_to_cookie(locale)
         await set_locale(locale)
-    })
+    }, { flush: 'sync' })
 
     watch(() => is_checked_use_rykv_period.value, () => {
         // 保存済みの日数を復元しているだけのときはデフォルト値で上書きしない
@@ -173,7 +176,7 @@ export function useApplicationConfigView(options: {
         } else {
             theme.global.name.value = 'gkill_theme'
         }
-    })
+    }, { flush: 'sync' })
 
     // ── Computed ──
     const urlog_bookmarklet = computed(() => {
@@ -293,11 +296,15 @@ javascript: (function () {
         navigate_after_apply = false
 
         // ロケールとテーマは ApplicationConfig ではなく「いま使われているもの」を基準にする。
-        // 前回キャンセルで戻してあるので、実際に使われている値に合わせ直せばよい
-        locale_name.value = i18n.global.locale
-        use_dark_theme.value = theme.global.name.value === 'gkill_dark_theme'
-        locale_name_on_open.value = locale_name.value
-        use_dark_theme_on_open.value = use_dark_theme.value
+        // 選んでいる途中のものは触らない。選んだ値を開いた時点の値として覚え直すと、キャンセルで戻せなくなる
+        if (locale_name.value === locale_name_on_open.value) {
+            locale_name.value = i18n.global.locale
+            locale_name_on_open.value = locale_name.value
+        }
+        if (use_dark_theme.value === use_dark_theme_on_open.value) {
+            use_dark_theme.value = theme.global.name.value === 'gkill_dark_theme'
+            use_dark_theme_on_open.value = use_dark_theme.value
+        }
 
         // watcher(pre flush)を消化してからフラグを下ろす
         await nextTick()
@@ -308,8 +315,7 @@ javascript: (function () {
 
     /**
      * 「適用」を押さずに閉じたときに、プレビューだけしていた変更を開く前の状態へ戻す。
-     * ×・Escape・キャンセルのどれで閉じても呼ばれるよう、
-     * application-config-dialog.vue の hide() から呼ぶ。
+     * ダイアログの hide() からは呼ばない。「戻る」と Escape は hide() を通らずに閉じる。
      */
     function cancel_pending_changes(): void {
         // 同じ値の代入では watcher が動かないので、戻す必要があるときだけ実際に走る
@@ -376,6 +382,8 @@ javascript: (function () {
         // 入れ忘れるとJSONから欠落し、サーバ側でゼロ値に戻って保存される
         application_config.show_tutorial_on_startup = cloned_application_config.value.show_tutorial_on_startup
 
+        const locale_name_to_save = locale_name.value
+
         const req = new UpdateApplicationConfigRequest()
         req.application_config = application_config
 
@@ -388,6 +396,13 @@ javascript: (function () {
             emits('received_messages', res.messages)
         }
         props.gkill_api.set_default_page_to_cookie(application_config.default_page)
+        // 言語はサーバの設定ではなくブラウザに覚える。変えていないのに書くと、ブラウザの言語に合わせなくなる
+        if (locale_name_to_save !== locale_name_on_open.value) {
+            props.gkill_api.set_locale_name_to_cookie(locale_name_to_save)
+        }
+        // 保存したので、読み直すまでの間に閉じても戻さない
+        locale_name_on_open.value = locale_name_to_save
+        use_dark_theme_on_open.value = application_config.use_dark_theme
         is_loading.value = true
 
         // 再読み込み

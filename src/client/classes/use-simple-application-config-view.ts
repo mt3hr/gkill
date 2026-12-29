@@ -39,7 +39,6 @@ export function useSimpleApplicationConfigView(options: {
 
         // Business logic
         reload_cloned_application_config: view.reload_cloned_application_config,
-        cancel_pending_changes: view.cancel_pending_changes,
         update_application_config: view.update_application_config,
         reload_repositories: view.reload_repositories,
 

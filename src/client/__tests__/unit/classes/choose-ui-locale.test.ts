@@ -6,6 +6,7 @@
  */
 import { describe, expect, test } from 'vitest'
 import { choose_ui_locale } from '@/classes/choose-ui-locale'
+import { i18n, set_locale } from '@/i18n'
 
 describe('choose_ui_locale', () => {
     test('設定画面で選んだ言語（Cookie）がブラウザの言語より優先される', () => {
@@ -42,5 +43,15 @@ describe('choose_ui_locale', () => {
         expect(choose_ui_locale('xx', ['pt-BR'])).toBe('en')
         expect(choose_ui_locale('', [])).toBe('en')
         expect(choose_ui_locale('', [''])).toBe('en')
+    })
+})
+
+describe('set_locale', () => {
+    // 設定画面で言語を選んですぐ閉じると、文言の読み込みを待っている間に元の言語へ戻す
+    test('文言の読み込み中に別の言語へ変えたら、最後に選んだ言語になる', async () => {
+        const loading = set_locale('en')
+        await set_locale('ja')
+        await loading
+        expect(i18n.global.locale).toBe('ja')
     })
 })

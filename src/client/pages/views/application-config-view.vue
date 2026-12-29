@@ -401,7 +401,6 @@ const {
 
     // Business logic
     reload_cloned_application_config,
-    cancel_pending_changes,
     update_application_config,
     logout,
     reload_repositories,
@@ -438,7 +437,7 @@ const {
     errorMessageRelayHandlers,
 } = useApplicationConfigView({ props, emits })
 
-defineExpose({ reload_cloned_application_config, cancel_pending_changes })
+defineExpose({ reload_cloned_application_config })
 </script>
 <style lang="css" scoped>
 .gkill_version_info {

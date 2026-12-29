@@ -207,6 +207,79 @@ test('タグ構造にフォルダとタグを足して「適用」すると保�
   await expect(item(reopened.tag_struct, 'TagA'), '読み直すとタグが消えた').toBeVisible({ timeout: 15000 })
 })
 
+const LIGHT = '.v-application.v-theme--gkill_theme'
+const DARK = '.v-application.v-theme--gkill_dark_theme'
+
+// 「戻る」は × と違う順序で画面を外すので、× で戻ることを見ただけでは足りない。本物の「戻る」で見る
+const ways_to_close: Record<string, (page: Page, settings: Locator) => Promise<unknown>> = {
+  '×': (_page, settings) => settings.locator('.gkill-floating-dialog__header button:has(.mdi-close)').first().click(),
+  'キャンセル': (_page, settings) => settings.locator('.gkill-dialog-actions button').last().click(),
+  'Escape': (page) => page.keyboard.press('Escape'),
+  '戻る': (page) => page.goBack(),
+}
+
+async function choose_dark_and_english(page: Page, settings: Locator): Promise<void> {
+  await settings.getByRole('checkbox', { name: 'ダークテーマ' }).check()
+  await expect(page.locator(DARK), '選んでもダークテーマにならない').toBeVisible({ timeout: 15000 })
+  await settings.locator('.v-select.select').first().click()
+  await page.locator('.v-overlay--active .v-list-item').filter({ hasText: 'English' }).first().click()
+  await expect(button(settings, 'Apply'), '選んでも英語にならない').toBeVisible({ timeout: 15000 })
+}
+
+for (const [name, close] of Object.entries(ways_to_close)) {
+  test(`設定で選んだテーマと言語は、「適用」せずに閉じると元に戻る（${name}）`, async ({ page }) => {
+    await openApplicationConfigDialog(page)
+    const settings = page.locator('.gkill-floating-dialog').filter({ has: page.locator('.gkill_version_info') })
+    await choose_dark_and_english(page, settings)
+
+    await close(page, settings)
+    await expect(settings, '設定が閉じない').toHaveCount(0, { timeout: 15000 })
+    await expect(page.locator(LIGHT), 'テーマが戻らない').toBeVisible({ timeout: 15000 })
+
+    // 開き直した設定が日本語で出る。読み直しても同じ
+    await page.locator('button:has(.mdi-cog)').first().click()
+    await expect(button(settings, '適用'), '言語が戻らない').toBeVisible({ timeout: 15000 })
+    await openApplicationConfigDialog(page)
+    await expect(button(settings, '適用'), '読み直すと、選んだだけの言語になる').toBeVisible({ timeout: 15000 })
+    await expect(page.locator(LIGHT)).toBeVisible()
+  })
+}
+
+test('シンプルの設定画面も、「適用」せずに「戻る」で閉じるとテーマが元に戻る', async ({ page }) => {
+  await page.goto('/simple_record_view', { waitUntil: 'domcontentloaded' })
+  // 新しい利用者にはチュートリアルが開く。開いたままテーマを変えると中のページが読み直され、最初の「戻る」がそちらの履歴に使われる
+  const tutorial = page.locator('.gkill-floating-dialog').filter({ has: page.locator('iframe') })
+  await expect(tutorial, 'チュートリアルが開かない').toBeVisible({ timeout: 30000 })
+  await tutorial.locator('.gkill-floating-dialog__header button:has(.mdi-close)').first().click()
+  await expect(tutorial).toHaveCount(0, { timeout: 15000 })
+  const gear = page.locator('button:has(.mdi-cog)').first()
+  await expect(gear).toBeEnabled({ timeout: 30000 })
+  await gear.click()
+  const settings = page.locator('.gkill-floating-dialog').filter({ has: page.locator('.simple_application_config_view') })
+  await settings.getByRole('checkbox', { name: 'ダークテーマ' }).check()
+  await expect(page.locator(DARK)).toBeVisible({ timeout: 15000 })
+
+  await page.goBack()
+  await expect(settings, '設定が閉じない').toHaveCount(0, { timeout: 15000 })
+  await expect(page.locator(LIGHT), 'テーマが戻らない').toBeVisible({ timeout: 15000 })
+})
+
+test('設定で選んだテーマと言語は、「適用」すると読み直しても残る', async ({ page }) => {
+  await openApplicationConfigDialog(page)
+  const settings = page.locator('.gkill-floating-dialog').filter({ has: page.locator('.gkill_version_info') })
+  await choose_dark_and_english(page, settings)
+
+  const saved = page.waitForResponse((res) => res.url().includes('/api/update_application_config'), { timeout: 30000 })
+  const reloaded = page.waitForEvent('load', { timeout: 60000 })
+  await button(settings, 'Apply').click()
+  expect((await (await saved).json() as { errors: unknown[] }).errors).toEqual([])
+  await reloaded
+
+  await openApplicationConfigDialog(page)
+  await expect(button(settings, 'Apply'), '読み直すと言語が戻った').toBeVisible({ timeout: 15000 })
+  await expect(page.locator(DARK), '読み直すとテーマが戻った').toBeVisible({ timeout: 15000 })
+})
+
 test('サーバ設定は、証明書が無いまま TLS を有効にすると断り、直して「適用」すると保存される', async ({ page }) => {
   test.setTimeout(240000)
   const user_agent = 'gkill-e2e-agent/1.0'

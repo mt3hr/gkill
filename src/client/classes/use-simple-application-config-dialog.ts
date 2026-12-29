@@ -29,8 +29,7 @@ export function useSimpleApplicationConfigDialog(options: {
         simple_application_config_view.value?.reload_cloned_application_config()
     }
     async function hide(): Promise<void> {
-        // ×・Escape・キャンセルのどれで閉じても、「適用」していない変更は破棄する（ダークテーマは即時プレビューなので戻す）
-        simple_application_config_view.value?.cancel_pending_changes()
+        // 「適用」していないテーマは、設定画面が外れるときに自分で戻す（use-application-config-view.ts）
         close_dialog_via_history(is_show_dialog)
     }
 

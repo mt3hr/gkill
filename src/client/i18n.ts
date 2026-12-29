@@ -38,16 +38,22 @@ const locale_loaders: Record<Exclude<SupportedLocale, 'ja'>, () => Promise<{ def
 }
 
 const loaded_locales = new Set<SupportedLocale>(['ja'])
+let last_requested_locale: SupportedLocale = 'ja'
 
 /**
  * 指定ロケールのメッセージを読み込んで適用する。
- * 読み込み済みのロケールでは何もしない。
+ * 読み込みは済んだロケールでは行わない。読み込み中に別のロケールを指定されたら、あとの指定を優先する
+ * （設定画面で選んですぐ閉じたとき、元へ戻したあとに選んだ言語へ変わってしまうため）。
  */
 export async function set_locale(locale: SupportedLocale): Promise<void> {
+    last_requested_locale = locale
     if (!loaded_locales.has(locale) && locale !== 'ja') {
         const messages = await locale_loaders[locale]()
         i18n.global.setLocaleMessage(locale, messages.default)
         loaded_locales.add(locale)
+        if (last_requested_locale !== locale) {
+            return
+        }
     }
     i18n.global.locale = locale
 }
