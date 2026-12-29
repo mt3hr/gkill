@@ -9040,6 +9040,88 @@ func TestHandleUploadFiles_UploadedEntryIsSearchableRightAway(t *testing.T) {
 	}
 }
 
+// TestHandleUploadFiles_ToDirectoryRepOtherThanWriteTarget は、書き込み先に指定していないファイルの rep へも
+// 名前を指定してアップロードでき、その rep の記録として直後の検索に出ることを固定する。キャッシュ ON では rep の一覧が
+// 1つのキャッシュ rep にまとまるので、一覧をそのまま名前で探すと、書き込み先の rep しか見つからない（OFF では再現しない）。
+func TestHandleUploadFiles_ToDirectoryRepOtherThanWriteTarget(t *testing.T) {
+	for _, cacheInMemory := range []bool{false, true} {
+		t.Run(fmt.Sprintf("cache_in_memory=%v", cacheInMemory), func(t *testing.T) {
+			if cacheInMemory {
+				useCacheInMemory(t)
+			}
+			tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
+			defer cleanup()
+
+			// 読むだけのファイルの rep を足す。読むだけの rep は ID 表を作らないので、空のファイルを先に置く。
+			const repName = "sub_files"
+			repDir := filepath.Join(gkill_options.GkillHomeDir, "datas", repName)
+			if err := os.MkdirAll(filepath.Join(repDir, ".gkill"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(repDir, ".gkill", "gkill_id.db"), nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			device, err := gkillAPI.GetDevice()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := gkillAPI.GkillDAOManager.ConfigDAOs.RepositoryDAO.AddRepositories(t.Context(), []*user_config.Repository{{
+				ID:       GenerateNewID(),
+				UserID:   "admin",
+				Device:   device,
+				Type:     "directory",
+				File:     filepath.ToSlash(repDir),
+				IsEnable: true,
+			}}); err != nil {
+				t.Fatal(err)
+			}
+
+			passwordHash := "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+			sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", passwordHash)
+
+			uploadResp := postJSON(t, tsURL+"/api/upload_files", &req_res.UploadFilesRequest{
+				SessionID: sessionID,
+				Files: []*req_res.FileData{{
+					FileName:     "sub_upload.txt",
+					DataBase64:   base64.StdEncoding.EncodeToString([]byte("hello")),
+					LastModified: time.Date(2026, 1, 1, 0, 0, 0, 0, time.Local), // テストの固定時刻
+				}},
+				TargetRepName:    repName,
+				ConflictBehavior: req_res.Rename,
+				LocaleName:       "en",
+			})
+			defer uploadResp.Body.Close()
+			var uploaded req_res.UploadFilesResponse
+			if err := json.NewDecoder(uploadResp.Body).Decode(&uploaded); err != nil {
+				t.Fatalf("decode upload files response: %v", err)
+			}
+			if len(uploaded.Errors) > 0 || len(uploaded.UploadedKyous) != 1 {
+				t.Fatalf("upload failed: errors=%+v kyous=%d", uploaded.Errors, len(uploaded.UploadedKyous))
+			}
+			if _, err := os.Stat(filepath.Join(repDir, "sub_upload.txt")); err != nil {
+				t.Errorf("uploaded file is not in the requested rep: %v", err)
+			}
+
+			findResp := postJSON(t, tsURL+"/api/get_kyous", map[string]any{
+				"session_id":  sessionID,
+				"locale_name": "en",
+				"query":       map[string]any{"ids": []string{uploaded.UploadedKyous[0].ID}},
+			})
+			defer findResp.Body.Close()
+			var found req_res.GetKyousResponse
+			if err := json.NewDecoder(findResp.Body).Decode(&found); err != nil {
+				t.Fatalf("decode get kyous response: %v", err)
+			}
+			if len(found.Errors) > 0 || len(found.Kyous) != 1 {
+				t.Fatalf("uploaded entry is not searchable right after the upload: errors=%+v kyous=%d", found.Errors, len(found.Kyous))
+			}
+			if found.Kyous[0].RepName != repName {
+				t.Errorf("rep name = %q, want %q", found.Kyous[0].RepName, repName)
+			}
+		})
+	}
+}
+
 // TestHandleUpdateIDFKyou_StaysSearchableAfterEditAndRestore は、ファイルの記録の関連時刻を直したあとも、
 // 消して戻したあとも、次の UpdateCache を待たずに検索に出ることを固定する。要求の IDFKyou は ContentPath
 // （json:"-"）が空なので、そのままキャッシュへ書き戻すとキャッシュ ON のときだけ、エラーも無く検索から消える。

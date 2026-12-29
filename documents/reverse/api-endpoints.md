@@ -304,7 +304,7 @@ Web のメモ帳が文字を入力するたび（入力が止まって300ms後�
 | フィールド | 型 | 説明 |
 |---|---|---|
 | `session_id` | string | セッションID |
-| `target_rep_name` | string | アップロード先リポジトリ名 |
+| `target_rep_name` | string | アップロード先の file rep（rep_type `directory`）の名前。書き込み先に指定していない rep も選べる |
 | `conflict_behavior` | string | 衝突時の挙動: `"override"` / `"rename"` / `"merge"` |
 | `files` | FileData[] | アップロードファイル（複数可） |
 | `create_app` | string | 登録する記録の create_app / update_app。省略（空）なら `"gkill"`。Web は送らず、MCP の `gkill_upload_files` が自分のアプリ名を送る（ADR-0635） |

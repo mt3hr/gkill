@@ -32,9 +32,8 @@ import (
 // req_res.UploadFilesRequest / req_res.UploadFilesResponse
 //
 // wrapNoAuth登録ですが、ハンドラ内でSessionIDからアカウントを解決するので未認証では使えません。
-// 保存先はTargetRepNameに名前が一致するIDFリポジトリです。
-// CacheIDFKyouReps有効時はIDFKyouRepsが単一のキャッシュrepに統合されて個別名で引けないため、
-// WriteIDFKyouRepの名前も調べます。それでも見つからなければエラーです。
+// 保存先はTargetRepNameに名前が一致するIDFリポジトリで、書き込み先に指定していないものも選べます。
+// 見つからなければエラーです。
 // 保存名の衝突時の扱いはConflictBehaviorに従います。
 // ファイルの書き出しは並列で、1件でも失敗したらエラーだけを返してIDFKyouの登録は行いません
 // （このとき書き出し済みのファイルはディスクに残ります）。
@@ -121,9 +120,23 @@ func (g *GkillServerAPI) HandleUploadFiles(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	// repNameが一致するIDFRepを取得する
+	// repNameが一致するIDFRepを取得する。
+	// キャッシュが有効なとき IDFKyouReps は1つのキャッシュrepにまとまっていて、GetRepName は "IDFKyouReps" を返す。
+	// 元のrepを取り出してから名前で探す（handle_file_serve.go と同じ）。
+	idfRepImpls, err := repositories.IDFKyouReps.UnWrapTyped()
+	if err != nil {
+		err = fmt.Errorf("error at unwrap idf kyou reps in upload files: %w", err)
+		slog.Log(r.Context(), gkill_log.Debug, "error at unwrap idf kyou reps in upload files", "error", fmt.Sprintf("%q", err))
+		gkillError := &message.GkillError{
+			ErrorCode:    message.RepositoriesGetError,
+			ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_UPLOAD_FILE_MESSAGE"}),
+			Cause:        err,
+		}
+		response.Errors = append(response.Errors, gkillError)
+		return
+	}
 	var targetRep reps.IDFKyouRepository
-	for _, idfRep := range repositories.IDFKyouReps {
+	for _, idfRep := range idfRepImpls {
 		repName, err := idfRep.GetRepName(r.Context())
 		if err != nil {
 			err = fmt.Errorf("error at get rep name from idf rep: %w", err)
@@ -141,18 +154,9 @@ func (g *GkillServerAPI) HandleUploadFiles(w http.ResponseWriter, r *http.Reques
 			break
 		}
 	}
-	// CacheIDFKyouReps が有効なとき IDFKyouReps は単一のキャッシュrepに統合され
-	// GetRepName が "IDFKyouReps" を返すため個別名で検索できない。
-	// WriteIDFKyouRep は非キャッシュの実体repを保持しているので名前が一致すれば使用する。
-	if targetRep == nil && repositories.WriteIDFKyouRep != nil {
-		repName, err := repositories.WriteIDFKyouRep.GetRepName(r.Context())
-		if err == nil && repName == request.TargetRepName {
-			targetRep = repositories.WriteIDFKyouRep
-		}
-	}
 
 	if targetRep == nil {
-		err := fmt.Errorf("error at not found target idf rep %s: %w", request.TargetRepName, err)
+		err := fmt.Errorf("error at not found target idf rep %s", request.TargetRepName)
 		slog.Log(r.Context(), gkill_log.Debug, "error at not found target idf rep", "error", fmt.Sprintf("%q", err))
 		gkillError := &message.GkillError{
 			ErrorCode:    message.NotFoundTargetIDFRepError,

@@ -87,3 +87,10 @@ MCP は起動中の gkill_server の HTTP クライアントで、データの�
 
 登録する記録の `create_device` / `update_device` は、リクエストの `create_device` があればその値になった（空なら従来どおりサーバの端末名）。
 MCP の `gkill_upload_files` は "mcp" を送る（[ADR-0637](0637-mcp-writes-always-record-device-mcp.md)）。
+
+## 追記（2026-12-29）
+
+`/api/upload_files` の `target_rep_name` に、書き込み先に指定していない file rep も選べるようになった。以前は `--cache_in_memory`（デフォルト true）のとき、
+rep の一覧が1つのキャッシュ rep にまとまっているせいで名前が一致せず、書き込み先の rep 以外は「見つからない」（`ERR000151`）になっていた。
+`UnWrapTyped()` で元の rep を取り出してから名前で探す（`/files/` の配信と同じ）。守るテストは
+`TestHandleUploadFiles_ToDirectoryRepOtherThanWriteTarget`（キャッシュ ON / OFF の両方）。
