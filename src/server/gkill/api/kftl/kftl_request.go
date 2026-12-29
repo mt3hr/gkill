@@ -3,6 +3,8 @@ package kftl
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
@@ -118,7 +120,13 @@ func (b *KFTLRequestBase) GetRelatedTime() time.Time {
 func (b *KFTLRequestBase) SetRelatedTime(t time.Time)     { b.relatedTime = &t }
 func (b *KFTLRequestBase) SetRelatedTimePtr(t *time.Time) { b.relatedTime = t }
 
+// AddTag はタグを足す。同じ名前（大文字と小文字は区別しない）がすでにあれば足さず、先に書いたほうを残す。
+// 画面のタグ欄（kyou-tags.ts の parse_tag_names）と同じ決まり。タグ行・リポストタスクの中・
+// プロトタイプからの引き継ぎのどれもここを通るので、行をまたいだ重複もここだけで除ける。
 func (b *KFTLRequestBase) AddTag(tag string) {
+	if slices.ContainsFunc(b.Tags, func(added string) bool { return strings.EqualFold(added, tag) }) {
+		return
+	}
 	b.Tags = append(b.Tags, tag)
 }
 

@@ -77,7 +77,8 @@ export interface ApplyTagChangesResult {
  *
  * trim・空除去・重複除去（大小無視）まで行う。
  * サーバの重複チェックはタグIDだけを見る（`usecase/tag.go`）ので、
- * 同じ名前を2回書けば2件できてしまう。重複を取り除くのはクライアントの責任。
+ * 同じ名前を2回送れば2件できてしまう。タグ欄の重複はここで取り除く
+ * （メモ帳はサーバの `kftl_request.go` の `AddTag` が同じ決まりで取り除く）。
  */
 export function parse_tag_names(text: string): Array<string> {
     const parsed = new Array<string>()

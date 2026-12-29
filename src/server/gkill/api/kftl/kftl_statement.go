@@ -238,13 +238,8 @@ func (s *KFTLStatement) Analyze(
 	seenBoards := map[string]struct{}{}
 	for _, req := range requestMap.All() {
 		analysis.RecordCount++
-		group := []string{}
-		seenInGroup := map[string]struct{}{}
-		for _, tag := range req.GetTags() {
-			if _, ok := seenInGroup[tag]; !ok {
-				seenInGroup[tag] = struct{}{}
-				group = append(group, tag)
-			}
+		group := req.GetTags() // 1つの記録の中の重複は AddTag が除いている
+		for _, tag := range group {
 			if _, ok := seenTags[tag]; ok {
 				continue
 			}

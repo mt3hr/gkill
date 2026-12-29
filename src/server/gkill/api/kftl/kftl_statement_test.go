@@ -256,6 +256,42 @@ func TestStatement_TagSeparatorsAreSameEverywhere(t *testing.T) {
 	}
 }
 
+// 同じ名前のタグを2回書いても1件だけ付ける（画面のタグ欄 parse_tag_names と同じく、大文字と小文字を区別せず、先に書いたほうを残す）。
+// サーバの重複チェックはタグの ID しか見ないので、ここで除かないと同じ名前のタグが2件保存される。
+func TestStatement_SameTagIsAttachedOnce(t *testing.T) {
+	firstRequest := func(_ *testing.T, requestMap *KFTLRequestMap) KFTLRequest { return requestMap.All()[0] }
+	cases := []struct {
+		name    string
+		text    string
+		request func(t *testing.T, requestMap *KFTLRequestMap) KFTLRequest
+		want    []string
+	}{
+		{"1行の中", "メモ\n。TagA、TagB、TagA", firstRequest, []string{"TagA", "TagB"}},
+		{"2行に分けて", "メモ\n。TagA\n。TagB\n。TagA", firstRequest, []string{"TagA", "TagB"}},
+		{"大文字と小文字だけの違い", "メモ\n。Work、work", firstRequest, []string{"Work"}},
+		{"本文の前と後ろ", "。TagA\nメモ\n。taga、TagB", firstRequest, []string{"TagA", "TagB"}},
+		{"リポストタスクの中", "メモ\n。TagA\n～～\n。TagA、TagA\n仕事\n～～", func(t *testing.T, requestMap *KFTLRequestMap) KFTLRequest {
+			return helperMiReKyouRequest(t, requestMap)
+		}, []string{"TagA"}},
+		{"支出の項目", "ーん\n店\n品物\n-500\n。TagA、TagA", func(t *testing.T, requestMap *KFTLRequestMap) KFTLRequest {
+			for _, request := range requestMap.All() {
+				if nlog, ok := request.(*kftlNlogRequest); ok {
+					return nlog
+				}
+			}
+			t.Fatal("支出の要求が無い")
+			return nil
+		}, []string{"TagA"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := c.request(t, helperApplyToRequestMap(t, c.text)).GetTags(); !slices.Equal(got, c.want) {
+				t.Errorf("タグ = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
 func TestStatement_SplitCreatesMultipleRequests(t *testing.T) {
 	text := "first memo\n、\nsecond memo"
 	requestMap := helperApplyToRequestMap(t, text)
