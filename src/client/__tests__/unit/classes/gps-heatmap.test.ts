@@ -2,12 +2,12 @@
  * 地図のヒートマップの数え方。
  * 訪問=同じ場所に5分以上いたら1回、記録=1件ごとに前後15分以内でいちばん近い位置へ1件。
  */
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
     RecordHeatmapAggregator, VisitHeatmapAggregator, heatmap_intensity, split_period_by_month,
     type GPSHeatmapPoint,
 } from '@/classes/gps-heatmap'
-import { build_heatmap_palette, heatmap_color, heatmap_radius_px } from '@/classes/google-map-heatmap-overlay'
+import { build_heatmap_palette, create_heatmap_overlay, heatmap_color, heatmap_radius_px } from '@/classes/google-map-heatmap-overlay'
 
 const MINUTE = 60 * 1000
 const BASE = new Date(2026, 0, 10, 12, 0, 0, 0).getTime()
@@ -143,5 +143,98 @@ describe('色', () => {
     it('円の大きさは、引いた地図でも寄った地図でも決まった範囲に収まる', () => {
         expect(heatmap_radius_px(3, 35)).toBe(12)
         expect(heatmap_radius_px(21, 35)).toBe(70)
+    })
+})
+
+// 全画面ボタンが広げるのは map.getDiv() の中の要素で、map.getDiv() は元の大きさのまま
+describe('描く範囲', () => {
+    const map_div = document.createElement('div')
+    const inner = document.createElement('div')
+    const outside = document.createElement('div')
+    const panes = document.createElement('div')
+    let fullscreen_element: Element | null = null
+    let on_idle = () => { }
+
+    function set_size(element: Element, width: number, height: number): void {
+        Object.defineProperty(element, 'clientWidth', { configurable: true, value: width })
+        Object.defineProperty(element, 'clientHeight', { configurable: true, value: height })
+    }
+
+    function canvas_size(): [number, number] {
+        const canvas = panes.querySelector('canvas')!
+        return [canvas.width, canvas.height]
+    }
+
+    /** 全画面の要素を変えて、地図が落ち着いたときの描き直しまで行う */
+    function change_fullscreen(element: Element | null): void {
+        fullscreen_element = element
+        on_idle()
+    }
+
+    beforeEach(() => {
+        map_div.append(inner)
+        document.body.append(map_div, outside)
+        set_size(map_div, 400, 600)
+        set_size(inner, 1600, 900)
+        set_size(outside, 1600, 900)
+        fullscreen_element = null
+        Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fullscreen_element })
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+            createRadialGradient: () => ({ addColorStop: () => { } }),
+            fillRect: () => { },
+            drawImage: () => { },
+            getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+            putImageData: () => { },
+        } as unknown as CanvasRenderingContext2D)
+
+        class OverlayView {
+            onAdd(): void { }
+            draw(): void { }
+            getPanes() { return { overlayLayer: panes } }
+            getProjection() { return { fromLatLngToDivPixel: () => ({ x: 0, y: 0 }) } }
+            setMap(): void {
+                this.onAdd()
+                this.draw()
+            }
+        }
+        const map = {
+            getDiv: () => map_div,
+            getCenter: () => ({ lat: () => PLACE_A.lat, lng: () => PLACE_A.lng }),
+            getZoom: () => 11,
+            addListener: (_name: string, listener: () => void) => {
+                on_idle = listener
+                return { remove: () => { } }
+            },
+        }
+        create_heatmap_overlay(
+            { OverlayView, LatLng: class { } } as unknown as typeof google.maps,
+            map as unknown as google.maps.Map,
+            [{ ...PLACE_A, count: 1 }],
+            false,
+        )
+    })
+
+    afterEach(() => {
+        vi.restoreAllMocks()
+        Reflect.deleteProperty(document, 'fullscreenElement')
+        panes.replaceChildren()
+        map_div.remove()
+        outside.remove()
+    })
+
+    it('見えている地図の1.5倍の大きさに描く', () => {
+        expect(canvas_size()).toEqual([600, 900])
+    })
+
+    it('地図を全画面にすると画面全体に描き、終えると元の大きさに戻る', () => {
+        change_fullscreen(inner)
+        expect(canvas_size()).toEqual([2400, 1350])
+        change_fullscreen(null)
+        expect(canvas_size()).toEqual([600, 900])
+    })
+
+    it('地図と関係ない要素の全画面では変わらない', () => {
+        change_fullscreen(outside)
+        expect(canvas_size()).toEqual([600, 900])
     })
 })

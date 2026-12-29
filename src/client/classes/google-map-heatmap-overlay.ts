@@ -61,6 +61,17 @@ export function heatmap_radius_px(zoom: number, lat: number): number {
     return Math.min(70, Math.max(12, GPS_HEATMAP_CELL_METERS / meters_per_px))
 }
 
+/**
+ * 地図が実際に見えている要素。
+ *
+ * 全画面ボタンが広げるのは `map.getDiv()` ではなく、その中の要素。`map.getDiv()` は元の大きさのままなので、
+ * その大きさで描くと、全画面のときにヒートマップが途中で切れる。
+ */
+function visible_map_element(map_div: HTMLElement): Element {
+    const fullscreen_element = document.fullscreenElement
+    return fullscreen_element && map_div.contains(fullscreen_element) ? fullscreen_element : map_div
+}
+
 function build_sprites(radius: number): Array<HTMLCanvasElement> {
     const sprites = new Array<HTMLCanvasElement>()
     for (let level = 0; level <= SPRITE_LEVELS; level++) {
@@ -122,9 +133,9 @@ export function create_heatmap_overlay(
             if (!projection || !center || !center_px || zoom === undefined || !context) {
                 return
             }
-            const div = map.getDiv()
-            const width = Math.ceil(div.clientWidth * (1 + MARGIN_RATIO * 2))
-            const height = Math.ceil(div.clientHeight * (1 + MARGIN_RATIO * 2))
+            const visible_element = visible_map_element(map.getDiv())
+            const width = Math.ceil(visible_element.clientWidth * (1 + MARGIN_RATIO * 2))
+            const height = Math.ceil(visible_element.clientHeight * (1 + MARGIN_RATIO * 2))
             if (width === 0 || height === 0) {
                 return
             }
