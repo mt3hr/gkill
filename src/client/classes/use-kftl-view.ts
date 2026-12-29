@@ -831,8 +831,13 @@ export function useKftlView(options: {
             tabs_store.close_tab(target_tab_id)
             focus_active_tab_editor()
             const message = new GkillMessage()
-            message.message_code = GkillMessageCodes.saved_kftls
-            message.message = i18n.global.t("SAVED_MESSAGE")
+            if (saved_records.length === 0) {
+                message.message_code = GkillMessageCodes.kftl_no_record_added
+                message.message = i18n.global.t("KFTL_NO_RECORD_ADDED_MESSAGE")
+            } else {
+                message.message_code = GkillMessageCodes.saved_kftls
+                message.message = i18n.global.t("SAVED_MESSAGE")
+            }
             emits('received_messages', [message])
             // 「、、」でずれた関連時刻を実行中画面へ渡す。ボード・タグツリーの取り直しもこの通知で実行されるので、
             // 再取得（下）を待たずに出す。値は応答の created[].related_time から取る

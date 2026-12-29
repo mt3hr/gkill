@@ -129,7 +129,7 @@ fri
 3
 ??</pre>
   <p>This example creates three “Weekly report” tasks at 18:00 every week, starting next Friday. All the dates and times a record has are shifted by the same number of days, so the gaps between start, end and due date stay the same. It cannot be used for a task with no date or time at all (because there is nothing to shift).</p>
-  <p>If you do not write line 3, nothing is created on days where the same record already exists. So <strong>saving the same text again does not add more records.</strong> If saving fails, not a single record is created, so just save the same text again.</p>
+  <p>If you do not write line 3, nothing is created on days where the same record already exists. So <strong>saving the same text again does not add more records.</strong> When nothing was added, “No new records were added” is shown. If saving fails, not a single record is created, so just save the same text again.</p>
   <div class="tip">
     <strong>Note:</strong> Days that do not exist are skipped (<code>monthly 31</code> skips February, and <code>5th fri</code> skips months without a fifth Friday). It cannot be used for starting (/start) or ending (/end, /end?, /endt, /endt?) time entries. One save can create up to 1000 records.
   </div>

@@ -35,5 +35,7 @@ export enum GkillMessageCodes {
     // ログイン・アカウント登録ができてから、最初の画面へ移るまでのあいだ
     now_preparing = "MSG9000031",
     // GPSLog の欄に GPX ではないファイルを入れたとき
-    skipped_not_gpx_files = "MSG9000032"
+    skipped_not_gpx_files = "MSG9000032",
+    // メモ帳の保存は成功したが、1件も書かれなかったとき（同じ繰り返しをもう一度保存したなど）
+    kftl_no_record_added = "MSG9000033"
 }

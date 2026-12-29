@@ -129,7 +129,7 @@ fri
 3
 ??</pre>
   <p>Cet exemple crée 3 tâches « Rapport hebdo » à 18:00, chaque semaine à partir du prochain vendredi. Toutes les dates/heures de l'enregistrement sont décalées du même nombre de jours, donc les écarts entre début, fin et date limite sont conservés. Cela ne fonctionne pas pour une tâche sans aucune date/heure (il n'y a rien à décaler).</p>
-  <p>Sans la ligne 3, rien n'est créé les jours où le même enregistrement existe déjà. Ainsi, <strong>enregistrer à nouveau le même contenu n'ajoute rien.</strong> Si l'enregistrement échoue, rien n'est créé : enregistrez de nouveau le même contenu tel quel.</p>
+  <p>Sans la ligne 3, rien n'est créé les jours où le même enregistrement existe déjà. Ainsi, <strong>enregistrer à nouveau le même contenu n'ajoute rien.</strong> Si rien n'a été ajouté, « Aucun nouvel enregistrement n'a été ajouté » s'affiche. Si l'enregistrement échoue, rien n'est créé : enregistrez de nouveau le même contenu tel quel.</p>
   <div class="tip">
     <strong>Attention :</strong> les jours qui n'existent pas sont sautés (<code>monthly 31</code> saute février, <code>5th fri</code> saute les mois sans cinquième vendredi). Ne fonctionne pas pour démarrer (/start) ou terminer (/end, /end?, /endt, /endt?) une entrée de temps. Un seul enregistrement peut créer au plus 1000 enregistrements.
   </div>

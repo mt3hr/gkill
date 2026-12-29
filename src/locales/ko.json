@@ -134,6 +134,7 @@
     "SAVE_TITLE": "저장",
     "KFTL_FOUND_INVALID_LINE_MESSAGE": "잘못된 줄이 있습니다",
     "SAVED_MESSAGE": "저장했습니다",
+    "KFTL_NO_RECORD_ADDED_MESSAGE": "새로 늘어난 기록이 없습니다",
     "WORD_QUERY_TITLE": "키워드",
     "END_TIMEIS_TITLE": "타임 기록 종료",
     "SHOW_TARGET_KYOU_TITLE": "대상 표시",

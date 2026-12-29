@@ -134,6 +134,7 @@
     "SAVE_TITLE": "Enregistrer",
     "KFTL_FOUND_INVALID_LINE_MESSAGE": "Ligne invalide trouvée",
     "SAVED_MESSAGE": "Enregistré",
+    "KFTL_NO_RECORD_ADDED_MESSAGE": "Aucun nouvel enregistrement n'a été ajouté",
     "WORD_QUERY_TITLE": "Mot-clé",
     "END_TIMEIS_TITLE": "Terminer l’entrée de temps",
     "SHOW_TARGET_KYOU_TITLE": "Afficher la cible",

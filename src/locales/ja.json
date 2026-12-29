@@ -134,6 +134,7 @@
     "SAVE_TITLE": "保存",
     "KFTL_FOUND_INVALID_LINE_MESSAGE": "書き方に誤りのある行があります",
     "SAVED_MESSAGE": "保存しました",
+    "KFTL_NO_RECORD_ADDED_MESSAGE": "新しく増えた記録はありません",
     "WORD_QUERY_TITLE": "キーワード",
     "END_TIMEIS_TITLE": "打刻終了",
     "SHOW_TARGET_KYOU_TITLE": "対象表示",

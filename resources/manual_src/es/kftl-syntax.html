@@ -129,7 +129,7 @@ fri
 3
 ??</pre>
   <p>Este ejemplo crea 3 tareas «Informe semanal», cada viernes a las 18:00 a partir del próximo viernes. Todas las fechas y horas del registro se desplazan el mismo número de días, así que se mantienen los intervalos entre inicio, fin y fecha límite. No se puede usar con una tarea que no tenga ninguna fecha u hora (porque no hay ninguna fecha que desplazar).</p>
-  <p>Si no escribe la línea 3, no se crea en los días en que ya existe el mismo registro. Por eso, <strong>aunque vuelva a guardar el mismo contenido, no se duplica.</strong> Si falla el guardado, no se crea ninguno, así que vuelva a guardar el mismo contenido.</p>
+  <p>Si no escribe la línea 3, no se crea en los días en que ya existe el mismo registro. Por eso, <strong>aunque vuelva a guardar el mismo contenido, no se duplica.</strong> Si no se ha añadido ninguno, aparece «No se ha añadido ningún registro nuevo». Si falla el guardado, no se crea ninguno, así que vuelva a guardar el mismo contenido.</p>
   <div class="tip">
     <strong>Atención:</strong> los días que no existen se saltan (<code>monthly 31</code> se salta febrero y <code>5th fri</code> se salta los meses sin quinto viernes). No se puede usar para iniciar (/start) ni para terminar (/end, /end?, /endt, /endt?) entradas de tiempo. En un solo guardado se pueden crear hasta 1000 registros.
   </div>

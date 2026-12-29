@@ -23,7 +23,7 @@ Vitest
 | `src/client/__tests__/unit/kftl/kftl-date-time.test.ts` | KFTL の日時文字列のパース（欠けた年月日の補完。ラベルの「読めない」判定に使う） |
 | `src/client/__tests__/unit/kftl/kftl-schedule-field-time.test.ts` | Mi / MiReKyou の予定日時欄のパース。行頭の `？`/`?` は例外にする（ラベルを「不正な期限」にするため） |
 | `src/client/__tests__/unit/kftl/kftl-repeat.test.ts` | 繰り返し「？？」の4行の読み方（条件の語彙・回数/終了日・既存時・起点）。候補日時の計算は Go 側 `kftl_repeat_test.go` |
-| `src/client/__tests__/unit/kftl/kftl-submit-emits.test.ts` | 送信の結果を一覧へ伝える経路（解析→送信の順、`registered_kyou` / `updated_kyou`、失敗時は何も emit しない、サーバの `invalid_lines` でピンクにして送信しない、`tags` / `mi_board_names` からの確認、キー入力後のデバウンス、タブ、複数ウィンドウ） |
+| `src/client/__tests__/unit/kftl/kftl-submit-emits.test.ts` | 送信の結果を一覧へ伝える経路（解析→送信の順、`registered_kyou` / `updated_kyou`、失敗時は何も emit しない、1件も書かれなかったときは「保存しました」ではなく増えていないことを知らせる、サーバの `invalid_lines` でピンクにして送信しない、`tags` / `mi_board_names` からの確認、キー入力後のデバウンス、タブ、複数ウィンドウ） |
 
 ## テスト内容
 

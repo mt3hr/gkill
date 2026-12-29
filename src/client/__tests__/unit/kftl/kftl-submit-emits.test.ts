@@ -296,6 +296,24 @@ describe('KFTL送信後のイベント', () => {
         expect(emitted(emits, 'registered_kyou').length).toBe(0)
     })
 
+    // 繰り返しをもう一度保存した・「あれば終了」の対象が無かった、のどちらも、成功しても1件も増えない。
+    // 「保存しました」と出すと、増えたと思われる
+    test.each([
+        { name: '1件も書かれなければ、増えていないことを知らせる', created: [], code: 'MSG9000033', key: 'KFTL_NO_RECORD_ADDED_MESSAGE' },
+        { name: '1件でも書かれたら「保存しました」', created: [{ id: 'c1', data_type: 'kmemo', updated: false }], code: 'MSG900007', key: 'SAVED_MESSAGE' },
+        { name: '打刻の終了だけでも「保存しました」', created: [{ id: 'ended-timeis', data_type: 'timeis', updated: true }], code: 'MSG900007', key: 'SAVED_MESSAGE' },
+    ])('$name', async ({ created, code, key }) => {
+        const log: CallLog = { calls: [] }
+        const { view, emits } = mount_view(make_api(log, {
+            submit_kftl_text: vi.fn(async () => ({ messages: null, errors: null, created })),
+        }))
+
+        await submit_text(view, 'メモ')
+
+        expect(emitted(emits, 'received_messages')).toEqual([[[expect.objectContaining({ message_code: code, message: i18n.global.t(key), level: 'info' })]]])
+        expect(view.text_area_content.value, '保存できたタブは閉じる').toBe('')
+    })
+
     // 「誤りのある行」の判定はサーバ。2026-09-14 まで TS 側の判定が Go に追随しておらず、
     // `/mood` 単独が Web からだけ気分0で書かれていた（ADR-0503 の抜け）
     test('サーバが不正行を返したら送信せず、その行をピンクにしてエラーを上げる', async () => {

@@ -134,6 +134,7 @@
     "SAVE_TITLE": "Speichern",
     "KFTL_FOUND_INVALID_LINE_MESSAGE": "Ungültige Zeile gefunden",
     "SAVED_MESSAGE": "Gespeichert",
+    "KFTL_NO_RECORD_ADDED_MESSAGE": "Es wurde kein neuer Eintrag hinzugefügt",
     "WORD_QUERY_TITLE": "Stichwort",
     "END_TIMEIS_TITLE": "Zeiteintrag beenden",
     "SHOW_TARGET_KYOU_TITLE": "Ziel anzeigen",

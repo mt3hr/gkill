@@ -134,6 +134,7 @@
     "SAVE_TITLE": "Guardar",
     "KFTL_FOUND_INVALID_LINE_MESSAGE": "Se encontró una línea inválida",
     "SAVED_MESSAGE": "Guardado",
+    "KFTL_NO_RECORD_ADDED_MESSAGE": "No se ha añadido ningún registro nuevo",
     "WORD_QUERY_TITLE": "Palabra clave",
     "END_TIMEIS_TITLE": "Finalizar la entrada de tiempo",
     "SHOW_TARGET_KYOU_TITLE": "Mostrar objetivo",
