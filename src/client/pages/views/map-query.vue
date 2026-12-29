@@ -4,6 +4,11 @@
             <v-checkbox v-model="use_map" @change=" emits('request_update_use_map_query', use_map)"
                 :label="i18n.global.t('MAP_QUERY_TITLE')" hide-details class="pb-0 mb-0" />
         </v-col>
+        <!-- 地図を読み込めなかったときは、下の案内だけにする -->
+        <v-col v-if="use_map && google_map_api_key === '' && !application_config.for_share_kyou && !application_config.for_export_kyou && (!is_google_map_load_failed || gmap?.ready)"
+            cols="auto" class="pa-0 ma-0 align-self-center">
+            <GoogleMapApiKeyBlankIcon />
+        </v-col>
         <v-spacer class="pa-0 ma-0" />
         <v-col cols="auto" class="pb-0 mb-0 pr-0 pt-2">
             <v-btn dark color="secondary" @click="emits('request_clear_map_query')">{{ i18n.global.t("CLEAR_TITLE")
@@ -19,12 +24,6 @@
     <v-sheet v-if="!application_config.for_export_kyou && use_map">
         <div v-if="is_google_map_load_failed && !gmap?.ready" class="google_map_load_failed pa-3" role="status">
             {{ i18n.global.t('GOOGLE_MAP_LOAD_FAILED_MESSAGE') }}
-        </div>
-        <!-- キーが無くても地図は出るが、Google が地図に重ねて出す警告だけでは何を直せばよいか分からない。
-             共有ページと出力 HTML の閲覧者は設定を開けないので出さない -->
-        <div v-else-if="google_map_api_key === '' && !application_config.for_share_kyou"
-            class="google_map_api_key_is_blank pa-3" role="note">
-            {{ i18n.global.t('GOOGLE_MAP_API_KEY_IS_BLANK_MESSAGE') }}
         </div>
         <GoogleMap ref="gmap" :center="center" :zoom="zoom" :apiKey="google_map_api_key" @click="handle_map_click"
             style="width: 100%; height: 400px" class="googlemap search_google_map"
@@ -47,6 +46,7 @@ import type { MapQueryEmits } from './map-query-emits'
 import type { MapQueryProps } from './map-query-props'
 import { useMapQuery } from '@/classes/use-map-query'
 import { is_google_map_load_failed } from '@/classes/google-map-load-failure'
+import GoogleMapApiKeyBlankIcon from './google-map-api-key-blank-icon.vue'
 
 const props = defineProps<MapQueryProps>()
 const emits = defineEmits<MapQueryEmits>()

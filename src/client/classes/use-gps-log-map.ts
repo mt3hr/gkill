@@ -9,6 +9,7 @@ import { get_google_map_language, get_google_map_region } from '@/classes/google
 import { create_heatmap_overlay, heatmap_legend_gradient, type HeatmapOverlay } from '@/classes/google-map-heatmap-overlay'
 import type { GPSLogMapMode } from '@/classes/gps-heatmap'
 import { useGPSHeatmap } from '@/classes/use-gps-heatmap'
+import { is_google_map_load_failed } from '@/classes/google-map-load-failure'
 import { i18n } from '@/i18n'
 
 export function useGpsLogMap(options: {
@@ -102,6 +103,11 @@ export function useGpsLogMap(options: {
     // 日付文字列は「表示」専用（日付ボタンと日付ピッカー）。
     // GPS の取得・スライダーの刻み・マーカーの位置は props の時刻をそのまま使う。
     // ここへ依存させると、同じ日の中で時刻だけ動かしたときに何も起きない
+    // キーが無いときの案内。設定を開けない共有ページと出力 HTML の閲覧者には出さない。
+    // 地図を読み込めなかったときは、その案内だけにする
+    const is_show_api_key_blank_icon = computed(() => google_map_api_key.value === ''
+        && !props.application_config.for_share_kyou && !props.application_config.for_export_kyou
+        && (!is_google_map_load_failed.value || gmap.value?.ready === true))
     const start_date_str = computed(() => moment(props.start_time).format("YYYY-MM-DD"))
     const end_date_str = computed(() => moment(props.end_time).format("YYYY-MM-DD"))
     const date_time_str = computed(() => {
@@ -353,6 +359,7 @@ export function useGpsLogMap(options: {
         end_date_str,
         date_time_str,
         date_picker_model,
+        is_show_api_key_blank_icon,
         is_route_mode,
         map_mode_model,
         map_mode_items,

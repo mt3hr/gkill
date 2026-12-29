@@ -13,6 +13,8 @@
             </v-menu>
             <!-- 集計する期間は検索条件で決まるので、ここでは選ばせない -->
             <div v-else class="heatmap_period">{{ heatmap_period_str }}</div>
+            <v-spacer />
+            <GoogleMapApiKeyBlankIcon v-if="is_show_api_key_blank_icon" class="align-self-center mr-1" />
         </v-sheet>
         <v-sheet tile class="d-flex justify-center py-1">
             <v-btn-toggle v-model="map_mode_model" mandatory density="compact" variant="outlined" divided
@@ -25,12 +27,6 @@
         </v-sheet>
         <div v-if="is_google_map_load_failed && !gmap?.ready" class="google_map_load_failed pa-3" role="status">
             {{ i18n.global.t('GOOGLE_MAP_LOAD_FAILED_MESSAGE') }}
-        </div>
-        <!-- キーが無くても地図は出るが、Google が地図に重ねて出す警告だけでは何を直せばよいか分からない。
-             共有ページと出力 HTML の閲覧者は設定を開けないので出さない -->
-        <div v-else-if="google_map_api_key === '' && !application_config.for_share_kyou && !application_config.for_export_kyou"
-            class="google_map_api_key_is_blank pa-3" role="note">
-            {{ i18n.global.t('GOOGLE_MAP_API_KEY_IS_BLANK_MESSAGE') }}
         </div>
         <div class="map_container">
             <GoogleMap ref="gmap" :center="center" :zoom="zoom" :apiKey="google_map_api_key"
@@ -100,6 +96,7 @@ import type { GPSLogMapEmits } from './gps-log-map-emits'
 import type { GPSLogMapProps } from './gps-log-map-props'
 import { useGpsLogMap } from '@/classes/use-gps-log-map'
 import { is_google_map_load_failed } from '@/classes/google-map-load-failure'
+import GoogleMapApiKeyBlankIcon from './google-map-api-key-blank-icon.vue'
 
 const props = defineProps<GPSLogMapProps>()
 const emits = defineEmits<GPSLogMapEmits>()
@@ -129,6 +126,7 @@ const {
     end_date_str,
     date_time_str,
     date_picker_model,
+    is_show_api_key_blank_icon,
     is_route_mode,
     map_mode_model,
     map_mode_items,

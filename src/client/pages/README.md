@@ -10,7 +10,7 @@ Vue Router のルートページ、データ操作用 View コンポーネント
 ```
 pages/
 ├── (ルートページ 17 .vue + 2 .ts)  # Vue Router ルートページ
-├── views/                          # View コンポーネント（224 .vue）
+├── views/                          # View コンポーネント（225 .vue）
 └── dialogs/                        # Dialog コンポーネント（125 .vue）
 ```
 
@@ -71,7 +71,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `shared-mi-page-props.ts` | — | 共有 Mi Props |
 | `shared-rykv-page-props.ts` | — | 共有 Rykv Props |
 
-## views/ — 全 View コンポーネント一覧（224 .vue）
+## views/ — 全 View コンポーネント一覧（225 .vue）
 
 ### データ追加系（24コンポーネント）
 
@@ -147,6 +147,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `kyou-histories-view.vue` | Kyou 変更履歴 |
 | `tag-histories-view.vue` / `text-histories-view.vue` / `notification-histories-view.vue` | 履歴表示 |
 | `gps-log-map.vue` | GPS ログ地図表示 |
+| `google-map-api-key-blank-icon.vue` | 地図の API キーが無いときの警告アイコン。設定する場所をツールチップで案内する |
 | `kyou-count-calendar.vue` | 件数カレンダー（日ごとの件数）。rykv の列と記録ビューでは「カレンダー表示」に切り替えられる |
 | `kyou-calendar-view.vue` | 件数カレンダーの「カレンダー表示」。検索結果を月・週・日で並べる |
 

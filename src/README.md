@@ -81,7 +81,7 @@ src/
 │   │   ├── dnote/   #     Dynamic Note (集計・フィルタ)
 │   │   └── kftl/    #     KFTL の行の分類（行ラベルの表示用。解釈と書き込みはサーバの api/kftl/）
 │   └── pages/       #   Vue ページ・ビュー・ダイアログ
-│       ├── views/   #     View コンポーネント (224個)
+│       ├── views/   #     View コンポーネント (225個)
 │       └── dialogs/ #     Dialog コンポーネント (125個)
 ├── server/          # Go バックエンド
 │   └── gkill/
