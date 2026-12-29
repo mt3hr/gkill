@@ -5,19 +5,19 @@
 | カテゴリ | 技術 | バージョン |
 |---|---|---|
 | フレームワーク | Vue 3 (Composition API) | ^3.5.48 |
-| UIライブラリ | Vuetify 4 (Material Design) | ^4.4.1 |
-| ルーティング | Vue Router 5 | ^5.7.6 |
-| 国際化 | vue-i18n 11 | ^11.5.2 |
-| ビルドツール | Vite 8 | ^8.4.4 |
+| UIライブラリ | Vuetify 4 (Material Design) | ^4.4.2 |
+| ルーティング | Vue Router 5 | ^5.7.7 |
+| 国際化 | vue-i18n 11 | ^11.6.0 |
+| ビルドツール | Vite 8 | ^8.4.6 |
 | PWA | vite-plugin-pwa + Workbox | ^2.0.0 |
 | TypeScript | TypeScript 6 | ~6.0.0 |
 | アイコン | @mdi/font (Material Design Icons) | ^7.4.47 |
 | 地図 | vue3-google-map + @googlemaps/js-api-loader | ^0.27.2 / ^2.1.3 |
 | 日時 | moment | ^2.31.0 |
-| Markdown描画 | marked + dompurify | ^18.4.2 / ^3.5.1 |
+| Markdown描画 | marked + dompurify | ^18.4.4 / ^3.5.2 |
 | 図表描画 | mermaid | ^13.0.0 |
-| 型チェック | vue-tsc 3 | ^3.4.3 |
-| リンター | ESLint 10 + eslint-plugin-vue 10 (flat config) | ^10.17.0 / ^10.13.0 |
+| 型チェック | vue-tsc 3 | ^3.4.5 |
+| リンター | ESLint 10 + eslint-plugin-vue 10 (flat config) | ^10.17.0 / ^10.14.0 |
 | ユニットテスト | Vitest + jsdom | ^5.1.2 / ^31.3.0 |
 | E2Eテスト | @playwright/test | ^1.66.1 |
 
