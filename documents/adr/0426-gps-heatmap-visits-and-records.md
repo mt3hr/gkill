@@ -28,6 +28,7 @@
   15分は「関連する記録」（`handle_get_related_kyous.go` の `maxPositionGap`）と同じ値。
 - **集計する期間は、選択中の列を最後に検索した条件の期間。** 記録や日付を押しても変えない。
   期間なしの検索では、一覧のいちばん古い記録〜新しい記録（未来は今日まで）。出力 HTML では埋め込んだ位置情報の期間。
+  （「訪問」の期間なしの検索だけは、[ADR-0433](0433-route-and-visits-cover-all-positions-without-period.md) で位置情報の全期間に変えた。）
 - 色の濃さは回数の平方根で決める。円が重なった所は、足さずに濃いほうを採る。
 
 ## Rejected alternatives

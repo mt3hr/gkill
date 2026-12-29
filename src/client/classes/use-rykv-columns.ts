@@ -84,8 +84,10 @@ export function useRykvColumns(options: {
     const focused_kyou: Ref<Kyou | null> = ref(null)
     const focused_time: Ref<Date> = ref(moment().toDate())
     const focused_column_checked_kyous: Ref<Array<Kyou>> = ref(new Array<Kyou>())
-    const gps_log_map_start_time: Ref<Date> = ref(moment().toDate())
-    const gps_log_map_end_time: Ref<Date> = ref(moment().toDate())
+    // 地図の経路の期間。検索条件に日付の範囲が無いときは両方 null で、「位置情報の全期間」を表す。
+    // 記録や日付を押すと、その日になる
+    const gps_log_map_start_time: Ref<Date | null> = ref(null)
+    const gps_log_map_end_time: Ref<Date | null> = ref(null)
     const gps_log_map_marker_time: Ref<Date> = ref(moment().toDate())
     // 地図は閉じるとアンマウントされるので、選んだモードはここで持つ（画面を開いている間だけ）
     const gps_log_map_mode: Ref<GPSLogMapMode> = ref('route')
@@ -586,15 +588,10 @@ export function useRykvColumns(options: {
                     focused_column_index.value = 0
                     focused_query.value = querys.value[0]
                 })
-                if (querys.value[0].calendar_start_time && querys.value[0].calendar_end_time) {
-                    gps_log_map_start_time.value = querys.value[0].calendar_start_time!
-                    gps_log_map_end_time.value = querys.value[0].calendar_end_time!
-                }
+                set_gps_log_map_period_from_query(querys.value[0])
                 // 埋め込みがある（HTML 出力したファイル）なら、埋め込んだ GPSLog の端から端を表示範囲にする。
                 // 本体の API は null を返すので本体の動作は変わらない。
-                // **これが無いと出力 HTML の軌跡が出ない** —— 範囲の初期値は「今」で、
-                // 列の期間へ揃えるのは上の if（期間フィルタが両端とも非 null）のときだけなので、
-                // 期間を指定していない列を出力すると「今〜今」のまま 0 件になる
+                // 1列目だけに期間があるときも、ほかの列のために埋め込んだ分まで見せる
                 const exported_gps_log_window = props.gkill_api.get_exported_gps_log_window()
                 if (exported_gps_log_window) {
                     gps_log_map_start_time.value = exported_gps_log_window.start_time
@@ -907,6 +904,12 @@ export function useRykvColumns(options: {
         }
     }
 
+    /** 地図の時間の範囲を検索条件の期間にする。期間の無い条件なら null のまま渡し、全期間を出させる */
+    function set_gps_log_map_period_from_query(query: FindKyouQuery): void {
+        gps_log_map_start_time.value = query.calendar_start_time
+        gps_log_map_end_time.value = query.calendar_end_time
+    }
+
     /**
      * 地図の時間の範囲を「その時刻の属する日」にし、マーカーをその時刻へ立てる。
      *
@@ -958,10 +961,7 @@ export function useRykvColumns(options: {
         // hot reload OFFでは編集が列のクエリに保存されていないため、保存済みクエリではなく
         // サイドバーから現在値を組み立てる(query_idは列のものを引き継ぐ)
         const current_query = query_editor_sidebar.value?.generate_query(base_query.query_id) ?? base_query
-        if (current_query.calendar_start_time && current_query.calendar_end_time) {
-            gps_log_map_start_time.value = current_query.calendar_start_time
-            gps_log_map_end_time.value = current_query.calendar_end_time
-        }
+        set_gps_log_map_period_from_query(current_query)
         nextTick(() => search(column_index, current_query, true, update_cache))
     }
 
@@ -983,10 +983,7 @@ export function useRykvColumns(options: {
             return
         }
         search(column_index, new_query)
-        if (new_query.calendar_start_time && new_query.calendar_end_time) {
-            gps_log_map_start_time.value = new_query.calendar_start_time
-            gps_log_map_end_time.value = new_query.calendar_end_time
-        }
+        set_gps_log_map_period_from_query(new_query)
     }
 
     function onColumnScrollList(index: number, scroll_top: number): void {

@@ -120,7 +120,51 @@ describe('useGPSHeatmap', () => {
         expect(requests[0].abort_controller.signal.aborted).toBe(true)
     })
 
-    it('期間の指定が無ければ、一覧のいちばん古い記録〜新しい記録。未来は今日まで', async () => {
+    it('訪問は、期間の指定が無ければ位置情報の全期間。一覧の記録には左右されない', async () => {
+        state.start = null
+        state.end = null
+        state.kyous = [kyou_at(new Date(2026, 4, 1))]
+        const oldest = new Date(2026, 1, 10, 8)
+        const newest = new Date(2026, 3, 5, 9)
+        get_gps_log.mockImplementation(async (req: GetGPSLogRequest) => ({
+            errors: [], messages: [],
+            // サーバと同じ新しい順
+            gps_logs: req.is_all_period
+                ? [{ related_time: newest, latitude: 35, longitude: 139 }, { related_time: oldest, latitude: 35, longitude: 139 }]
+                : gps_logs_of(req),
+        }))
+        const heatmap = build()
+        await settle()
+        expect(heatmap.period.value).toEqual({ start: oldest.getTime(), end: newest.getTime() })
+
+        const requests = get_gps_log.mock.calls.map(call => call[0] as GetGPSLogRequest)
+        // 期間を知るための1回（両端の2点だけ）と、2月〜4月の3か月
+        expect(requests.map(req => [req.is_all_period, req.max_points])).toEqual([[true, 2], [false, 0], [false, 0], [false, 0]])
+        expect(requests[1].start_date.getTime()).toBe(oldest.getTime())
+        expect(requests[3].end_date.getTime()).toBe(newest.getTime())
+        expect(heatmap.result.value).toMatchObject({ mode: 'visit', max_count: 3 })
+
+        state.kyous = [kyou_at(new Date(2025, 0, 1))]
+        await settle()
+        expect(get_gps_log, '一覧が変わっただけで集計し直している').toHaveBeenCalledTimes(4)
+    })
+
+    it('訪問で終わりだけ決めたら、最初の位置情報から', async () => {
+        state.start = null
+        state.end = new Date(2026, 2, 31, 23, 59, 59, 999)
+        const oldest = new Date(2026, 2, 10, 8)
+        get_gps_log.mockImplementation(async (req: GetGPSLogRequest) => ({
+            errors: [], messages: [],
+            gps_logs: req.is_all_period ? [{ related_time: oldest, latitude: 35, longitude: 139 }] : gps_logs_of(req),
+        }))
+        const heatmap = build()
+        await settle()
+        expect(heatmap.period.value).toEqual({ start: oldest.getTime(), end: state.end.getTime() })
+        expect(get_gps_log).toHaveBeenCalledTimes(2)
+    })
+
+    it('記録は、期間の指定が無ければ一覧のいちばん古い記録〜新しい記録。未来は今日まで', async () => {
+        state.mode = 'record'
         state.start = null
         state.end = null
         state.kyous = [kyou_at(new Date(2027, 0, 1)), kyou_at(new Date(2026, 3, 10, 8)), kyou_at(new Date(2026, 4, 1))]
@@ -167,7 +211,8 @@ describe('useGPSHeatmap', () => {
         expect(get_gps_log.mock.calls.length).toBeGreaterThan(first)
     })
 
-    it('開始だけ決めたら今日の終わりまで、終わりだけ決めたら一覧のいちばん古い記録から', async () => {
+    it('記録で開始だけ決めたら今日の終わりまで、終わりだけ決めたら一覧のいちばん古い記録から', async () => {
+        state.mode = 'record'
         state.kyous = [kyou_at(new Date(2026, 3, 10, 8)), kyou_at(new Date(2026, 4, 1))]
         state.start = new Date(2026, 2, 1)
         state.end = null
@@ -187,7 +232,20 @@ describe('useGPSHeatmap', () => {
         })
     })
 
-    it('期間も記録も無ければ、取りに行かずに空の結果を出す', async () => {
+    it('期間の指定も位置情報も無ければ、月ごとには取りに行かずに空の結果を出す', async () => {
+        state.start = null
+        state.end = null
+        get_gps_log.mockResolvedValue({ errors: [], messages: [], gps_logs: [] })
+        const heatmap = build()
+        await settle()
+        expect(heatmap.period.value).toBeNull()
+        expect(get_gps_log).toHaveBeenCalledTimes(1)
+        expect(heatmap.result.value).toMatchObject({ cells: [], max_count: 0 })
+        expect(heatmap.is_calculating.value).toBe(false)
+    })
+
+    it('記録で期間も記録も無ければ、取りに行かずに空の結果を出す', async () => {
+        state.mode = 'record'
         state.start = null
         state.end = null
         const heatmap = build()

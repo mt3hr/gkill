@@ -5,6 +5,8 @@
                 :z-index="3000">
                 <template v-slot:activator="{ props: dateMenuProps }">
                     <v-btn variant="text" class="map_date map_date_button text-none" v-bind="dateMenuProps">
+                        <!-- 全期間を取得している間と、位置情報が1件も無いとき。日付を選べるようにボタンは残す -->
+                        <v-icon v-if="start_date_str === ''">mdi-calendar</v-icon>
                         <span>{{ start_date_str }}</span><span v-if="start_date_str !== end_date_str">～ {{
                             end_date_str }}</span>
                     </v-btn>
@@ -52,6 +54,7 @@
             <div class="heatmap_status" role="status">{{ heatmap_status_message }}</div>
         </v-sheet>
         <v-sheet v-else>
+            <v-progress-linear :active="is_loading_route" indeterminate color="primary" height="2" />
             <v-slider min="0" hide-details :max="time_slider_max" v-model="slider_model" :label="date_time_str" />
         </v-sheet>
         <!--
@@ -114,6 +117,7 @@ const {
     polyline_options,
     slider_model,
     marker_options,
+    is_loading_route,
     is_calculating_heatmap,
     heatmap_result,
     google_map_api_key,

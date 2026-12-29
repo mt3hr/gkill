@@ -62,10 +62,10 @@
   <ol>
     <li>Enter a map key in “Google Map API Key” in the settings and press “Apply” (only the first time).</li>
     <li>Bring in GPS records (GPX files). From “+” at the bottom right → “Upload”, choose the “GPS Log File” tab, choose “File Name Collision” (“Merge” or “Overwrite”) and the “Upload Destination”, then press “Click here or drop .gpx files” and choose the files. They are sent as soon as you choose them.</li>
-    <li>Press “Toggle Map” at the top to open the map.</li>
+    <li>Press “Toggle Map” at the top to open the map. If you have not set a search period, it shows the track for all the GPS records you have brought in.</li>
     <li>Press a record in the list, and the map shows the track for that record's day and puts a marker at the position at that time.</li>
   </ol>
-  <p>Press the date above the map to choose a different day to show on the map (the search conditions and the list do not change). The slider below the map moves the time of the marker.</p>
+  <p>Press the date above the map to choose a different day to show on the map (the search conditions and the list do not change). The slider below the map moves the time of the marker. Press “Search” again to go back to the track for the search period (or for all GPS records if you have not set one). A track over a long period is drawn with fewer points, so it looks rough when you zoom in. Choose one day to see it in detail.</p>
   <div class="tip">
     <strong>Map key:</strong> In the <a href="https://console.cloud.google.com/" target="_blank">Google Cloud Console</a>, create a key with the Maps JavaScript API enabled. The setting itself is described on the <a href="application-config.html">Settings screen</a> page. While no key is entered, a warning icon appears above the map. Press it to see where to enter the key.
   </div>
@@ -73,11 +73,11 @@
   <h3>See the places you often go to, or where you make many records, on a map</h3>
   <p>Open the map with “Toggle Map”, and use the buttons above it to choose what the map shows. The more often a place is counted, the closer its color is to the “More” end of the color bar below the map.</p>
   <ul>
-    <li><strong>Route</strong> — the track of one day.</li>
+    <li><strong>Route</strong> — your track, for the search period or for the day of the record you pressed.</li>
     <li><strong>Visits</strong> — the places you have been to many times. Staying in the same place for 5 minutes or more counts as one visit. If you come back after being away for 30 minutes or more, it counts as another. Roads you only passed along are not counted.</li>
     <li><strong>Records</strong> — the places where you made many records. Each record in the list is counted at the nearest position within 15 minutes before or after its time. The number of records whose position is unknown appears below the map.</li>
   </ul>
-  <p>“Visits” and “Records” count the search period of the column you have selected (pressing a record does not change it). If you have not set a period, they count from the oldest record in the list to the newest. Counting takes a little while for a long period.</p>
+  <p>“Visits” and “Records” count the search period of the column you have selected (pressing a record does not change it). If you have not set a period, “Visits” counts all the GPS records you have brought in, and “Records” counts from the oldest record in the list to the newest. Counting takes a little while for a long period.</p>
 
   <h3>Add a tag or correct a record</h3>
   <p>Use the menu that appears when you right-click a record (long-press on a smartphone). The items are in <a href="records.html#menu">operations on records</a>, and how to correct and remove attached tags, texts and notifications is in <a href="records.html#attached">operations on attached items</a>.</p>
@@ -349,7 +349,7 @@
   </ol>
 
   <h3>Nothing appears on the map</h3>
-  <p>Check that “Google Map API Key” is entered in the settings and that you have brought in GPS records for that day. The map shows the track for the day of the record you pressed (the date above the map).</p>
+  <p>Check that “Google Map API Key” is entered in the settings and that you have brought in GPS records for that period. The map shows the track for the search period (or for all GPS records if you have not set one), or for the day of the record you pressed. The date above the map tells you which days it shows.</p>
 
   <h3>“Failed to load a repository” appears</h3>
   <p>Other records may still be shown, apart from the places that could not be loaded. This message alone does not necessarily mean records have been lost.</p>

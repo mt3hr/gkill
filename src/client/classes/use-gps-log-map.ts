@@ -1,5 +1,5 @@
 import moment from 'moment'
-import { computed, nextTick, onScopeDispose, ref, watch, type Ref } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import type { GoogleMap } from 'vue3-google-map'
 import type { GPSLogMapEmits } from '@/pages/views/gps-log-map-emits'
 import type { GPSLogMapProps } from '@/pages/views/gps-log-map-props'
@@ -9,8 +9,13 @@ import { get_google_map_language, get_google_map_region } from '@/classes/google
 import { create_heatmap_overlay, heatmap_legend_gradient, type HeatmapOverlay } from '@/classes/google-map-heatmap-overlay'
 import type { GPSLogMapMode } from '@/classes/gps-heatmap'
 import { useGPSHeatmap } from '@/classes/use-gps-heatmap'
+import { is_abort_error } from '@/classes/abort-error'
 import { is_google_map_load_failed } from '@/classes/google-map-load-failure'
 import { i18n } from '@/i18n'
+
+// 経路の線に使う点の上限。何年分もの点をそのまま受け取ると、応答も線の描画も重すぎて画面が止まる。
+// ふつうの1日分は届かない数なので、日を選んだときの線は減らない（ADR-0433）
+export const GPS_ROUTE_MAX_POINTS = 50000
 
 export function useGpsLogMap(options: {
     props: GPSLogMapProps,
@@ -24,9 +29,9 @@ export function useGpsLogMap(options: {
     // ── State refs ──
     const center = ref({ lat: 35.6586295, lng: 139.7449018, timestamp: moment().unix() }) // mapの中心点（東京タワー。shape-ok（公開の地点））
     const zoom = ref(11) // mapのズーム
-    const time_slider_max = ref(86399)
-    const gps_logs: Ref<Array<GPSLog>> = ref([])
-    const polyline_options = ref({
+    // 数万点になりうるので、要素までは reactive にしない（配列ごと差し替える）
+    const gps_logs: Ref<Array<GPSLog>> = shallowRef([])
+    const polyline_options = shallowRef({
         path: new Array<{ lat: number, lng: number }>(),
         geodesic: true,
         strokeColor: "#ff4d4d",
@@ -41,6 +46,9 @@ export function useGpsLogMap(options: {
     // 出力 HTML で閲覧者がキーを入れるときだけ使う（地図の下の ⚠ から開く）
     const is_show_api_key_menu = ref(false)
     const api_key_input: Ref<string> = ref('')
+    const is_loading_route = ref(false)
+    // 新しい取得を始めたら前の通信を中断する。遅れて届いた古い結果は、これが違うので捨てられる
+    let route_abort_controller: AbortController | null = null
 
     // 訪問・記録のヒートマップ。経路のときは取得も集計もしない
     const heatmap = useGPSHeatmap({
@@ -56,6 +64,39 @@ export function useGpsLogMap(options: {
 
     // ── Computed ──
     const is_route_mode = computed(() => props.map_mode === 'route')
+    // キーが無いときの案内。設定を開けない共有ページと出力 HTML の閲覧者には出さない。
+    // 地図を読み込めなかったときは、その案内だけにする
+    const is_show_api_key_blank_icon = computed(() => google_map_api_key.value === ''
+        && !props.application_config.for_share_kyou && !props.application_config.for_export_kyou
+        && (!is_google_map_load_failed.value || gmap.value?.ready === true))
+    // 日付とつまみに使う期間。指定の無い側は、取得した位置情報の端で決める
+    const route_period = computed<{ start: Date, end: Date } | null>(() => {
+        const first = gps_logs.value[0]?.related_time ?? null
+        const last = gps_logs.value[gps_logs.value.length - 1]?.related_time ?? null
+        if (!props.start_time && !props.end_time) {
+            return first && last ? { start: first, end: last } : null
+        }
+        const end = props.end_time ?? moment().endOf('day').toDate()
+        return { start: props.start_time ?? first ?? end, end: end }
+    })
+    // つまみの範囲（秒）。期間の秒数から直接求める。
+    // 以前は開始日から1日ずつ進めて終了日と文字列一致するまで回していたが、
+    // 「行き過ぎたら止まる」ガードが無いため次の3つで無限ループになりタブが固まった。
+    //   - 終了日が開始日より前 … 終了日に到達しない
+    //   - 日付がパース不能 … format() が "Invalid date" を返し永久に一致しない
+    //   - 継続条件の !end_date_str.value … 成立したら永久に回る（意図と真逆）
+    // 日数差から (日数差 + 1) * 86400 - 1 としていたころは、
+    // 09:00〜18:00 のような指定でもスライダーが1日ぶんを刻み、右半分が無効域になって
+    // 「動かしても最後の点から動かない」という、エラーの出ない不具合になっていた。
+    const time_slider_max = computed(() => {
+        const start = moment(route_period.value?.start ?? NaN)
+        const end = moment(route_period.value?.end ?? NaN)
+        if (!start.isValid() || !end.isValid() || end.isBefore(start)) {
+            // 期間が取れないときは1日ぶんにしておく
+            return 86400 - 1
+        }
+        return Math.max(0, Math.floor(end.diff(start, 'seconds', true)))
+    })
     const map_mode_model = computed<GPSLogMapMode>({
         get: () => props.map_mode,
         set: (mode: GPSLogMapMode) => emits('requested_change_map_mode', mode),
@@ -103,20 +144,21 @@ export function useGpsLogMap(options: {
     // 日付文字列は「表示」専用（日付ボタンと日付ピッカー）。
     // GPS の取得・スライダーの刻み・マーカーの位置は props の時刻をそのまま使う。
     // ここへ依存させると、同じ日の中で時刻だけ動かしたときに何も起きない
-    // キーが無いときの案内。設定を開けない共有ページと出力 HTML の閲覧者には出さない。
-    // 地図を読み込めなかったときは、その案内だけにする
-    const is_show_api_key_blank_icon = computed(() => google_map_api_key.value === ''
-        && !props.application_config.for_share_kyou && !props.application_config.for_export_kyou
-        && (!is_google_map_load_failed.value || gmap.value?.ready === true))
-    const start_date_str = computed(() => moment(props.start_time).format("YYYY-MM-DD"))
-    const end_date_str = computed(() => moment(props.end_time).format("YYYY-MM-DD"))
+    const start_date_str = computed(() => route_period.value ? moment(route_period.value.start).format("YYYY-MM-DD") : '')
+    const end_date_str = computed(() => route_period.value ? moment(route_period.value.end).format("YYYY-MM-DD") : '')
     const date_time_str = computed(() => {
-        return moment(props.start_time).add(slider_model.value, 'seconds').format("MM-DD HH:mm:ss")
+        const period = route_period.value
+        if (!period) {
+            return ''
+        }
+        // 年をまたぐ期間では、月日だけだといつの位置か分からない
+        const is_same_year = period.start.getFullYear() === period.end.getFullYear()
+        return moment(period.start).add(slider_model.value, 'seconds').format(is_same_year ? "MM-DD HH:mm:ss" : "YYYY-MM-DD HH:mm:ss")
     })
     // 日付表示をクリックして開く日付ピッカー。映す日は親の props なので、選んだ日を親へ返すだけ
     // （rykv は地図だけを切り替えて検索条件・一覧は動かさない。ダッシュボードは表示日ごと移る）
     const date_picker_model = computed<Date>({
-        get: () => props.start_time,
+        get: () => props.start_time ?? route_period.value?.end ?? new Date(),
         set: (picked: Date) => {
             is_show_date_picker.value = false
             emits('requested_change_map_date', moment(picked).startOf('day').toDate())
@@ -132,31 +174,43 @@ export function useGpsLogMap(options: {
 
     // ヒートマップの間は経路を取らずに待っているので、経路へ戻ったときに今の日付で取り直す
     watch(is_route_mode, async (is_route) => {
-        if (is_route && gmap.value?.ready) {
+        if (!is_route) {
+            cancel_route()
+        } else if (gmap.value?.ready) {
             await update_route()
         }
     })
 
     // 地図の作り直し（テーマ・API キーの切り替え）でも描き直す
     watch([heatmap.result, () => gmap.value?.ready, () => gmap.value?.map], () => redraw_heatmap())
-    onScopeDispose(() => remove_heatmap_overlay())
+    onScopeDispose(() => {
+        cancel_route()
+        remove_heatmap_overlay()
+    })
 
     watch(() => props.marker_time, () => {
         // start_time更新待ち
-        nextTick(() => {
-            slider_model.value = Math.max(0, Math.round(moment(props.marker_time).diff(moment(props.start_time), 'seconds', true)))
-        })
+        nextTick(() => sync_slider_to_marker_time())
     })
 
     // 期間そのもの（時刻込み）で取り直す。日付文字列を監視していたころは、
     // 同じ日の中で開始・終了の時刻だけ動かしても再取得が走らなかった
-    watch(() => [props.start_time?.getTime(), props.end_time?.getTime()], async () => {
-        update_time_slider_max_value()
+    watch(() => [props.start_time?.getTime(), props.end_time?.getTime()], async (_period, previous_period) => {
+        if (!props.start_time && !props.end_time) {
+            // 全期間に戻った。1日の中の秒数のままだと、つまみが期間の先頭近くの半端な位置に残る
+            slider_model.value = 0
+        } else if (previous_period.every(time => time === undefined)) {
+            // 全期間から日を選んだ。前と同じ記録を押したときは marker_time が変わらないので、ここで合わせる。
+            // 検索で期間が決まっただけのときは marker_time が期間の外なので、先頭にする
+            sync_slider_to_marker_time()
+            if (slider_model.value > time_slider_max.value) {
+                slider_model.value = 0
+            }
+        }
         if (!is_route_mode.value) {
             return
         }
-        await update_gps_log_lines()
-        update_marker_by_time()
+        await update_route()
     })
 
     watch(() => slider_model.value, () => update_marker_by_time())
@@ -164,13 +218,38 @@ export function useGpsLogMap(options: {
     // pathが更新されたとき中央寄せする
     watch(() => gps_logs.value, () => centering())
 
-    // ── Initialization ──
-    update_time_slider_max_value()
-
     // ── Internal helpers ──
+    function sync_slider_to_marker_time(): void {
+        // 全期間のときは、マーカーの時刻（最後に押した記録や「今」）に合わせない
+        if (!props.start_time) {
+            return
+        }
+        slider_model.value = Math.max(0, Math.round(moment(props.marker_time).diff(moment(props.start_time), 'seconds', true)))
+    }
+
+    function cancel_route(): void {
+        route_abort_controller?.abort()
+        route_abort_controller = null
+        is_loading_route.value = false
+    }
+
     async function update_route(): Promise<void> {
-        update_time_slider_max_value()
-        await update_gps_log_lines()
+        cancel_route()
+        const controller = new AbortController()
+        route_abort_controller = controller
+        is_loading_route.value = true
+        try {
+            await update_gps_log_lines(controller)
+        } catch (err: unknown) {
+            if (!is_abort_error(err)) {
+                throw err
+            }
+        } finally {
+            if (route_abort_controller === controller) {
+                route_abort_controller = null
+                is_loading_route.value = false
+            }
+        }
         update_marker_by_time()
     }
 
@@ -191,37 +270,20 @@ export function useGpsLogMap(options: {
         void fit_map_to(result.cells.map(cell => ({ latitude: cell.lat, longitude: cell.lng })))
     }
 
-    // datetimeが更新されたとき、sliderの値を更新し、マーカーの位置を更新する。
-    function update_time_slider_max_value(): void {
-        // 以前はここで開始日から1日ずつ進めて終了日と文字列一致するまで回していたが、
-        // 「行き過ぎたら止まる」ガードが無いため次の3つで無限ループになりタブが固まった。
-        //   - 終了日が開始日より前 … 終了日に到達しない
-        //   - 日付がパース不能 … format() が "Invalid date" を返し永久に一致しない
-        //   - 継続条件の !end_date_str.value … 成立したら永久に回る（意図と真逆）
-        // 期間の秒数から直接求める。日数差から (日数差 + 1) * 86400 - 1 としていたころは、
-        // 09:00〜18:00 のような指定でもスライダーが1日ぶんを刻み、右半分が無効域になって
-        // 「動かしても最後の点から動かない」という、エラーの出ない不具合になっていた。
-        const start = moment(props.start_time)
-        const end = moment(props.end_time)
-        if (!start.isValid() || !end.isValid() || end.isBefore(start)) {
-            // 期間が取れないときは1日ぶんにしておく
-            time_slider_max.value = 86400 - 1
-            return
-        }
-        time_slider_max.value = Math.max(0, Math.floor(end.diff(start, 'seconds', true)))
-    }
-
-    async function update_gps_log_lines(): Promise<void> {
+    async function update_gps_log_lines(controller: AbortController): Promise<void> {
         const req = new GetGPSLogRequest()
+        req.abort_controller = controller
+        req.max_points = GPS_ROUTE_MAX_POINTS
+        req.is_all_period = !props.start_time && !props.end_time
         // props の時刻をそのまま渡す。/api/get_gps_log は秒単位の時刻範囲で絞り込む
         // （リクエストの欄名は StartDate / EndDate だが、日単位ではない）。
         // かつてここで日付文字列へ丸めていたため、同じ日の中で時刻だけ動かしても
         // 1日ぶんの GPS が返り、記録一覧は時刻で絞られているのに地図だけ丸一日になっていた。
-        req.start_date = props.start_time
-        req.end_date = props.end_time
+        req.start_date = props.start_time ?? new Date(0)
+        req.end_date = props.end_time ?? moment().endOf('day').toDate()
         const res = await props.gkill_api.get_gps_log(req)
-        // 待っている間にヒートマップへ切り替わっていたら、線も地図の範囲も触らない
-        if (!is_route_mode.value) {
+        // 待っている間にヒートマップや別の期間へ切り替わっていたら、線も地図の範囲も触らない
+        if (route_abort_controller !== controller) {
             return
         }
         // エラーチェック
@@ -229,7 +291,7 @@ export function useGpsLogMap(options: {
             emits('received_errors', res.errors)
             return
         }
-        res.gps_logs.sort((gps_log1, gps_log2): number => moment(gps_log1.related_time).unix() - moment(gps_log2.related_time).unix())
+        res.gps_logs.sort((gps_log1, gps_log2): number => gps_log1.related_time.getTime() - gps_log2.related_time.getTime())
 
         const lines: Array<{ lat: number, lng: number }> = []
         for (let i = 0; i < res.gps_logs.length; i++) {
@@ -256,7 +318,7 @@ export function useGpsLogMap(options: {
     // timeに最も関連している地点にマーカーを立てる
     function update_marker_by_time() {
         marker_options.value = null
-        const datetime = moment(props.start_time).add(slider_model.value, 'seconds').toDate().getTime()
+        const datetime = (route_period.value?.start.getTime() ?? 0) + slider_model.value * 1000
 
         let target_gps_log: GPSLog | null = null
         for (let i = 0; i < gps_logs.value.length; i++) {
@@ -344,6 +406,7 @@ export function useGpsLogMap(options: {
         google_map_region,
         zoom,
         time_slider_max,
+        is_loading_route,
         polyline_options,
         slider_model,
         marker_options,

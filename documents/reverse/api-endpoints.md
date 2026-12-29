@@ -523,7 +523,7 @@ Append-Only DAO なので「削除」も INSERT で、`is_deleted` を立てた�
 
 | パス | 説明 |
 |---|---|
-| `/api/get_gps_log` | GPSログ取得（日付範囲指定） |
+| `/api/get_gps_log` | GPSログ取得（日付範囲指定）。`is_all_period` を true にすると日付を見ずに全期間を返す。`max_points` を渡すと、近い点を省いてその数以下に減らす（最初と最後の点は必ず残る。どちらも省略でき、省略すると減らさない。[ADR-0433](../adr/0433-route-and-visits-cover-all-positions-without-period.md)） |
 
 ## 意味検索（6件）
 

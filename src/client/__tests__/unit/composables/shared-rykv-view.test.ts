@@ -110,6 +110,13 @@ describe('useSharedRykvView の初期化', () => {
 })
 
 describe('useSharedRykvView の地図の時間の範囲', () => {
+  test('記録を押すまでは全期間（null）。「今〜今」にすると経路が1本も出ない', async () => {
+    const { view } = build()
+    await flush()
+    expect(view.gps_log_map_start_time.value).toBeNull()
+    expect(view.gps_log_map_end_time.value).toBeNull()
+  })
+
   test('記録をクリックすると範囲はその日の丸ごとになる（幅0にしない）', async () => {
     const related_time = new Date('2024-01-15T10:30:00Z')
     const { view } = build()
@@ -117,8 +124,8 @@ describe('useSharedRykvView の地図の時間の範囲', () => {
 
     view.onClickedKyou(make_kyou('kyou-1', related_time))
 
-    const start = view.gps_log_map_start_time.value
-    const end = view.gps_log_map_end_time.value
+    const start = view.gps_log_map_start_time.value!
+    const end = view.gps_log_map_end_time.value!
     expect(
       end.getTime() - start.getTime(),
       '範囲の幅が0。GPSLog の範囲比較は両端を含むので軌跡が1本も出ない',

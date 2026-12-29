@@ -97,14 +97,14 @@ describe('useRykvColumns 地図の日付ピッカー（onGpsLogMapRequestedChang
     view.onGpsLogMapRequestedChangeDate(picked)
     await flushAsync()
 
-    expect(view.gps_log_map_start_time.value.getTime(), '地図の開始がその日の先頭になっていない')
+    expect(view.gps_log_map_start_time.value!.getTime(), '地図の開始がその日の先頭になっていない')
       .toBe(day_start.getTime())
-    expect(view.gps_log_map_end_time.value.getTime(), '地図の終了がその日の末尾になっていない')
+    expect(view.gps_log_map_end_time.value!.getTime(), '地図の終了がその日の末尾になっていない')
       .toBe(day_end.getTime())
     expect(view.gps_log_map_marker_time.value.getTime(), '地図のマーカー時刻が移っていない')
       .toBe(picked.getTime())
-    expect(view.gps_log_map_end_time.value.getTime(), '範囲の幅が0のままでは軌跡が1本も出ない')
-      .toBeGreaterThan(view.gps_log_map_start_time.value.getTime())
+    expect(view.gps_log_map_end_time.value!.getTime(), '範囲の幅が0のままでは軌跡が1本も出ない')
+      .toBeGreaterThan(view.gps_log_map_start_time.value!.getTime())
   })
 
   // 記録をクリックしたときも同じ。その日の軌跡が出て、クリックした記録の時刻にマーカーが立つ
@@ -115,9 +115,9 @@ describe('useRykvColumns 地図の日付ピッカー（onGpsLogMapRequestedChang
     view.onColumnClickedKyou(0, { id: 'k1', related_time } as unknown as never)
     await flushAsync()
 
-    expect(view.gps_log_map_start_time.value.getTime(), '範囲の開始がその日の先頭になっていない')
+    expect(view.gps_log_map_start_time.value!.getTime(), '範囲の開始がその日の先頭になっていない')
       .toBe(new Date(2016, 4, 15, 0, 0, 0, 0).getTime())
-    expect(view.gps_log_map_end_time.value.getTime(), '範囲の終了がその日の末尾になっていない')
+    expect(view.gps_log_map_end_time.value!.getTime(), '範囲の終了がその日の末尾になっていない')
       .toBe(new Date(2016, 4, 15, 23, 59, 59, 999).getTime())
     expect(view.gps_log_map_marker_time.value.getTime(), 'マーカーがクリックした記録の時刻にない')
       .toBe(related_time.getTime())
@@ -157,8 +157,8 @@ describe('useRykvColumns 地図の日付ピッカー（onGpsLogMapRequestedChang
 
     expect(fakes.get('col-a')!.scroll_to_time, 'focused_time が動いていない').toHaveBeenCalledTimes(1)
     expect((fakes.get('col-a')!.scroll_to_time.mock.calls[0][0] as Date).getTime()).toBe(time.getTime())
-    expect(view.gps_log_map_start_time.value.getTime(), '地図のスライダー操作で地図の開始日が動いた').toBe(initial_map_time.getTime())
-    expect(view.gps_log_map_end_time.value.getTime()).toBe(initial_map_time.getTime())
+    expect(view.gps_log_map_start_time.value!.getTime(), '地図のスライダー操作で地図の開始日が動いた').toBe(initial_map_time.getTime())
+    expect(view.gps_log_map_end_time.value!.getTime()).toBe(initial_map_time.getTime())
     expect(view.gps_log_map_marker_time.value.getTime()).toBe(initial_map_time.getTime())
   })
 })

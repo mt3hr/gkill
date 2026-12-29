@@ -17,7 +17,8 @@
 import { describe, it, expect, vi } from 'vitest'
 import { nextTick, reactive } from 'vue'
 import '@/classes/api/gkill-api'
-import { useGpsLogMap } from '@/classes/use-gps-log-map'
+import { GPS_ROUTE_MAX_POINTS, useGpsLogMap } from '@/classes/use-gps-log-map'
+import type { GetGPSLogRequest } from '@/classes/api/req_res/get-gps-log-request'
 import type { GPSLogMapProps } from '@/pages/views/gps-log-map-props'
 import type { GPSLogMapEmits } from '@/pages/views/gps-log-map-emits'
 
@@ -291,5 +292,153 @@ describe('useGpsLogMap の API キー入力', () => {
         expect(saved).toEqual([])
         expect(api.google_map_api_key.value).toBe('')
         expect(api.is_show_api_key_menu.value, '何もしていないのにメニューを閉じている').toBe(true)
+    })
+})
+
+// 検索条件に日付の範囲が無いときは、開始・終了とも null で「位置情報の全期間」を表す（ADR-0433）。
+// 以前は「今〜今」か最後に押した記録の日のままで、経路が1本も出ないか1日分しか出なかった
+describe('useGpsLogMap の全期間', () => {
+    const DAY_START = new Date(2026, 7, 3, 0, 0, 0, 0)
+    const DAY_END = new Date(2026, 7, 3, 23, 59, 59, 999)
+    const OLDEST = new Date(2024, 0, 10, 9, 0, 0)
+    const NEWEST = new Date(2026, 5, 20, 18, 0, 0)
+
+    function gps_log(related_time: Date, latitude: number) {
+        return { related_time, latitude, longitude: 139 }
+    }
+
+    function setup_all_period(start_time: Date | null, end_time: Date | null) {
+        const get_gps_log = vi.fn(async (_req: GetGPSLogRequest) => ({
+            errors: [], messages: [],
+            // サーバと同じ新しい順
+            gps_logs: [gps_log(NEWEST, 36), gps_log(OLDEST, 35)],
+        }))
+        const props = reactive({
+            start_time, end_time,
+            marker_time: new Date(2026, 7, 3, 10, 0, 0),
+            app_content_height: 600,
+            map_mode: 'route',
+            heatmap_start_time: null,
+            heatmap_end_time: null,
+            kyous: [],
+            gkill_api: { get_google_map_api_key: () => '', get_gps_log },
+        })
+        const emits = (() => { }) as unknown as GPSLogMapEmits
+        const api = useGpsLogMap({ props: props as unknown as GPSLogMapProps, emits })
+        return { props, api, get_gps_log }
+    }
+
+    async function flush(): Promise<void> {
+        for (let i = 0; i < 6; i++) {
+            await nextTick()
+        }
+    }
+
+    it('日付の範囲が無くなったら全期間を取り、日付とつまみは取得した点の端に合わせる', async () => {
+        const { props, api, get_gps_log } = setup_all_period(DAY_START, DAY_END)
+        props.start_time = null
+        props.end_time = null
+        await flush()
+
+        expect(get_gps_log).toHaveBeenCalledTimes(1)
+        const req = get_gps_log.mock.calls[0][0]
+        expect(req.is_all_period).toBe(true)
+        expect(req.max_points, '点の数の上限が無いと、何年分もの点で画面が止まる').toBe(GPS_ROUTE_MAX_POINTS)
+        expect(api.start_date_str.value).toBe('2024-01-10')
+        expect(api.end_date_str.value).toBe('2026-06-20')
+        expect(api.time_slider_max.value).toBe((NEWEST.getTime() - OLDEST.getTime()) / 1000)
+        expect(api.date_time_str.value, '年をまたぐので年も出す').toBe('2024-01-10 09:00:00')
+        expect(api.marker_options.value?.position.lat).toBe(36)
+        expect(api.polyline_options.value.path.map(point => point.lat), '古い順に線を引く').toEqual([35, 36])
+        expect(api.is_loading_route.value).toBe(false)
+    })
+
+    it('日を選ぶとその日だけを取り、つまみをマーカーの時刻に合わせる', async () => {
+        const { props, api, get_gps_log } = setup_all_period(null, null)
+        // 前と同じ記録を押したときは marker_time が変わらない
+        props.start_time = DAY_START
+        props.end_time = DAY_END
+        await flush()
+
+        const req = get_gps_log.mock.calls[0][0]
+        expect(req.is_all_period).toBe(false)
+        expect(req.start_date.getTime()).toBe(DAY_START.getTime())
+        expect(req.end_date.getTime()).toBe(DAY_END.getTime())
+        expect(api.start_date_str.value).toBe('2026-08-03')
+        expect(api.slider_model.value).toBe(10 * 3600)
+        expect(api.date_time_str.value).toBe('08-03 10:00:00')
+    })
+
+    it('検索で期間が決まり、マーカーの時刻がその外なら、つまみは先頭にする', async () => {
+        const { props, api } = setup_all_period(null, null)
+        props.start_time = new Date(2026, 6, 1, 0, 0, 0, 0)
+        props.end_time = new Date(2026, 6, 1, 23, 59, 59, 999)
+        await flush()
+        expect(api.slider_model.value).toBe(0)
+    })
+
+    it('開始だけなら今日の終わりまで、終わりだけなら最初の位置情報から', async () => {
+        const { props, api, get_gps_log } = setup_all_period(null, null)
+        props.start_time = DAY_START
+        await flush()
+        const end_of_today = new Date()
+        end_of_today.setHours(23, 59, 59, 999)
+        expect(get_gps_log.mock.calls[0][0].end_date.getTime()).toBe(end_of_today.getTime())
+
+        props.start_time = null
+        props.end_time = DAY_END
+        await flush()
+        const req = get_gps_log.mock.calls[1][0]
+        expect(req.is_all_period).toBe(false)
+        expect(req.start_date.getTime()).toBe(0)
+        expect(api.start_date_str.value).toBe('2024-01-10')
+        expect(api.end_date_str.value).toBe('2026-08-03')
+    })
+
+    // 全期間の取得は時間がかかるので、待っている間に記録を押すことがある
+    it('全期間を待っている間に日を選んだら前の通信を止め、遅れて届いた結果を出さない', async () => {
+        const { props, api, get_gps_log } = setup_all_period(DAY_START, DAY_END)
+        let release: (() => void) | null = null
+        get_gps_log.mockImplementationOnce(() => new Promise(resolve => {
+            release = () => resolve({ errors: [], messages: [], gps_logs: [gps_log(NEWEST, 50), gps_log(OLDEST, 51)] })
+        }))
+        props.start_time = null
+        props.end_time = null
+        await flush()
+        expect(api.is_loading_route.value).toBe(true)
+
+        props.start_time = DAY_START
+        props.end_time = DAY_END
+        await flush()
+        expect(get_gps_log.mock.calls[0][0].abort_controller.signal.aborted).toBe(true)
+        release!()
+        await flush()
+        expect(api.polyline_options.value.path.map(point => point.lat)).toEqual([35, 36])
+        expect(api.is_loading_route.value).toBe(false)
+    })
+
+    it('中断は例外として外へ出さない', async () => {
+        const { props, api, get_gps_log } = setup_all_period(DAY_START, DAY_END)
+        get_gps_log.mockImplementationOnce((req) => new Promise((_resolve, reject) => {
+            req.abort_controller.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+        }))
+        props.start_time = null
+        props.end_time = null
+        await flush()
+        props.map_mode = 'visit'
+        await flush()
+        expect(api.is_loading_route.value).toBe(false)
+    })
+
+    it('位置情報が1件も無ければ日付は空にする。日付ピッカーは今日を開く', async () => {
+        const { props, api, get_gps_log } = setup_all_period(DAY_START, DAY_END)
+        get_gps_log.mockResolvedValue({ errors: [], messages: [], gps_logs: [] })
+        props.start_time = null
+        props.end_time = null
+        await flush()
+        expect(api.start_date_str.value).toBe('')
+        expect(api.date_time_str.value).toBe('')
+        expect(api.time_slider_max.value).toBe(DAY - 1)
+        expect(api.date_picker_model.value.toDateString()).toBe(new Date().toDateString())
     })
 })

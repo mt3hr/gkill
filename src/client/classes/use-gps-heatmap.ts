@@ -23,6 +23,9 @@ export interface GPSHeatmapResult {
 // 検索中は一覧が空→結果と続けて変わる。落ち着いてから1回だけ集計する
 const RECALCULATE_DELAY_MS = 200
 
+// 全期間を2点まで減らして取ると、最初と最後の点だけが返る（両端は必ず残る）。期間を知るのに使う
+const MAX_POINTS_FOR_PERIOD = 2
+
 function to_points(gps_logs: ReadonlyArray<GPSLog>): Array<GPSHeatmapPoint> {
     const points = new Array<GPSHeatmapPoint>()
     for (let i = 0; i < gps_logs.length; i++) {
@@ -52,7 +55,7 @@ export function useGPSHeatmap(options: {
     /** 地図を読み込み終えたか。描けない間は取得もしない */
     is_map_ready: () => boolean,
     get_kyous: () => Array<Kyou>,
-    /** 集計する期間。両方 null なら一覧のいちばん古い記録〜新しい記録 */
+    /** 集計する期間。両方 null なら、訪問は位置情報の全期間、記録は一覧のいちばん古い記録〜新しい記録 */
     get_start_time: () => Date | null,
     get_end_time: () => Date | null,
     on_received_errors: (errors: Array<GkillError>) => void,
@@ -63,6 +66,8 @@ export function useGPSHeatmap(options: {
     const is_failed = ref(false)
     const progress_done = ref(0)
     const progress_total = ref(0)
+    // 位置情報の最初と最後の時刻。「訪問」で開始か終了の指定が無いときだけ、集計の前に取る
+    const position_period: Ref<{ start: number, end: number } | null> = shallowRef(null)
 
     let run_seq = 0
     let abort_controller: AbortController | null = null
@@ -70,7 +75,7 @@ export function useGPSHeatmap(options: {
 
     // ── Computed ──
     const record_times = computed<Array<number>>(() => {
-        if (options.get_mode() === 'route') {
+        if (options.get_mode() !== 'record') {
             return []
         }
         // 数十万件になりうるので、要素は reactive を外して読む。配列の差し替えと増減だけを追えば足りる
@@ -91,6 +96,7 @@ export function useGPSHeatmap(options: {
         if (options.get_mode() === 'route') {
             return null
         }
+        const is_visit = options.get_mode() === 'visit'
         const start_time = options.get_start_time()
         const end_time = options.get_end_time()
         // 未来の位置情報は無いので、今日の終わりまでにする
@@ -106,11 +112,19 @@ export function useGPSHeatmap(options: {
             }
         }
         if (start === null) {
-            start = record_times.value.reduce((min, time) => Math.min(min, time), Infinity)
+            start = is_visit
+                ? position_period.value?.start ?? Infinity
+                : record_times.value.reduce((min, time) => Math.min(min, time), Infinity)
         }
         if (end === null) {
-            // 開始だけが決まっているなら今日まで、期間なしなら一覧のいちばん新しい記録まで
-            end = start_time ? today.getTime() : record_times.value.reduce((max, time) => Math.max(max, time), -Infinity)
+            // 開始だけが決まっているなら今日まで
+            if (start_time) {
+                end = today.getTime()
+            } else {
+                end = is_visit
+                    ? position_period.value?.end ?? -Infinity
+                    : record_times.value.reduce((max, time) => Math.max(max, time), -Infinity)
+            }
         }
         end = Math.min(end, today.getTime())
         return Number.isFinite(start) && Number.isFinite(end) && start <= end ? { start, end } : null
@@ -123,21 +137,22 @@ export function useGPSHeatmap(options: {
         if (mode === 'route' || !options.is_map_ready()) {
             return ''
         }
-        let records_key = ''
-        if (mode === 'record') {
-            let hash = 0
-            for (let i = 0; i < record_times.value.length; i++) {
-                hash = (hash * 31 + record_times.value[i] % 2147483647) % 9007199254
-            }
-            records_key = `${record_times.value.length}:${hash}`
+        if (mode === 'visit') {
+            // 位置情報の期間は集計の中で取るので、ここには含めない（含めると、取るたびに集計し直す）
+            return [mode, options.get_start_time()?.getTime(), options.get_end_time()?.getTime()].join('|')
         }
-        return [mode, period.value?.start, period.value?.end, records_key].join('|')
+        let hash = 0
+        for (let i = 0; i < record_times.value.length; i++) {
+            hash = (hash * 31 + record_times.value[i] % 2147483647) % 9007199254
+        }
+        return [mode, period.value?.start, period.value?.end, `${record_times.value.length}:${hash}`].join('|')
     })
 
     // ── Watchers ──
     watch(input_key, (key) => {
         cancel()
         result.value = null
+        position_period.value = null
         is_failed.value = false
         if (key === '') {
             return
@@ -171,7 +186,36 @@ export function useGPSHeatmap(options: {
         const is_current = () => seq === run_seq
         const controller = new AbortController()
         abort_controller = controller
+        const get_gps_logs = async (set_condition: (req: GetGPSLogRequest) => void): Promise<Array<GPSLog> | null> => {
+            const req = new GetGPSLogRequest()
+            req.abort_controller = controller
+            set_condition(req)
+            const res = await options.get_gkill_api().get_gps_log(req)
+            if (!is_current()) {
+                return null
+            }
+            if (res.errors && res.errors.length !== 0) {
+                is_failed.value = true
+                options.on_received_errors(res.errors)
+                return null
+            }
+            return res.gps_logs
+        }
         try {
+            // 出力 HTML では埋め込んだ位置情報の期間が分かっているので、取らなくても period が決まる
+            if (mode === 'visit' && !options.get_start_time() && period.value === null) {
+                const gps_logs = await get_gps_logs(req => {
+                    req.is_all_period = true
+                    req.max_points = MAX_POINTS_FOR_PERIOD
+                })
+                if (!gps_logs) {
+                    return
+                }
+                const points = to_points(gps_logs)
+                if (points.length !== 0) {
+                    position_period.value = { start: points[0].time, end: points[points.length - 1].time }
+                }
+            }
             const target_period = period.value
             const visits = new VisitHeatmapAggregator()
             const records = new RecordHeatmapAggregator(mode === 'record' ? record_times.value : [])
@@ -185,20 +229,14 @@ export function useGPSHeatmap(options: {
                 }
                 progress_total.value = chunks.length
                 for (let i = 0; i < chunks.length; i++) {
-                    const req = new GetGPSLogRequest()
-                    req.abort_controller = controller
-                    req.start_date = new Date(chunks[i].start)
-                    req.end_date = new Date(chunks[i].end)
-                    const res = await options.get_gkill_api().get_gps_log(req)
-                    if (!is_current()) {
+                    const gps_logs = await get_gps_logs(req => {
+                        req.start_date = new Date(chunks[i].start)
+                        req.end_date = new Date(chunks[i].end)
+                    })
+                    if (!gps_logs) {
                         return
                     }
-                    if (res.errors && res.errors.length !== 0) {
-                        is_failed.value = true
-                        options.on_received_errors(res.errors)
-                        return
-                    }
-                    const points = to_points(res.gps_logs)
+                    const points = to_points(gps_logs)
                     if (mode === 'record') {
                         records.add_points(points)
                     } else {

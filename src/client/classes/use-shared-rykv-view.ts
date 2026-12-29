@@ -46,8 +46,9 @@ export function useSharedRykvView(options: {
     const is_show_kyou_detail_view: Ref<boolean> = ref(false)
     const is_show_kyou_count_calendar: Ref<boolean> = ref(false)
     const is_show_gps_log_map: Ref<boolean> = ref(false)
-    const gps_log_map_start_time: Ref<Date> = ref(moment().toDate())
-    const gps_log_map_end_time: Ref<Date> = ref(moment().toDate())
+    // 両方 null は「共有された位置情報の全期間」。記録か日付を押すと、その日になる
+    const gps_log_map_start_time: Ref<Date | null> = ref(null)
+    const gps_log_map_end_time: Ref<Date | null> = ref(null)
     const gps_log_map_marker_time: Ref<Date> = ref(moment().toDate())
     // 地図は閉じるとアンマウントされるので、選んだモードはここで持つ（画面を開いている間だけ）
     const gps_log_map_mode: Ref<GPSLogMapMode> = ref('route')

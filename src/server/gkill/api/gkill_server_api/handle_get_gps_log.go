@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api"
+	"github.com/mt3hr/gkill/src/server/gkill/api/gpslogs"
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
@@ -21,7 +22,9 @@ import (
 // req_res.GetGPSLogRequest / req_res.GetGPSLogResponse
 //
 // StartDate/EndDateはポインタではないので、省略されたときはゼロ値の時刻で絞り込まれます。
-// 全GPSログrepを横断した結果を重複排除せずに連結し、RelatedTimeの新しい順に並べて返します。
+// 全期間を返すのは IsAllPeriod が true のときだけです（日付の付け忘れで全件を返さないため）。
+// 全GPSログrepを横断した結果から同じ点の重複を除き、RelatedTimeの新しい順に並べて返します。
+// MaxPoints があれば、その数以下に減らします（ADR-0433）。
 func (g *GkillServerAPI) HandleGetGPSLog(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
@@ -69,7 +72,11 @@ func (g *GkillServerAPI) HandleGetGPSLog(w http.ResponseWriter, r *http.Request)
 	device := auth.Device
 	repositories := auth.Repositories
 
-	gpsLogHistories, err := repositories.GPSLogReps.GetGPSLogs(r.Context(), &request.StartDate, &request.EndDate)
+	startTime, endTime := &request.StartDate, &request.EndDate
+	if request.IsAllPeriod {
+		startTime, endTime = nil, nil
+	}
+	gpsLogHistories, err := repositories.GPSLogReps.GetGPSLogs(r.Context(), startTime, endTime)
 	if err != nil {
 		err = fmt.Errorf("error at get gpsLog user id = %s device = %s start time = %s end time = %s: %w", userID, device, request.StartDate.Format(time.RFC3339), request.EndDate.Format(time.RFC3339), err)
 		slog.Log(r.Context(), gkill_log.Debug, "error at get gpsLog user id", "error", fmt.Sprintf("%q", err))
@@ -81,6 +88,8 @@ func (g *GkillServerAPI) HandleGetGPSLog(w http.ResponseWriter, r *http.Request)
 		response.Errors = append(response.Errors, gkillError)
 		return
 	}
+
+	gpsLogHistories = gpslogs.ThinGPSLogs(gpsLogHistories, request.MaxPoints)
 
 	// 時刻はローカルへ揃える。get_kyous 側は .In(time.Local) で返しているのに
 	// GPS だけ GPX 由来の UTC(Z)のままで、同じサーバの2つのAPIで表記が違っていた。

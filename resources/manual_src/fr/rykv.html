@@ -62,10 +62,10 @@
   <ol>
     <li>Saisissez une clé de carte dans « Clé API Google Map » des paramètres, puis appuyez sur « Appliquer » (la première fois seulement).</li>
     <li>Importez les enregistrements GPS (fichiers GPX). Avec « ＋ » en bas à droite → « Téléverser », choisissez l'onglet « Fichier GPS Log », choisissez « Collision de nom de fichier » (« Fusionner » ou « Écraser ») et « Destination de téléversement », puis appuyez sur « Cliquez ici ou déposez les fichiers .gpx » et choisissez les fichiers. Ils sont envoyés dès que vous les choisissez.</li>
-    <li>Appuyez sur « Basculer la carte » en haut : la carte s'ouvre.</li>
+    <li>Appuyez sur « Basculer la carte » en haut : la carte s'ouvre. Si vous n'avez pas défini de période de recherche, elle affiche le trajet de tous les enregistrements GPS importés.</li>
     <li>Appuyer sur un enregistrement de la liste affiche sur la carte le trajet du jour de cet enregistrement, avec une marque à la position de cette heure-là.</li>
   </ol>
-  <p>Appuyer sur la date au-dessus de la carte permet de choisir un autre jour à afficher sur la carte (les critères de recherche et la liste ne changent pas). Le curseur sous la carte déplace l'heure à laquelle la marque est placée.</p>
+  <p>Appuyer sur la date au-dessus de la carte permet de choisir un autre jour à afficher sur la carte (les critères de recherche et la liste ne changent pas). Le curseur sous la carte déplace l'heure à laquelle la marque est placée. Appuyez de nouveau sur « Rechercher » pour revenir au trajet de la période de recherche (ou de tous les enregistrements GPS si vous n'en avez pas défini). Le trajet d'une longue période est tracé avec moins de points : il paraît moins précis quand vous agrandissez la carte. Choisissez un seul jour pour le voir en détail.</p>
   <div class="tip">
     <strong>Clé de carte :</strong> créez dans <a href="https://console.cloud.google.com/" target="_blank">Google Cloud Console</a> une clé pour laquelle Maps JavaScript API est activé. L'explication de l'élément se trouve dans l'<a href="application-config.html">écran des paramètres</a>. Tant qu'aucune clé n'est saisie, une icône d'avertissement apparaît au-dessus de la carte. Appuyez dessus pour voir où la saisir.
   </div>
@@ -73,11 +73,11 @@
   <h3>Je veux voir sur une carte les lieux où je vais souvent ou où j'enregistre beaucoup</h3>
   <p>Les boutons au-dessus de la carte ouverte avec « Basculer la carte » permettent de changer ce que la carte affiche. Plus un lieu est compté souvent, plus sa couleur est proche du côté « Plus » de la barre de couleurs du dessous.</p>
   <ul>
-    <li><strong>Trajet</strong> : le tracé d'une journée.</li>
+    <li><strong>Trajet</strong> : le tracé de vos déplacements, pour la période de recherche ou pour le jour de l'enregistrement sur lequel vous avez appuyé.</li>
     <li><strong>Visites</strong> : les lieux où vous êtes allé de nombreuses fois. Rester 5 minutes ou plus au même endroit compte pour une visite. Si vous revenez après 30 minutes d'absence ou plus, cela compte une fois de plus. Les routes simplement empruntées ne sont pas comptées.</li>
     <li><strong>Enregistrements</strong> : les lieux où vous avez beaucoup enregistré. Chaque enregistrement de la liste est compté à la position la plus proche dans les 15 minutes avant ou après son heure. Le nombre d'enregistrements sans position connue s'affiche sous la carte.</li>
   </ul>
-  <p>« Visites » et « Enregistrements » portent sur la période de recherche de la colonne sélectionnée (appuyer sur un enregistrement ne la change pas). Sans période définie, le calcul va de l'enregistrement le plus ancien de la liste au plus récent. Sur une longue période, le calcul prend un peu de temps.</p>
+  <p>« Visites » et « Enregistrements » portent sur la période de recherche de la colonne sélectionnée (appuyer sur un enregistrement ne la change pas). Sans période définie, « Visites » porte sur tous les enregistrements GPS importés, et « Enregistrements » va de l'enregistrement le plus ancien de la liste au plus récent. Sur une longue période, le calcul prend un peu de temps.</p>
 
   <h3>Je veux poser un tag ou corriger un enregistrement</h3>
   <p>Passez par le menu qui s'ouvre avec un clic droit sur l'enregistrement (un appui long sur smartphone). Les éléments sont décrits dans <a href="records.html#menu">Opérations sur un enregistrement</a>, et la façon de corriger ou de supprimer les tags, textes et notifications posés dans <a href="records.html#attached">Opérations sur les éléments posés</a>.</p>
@@ -349,7 +349,7 @@
   </ol>
 
   <h3>Rien ne s'affiche sur la carte</h3>
-  <p>Vérifiez que « Clé API Google Map » est renseignée dans les paramètres, et que les enregistrements GPS de ce jour ont été importés. La carte affiche les trajets du jour de l'enregistrement sur lequel vous avez appuyé (la date au-dessus de la carte).</p>
+  <p>Vérifiez que « Clé API Google Map » est renseignée dans les paramètres, et que les enregistrements GPS de cette période ont été importés. La carte affiche le trajet de la période de recherche (ou de tous les enregistrements GPS si vous n'en avez pas défini), ou celui du jour de l'enregistrement sur lequel vous avez appuyé. La date au-dessus de la carte indique les jours affichés.</p>
 
   <h3>Le message « Impossible de charger le dépôt » s'affiche</h3>
   <p>Les autres enregistrements peuvent s'afficher, sauf ceux de l'emplacement qui ne se charge pas. Ce message seul ne signifie pas forcément que des enregistrements sont perdus.</p>

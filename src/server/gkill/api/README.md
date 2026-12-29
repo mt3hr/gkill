@@ -20,7 +20,7 @@ api/
 ├── gkill_version_data.go        # バージョンデータ構造体
 ├── version.go                   # バージョン情報
 ├── *_test.go                    # 検索フィルタ・rep名絞り込みなどのテスト（21ファイル）
-├── gkill_server_api/            # HTTP ハンドラ（239ファイル）
+├── gkill_server_api/            # HTTP ハンドラ（240ファイル）
 │   ├── gkill_server_api.go      # GkillServerAPI 構造体定義
 │   ├── gkill_server_api_address.go # エンドポイントアドレス定義
 │   ├── serve.go                 # gorilla/mux ルーター設定・ルート表 apiRoutes() の全108ルートを登録
@@ -64,7 +64,7 @@ api/
 
 ## サブディレクトリ
 
-### `gkill_server_api/`（239ファイル）— HTTP ハンドラ
+### `gkill_server_api/`（240ファイル）— HTTP ハンドラ
 
 詳細は [gkill_server_api/README.md](gkill_server_api/README.md) を参照。
 
@@ -108,12 +108,14 @@ handle_*.go は140ファイル（実装109 + テスト31）で、1ハンドラ1�
 | `plugin_manifest_test.go` | manifest 解釈のテスト（`emits_kyou` 未指定時のデフォルト値など） |
 | `plugin_protocol.go` | `PluginRequest` / `PluginResponse` / `PluginKyou` — stdio 改行区切り JSON のメッセージ型 |
 
-### `gpslogs/`（2ファイル）— GPS ログパーサ
+### `gpslogs/`（4ファイル）— GPS ログパーサ
 
 | ファイル | 説明 |
 |---------|------|
 | `google_location_history_data.go` | Google Location History の JSON/GPX データ構造体 |
 | `gpslogs_test.go` | GPS データパーステスト |
+| `thin_gps_logs.go` | 地図の経路のために、近い点を省いて個数を上限以下にする（ADR-0433） |
+| `thin_gps_logs_test.go` | 点を減らす処理のテスト |
 
 ### `message/`（14ファイル）— エラー/メッセージコード
 

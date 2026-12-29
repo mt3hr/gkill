@@ -507,6 +507,40 @@ describe('useRykvColumns 列×検索ルーティング', () => {
     expect(kyouIds(view.focused_kyous_list.value)).toEqual(['a1'])
   })
 
+  // 以前は期間のある条件のときしか地図の範囲を変えず、期間なしの検索では「今〜今」か、
+  // 最後に押した記録の日のままだった（ADR-0433）
+  test('期間のある検索では地図の経路をその期間に、期間の無い検索では全期間（null）にする', async () => {
+    const { view } = createView({ rykv_hot_reload: true })
+    const query = makeColumnQuery('col-a')
+    setupColumns(view, [query], [[]])
+    const start = new Date(2024, 0, 1)
+    const end = new Date(2024, 0, 31, 23, 59, 59, 999)
+
+    const with_period = query.clone()
+    with_period.query_id = 'col-a'
+    with_period.calendar_start_time = start
+    with_period.calendar_end_time = end
+    view.onSidebarUpdatedQuery(with_period)
+    expect(view.gps_log_map_start_time.value?.getTime()).toBe(start.getTime())
+    expect(view.gps_log_map_end_time.value?.getTime()).toBe(end.getTime())
+
+    const without_period = with_period.clone()
+    without_period.query_id = 'col-a'
+    without_period.calendar_start_time = null
+    without_period.calendar_end_time = null
+    view.onSidebarUpdatedQuery(without_period)
+    expect(view.gps_log_map_start_time.value).toBeNull()
+    expect(view.gps_log_map_end_time.value).toBeNull()
+
+    // 記録を押すとその日。検索ボタンで全期間へ戻る
+    view.onRequestedFocusTime(new Date(2024, 0, 5, 12, 0, 0))
+    expect(view.gps_log_map_start_time.value).not.toBeNull()
+    view.query_editor_sidebar.value = { generate_query: () => without_period }
+    view.onSidebarRequestedSearch(false)
+    expect(view.gps_log_map_start_time.value).toBeNull()
+    expect(view.gps_log_map_end_time.value).toBeNull()
+  })
+
   // カレンダーも集計も開かずに地図だけを開くと一覧が空のままで、「記録」が必ず0件になっていた
   test('地図だけを開いていても、ヒートマップには選択中の列の記録を渡す', async () => {
     const { pending_get_kyous, view } = createView()

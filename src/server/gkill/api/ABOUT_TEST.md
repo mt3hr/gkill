@@ -61,6 +61,7 @@ Go `testing` パッケージ
 | `find/client_find_query_json_test.go` | 画面が保存した条件を読む `ParseClientFindQueryJSON`。`testdata/keywords.json` の表のとおりに語と除外語へ分けること（画面側の `find-kyou-query.test.ts` と同じ表）、`keywords` の無い条件・空の条件・使っていない条件を変えないこと（ADR-0119） |
 | `find/period_of_time_test.go` | 時間帯フィルタの秒を2通りに解釈する境界（0..86399 はその日の何秒目か、86400以上は絶対epoch秒としてローカル時分秒へ変換） |
 | `gpslogs/gpslogs_test.go` | GPS ログファイル解析 |
+| `gpslogs/thin_gps_logs_test.go` | 地図の経路のために点を減らす処理。上限以下ならそのまま、上限を超えたら順序と両端を保って減らすこと、長くいた場所の点から先に減ること、座標が不正でも終わること（ADR-0433） |
 | `message/message_test.go` | GkillMessage / GkillError フォーマット |
 | `message/gkill_error_test.go` | `EnsureNotEmpty`（失敗したのに GkillError が1つも無い応答を防ぐ。内部 error だけで返すと HTTP 200 + 0件になり「成功・該当0件」と見分けが付かない）と、応答の JSON の形: 成功時の `errors` / `messages` が `null` でなく `[]`、`error_kind` / `reason` の付与（分類できないときは `reason` を省く）、`Cause` の端末固有情報が `MarshalJSON` で伏せられること、`warning` レベルが残ること |
 | `message/error_kind_test.go` | エラーコード→`error_kind`（クライアントがヒント文を引くキー）。全コードに kind が決まり`errorKinds` にある値だけが使われること、上書き表のコードが実在すること、既知の割り当てと分布 |

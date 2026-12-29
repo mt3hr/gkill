@@ -62,10 +62,10 @@
   <ol>
     <li>Escriba la clave del mapa en «Clave API de Google Map» de la configuración y pulse «Aplicar» (solo la primera vez).</li>
     <li>Importe los registros de GPS (archivos GPX). En «+» → «Subir» abajo a la derecha, elija la pestaña «Archivo de registro GPS», elija «Colisión de nombre de archivo» («Fusionar» o «Sobrescribir») y «Destino de subida», y después pulse «Haga clic aquí o suelte los archivos .gpx» y elija el archivo. Se envía en cuanto lo elige.</li>
-    <li>Si pulsa «Alternar Mapa» arriba, se abre el mapa.</li>
+    <li>Si pulsa «Alternar Mapa» arriba, se abre el mapa. Si no ha limitado el período de búsqueda, muestra el recorrido de todos los registros de GPS que ha importado.</li>
     <li>Al pulsar un registro de la lista, el mapa muestra el recorrido del día de ese registro y pone una marca en la posición de esa hora.</li>
   </ol>
-  <p>Si pulsa la fecha de encima del mapa, puede elegir otra vez solo el día que se muestra en el mapa (las condiciones de búsqueda y la lista no cambian). Con el control deslizante de debajo del mapa puede mover la hora de la marca.</p>
+  <p>Si pulsa la fecha de encima del mapa, puede elegir otra vez solo el día que se muestra en el mapa (las condiciones de búsqueda y la lista no cambian). Con el control deslizante de debajo del mapa puede mover la hora de la marca. Si pulsa «Buscar» otra vez, vuelve al recorrido del período de búsqueda (o al de todos los registros de GPS, si no lo ha limitado). El recorrido de un período largo se dibuja con menos puntos, así que al ampliar se ve menos preciso. Elija un solo día para verlo con detalle.</p>
   <div class="tip">
     <strong>Clave del mapa:</strong> en <a href="https://console.cloud.google.com/" target="_blank">Google Cloud Console</a>, cree una clave con Maps JavaScript API activada. La explicación del elemento está en la <a href="application-config.html">pantalla de configuración</a>. Mientras no haya una clave, aparece un icono de advertencia encima del mapa. Púlselo para ver dónde se configura.
   </div>
@@ -73,11 +73,11 @@
   <h3>Quiero ver en un mapa los lugares a los que voy a menudo o donde hago más registros</h3>
   <p>Con los botones de encima del mapa que se abre con «Alternar Mapa» puede cambiar lo que muestra el mapa. Cuantas más veces se cuenta un lugar, más se acerca su color al extremo «Más» de la barra de colores de debajo.</p>
   <ul>
-    <li><strong>Ruta</strong>: el recorrido de un día.</li>
+    <li><strong>Ruta</strong>: su recorrido, en el período de búsqueda o en el día del registro pulsado.</li>
     <li><strong>Visitas</strong>: los lugares en los que ha estado muchas veces. Permanecer 5 minutos o más en el mismo lugar cuenta como una visita. Si vuelve después de haberse alejado 30 minutos o más, cuenta otra vez. Las calles por las que solo pasó no se cuentan.</li>
     <li><strong>Registros</strong>: los lugares donde ha hecho muchos registros. Cada registro de la lista se cuenta en la posición más cercana dentro de los 15 minutos anteriores o posteriores a su hora. El número de registros sin ubicación conocida aparece debajo del mapa.</li>
   </ul>
-  <p>«Visitas» y «Registros» cuentan el período de búsqueda de la columna seleccionada (no cambia al pulsar un registro). Si no ha limitado el período, cuentan desde el registro más antiguo de la lista hasta el más reciente. Con un período largo, el recuento tarda un poco.</p>
+  <p>«Visitas» y «Registros» cuentan el período de búsqueda de la columna seleccionada (no cambia al pulsar un registro). Si no ha limitado el período, «Visitas» cuenta todos los registros de GPS que ha importado y «Registros» cuenta desde el registro más antiguo de la lista hasta el más reciente. Con un período largo, el recuento tarda un poco.</p>
 
   <h3>Quiero poner etiquetas o corregir registros</h3>
   <p>Se hace desde el menú que aparece al hacer clic derecho en un registro (en el smartphone, una pulsación larga). Los elementos están en <a href="records.html#menu">Acciones sobre los registros</a>, y cómo corregir y borrar las etiquetas, textos y notificaciones que ya tiene un registro, en <a href="records.html#attached">Acciones sobre lo que tiene un registro</a>.</p>
@@ -349,7 +349,7 @@
   </ol>
 
   <h3>No aparece nada en el mapa</h3>
-  <p>Compruebe que ha escrito la «Clave API de Google Map» en la configuración y que ha importado los registros de GPS de ese día. El mapa muestra el recorrido del día del registro pulsado (la fecha de encima del mapa).</p>
+  <p>Compruebe que ha escrito la «Clave API de Google Map» en la configuración y que ha importado los registros de GPS de ese período. El mapa muestra el recorrido del período de búsqueda (o el de todos los registros de GPS, si no lo ha limitado) o el del día del registro pulsado. La fecha de encima del mapa indica qué días se muestran.</p>
 
   <h3>Ha aparecido «No se pudo cargar el repositorio»</h3>
   <p>Puede que se muestren los demás registros, excepto los del lugar que no se puede leer. Este mensaje por sí solo no significa que se hayan perdido registros.</p>

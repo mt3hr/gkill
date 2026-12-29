@@ -2916,11 +2916,9 @@ export class GkillAPI {
          * このクラスでは null（地図の時間の範囲は従来どおり画面の操作で決める）。
          * 「HTML で出力」したファイルだけが、埋め込んだ GPSLog の端から端を返す。
          *
-         * **これが無いと出力 HTML の軌跡が出ない。** 地図の時間の範囲は rykv の別の状態で
-         * 初期値が「今」（use-rykv-view.ts の gps_log_map_start_time）で、
-         * 列の期間へ揃えるのは期間フィルタが両端とも非 null のときだけ。
-         * 期間を指定していない列を出力すると、サーバは GPSLog を全部埋め込むのに
-         * 画面側の範囲は「今〜今」のままで 0 件になる（例外もエラーも出ない）。
+         * 地図の時間の範囲は、開いたときは1列目の検索条件の期間になる（use-rykv-columns.ts）。
+         * 複数の列を出力すると、ほかの列のために埋め込んだ位置情報がその外にあることがあるので、
+         * 埋め込んだ全部が見えるようにこの範囲を使う。
          */
         get_exported_gps_log_window(): { start_time: Date, end_time: Date } | null {
                 return null
@@ -3836,7 +3834,8 @@ export class GkillAPIForSharedKyou extends GkillAPI {
                 const res = new GetGPSLogResponse()
                 for (let i = 0; i < this.gps_logs.length; i++) {
                         const gps_log = this.gps_logs[i]
-                        if (req.start_date.getTime() <= gps_log.related_time.getTime() && req.end_date.getTime() >= gps_log.related_time.getTime()) {
+                        // 手元にある点は、すでに共有・出力された分だけ。max_points は見ずに全部返す
+                        if (req.is_all_period || (req.start_date.getTime() <= gps_log.related_time.getTime() && req.end_date.getTime() >= gps_log.related_time.getTime())) {
                                 res.gps_logs.push(gps_log)
                         }
                 }

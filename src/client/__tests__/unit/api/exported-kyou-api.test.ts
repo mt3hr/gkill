@@ -15,6 +15,7 @@ import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import { ApplicationConfig } from '@/classes/datas/config/application-config'
 import { Kyou } from '@/classes/datas/kyou'
 import { GPSLog } from '@/classes/datas/gps-log'
+import { GetGPSLogRequest } from '@/classes/api/req_res/get-gps-log-request'
 import { Notification } from '@/classes/datas/notification'
 import { GetKyouRequest } from '@/classes/api/req_res/get-kyou-request'
 import { GetKyousRequest } from '@/classes/api/req_res/get-kyous-request'
@@ -332,9 +333,8 @@ describe('GkillAPIForExportedKyou', () => {
         })
     })
 
-    // 地図の時間の範囲は rykv の別状態で初期値が「今」。列の期間へ揃えるのは
-    // 期間フィルタが両端とも非 null のときだけなので、期間を指定していない列を出力すると
-    // 「今〜今」のまま 0 件になる。埋め込んだものが必ず見えるように、端から端を返す
+    // 地図の時間の範囲は1列目の検索条件の期間で始まる。ほかの列のために埋め込んだ分も
+    // 必ず見えるように、端から端を返す
     describe('埋め込んだ GPSLog の範囲を返す（地図の時間の範囲の初期値）', () => {
         it('端から端を返す', () => {
             const a = new GPSLog()
@@ -354,6 +354,23 @@ describe('GkillAPIForExportedKyou', () => {
         it('0件なら null（時間の範囲を変えさせない）', () => {
             api.gps_logs = []
             expect(api.get_exported_gps_log_window()).toBeNull()
+        })
+
+        it('全期間を頼まれたら、日付を見ずに埋め込んだ点を全部返す', async () => {
+            const a = new GPSLog()
+            a.related_time = new Date('2024-01-01T09:00:00.000+09:00')
+            const b = new GPSLog()
+            b.related_time = new Date('2026-07-01T18:00:00.000+09:00')
+            api.gps_logs = [b, a]
+
+            const req = new GetGPSLogRequest()
+            req.is_all_period = true
+            expect((await api.get_gps_log(req)).gps_logs).toEqual([b, a])
+
+            req.is_all_period = false
+            req.start_date = a.related_time
+            req.end_date = a.related_time
+            expect((await api.get_gps_log(req)).gps_logs).toEqual([a])
         })
     })
 

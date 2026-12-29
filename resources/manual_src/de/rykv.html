@@ -62,10 +62,10 @@
   <ol>
     <li>Geben Sie in den Einstellungen beim „Google Map API-Schlüssel“ den Kartenschlüssel ein und drücken Sie „Anwenden“ (nur beim ersten Mal).</li>
     <li>Übernehmen Sie GPS-Aufzeichnungen (GPX-Dateien). Wählen Sie unten rechts „＋“ → „Hochladen“, den Tab „GPS-Logdatei“, dann „Dateinamenkollision“ („Zusammenführen“ oder „Überschreiben“) und das „Upload-Ziel“, und drücken Sie „Hier klicken oder .gpx-Dateien ablegen“, um die Datei auszuwählen. Sie wird gesendet, sobald Sie sie ausgewählt haben.</li>
-    <li>Wenn Sie oben „Karte umschalten“ drücken, öffnet sich die Karte.</li>
+    <li>Wenn Sie oben „Karte umschalten“ drücken, öffnet sich die Karte. Ohne Suchzeitraum zeigt sie den Weg aller übernommenen GPS-Aufzeichnungen.</li>
     <li>Wenn Sie einen Eintrag in der Liste drücken, zeigt die Karte den Weg des Tages dieses Eintrags und markiert die Position zu dessen Uhrzeit.</li>
   </ol>
-  <p>Wenn Sie das Datum über der Karte drücken, können Sie nur den auf der Karte angezeigten Tag neu wählen (Suchbedingungen und Liste ändern sich nicht). Mit dem Regler unter der Karte verschieben Sie die markierte Uhrzeit.</p>
+  <p>Wenn Sie das Datum über der Karte drücken, können Sie nur den auf der Karte angezeigten Tag neu wählen (Suchbedingungen und Liste ändern sich nicht). Mit dem Regler unter der Karte verschieben Sie die markierte Uhrzeit. Wenn Sie erneut „Suchen“ drücken, erscheint wieder der Weg des Suchzeitraums (ohne Zeitraum der aller GPS-Aufzeichnungen). Der Weg eines langen Zeitraums wird mit weniger Punkten gezeichnet und wirkt beim Vergrößern gröber. Wählen Sie einen einzelnen Tag, um ihn genau zu sehen.</p>
   <div class="tip">
     <strong>Kartenschlüssel:</strong> Erstellen Sie in der <a href="https://console.cloud.google.com/" target="_blank">Google Cloud Console</a> einen Schlüssel, für den die Maps JavaScript API aktiviert ist. Die Erklärung der Einstellung steht im <a href="application-config.html">Einstellungsbildschirm</a>. Solange kein Schlüssel eingetragen ist, erscheint über der Karte ein Warnsymbol. Drücken Sie darauf, um zu sehen, wo Sie ihn eintragen.
   </div>
@@ -73,11 +73,11 @@
   <h3>Orte, an denen ich oft bin oder viel eintrage, auf der Karte ansehen</h3>
   <p>Mit den Schaltflächen über der Karte, die Sie mit „Karte umschalten“ öffnen, wählen Sie, was die Karte zeigt. Je öfter ein Ort gezählt wird, desto näher liegt seine Farbe am Ende „Mehr“ der Farbleiste darunter.</p>
   <ul>
-    <li><strong>Route</strong> – der Weg eines Tages.</li>
+    <li><strong>Route</strong> – Ihr Weg im Suchzeitraum oder am Tag des gedrückten Eintrags.</li>
     <li><strong>Besuche</strong> – die Orte, an denen Sie oft waren. Wenn Sie 5 Minuten oder länger am selben Ort sind, zählt das als ein Besuch. Kommen Sie nach 30 Minuten oder mehr zurück, zählt es noch einmal. Straßen, auf denen Sie nur vorbeigekommen sind, werden nicht gezählt.</li>
     <li><strong>Einträge</strong> – die Orte, an denen Sie viel eingetragen haben. Jeder Eintrag der Liste wird an der nächstgelegenen Position innerhalb von 15 Minuten vor oder nach seiner Uhrzeit gezählt. Die Anzahl der Einträge ohne bekannten Standort steht unter der Karte.</li>
   </ul>
-  <p>„Besuche“ und „Einträge“ zählen den Suchzeitraum der ausgewählten Spalte (er ändert sich nicht, wenn Sie einen Eintrag drücken). Ohne Zeitraum wird vom ältesten bis zum neuesten Eintrag der Liste gezählt. Bei einem langen Zeitraum dauert das Zählen etwas.</p>
+  <p>„Besuche“ und „Einträge“ zählen den Suchzeitraum der ausgewählten Spalte (er ändert sich nicht, wenn Sie einen Eintrag drücken). Ohne Zeitraum zählt „Besuche“ alle übernommenen GPS-Aufzeichnungen und „Einträge“ vom ältesten bis zum neuesten Eintrag der Liste. Bei einem langen Zeitraum dauert das Zählen etwas.</p>
 
   <h3>Tags vergeben oder Einträge korrigieren</h3>
   <p>Das tun Sie über das Menü, das bei einem Rechtsklick auf einen Eintrag erscheint (auf dem Smartphone lange drücken). Die Punkte stehen unter <a href="records.html#menu">Aktionen für Einträge</a>; wie Sie angehängte Tags, Texte und Benachrichtigungen korrigieren und löschen, steht unter <a href="records.html#attached">Aktionen für Angehängtes</a>.</p>
@@ -349,7 +349,7 @@
   </ol>
 
   <h3>Auf der Karte erscheint nichts</h3>
-  <p>Prüfen Sie, ob in den Einstellungen der „Google Map API-Schlüssel“ eingetragen ist und ob die GPS-Aufzeichnungen dieses Tages übernommen wurden. Die Karte zeigt den Weg des Tages des gedrückten Eintrags (das Datum über der Karte).</p>
+  <p>Prüfen Sie, ob in den Einstellungen der „Google Map API-Schlüssel“ eingetragen ist und ob die GPS-Aufzeichnungen dieses Zeitraums übernommen wurden. Die Karte zeigt den Weg des Suchzeitraums (ohne Zeitraum den aller GPS-Aufzeichnungen) oder den des Tages des gedrückten Eintrags. Welche Tage es sind, sehen Sie am Datum über der Karte.</p>
 
   <h3>„Ablage konnte nicht geladen werden“ erscheint</h3>
   <p>Unter Umständen erscheinen alle übrigen Einträge, nur die aus dem nicht lesbaren Ort fehlen. Diese Meldung allein bedeutet nicht, dass Einträge verloren gegangen sind.</p>
