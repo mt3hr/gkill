@@ -95,7 +95,7 @@ You can look for photos with "city lights at night", or search inside PDF and Wo
 From a record that catches your eye, "Similarity search" lets you follow similar memos and photos from years ago.
 
 All of this is computed on the computer that runs gkill, so your records are not sent anywhere.
-(You need to install a model and prepare the data first. [Here is how](#meaning-search). It works best with records written in Japanese.)
+(You need to install a model and prepare the data first. To see how, open "[Download and install](#install)" and look for "Finding records that are close in meaning". It works best with records written in Japanese.)
 
 ## Let an AI read your records
 
@@ -208,8 +208,6 @@ With the Windows installer, just select it on the "Extra tools" page. To add it 
 The command downloads ffmpeg from its distributor ([GyanD/codexffmpeg](https://github.com/GyanD/codexffmpeg) for Windows, [ffmpeg.martin-riedl.de](https://ffmpeg.martin-riedl.de) for Linux), checks the hash, and puts it in `gkill/tools` in your home folder. In Termux it runs `pkg install ffmpeg` instead. If ffmpeg is already installed, gkill uses that. It does not work on Linux versions older than Ubuntu 22.04 or Debian 12, so install it there with `sudo apt install ffmpeg`.
 
 If you run `gkill_server install_tools` without a name, it installs everything gkill can use (ffmpeg; vips, which makes thumbnails of large photos faster; and the meaning search models for text and for images; about 1.3 GB in total on Windows). Anything that cannot be used on your system is skipped, with the reason shown.
-
-<a id="meaning-search"></a>
 
 #### 💡 Finding records that are close in meaning (meaning search)
 You can find records with similar content even when they do not contain the same words. Everything is computed on the device that runs gkill, and your records are not sent anywhere. You do not need a GPU (a fast GPU is used automatically if you have one, only when preparing the data for images). It is made for records written in Japanese.
