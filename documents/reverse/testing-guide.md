@@ -12,14 +12,14 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
-| Go バックエンド | 2285 | 367 | Go `testing` |
-| フロントエンド ユニット | 3097 | 276 | Vitest |
-| フロントエンド E2E | 248 | 62（+auth.setup.ts） | Playwright |
+| Go バックエンド | 2304 | 370 | Go `testing` |
+| フロントエンド ユニット | 3102 | 276 | Vitest |
+| フロントエンド E2E | 249 | 62（+auth.setup.ts） | Playwright |
 | MCP サーバ | 1222 | 51 | Go `testing` |
 | ツール | 380 | 14 | Vitest |
 | Android | 74 | 6 | JUnit 4 |
 | Wear OS | 252 | 21 | JUnit 4 + MockK |
-| **合計** | **7,558** | **797** | |
+| **合計** | **7,583** | **800** | |
 
 数え直すコマンド:
 
@@ -228,7 +228,7 @@ src/server/gkill/
 │   ├── req_res/                       ← 通信データの形式（JSONタグ名 / omitempty）と応答型の Errors / Messages の型（ソーススキャン）
 │   ├── find_kyou_rep_name_filter_test.go ← rep名での結果側の絞り込み
 │   ├── select_match_reps_cache_test.go   ← 検索対象repの選定（キャッシュを取り除かないこと）
-│   └── gkill_server_api/              ← ハンドラ層（92ファイル）
+│   └── gkill_server_api/              ← ハンドラ層（93ファイル）
 │       ├── gkill_server_api_test.go              ← 統合テスト（全エンドポイント）
 │       ├── gkill_server_api_rate_limit_test.go   ← ログインレート制限
 │       ├── response_status_guard_test.go         ← 全ハンドラが writeErrorStatus を呼ぶこと（ソーススキャン）
@@ -282,7 +282,7 @@ src/server/gkill/
 ├── dvnf/                              ← DVNF ファイル管理（3ファイル。copyFile の実ファイル操作を含む）
 ├── external_tools/external_tools_test.go ← ffmpeg を入れる・探す（モックの https の配布サーバ。ADR-1006。意味検索のモデルは semantic_model_test.go）
 ├── semantic/model_test.go             ← 意味検索のモデルの計算（PyTorch の出力と一致すること。保存は api/semantic_search/vector_store_test.go。ADR-0118）
-└── main/                              ← CLI・エントリポイント（36ファイル）
+└── main/                              ← CLI・エントリポイント（37ファイル）
     ├── common/print_started_message_test.go ← 起動行 `Access your record space at : <URL>` が1行だけ・実際の待受と同じプロトコルで出ること（Android が標準出力から読み取る。食い違っても Go 側にエラーは出ない）・パスワードが未設定の利用者の一覧の形（同じく Android が読み取る。ADR-1106）
     └── common/skills_dir_test.go      ← SkillsDir が --gkill_home_dir / GKILL_HOME から派生すること（付け替えの1行を消しても build も vet も通る）
 ```
@@ -393,7 +393,7 @@ src/client/__tests__/
 ### 3.3 フロントエンド E2E（`src/client/__tests__/e2e/`）
 
 コンポーネントを持つ14ルートすべてを Playwright で検証し、CRUD 操作フローもカバーします
-（62 specファイル + auth.setup.ts、248テスト宣言）。各テストでは以下を共通チェックします：
+（62 specファイル + auth.setup.ts、249テスト宣言）。各テストでは以下を共通チェックします：
 
 - **JS エラー検出**: ページ遷移時にコンソールエラーがないことを検証
 - **インタラクティブ操作**: ボタンクリック、フォーム入力、ダイアログ開閉

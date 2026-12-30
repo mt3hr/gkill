@@ -59,6 +59,9 @@ func TextSpeed(secondsPerText float64) string {
 // program は llama-server の場所、workers は CPU で同時に計算する数（ChooseTextThreads）。
 func (m SemanticModel) ChooseTextDevice(ctx context.Context, out io.Writer, model *semantic.Model, program string, workers int, gkillVersion string) ImageDevice {
 	devices, err := semantic_engine.ListDevices(ctx, program, gpuLibraryDir())
+	if ctx.Err() != nil {
+		return ImageDevice{} // 止められただけで、GPU を調べられなかったのではない
+	}
 	if err != nil {
 		_, _ = fmt.Fprintf(out, cli_lang.Text("GPU を調べられなかったので使いません: %s\n", "the GPU could not be checked, so it is not used: %s\n"), semantic_engine.ErrorSummary(err))
 		slog.Log(ctx, gkill_log.Warn, "error at list devices for semantic search", "target", "text", "error", fmt.Sprintf("%q", err))

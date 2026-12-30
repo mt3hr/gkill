@@ -47,7 +47,7 @@ flowchart LR
   API -- "§10 子プロセス" --> FF["ffmpeg / ffprobe / vips"]
 ```
 
-## 2. Web クライアント → Go（HTTP /api、全108ルート）
+## 2. Web クライアント → Go（HTTP /api、全111ルート）
 
 ### 2.1 対応表
 
@@ -155,6 +155,9 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 | `/api/add_semantic_files` | POST | authSessionRepos | — 非Web | CLI | `HandleAddSemanticFiles` | handle_add_semantic_files.go | 直接: `semantic_search.AddFiles` | AddSemanticFilesRequest / AddSemanticFilesResponse | — |
 | `/api/get_semantic_status` | POST | authSessionRepos | `get_semantic_status()` | — | `HandleGetSemanticStatus` | handle_get_semantic_status.go | 直接: `semantic_search.StatusOfUser` | GetSemanticStatusRequest / GetSemanticStatusResponse | = |
 | `/api/get_related_kyous` | POST | authSessionRepos | — 非Web | MCP | `HandleGetRelatedKyous` | handle_get_related_kyous.go | 直接: `semantic_search.FindRelated` と周辺の記録の検索 | GetRelatedKyousRequest / GetRelatedKyousResponse | — |
+| `/api/start_semantic_cache` | POST | authSession | `start_semantic_cache()` | — | `HandleStartSemanticCache` | handle_start_semantic_cache.go | 直接: `startSemanticCache`（子プロセスの起動） | StartSemanticCacheRequest / StartSemanticCacheResponse | = |
+| `/api/stop_semantic_cache` | POST | authSession | `stop_semantic_cache()` | — | `HandleStopSemanticCache` | handle_stop_semantic_cache.go | 直接: `semantic_search.StopRuns` | StopSemanticCacheRequest / StopSemanticCacheResponse | = |
+| `/api/report_semantic_cache_run` | POST | authSession | — 非Web | CLI | `HandleReportSemanticCacheRun` | handle_report_semantic_cache_run.go | 直接: `semantic_search.ReportRun` / `FinishRun` | ReportSemanticCacheRunRequest / ReportSemanticCacheRunResponse | — |
 | `/api/add_share_kyou_list_info` | POST | authSessionRepos | `add_share_kyou_list_info()` | — | `HandleAddShareKyouListInfo` | handle_add_share_kyou_list_info.go | 直接: `ConfigDAOs.ShareKyouInfoDAO` | AddShareKyouListInfoRequest / AddShareKyouListInfoResponse | = |
 | `/api/update_share_kyou_list_info` | POST | authSessionRepos | `update_share_kyou_list_info()` | — | `HandleUpdateShareKyouListInfo` | handle_update_share_kyou_list_info.go | 直接: `ConfigDAOs.ShareKyouInfoDAO` | UpdateShareKyouListInfoRequest / UpdateShareKyouListInfoResponse | = |
 | `/api/get_share_kyou_list_infos` | POST | authSessionRepos | `get_share_kyou_list_infos()` | — | `HandleGetShareKyouListInfos` | handle_get_share_kyou_list_infos.go | 直接: `ConfigDAOs.ShareKyouInfoDAO` | GetShareKyouListInfosRequest / GetShareKyouListInfosResponse | = |
@@ -427,6 +430,7 @@ KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UU
 | `/api/add_semantic_vectors` | `generate_semantic_cache` | generate_semantic_cache.go |
 | `/api/get_semantic_pending_files` | `generate_semantic_cache` | generate_semantic_files.go |
 | `/api/add_semantic_files` | `generate_semantic_cache` | generate_semantic_files.go |
+| `/api/report_semantic_cache_run` | `generate_semantic_cache`（動いていることの報告と、「止める」の受け取り） | generate_semantic_report.go |
 | `/api/get_plugin_content_html` | `generate_semantic_cache`（意味検索に使う本文。`no_cache` を付ける） | generate_semantic_prepare.go |
 | `/api/get_all_rep_names` | `add_tag` | add_tag.go |
 | `/api/get_kyous` | `add_tag`（ルールの検索条件で2回） | add_tag.go |
@@ -449,6 +453,10 @@ KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UU
 |---|---|---|---|
 | `gkill` | ログオン時 | `gkill_launcher [--gkill_home_dir …] [--address …]` → gkill_server（待ち受け） | `logs/gkill_server_console.log` |
 | `gkill_semantic_cache` | 毎日午前3時 | `gkill_launcher --background_job semantic_cache generate_semantic_cache all …` → gkill_server（計算して、上の表の2本の API で送る） | `logs/gkill_semantic_cache_console.log` |
+
+**画面 → サーバ → 自分と同じ exe の `generate_semantic_cache`**（semantic_cache_process.go。ADR-0137）。設定画面の「意味検索の状態」で開始を押すと、サーバが
+ログイン中の利用者1人の分を子プロセスとして起動する。子プロセスは、上の表の API で起動元のサーバと通信する。止めるのは `/api/report_semantic_cache_run` の応答で、
+サーバが終われば一緒に終わる。ログは `logs/gkill_semantic_cache_screen_console.log`。
 
 **Windows インストーラー（Inno Setup の Pascal）→ `gkill_server.exe` のサブコマンド**（ADR-1004・ADR-1005・ADR-1006・ADR-1007）。インストーラーは処理を持たず、次を呼ぶだけ。
 呼び出しの形は `src/tools/__tests__/windows_installer.test.mjs` が検査する（サブコマンドをリネームすると、Inno のビルドは通るのにインストールの最中に初めて失敗するため）。
@@ -606,6 +614,8 @@ KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UU
 | `get_semantic_pending_texts_request.go` | Go だけ | CLI 専用 |
 | `get_semantic_pending_texts_response.go` | Go だけ | CLI 専用 |
 | `reload_repositoriers_request.go` | Go だけ | ファイル名の綴り誤り。TS は reload-repositories-request.ts |
+| `report_semantic_cache_run_request.go` | Go だけ | CLI 専用 |
+| `report_semantic_cache_run_response.go` | Go だけ | CLI 専用 |
 | `share_kyou_list_info.go` | Go だけ | 共有リストの要求に埋め込む構造体 |
 | `skill_types.go` | Go だけ | スキルの部品の型をまとめたもの（TS は各応答のファイルに持つ） |
 | `update_cache_request.go` | Go だけ | CLI 専用 |

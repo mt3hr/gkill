@@ -76,6 +76,17 @@ describe('error-hints', () => {
     expect(error_hint_message_id({ error_code: 'ERR000001', error_kind: 'input' })).toBe('ERROR_HINT_KIND_INPUT')
   })
 
+  // 記録の二重送信ではないのに「同じ記録が既にある・一覧を再読込」と足すと、直し方を取り違えさせる
+  test('意味検索用のデータを作成中（ERR000483・ERR000484）にはヒントを出さない', () => {
+    const go_codes = readFileSync('src/server/gkill/api/message/error_codes.go', 'utf-8')
+    expect(go_codes, 'Go 側のコードが変わった').toMatch(/SemanticCacheAlreadyRunningError\s*=\s*"ERR000483"/)
+    expect(go_codes, 'Go 側のコードが変わった').toMatch(/SemanticCacheBusyError\s*=\s*"ERR000484"/)
+    for (const error_code of ['ERR000483', 'ERR000484']) {
+      expect(error_hint_message_id({ error_code, error_kind: 'conflict' })).toBe('')
+    }
+    expect(error_hint_message_id({ error_code: 'ERR000001', error_kind: 'conflict' })).toBe('ERROR_HINT_KIND_CONFLICT')
+  })
+
   test('クライアント生成のコードは自分のヒントを持つ', () => {
     expect(error_hint_message_id({ error_code: GkillErrorCodes.bad_response, error_kind: 'server' })).toBe('ERROR_HINT_BAD_RESPONSE')
     expect(error_hint_message_id({ error_code: GkillErrorCodes.unexpected_client_error })).toBe('ERROR_HINT_UNEXPECTED_CLIENT_ERROR')

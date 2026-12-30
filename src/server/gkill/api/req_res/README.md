@@ -28,7 +28,7 @@
 
 > どちらも名前付きスライス型で、**成功時（nil）でも `"errors": []` / `"messages": []` として出る**（`message.GkillErrors` / `GkillMessages` の `MarshalJSON`）。TypeScript 側の `res.errors ?? []` のガードは古い応答のために残してある。
 
-## 全ファイル一覧（224ファイル: 型定義222 + テスト 2）
+## 全ファイル一覧（230ファイル: 型定義228 + テスト 2）
 
 ### 認証系（12ファイル）
 
@@ -157,9 +157,9 @@
 | `browse_zip_contents_request.go` / `browse_zip_contents_response.go` | ZIP ファイル内容閲覧 |
 | `get_idf_kyou_by_relative_path_request.go` / `get_idf_kyou_by_relative_path_response.go` | 相対パスによる IDFKyou 解決（Markdown 内相対リンク用） |
 
-### 意味検索系（10ファイル）
+### 意味検索系（16ファイル）
 
-`get_semantic_status_*` は画面、ほかは CLI の `generate_semantic_cache` だけが使う（ADR-0118・0125）。
+`get_semantic_status_*`・`start_semantic_cache_*`・`stop_semantic_cache_*` は画面、ほかは CLI の `generate_semantic_cache` だけが使う（ADR-0118・0125・0137）。
 
 | ファイル | 説明 |
 |---------|------|
@@ -168,6 +168,9 @@
 | `get_semantic_pending_files_request.go` / `get_semantic_pending_files_response.go` | 中身を調べる必要のあるファイルとプラグインの記録の一覧 |
 | `add_semantic_files_request.go` / `add_semantic_files_response.go` | ファイルの中身・プラグインの本文を調べた結果の登録 |
 | `get_semantic_status_request.go` / `get_semantic_status_response.go` | 意味検索の状態 |
+| `start_semantic_cache_request.go` / `start_semantic_cache_response.go` | データ作成の開始 |
+| `stop_semantic_cache_request.go` / `stop_semantic_cache_response.go` | データ作成の停止 |
+| `report_semantic_cache_run_request.go` / `report_semantic_cache_run_response.go` | 作成中のプロセスからの報告と、「止める」の返事 |
 
 ### プラグイン系（8ファイル）
 

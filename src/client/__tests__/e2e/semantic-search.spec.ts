@@ -17,6 +17,7 @@ import { clickContextMenuItemOn, navigateToMi, navigateToRykv, openApplicationCo
  * - 期間の絞り込みは「意味」でも使える
  * - 「類似」（起点の記録の ID）で探せ、探せない ID では全部の記録を返さない。右クリックの「類似検索」は、
  *   ライフログビューでは右端に列を足して開き、ほかの画面ではダイアログで開く。どちらも、見つかった記録からもう一度探せる。関連情報の「内容が似ている」は、選んでいる記録を起点に探す
+ * - 設定画面の「意味検索の状態」のアイコンから作り始められ、再取得すると作った数が増えている（ADR-0137）
  * - 設定画面の「近さの下限」が検索に反映され、並び順は自動で近い順になる。アイコンで選ぶと、条件を変えてもその順のまま
  *
  * ADR: documents/adr/0118-semantic-search-runs-in-process.md / documents/adr/0126-similar-records-are-a-search-condition.md / documents/adr/0128-choose-sort-type-automatically.md
@@ -154,6 +155,33 @@ test.describe('モデルを置いた環境', () => {
     test.setTimeout(240000)
     await page.goto('/', { waitUntil: 'domcontentloaded' })
     await page.waitForURL((url) => url.pathname !== '/', { timeout: 60000 })
+  })
+
+  test('設定画面: アイコンから自分の分を作り始め、再取得で作り終えたことが分かる', async ({ page }) => {
+    runSampleServerCommand('clear_cache', 'semantic', SAMPLE_USER_ID)
+    const dialog = await openApplicationConfigDialog(page)
+    await dialog.getByRole('button', { name: '意味検索の状態' }).click()
+    const view = dialog.locator('.semantic_status_view')
+    const row = (title: string) => view.locator('.semantic_status_table tr').filter({ hasText: title }).locator('td').last()
+    const icon = (name: string) => view.locator('.semantic_status_action').filter({ has: page.locator(`.mdi-${name}`) }).locator('button')
+    await expect(row('データの作成')).toHaveText('止まっています')
+    await expect(row('作ったデータ')).toContainText('文 0件')
+
+    await icon('play').hover()
+    await expect(page.locator('.v-tooltip .v-overlay__content').filter({ hasText: '自分の記録の意味検索用データ' }), '開始の説明が出ない').toBeVisible()
+    const started = page.waitForResponse((res) => res.url().includes('/api/start_semantic_cache'), { timeout: 30000 })
+    await icon('play').click()
+    expect((await (await started).json() as { errors: unknown[] }).errors).toEqual([])
+    await expect(row('データの作成')).toHaveText('作成中')
+    await expect(icon('stop'), '作成中なのに停止が押せない').toBeEnabled()
+
+    // 自動では変わらないので、再取得を押して確かめる
+    await expect(async () => {
+      await icon('reload').click({ timeout: 5000 })
+      await expect(row('データの作成')).toHaveText('止まっています', { timeout: 2000 })
+    }, '作り終わらない').toPass({ timeout: 120000, intervals: [1000] })
+    await expect(row('作ったデータ'), '作ったのに数が増えていない').not.toContainText('文 0件')
+    await expect(icon('play')).toBeEnabled()
   })
 
   test('rykv: 作る前は未作成の件数が出て、作った後は記録が出る。期間の絞り込みも使える', async ({ page }) => {

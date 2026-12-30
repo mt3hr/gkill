@@ -9,6 +9,7 @@ package common
 //     キャッシュに書くのはサーバだけ（書き込むプロセスが2つになると、ファイルを破損させない仕組みが要る）
 //   - 計算は重いので、サーバの中ではしない。途中で止めても、次は続きから作る
 //   - 画像も文も、CPU と GPU を測って速いほうで計算する（generate_semantic_files.go / generate_semantic_text.go）
+//   - 動いていることをサーバへ報告し、画面から止められたら終わる（generate_semantic_report.go）
 //
 // documents/adr/0118-semantic-search-runs-in-process.md
 
@@ -23,6 +24,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -52,6 +54,8 @@ var (
 	semanticCacheImageDevice   string
 	semanticCacheTextDevice    string
 	semanticCacheRemeasure     bool
+	// semanticCacheScreenRunID は、サーバが画面から起動したときの実行 ID（利用者は指定しない）
+	semanticCacheScreenRunID string
 )
 
 // --image_device と --text_device の値。auto は、この PC で一番速い装置（ADR-0130・0136）。
@@ -59,6 +63,9 @@ const (
 	semanticDeviceAuto = "auto"
 	semanticDeviceCPU  = "cpu"
 )
+
+// semanticCacheScreenRunFlag は、サーバが画面から起動したことを表すフラグ。
+const semanticCacheScreenRunFlag = "screen_run_id"
 
 // semanticCacheKindText は、--kinds で記録の文を表す語。残りは semantic_search.FileKind の値。
 const semanticCacheKindText = "text"
@@ -72,7 +79,8 @@ var GenerateSemanticCacheCmd = &cobra.Command{
 	Long: `generate_semantic_cache <all|user_id...> [--rules_file <path>] [--max_minutes <n>] [--kinds <text,document,plugin,image,audio>] [--retry_failed] [--image_device <auto|cpu>] [--text_device <auto|cpu>] [--remeasure]
 
 意味検索用のデータ（記録の文・ファイルの中身・プラグインの本文・画像）を作る。起動中の gkill に接続し、まだ作っていないものだけを計算する。
-途中で止めても、次に動かしたときに続きから作る。
+途中で止めても、次に動かしたときに続きから作る。画面の「意味検索の状態」からも止められる。
+同じ利用者の分をほかで作っている間は、その利用者を飛ばす（失敗にはしない）。--kinds・--rules_file・--retry_failed を付けたときは、飛ばさずに並べて作る。
 
 作る順は、記録の文 → 最近30日の文書 → 最近30日のプラグインの本文 → 最近30日の画像 → それより前の文書 → それより前のプラグインの本文 → それより前の画像 → 録音（1つの種類が多ければ、15分ごとに次の種類へ移る）。
 画像と録音は、画像用のモデル（gkill_server install_tools semantic_image）が入っているときだけ作る。
@@ -110,6 +118,10 @@ func init() {
 	GenerateSemanticCacheCmd.Flags().StringVar(&semanticCacheTextDevice, "text_device", semanticDeviceAuto, "what computes texts: auto (the fastest GPU or the CPU) or cpu")
 	GenerateSemanticCacheCmd.Flags().BoolVar(&semanticCacheRemeasure, "remeasure", false, "discard the saved fastest way to compute and measure this computer again")
 	GenerateSemanticCacheCmd.Flags().IntVar(&semanticCacheMaxMinutes, "max_minutes", 0, "stop after this many minutes; the next run continues from there (0 = no limit)")
+	GenerateSemanticCacheCmd.Flags().StringVar(&semanticCacheScreenRunID, semanticCacheScreenRunFlag, "", "set by gkill_server when it is started from the screen")
+	if err := GenerateSemanticCacheCmd.Flags().MarkHidden(semanticCacheScreenRunFlag); err != nil {
+		panic(err)
+	}
 }
 
 func runGenerateSemanticCache(ctx context.Context, out io.Writer, args []string) error {
@@ -201,13 +213,12 @@ func runGenerateSemanticCache(ctx context.Context, out io.Writer, args []string)
 	}
 
 	configDBRootDir := os.ExpandEnv(gkill_options.ConfigDir)
-	userIDs := args
-	if slices.Contains(args, semanticCacheAllUsers) {
-		if userIDs, err = enabledUserIDs(ctx, configDBRootDir); err != nil {
-			return err
-		}
+	userIDs, err := semanticCacheUserIDs(ctx, configDBRootDir, args)
+	if err != nil {
+		return err
 	}
 
+	thisRun := newSemanticRun()
 	var errs []error
 	for _, userID := range userIDs {
 		sessionID, refreshSession, cleanupSession, err := issueLocalSession(ctx, configDBRootDir, endpoint.Device, userID)
@@ -230,7 +241,7 @@ func runGenerateSemanticCache(ctx context.Context, out io.Writer, args []string)
 				prepareWorkers: images.prepareWorkers, releaseTexts: closeTexts,
 			},
 		}
-		err = generator.run(ctx, rules)
+		err = generator.runReported(ctx, rules, thisRun)
 		cleanupSession()
 		if err != nil {
 			errs = append(errs, fmt.Errorf("user id = %s: %w", userID, err))
@@ -240,6 +251,15 @@ func runGenerateSemanticCache(ctx context.Context, out io.Writer, args []string)
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// semanticCacheUserIDs は、引数から、作る対象の user_id を決める。
+// 画面から始めたときの引数は、いつも利用者 ID として読む（all という ID の利用者が始めても、全員の分は作らない）。
+func semanticCacheUserIDs(ctx context.Context, configDBRootDir string, args []string) ([]string, error) {
+	if semanticCacheScreenRunID != "" || !slices.Contains(args, semanticCacheAllUsers) {
+		return args, nil
+	}
+	return enabledUserIDs(ctx, configDBRootDir)
 }
 
 // enabledUserIDs は使えるアカウントの user_id を返す。
@@ -293,11 +313,13 @@ func semanticResponseError(path string, responseErrors message.GkillErrors) erro
 type semanticCacheGenerator struct {
 	client         *addTagAPIClient
 	refreshSession func() error
-	modelVersion   string
-	texts          *textEmbedder
-	deadline       time.Time // ゼロなら無制限
-	out            io.Writer
-	userID         string
+	// refreshMu は、計算と報告の両方から期限を延ばすときに、refreshSession を同時に呼ばないため
+	refreshMu    sync.Mutex
+	modelVersion string
+	texts        *textEmbedder
+	deadline     time.Time // ゼロなら無制限
+	out          io.Writer
+	userID       string
 	// kinds は作る種類（semanticCacheKindNames）。空なら全部
 	kinds []string
 	// files が nil なら、ファイルは作らない
@@ -555,6 +577,8 @@ func (g *semanticCacheGenerator) extendSession(ctx context.Context) {
 	if g.refreshSession == nil {
 		return
 	}
+	g.refreshMu.Lock()
+	defer g.refreshMu.Unlock()
 	if err := g.refreshSession(); err != nil {
 		slog.Log(ctx, gkill_log.Warn, "error at refresh generate_semantic_cache session ttl", "user_id", fmt.Sprintf("%q", g.userID), "error", fmt.Sprintf("%q", err))
 	}

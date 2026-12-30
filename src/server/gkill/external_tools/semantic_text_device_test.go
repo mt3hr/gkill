@@ -316,3 +316,37 @@ func TestLlamaServerDistributionsMatchImageModel(t *testing.T) {
 		t.Error("本物の installer が、入れるものを知らない")
 	}
 }
+
+// 画面や Ctrl+C で止めたのを、GPU を調べられなかったと出さない。
+func TestChooseDeviceSaysNothingWhenCanceled(t *testing.T) {
+	defer cli_lang.SetJapaneseForTest(true)()
+	missing := filepath.Join(t.TempDir(), "llama-server")
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	for name, c := range map[string]struct {
+		ctx      context.Context
+		wantText string
+	}{
+		"止めた":        {ctx: canceled},
+		"プログラムが動かない": {ctx: t.Context(), wantText: "GPU を調べられなかった"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			for target, choose := range map[string]func(out io.Writer) ImageDevice{
+				"文": func(out io.Writer) ImageDevice {
+					return SemanticModel{}.ChooseTextDevice(c.ctx, out, nil, missing, 1, "")
+				},
+				"画像": func(out io.Writer) ImageDevice {
+					return SemanticImageModel{Program: missing}.ChooseImageDevice(c.ctx, out, 1)
+				},
+			} {
+				out := &bytes.Buffer{}
+				if device := choose(out); device.ID != "" {
+					t.Errorf("%s: device = %q, want CPU", target, device.ID)
+				}
+				if got := out.String(); (got == "") != (c.wantText == "") || !strings.Contains(got, c.wantText) {
+					t.Errorf("%s: output = %q, want %q", target, got, c.wantText)
+				}
+			}
+		})
+	}
+}

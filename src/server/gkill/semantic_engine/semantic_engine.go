@@ -51,7 +51,7 @@ const (
 	maxTextRunes = 1500
 	// MaxTextTokens は、EmbedTokens に渡せる1つの文の長さ（semantic.Model.DocumentTokens の上限と同じ）
 	MaxTextTokens = 512
-	logTailBytes = 4096
+	logTailBytes  = 4096
 )
 
 // Config は起動のしかた。

@@ -19,7 +19,7 @@ gkill API のエラーコードとメッセージコードの定数定義、お�
 | `redact.go` | `RedactEnvironmentSpecific` — レスポンスへ載る自由文からホームのユーザー名・メールアドレスを伏せる（[ADR-0707](../../../../../documents/adr/0707-redact-environment-specific-strings.md)） |
 | `redact_test.go` | 伏せ方の表駆動テスト（形は残す・二重適用しない・`@example.` は残す） |
 | `gkill_message.go` | `GkillMessage` 構造体 — `MessageCode` + `Message` + `Level`（`info` デフォルト / `warning`）。`GkillMessages`（nil を `[]` で出す） |
-| `error_codes.go` | エラーコード定数（441 定数: `ERR000001` 〜 `ERR000482`、欠番 41。うち 37 は存在しないエンドポイント（`get_gkill_info` / `get_kftl_template` / `update_*_struct` 等）のコードを削除した跡。ADR-0709） |
+| `error_codes.go` | エラーコード定数（443 定数: `ERR000001` 〜 `ERR000484`、欠番 41。うち 37 は存在しないエンドポイント（`get_gkill_info` / `get_kftl_template` / `update_*_struct` 等）のコードを削除した跡。ADR-0709） |
 | `message_codes.go` | メッセージコード定数（99 定数: `MSG000001` 〜 `MSG000106`、欠番 7） |
 | `http_status.go` | エラーコード → HTTP ステータス対応表（`errorCodeHTTPStatus`、`HTTPStatusOf` / `HTTPStatusForErrors`） |
 | `http_status_test.go` | 全エラーコードが対応表に載っていることを `error_codes.go` のソーススキャンで確かめるテスト |
@@ -80,7 +80,7 @@ type GkillMessage struct {
 
 値の一覧は `reasonTokens` / `errorKinds` の1つのスライスにまとめてあり、Web 側の表（`src/client/classes/api/message/error-hints.ts`）と `error-hints.test.ts` が一致を確かめる。
 
-## エラーコード体系（441 コード）
+## エラーコード体系（443 コード）
 
 | コード範囲 | カテゴリ |
 |-----------|---------|
@@ -126,6 +126,7 @@ type GkillMessage struct {
 | `ERR000480` | 周辺を調べる記録が見つからない（404。ADR-0127） |
 | `ERR000481` | 「フォルダを開く」「ファイルを開く」のコマンドを起動できない（500） |
 | `ERR000482` | Web Push の登録に付いてきた公開鍵が、サーバの今の公開鍵と違う（409。作り直す前の購読は送信に使われないので登録しない） |
+| `ERR000483` 〜 `ERR000484` | 画面から意味検索用のデータを作り始められない（409）。自分の分を作成中（483）・ほかの利用者の分を画面から作成中（484）（ADR-0137） |
 
 `ERR9000xx` 台はフロントエンドだけで番号を振るコードで、Go 側の `error_codes.go` には存在しない（定義元は `src/client/classes/api/message/gkill_error.ts`、現在108定数）。番号が衝突しないよう範囲を分けてあるので、Go 側でこの範囲を使ってはならない。
 
@@ -166,7 +167,7 @@ type GkillMessage struct {
 | 401 | `AccountSessionNotFoundError` / `AccountSessionExpiredError` / `AccountInvalidPasswordError` / `AccountNotFoundError` | 4 |
 | 403 | `AccountNotHasAdminError` / `AccountDisabledError` / `LocalOnlyAccessDeniedError` ほか | 6 |
 | 404 | `NotFound*` / `TargetAccountNotFoundError` ほか | 22 |
-| 409 | `AlreadyExist*` / `AccountPasswordResetTokenIsNotNilError` / `SubmitKFTLTextIdempotencyKeyConflictError` ほか | 24 |
+| 409 | `AlreadyExist*` / `AccountPasswordResetTokenIsNotNilError` / `SubmitKFTLTextIdempotencyKeyConflictError` ほか | 26 |
 | 413 | `RequestBodyTooLargeError`（認証前ボディの上限超過。`writeGkillErrorResponse` 経由で JSON 本文つきで返る） | 1 |
 | 429 | `LoginRateLimitError` | 1 |
 | 500 | `Get*` / `Add*` / `Update*` / `Delete*` / `CommitTx*` / `Invalid*ResponseDataError` / `WriteRepMissingError` ほか | 262 |

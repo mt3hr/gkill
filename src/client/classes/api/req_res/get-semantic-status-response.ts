@@ -5,6 +5,9 @@ import { GkillAPIResponse } from '../gkill-api-response'
 /** データを作る仕事の種類。plugin はプラグインの記録の本文、document は文書などのファイルの中の文 */
 export type SemanticWorkKind = 'text' | 'plugin' | 'document' | 'image' | 'audio'
 
+/** データを今作っているか。stopping は、止めるよう頼んだが、まだ終わっていない */
+export type SemanticRunState = 'idle' | 'running' | 'stopping'
+
 /** 1種類の仕事の進み具合 */
 export interface SemanticWork {
     kind: SemanticWorkKind
@@ -39,6 +42,13 @@ export class GetSemanticStatusResponse extends GkillAPIResponse {
     works: Array<SemanticWork>
     cache_bytes: number
 
+    /** ログイン中の利用者の分を今作っているか。始め方（画面・毎日のタスク・手動）は問わない */
+    run_state: SemanticRunState
+    /** 今、画面から作り始められるか */
+    can_start: boolean
+    /** 画面から始めた前回の作成が、途中で失敗したか */
+    is_last_run_failed: boolean
+
     constructor() {
         super()
         this.is_enabled = false
@@ -50,6 +60,9 @@ export class GetSemanticStatusResponse extends GkillAPIResponse {
         this.failed_files = []
         this.works = []
         this.cache_bytes = 0
+        this.run_state = 'idle'
+        this.can_start = false
+        this.is_last_run_failed = false
     }
 
 }

@@ -34,10 +34,10 @@ src/client/
 ├── env.d.ts                         # TypeScript環境型定義
 ├── classes/
 │   ├── api/
-│   │   ├── gkill-api.ts            # APIクライアント シングルトン (~4,400行)
+│   │   ├── gkill-api.ts            # APIクライアント シングルトン (~4,500行)
 │   │   ├── gkill-api-response.ts   # レスポンス型
 │   │   ├── find_query/             # 検索クエリビルダー
-│   │   └── req_res/                # リクエスト/レスポンス型 (198ファイル、サーバー側は224ファイル)
+│   │   └── req_res/                # リクエスト/レスポンス型 (202ファイル、サーバー側は230ファイル)
 │   ├── datas/                       # TypeScriptデータモデル（Go構造体のミラー）
 │   ├── dto/                         # データ転送オブジェクト
 │   ├── kftl/                        # KFTLパーサー (53 ステートメント型、日本語/ASCII両プレフィックス対応。ASCII定数とヘルパーは kftl-prefixes.ts)。行ラベルの分類器だけで、解釈と書き込みはサーバ（ADR-0507）
@@ -306,10 +306,10 @@ Props/Emit のみで状態を受け渡すため、Kyou の CRUD イベントは 
 
 ### GkillAPI シングルトン
 
-`src/client/classes/api/gkill-api.ts` に定義。約4,400行。
+`src/client/classes/api/gkill-api.ts` に定義。約4,500行。
 
 - `GkillAPI.get_instance()` / `GkillAPI.get_gkill_api()` でインスタンス取得
-- Web クライアントが呼び出す100エンドポイントのアドレスを持ち、そのうち98本にメソッドがある（`gkill-api.ts` が保持する `/api/` アドレスは100件。MCP / CLI 専用の8件を除いた全ルートで、Go のルート表との比較は `gkill-api.test.ts`。メソッドの無い2本はブックマークレット用で、Go が配る HTML とブックマークレットの URL が使う。`submit_kftl_text` は 2026-09-15 から Web も呼び出す）。どのメソッドがどのパス・Go ハンドラにつながるかは [cross-boundary-map.md](cross-boundary-map.md)
+- Web クライアントが呼び出す102エンドポイントのアドレスを持ち、そのうち100本にメソッドがある（`gkill-api.ts` が保持する `/api/` アドレスは102件。MCP / CLI 専用の9件を除いた全ルートで、Go のルート表との比較は `gkill-api.test.ts`。メソッドの無い2本はブックマークレット用で、Go が配る HTML とブックマークレットの URL が使う。`submit_kftl_text` は 2026-09-15 から Web も呼び出す）。どのメソッドがどのパス・Go ハンドラにつながるかは [cross-boundary-map.md](cross-boundary-map.md)
 - `GkillAPIForSharedKyou` サブクラス（共有データ用）
 - 各メソッドは `fetch()` → JSONパース → エラーチェック → データ返却
 

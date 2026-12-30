@@ -2,6 +2,9 @@ import { computed, ref, type Ref } from 'vue'
 import { i18n } from '@/i18n'
 import { GetSemanticStatusRequest } from '@/classes/api/req_res/get-semantic-status-request'
 import type { GetSemanticStatusResponse, SemanticWorkKind } from '@/classes/api/req_res/get-semantic-status-response'
+import { StartSemanticCacheRequest } from '@/classes/api/req_res/start-semantic-cache-request'
+import { StopSemanticCacheRequest } from '@/classes/api/req_res/stop-semantic-cache-request'
+import type { GkillAPIResponse } from '@/classes/api/gkill-api-response'
 import type { SemanticStatusViewEmits } from '@/pages/views/semantic-status-view-emits'
 import type { SemanticStatusViewProps } from '@/pages/views/semantic-status-view-props'
 
@@ -11,6 +14,15 @@ const WORK_TITLE_KEYS: Record<SemanticWorkKind, string> = {
     document: 'SEMANTIC_STATUS_WORK_DOCUMENT_TITLE',
     image: 'SEMANTIC_STATUS_WORK_IMAGE_TITLE',
     audio: 'SEMANTIC_STATUS_WORK_AUDIO_TITLE',
+}
+
+/** 開いているときに、ボタンの右に並べるアイコン */
+interface SemanticStatusAction {
+    icon: string
+    /** ツールチップの文。押せないときは、その理由 */
+    tooltip: string
+    is_disabled: boolean
+    on_clicked: () => Promise<void>
 }
 
 export function useSemanticStatusView(options: {
@@ -37,6 +49,7 @@ export function useSemanticStatusView(options: {
         }
         const not_installed = t('SEMANTIC_STATUS_NOT_INSTALLED_MESSAGE')
         const result = [
+            { title: t('SEMANTIC_STATUS_RUN_TITLE'), text: run_state_text(current) },
             { title: t('SEMANTIC_STATUS_MODEL_TITLE'), text: current.model_version || not_installed },
             { title: t('SEMANTIC_STATUS_IMAGE_MODEL_TITLE'), text: current.image_model_version || not_installed },
             {
@@ -78,24 +91,101 @@ export function useSemanticStatusView(options: {
         return result
     })
 
+    /** 再取得はいつも、開始と停止は意味検索を使う設定のときだけ、今できるほうを出す */
+    const actions = computed((): Array<SemanticStatusAction> => {
+        const t = i18n.global.t
+        const result: Array<SemanticStatusAction> = [
+            { icon: 'mdi-reload', tooltip: t('SEMANTIC_STATUS_RELOAD_TOOLTIP'), is_disabled: false, on_clicked: onClickedReload },
+        ]
+        const current = status.value
+        if (current === null || !current.is_enabled) {
+            return result
+        }
+        if (current.run_state === 'idle') {
+            result.push({
+                icon: 'mdi-play',
+                tooltip: t(current.model_version === '' ? 'SEMANTIC_STATUS_NO_MODEL_TOOLTIP' : 'SEMANTIC_STATUS_START_TOOLTIP'),
+                is_disabled: !current.can_start,
+                on_clicked: onClickedStart,
+            })
+        } else {
+            const is_stopping = current.run_state === 'stopping'
+            result.push({
+                icon: 'mdi-stop',
+                tooltip: t(is_stopping ? 'SEMANTIC_STATUS_STOPPING_MESSAGE' : 'SEMANTIC_STATUS_STOP_TOOLTIP'),
+                is_disabled: is_stopping,
+                on_clicked: onClickedStop,
+            })
+        }
+        return result
+    })
+
+    // ── Business logic ──
+    function run_state_text(current: GetSemanticStatusResponse): string {
+        const t = i18n.global.t
+        if (current.run_state === 'running') {
+            return t('SEMANTIC_STATUS_RUNNING_MESSAGE')
+        }
+        if (current.run_state === 'stopping') {
+            return t('SEMANTIC_STATUS_STOPPING_MESSAGE')
+        }
+        return t(current.is_last_run_failed ? 'SEMANTIC_STATUS_LAST_RUN_FAILED_MESSAGE' : 'SEMANTIC_STATUS_IDLE_MESSAGE')
+    }
+
+    /** 今の状態を1回引く。作っている間も自動では引き直さない */
+    async function load_status(): Promise<void> {
+        const res = await props.gkill_api.get_semantic_status(new GetSemanticStatusRequest())
+        if (res.errors.length !== 0) {
+            emits('received_errors', res.errors)
+            return
+        }
+        status.value = res
+    }
+
+    /** 通信している間は、どのアイコンも押せなくする */
+    async function while_loading(work: () => Promise<void>): Promise<void> {
+        if (is_loading.value) {
+            return
+        }
+        is_loading.value = true
+        try {
+            await work()
+        } finally {
+            is_loading.value = false
+        }
+    }
+
+    /** 開始か停止を頼み、状態を引き直す。断られたときも引き直す（ほかで作り始めていた等、表示が古かったため） */
+    async function request_and_reload(request: () => Promise<GkillAPIResponse>): Promise<void> {
+        await while_loading(async () => {
+            const res = await request()
+            if (res.errors.length !== 0) {
+                emits('received_errors', res.errors)
+            }
+            await load_status()
+        })
+    }
+
     // ── Template event handlers ──
-    /** 開いたときに引く。開き直すと引き直すので、作成中の進み具合も見られる */
+    /** 開いたときに引く。開き直すと引き直す */
     async function onClickedToggle(): Promise<void> {
         is_open.value = !is_open.value
         if (!is_open.value) {
             return
         }
-        is_loading.value = true
-        try {
-            const res = await props.gkill_api.get_semantic_status(new GetSemanticStatusRequest())
-            if (res.errors.length !== 0) {
-                emits('received_errors', res.errors)
-                return
-            }
-            status.value = res
-        } finally {
-            is_loading.value = false
-        }
+        await while_loading(load_status)
+    }
+
+    async function onClickedReload(): Promise<void> {
+        await while_loading(load_status)
+    }
+
+    async function onClickedStart(): Promise<void> {
+        await request_and_reload(() => props.gkill_api.start_semantic_cache(new StartSemanticCacheRequest()))
+    }
+
+    async function onClickedStop(): Promise<void> {
+        await request_and_reload(() => props.gkill_api.stop_semantic_cache(new StopSemanticCacheRequest()))
     }
 
     // ── Return ──
@@ -103,6 +193,7 @@ export function useSemanticStatusView(options: {
         is_open,
         is_loading,
         rows,
+        actions,
         onClickedToggle,
     }
 }

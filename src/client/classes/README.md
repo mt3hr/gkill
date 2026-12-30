@@ -95,7 +95,7 @@ Vue 3 の Composable パターン（`use-*.ts`）でコンポーネントのロ�
 | `use-kyou-count-calendar.ts` / `use-kyou-calendar-view.ts` | 件数カレンダー / その「カレンダー表示」（月・週・日） |
 | `use-similar-kyous-dialog.ts` | 類似検索のダイアログ（ADR-0126） |
 | `use-combined-query.ts` / `use-query-combination.ts` | 組み合わせた条件のうち選んでいる1つの編集 / 条件の一覧（`query-combination.vue`）の操作（ADR-0434） |
-| `use-semantic-status-view.ts` | 意味検索の状態 |
+| `use-semantic-status-view.ts` | 意味検索の状態と、再取得・データ作成の開始・停止のアイコン（ADR-0137） |
 
 ### ページ系 Composable
 

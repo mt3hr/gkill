@@ -143,6 +143,9 @@ func (r *imageDeviceRecord) find(gpu string, method string) (methodResult, bool)
 // （数分）。分からなければ CPU を返す（CPU はいつでも使える）。
 func (m SemanticImageModel) ChooseImageDevice(ctx context.Context, out io.Writer, threads int) ImageDevice {
 	devices, err := m.ListGPUs(ctx)
+	if ctx.Err() != nil {
+		return ImageDevice{} // 止められただけで、GPU を調べられなかったのではない
+	}
 	if err != nil {
 		_, _ = fmt.Fprintf(out, cli_lang.Text("GPU を調べられなかったので使いません: %s\n", "the GPU could not be checked, so it is not used: %s\n"), semantic_engine.ErrorSummary(err))
 		slog.Log(ctx, gkill_log.Warn, "error at list devices for image search", "error", fmt.Sprintf("%q", err))

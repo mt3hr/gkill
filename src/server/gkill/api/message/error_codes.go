@@ -576,4 +576,8 @@ const (
 	// GkillNotificationPublicKeyMismatchError は、Web Push の登録に付いてきた公開鍵がサーバの今の公開鍵と違うとき
 	// （公開鍵を作り直す前のブラウザの購読。送信に使われない行になるので登録しない）。409 です。
 	GkillNotificationPublicKeyMismatchError = "ERR000482"
+	// SemanticCacheAlreadyRunningError は、その利用者の意味検索用のデータをもう作っているのに、画面から始めようとしたときのものです。409 です（ADR-0137）。
+	SemanticCacheAlreadyRunningError = "ERR000483"
+	// SemanticCacheBusyError は、画面から始めた別の利用者の分を作っている途中に、始めようとしたときのものです。409 です（ADR-0137）。
+	SemanticCacheBusyError = "ERR000484"
 )

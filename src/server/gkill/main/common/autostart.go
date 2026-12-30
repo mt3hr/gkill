@@ -166,9 +166,12 @@ func newAutostartControllerFromFlags(cmd *cobra.Command) (*autostartController, 
 	}, nil
 }
 
-// isSemanticCacheCommandLine は、gkill_server のコマンドライン（先頭は exe）が generate_semantic_cache かを返す。
+// isSemanticCacheCommandLine は、gkill_server のコマンドライン（先頭は exe）が、サーバとは別に動いている generate_semantic_cache かを返す。
+//
+// 画面から始めたものは数えない。サーバの子プロセスで、サーバと一緒に終わる。数えると、サーバを止める前に
+// その終わりを待つことになり、autostart stop が時間切れで失敗して gkill を更新できなくなる。
 func isSemanticCacheCommandLine(args []string) bool {
-	return len(args) > 1 && slices.Contains(args[1:], GenerateSemanticCacheCmd.Name())
+	return len(args) > 1 && slices.Contains(args[1:], GenerateSemanticCacheCmd.Name()) && !slices.Contains(args[1:], "--"+semanticCacheScreenRunFlag)
 }
 
 // launcherArgsFromFlags は、このコマンドに明示された --gkill_home_dir / --address をタスクにも渡す。

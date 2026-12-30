@@ -49,8 +49,10 @@ const client_code_hint_message_ids: Readonly<Record<string, string>> = Object.fr
 
 // サーバが返すエラーのうち、error_kind のヒントを出さないもの。
 // ERR000416 はメモ帳の書き間違い（Go の SubmitKFTLTextInvalidInputError）。何行目をどう直すかが本文に
-// 出ているので、入力エラー一般の「画面を読み込み直して…」を足すと、直し方を取り違えさせる
-const no_hint_server_codes: ReadonlySet<string> = new Set(['ERR000416'])
+// 出ているので、入力エラー一般の「画面を読み込み直して…」を足すと、直し方を取り違えさせる。
+// ERR000483・ERR000484 は、意味検索用のデータをもう作成中のとき（Go の SemanticCacheAlreadyRunningError・SemanticCacheBusyError）。
+// 記録の二重送信ではないので、409 一般の「一覧を再読込」は当てはまらない
+const no_hint_server_codes: ReadonlySet<string> = new Set(['ERR000416', 'ERR000483', 'ERR000484'])
 
 export const reason_tokens: ReadonlyArray<string> = Object.freeze(Object.keys(reason_hint_message_ids))
 export const error_kind_tokens: ReadonlyArray<string> = Object.freeze([...Object.keys(kind_hint_message_ids), 'auth'])

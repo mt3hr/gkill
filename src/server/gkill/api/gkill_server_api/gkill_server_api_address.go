@@ -188,6 +188,10 @@ func (g *GkillServerAPI) apiRoutes() []apiRoute {
 		// 意味検索の様子と、1つの記録と関わりのある記録（画面と MCP が使う。ADR-0124）
 		{Path: "/api/get_semantic_status", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleGetSemanticStatus},
 		{Path: "/api/get_related_kyous", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleGetRelatedKyous},
+		// 意味検索用のデータを画面から作り始める・止める。report は generate_semantic_cache だけが使う（ADR-0137）
+		{Path: "/api/start_semantic_cache", Method: "POST", Auth: authSession, Body: bodyNone, Handler: g.HandleStartSemanticCache},
+		{Path: "/api/stop_semantic_cache", Method: "POST", Auth: authSession, Body: bodyNone, Handler: g.HandleStopSemanticCache},
+		{Path: "/api/report_semantic_cache_run", Method: "POST", Auth: authSession, Body: bodyNone, Handler: g.HandleReportSemanticCacheRun},
 		// 共有
 		{Path: "/api/add_share_kyou_list_info", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleAddShareKyouListInfo},
 		{Path: "/api/update_share_kyou_list_info", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleUpdateShareKyouListInfo},

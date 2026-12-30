@@ -132,6 +132,11 @@
   `semantic.Dot` の形にしても `query[j]` の検査が残り（`-gcflags='-d=ssa/check_bce/debug=1'` で確かめた）、外せる書き方は
   2つの合計を交互に足す今の形を崩すので、足す順が変わって近さの順が今と一致しなくなる。
 
+## 追記（2026-12-31）
+
+画面の「意味検索の状態」から、自分の分の作成を始めたり止めたりできるようにした（[ADR-0137](0137-start-and-stop-semantic-cache-from-screen.md)）。
+計算は今までどおり別のプロセスで、サーバは起動するだけ。押すまで作り始めないことも変わらない。
+
 ## Related tests
 
 - `src/server/gkill/semantic/model_test.go` — 分割と計算が PyTorch と一致すること、破損した重みのファイルを受け付けないこと

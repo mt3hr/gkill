@@ -5,9 +5,9 @@
 gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エンドポイントは **POST メソッド**（一部 GET あり）で、`/api/` プレフィックス配下に配置される。
 
 - **エンドポイント定義:** `src/server/gkill/api/gkill_server_api/gkill_server_api_address.go`（パス・メソッド定義）
-- **ハンドラ実装:** `src/server/gkill/api/gkill_server_api/handle_*.go`（1ハンドラ1ファイル、140ファイル。テスト31ファイルを含み、実装は109ファイル）
+- **ハンドラ実装:** `src/server/gkill/api/gkill_server_api/handle_*.go`（1ハンドラ1ファイル、143ファイル。テスト31ファイルを含み、実装は109ファイル）
 - **認証ミドルウェア:** `src/server/gkill/api/gkill_server_api/auth_middleware.go`（`wrapNoAuth`/`wrapAuth`/`wrapAuthRepos`でハンドラ登録）
-- **リクエスト/レスポンス型:** `src/server/gkill/api/req_res/`（224ファイル）
+- **リクエスト/レスポンス型:** `src/server/gkill/api/req_res/`（230ファイル）
 - **ビジネスロジック:** `src/server/gkill/usecase/`（HTTP非依存のユースケース関数、19ファイル）
 
 ## 共通仕様
@@ -19,7 +19,7 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
 | ラッパー | 件数 | ミドルウェアが行うこと | 対象 |
 |---|---|---|---|
 | `wrapNoAuth` | 15 | `filterLocalOnly` のみ | `login`, `local_auto_login`, `logout`, `reset_password`, `set_new_password`, `get_shared_kyous`, `urlog_bookmarklet`, `urlog_bookmarklet_page`, `get_kyous_mcp`, `get_rep_infos_mcp`, `upload_files`, `upload_gpslog_files`, `upload_skill`, `browse_zip_contents`, `get_idf_kyou_by_relative_path` |
-| `wrapAuth` | 26 | セッション検証 → Account / UserID / Device を `AuthContext` に設定 | `get_application_config`, `update_server_configs`, `add_user`, `update_account_status`, `update_account_passwordless_local_login`, `generate_tls_file`, `update_cache`, `parse_kftl_text`, プラグイン4本, スキル5本（`upload_skill` 以外） 等 |
+| `wrapAuth` | 29 | セッション検証 → Account / UserID / Device を `AuthContext` に設定 | `get_application_config`, `update_server_configs`, `add_user`, `update_account_status`, `update_account_passwordless_local_login`, `generate_tls_file`, `update_cache`, `parse_kftl_text`, プラグイン4本, スキル5本（`upload_skill` 以外） 等 |
 | `wrapAuthRepos` | 67 | 上記に加えて `GkillRepositories` を解決 | データCRUD系（追加12 + 更新13 + 取得25 + 意味検索6 + 共有4 + 削除2 + 出力1 + KFTL 1 + リポジトリ/TX 3） |
 
 > **`wrapNoAuth` = 認証なし、ではない。** 上表の `wrapNoAuth` のうち
@@ -528,7 +528,7 @@ Append-Only DAO なので「削除」も INSERT で、`is_deleted` を立てた�
 |---|---|
 | `/api/get_gps_log` | GPSログ取得（日付範囲指定）。`is_all_period` を true にすると日付を見ずに全期間を返す。`max_points` を渡すと、近い点を省いてその数以下に減らす（最初と最後の点は必ず残る。どちらも省略でき、省略すると減らさない。[ADR-0433](../adr/0433-route-and-visits-cover-all-positions-without-period.md)） |
 
-## 意味検索（6件）
+## 意味検索（9件）
 
 初めの4件は CLI の `generate_semantic_cache` だけが使う。ベクトルの計算は CLI の側で行い、サーバは渡すことと保存することだけをする（[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)）。意味検索を使わない設定のサーバでは、この4件は 409（ERR000476。[ADR-0122](../adr/0122-semantic-search-can-be-turned-off.md)）。
 
@@ -538,7 +538,10 @@ Append-Only DAO なので「削除」も INSERT で、`is_deleted` を立てた�
 | `/api/add_semantic_vectors` | 計算したベクトルを保存する（`key` は上の応答のもの、`vector` は float32 のリトルエンディアンを base64 にしたもの）。バージョンが違えば 409（ERR000472）、長さや値が不正なら 400（ERR000469）で、1件も保存しない |
 | `/api/get_semantic_pending_files` | 中身を調べていない（または変わった）ファイルかプラグインの記録を、新しい記録のものから返す。`kind` は `document` / `plugin` / `image` / `audio`。`plugin` では、場所の代わりに `rep_name` を返す（本文は `/api/get_plugin_content_html` で受け取る。[ADR-0133](../adr/0133-search-plugin-contents-as-displayed.md)）。`limit` は返す数の上限（省略すると 500、最大 20000）で、`total_count`（残り）と `all_count`（全部）は上限に関わらず全体の数。ファイルの場所（`path`）は、この PC からの要求にだけ付ける |
 | `/api/add_semantic_files` | 調べた結果（場所ごとの部分と抜粋、読めなかった理由）を保存する。部分のベクトルは `/api/add_semantic_vectors` で別に送る |
-| `/api/get_semantic_status` | 入っているモデル・作った数・種類ごとの全部の数と残り・データの大きさ。最後に数えた値を返し、記録を全部は調べない。数え直している間は `is_counting` が true |
+| `/api/get_semantic_status` | 入っているモデル・作った数・種類ごとの全部の数と残り・データの大きさ。最後に数えた値を返し、記録を全部は調べない。数え直している間は `is_counting` が true。`run_state`（`idle` / `running` / `stopping`）は作成が動いているか、`can_start` は画面から始められるか、`is_last_run_failed` は前に画面から始めたものが失敗したか |
+| `/api/start_semantic_cache` | ログイン中の利用者の分の作成を、別のプロセスで始める（[ADR-0137](../adr/0137-start-and-stop-semantic-cache-from-screen.md)）。応答は、起動できたらすぐ返る。すでに作成中なら 409（ERR000483）、ほかの利用者の分を画面から作っていれば 409（ERR000484）、モデルが無ければ 409（ERR000472） |
+| `/api/stop_semantic_cache` | ログイン中の利用者の分の作成を止めるように頼む。始め方（画面・毎日のタスク・端末）は問わない。動いていなくても成功 |
+| `/api/report_semantic_cache_run` | `generate_semantic_cache` が約5秒ごとに、動いていることを知らせる（`run_id`・`is_exclusive`・`is_finished`）。応答の `is_stop_requested` が true なら止まり、`is_another_run_active` が true ならその利用者を飛ばす |
 | `/api/get_related_kyous` | 1つの記録の周辺。意味の近い記録・前後の時間・同じタグ・近い場所・参照を、根拠ごとに分けて返す（[ADR-0127](../adr/0127-drop-concept-clusters.md)） |
 
 ## MCP連携（2件 + MCPツール15個）
@@ -666,9 +669,9 @@ MCPサーバは15個のReadツールを提供する。内訳は固有の14（`gk
 
 ## 補足
 
-- **合計:** `/api/` エンドポイント 108件（107 POST + 1 GET）+ 非APIルート 22件（PathPrefix 21 + Path 1）
+- **合計:** `/api/` エンドポイント 111件（110 POST + 1 GET）+ 非APIルート 22件（PathPrefix 21 + Path 1）
 - **ルート表（定義元）:** `src/server/gkill/api/gkill_server_api/gkill_server_api_address.go` の `apiRoutes()`。パス・HTTPメソッド・認証区分・無認証ボディ上限・ハンドラを1行1ルートで持ち、本番（`serve.go`）とテストハーネスがそのまま登録する。表に載っている = 実行時に応答する（「定義はあるが未登録」は構造的に起きない。[ADR-0709](../adr/0709-api-route-table-single-source.md)）
 - **ハンドラ実装:** `src/server/gkill/api/gkill_server_api/handle_*.go`（1ハンドラ1ファイル）
-- **リクエスト/レスポンス型:** `src/server/gkill/api/req_res/` 配下に各エンドポイント対応の構造体（224ファイル）
+- **リクエスト/レスポンス型:** `src/server/gkill/api/req_res/` 配下に各エンドポイント対応の構造体（230ファイル）
 - **ビジネスロジック:** `src/server/gkill/usecase/` 配下にHTTP非依存のユースケース関数（19ファイル）
 - Web クライアント（`gkill-api.ts`）の `xxx_address` / `xxx_method` は `gkill-api.test.ts` が表と比較する

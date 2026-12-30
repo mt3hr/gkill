@@ -17,15 +17,15 @@ Module: `github.com/mt3hr/gkill/src/server` (Go 1.26.12)
 Key packages:
 
 - `gkill/api/` — Shared infrastructure: `embed.go` (`//go:embed` serves Vue SPA at `/`), `version.go`, `gkill_version_data.go`, `find_filter.go`, `find_filter_helpers.go`, `find_kyou_context.go`
-- `gkill/api/gkill_server_api/` — HTTP API handlers (140 files incl. tests, 1 handler per file). `GkillServerAPI` struct with `serve.go`, `close.go`, route definitions in `gkill_server_api_address.go`. Auth middleware (`auth.go`, `auth_context.go`, `auth_middleware.go`) extracts session→account→device→repositories via `AuthContext`, `authMiddleware`, `authWithReposMiddleware`. Handler registration uses wrapper functions: `wrapNoAuth` (no session), `wrapAuth` (session + account), `wrapAuthRepos` (session + account + device + repositories). Utility files: `filter_local_only.go`, `utils.go`, `web_push.go`. ZIP browsing: `handle_browse_zip_contents.go` (path traversal prevention, Shift_JIS→UTF-8, singleflight dedup).
-- `gkill/api/req_res/` — Request/response structs for every endpoint (224 files)
+- `gkill/api/gkill_server_api/` — HTTP API handlers (143 files incl. tests, 1 handler per file). `GkillServerAPI` struct with `serve.go`, `close.go`, route definitions in `gkill_server_api_address.go`. Auth middleware (`auth.go`, `auth_context.go`, `auth_middleware.go`) extracts session→account→device→repositories via `AuthContext`, `authMiddleware`, `authWithReposMiddleware`. Handler registration uses wrapper functions: `wrapNoAuth` (no session), `wrapAuth` (session + account), `wrapAuthRepos` (session + account + device + repositories). Utility files: `filter_local_only.go`, `utils.go`, `web_push.go`. ZIP browsing: `handle_browse_zip_contents.go` (path traversal prevention, Shift_JIS→UTF-8, singleflight dedup).
+- `gkill/api/req_res/` — Request/response structs for every endpoint (230 files)
 - `gkill/usecase/` — HTTP-independent business logic (19 files). Extracted from handlers to enable reuse without HTTP context. Functions operate on DAO/repository types directly.
 - `gkill/dao/` — Data access layer with `GkillDAOManager` managing SQLite3 databases
 - `gkill/dao/reps/` — Repository interfaces and implementations for each data type.
 
 **Key dependencies:** gorilla/mux, modernc.org/sqlite (pure Go), spf13/cobra+viper, SherClockHolmes/webpush-go, go-git/go-git, twpayne/go-gpx, nicksnyder/go-i18n/v2, google/uuid
 
-**Doc comments:** `dao/reps/*_repository.go` のインターフェースメソッドは **461/461 documented**、`gkill_server_api` の HandleXxx は **110/110 handlers documented**。どちらも verify_docs が網羅率を自動チェックするので、メソッドやハンドラを追加したら doc コメントも書くこと。共通の仕様の全文は基底 `dao/reps/repository.go` に1回だけ書き、型別ファイルは「Xxx の仕様は Repository.Xxx を参照。」の1行参照＋差分のみにする（457箇所へ複製すると食い違いの原因になるため）。ハンドラは「1行説明 / 空行 / パス・HTTPメソッド・認証区分 / req_res 型」の形式。
+**Doc comments:** `dao/reps/*_repository.go` のインターフェースメソッドは **461/461 documented**、`gkill_server_api` の HandleXxx は **113/113 handlers documented**。どちらも verify_docs が網羅率を自動チェックするので、メソッドやハンドラを追加したら doc コメントも書くこと。共通の仕様の全文は基底 `dao/reps/repository.go` に1回だけ書き、型別ファイルは「Xxx の仕様は Repository.Xxx を参照。」の1行参照＋差分のみにする（457箇所へ複製すると食い違いの原因になるため）。ハンドラは「1行説明 / 空行 / パス・HTTPメソッド・認証区分 / req_res 型」の形式。
 
 **Repository pattern:** SQLite-backed data types have 4 implementation layers: `*_repository.go` (interface) → `*_repository_sqlite3_impl.go` → `*_repository_cached_sqlite3_impl.go` → `*_repository_temp_sqlite3_impl.go`. Exceptions: `git_commit_log` (`_local_dir_impl` + `_cached_sqlite3_impl`), `gps_log` (`_gpx_dir_impl`), and `plugin` (`plugin_repository_impl`) read external sources directly and do not have all 4 layers.
 
@@ -49,6 +49,9 @@ Key packages:
 - **件数を指定した意味検索の結果は、一緒に検索した範囲で決まる**ので、別の範囲で検索し直す処理に条件をコピーすると、エラーも出ずに結果が変わる。外すのは、Mi の代表の選び直し・付随打刻の検索・KFTL の `/end`（近いだけの別の打刻を終わらせる）・未作成の文の収集・プラグインへ渡す条件。新しく `FindQuery` をコピーして検索する処理を足すときも、`ClearResultOptions()` を呼ぶ（検索文・絞り方・並び順をまとめて外す）。有効かどうかは `HasSemanticFilter()` で見る（空文字・空白だけは「条件なし」）
 - **`add_tag` と共有（追加・更新）では拒否する。** 下限を越えても関係の無い記録が混ざるので、そこにタグが付く・公開される
 - **記録のベクトルをサーバの中で作らない。** 検索のついでに数件だけ、も作らない。重い計算は `generate_semantic_cache` のプロセスで行い、サーバは `/api/get_semantic_pending_texts` で渡して `/api/add_semantic_vectors` で受け取るだけ。`vectors.bin` に書くのはサーバだけ（書き手を2つにしない）
+- **画面からのデータ作成は、サーバが子プロセスを起動し、止めるのは報告の返事で頼む。強制終了しない。**（[ADR-0137](../../../documents/adr/0137-start-and-stop-semantic-cache-from-screen.md)）強制終了すると、計算し終えた分が無くなり、GPU を測っている途中だと「その方法は使えない」と記録される
+  - 動いているかどうかは `semantic_search/runs.go`（報告が20秒無ければ終わったとみなす）だけで決める。一覧をハンドラやサーバの構造体に移さない（サーバ設定の「適用」で作り直され、動いているものを見失う）
+  - 対象の利用者はセッションから決め、要求で受け取らない。画面から始めるものはサーバ全体で同時に1つ
 - **ベクトルのキーは文のハッシュ値で、記録の ID ではない。** 付随テキストの編集では付いている先の記録の更新時刻が変わらず、リポストの元の編集でも同じなので、ID と更新時刻で「新しくなったか」を見ると古いままになる。メモリの対応表（`userState.texts`）に付随テキストを載せないのも同じ理由。付随テキストの文のキーは**文そのもの**で覚えて使い回す（`userState.attachedKeys`）。行の ID と更新時刻で覚えると、キャッシュの更新時刻が秒単位なので同じ秒の2回目の編集で古いキーを使う
 - 対象の文の取り出し方（`record_texts.go`）を変えると、変わった文だけが未作成に戻る。モデルに渡す文の先頭に付ける言葉や int8 への縮め方を変えるときは、バージョンが同じままだと古いベクトルと混ざるので、ファイルの先頭の目印（`vectorsMagic`）を変える
 - モデルが無い・読めないときは、検索を失敗にせず 0 件と警告（MSG000100）。モデルの探し方は `external_tools.LookupSemanticModel` だけ（使うたびに探す）
@@ -59,7 +62,7 @@ Key packages:
 - **プラグインの本文は、どのプラグインでも同じ決まりで扱い、文は `text`、`data:` で埋め込まれた画像は `image` に入れる。** 画面で HTML として表示する記録（`find.IsBuiltinKyouDataType` が false）の、開いたときに見えている文字だけを使う。プラグイン名や class 名で処理を分けない。検索のときはプラグインと通信しない。画像は閉じた `<details>` の中も使い、`https://` などの画像は取りに行かない（[ADR-0135](../../../documents/adr/0135-search-images-embedded-in-plugin-contents.md)）。一覧を1つでも取れなかったら（`readPluginRecords` の `isComplete`）、`plugin_contents.bin` から何も消さない —— 応答しないだけの記録を「無くなった」と扱うと、全部受け取り直しになる。取り出し方を変えたら `PluginExtractorVersion` を上げる（[ADR-0133](../../../documents/adr/0133-search-plugin-contents-as-displayed.md)）
 - **ファイルの場所（絶対パス）は、`isTrustedLocalRequest` の要求にだけ返す。** 中身を開くのは `generate_semantic_cache` の側で、サーバは開かない（[ADR-0125](../../../documents/adr/0125-search-inside-files.md)）
 - **意味検索の利用者ごとのロック（`userState.mu`）を持ったまま、ファイルの `Stat`・DB の読み込み・全部の記録との比較をしない**（その利用者の検索が全部待つ）。ロックの外でベクトルを読むときは `vectorStore.snapshot()`。対応表を共有したまま読むと、書き込みと重なった瞬間にサーバごと終了する（`recover` で防げない）
-- 守るテスト: `gkill_server_api/semantic_search_test.go`・`semantic_files_test.go`・`semantic_plugin_test.go`・`semantic_search/vector_store_test.go`・`select_matches_test.go`・`semantic/model_test.go`（PyTorch の出力と一致すること）。経緯は [ADR-0118](../../../documents/adr/0118-semantic-search-runs-in-process.md)
+- 守るテスト: `gkill_server_api/semantic_search_test.go`・`semantic_files_test.go`・`semantic_plugin_test.go`・`semantic_cache_run_test.go`・`semantic_search/runs_test.go`・`vector_store_test.go`・`select_matches_test.go`・`semantic/model_test.go`（PyTorch の出力と一致すること）。経緯は [ADR-0118](../../../documents/adr/0118-semantic-search-runs-in-process.md)
 
 **条件の組み合わせ（`And` / `Or`）は、1条件ずつ順番に検索して合わせる**（`find_filter_combination.go`。[ADR-0134](../../../documents/adr/0134-combine-find-queries-with-and-or.md)）。守ること:
 - **条件どうしを並列に検索しない**（1つの検索が中で並列に動くので、入れ子になって止まる。ADR-0206）

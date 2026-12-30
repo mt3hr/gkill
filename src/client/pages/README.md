@@ -189,7 +189,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 |--------------|------|
 | `application-config-view.vue` | アプリケーション設定 |
 | `simple-application-config-view.vue` | シンプル表示のときのアプリケーション設定（ADR-0423） |
-| `semantic-status-view.vue` | 意味検索の状態（モデル・作ったデータの数・残り・失敗したファイル）。設定画面とサーバ設定に出す |
+| `semantic-status-view.vue` | 意味検索の状態（モデル・作ったデータの数・残り・失敗したファイル）と、再取得・データ作成の開始・停止のアイコン（ADR-0137）。設定画面とサーバ設定に出す |
 | `server-config-view.vue` | サーバ設定 |
 | `manage-skill-list-view.vue` | スキル一覧（表示・ダウンロード・削除・zip か md のアップロード。ロジックは親ダイアログ） |
 | `manage-plugin-list-view.vue` | プラグイン一覧（名前・バージョン・説明・状態と、行ごとの「設定」。ロジックは親ダイアログ。ADR-0714） |

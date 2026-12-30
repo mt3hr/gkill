@@ -43,7 +43,7 @@ type GkillMessage struct {
 
 ### 1.2 エラーコード体系
 
-エラーコードは `ERR??????`（6桁数字）形式で、`src/server/gkill/api/message/error_codes.go` に定数として定義されている。合計 **441件** のエラーコードが存在する（ERR000001〜ERR000482、欠番41。うち37は存在しないエンドポイントのコードを削除したもの — [ADR-0709](../adr/0709-api-route-table-single-source.md)）。クライアントだけで発生するエラーには別系統の `ERR9xxxxx` を割り当てている（3.6 参照）。
+エラーコードは `ERR??????`（6桁数字）形式で、`src/server/gkill/api/message/error_codes.go` に定数として定義されている。合計 **443件** のエラーコードが存在する（ERR000001〜ERR000484、欠番41。うち37は存在しないエンドポイントのコードを削除したもの — [ADR-0709](../adr/0709-api-route-table-single-source.md)）。クライアントだけで発生するエラーには別系統の `ERR9xxxxx` を割り当てている（3.6 参照）。
 
 ```bash
 # 数え直すとき
@@ -119,6 +119,8 @@ grep -oE 'ERR[0-9]{6}' src/server/gkill/api/message/error_codes.go | sort -u | w
 | `ERR000480` | RelatedKyouTargetNotFoundError | 関連する記録を探す元の記録が見つからない（404） |
 | `ERR000481` | OpenCommandFailedError | 「フォルダを開く」「ファイルを開く」のコマンドを起動できなかった（500）。サーバ設定のコマンドを直せば直る |
 | `ERR000482` | GkillNotificationPublicKeyMismatchError | Web Push の登録に付いてきた公開鍵が、サーバの今の公開鍵と違う（409。公開鍵を作り直す前にブラウザが登録したもの。[ADR-0723](../adr/0723-password-length-cert-names-and-push-key.md)） |
+| `ERR000483` | SemanticCacheAlreadyRunningError | 自分の分の意味検索用のデータを作成中なのに、画面からもう一度始めようとした（409。[ADR-0137](../adr/0137-start-and-stop-semantic-cache-from-screen.md)） |
+| `ERR000484` | SemanticCacheBusyError | ほかの利用者の分を画面から作成中（409。画面から始めるものは、サーバ全体で同時に1つ。[ADR-0137](../adr/0137-start-and-stop-semantic-cache-from-screen.md)） |
 
 スキル系（`ERR000430`〜`ERR000438`）への対応付けは `gkill_server_api/skill_errors.go` の `skillStoreGkillError` 1つで、`dao/skills/errors.go` の判定用のエラーを `errors.Is` で見分ける（`DetailError` が判定用のエラーに「どこが悪いか」を添え、4xx のときだけ文言に含める）。判定用のエラーに一致しない失敗は操作ごとの 500（`ERR000439`〜`ERR000444`）になる。
 
@@ -131,7 +133,7 @@ grep -oE 'ERR[0-9]{6}' src/server/gkill/api/message/error_codes.go | sort -u | w
 | 401 | セッションが無い・不正・期限切れ、ログイン失敗 |
 | 403 | 管理者権限が無い・アカウントが無効・ローカル限定アクセス違反 |
 | 404 | 指定されたIDやrep名が存在しない。スキル／スキル内のファイルが無い（`ERR000430` / `ERR000431`） |
-| 409 | 同じIDが既にある（重複追加）。メモ帳の再送キーを別の本文で使い回した（`ERR000423`）。スキル内のファイルを新規作成のつもりで書いたが既にある（`ERR000436`）、渡した `revision` が今の中身と食い違う（`ERR000437`）。通知の登録で、サーバの今の公開鍵と違う鍵で作った送り先を送った（`ERR000482`。ADR-0723） |
+| 409 | 同じIDが既にある（重複追加）。メモ帳の再送キーを別の本文で使い回した（`ERR000423`）。スキル内のファイルを新規作成のつもりで書いたが既にある（`ERR000436`）、渡した `revision` が今の中身と食い違う（`ERR000437`）。通知の登録で、サーバの今の公開鍵と違う鍵で作った送り先を送った（`ERR000482`。ADR-0723）。意味検索用のデータを、すでに作成中なのに画面から始めようとした（`ERR000483`・`ERR000484`。ADR-0137） |
 | 413 | 認証前のリクエストボディが 32MB を超えた（`ERR000417`。他と同じく JSON の `errors` 本文つきで返る）。アップロード3本は 1GB 枠 |
 | 429 | ログインのレート制限（IP毎15分10回。成功した分は数えない） |
 | 500 | サーバ内部の失敗（取得・追加・更新・削除の失敗、panic）。書き込み rep 未設定（`ERR000422`）も 500 だが `error_kind` は `config` |

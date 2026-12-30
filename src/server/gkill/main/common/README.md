@@ -19,6 +19,7 @@ common/
 ├── generate_plugin_cache.go     # generate_plugin_cache サブコマンド（プラグインを単独起動して同期構築）
 ├── generate_semantic_cache.go   # generate_semantic_cache サブコマンド（意味検索用のデータを計算してサーバへ送る）
 ├── generate_semantic_text.go    # generate_semantic_cache のうち、文を CPU と GPU のどちらで計算するかの切り替え（ADR-0136）
+├── generate_semantic_report.go  # generate_semantic_cache のうち、動いていることをサーバへ知らせ、画面からの「止める」を受け取る部分（ADR-0137）
 ├── generate_semantic_files.go   # generate_semantic_cache のうち、ファイル・プラグインの本文・画像・動画の中身を調べる部分（ADR-0125・ADR-0133）
 ├── install_tools.go             # install_tools サブコマンド（ffmpeg / ffprobe・vips と意味検索のモデルを入れる。中身は gkill/external_tools）
 ├── mcp.go                       # mcp サブコマンド（稼働中サーバの HTTP クライアント。実装は gkill/mcp）

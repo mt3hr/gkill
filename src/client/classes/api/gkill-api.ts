@@ -52,6 +52,10 @@ import type { GetKyousRequest } from "./req_res/get-kyous-request"
 import { GetKyousResponse } from "./req_res/get-kyous-response"
 import type { GetSemanticStatusRequest } from './req_res/get-semantic-status-request'
 import { GetSemanticStatusResponse } from './req_res/get-semantic-status-response'
+import type { StartSemanticCacheRequest } from './req_res/start-semantic-cache-request'
+import { StartSemanticCacheResponse } from './req_res/start-semantic-cache-response'
+import type { StopSemanticCacheRequest } from './req_res/stop-semantic-cache-request'
+import { StopSemanticCacheResponse } from './req_res/stop-semantic-cache-response'
 import { GetKyousMCPRequest } from "./req_res/get-kyous-mcp-request"
 import { GetKyousMCPResponse } from "./req_res/get-kyous-mcp-response"
 import { kyou_mcp_dto_from_typed_kyou, type KyouMCPDTO } from "./req_res/kyou-mcp-dto"
@@ -306,6 +310,8 @@ export class GkillAPI {
         get_kyous_address: string
         get_kyous_mcp_address: string
         get_semantic_status_address: string
+        start_semantic_cache_address: string
+        stop_semantic_cache_address: string
         get_kyou_address: string
         get_kmemo_address: string
         get_kc_address: string
@@ -409,6 +415,8 @@ export class GkillAPI {
         get_kyous_method: string
         get_kyous_mcp_method: string
         get_semantic_status_method: string
+        start_semantic_cache_method: string
+        stop_semantic_cache_method: string
         get_kyou_method: string
         get_kmemo_method: string
         get_kc_method: string
@@ -513,6 +521,8 @@ export class GkillAPI {
                 this.get_kyous_address = "/api/get_kyous"
                 this.get_kyous_mcp_address = "/api/get_kyous_mcp"
                 this.get_semantic_status_address = "/api/get_semantic_status"
+                this.start_semantic_cache_address = "/api/start_semantic_cache"
+                this.stop_semantic_cache_address = "/api/stop_semantic_cache"
                 this.get_kyou_address = "/api/get_kyou"
                 this.get_kmemo_address = "/api/get_kmemo"
                 this.get_kc_address = "/api/get_kc"
@@ -614,6 +624,8 @@ export class GkillAPI {
                 this.get_kyous_method = "POST"
                 this.get_kyous_mcp_method = "POST"
                 this.get_semantic_status_method = "POST"
+                this.start_semantic_cache_method = "POST"
+                this.stop_semantic_cache_method = "POST"
                 this.get_kyou_method = "POST"
                 this.get_kmemo_method = "POST"
                 this.get_kc_method = "POST"
@@ -1211,6 +1223,42 @@ export class GkillAPI {
                 })
                 const json = await res.json()
                 const response = Object.assign(new GetSemanticStatusResponse(), json) as GetSemanticStatusResponse
+                response.messages = json.messages ?? []
+                response.errors = json.errors ?? []
+                this.check_auth(response)
+                return response
+        }
+
+        /** ログイン中の利用者の意味検索用のデータを作り始める */
+        async start_semantic_cache(req: StartSemanticCacheRequest): Promise<StartSemanticCacheResponse> {
+                const res = await this.gkill_fetch(this.start_semantic_cache_address, {
+                        'method': this.start_semantic_cache_method,
+                        headers: {
+                                'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(req),
+                        signal: req.abort_controller?.signal,
+                })
+                const json = await res.json()
+                const response = Object.assign(new StartSemanticCacheResponse(), json) as StartSemanticCacheResponse
+                response.messages = json.messages ?? []
+                response.errors = json.errors ?? []
+                this.check_auth(response)
+                return response
+        }
+
+        /** ログイン中の利用者の意味検索用のデータを作るのを止めるよう頼む */
+        async stop_semantic_cache(req: StopSemanticCacheRequest): Promise<StopSemanticCacheResponse> {
+                const res = await this.gkill_fetch(this.stop_semantic_cache_address, {
+                        'method': this.stop_semantic_cache_method,
+                        headers: {
+                                'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(req),
+                        signal: req.abort_controller?.signal,
+                })
+                const json = await res.json()
+                const response = Object.assign(new StopSemanticCacheResponse(), json) as StopSemanticCacheResponse
                 response.messages = json.messages ?? []
                 response.errors = json.errors ?? []
                 this.check_auth(response)

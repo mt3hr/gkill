@@ -27,7 +27,7 @@ gkill はライフログアプリケーション。テキストメモ、ブッ�
 │  //go:embed  (1バイナリに埋め込み)         │
 ├─────────────────────────────────────────┤
 │  バックエンド (Go + gorilla/mux)         │  ← src/server/
-│  ・107 POST + 1 GET API エンドポイント    │
+│  ・110 POST + 1 GET API エンドポイント    │
 │  ・SQLite3 (pure Go)                      │
 │  ・cobra CLI                             │
 ├─────────────────────────────────────────┤
@@ -84,9 +84,9 @@ src/
 │       └── dialogs/ #     Dialog コンポーネント (125個)
 ├── server/          # Go バックエンド
 │   └── gkill/
-│       ├── api/     #   HTTP API (108エンドポイント)
+│       ├── api/     #   HTTP API (111エンドポイント)
 │       │   ├── kftl/    #   KFTL パーサ
-│       │   └── req_res/ #   Request/Response 構造体 (224ファイル)
+│       │   └── req_res/ #   Request/Response 構造体 (230ファイル)
 │       ├── dao/     #   データアクセス層 (SQLite3)
 │       │   ├── migration/ # データの形の移行の手順 (実行するのは migrate サブコマンドだけ)
 │       │   ├── reps/#   メインリポジトリ (4層実装)

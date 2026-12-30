@@ -41,14 +41,15 @@ func serveSemantic(w http.ResponseWriter, r *http.Request, request any, response
 			slog.Log(context.Background(), gkill_log.Debug, "error at defer close request body", "error", fmt.Sprintf("%q", err))
 		}
 	}()
-	addError := func(errorCode string, err error) {
+	addErrorMessage := func(errorCode string, err error, messageID string) {
 		slog.Log(r.Context(), gkill_log.Debug, "error at semantic api", "path", fmt.Sprintf("%q", r.URL.Path), "error", fmt.Sprintf("%q", err))
 		*common.errors = append(*common.errors, &message.GkillError{
 			ErrorCode:    errorCode,
-			ErrorMessage: api.GetLocalizer(*localeName).MustLocalizeMessage(&i18n.Message{ID: common.failureID}),
+			ErrorMessage: api.GetLocalizer(*localeName).MustLocalizeMessage(&i18n.Message{ID: messageID}),
 			Cause:        err,
 		})
 	}
+	addError := func(errorCode string, err error) { addErrorMessage(errorCode, err, common.failureID) }
 	defer func() {
 		writeErrorStatus(r.Context(), w, *common.errors)
 		if err := json.NewEncoder(w).Encode(response); err != nil {
@@ -70,6 +71,10 @@ func serveSemantic(w http.ResponseWriter, r *http.Request, request any, response
 		addError(message.SemanticSearchDisabledError, err)
 	case errors.Is(err, semantic_search.ErrModelVersionMismatch):
 		addError(message.SemanticModelMismatchError, err)
+	case errors.Is(err, semantic_search.ErrRunAlreadyActive):
+		addErrorMessage(message.SemanticCacheAlreadyRunningError, err, "SEMANTIC_CACHE_ALREADY_RUNNING_MESSAGE")
+	case errors.Is(err, semantic_search.ErrScreenRunBusy):
+		addErrorMessage(message.SemanticCacheBusyError, err, "SEMANTIC_CACHE_BUSY_MESSAGE")
 	case errors.Is(err, errRelatedTargetNotFound):
 		addError(message.RelatedKyouTargetNotFoundError, err)
 	case errors.Is(err, errInvalidSemanticRequest), errors.Is(err, semantic_search.ErrInvalidFile), errors.Is(err, semantic_search.ErrInvalidVector):

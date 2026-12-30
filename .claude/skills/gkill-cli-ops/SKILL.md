@@ -54,6 +54,8 @@ JSON の読み込みは厳格で、次の指定は**サーバに触る前に exi
 - 送ったのに未作成のままの文があれば、同じものを計算し続けずに止まる
 - モデルが無ければ、サーバに触る前に exit 1
 - 毎日動かすのは Windows のタスクだけ（下の `autostart`。ADR-1007）。サーバの中に定期実行を足さない（「自動では作らない」は利用者の判断）
+- **動いている間は約5秒ごとに `/api/report_semantic_cache_run` で知らせ、返事の「止める」で、その利用者だけをやめる**（`generate_semantic_report.go`。[ADR-0137](../../../documents/adr/0137-start-and-stop-semantic-cache-from-screen.md)）。Ctrl+C と同じ処理で終わり、失敗にしない。報告に失敗しても計算は続ける。利用者ごとの処理を足すときは、`runReported` の中に入れる（外で動かすと、画面に「止まっています」と出たまま動き、止めることもできない）
+- **`--screen_run_id` は、サーバが画面からの開始で付ける隠しフラグ。** 付いていれば `all` も利用者 ID として読む。`autostart stop` の待つ相手（`isSemanticCacheCommandLine`）には入れない —— サーバと一緒に終わるので、先に待つと必ず時間切れになり、gkill を更新できない
 
 **`migrate [--dry_run]` はサーバを止めて実行する、データ形式の移行。** 起動中サーバの HTTP クライアントではなく、設定 DB を直接扱う唯一のサブコマンド（`main/common/migrate.go` → `dao/migration`）。このホームの待受アドレス（`--address` があればそちら。全インターフェースならループバック）へ TCP で接続できれば、何もせずに止まる。`--dry_run` と「やることなし」は読むだけなので稼働中でも動く。移行の前に、手順が触る設定 DB を `VACUUM INTO` で `$GKILL_HOME/backups/migrate_<元>_to_<新>_<日時>/` へコピー、終わったら `server_config.db` に `DATA_VERSION` を記録する。やることが無ければ何もしないで成功する（Android や配置手順が毎回呼べるように）。終わったら、書き込み先がホームの外を指していれば件数とパスを標準出力に出す（「最新です」と `--dry_run` のときも。`MigrateCmd` 側にだけ置き、`setup` も呼ぶ `runMigrate` には入れない。ADR-0233）。**新規のホーム（`server_config.db` が無い）では何も作らない** —— 作ると以後「新規」と判定できず、新規作成時のバージョンの記録が抜ける。サーバ側は `InitGkillServerAPI` が DAO を開く前にバージョンを確かめ、移行が済んでいなければ理由と実行するコマンドを **stderr へ直接**出してから止まる（`gkill_log.Fatal` はログファイルにしか書かないので、それだけだと Android・E2E・コンソールのウィンドウのどれにも理由が見えない）。この確認は `PersistentPreRun` に置かない（`version` はツールが常用するので止めてはいけない）。サーバは起動時に自分では移行しない（Android の APK ラッパは、サーバを起動する前に `migrate` を呼ぶ）。[ADR-0224](../../../documents/adr/0224-data-migration-runs-only-by-explicit-migrate.md)。
 
@@ -210,6 +212,7 @@ Windowsでの世代ごとのローテーション、無効にしたときにロ�
 - [ADR-1007 意味検索用のデータを毎日作るタスク](../../../documents/adr/1007-daily-task-prepares-semantic-cache.md)
 - [ADR-0132 画像のデータ作りは、計算している間に次のファイルを準備し、一番速い計算のしかたを保存する](../../../documents/adr/0132-prepare-media-while-computing.md)
 - [ADR-0136 文の検索用データも、その端末で一番速い装置で作る](../../../documents/adr/0136-compute-texts-on-the-fastest-device.md)
+- [ADR-0137 意味検索用のデータの作成を画面から始める・止める](../../../documents/adr/0137-start-and-stop-semantic-cache-from-screen.md)
 - [ADR-0327 同梱プラグインのデフォルトの取り込み元は利用者ごとのデータのフォルダの下](../../../documents/adr/0327-plugin-data-folder-per-user.md)
 - [ADR-0133 プラグインの本文は、開いたときに見えている文字を意味検索の対象にする](../../../documents/adr/0133-search-plugin-contents-as-displayed.md)
 - [ADR-0118 意味検索は gkill の中で計算し、データは generate_semantic_cache だけが作る](../../../documents/adr/0118-semantic-search-runs-in-process.md)

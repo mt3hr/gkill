@@ -40,6 +40,7 @@ type fakeSemanticServer struct {
 	isBroken bool // 受け取ったことにして保存しない
 	// disabledAfterPosts 回ベクトルを受け取ったら、意味検索を使わない設定になる（負なら変わらない）
 	disabledAfterPosts int
+	fakeSemanticReports
 	fakeSemanticFiles
 }
 
@@ -94,6 +95,8 @@ func (f *fakeSemanticServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		response = &req_res.AddSemanticVectorsResponse{}
 	case "/api/get_semantic_pending_files", "/api/add_semantic_files", "/api/get_plugin_content_html":
 		response = f.serveFiles(r)
+	case "/api/report_semantic_cache_run":
+		response = f.serveReport(r)
 	case "/api/get_all_rep_names":
 		response = &req_res.GetAllRepNamesResponse{RepNames: []string{"Memo_TestPC_20240101"}}
 	default:
@@ -124,8 +127,8 @@ func newFakeSemanticServer(t *testing.T, textCount int, limit int) (*fakeSemanti
 			},
 			chooseWorkers: func() int { return 3 },
 		},
-		out:           out,
-		userID:        "testuser",
+		out:    out,
+		userID: "testuser",
 	}, out
 }
 
@@ -394,5 +397,14 @@ func TestEnabledUserIDsSkipsDisabledAccounts(t *testing.T) {
 	}
 	if slices.Contains(got, "testuser_disabled") || !slices.IsSorted(got) {
 		t.Errorf("all の対象 = %v, want 使えるアカウントだけを名前の順に", got)
+	}
+	if all, err := semanticCacheUserIDs(t.Context(), dir, []string{"all"}); err != nil || !slices.Equal(all, got) {
+		t.Errorf("引数 all の対象 = %v %v, want %v", all, err, got)
+	}
+	// 画面から始めたときは、all という ID の利用者の分だけ
+	t.Cleanup(func() { semanticCacheScreenRunID = "" })
+	semanticCacheScreenRunID = "run-1"
+	if one, err := semanticCacheUserIDs(t.Context(), dir, []string{"all"}); err != nil || !slices.Equal(one, []string{"all"}) {
+		t.Errorf("画面から始めたときの対象 = %v %v, want all という利用者だけ", one, err)
 	}
 }

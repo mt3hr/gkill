@@ -61,4 +61,13 @@ type GetSemanticStatusResponse struct {
 	Works []SemanticWork `json:"works"`
 
 	CacheBytes int64 `json:"cache_bytes"`
+
+	// RunState は、データを今作っているか（idle・running・stopping）。始め方（画面・毎日のタスク・手動）は問わない
+	RunState string `json:"run_state"`
+
+	// CanStart は、今 start_semantic_cache で作り始められるか（ほかの利用者の分を作っているかは見ない）
+	CanStart bool `json:"can_start"`
+
+	// IsLastRunFailed は、画面から始めた前回の作成が途中で失敗したか
+	IsLastRunFailed bool `json:"is_last_run_failed"`
 }

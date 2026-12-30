@@ -34,6 +34,9 @@ func (g *GkillServerAPI) HandleGetSemanticStatus(w http.ResponseWriter, r *http.
 		for _, file := range status.FailedFiles {
 			response.FailedFiles = append(response.FailedFiles, req_res.SemanticFailedFile{ID: file.ID, Status: string(file.Status)})
 		}
+		runState, isLastRunFailed := semantic_search.RunStatusOf(auth.UserID)
+		response.RunState, response.IsLastRunFailed = string(runState), isLastRunFailed
+		response.CanStart = status.ModelVersion != "" && runState == semantic_search.RunStateIdle
 		now := time.Now()
 		response.Works = []req_res.SemanticWork{}
 		for _, kind := range semantic_search.WorkKinds {
@@ -42,7 +45,9 @@ func (g *GkillServerAPI) HandleGetSemanticStatus(w http.ResponseWriter, r *http.
 				continue
 			}
 			response.Works = append(response.Works, req_res.SemanticWork{
-				Kind: string(kind), RemainingCount: work.Remaining(), TotalCount: work.Total, IsCounting: work.IsCounting, CountedAt: work.CountedAt, IsRunning: work.IsRunning(now),
+				Kind: string(kind), RemainingCount: work.Remaining(), TotalCount: work.Total, IsCounting: work.IsCounting, CountedAt: work.CountedAt,
+				// 最後にデータが増えた日時だけで決めると、止めた後もしばらく作成中と出る
+				IsRunning:        runState != semantic_search.RunStateIdle && work.IsRunning(now),
 				RemainingSeconds: int64(work.SecondsPerItem * float64(work.Remaining())),
 			})
 		}

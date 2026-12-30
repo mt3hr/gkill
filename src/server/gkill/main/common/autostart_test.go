@@ -84,6 +84,8 @@ func TestIsSemanticCacheCommandLine(t *testing.T) {
 	}{
 		{[]string{"gkill_server.exe", "generate_semantic_cache", "all"}, true},
 		{[]string{"gkill_server.exe", "--gkill_home_dir", "x", "generate_semantic_cache", "all"}, true},
+		// 画面から始めたものはサーバと一緒に終わるので、サーバを止める前に待たない
+		{[]string{"gkill_server.exe", "--gkill_home_dir", "x", "generate_semantic_cache", "--screen_run_id", "run-1", "--", "testuser"}, false},
 		{[]string{"gkill_server.exe"}, false},
 		{[]string{"generate_semantic_cache"}, false},
 		{[]string{"gkill_server.exe", "mcp"}, false},

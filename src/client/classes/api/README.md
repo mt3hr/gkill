@@ -66,7 +66,7 @@ api/
 | `gkill_message.ts` | メッセージコード定義 |
 | `error-hints.ts` | サーバの `error_kind` / `reason`（プログラム用の識別文字列）→ ヒント文（何をすれば直るか）の i18n キー。reason 優先。語彙は Go 側 `error_kind.go` / `error_reason.go` が定義元 |
 
-### `req_res/`（198ファイル）— Request/Response 型
+### `req_res/`（202ファイル）— Request/Response 型
 
 サーバ側 `api/req_res/` のうち、画面が使うエンドポイントの TypeScript 型定義。
 各エンドポイントに `*-request.ts` + `*-response.ts` のペアがある。
@@ -155,6 +155,8 @@ api/
 - `get-gkill-notification-public-key-request.ts` / `get-gkill-notification-public-key-response.ts`
 - `get-updated-datas-by-time-request.ts` / `get-updated-datas-by-time-response.ts`
 - `get-semantic-status-request.ts` / `get-semantic-status-response.ts`（意味検索の状態）
+- `start-semantic-cache-request.ts` / `start-semantic-cache-response.ts`（意味検索用のデータの作成を始める。ADR-0137）
+- `stop-semantic-cache-request.ts` / `stop-semantic-cache-response.ts`（止める）
 
 #### その他操作系
 
@@ -193,7 +195,7 @@ api/
 - `GkillAPI` 側のメソッドは `get_skill_list` / `get_skill` / `download_skill` / `upload_skill` / `delete_skill` の5つ。呼び出し元は `classes/use-manage-skill-list-dialog.ts`（一覧・ダウンロード・アップロード・削除）と `classes/use-browse-skill-files-dialog.ts`（中身の表示）。zip は `classes/file-base64.ts` で data URI にして JSON に載せ、ダウンロードは `zip_base64` を Blob に戻して保存する
 
 > 画面が呼ばない API は、TS 側に型もメソッドも持たない: `update_cache`・`get_rep_infos_mcp`・`get_related_kyous`・`write_skill_file`・
-> `get_semantic_pending_texts`・`add_semantic_vectors`・`get_semantic_pending_files`・`add_semantic_files`（CLI か MCP が呼ぶ）。
+> `get_semantic_pending_texts`・`add_semantic_vectors`・`get_semantic_pending_files`・`add_semantic_files`・`report_semantic_cache_run`（CLI か MCP が呼ぶ）。
 > `urlog_bookmarklet` は、ブックマークレットに埋め込むアドレスだけを `gkill-api.ts` が持つ。
 
 ## 開発ガイドライン
