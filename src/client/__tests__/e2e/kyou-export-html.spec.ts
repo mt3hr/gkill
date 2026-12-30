@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { checkGkillServer } from './check-server'
+import { exported_tasks_payload, exported_tasks_payload_without_tags, open_exported_html, section_checkbox, set_period_to_next_month, tree_checkbox } from './exported-html-fixture'
 import { loginAsAdmin } from './helpers'
 import { makeUniqueLabel, submitKftlText, uploadFileRecord } from './crud-helpers'
 
@@ -214,5 +215,31 @@ test.describe('HTML export', () => {
     // 開いたままだとファイルを使用中のままになるので、先に解放してから消す
     await page.goto('about:blank')
     rmSync(saved_dir, { recursive: true, force: true })
+  })
+})
+
+// 絞り込みの中身は rykv と mi で別の判定を通る。mi のほうは mi-export-html.spec.ts
+test.describe('HTML export: サイドバーで条件を変える', () => {
+  const all = ['task-a', 'task-b', 'task-c', 'task-d']
+
+  test('タグを外すと合う記録だけが残り、戻すと全部に戻る', async ({ page }) => {
+    const opened = await open_exported_html(page, exported_tasks_payload('rykv'))
+    await expect.poll(opened.titles, { message: '開いた直後', timeout: 30000 }).toEqual(all)
+    await tree_checkbox(page, 'TagB').click()
+    await expect.poll(opened.titles, 'タグを外した').toEqual(['task-a', 'task-c', 'task-d'])
+    await tree_checkbox(page, 'TagB').click()
+    await expect.poll(opened.titles, 'タグを付け直した').toEqual(all)
+    expect(opened.errors).toEqual([])
+    await opened.close()
+  })
+
+  test('タグを含めずに出力したファイルはタグの節が無く、ほかの条件で絞れる', async ({ page }) => {
+    const opened = await open_exported_html(page, exported_tasks_payload_without_tags('rykv'))
+    await expect.poll(opened.titles, { message: '開いた直後', timeout: 30000 }).toEqual(all)
+    await expect(section_checkbox(page, 'タグ'), 'タグの節が出ている').toBeHidden()
+    await set_period_to_next_month(page)
+    await expect.poll(opened.titles, '期間を変えた').toEqual(['task-d'])
+    expect(opened.errors).toEqual([])
+    await opened.close()
   })
 })

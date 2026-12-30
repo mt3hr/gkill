@@ -513,7 +513,7 @@ Append-Only DAO なので「削除」も INSERT で、`is_deleted` を立てた�
 
 | パス | 説明 |
 |---|---|
-| `/api/export_kyou_html` | いまの検索結果（`screen: "rykv"` または `"mi"`）を単一 HTML（または HTML ＋ 同名フォルダ）へ埋め込んで返す。記録の収集は共有（`get_shared_kyous`）と同じ1実装を通り、埋め込む設定は API キーを空文字にし、チェックされていないタグ名・記録保管場所名（`mi` のときは出力対象外のボード名 `mi_board_struct` も）を取り除いてから載せる。ファイルそのものは body で返さず JSON に載せる（[ADR-0712](../adr/0712-export-delivery-is-base64-json.md)）。列に出ていないリポストは埋め込まない（型別データを列の記録の ID で絞る。[ADR-0422](../adr/0422-exported-html-keeps-only-what-was-chosen.md)）。容量の上限に収まらないメディア・読めなかったファイル・プラグインの本文を除外したときは `partial: true` にし、何を除外したかを `messages` に warning の `MSG000096` で成功の `MSG000095` と並べて返す（埋め込みには入れない）。出力テンプレートが埋め込まれていないときだけ `ERR000455` で失敗する。エラーは `ERR000452`〜`ERR000456` |
+| `/api/export_kyou_html` | いまの検索結果（`screen: "rykv"` または `"mi"`）を単一 HTML（または HTML ＋ 同名フォルダ）へ埋め込んで返す。記録の収集は共有（`get_shared_kyous`）と同じ1実装を通り、埋め込む設定は API キーを空文字にし、チェックされていないタグ名・記録保管場所名（`mi` のときは出力対象外のボード名 `mi_board_struct` も）を取り除いてから載せる。ファイルそのものは body で返さず JSON に載せる（[ADR-0712](../adr/0712-export-delivery-is-base64-json.md)）。`include_attached_tags` が `false` のときは、集める検索には元の条件を使い、埋め込む条件と設定のツリーからタグ名を外して `with_tags: false` を載せる。列に出ていないリポストは埋め込まない（型別データを列の記録の ID で絞る。[ADR-0422](../adr/0422-exported-html-keeps-only-what-was-chosen.md)）。容量の上限に収まらないメディア・読めなかったファイル・プラグインの本文を除外したときは `partial: true` にし、何を除外したかを `messages` に warning の `MSG000096` で成功の `MSG000095` と並べて返す（埋め込みには入れない）。出力テンプレートが埋め込まれていないときだけ `ERR000455` で失敗する。エラーは `ERR000452`〜`ERR000456` |
 
 ## 通知・プッシュ（2件）
 

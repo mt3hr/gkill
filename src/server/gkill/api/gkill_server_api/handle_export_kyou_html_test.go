@@ -531,3 +531,84 @@ func TestHandleExportKyouHTML_IncludeFlagsControlAttachedData(t *testing.T) {
 		})
 	}
 }
+
+// TestHandleExportKyouHTML_WithoutTagsKeepsNoTagNames は、タグを含めない出力の HTML に、
+// 列で選んでいたタグ名が（条件にも設定のツリーにも）残らず、収集には元のタグの条件が使われることを確認する。
+func TestHandleExportKyouHTML_WithoutTagsKeepsNoTagNames(t *testing.T) {
+	if _, err := readExportTemplate(); err != nil {
+		t.Skip("出力用のひな形が embed に無い（npm run prepare_install を通していないビルド）")
+	}
+
+	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
+	defer cleanup()
+
+	passwordHash := "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", passwordHash)
+	device, err := gkillAPI.GetDevice()
+	if err != nil {
+		t.Fatalf("GetDevice failed: %v", err)
+	}
+
+	taggedID := addTestKmemo(t, tsURL, sessionID, "タグ付きメモ")
+	untaggedID := addTestKmemo(t, tsURL, sessionID, "タグなしメモ")
+	repositories, err := gkillAPI.GkillDAOManager.GetRepositories("admin", device)
+	if err != nil {
+		t.Fatalf("GetRepositories failed: %v", err)
+	}
+	now := time.Date(2024, 1, 1, 10, 0, 0, 0, time.UTC)
+	if err := repositories.WriteTagRep.AddTagInfo(context.Background(), reps.Tag{
+		ID: "tag-without-tags", TargetID: taggedID, Tag: "ExportTagSecret", RelatedTime: now,
+		CreateTime: now, CreateApp: "test", CreateDevice: device, CreateUser: "admin",
+		UpdateTime: now, UpdateApp: "test", UpdateDevice: device, UpdateUser: "admin",
+	}); err != nil {
+		t.Fatalf("AddTagInfo failed: %v", err)
+	}
+	if err := repositories.UpdateCache(context.Background()); err != nil {
+		t.Fatalf("UpdateCache failed: %v", err)
+	}
+
+	applicationConfig, err := gkillAPI.GkillDAOManager.ConfigDAOs.ApplicationConfigDAO.GetApplicationConfig(context.Background(), "admin", device)
+	if err != nil {
+		t.Fatalf("GetApplicationConfig failed: %v", err)
+	}
+	applicationConfig.TagStruct = rawJSON(t, map[string]any{
+		"id": "r", "key": "__root__", "name": "__root__", "is_dir": true,
+		"children": []any{map[string]any{"id": "x", "key": "ExportTagSecret", "name": "ExportTagSecret", "tag_name": "ExportTagSecret"}},
+	})
+	if _, err := gkillAPI.GkillDAOManager.ConfigDAOs.ApplicationConfigDAO.UpdateApplicationConfig(context.Background(), applicationConfig); err != nil {
+		t.Fatalf("UpdateApplicationConfig failed: %v", err)
+	}
+
+	for _, include := range []bool{true, false} {
+		resp := exportKyouHTML(t, tsURL, sessionID, func(req *req_res.ExportKyouHTMLRequest) {
+			req.IncludeAttachedTags = include
+			column := req_res.ExportKyouHTMLColumn{}
+			if err := json.Unmarshal([]byte(`{"query_id": "q1", "tags": ["ExportTagSecret"]}`), &column); err != nil {
+				t.Fatalf("unmarshal export column: %v", err)
+			}
+			req.Columns = []req_res.ExportKyouHTMLColumn{column}
+		})
+		if len(resp.Errors) != 0 {
+			t.Fatalf("include=%v failed: %+v", include, resp.Errors)
+		}
+		payload := extractExportPayload(t, resp.HTML)
+		if got := payload["with_tags"]; got != include {
+			t.Errorf("include=%v なのに with_tags が %v", include, got)
+		}
+		column := payload["columns"].([]any)[0].(map[string]any)
+		if got := column["query"].(map[string]any)["query_id"]; got != "q1" {
+			t.Errorf("include=%v: query_id が変わっている: %v", include, got)
+		}
+		encoded, err := json.Marshal(payload)
+		if err != nil {
+			t.Fatalf("marshal payload: %v", err)
+		}
+		if got := strings.Contains(string(encoded), "ExportTagSecret"); got != include {
+			t.Errorf("include=%v: タグ名が入っているか = %v", include, got)
+		}
+		// 条件は埋め込みから外しても、集める記録は選んだタグのものだけ
+		if !strings.Contains(string(encoded), taggedID) || strings.Contains(string(encoded), untaggedID) {
+			t.Errorf("include=%v: 選んだタグの記録だけが集まっていない", include)
+		}
+	}
+}

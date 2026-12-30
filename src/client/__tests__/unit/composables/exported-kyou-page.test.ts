@@ -11,6 +11,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest'
 import '@/classes/api/gkill-api'
 import { useExportedKyouPage } from '@/classes/use-exported-kyou-page'
 import { MI_ALL_BOARD_KEY } from '@/classes/mi-board-names'
+import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import type { Ref } from 'vue'
 
 // テーマの切り替えはコンポーネントの外では呼べない（inject）。値だけ受け取るダミーにする
@@ -257,10 +258,11 @@ describe('サイドバーのチェックツリーは埋め込んだデータか�
 // ボードツリーを組み忘れると空のまま描かれてボードを1つも選べなくなる。
 // マウント先を選ぶのはページのこのフラグだけ（ADR-0420）
 describe('画面のフラグで組むツリーを選ぶ', () => {
-    function put_mi_payload(screen?: string): void {
+    function put_mi_payload(screen?: string, values: object = {}): void {
         put_json_element('gkill-export-data', JSON.stringify({
             schema_version: 1,
             screen: screen,
+            ...values,
             title: 'タスク',
             locale_name: 'ja',
             with_sidebar: true,
@@ -278,7 +280,7 @@ describe('画面のフラグで組むツリーを選ぶ', () => {
                 { id: 't1', target_id: 'a', tag: 'タグA', related_time: '2026-07-01T09:00:00.000+09:00' },
             ],
             columns: [{
-                query: { query_id: 'q1', tags: ['タグA', 'no tags'], mi_board_name: 'BoardA' },
+                query: { query_id: 'q1', tags: ['タグA', 'no tags'], reps: ['RepA'], mi_board_name: 'BoardA' },
                 kyou_refs: [{ id: 'a', data_type: 'mi' }],
             }],
         }))
@@ -305,6 +307,32 @@ describe('画面のフラグで組むツリーを選ぶ', () => {
         await wait_ready(is_ready)
         const names = (application_config.value.tag_struct.children ?? []).map(child => child.tag_name)
         expect(names, '埋め込んだタグがツリーに出ていない').toContain('タグA')
+    })
+
+    // mi のサイドバーに記録保管場所の節は無いが、条件を変えたときの reps はこのツリーから作られる。
+    // タスクの保管場所がツリーに無いと、どの条件を変えても0件になる
+    it.each([
+        ['ツリーが無い（設定を一度も触っていない利用者）', null],
+        ['ツリーにタスクの保管場所が無い', {
+            id: 'r', key: '__root__', name: '__root__', is_dir: true, children: [
+                { id: 'x', key: 'RepX', name: 'RepX', rep_name: 'RepX', is_dir: false, check_when_inited: true, children: null },
+            ],
+        }],
+    ])('フラグが mi でも、条件の記録保管場所にタスクの保管場所が入る: %s', async (_name, rep_struct) => {
+        put_mi_payload('mi', { application_config: { rep_struct } })
+        const { is_ready, application_config } = useExportedKyouPage()
+        await wait_ready(is_ready)
+        expect(is_ready.value, 'ツリーを組む途中で例外になっている').toBe(true)
+        expect(FindKyouQuery.generate_default_query_for_mi(application_config.value).reps).toContain('RepA')
+    })
+
+    it.each(['mi', 'rykv'])('タグを含めずに出力したときは、タグのツリーに何も足さない: %s', async (screen) => {
+        put_mi_payload(screen, { with_tags: false })
+        const { is_ready, application_config } = useExportedKyouPage()
+        await wait_ready(is_ready)
+        expect(is_ready.value).toBe(true)
+        expect(application_config.value.is_export_without_tags).toBe(true)
+        expect(application_config.value.tag_struct.children).toEqual([])
     })
 
     // フラグを足す前の出力を開いたときの経路。rykv として読み、

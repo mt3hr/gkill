@@ -18,6 +18,8 @@ import { does_kyou_match_query } from '@/classes/kyou-local-insert'
 import { effective_kyou_sort_type } from '@/classes/api/find_query/kyou-sort-type'
 import { to_sorted_kyous } from '@/classes/kyou-sort'
 import { deep_equals } from '@/classes/deep-equals'
+import { without_tag_conditions } from '@/classes/api/find_query/find-query-tree'
+import { pick_typed_data_version } from '@/classes/typed-data-version'
 import { ApplicationConfig } from '@/classes/datas/config/application-config'
 import { Kyou } from '@/classes/datas/kyou'
 import { Kmemo } from '@/classes/datas/kmemo'
@@ -62,6 +64,8 @@ export interface ExportedKyouPayload {
     with_dnote: boolean
     with_map: boolean
     with_sidebar: boolean
+    /** 記録に付いたタグを含めたか。この項目が無い出力は、含めたものとして扱う */
+    with_tags: boolean
 }
 
 /** いま読める埋め込みの形式のバージョン。サーバ側（export_html_render.go）と対 */
@@ -80,6 +84,25 @@ function as_array(value: unknown): Array<unknown> {
 
 function as_string(value: unknown, fallback: string): string {
     return typeof value === 'string' ? value : fallback
+}
+
+function is_with_tags(source: Record<string, unknown>): boolean {
+    return source.with_tags !== false
+}
+
+/** 同じキーのものをまとめる */
+function group_by<T>(items: ReadonlyArray<T>, key_of: (item: T) => string): Map<string, Array<T>> {
+    const groups = new Map<string, Array<T>>()
+    for (const item of items) {
+        const key = key_of(item)
+        const group = groups.get(key)
+        if (group) {
+            group.push(item)
+        } else {
+            groups.set(key, [item])
+        }
+    }
+    return groups
 }
 
 /** 一覧の行1つを表すキー。サーバ側（export_bundle_merge.go の kyouRowKey）と同じく、行の種類まで見る */
@@ -109,6 +132,7 @@ export function parse_exported_payload(raw: unknown): ExportedKyouPayload | null
         with_dnote: source.with_dnote === true,
         with_map: source.with_map === true,
         with_sidebar: source.with_sidebar === true,
+        with_tags: is_with_tags(source),
     }
 }
 
@@ -149,6 +173,8 @@ export function build_exported_api(raw: unknown): GkillAPIForExportedKyou {
     // 列が1本も作られず**読み込み中オーバーレイが消えない**（埋め込み側の値には頼らない）
     api.exported_application_config.is_loaded = true
     api.exported_application_config.for_export_kyou = true
+    const with_tags = is_with_tags(source)
+    api.exported_application_config.is_export_without_tags = !with_tags
     // 出力では列の「検索」は埋め込んだ配列を読むだけなので、必ず初期検索を実行する。
     // 利用者の設定が false のまま埋め込まれると、init() が検索を1回も実行せず
     // **列の枠だけが出て中身が空のまま**になる（検索ボタンを押すまで気づけない）
@@ -198,18 +224,18 @@ export function build_exported_api(raw: unknown): GkillAPIForExportedKyou {
 
     // タグは埋め込みから**先に埋める**。遅延ロード（load_attached_tags）待ちのまま
     // 絞り込むと、「まだ読んでいないので持っていない」と判定してタグ条件で全部除外される
-    const tags_by_target = new Map<string, Array<Tag>>()
-    for (const tag of api.attached_tags) {
-        const list = tags_by_target.get(tag.target_id)
-        if (list) {
-            list.push(tag)
-        } else {
-            tags_by_target.set(tag.target_id, [tag])
-        }
-    }
+    //
+    // タスクの中身も同じ理由で先に付ける。タスクの列は、ボード・チェック状態・期間を中身で判定するので、
+    // 付いていないと条件を1つ変えただけで全部除外される。中身は全バージョンが埋め込まれているので、
+    // 画面の遅延ロードと同じ選び方をする。is_typed_data_loaded は立てない（残りの読み込みは画面に任せる）
+    const tags_by_target = group_by(api.attached_tags, tag => tag.target_id)
+    const mis_by_id = group_by(api.mis, mi => mi.id)
+    const mirekyous_by_id = group_by(api.mirekyous, mirekyou => mirekyou.id)
     for (const kyou of api.kyous) {
         kyou.attached_tags = tags_by_target.get(kyou.id) ?? []
         kyou.is_attached_tags_loaded = true
+        kyou.typed_mi = pick_typed_data_version(mis_by_id.get(kyou.id) ?? [], kyou.update_time)
+        kyou.typed_mirekyou = pick_typed_data_version(mirekyous_by_id.get(kyou.id) ?? [], kyou.update_time)
     }
 
     // 出力先サイドバーの絞り込み。
@@ -228,12 +254,15 @@ export function build_exported_api(raw: unknown): GkillAPIForExportedKyou {
         // 絞り込まないと、サーバが本文一致で入れた記録を
         // 「この条件では一致しない」と判定して**出力直後の画面が欠ける**
         // 並び順だけを変えたときも絞り込まない（アイコンで並べ替えただけで記録が欠ける）
-        const comparable_query = query.clone()
+        // タグを含めずに出力したときは、どちらの条件からもタグの条件を外して比べる（記録側にタグが無い）
+        const decidable = (source_query: FindKyouQuery): FindKyouQuery =>
+            with_tags ? source_query.clone() : without_tag_conditions(source_query)
+        const comparable_query = decidable(query)
         comparable_query.sort_type = column.query.sort_type
         comparable_query.is_sort_type_selected = column.query.is_sort_type_selected
-        const kyous = deep_equals(comparable_query, column.query)
+        const kyous = deep_equals(comparable_query, decidable(column.query))
             ? column.kyous
-            : column.kyous.filter(kyou => does_kyou_match_query(kyou, query))
+            : column.kyous.filter(kyou => does_kyou_match_query(kyou, comparable_query))
         // 画面は受け取った配列をその場で並べ替えるので、埋め込んだ配列そのものではなくコピーを返す
         const sort_type = effective_kyou_sort_type(query)
         return sort_type === effective_kyou_sort_type(column.query)

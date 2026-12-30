@@ -31,6 +31,7 @@ import { GetMiReKyouRequest } from '../api/req_res/get-mi-re-kyou-request'
 import { GetIDFKyouRequest } from '../api/req_res/get-idf-kyou-request'
 import { GkillErrorCodes } from '../api/message/gkill_error'
 import { i18n } from '@/i18n'
+import { pick_typed_data_version } from '@/classes/typed-data-version'
 import type { FindKyouQuery } from '../api/find_query/find-kyou-query'
 import { MiSortType } from '../api/find_query/mi-sort-type'
 
@@ -432,18 +433,7 @@ export class Kyou extends InfoBase {
         // インスタンス化は API レイヤ(gkill-api.ts の get_* )が済ませている。
         // ここでもう一度 new + hydrate すると、履歴の件数ぶん二重に作ることになる。
 
-        let match_mi: Mi | null = null
-        res.mi_histories.forEach(mi => {
-            if (Math.floor(mi.update_time.getTime() / 1000) === Math.floor(this.update_time.getTime() / 1000)) {
-                match_mi = mi
-            }
-        })
-        if (!match_mi && res.mi_histories.length > 0) {
-            match_mi = res.mi_histories.reduce((latest, mi) =>
-                mi.update_time > latest.update_time ? mi : latest
-            )
-        }
-        this.typed_mi = match_mi
+        this.typed_mi = pick_typed_data_version(res.mi_histories, this.update_time)
         return new Array<GkillError>()
     }
 
@@ -585,18 +575,7 @@ export class Kyou extends InfoBase {
         // インスタンス化は API レイヤ(gkill-api.ts の get_* )が済ませている。
         // ここでもう一度 new + hydrate すると、履歴の件数ぶん二重に作ることになる。
 
-        let match_mirekyou: MiReKyou | null = null
-        res.mirekyou_histories.forEach(mirekyou => {
-            if (Math.floor(mirekyou.update_time.getTime() / 1000) === Math.floor(this.update_time.getTime() / 1000)) {
-                match_mirekyou = mirekyou
-            }
-        })
-        if (!match_mirekyou && res.mirekyou_histories.length > 0) {
-            match_mirekyou = res.mirekyou_histories.reduce((latest, mirekyou) =>
-                mirekyou.update_time > latest.update_time ? mirekyou : latest
-            )
-        }
-        this.typed_mirekyou = match_mirekyou
+        this.typed_mirekyou = pick_typed_data_version(res.mirekyou_histories, this.update_time)
         return new Array<GkillError>()
     }
 

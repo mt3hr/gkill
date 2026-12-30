@@ -96,6 +96,8 @@ mi のサイドバーには rykv に無い節が2つある ——「並び順」
 - ボードツリーは出力先では `append_not_found_mi_boards()` と `append_all_mi_board()` で
   埋め込んだデータから組み直す。利用者の設定した木をそのまま埋め込まないのは、
   含めなかったボード名が残るため（タグ・rep と同じ理由。ADR-0417）。
+- **mi でも記録保管場所の木（`rep_struct`）を組む**（2026-12-31 に追加）。mi のサイドバーに保管場所の節は無いが、条件を変えたときの `reps` はこの木から作られる。
+  組まずにいると、木が無い利用者の出力は開いた時点で例外になり、木にタスクの保管場所が無い利用者の出力は条件を変えると0件になる。端末と記録種別の木は rykv だけでよい。
 - 出力した mi では、記録の追加・編集・完了のチェック・ボードの移動ができない。
   チェックは `is_readonly_mi_check`、ボードの移動は `enable_board_drag_drop` が止める（ADR-0420）。
 
@@ -112,6 +114,6 @@ mi のサイドバーには rykv に無い節が2つある ——「並び順」
 - `src/server/gkill/api/gkill_server_api/export_config_struct_test.go` — ボードツリーの絞り込み（出力に含めなかったボード名が残らないこと・「すべて」の判定用の特別な値は常に残ること・`null` の列が1本でもあれば絞り込まないこと）
 - `src/client/__tests__/unit/classes/exported-kyou-payload.test.ts` — 画面種別の読み取り（`mi` だけを読み、値が無いときと未定義の値は `rykv` として扱う）
 - `src/client/__tests__/unit/api/exported-kyou-api.test.ts` — `get_saved_mi_find_kyou_querys` と `get_mi_board_list`（埋め込んだ Mi / MiReKyou のボード名を返す。共有用のクラスは throw する）
-- `src/client/__tests__/unit/composables/exported-kyou-page.test.ts` — 画面種別で、組む木を選ぶこと（mi はボードツリーとタグ、画面種別が無ければ rykv でボードツリーを組まない）
+- `src/client/__tests__/unit/composables/exported-kyou-page.test.ts` — 画面種別で、組む木を選ぶこと（mi はボードツリーとタグ、画面種別が無ければ rykv でボードツリーを組まない）、mi でも条件の `reps` にタスクの保管場所が入ること
 - `src/client/__tests__/unit/composables/export-kyou-html-view.test.ts` — 要求に `screen` が乗ること、選べない区画が false 固定で送られること、「対象」の文言が画面で変わること
 - `src/client/__tests__/e2e/mi-export-html.spec.ts` — 出力した mi を `file://` で開いてボードとして読めるまでの一連の確認

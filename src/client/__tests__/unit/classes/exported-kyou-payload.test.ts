@@ -66,6 +66,15 @@ describe('parse_exported_payload', () => {
         expect(payload?.with_dnote).toBe(false)
         expect(payload?.with_map).toBe(false)
         expect(payload?.with_sidebar).toBe(false)
+        expect(payload?.with_tags, 'この項目を足す前の出力はタグを含んでいる').toBe(true)
+    })
+
+    it('タグを含めたかは false のときだけ「含めていない」', () => {
+        const base = { schema_version: exported_payload_schema_version }
+        expect(parse_exported_payload({ ...base, with_tags: false })?.with_tags).toBe(false)
+        expect(parse_exported_payload({ ...base, with_tags: true })?.with_tags).toBe(true)
+        expect(build_exported_api({ ...base, with_tags: false }).exported_application_config.is_export_without_tags).toBe(true)
+        expect(build_exported_api(base).exported_application_config.is_export_without_tags).toBe(false)
     })
 
     it('画面のオプションは true のときだけ true（文字列の "true" で通さない）', () => {
@@ -371,5 +380,119 @@ describe('build_exported_api が設定する絞り込みの関数', () => {
                 expect(baked.kyous, `埋め込んだ配列に無い記録が出た: ${JSON.stringify(raw)}`).toContain(kyou)
             }
         }
+    })
+})
+
+// タスクの列は、ボード・チェック状態・期間をタスクの中身で判定する。中身が付いていないと、
+// 条件を1つ変えただけで全部除外される（開いた直後は条件が同じなので、正しく見えてしまう）
+describe('タスクの列の絞り込み', () => {
+    const rep_name = 'Mi_TestPC_20240101'
+    const created = '2024-01-01T00:00:00.000Z'
+    const base_query = {
+        query_id: 'q1', for_mi: true, mi_board_name: null, mi_check_state: 'all', include_create_mi: true,
+        reps: [rep_name], rep_types: ['mi'], tags: ['TagA', 'TagB', 'no tags'], words: null, not_words: null,
+    }
+
+    function task(id: string, values: object = {}) {
+        return {
+            id, rep_name, data_type: 'mi', title: id, board_name: 'BoardA', is_checked: false,
+            related_time: created, create_time: created, update_time: created,
+            limit_time: null, estimate_start_time: null, estimate_end_time: null, ...values,
+        }
+    }
+
+    function make_api(prefix: 'mi' | 'mirekyou', tasks: Array<ReturnType<typeof task>>) {
+        const data_type = `${prefix}_create`
+        const ids = [...new Set(tasks.map(t => t.id))]
+        return build_exported_api({
+            schema_version: 1,
+            screen: 'mi',
+            kyous: ids.map(id => ({
+                id, rep_name, data_type, related_time: created, create_time: created,
+                update_time: tasks.find(t => t.id === id)?.update_time,
+            })),
+            [prefix === 'mi' ? 'mis' : 'mirekyous']: tasks,
+            attached_tags: [
+                { id: 't1', target_id: 'a', tag: 'TagA' },
+                { id: 't2', target_id: 'b', tag: 'TagB' },
+            ],
+            columns: [{ query: base_query, kyou_refs: ids.map(id => ({ id, data_type })) }],
+        })
+    }
+
+    function narrow(api: ReturnType<typeof make_api>, changed: object = {}): Array<string> {
+        const query = FindKyouQuery.parse_find_kyou_query({ ...base_query, ...changed })
+        return (api.narrow_column_kyous?.(api.columns[0], query) ?? []).map(kyou => kyou.id)
+    }
+
+    const tasks = [
+        task('a'),
+        task('b', { board_name: 'BoardB' }),
+        task('c', { is_checked: true }),
+        task('d', { create_time: '2024-02-01T00:00:00.000Z', update_time: '2024-02-01T00:00:00.000Z' }),
+    ]
+
+    it.each(['mi', 'mirekyou'] as const)('%s: 条件を変えると合うタスクだけが残り、戻すと全部に戻る', (prefix) => {
+        const api = make_api(prefix, tasks)
+        expect(narrow(api), '開いた直後').toEqual(['a', 'b', 'c', 'd'])
+        expect(narrow(api, { tags: ['TagA', 'no tags'] }), 'タグ').toEqual(['a', 'c', 'd'])
+        expect(narrow(api, { tags: null }), 'タグで絞らない').toEqual(['a', 'b', 'c', 'd'])
+        expect(narrow(api, { mi_check_state: 'uncheck' }), 'チェック状態').toEqual(['a', 'b', 'd'])
+        expect(narrow(api, { mi_board_name: 'BoardB' }), 'ボード').toEqual(['b'])
+        expect(narrow(api, {
+            calendar_start_time: '2024-01-15T00:00:00.000Z', calendar_end_time: null,
+        }), '期間').toEqual(['d'])
+        expect(narrow(api), '元の条件').toEqual(['a', 'b', 'c', 'd'])
+    })
+
+    it('全バージョンが埋め込まれているので、行に合うバージョンの中身で判定する', () => {
+        const checked = task('a', { is_checked: true, update_time: '2024-01-02T00:00:00.000Z' })
+        const unchecked = task('a')
+        const api = make_api('mi', [checked, unchecked])
+        expect(narrow(api, { mi_check_state: 'checked' })).toEqual(['a'])
+        expect(narrow(api, { mi_check_state: 'uncheck' })).toEqual([])
+    })
+})
+
+// タグを含めずに出力すると、記録側にタグが無い。タグの条件で判定すると全部の記録が消える
+describe('タグを含めずに出力したときの絞り込み', () => {
+    function make_api(baked: object) {
+        return build_exported_api({
+            schema_version: 1,
+            with_tags: false,
+            kyous: [
+                { id: 'a', rep_name: 'RepA', data_type: 'kmemo', related_time: '2024-01-01T00:00:00.000Z' },
+                { id: 'b', rep_name: 'RepB', data_type: 'kmemo', related_time: '2024-01-02T00:00:00.000Z' },
+            ],
+            columns: [{ query: baked, kyou_refs: refs('a', 'b').map(ref => ({ ...ref, data_type: 'kmemo' })) }],
+        })
+    }
+
+    function narrow(api: ReturnType<typeof make_api>, raw: object): Array<string> {
+        const query = FindKyouQuery.parse_find_kyou_query(raw)
+        return (api.narrow_column_kyous?.(api.columns[0], query) ?? []).map(kyou => kyou.id)
+    }
+
+    it.each([
+        ['タグを選んだまま', ['TagA']],
+        ['クリアした後（0件指定）', []],
+        ['タグで絞らない', null],
+    ])('%s でも記録が消えず、ほかの条件では絞れる', (_name, tags) => {
+        const baked = { query_id: 'q1', tags: null, reps: ['RepA', 'RepB'] }
+        const api = make_api(baked)
+        expect(narrow(api, { ...baked, tags, hide_tags: ['TagA'] })).toEqual(['a', 'b'])
+        expect(narrow(api, { ...baked, tags, reps: ['RepB'] })).toEqual(['b'])
+    })
+
+    it('Not の条件がタグだけのとき、ほかの条件を変えても記録が消えない', () => {
+        const group = (reps: Array<string>) => ({
+            query_id: 'q1', tags: null, reps: null,
+            and: [
+                { query_id: 'c1', tags: null, reps },
+                { query_id: 'c2', tags: [], reps: null, not: true },
+            ],
+        })
+        const api = make_api(group(['RepA', 'RepB']))
+        expect(narrow(api, group(['RepB']))).toEqual(['b'])
     })
 })

@@ -116,6 +116,10 @@ func (g *GkillServerAPI) HandleExportKyouHTML(w http.ResponseWriter, r *http.Req
 		columnQueries = append(columnQueries, request.Columns[i].Query)
 	}
 	allowedNames := collectExportAllowedNames(columnQueries)
+	if !request.IncludeAttachedTags {
+		// タグを含めないと決めた出力に、選んでいたタグ名の一覧を残さない（空の集合 = 全部取り除く）
+		allowedNames.Tags = map[string]bool{}
+	}
 	if request.Screen == req_res.ExportScreenMi {
 		// ボードツリーは mi の出力だけ絞り込む。rykv はボードツリーを使わないので、
 		// 絞り込む基準（どのボードを出したか）が無い
@@ -246,6 +250,7 @@ func (g *GkillServerAPI) buildExportPayload(ctx context.Context, request *req_re
 		WithDnote:             request.IncludeDnote,
 		WithMap:               request.IncludeMap,
 		WithSidebar:           request.IncludeSidebar,
+		WithTags:              request.IncludeAttachedTags,
 		Warnings:              []*message.GkillMessage{},
 		ApplicationConfig:     applicationConfig,
 		Columns:               []exportedColumn{},
@@ -301,6 +306,14 @@ func (g *GkillServerAPI) buildExportPayload(ctx context.Context, request *req_re
 		if err != nil {
 			return nil, bundleError(ctx, request.LocaleName, message.ExportKyouHTMLRenderError,
 				"FAILED_EXPORT_KYOU_HTML_MESSAGE", "error at bake export column query", err)
+		}
+		if !request.IncludeAttachedTags {
+			// 収集には元の条件を使い終えている。外すのは埋め込むほうだけ
+			bakedQuery, err = removeExportTagNames(bakedQuery)
+			if err != nil {
+				return nil, bundleError(ctx, request.LocaleName, message.ExportKyouHTMLRenderError,
+					"FAILED_EXPORT_KYOU_HTML_MESSAGE", "error at remove tag names from export column query", err)
+			}
 		}
 		semanticResult := semantic_search.ReportOf(columnCtx)
 		payload.Columns = append(payload.Columns, exportedColumn{

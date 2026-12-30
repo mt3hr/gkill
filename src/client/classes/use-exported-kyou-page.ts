@@ -162,9 +162,12 @@ export function useExportedKyouPage() {
      * `get_all_rep_names` は出力用 API が**埋め込んだデータから**返すので、
      * ツリーに出るのは埋め込んだものだけになる（階層の無い一覧になる）。
      *
-     * **組む木は画面によって違う。** rykv のサイドバーはタグ・記録先・端末・記録種別を
-     * 持ち、mi のサイドバーはタグとボードだけを持つ。mi でボードツリー（`mi_board_struct`）を
+     * **組む木は画面によって違う。** タグと記録先はどちらの画面でも組み、rykv はほかに
+     * 端末・記録種別を、mi はボードを組む。mi でボードツリー（`mi_board_struct`）を
      * 組み忘れると、ボードツリーが空のまま描かれてボードを1つも選べなくなる。
+     *
+     * **mi のサイドバーに記録先の節は無いが、記録先の木は要る。** 条件を変えたときの `reps` は
+     * この木から作られるので、タスクの記録先が木に無いと、どの条件を変えても0件になる。
      */
     async function build_sidebar_structs(config: ApplicationConfig): Promise<void> {
         // ルートが無いことがある。木は利用者が設定画面で並べて初めて作られるもので、
@@ -174,13 +177,20 @@ export function useExportedKyouPage() {
         // `get_application_config` が同じ修復をしているのと同じ理由で、ここでも組み直す。
         if (!config.tag_struct) config.tag_struct = new TagStructElementData()
         prepare_struct_root(config.tag_struct, 'tag')
-        await config.append_not_found_tags()
-        // 「タグ無し」の仮想タグ。これが木に無いと、タグの付いていない記録が
-        // 「チェックされていないタグ」扱いで**一覧から消える**。
-        // ただし出力した本人が外していたなら出さない（埋め込んでいないものは選べない）
-        if (gkill_api.value.is_exported_no_tags_allowed()) {
-            await config.append_no_tags()
+        // タグを含めずに出力したときはタグの節を出さないので、木に何も足さない
+        if (!config.is_export_without_tags) {
+            await config.append_not_found_tags()
+            // 「タグ無し」の仮想タグ。これが木に無いと、タグの付いていない記録が
+            // 「チェックされていないタグ」扱いで**一覧から消える**。
+            // ただし出力した本人が外していたなら出さない（埋め込んでいないものは選べない）
+            if (gkill_api.value.is_exported_no_tags_allowed()) {
+                await config.append_no_tags()
+            }
         }
+
+        if (!config.rep_struct) config.rep_struct = new RepStructElementData()
+        prepare_struct_root(config.rep_struct, 'rep')
+        await config.append_not_found_reps()
 
         if (exported_screen.value === 'mi') {
             if (!config.mi_board_struct) config.mi_board_struct = new MiBoardStructElementData()
@@ -193,14 +203,11 @@ export function useExportedKyouPage() {
             return
         }
 
-        if (!config.rep_struct) config.rep_struct = new RepStructElementData()
         if (!config.rep_type_struct) config.rep_type_struct = new RepTypeStructElementData()
         if (!config.device_struct) config.device_struct = new DeviceStructElementData()
 
-        prepare_struct_root(config.rep_struct, 'rep')
         prepare_struct_root(config.device_struct, 'device')
         prepare_struct_root(config.rep_type_struct, 'rep_type')
-        await config.append_not_found_reps()
         await config.append_not_found_devices()
         await config.append_not_found_rep_types()
         await config.append_no_devices()

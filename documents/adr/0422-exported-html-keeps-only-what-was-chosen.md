@@ -37,6 +37,14 @@
 - **警告は埋め込まない。** 応答の `messages` に warning のメッセージ（`MSG000096`）として、成功の通知と並べて返す。
   文言は i18n キー（7言語）で、差し込みは vue-i18n と同じ `{count}` の形で書き、サーバで置き換える。
   応答の `warnings` 配列と、それをクライアントが擬似コードのメッセージへ詰め替えていた経路は撤去した。
+- **「タグ」を含めない出力には、タグの条件とタグの木も残さない**（2026-12-31 に追加）。記録側にタグが無いので、
+  条件だけ残すと、出力先で何か1つ変えた瞬間に全部の記録が「タグが合わない」で消える。選んでいたタグ名も渡した相手に読まれる。
+  - 記録を集める検索には元の条件を使い、外すのは埋め込むほうだけ（`removeExportTagNames`）。
+  - 外し方は、ふつうの条件は `tags: null`（絞らない）、Not で裏返る条件は `tags: []`（どれにも合わない → 裏返すと全部残る）。
+    裏返る条件まで `null` にすると、「TagA ではない」が「どれにも合わない」に変わって0件になる。
+  - 埋め込みの `with_tags` を見て、出力先はタグの節を `v-show` で隠し、判定の前に同じ決まりをもう一度当てる
+    （`find-query-tree.ts` の `without_tag_conditions`）。「クリア」がタグの条件を `[]`（0件指定）に戻すため。
+    項目が無い古い出力は「含めた」として扱うので、`schema_version` は上げない。
 
 ## Rejected alternatives
 
@@ -48,6 +56,8 @@
 - **`FindReKyou` 自体を検索条件に従わせる** — 本来はそうあるべきだが、rep の実装4本とキャッシュの経路が
   「全件を返す」前提で組まれていて、MCP の検索と Mi の検索の結果まで変わりうる。出力・共有の入口で絞れば、
   漏れを止めるという目的は1か所で果たせる。
+- **タグの節を残し、タグを選んだときだけ0件にする** — 記録側にタグが無いので、どれを選んでも正しい結果にならない。
+- **`find.FindQuery` に変換してからタグの条件を外す** — `query_id` やキーワードの原文など、画面だけが持つ項目が消えて、列が作れなくなる。JSON のまま書き換える。
 - **警告を埋め込んだまま、出力ページでは出さない** — 出さないなら埋め込む理由が無く、ファイルの中には残る。
 
 ## Consequences
@@ -56,6 +66,8 @@
 - 出力と共有の埋め込みに入るリポストは、列に出たものだけになる。列に出たリポストの参照先は
   これまでどおり最大3段階までたどって埋め込む（`exportReKyouTargetMaxRounds`）。
 - 応答から `warnings` が消えた。`partial` は残り、何を除外したかは `messages` の warning で分かる。
+- 埋め込む設定のうち、保存した検索条件・集計・関連情報・ダッシュボード・状況の表示の定義と、メモ帳のテンプレートは、
+  何を含めるかに関わらず全部そのまま入る（2026-12-31 時点）。そこにタグ名が書かれていれば、タグを含めない出力にも残る。
 - `MSG000096` と警告文のキー5本が増えた。差し込みの名前を訳してしまうと、その言語でだけ `{count}` が
   文字のまま見えるので、テストが7言語で置き換え残しが無いことを見る。
 
@@ -68,6 +80,8 @@
 
 - `src/client/__tests__/unit/api/exported-kyou-api.test.ts` — 地図のキーを localStorage にも Cookie にも書かない
 - `src/server/gkill/api/gkill_server_api/export_rekyou_targets_test.go` — 列に出ていないリポストを型別データに入れず、参照先は上限の段階数で止まる
+- `src/server/gkill/api/gkill_server_api/export_config_struct_test.go` / `handle_export_kyou_html_test.go` — タグを含めない出力の条件と木にタグ名が残らず、集まる記録は選んだタグのもののまま
+- `src/client/__tests__/unit/api/find-query-tree.test.ts` / `src/client/__tests__/unit/classes/exported-kyou-payload.test.ts` — タグの条件の外し方と、クリアした後や Not のある条件でも記録が消えないこと
 - `src/server/gkill/api/gkill_server_api/export_plugin_html_test.go` — 警告が warning の `MSG000096` で返り、7言語で差し込みが置き換わる
 - `src/server/gkill/api/gkill_server_api/export_media_test.go` — メディアの警告が件数を差し込んだ1件で返る
 - `src/client/__tests__/unit/composables/export-kyou-html-view.test.ts` — サーバの warning のメッセージを詰め替えずに通知する

@@ -5,6 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { checkGkillServer } from './check-server'
+import {
+  exported_tasks_payload, exported_tasks_payload_without_tags, open_exported_html, section_checkbox, set_period_to_next_month, tree_checkbox,
+} from './exported-html-fixture'
 import { loginAsAdmin } from './helpers'
 
 /**
@@ -156,5 +159,60 @@ test.describe('mi HTML export', () => {
     // 開いたままだとファイルを使用中のままになるので、先に解放してから消す
     await page.goto('about:blank')
     rmSync(saved_dir, { recursive: true, force: true })
+  })
+})
+
+/**
+ * 出力先のサイドバーで条件を変えたとき。
+ *
+ * 開いた直後は条件が出力したときと同じなので、判定に要るものが欠けていても正しく見える。
+ * 条件を1つ変えて初めて全部のタスクが消えるので、開くところまでのテストでは気づけない。
+ */
+test.describe('mi HTML export: サイドバーで条件を変える', () => {
+  const all = ['task-a', 'task-b', 'task-c', 'task-d']
+
+  test('タグ・チェック状態・期間を変えると合うタスクだけが残り、戻すと全部に戻る', async ({ page }) => {
+    const opened = await open_exported_html(page, exported_tasks_payload('mi'))
+    await expect.poll(opened.titles, { message: '開いた直後', timeout: 30000 }).toEqual(all)
+
+    await tree_checkbox(page, 'TagB').click()
+    await expect.poll(opened.titles, 'タグを外した').toEqual(['task-a', 'task-c', 'task-d'])
+    await tree_checkbox(page, 'TagB').click()
+    await expect.poll(opened.titles, 'タグを付け直した').toEqual(all)
+
+    const check_state = page.locator('.v-select.select').first()
+    await check_state.click()
+    await page.getByRole('option', { name: '未チェック', exact: true }).click()
+    await expect.poll(opened.titles, 'チェック状態を変えた').toEqual(['task-a', 'task-b', 'task-d'])
+    await check_state.click()
+    await page.getByRole('option', { name: 'すべて', exact: true }).click()
+    await expect.poll(opened.titles, 'チェック状態を戻した').toEqual(all)
+
+    await set_period_to_next_month(page)
+    await expect.poll(opened.titles, '期間を変えた').toEqual(['task-d'])
+    await section_checkbox(page, '期間').click()
+    await expect.poll(opened.titles, '期間を戻した').toEqual(all)
+
+    await expect(page.locator('.v-alert[role="alert"]'), 'エラーの通知が出ている').toHaveCount(0)
+    expect(opened.errors).toEqual([])
+    await opened.close()
+  })
+
+  test('タグを含めずに出力したファイルはタグの節が無く、ほかの条件で絞れる', async ({ page }) => {
+    const opened = await open_exported_html(page, exported_tasks_payload_without_tags('mi'))
+    await expect.poll(opened.titles, { message: '開いた直後', timeout: 30000 }).toEqual(all)
+    await expect(section_checkbox(page, 'タグ'), 'タグの節が出ている').toBeHidden()
+
+    await set_period_to_next_month(page)
+    await expect.poll(opened.titles, '期間を変えた').toEqual(['task-d'])
+
+    // 全体のクリアはタグの条件を「0件指定」に戻すので、そのまま判定すると全部消える
+    await page.locator('.sidebar_header').getByRole('button', { name: 'クリア' }).click()
+    // クリアするとチェック状態は「未チェック」になるので、チェック済みの task-c だけが外れる
+    await expect.poll(opened.titles, '条件をクリアした').toEqual(['task-a', 'task-b', 'task-d'])
+
+    await expect(page.locator('.v-alert[role="alert"]'), 'エラーの通知が出ている').toHaveCount(0)
+    expect(opened.errors).toEqual([])
+    await opened.close()
   })
 })

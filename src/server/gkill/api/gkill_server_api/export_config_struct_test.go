@@ -9,7 +9,9 @@ package gkill_server_api
 import (
 	"encoding/json"
 	"maps"
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/find"
@@ -370,5 +372,58 @@ func TestCollectExportAllowedNames_Combination(t *testing.T) {
 	}
 	if allowed := collectExportAllowedNames([]find.FindQuery{{Or: []find.FindQuery{names("TagA")}}}); !allowed.Devices["TestPC"] || !allowed.RepTypes["Kmemo"] {
 		t.Errorf("端末と記録種別を rep 名から導けていない: %+v", allowed)
+	}
+}
+
+// タグを含めずに出力するとき、埋め込む条件からタグの条件が外れること。
+// Not で裏返る条件まで null にすると、「TagA ではない」が「どれにも合わない」に変わって0件になる。
+// クライアントの without_tag_conditions（find-query-tree.ts）と同じ決まり。
+func TestRemoveExportTagNames(t *testing.T) {
+	removed, err := removeExportTagNames(json.RawMessage(`{
+		"query_id": "q1", "keywords": "語", "map_latitude": 35.1234,
+		"tags": null, "hide_tags": ["TagHidden"], "timeis_tags": ["TagTimeIs"],
+		"and": [
+			{"query_id": "plain", "tags": ["TagA"], "hide_tags": ["TagHidden"], "reps": ["RepA"]},
+			{"query_id": "negated", "tags": ["TagA"], "not": true},
+			{"query_id": "negated-without-tags", "tags": null, "not": true},
+			{"query_id": "group", "tags": null, "not": true, "or": [
+				{"query_id": "in-negated-group", "tags": ["TagB"]},
+				{"query_id": "negated-twice", "tags": ["TagB"], "not": true}
+			]}
+		]
+	}`))
+	if err != nil {
+		t.Fatalf("removeExportTagNames failed: %v", err)
+	}
+	if strings.Contains(string(removed), "Tag") {
+		t.Errorf("タグ名が残っている: %s", removed)
+	}
+
+	var query map[string]any
+	if err := json.Unmarshal(removed, &query); err != nil {
+		t.Fatalf("外した結果が JSON として読めない: %v", err)
+	}
+	if query["keywords"] != "語" || query["map_latitude"] != 35.1234 {
+		t.Errorf("タグ以外の項目が変わっている: %s", removed)
+	}
+
+	got := map[string]any{}
+	var collect func(condition map[string]any)
+	collect = func(condition map[string]any) {
+		got[condition["query_id"].(string)] = condition["tags"]
+		for _, key := range []string{"and", "or"} {
+			children, _ := condition[key].([]any)
+			for _, child := range children {
+				collect(child.(map[string]any))
+			}
+		}
+	}
+	collect(query)
+	want := map[string]any{
+		"q1": nil, "plain": nil, "negated": []any{}, "negated-without-tags": nil,
+		"group": nil, "in-negated-group": []any{}, "negated-twice": nil,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("タグの条件が違う\n got: %#v\nwant: %#v", got, want)
 	}
 }

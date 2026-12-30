@@ -69,13 +69,16 @@
                 @request_open_focus_board="(board_name: string) => onRequestOpenFocusBoard(board_name)"
                 ref="board_query" />
             <div> <v-divider /> </div>
-            <TagQuery :application_config="application_config" :gkill_api="gkill_api" :find_kyou_query="query"
-                @request_update_and_search_tags="emits_current_query()"
-                @request_update_checked_tags="(_tags, is_by_user) => onTagQueryRequestUpdateCheckedTags(_tags, is_by_user)" @request_clear_tag_query="emits_cleard_tag_query()"
-                :is_use_toggleable="true" @request_update_use_tag="onTagQueryRequestUpdateUseTag"
-                ref="tag_query" :inited="inited_tag_query_for_query_sidebar"
-                @inited="onInitedTag" />
-            <div> <v-divider /> </div>
+            <!-- タグを含めずに出力したときは隠す（記録にタグが無いので選んでも絞れない）。v-show で隠す理由は上と同じ -->
+            <div v-show="!application_config.is_export_without_tags">
+                <TagQuery :application_config="application_config" :gkill_api="gkill_api" :find_kyou_query="query"
+                    @request_update_and_search_tags="emits_current_query()"
+                    @request_update_checked_tags="(_tags, is_by_user) => onTagQueryRequestUpdateCheckedTags(_tags, is_by_user)" @request_clear_tag_query="emits_cleard_tag_query()"
+                    :is_use_toggleable="true" @request_update_use_tag="onTagQueryRequestUpdateUseTag"
+                    ref="tag_query" :inited="inited_tag_query_for_query_sidebar"
+                    @inited="onInitedTag" />
+                <div> <v-divider /> </div>
+            </div>
             <div>
                 <CalendarQuery :application_config="application_config" :gkill_api="gkill_api" :find_kyou_query="query"
                     @request_update_dates="emits_current_query()"

@@ -90,6 +90,28 @@ export function positive_condition(query: FindKyouQuery): FindKyouQuery {
     return positive
 }
 
+/**
+ * タグの条件を外したコピー。タグを含めずに出力した HTML で使う（記録側にタグが無いので判定できない）。
+ *
+ * 判定できない条件を理由に記録を消さないため、ふつうの条件では null（絞らない）、
+ * Not で裏返る条件では [] （どれにも合わない → 裏返すと全部残る）にする。
+ * 裏返る条件まで null にすると、「タグAではない」が「どれにも合わない」に変わって0件になる。
+ * Go の removeExportTagNames（export_config_struct.go）と同じ決まり
+ */
+export function without_tag_conditions(query: FindKyouQuery): FindKyouQuery {
+    const cleared = query.clone()
+    const clear = (target: FindKyouQuery, is_negated: boolean): void => {
+        target.tags = is_negated && target.tags !== null ? [] : null
+        target.tags_and = false
+        target.hide_tags = []
+        target.timeis_tags = null
+        target.timeis_tags_and = false
+        children_of(target).forEach(child => clear(child, is_negated !== child.not))
+    }
+    clear(cleared, cleared.not)
+    return cleared
+}
+
 /** 自分と、組み合わせた条件の非表示のタグの全部 */
 export function hide_tags_in_any(query: FindKyouQuery): Array<string> {
     return query.hide_tags.concat(children_of(query).flatMap(hide_tags_in_any))

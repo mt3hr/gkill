@@ -96,6 +96,9 @@ export class ApplicationConfig {
     // 「HTML で出力」したファイルの中で動いている。深い子（gps-log-map.vue など）には
     // 出力モードの props が届かないので、for_share_kyou と同じやり方で設定に入れる
     for_export_kyou: boolean
+    // 「HTML で出力」で「タグ」を含めなかったファイルの中で動いている。
+    // 記録にタグが付いていないので、タグの節を出さず、タグの条件でも絞らない
+    is_export_without_tags: boolean
 
     clone(): ApplicationConfig {
         const application_config = new ApplicationConfig()
@@ -131,6 +134,7 @@ export class ApplicationConfig {
         application_config.urlog_bookmarklet_session = this.urlog_bookmarklet_session
         application_config.for_share_kyou = this.for_share_kyou
         application_config.for_export_kyou = this.for_export_kyou
+        application_config.is_export_without_tags = this.is_export_without_tags
         application_config.rykv_default_period = this.rykv_default_period
         application_config.mi_default_period = this.mi_default_period
         application_config.is_show_share_footer = this.is_show_share_footer
@@ -550,6 +554,7 @@ export class ApplicationConfig {
         this.urlog_bookmarklet_session = ""
         this.for_share_kyou = false
         this.for_export_kyou = false
+        this.is_export_without_tags = false
         this.is_show_share_footer = false
         this.show_tags_in_list = true
         this.default_page = "rykv"

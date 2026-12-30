@@ -8,6 +8,7 @@ package gkill_server_api
 // **表示を止めるだけでは足りない** —— ファイルの中に残っていれば読まれる。
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -154,6 +155,54 @@ func exportNamesInCombination(query *find.FindQuery, namesOf func(*find.FindQuer
 		add(either)
 	}
 	return names
+}
+
+// removeExportTagNames は、埋め込む列の条件からタグの条件を外す。タグを含めずに出力するときに使う。
+//
+// 記録側にタグが無いので、残すと出力先でどの記録も条件に合わなくなる。タグ名も渡した相手に読まれる。
+// find.FindQuery には変換しない（query_id など、画面だけの項目が消える）。
+//
+// ふつうの条件は null（絞らない）、Not で裏返る条件は空の配列（どれにも合わない → 裏返すと全部残る）にする。
+// 裏返る条件まで null にすると、「タグAではない」が「どれにも合わない」に変わって0件になる。
+// クライアントの without_tag_conditions（find-query-tree.ts）と同じ決まり。
+func removeExportTagNames(raw json.RawMessage) (json.RawMessage, error) {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	// 数値を float64 に丸めない
+	decoder.UseNumber()
+	var query map[string]any
+	if err := decoder.Decode(&query); err != nil {
+		return nil, fmt.Errorf("error at parse export column query: %w", err)
+	}
+	isNot, _ := query["not"].(bool)
+	clearExportTagConditions(query, isNot)
+	removed, err := json.Marshal(query)
+	if err != nil {
+		return nil, fmt.Errorf("error at marshal export column query: %w", err)
+	}
+	return json.RawMessage(removed), nil
+}
+
+func clearExportTagConditions(query map[string]any, isNegated bool) {
+	// 項目が無いときは、クライアントが空の配列（0件）として読む
+	tags, hasTags := query["tags"]
+	if isNegated && (!hasTags || tags != nil) {
+		query["tags"] = []any{}
+	} else {
+		query["tags"] = nil
+	}
+	query["hide_tags"] = []any{}
+	query["timeis_tags"] = nil
+	for _, key := range []string{"and", "or"} {
+		children, _ := query[key].([]any)
+		for _, child := range children {
+			condition, ok := child.(map[string]any)
+			if !ok {
+				continue
+			}
+			isNot, _ := condition["not"].(bool)
+			clearExportTagConditions(condition, isNegated != isNot)
+		}
+	}
 }
 
 // collectExportAllowedMiBoards は列の検索条件から、埋め込んでよいボード名を集める。

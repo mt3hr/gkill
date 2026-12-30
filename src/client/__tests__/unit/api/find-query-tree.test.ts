@@ -14,7 +14,7 @@ import { effective_kyou_sort_type, KyouSortType, normalize_result_options } from
 import {
     add_condition, add_group, can_add_conditions, can_add_group, can_move_out, can_wrap_condition, choose_selected_id, duplicate, find_condition,
     has_combination, list_conditions, list_tree_rows, MAX_COMBINATION_CONDITIONS, move_out_of_group, overall_calendar_range, remove_from_tree,
-    can_remove, list_conditions_for_new_tags, list_conditions_with_negation, replace_condition, restore_combination, set_combinator, set_not, to_single_condition, with_overall_calendar_range, wrap_in_group,
+    can_remove, list_conditions_for_new_tags, list_conditions_with_negation, replace_condition, restore_combination, set_combinator, set_not, to_single_condition, with_overall_calendar_range, without_tag_conditions, wrap_in_group,
 } from '@/classes/api/find_query/find-query-tree'
 import { replace_unusable_semantic_text } from '@/classes/semantic-text-fallback'
 
@@ -335,5 +335,33 @@ describe('Not', () => {
         expect(list_conditions_for_new_tags(query).map(condition => condition.query_id)).toEqual(['id-1'])
         query.and![1].tags = ['no tags', 'TagA']
         expect(list_conditions_for_new_tags(query).map(condition => condition.query_id), 'タグで絞っていない条件').toEqual(['id-1', 'id-2'])
+    })
+})
+
+describe('タグの条件を外す', () => {
+    test('ふつうの条件は null、Not で裏返る条件は [] にする。渡した条件は変えない', () => {
+        const query = FindKyouQuery.parse_find_kyou_query({
+            query_id: 'column', tags: null, reps: null, hide_tags: ['TagHidden'],
+            and: [
+                { query_id: 'plain', tags: ['TagA'], tags_and: true, reps: ['RepA'], hide_tags: ['TagHidden'], timeis_tags: ['TagB'] },
+                { query_id: 'negated', tags: ['TagA'], not: true },
+                { query_id: 'negated-without-tags', tags: null, not: true },
+                {
+                    query_id: 'group', tags: null, not: true, or: [
+                        { query_id: 'in-negated-group', tags: ['TagA'] },
+                        { query_id: 'negated-twice', tags: ['TagA'], not: true },
+                    ],
+                },
+            ],
+        })
+        const before = JSON.stringify(query)
+        const cleared = without_tag_conditions(query)
+
+        expect(Object.fromEntries(list_conditions(cleared).map(condition => [condition.query_id, condition.tags]))).toEqual({
+            'plain': null, 'negated': [], 'negated-without-tags': null, 'in-negated-group': [], 'negated-twice': null,
+        })
+        expect(JSON.stringify(cleared), 'タグ名が残っている').not.toMatch(/Tag/)
+        expect(list_conditions(cleared)[0].reps, 'タグ以外の条件まで外している').toEqual(['RepA'])
+        expect(JSON.stringify(query)).toBe(before)
     })
 })

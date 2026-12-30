@@ -91,6 +91,10 @@ type exportedKyouPayload struct {
 	WithDnote   bool   `json:"with_dnote"`
 	WithMap     bool   `json:"with_map"`
 	WithSidebar bool   `json:"with_sidebar"`
+	// WithTags は記録に付いたタグを含めたか。false のとき、出力先はタグの条件を使わない
+	// （記録側にタグが無いので、タグで絞ると全部の記録が消える）。
+	// クライアントは欠損を true として扱うので、SchemaVersion は上げない
+	WithTags bool `json:"with_tags"`
 
 	// Warnings は出力しきれなかったものの警告。**埋め込まない**（出力した本人への通知で、
 	// 渡した相手に見せるものではない）。応答の messages へ warning として載せる。
