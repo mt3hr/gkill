@@ -18,7 +18,7 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 | ツール (`tools/`) | 369 | 14 | Vitest |
 | Android (`android/`) | 74 | 6 | JUnit 4 |
 | Wear OS (`wear_os/`) | 252 | 21 | JUnit 4 + MockK |
-| **合計** | **7,510** | **790** | （テスト由来の件数） |
+| **合計** | **7,510** | **790** | |
 
 `src/plugins/` の Go テスト 522件は独立モジュールのため上表（`src/server` 基準の集計）には含まれない。実行は `npm run test_plugins` が担当し、`npm test` からも呼ばれる（[plugins/ABOUT_TEST.md](plugins/ABOUT_TEST.md) 参照）。
 

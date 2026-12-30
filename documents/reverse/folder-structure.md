@@ -2,7 +2,7 @@
 
 ## 概要
 
-本資料では、gkillプロジェクトのディレクトリ構成を説明します。開発者がソースコードの所在やビルド成果物の配置を把握するための参照資料です。
+ソースコードの所在と、ビルド成果物の配置をまとめています。
 
 ## プロジェクトルート
 
@@ -474,10 +474,10 @@ documents/
 │   └── 04_クラスモデル/
 ├── resources/                        # 画像リソース等
 ├── gkill_model.asta                  # astah モデル
-├── gkill_model_latest.asta           # astah モデル（最新）
+├── gkill_model_latest.asta           # astah モデル
 ├── gkill_user_document.pdf           # ユーザ利用説明書
 ├── gkill_user_document.xlsx          # ユーザ利用説明書（編集元）
-└── gkill_develop_document.xlsx       # 開発者向け起点要件書・設計書
+└── gkill_develop_document.xlsx       # 開発者向け要件書・設計書
 ```
 
 `documents/reverse/` は全25ファイル（README.md 含む）。

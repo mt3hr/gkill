@@ -644,7 +644,7 @@ Android APK 同梱の gkill_server はデータの保存先（`--gkill_home_dir`
 | `ERR900105` | application_config_is_unsaved | 設定画面に保存していない変更が残ったまま「再読込」「ログアウト」を押した |
 | `ERR900106` | mi_board_struct_name_is_blank | ボード構造の「ボード名追加」で、名前が空のまま追加しようとした |
 | `ERR900107` | mi_board_struct_already_exists | ボード構造の「ボード名追加」で、もうあるボードと同じ名前を追加しようとした |
-| `ERR900108` | password_is_too_short | パスワードの再設定画面で、新しいパスワードが `MIN_PASSWORD_LENGTH`（8 文字。仕様値）より短い。サーバは SHA-256 しか受け取らないので画面で止める |
+| `ERR900108` | password_is_too_short | パスワードの再設定画面で、新しいパスワードが `MIN_PASSWORD_LENGTH`（8 文字）より短い。サーバは SHA-256 しか受け取らないので画面で止める |
 | `ERR900093` | （欠番） | 連鎖削除の深さ超過。連鎖削除をサーバへ移した（ADR-0636）ので、今はサーバの `ERR000451` が返る |
 | `ERR900094` | cascade_delete_failed | 連鎖削除が想定外の例外で失敗した |
 | `ERR900095` | failed_delete_tag | タグ削除の確認ダイアログが例外で失敗した |

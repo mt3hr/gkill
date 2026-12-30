@@ -1,6 +1,6 @@
 # gkill MCP サーバー セットアップガイド
 
-本資料では、gkillのMCPサーバーをセットアップし、Claude（Claude.ai / Claude Code / Claude Desktop）から利用できるようにする手順を説明します。
+gkill の MCP サーバーをセットアップし、Claude（Claude.ai / Claude Code / Claude Desktop）から使えるようにする手順です。
 
 > **同じ PC の AI アプリから使うだけなら、手動の設定は要りません。** Windows インストーラーで入れた場合は、「AI 連携」のページで選んだ
 > AI アプリへ登録済みです。自分でビルドした場合も `gkill_server ai_clients add` の1コマンドで登録できます（[5.0](#50-コマンドで登録するインストーラーと同じ方法)）。

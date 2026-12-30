@@ -2,16 +2,7 @@
 
 ## 概要
 
-このディレクトリには、gkillのソースコードからリバースエンジニアリングによって作成した設計資料を収録しています。
-
-### 作成の背景・目的
-
-gkillは長期にわたって開発されてきたライフログアプリケーションですが、体系的な設計ドキュメントが整備されていませんでした。本資料集は以下の目的で作成されました：
-
-- 既存コードベースの理解促進
-- 新規開発者のオンボーディング支援
-- 設計判断の背景と意図の明文化
-- 今後の開発・保守における参照資料の整備
+gkill が現在どう作られていて、どう動くかをまとめた開発者向けの設計資料です。使い始める人向けの [user-guide.md](user-guide.md) もここにあります。
 
 ## 推奨する読み順
 
@@ -29,21 +20,21 @@ gkillは長期にわたって開発されてきたライフログアプリケー
 6. **[class-diagrams.md](class-diagrams.md)** — クラス図。Go/TypeScriptのコード構造とクラス階層を理解します。
 7. **[dvnf-rep-type-spec.md](dvnf-rep-type-spec.md)** — DVNF/RepType仕様。データバージョニングとリポジトリ種別の仕様です。
 8. **[program-spec.md](program-spec.md)** — 主要プログラム仕様。初期化フロー、DAO構成、APIハンドラ、キャッシュシステム等の詳細です。
-8.1. **[plugin-system.md](plugin-system.md)** — プラグインシステム仕様。外部バイナリ連携・stdio通信・SQLiteキャッシュ・テーマ連携・PWAキャッシュの詳細です。
-9. **[sequence-diagrams.md](sequence-diagrams.md)** — シーケンス図。主要な処理フロー（ログイン、データ登録、MCP OAuth等）を理解します。
-9.1. **[scenario.md](scenario.md)** — 利用シナリオ集。チャネル横断（ブラウザ / モバイル / MCP / 共有 / プラグイン）の end-to-end 利用シナリオと、その裏で何が呼ばれどう動くかを UML で詳解します。
-10. **[activity-diagrams.md](activity-diagrams.md)** — アクティビティ図。詳細な処理ロジックのフローチャートです。
-11. **[state-machines.md](state-machines.md)** — ステートマシン図。エンティティの状態遷移を理解します。
-12. **[screen-transition.md](screen-transition.md)** — 画面遷移図。UIのページ・ダイアログ遷移を理解します。
-13. **[screen-specs.md](screen-specs.md)** — 画面仕様。各画面の項目定義・コンポーネント構成の詳細です。
-14. **[frontend-architecture.md](frontend-architecture.md)** — フロントエンド設計ガイド。Vue 3 + TypeScript実装の詳細です。
-15. **[api-endpoints.md](api-endpoints.md)** — APIエンドポイント一覧。全108エンドポイントのリファレンスです。
-15.1. **[cross-boundary-map.md](cross-boundary-map.md)** — 言語・プロセス境界の対応表。TS のメソッド → `/api` のパス → Go のハンドラ → usecase のように、文字列だけでつながっていて CodeGraph / Graphify ではたどれない呼び出し（MCP・Android・Wear OS・CLI・プラグイン・iframe を含む）を網羅します。表がコードと合っているかは verify_docs が確認します。
-16. **[error-handling-and-security.md](error-handling-and-security.md)** — エラーハンドリング・セキュリティ設計。エラーコード体系とセキュリティポリシーです。
-17. **[operations-guide.md](operations-guide.md)** — 運用ガイド。デプロイ、バックアップ、トラブルシューティング手順です。
-18. **[dev-setup.md](dev-setup.md)** — 環境構築資料。開発環境のセットアップ手順です。
-19. **[testing-guide.md](testing-guide.md)** — テストガイド。テストの実行方法、アーキテクチャ、追加ガイドラインです。
-20. **[mcp-setup-guide.md](mcp-setup-guide.md)** — MCPセットアップガイド。Claude（Claude.ai / Claude Code / Claude Desktop）からgkillのMCPサーバーを利用するための手順です。
+9. **[plugin-system.md](plugin-system.md)** — プラグインシステム仕様。外部バイナリ連携・stdio通信・SQLiteキャッシュ・テーマ連携・PWAキャッシュの詳細です。
+10. **[sequence-diagrams.md](sequence-diagrams.md)** — シーケンス図。主要な処理フロー（ログイン、データ登録、MCP OAuth等）を理解します。
+11. **[scenario.md](scenario.md)** — 利用シナリオ集。チャネル横断（ブラウザ / モバイル / MCP / 共有 / プラグイン）の end-to-end 利用シナリオと、その裏で何が呼ばれどう動くかを UML で詳解します。
+12. **[activity-diagrams.md](activity-diagrams.md)** — アクティビティ図。詳細な処理ロジックのフローチャートです。
+13. **[state-machines.md](state-machines.md)** — ステートマシン図。エンティティの状態遷移を理解します。
+14. **[screen-transition.md](screen-transition.md)** — 画面遷移図。UIのページ・ダイアログ遷移を理解します。
+15. **[screen-specs.md](screen-specs.md)** — 画面仕様。各画面の項目定義・コンポーネント構成の詳細です。
+16. **[frontend-architecture.md](frontend-architecture.md)** — フロントエンド設計ガイド。Vue 3 + TypeScript実装の詳細です。
+17. **[api-endpoints.md](api-endpoints.md)** — APIエンドポイント一覧。全108エンドポイントのリファレンスです。
+18. **[cross-boundary-map.md](cross-boundary-map.md)** — 言語・プロセス境界の対応表。TS のメソッド → `/api` のパス → Go のハンドラ → usecase のように、文字列だけでつながっていて CodeGraph / Graphify ではたどれない呼び出し（MCP・Android・Wear OS・CLI・プラグイン・iframe を含む）を網羅します。表がコードと合っているかは verify_docs が確認します。
+19. **[error-handling-and-security.md](error-handling-and-security.md)** — エラーハンドリング・セキュリティ設計。エラーコード体系とセキュリティポリシーです。
+20. **[operations-guide.md](operations-guide.md)** — 運用ガイド。デプロイ、バックアップ、トラブルシューティング手順です。
+21. **[dev-setup.md](dev-setup.md)** — 環境構築資料。開発環境のセットアップ手順です。
+22. **[testing-guide.md](testing-guide.md)** — テストガイド。テストの実行方法、アーキテクチャ、追加ガイドラインです。
+23. **[mcp-setup-guide.md](mcp-setup-guide.md)** — MCPセットアップガイド。Claude（Claude.ai / Claude Code / Claude Desktop）からgkillのMCPサーバーを利用するための手順です。
 
 ### ユーザ向け
 
@@ -150,22 +141,10 @@ graph TD
     M --> S[user-guide.md<br/>ユーザガイド]
     I --> S
 
-    style A fill:#f9f,stroke:#333,stroke-width:2px
-    style B fill:#bbf,stroke:#333,stroke-width:2px
-    style N fill:#dfd,stroke:#333,stroke-width:2px
-    style O fill:#dfd,stroke:#333,stroke-width:2px
-    style P fill:#dfd,stroke:#333,stroke-width:2px
-    style Q fill:#dfd,stroke:#333,stroke-width:2px
-    style R fill:#dfd,stroke:#333,stroke-width:2px
-    style T fill:#dfd,stroke:#333,stroke-width:2px
-    style U fill:#dfd,stroke:#333,stroke-width:2px
-    style V fill:#dfd,stroke:#333,stroke-width:2px
-    style W fill:#dfd,stroke:#333,stroke-width:2px
-    style X fill:#dfd,stroke:#333,stroke-width:2px
     style S fill:#ffd,stroke:#333,stroke-width:2px
 ```
 
-**矢印の読み方：** `A → B` は「Aを先に読むとBの理解が容易になる」ことを意味します。緑色のノードは新規追加資料、黄色はユーザ向け資料です。
+**矢印の読み方：** `A → B` は「Aを先に読むとBの理解が容易になる」ことを意味します。黄色はユーザ向け資料です。
 
 主な依存の流れ：
 - **glossary.md** は全資料の基盤です。必ず最初に読んでください。

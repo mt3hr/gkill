@@ -2,7 +2,7 @@
 
 ## 概要
 
-本資料では、gkillフロントエンドの各画面の目的・構成・項目定義を説明します。既存の[screen-transition.md](screen-transition.md)（遷移図）を補完する形で、画面ごとの仕様を記述しています。
+各画面の目的・構成・項目の定義です。画面どうしの移り変わりは [screen-transition.md](screen-transition.md) にあります。
 
 ### コンポーネント統計
 

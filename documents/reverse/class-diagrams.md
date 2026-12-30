@@ -1,6 +1,5 @@
 # gkill クラス図
 
-コードの struct/interface 定義から抽出したクラス図。
 
 ## 1. Kyou エンティティ階層（Go バックエンド）
 

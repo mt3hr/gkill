@@ -1,6 +1,6 @@
 # gkill ER 図
 
-本ドキュメントはコードの SQLite3 実装（`*_sqlite3_impl.go`）から抽出した正確なテーブル定義に基づく。
+テーブル定義の定義元は SQLite3 実装（`*_sqlite3_impl.go`）。
 
 ## 1. Kyou データ型 ER 図（全体関係）
 

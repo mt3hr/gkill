@@ -118,7 +118,7 @@ Vitest
 | `src/client/__tests__/unit/classes/abort-error.test.ts` | 中断（`AbortController.abort()`）の判定。20箇所の手書きを集約した先なので、誤りがあると全箇所へ同時に影響する。Chrome / Firefox で文言が違うため**メッセージで見るしかない** |
 | `src/client/__tests__/unit/classes/nlog-amount.test.ts` | 支出の金額欄の読み取り（`parse_nlog_amount` / `split_nlog_amount`）。「支出」はマイナス、「収入」はプラスになり、負の数を打っても二重に反転しないこと、保存済みの金額を分けて読み直しても同じ値になること、小数・安全に表せない大きさ・空・読めない値を止めること（`Number('')` は 0 なので、空の判定が無いと金額 0 の支出がエラーを出さずに保存される） |
 | `src/client/__tests__/unit/classes/kc-num-value.test.ts` | 数値記録の数値欄の読み取り（`parse_kc_num_value`）。`064.2` を 64.2 にして送ること、空・読めない値・表せない大きさを止めること |
-| `src/client/__tests__/unit/classes/notification-service-state.test.ts` | 通知サービスがオフのときの画面側。公開鍵が空なら「届かない」と知らせること、通知を登録する6ページ（コード由来）がどれも空の公開鍵で登録しないこと（ソーススキャン）。ブラウザが通知を拒否しているときだけ「拒否されている」と判定すること |
+| `src/client/__tests__/unit/classes/notification-service-state.test.ts` | 通知サービスがオフのときの画面側。公開鍵が空なら「届かない」と知らせること、通知を登録する6ページがどれも空の公開鍵で登録しないこと（ソーススキャン）。ブラウザが通知を拒否しているときだけ「拒否されている」と判定すること |
 | `src/client/__tests__/unit/classes/scoped-enter-for-kftl.test.ts` | 文字を入れる欄の外の Enter でメモ帳を開く対象。リンクの上では開かず `preventDefault` もしないこと（キーボードでリンクを開けるように）、ボタンや `href` の無い `a` では開くこと |
 | `src/client/__tests__/unit/classes/web-push-key.test.ts` | VAPID公開鍵（URL-safe base64）→ バイト列。6ページ分の重複を集約した先。パディング補完と `-_`→`+/` 置換 |
 | `src/client/__tests__/unit/classes/kyou-change-bus.test.ts` | 画面間の変更を伝えるイベントバス。自分が出した通知は受けないこと、seq 付きの追記ログで同一 tick の複数件を取りこぼさないこと |

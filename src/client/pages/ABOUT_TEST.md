@@ -158,7 +158,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 
 | ファイル | テスト内容 |
 |---------|-----------|
-| `src/client/__tests__/unit/composables/add-views.test.ts` | Mi, Tag, Nlog, URLog, Lantana, TimeIs, KC の追加ビュー Composable。必須の欄のエラーは保存を押したあとだけ欄の下に出し、入力・リセット・行の追加で消えること（Text・Notification も含む8画面〔コード由来〕） |
+| `src/client/__tests__/unit/composables/add-views.test.ts` | Mi, Tag, Nlog, URLog, Lantana, TimeIs, KC の追加ビュー Composable。必須の欄のエラーは保存を押したあとだけ欄の下に出し、入力・リセット・行の追加で消えること（Text・Notification も含む8画面） |
 | `src/client/__tests__/unit/composables/edit-views.test.ts` | Kmemo, Mi, Nlog, URLog, TimeIs, Lantana, KC の編集ビュー Composable |
 | `src/client/__tests__/unit/composables/tx-bundle-views.test.ts` | tx でまとめる保存経路のうち直接テストが無かった5画面（リポスト作成・リポストタスク追加/編集・リポスト編集・ファイル記録の編集）。書き込み（tx_id 付き）→ commit_tx → registered_kyou / updated_kyou の順、失敗時は discard_tx して何も emit しないこと、変更なしは何も書かないこと |
 | `src/client/__tests__/unit/composables/shared-mi-view-dialog.test.ts` | 共有ページのダイアログホスト。開いた直後に取り直さないこと（rykv / mi / dashboard と同じ決まり）、closed で該当ダイアログだけ閉じること。最後の予定より後の日・0件・途中の日を押したときの一覧の移動 |
