@@ -57,6 +57,8 @@ Go `testing` パッケージ
 | ファイル | テスト内容 |
 |---------|-----------|
 | `find/find_query_test.go` | FindQuery ビルダー（ゲートヘルパ、`null` とキー欠落と `[]` の復元差、MiCheckState/MiSortType enum を JSON にして読み戻せること、nil日付、データ型フィルタ） |
+| `find/find_query_combination_test.go` | 条件の組み合わせ（`and` / `or` / `not`）の検査（空の配列・深さ・数）、中の条件へ渡す指定、全体の期間、期間の端（ADR-0134） |
+| `semantic_search/combine_test.go` | 条件ごとの意味検索の結果を合わせる（近さは高いほう・未作成は記録の重複を除く・目盛りの違う近さは順位にそろえる。ADR-0134） |
 | `find/find_query_legacy_json_test.go` | 旧形式（`use_*` フラグ入り）JSON の新形式への変換。無効化・有効化・打刻グループの従属、ネスト構造、何度変換しても同じ結果になること、数値精度、不正なJSON |
 | `find/client_find_query_json_test.go` | 画面が保存した条件を読む `ParseClientFindQueryJSON`。`testdata/keywords.json` の表のとおりに語と除外語へ分けること（画面側の `find-kyou-query.test.ts` と同じ表）、`keywords` の無い条件・空の条件・使っていない条件を変えないこと（ADR-0119） |
 | `find/period_of_time_test.go` | 時間帯フィルタの秒を2通りに解釈する境界（0..86399 はその日の何秒目か、86400以上は絶対epoch秒としてローカル時分秒へ変換） |

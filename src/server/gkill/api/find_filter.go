@@ -37,7 +37,20 @@ func containsNoTags(tags []string) bool {
 type FindFilter struct {
 }
 
+// FindKyous は findQuery に合う記録を、並べ替えて返す。
 func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string, gkillDAOManager *dao.GkillDAOManager, findQuery *find.FindQuery) ([]reps.Kyou, []*message.GkillError, error) {
+	return f.FindKyousWithResultFilter(ctx, userID, device, gkillDAOManager, findQuery, nil)
+}
+
+// ResultFilter は、FindQuery では表せない絞り込み（MCP の create_apps など）。残す記録を返す。kyous はその場で書き換えてよい。
+type ResultFilter func(ctx context.Context, kyous []reps.Kyou) ([]reps.Kyou, error)
+
+// FindKyousWithResultFilter は FindKyous と同じ検索をする。条件を組み合わせているときは、意味検索の手前で filter も掛ける
+// （後から掛けると、除外される記録が semantic_top_k などの枠を使ってしまう）。
+//
+// **filter は、返す結果の全部には掛からない。** 意味検索を使わない条件の結果はそのまま返るので、
+// 呼び出し側が、返った結果にもう一度掛けること。
+func (f *FindFilter) FindKyousWithResultFilter(ctx context.Context, userID string, device string, gkillDAOManager *dao.GkillDAOManager, findQuery *find.FindQuery, filter ResultFilter) ([]reps.Kyou, []*message.GkillError, error) {
 	// 検索語の正規化（前後の空白を取り除き、空になった語を捨てる）は Kyou 検索の入口であるここで1回だけ行う。
 	// 空文字の語を通すと SQL の LIKE '%%' が全件に一致し、除外語なら全件が消える。
 	// 画面のパーサは空語を作らないが、MCP や API を直接呼び出すと届く。
@@ -48,6 +61,93 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 		return nil, nil, fmt.Errorf("error at validate find query: %w", err)
 	}
 
+	if findQuery.HasCombination() {
+		return f.findCombinedKyous(ctx, userID, device, gkillDAOManager, findQuery, filter)
+	}
+
+	findKyouContext, gkillErr, err := f.findOneCondition(ctx, userID, device, gkillDAOManager, findQuery)
+	if err != nil {
+		return nil, gkillErr, err
+	}
+
+	// 意味検索は最後に掛ける。「近いほうから何件」で切る指定（SemanticTopK）があるので、先に掛けると、
+	// 後の絞り込み（タグ・非表示タグ・地図など）で除外される記録が件数の枠を使ってしまう。
+	var semanticResult *semantic_search.Result
+	if findQuery.HasSemanticFilter() {
+		semanticResult, err = SearchBySemantic(ctx, userID, device, gkillDAOManager, findKyouContext.Repositories, findQuery, func(yield func(*reps.Kyou) bool) {
+			for _, kyous := range findKyouContext.MatchKyousCurrent {
+				for i := range kyous {
+					if !yield(&kyous[i]) {
+						return
+					}
+				}
+			}
+		}, false)
+		if err != nil {
+			return nil, nil, err
+		}
+		// 意味で選ぶのは記録であって時刻ではないので、打刻の開始と終了のように何行もある記録も1行にする。
+		selected := make(map[string][]reps.Kyou, len(semanticResult.Matches))
+		for id := range semanticResult.Matches {
+			if kyous := findKyouContext.MatchKyousCurrent[id]; len(kyous) != 0 {
+				selected[id] = []reps.Kyou{slices.MinFunc(kyous, compareSemanticRows)}
+			}
+		}
+		findKyouContext.MatchKyousCurrent = selected
+		findKyouContext.phaseTimer.Mark("semantic")
+	}
+
+	if gkillErr, err := f.finishResultKyous(ctx, findKyouContext, semanticResult); err != nil {
+		return nil, gkillErr, err
+	}
+	findKyouContext.logDone(ctx)
+	return findKyouContext.ResultKyous, findKyouContext.parallelGkillErrs, nil
+}
+
+// finishResultKyous は、残った記録（MatchKyousCurrent）を1つの列にして並べ替え、ResultKyous に入れる。
+func (f *FindFilter) finishResultKyous(ctx context.Context, findKyouContext *FindKyouContext, semanticResult *semantic_search.Result) ([]*message.GkillError, error) {
+	// 先に総数を数えてから確保する。事前確保しないと数十万件で二十回近い再確保が起き、
+	// そのたびに確保済みぶん(最終的に百MB級)をコピーし直すことになる。
+	// マップをもう1周するほうが遥かに安い。
+	totalResultKyouCount := 0
+	for _, kyous := range findKyouContext.MatchKyousCurrent {
+		totalResultKyouCount += len(kyous)
+	}
+	findKyouContext.ResultKyous = slices.Grow(findKyouContext.ResultKyous, totalResultKyouCount)
+	for _, kyous := range findKyouContext.MatchKyousCurrent {
+		findKyouContext.ResultKyous = append(findKyouContext.ResultKyous, kyous...)
+	}
+	findKyouContext.phaseTimer.Mark("post_filters")
+
+	gkillErr, err := f.sortResultKyous(ctx, findKyouContext)
+	if err != nil {
+		err = fmt.Errorf("error at sort result kyous: %w", err)
+		return gkillErr, err
+	}
+	slog.Log(ctx, gkill_log.Trace, "finish sortResultKyous", "CurrentMatchKyous", findKyouContext.MatchKyousCurrent)
+	if sortType := findKyouContext.ParsedFindQuery.EffectiveSortType(); sortType != find.KyouSortRelatedTimeDesc {
+		SortKyous(findKyouContext.ResultKyous, sortType, semanticResult)
+	}
+	findKyouContext.phaseTimer.Mark("sort")
+	return nil, nil
+}
+
+// logDone は、検索1回の処理ごとの所要時間を1行で出す。
+func (c *FindKyouContext) logDone(ctx context.Context) {
+	// 検索語やタグ名は載せない（利用者の入力。件数だけ）
+	c.phaseTimer.Log(ctx, "find_kyous done",
+		"match_reps", len(c.MatchReps),
+		"pruned_reps", c.prunedReps,
+		"has_words", c.ParsedFindQuery.HasWordFilter(),
+		"has_semantic", c.ParsedFindQuery.HasSemanticFilter(),
+		"text_hits", len(c.MatchTexts),
+		"results", len(c.ResultKyous),
+		"slow_reps", c.repStat.SlowRepsSummary())
+}
+
+// findOneCondition は、組み合わせていない1つの条件（findQuery.And / Or は見ない）に合う記録を MatchKyousCurrent に入れて返す。
+// findQuery は正規化と検査を済ませたもの。意味検索と並べ替えはまだ掛けない（呼び出し側が最後に掛ける）。
+func (f *FindFilter) findOneCondition(ctx context.Context, userID string, device string, gkillDAOManager *dao.GkillDAOManager, findQuery *find.FindQuery) (*FindKyouContext, []*message.GkillError, error) {
 	// ReKyou/MiReKyouのターゲット解決を1検索の中で使い回すためのメモ。
 	// 委譲が入れ子になっていて、同じqueryでの解決が何度も走る。
 	// メモが無くても各repは今までどおり自前で解決するので、
@@ -59,7 +159,7 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 	ctx, repStat := reps.WithFindKyousStat(ctx)
 	phaseTimer := NewSearchPhaseTimer()
 
-	findKyouContext := &FindKyouContext{phaseTimer: phaseTimer}
+	findKyouContext := &FindKyouContext{phaseTimer: phaseTimer, repStat: repStat}
 
 	// QueryをContextに入れる
 	findKyouContext.UserID = userID
@@ -103,7 +203,7 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 	slog.Log(ctx, gkill_log.Trace, "finish selectMatchRepsFromQuery")
 	// MCP の data_types を出しえない rep を外す（RepSelectionDataTypes が nil なら何もしない）。
 	// rep の選択（rep_types・rep名）が済んだ後に掛けるので、選択の意味は変わらない
-	prunedReps := pruneMatchRepsByDataTypes(ctx, findKyouContext)
+	findKyouContext.prunedReps = pruneMatchRepsByDataTypes(ctx, findKyouContext)
 	if findKyouContext.ParsedFindQuery.UpdateCache {
 		gkillErr, err = f.updateCache(ctx, findKyouContext)
 		if err != nil {
@@ -233,8 +333,8 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 		return nil, gkillErr, err
 	}
 	// 並列取得で回収したGkillErrorは後続ステップのgkillErr代入で上書きされるため、
-	// 別の変数に保持して成功時にも返す(以前は最後のreturnが常にnilを返し、エラーが失われていた)
-	parallelGkillErrs := gkillErr
+	// 別の欄に保持して成功時にも返す(以前は最後のreturnが常にnilを返し、エラーが失われていた)
+	findKyouContext.parallelGkillErrs = gkillErr
 	phaseTimer.Mark("prefetch")
 
 	// TimeIs取得
@@ -349,70 +449,8 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 		return nil, gkillErr, err
 	}
 	slog.Log(ctx, gkill_log.Trace, "finish refilterOverriddenKyousForMi", "CurrentMatchKyous", findKyouContext.MatchKyousCurrent)
-
-	// 意味検索は最後に掛ける。「近いほうから何件」で切る指定（SemanticTopK）があるので、先に掛けると、
-	// 後の絞り込み（タグ・非表示タグ・地図など）で除外される記録が件数の枠を使ってしまう。
-	var semanticResult *semantic_search.Result
-	if findQuery.HasSemanticFilter() {
-		phaseTimer.Mark("post_filters")
-		semanticResult, err = SearchBySemantic(ctx, userID, device, gkillDAOManager, findKyouContext.Repositories, findQuery, func(yield func(*reps.Kyou) bool) {
-			for _, kyous := range findKyouContext.MatchKyousCurrent {
-				for i := range kyous {
-					if !yield(&kyous[i]) {
-						return
-					}
-				}
-			}
-		})
-		if err != nil {
-			return nil, nil, err
-		}
-		// 意味で選ぶのは記録であって時刻ではないので、打刻の開始と終了のように何行もある記録も1行にする。
-		selected := make(map[string][]reps.Kyou, len(semanticResult.Matches))
-		for id := range semanticResult.Matches {
-			if kyous := findKyouContext.MatchKyousCurrent[id]; len(kyous) != 0 {
-				selected[id] = []reps.Kyou{slices.MinFunc(kyous, compareSemanticRows)}
-			}
-		}
-		findKyouContext.MatchKyousCurrent = selected
-		phaseTimer.Mark("semantic")
-	}
-
-	// 先に総数を数えてから確保する。事前確保しないと数十万件で二十回近い再確保が起き、
-	// そのたびに確保済みぶん(最終的に百MB級)をコピーし直すことになる。
-	// マップをもう1周するほうが遥かに安い。
-	totalResultKyouCount := 0
-	for _, kyous := range findKyouContext.MatchKyousCurrent {
-		totalResultKyouCount += len(kyous)
-	}
-	findKyouContext.ResultKyous = slices.Grow(findKyouContext.ResultKyous, totalResultKyouCount)
-	for _, kyous := range findKyouContext.MatchKyousCurrent {
-		findKyouContext.ResultKyous = append(findKyouContext.ResultKyous, kyous...)
-	}
 	phaseTimer.Mark("post_filters")
-
-	gkillErr, err = f.sortResultKyous(ctx, findKyouContext)
-	if err != nil {
-		err = fmt.Errorf("error at sort result kyous: %w", err)
-		return nil, gkillErr, err
-	}
-	slog.Log(ctx, gkill_log.Trace, "finish sortResultKyous", "CurrentMatchKyous", findKyouContext.MatchKyousCurrent)
-	if sortType := findQuery.EffectiveSortType(); sortType != find.KyouSortRelatedTimeDesc {
-		SortKyous(findKyouContext.ResultKyous, sortType, semanticResult)
-	}
-	phaseTimer.Mark("sort")
-
-	// 検索語やタグ名は載せない（利用者の入力。件数だけ）
-	phaseTimer.Log(ctx, "find_kyous done",
-		"match_reps", len(findKyouContext.MatchReps),
-		"pruned_reps", prunedReps,
-		"has_words", findQuery.HasWordFilter(),
-		"has_semantic", findQuery.HasSemanticFilter(),
-		"text_hits", len(findKyouContext.MatchTexts),
-		"results", len(findKyouContext.ResultKyous),
-		"slow_reps", repStat.SlowRepsSummary())
-
-	return findKyouContext.ResultKyous, parallelGkillErrs, nil
+	return findKyouContext, nil, nil
 }
 
 func (f *FindFilter) getRepositories(ctx context.Context, userID string, device string, gkillDAOManager *dao.GkillDAOManager, findCtx *FindKyouContext) ([]*message.GkillError, error) {

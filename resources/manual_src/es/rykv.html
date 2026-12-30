@@ -99,6 +99,23 @@
     <li>También puede descargar cada archivo. Los archivos demasiado grandes no se pueden abrir, y se le indica.</li>
   </ul>
 
+  <h3 id="combine">Buscar combinando varias condiciones</h3>
+  <p>Puede reunir en una sola columna registros encontrados con condiciones distintas, por ejemplo «los registros de viajes de enero a marzo o las fotos de agosto».</p>
+  <ol>
+    <li>En la parte superior de la barra lateral, marque «Varias condiciones». La condición actual pasa a ser «Condición 1» y su copia, «Condición 2». A partir de la tercera, pulse «Condición» para añadirla.</li>
+    <li>Pulse «Condición 1» o «Condición 2» para seleccionarla y cambie abajo la palabra clave, las etiquetas, el periodo, etc. Solo cambia la condición seleccionada.</li>
+    <li>Elija «Or» (registros que cumplen alguna condición) o «And» (registros que cumplen todas).</li>
+    <li>Si la búsqueda no empieza sola, pulse «Buscar».</li>
+  </ol>
+  <ul>
+    <li>Pulse «Not» para obtener los registros que no cumplen esa condición. Por ejemplo, elija «And», ponga «viaje» en la condición 1 y la etiqueta «foto» en la condición 2, y pulse «Not» en la condición 2: obtendrá los registros de viaje sin la etiqueta de foto. El «Not» de un grupo se aplica a todo el grupo. El periodo forma parte de la condición, así que los registros fuera del periodo cuentan como registros que no la cumplen.</li>
+    <li>Con «Grupo», o con «Agrupar» en el menú «&#8942;» junto a una condición, también puede buscar cosas como «viaje o viaje de trabajo» y además «Tokio o Kioto».</li>
+    <li>En el menú «&#8942;» también puede duplicar o eliminar una condición. Cuando solo queda una, la casilla se desmarca y se vuelve a una única condición.</li>
+    <li>Si desmarca la casilla, solo se busca con la condición seleccionada. Al marcarla de nuevo, vuelve la combinación anterior.</li>
+    <li>El orden y la vista de imágenes se aplican a toda la columna. Si alguna condición busca por significado o similitud y ordena por cercanía, los registros que solo cumplen las demás condiciones quedan al final.</li>
+    <li>Se pueden combinar hasta 16 condiciones. Cuantas más haya, más tarda la búsqueda.</li>
+  </ul>
+
   <h3 id="meaning">Quiero buscar registros de significado parecido</h3>
   <p>Si elige «Significado» en «Palabra clave», puede encontrar registros de contenido parecido aunque no contengan las mismas palabras. Todo se calcula en el ordenador donde funciona gkill y no se envía ningún registro. Está pensado para registros escritos en japonés; con registros en otros idiomas puede que no encuentre lo que busca.</p>
   <p>Antes de usarlo, prepárelo en el ordenador donde funciona gkill.</p>
@@ -263,6 +280,10 @@
     <tr>
       <th>Encabezado</th>
       <th>Cómo filtra</th>
+    </tr>
+    <tr>
+      <td>Varias condiciones</td>
+      <td>Márquela para crear varias condiciones y únalas con «Or» o «And». Los apartados de abajo muestran el contenido de la condición seleccionada (vea arriba «<a href="#combine">Buscar combinando varias condiciones</a>»).</td>
     </tr>
     <tr>
       <td>Palabra clave</td>

@@ -690,7 +690,7 @@ func TestGetKyousMCPWithSemanticText(t *testing.T) {
 	page := getKyousMCP(t, s.tsURL, s.sessionID, arguments, map[string]any{"limit": 1})
 	want := req_res.SemanticSearchMCPDTO{
 		Status: "ok", Model: tinySemanticModelVersion, CandidateRecords: 36, PreparedRecords: 35, NoTextRecords: 1,
-		MatchedTexts: 35, MatchedRecords: 35, BestScore: page.Kyous[0].SemanticScore, MinScore: semantic_search.DefaultMinScore,
+		MatchedTexts: 35, MatchedRecords: 35, BestScore: page.Kyous[0].SemanticScore, MinScore: new(semantic_search.DefaultMinScore),
 	}
 	if !reflect.DeepEqual(page.SemanticSearch, &want) {
 		t.Errorf("semantic_search = %+v, want %+v", page.SemanticSearch, want)

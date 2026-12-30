@@ -1,6 +1,7 @@
 'use strict'
 
 import type { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
+import { list_conditions_for_new_tags } from '@/classes/api/find_query/find-query-tree'
 import { collect_inited_tag_names } from '@/classes/api/find_query/collect-inited-tag-names'
 import type { TagStructElementData } from '@/classes/datas/config/tag-struct-element-data'
 import { is_struct_container_node } from '@/pages/views/foldable-struct-model'
@@ -70,7 +71,8 @@ export function reconcile_saved_column_tags(
     const inited_tag_names = collect_inited_tag_names(tag_struct)
     const known_tag_names = known.kind === 'snapshot' ? new Set(known.tag_names) : null
     let changed = false
-    for (const query of querys) {
+    // 条件を組み合わせた列では、タグの条件は中の1つずつが持つ
+    for (const query of querys.flatMap(list_conditions_for_new_tags)) {
         if (query.tags === null || query.tags_and) {
             continue
         }

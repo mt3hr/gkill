@@ -7,6 +7,7 @@ package mcp
 // 検証の順序・文言・正規化後のキー順をそのままコピーしている。
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -138,7 +139,36 @@ var noHiddenKeys = NewStringSet()
 
 // NormalizeKyouQuery は gkill_get_kyous の query を検証して正規化する。
 func NormalizeKyouQuery(query any) (*jsonobj.Object, error) {
-	source, err := AssertObject(query, "query")
+	normalized, err := normalizeKyouCondition(query, "query")
+	if err != nil {
+		return nil, err
+	}
+	if normalized.Value("sort_type") == "semantic_score" && !hasSemanticCondition(normalized) {
+		return nil, InvalidArgument("query.sort_type", "semantic_score requires query.semantic_text or query.similar_kyou_id: without one of them there is no score to sort by", "semantic_score")
+	}
+	normalized.Set("only_latest_data", true)
+	return normalized, nil
+}
+
+// hasSemanticCondition は、query か、組み合わせた条件のどれかが意味検索・類似検索をするかを返す。
+func hasSemanticCondition(normalized *jsonobj.Object) bool {
+	if normalized.Has("semantic_text") || normalized.Has("similar_kyou_id") {
+		return true
+	}
+	for _, key := range KyousQueryCombinationFields {
+		conditions, _ := normalized.Array(key)
+		for _, condition := range conditions {
+			if object, ok := condition.(*jsonobj.Object); ok && hasSemanticCondition(object) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// normalizeKyouCondition は、query と、その and / or の中の条件をそろえる。path は条件の場所（"query" や "query.or[0]"）。
+func normalizeKyouCondition(query any, path string) (*jsonobj.Object, error) {
+	source, err := AssertObject(query, path)
 	if err != nil {
 		return nil, err
 	}
@@ -146,15 +176,29 @@ func NormalizeKyouQuery(query any) (*jsonobj.Object, error) {
 	disabledLegacyFlags := []string{}
 
 	// 未定義のキーは全部集めて1回でエラーにする。廃止済み（only_latest_data / use_*）は受け付けるが allowed には載せない（ADR-0620）。
-	if err := AssertKnownKeys(source, KyousQueryAllFields, "query", DeprecatedQueryFields.Union(LegacyUseFlagKeys)); err != nil {
+	if err := AssertKnownKeys(source, KyousQueryAllFields, path, DeprecatedQueryFields.Union(LegacyUseFlagKeys)); err != nil {
 		return nil, err
 	}
 
 	for _, key := range source.Keys() {
 		value := source.Value(key)
-		field := "query." + key
+		field := path + "." + key
 		// null はキー欠落と同義（フィルタ未使用）。
 		if value == nil {
+			continue
+		}
+		if path != "query" && KyousQueryOuterOnlyFields.Has(key) {
+			return nil, InvalidArgument(field, "write it on the outer query: it applies to the whole search, not to one condition of and / or", value)
+		}
+		if path == "query" && KyousQueryInnerOnlyFields.Has(key) {
+			return nil, InvalidArgument(field, "write it on a condition inside query.and / query.or, for example {\"and\":[{\"tags\":[\"photo\"],\"not\":true}]}", value)
+		}
+		if slices.Contains(KyousQueryCombinationFields, key) {
+			conditions, err := normalizeKyouConditions(value, field)
+			if err != nil {
+				return nil, err
+			}
+			normalized.Set(key, conditions)
 			continue
 		}
 		if LegacyUseFlagKeys.Has(key) {
@@ -293,22 +337,43 @@ func NormalizeKyouQuery(query any) (*jsonobj.Object, error) {
 		end, _ := jsDateParseMillis(jsString(normalized.Value("calendar_end_time")))
 		if start > end {
 			return nil, InvalidArgument(
-				"query.calendar_start_time",
-				"must not be after query.calendar_end_time ("+jsString(normalized.Value("calendar_end_time"))+"); an inverted range silently matches nothing",
+				path+".calendar_start_time",
+				"must not be after "+path+".calendar_end_time ("+jsString(normalized.Value("calendar_end_time"))+"); an inverted range silently matches nothing",
 				normalized.Value("calendar_start_time"),
 			)
 		}
 	}
 
-	if err := assertMapFilterComplete(normalized); err != nil {
+	if err := assertMapFilterComplete(normalized, path); err != nil {
 		return nil, err
 	}
-	if err := assertSemanticOptionsHaveText(normalized); err != nil {
+	if err := assertSemanticOptionsHaveText(normalized, path); err != nil {
 		return nil, err
 	}
 
-	normalized.Set("only_latest_data", true)
+	// 全体の指定なので、いちばん外側にだけ付ける（NormalizeKyouQuery）
+	normalized.Delete("only_latest_data")
 	return normalized, nil
+}
+
+// normalizeKyouConditions は、and / or の配列をそろえる。入れ子の深さと条件の数の上限は gkill が確かめる。
+func normalizeKyouConditions(value any, field string) ([]any, error) {
+	items, ok := jsonobj.AsArray(value)
+	if !ok {
+		return nil, InvalidArgument(field, "must be an array of query objects", value)
+	}
+	if len(items) == 0 {
+		return nil, InvalidArgument(field, "must have at least one condition (omit "+field+" when it is not used)", value)
+	}
+	conditions := make([]any, len(items))
+	for i, item := range items {
+		condition, err := normalizeKyouCondition(item, fmt.Sprintf("%s[%d]", field, i))
+		if err != nil {
+			return nil, err
+		}
+		conditions[i] = condition
+	}
+	return conditions, nil
 }
 
 func int64sToAny(items []int64) []any {
@@ -321,36 +386,33 @@ func int64sToAny(items []int64) []any {
 
 // assertSemanticOptionsHaveText は、意味検索の指定が semantic_text も similar_kyou_id も無しで届いたら断る。
 // そのまま通すと、指定が無視されたふつうの検索の結果を、近いものだけが返ったと読まれる。
-func assertSemanticOptionsHaveText(normalized *jsonobj.Object) error {
+func assertSemanticOptionsHaveText(normalized *jsonobj.Object, path string) error {
 	if targets, ok := normalized.Array("semantic_targets"); ok {
 		for _, target := range targets {
 			if !SemanticTargets.Has(jsString(target)) {
-				return InvalidArgument("query.semantic_targets", "must be one of: "+SemanticTargets.Join(", "), target)
+				return InvalidArgument(path+".semantic_targets", "must be one of: "+SemanticTargets.Join(", "), target)
 			}
 		}
 	}
 	if normalized.Has("semantic_text") && normalized.Has("similar_kyou_id") {
-		return InvalidArgument("query.similar_kyou_id", "cannot be combined with query.semantic_text: pass one of them", normalized.Value("similar_kyou_id"))
+		return InvalidArgument(path+".similar_kyou_id", "cannot be combined with "+path+".semantic_text: pass one of them", normalized.Value("similar_kyou_id"))
 	}
 	if normalized.Has("semantic_text") || normalized.Has("similar_kyou_id") {
 		if normalized.Has("semantic_diversity") && !normalized.Has("semantic_top_k") {
-			return InvalidArgument("query.semantic_diversity", "requires query.semantic_top_k: without a limit every record is returned and there is nothing to choose between", normalized.Value("semantic_diversity"))
+			return InvalidArgument(path+".semantic_diversity", "requires "+path+".semantic_top_k: without a limit every record is returned and there is nothing to choose between", normalized.Value("semantic_diversity"))
 		}
 		return nil
 	}
 	for _, key := range []string{"semantic_min_score", "semantic_image_min_score", "semantic_top_k", "semantic_max_per_text", "semantic_diversity", "semantic_targets"} {
 		if normalized.Has(key) {
-			return InvalidArgument("query."+key, "requires query.semantic_text or query.similar_kyou_id: it only applies to a search by meaning", normalized.Value(key))
+			return InvalidArgument(path+"."+key, "requires "+path+".semantic_text or "+path+".similar_kyou_id: it only applies to a search by meaning", normalized.Value(key))
 		}
-	}
-	if normalized.Value("sort_type") == "semantic_score" {
-		return InvalidArgument("query.sort_type", "semantic_score requires query.semantic_text or query.similar_kyou_id: without one of them there is no score to sort by", "semantic_score")
 	}
 	return nil
 }
 
 // assertMapFilterComplete は地図条件の3値が揃っていることと値の範囲を検査する（ADR-0625）。
-func assertMapFilterComplete(normalized *jsonobj.Object) error {
+func assertMapFilterComplete(normalized *jsonobj.Object, path string) error {
 	fields := []string{"map_latitude", "map_longitude", "map_radius"}
 	present := []string{}
 	missing := []string{}
@@ -367,10 +429,10 @@ func assertMapFilterComplete(normalized *jsonobj.Object) error {
 	if len(present) != len(fields) {
 		qualified := make([]string, len(present))
 		for i, field := range present {
-			qualified[i] = "query." + field
+			qualified[i] = path + "." + field
 		}
 		return InvalidArgument(
-			"query."+missing[0],
+			path+"."+missing[0],
 			"is required when "+strings.Join(qualified, " / ")+" is set: the map filter activates only "+
 				"with all three of map_latitude, map_longitude and map_radius (meters); with any of them missing gkill silently "+
 				"ignores the location condition and returns the unfiltered result. Missing: "+strings.Join(missing, ", "),
@@ -381,14 +443,14 @@ func assertMapFilterComplete(normalized *jsonobj.Object) error {
 	longitude, _ := jsonobj.ToFloat(normalized.Value("map_longitude"))
 	radius, _ := jsonobj.ToFloat(normalized.Value("map_radius"))
 	if latitude < -90 || latitude > 90 {
-		return InvalidArgument("query.map_latitude", "must be between -90 and 90 (degrees)", normalized.Value("map_latitude"))
+		return InvalidArgument(path+".map_latitude", "must be between -90 and 90 (degrees)", normalized.Value("map_latitude"))
 	}
 	if longitude < -180 || longitude > 180 {
-		return InvalidArgument("query.map_longitude", "must be between -180 and 180 (degrees)", normalized.Value("map_longitude"))
+		return InvalidArgument(path+".map_longitude", "must be between -180 and 180 (degrees)", normalized.Value("map_longitude"))
 	}
 	if !(radius > 0) {
 		return InvalidArgument(
-			"query.map_radius",
+			path+".map_radius",
 			"must be greater than 0 (meters); gkill silently skips the map filter for a radius of 0 or less",
 			normalized.Value("map_radius"),
 		)

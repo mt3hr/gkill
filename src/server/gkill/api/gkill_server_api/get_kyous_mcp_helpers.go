@@ -8,10 +8,12 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/url"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api"
@@ -65,6 +67,14 @@ func encodeSortedMCPCursor(last *reps.Kyou, sortType find.KyouSortType, result *
 func semanticCursorConditions(result *semantic_search.Result) string {
 	if result == nil {
 		return ""
+	}
+	if result.Conditions != nil {
+		// 組み合わせた条件は、場所と条件ごとの値を並べる
+		others := []string{}
+		for _, condition := range result.Conditions {
+			others = append(others, condition.Path, semanticCursorConditions(condition.Result))
+		}
+		return kyou_cursor.ConditionsOf(kyou_cursor.SemanticConditions{Others: others})
 	}
 	return kyou_cursor.ConditionsOf(kyou_cursor.SemanticConditions{
 		Text: result.Options.Text, Model: result.ModelVersion,
@@ -199,6 +209,33 @@ func (g *GkillServerAPI) revalidateMiEntriesAgainstOriginalWindow(ctx context.Co
 		}
 	}
 	return out, nil
+}
+
+// applyMCPRequestFilters は、リクエスト側の絞り込み（data_types・create_apps・update_apps・num_min / num_max・idf_kinds）を
+// 全部掛ける。kyous はその場で書き換える。エラーのときは、失敗した絞り込みの名前も返す。
+func applyMCPRequestFilters(ctx context.Context, repositories *reps.GkillRepositories, kyous []reps.Kyou, request *req_res.GetKyousMCPRequest) (filtered []reps.Kyou, warnings []string, failedFilter string, err error) {
+	// data_types のエンティティ名（timeis / mi / mirekyou）は検索結果での data_type 名へ展開してから比較する。
+	// 警告側（collectMCPUnknownValueWarnings）には展開前の値を渡す（expandMCPDataTypes のコメント）。
+	kyous = applyMCPDataTypesFilter(kyous, expandMCPDataTypes(request.DataTypes))
+	kyous = applyMCPCreateAppsFilter(kyous, request.CreateApps)
+	kyous = applyMCPUpdateAppsFilter(kyous, request.UpdateApps)
+	if request.NumMin != nil || request.NumMax != nil {
+		var numWarnings []string
+		kyous, numWarnings, err = applyMCPNumFilter(ctx, repositories, kyous, request.NumMin, request.NumMax)
+		warnings = append(warnings, numWarnings...)
+		if err != nil {
+			return nil, warnings, "num filter", err
+		}
+	}
+	if request.IDFKinds != nil {
+		var kindWarnings []string
+		kyous, kindWarnings, err = applyMCPIDFKindsFilter(ctx, repositories, kyous, request.IDFKinds)
+		warnings = append(warnings, kindWarnings...)
+		if err != nil {
+			return nil, warnings, "idf_kinds filter", err
+		}
+	}
+	return kyous, warnings, "", nil
 }
 
 // applyMCPDataTypesFilter は DTO の data_type 文字列（mi_create / claude_conversation 等）の
@@ -832,14 +869,36 @@ func expandMCPDataTypes(dataTypes []string) []string {
 //
 // 渡す kyous はリクエストレベル絞り込み（data_types / num / idf_kinds）の**前**の結果。
 // 絞り込みで除外された ID まで「一致なし」と言うと、data_types を付けた瞬間に大量の誤警告になる。
-func collectMCPUnmatchedIDWarnings(query *find.FindQuery, kyous []reps.Kyou) []string {
-	if query == nil || len(query.IDs) == 0 {
+//
+// 組み合わせた条件の ids も、条件ごとに見る。foundIDs は、kyous のほかに見つかっていた記録の ID
+// （意味検索で除外されたもの。それは「一致なし」ではない）。
+func collectMCPUnmatchedIDWarnings(query *find.FindQuery, kyous []reps.Kyou, foundIDs map[string]struct{}) []string {
+	if query == nil || !query.HasIDsInAny() {
 		return nil
 	}
-	found := make(map[string]struct{}, len(kyous))
+	found := make(map[string]struct{}, len(kyous)+len(foundIDs))
+	maps.Copy(found, foundIDs)
 	for _, kyou := range kyous {
 		found[kyou.ID] = struct{}{}
 	}
+	warnings := []string{}
+	// Not を付けた条件の ID は、除いたので結果に無いのが正しい
+	query.WalkPositive(func(path string, condition *find.FindQuery) {
+		warnings = append(warnings, unmatchedIDWarnings(mcpQueryPath(path), condition, found)...)
+	})
+	return warnings
+}
+
+// mcpQueryPath は、組み合わせた条件の場所（find.FindQuery.Walk の path）を、利用者が書いた引数の名前にする。
+func mcpQueryPath(path string) string {
+	if path == "" {
+		return "query"
+	}
+	return "query." + path
+}
+
+// unmatchedIDWarnings は、1つの条件の ids のうち found に無いものを警告にする。
+func unmatchedIDWarnings(queryPath string, query *find.FindQuery, found map[string]struct{}) []string {
 	requested := uniqueStringsInOrder(query.IDs)
 	missing := make([]string, 0)
 	for _, id := range requested {
@@ -858,22 +917,28 @@ func collectMCPUnmatchedIDWarnings(query *find.FindQuery, kyous []reps.Kyou) []s
 		suffix = fmt.Sprintf(" (and %d more)", len(missing)-listLimit)
 	}
 	return []string{fmt.Sprintf(
-		"query.ids: %d of %d requested id(s) matched nothing: %s%s. "+
+		"%s.ids: %d of %d requested id(s) matched nothing: %s%s. "+
 			"An id matches nothing when it does not exist, when its latest version is deleted "+
 			"(query.include_deleted_data opens those), or when the other query conditions exclude it — "+
 			"the search cannot tell these apart",
-		len(missing), len(requested), strings.Join(listed, ", "), suffix)}
+		queryPath, len(missing), len(requested), strings.Join(listed, ", "), suffix)}
 }
 
 // semanticSearchWarnings は、意味検索で探せなかった・探し切れなかったことを伝える文を返す。
 // どちらも結果だけでは「近い記録が無い」と区別が付かない。
 func semanticSearchWarnings(result *semantic_search.Result) []string {
-	if result == nil {
-		return nil
+	warnings := []string{}
+	for _, condition := range result.EachCondition() {
+		warnings = append(warnings, semanticConditionWarnings(mcpQueryPath(condition.Path), condition.Result)...)
 	}
-	condition := "query.semantic_text"
+	return warnings
+}
+
+// semanticConditionWarnings は、1つの条件の semanticSearchWarnings。
+func semanticConditionWarnings(queryPath string, result *semantic_search.Result) []string {
+	condition := queryPath + ".semantic_text"
 	if result.Options.SimilarKyouID != nil {
-		condition = "query.similar_kyou_id"
+		condition = queryPath + ".similar_kyou_id"
 	}
 	switch result.Status {
 	case semantic_search.StatusDisabled:
@@ -888,7 +953,7 @@ func semanticSearchWarnings(result *semantic_search.Result) []string {
 		return []string{condition + ": nothing was searched because that record is not prepared for searching by meaning yet. " +
 			"The user can prepare it with the gkill_server generate_semantic_cache command"}
 	case semantic_search.StatusSimilarKyouNotSearchable:
-		return []string{condition + ": nothing was searched because that record has no text, file or image to compare (for example a mood value), or not for query.semantic_targets"}
+		return []string{condition + ": nothing was searched because that record has no text, file or image to compare (for example a mood value), or not for " + queryPath + ".semantic_targets"}
 	}
 	warnings := []string{}
 	if result.PendingRecords != 0 {
@@ -897,11 +962,11 @@ func semanticSearchWarnings(result *semantic_search.Result) []string {
 	}
 	if result.Status == semantic_search.StatusBelowMinScore && result.BestScore != nil {
 		warnings = append(warnings, fmt.Sprintf("%s: no record reached the score threshold %v; the closest one scored %v. "+
-			"Nothing close enough was found - pass a lower query.semantic_min_score only to look at what was nearest", condition, result.Options.MinScore, *result.BestScore))
+			"Nothing close enough was found - pass a lower %s.semantic_min_score only to look at what was nearest", condition, result.Options.MinScore, *result.BestScore, queryPath))
 	}
 	for _, target := range result.Targets {
 		if target.Status == semantic_search.StatusModelUnavailable && slices.Contains(result.Options.Targets, target.Target) {
-			warnings = append(warnings, fmt.Sprintf("query.semantic_targets: %q was not searched because its model is not installed on this gkill server", target.Target))
+			warnings = append(warnings, fmt.Sprintf("%s.semantic_targets: %q was not searched because its model is not installed on this gkill server", queryPath, target.Target))
 		}
 	}
 	return warnings
@@ -919,11 +984,22 @@ func semanticSearchMCPDTO(result *semantic_search.Result) *req_res.SemanticSearc
 		MatchedTexts:     result.MatchedTexts,
 		MatchedRecords:   len(result.Matches),
 		BestScore:        result.BestScore,
-		MinScore:         result.Options.MinScore,
+		MinScore:         &result.Options.MinScore,
 		TopK:             result.Options.TopK,
 		MaxPerText:       result.Options.MaxPerText,
 		Diversity:        result.Options.Diversity,
 		IsFused:          result.IsFused,
+	}
+	if result.Conditions != nil {
+		// 絞り方は条件ごとに違うので、まとめたほうには載せない
+		dto.MinScore = nil
+		for _, condition := range result.Conditions {
+			conditionDTO := semanticSearchMCPDTO(condition.Result)
+			// 組み合わせた後に残った記録の数。Status は、組み合わせる前のその条件の様子
+			conditionDTO.MatchedRecords = len(condition.Matches)
+			dto.Conditions = append(dto.Conditions, req_res.SemanticConditionMCPDTO{Path: mcpQueryPath(condition.Path), SemanticSearchMCPDTO: *conditionDTO})
+		}
+		return dto
 	}
 	// 文しか探していないときは、上の数と同じなので載せない
 	hasOthers := slices.ContainsFunc(result.Targets, func(t semantic_search.TargetResult) bool {
@@ -953,8 +1029,12 @@ func clipSemanticText(text string) string {
 }
 
 // setSemanticMatch は1件の近さ・順位・当たった文を DTO に入れる。
+// 組み合わせた条件で、意味検索ではない条件だけに合った記録には、何も入れない。
 func setSemanticMatch(dto *req_res.KyouMCPDTO, result *semantic_search.Result, matchedText semantic_search.MatchedText) {
-	match := result.Matches[dto.ID]
+	match, isMatch := result.Matches[dto.ID]
+	if !isMatch {
+		return
+	}
 	score := match.Score
 	dto.SemanticScore = &score
 	dto.SemanticRank = match.Rank
@@ -1045,24 +1125,53 @@ func collectMCPUnknownValueWarnings(ctx context.Context, repositories *reps.Gkil
 	if warning := forMiWithoutProjectionWarning(query); warning != "" {
 		warnings = append(warnings, warning)
 	}
-	if warning := partialMapFilterWarning(query); warning != "" {
+	// 一覧は、必要になったときに1回だけ読む
+	lists := &mcpKnownNames{
+		// 検証には対象の生死を問わない一覧を使う。GetAllTagNames は対象が削除済みの
+		// タグを除外するので、include_deleted_data で削除済みを開いた検索に
+		// 「未知のタグ」という誤った警告が出てしまう。
+		tagNames:   sync.OnceValues(func() ([]string, error) { return repositories.GetAllTagNamesIncludingDeletedTargets(ctx) }),
+		repNames:   sync.OnceValues(func() ([]string, error) { return repositories.GetAllRepNames(ctx) }),
+		boardNames: sync.OnceValues(func() ([]string, error) { return repositories.MiReps.GetBoardNames(ctx) }),
+	}
+	query.Walk(func(path string, condition *find.FindQuery) {
+		for _, warning := range unknownValuesInCondition(ctx, repositories, mcpQueryPath(path), condition, lists) {
+			// 一覧を読めなかったことは、条件の数だけ繰り返さない
+			if !slices.Contains(warnings, warning) {
+				warnings = append(warnings, warning)
+			}
+		}
+	})
+
+	return append(warnings, unknownDataTypeWarnings(repositories, dataTypes)...)
+}
+
+// mcpKnownNames は、綴り違いを見分けるための名前の一覧。
+type mcpKnownNames struct {
+	tagNames   func() ([]string, error)
+	repNames   func() ([]string, error)
+	boardNames func() ([]string, error)
+}
+
+// unknownValuesInCondition は、1つの条件（and / or の中は見ない）の collectMCPUnknownValueWarnings。
+// queryPath は条件の場所（"query" や "query.or[0]"）。
+func unknownValuesInCondition(ctx context.Context, repositories *reps.GkillRepositories, queryPath string, query *find.FindQuery, lists *mcpKnownNames) []string {
+	warnings := []string{}
+	if warning := partialMapFilterWarning(queryPath, query); warning != "" {
 		warnings = append(warnings, warning)
 	}
-	warnings = append(warnings, unknownMiBoardNameWarnings(ctx, repositories, query)...)
+	warnings = append(warnings, unknownMiBoardNameWarnings(queryPath, query, lists)...)
 
 	for _, repType := range query.RepTypes {
 		if !find.IsKyouRepType(repType) {
-			warnings = append(warnings, fmt.Sprintf("unknown rep_type %q (valid values: %s; plugin records are matched via query.reps or data_types, not rep_types)", repType, strings.Join(find.KyouRepTypes, ", ")))
+			warnings = append(warnings, fmt.Sprintf("unknown rep_type %q%s (valid values: %s; plugin records are matched via query.reps or data_types, not rep_types)", repType, inCondition(queryPath), strings.Join(find.KyouRepTypes, ", ")))
 		}
 	}
 
 	tagNamesToCheck := 0
 	tagNamesToCheck += len(query.Tags) + len(query.HideTags) + len(query.TimeIsTags)
 	if tagNamesToCheck > 0 {
-		// 検証には対象の生死を問わない一覧を使う。GetAllTagNames は対象が削除済みの
-		// タグを除外するので、include_deleted_data で削除済みを開いた検索に
-		// 「未知のタグ」という誤った警告が出てしまう。
-		allTagNames, err := repositories.GetAllTagNamesIncludingDeletedTargets(ctx)
+		allTagNames, err := lists.tagNames()
 		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("could not validate tag names against the tag list: %v", err))
 		} else {
@@ -1080,14 +1189,14 @@ func collectMCPUnknownValueWarnings(ctx context.Context, repositories *reps.Gkil
 					}
 				}
 			}
-			checkTagField("query.tags", query.Tags, true)
-			checkTagField("query.hide_tags", query.HideTags, false)
-			checkTagField("query.timeis_tags", query.TimeIsTags, true)
+			checkTagField(queryPath+".tags", query.Tags, true)
+			checkTagField(queryPath+".hide_tags", query.HideTags, false)
+			checkTagField(queryPath+".timeis_tags", query.TimeIsTags, true)
 		}
 	}
 
 	if len(query.Reps) > 0 {
-		allRepNames, err := repositories.GetAllRepNames(ctx)
+		allRepNames, err := lists.repNames()
 		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("could not validate rep names against the rep list: %v", err))
 		} else {
@@ -1100,18 +1209,32 @@ func collectMCPUnknownValueWarnings(ctx context.Context, repositories *reps.Gkil
 					continue
 				}
 				if hint := nonKyouPluginHint(repositories, repName); hint != "" {
-					warnings = append(warnings, fmt.Sprintf("unknown rep %q in query.reps: %s", repName, hint))
+					warnings = append(warnings, fmt.Sprintf("unknown rep %q in %s.reps: %s", repName, queryPath, hint))
 					continue
 				}
 				if hint := pluginManifestRepNameHint(ctx, repositories, repName); hint != "" {
-					warnings = append(warnings, fmt.Sprintf("unknown rep %q in query.reps: %s", repName, hint))
+					warnings = append(warnings, fmt.Sprintf("unknown rep %q in %s.reps: %s", repName, queryPath, hint))
 					continue
 				}
-				warnings = append(warnings, fmt.Sprintf("unknown rep %q in query.reps (rep names are case-sensitive; list them with gkill_get_rep_infos)", repName))
+				warnings = append(warnings, fmt.Sprintf("unknown rep %q in %s.reps (rep names are case-sensitive; list them with gkill_get_rep_infos)", repName, queryPath))
 			}
 		}
 	}
 
+	return warnings
+}
+
+// inCondition は、文の中で条件の場所を示す言葉を返す。いちばん外側なら空。
+func inCondition(queryPath string) string {
+	if queryPath == "query" {
+		return ""
+	}
+	return " in " + queryPath
+}
+
+// unknownDataTypeWarnings は、data_types のうち、どの記録にも無い値を警告にする。
+func unknownDataTypeWarnings(repositories *reps.GkillRepositories, dataTypes []string) []string {
+	warnings := []string{}
 	if len(dataTypes) > 0 {
 		known := knownMCPDataTypes(repositories)
 		for _, dataType := range dataTypes {
@@ -1202,7 +1325,7 @@ func timeIsCoversMoment(timeis reps.TimeIs, moment time.Time) bool {
 // FindQuery.HasMapFilter は3値が全部非 nil のときだけ true で、欠けると地図条件ごと**エラーを出さずに無視**される
 // （map_latitude だけ渡しても通常検索と同じ件数が返る。実利用報告）。MCP（Node）は入口で
 // 拒否するので、ここは API を直接呼び出す経路のための確認。単位（メートル）もここで言う。
-func partialMapFilterWarning(query *find.FindQuery) string {
+func partialMapFilterWarning(queryPath string, query *find.FindQuery) string {
 	if query == nil || query.HasMapFilter() {
 		return ""
 	}
@@ -1226,9 +1349,9 @@ func partialMapFilterWarning(query *find.FindQuery) string {
 		return ""
 	}
 	return fmt.Sprintf(
-		"query.%s is set but query.%s is missing, so the map filter is NOT applied (it activates only with all three of "+
+		"%s.%s is set but %s.%s is missing, so the map filter is NOT applied (it activates only with all three of "+
 			"map_latitude, map_longitude and map_radius; map_radius is in meters). The result is the search without the location condition",
-		strings.Join(present, " / "), strings.Join(missing, " / "))
+		queryPath, strings.Join(present, " / "), queryPath, strings.Join(missing, " / "))
 }
 
 // unknownMiBoardNameWarnings は query.mi_board_name がボード一覧に無いときの案内を返す。
@@ -1236,18 +1359,18 @@ func partialMapFilterWarning(query *find.FindQuery) string {
 // tags / reps / rep_types / data_types には未知値の警告があるのにボード名だけ無く、綴り違いが
 // 警告ゼロで 0 件になっていた（実利用報告）。比較は完全一致（ボード名は大文字小文字を区別する）。
 // 一覧の取得に失敗したときはリクエストを失敗させず、検証を飛ばした旨だけ返す。
-func unknownMiBoardNameWarnings(ctx context.Context, repositories *reps.GkillRepositories, query *find.FindQuery) []string {
+func unknownMiBoardNameWarnings(queryPath string, query *find.FindQuery, lists *mcpKnownNames) []string {
 	if query == nil || query.MiBoardName == nil || *query.MiBoardName == "" {
 		return nil
 	}
-	boardNames, err := repositories.MiReps.GetBoardNames(ctx)
+	boardNames, err := lists.boardNames()
 	if err != nil {
-		return []string{fmt.Sprintf("could not validate query.mi_board_name against the board list: %v", err)}
+		return []string{fmt.Sprintf("could not validate mi_board_name against the board list: %v", err)}
 	}
 	if slices.Contains(boardNames, *query.MiBoardName) {
 		return nil
 	}
-	return []string{fmt.Sprintf("unknown mi_board_name %q (no board with this name exists; board names are case-sensitive — list them with gkill_get_mi_board_list)", *query.MiBoardName)}
+	return []string{fmt.Sprintf("unknown mi_board_name %q%s (no board with this name exists; board names are case-sensitive — list them with gkill_get_mi_board_list)", *query.MiBoardName, inCondition(queryPath))}
 }
 
 // pluginManifestRepNameHint は query.reps の値が「プラグインの manifest の rep_name」に一致するが、

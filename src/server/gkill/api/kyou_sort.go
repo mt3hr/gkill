@@ -20,12 +20,19 @@ import (
 type KyouSortKey struct {
 	// Time は作成日時順・更新日時順・関連日時の古い順のときの値
 	Time time.Time
-	// Score は、検索で決まる値で並べるとき（KyouSortType.IsByScore）の値。どれも大きいほうが先
+	// Score は、検索で決まる値で並べるとき（KyouSortType.IsByScore）の値。どれも大きいほうが先。
+	// 近さの無い記録は noSemanticScore
 	Score       float64
 	RelatedTime time.Time
 	ID          string
 	DataType    string
 }
+
+// noSemanticScore は、近さの無い記録の Score。近さは -1 以上なので、必ず近さのある記録の後ろに並ぶ
+// （「意味が近い」または「タグが付いている」で検索したとき、タグだけで見つかった記録がこれになる）。
+//
+// Mirrors: NO_SEMANTIC_SCORE（src/client/classes/kyou-sort.ts）
+const noSemanticScore = -2
 
 // KyouSortKeyOf は kyou の KyouSortKey を返す。result は意味検索の結果（していなければ nil）。
 func KyouSortKeyOf(kyou *reps.Kyou, sortType find.KyouSortType, result *semantic_search.Result) KyouSortKey {
@@ -38,8 +45,11 @@ func KyouSortKeyOf(kyou *reps.Kyou, sortType find.KyouSortType, result *semantic
 	case find.KyouSortRelatedTimeAsc:
 		key.Time = kyou.RelatedTime
 	case find.KyouSortSemanticScore:
+		key.Score = noSemanticScore
 		if result != nil {
-			key.Score = result.Matches[kyou.ID].SortScore
+			if match, isMatch := result.Matches[kyou.ID]; isMatch {
+				key.Score = match.SortScore
+			}
 		}
 	}
 	return key
@@ -134,9 +144,12 @@ func SelectSemanticMatches(kyous []reps.Kyou, result *semantic_search.Result) []
 // 起点の記録に似たものを探すときは、近さの出方が違うので利用者の設定を使わず、DefaultSimilarMinScore にする。
 //
 // Web の検索（FindKyous の最後）と MCP の検索（create_apps などで絞った後）が、どちらもこれを使う。
-func SearchBySemantic(ctx context.Context, userID string, device string, gkillDAOManager *dao.GkillDAOManager, repositories *reps.GkillRepositories, query *find.FindQuery, kyous iter.Seq[*reps.Kyou]) (*semantic_search.Result, error) {
+// 組み合わせた条件（query.And / Or）は見ない。条件ごとの結果を後でまとめるとき（semantic_search.Combine）は
+// isPartOfCombination を true にする。
+func SearchBySemantic(ctx context.Context, userID string, device string, gkillDAOManager *dao.GkillDAOManager, repositories *reps.GkillRepositories, query *find.FindQuery, kyous iter.Seq[*reps.Kyou], isPartOfCombination bool) (*semantic_search.Result, error) {
 	options := semantic_search.Options{
 		MinScore: semantic_search.DefaultMinScore, ImageMinScore: semantic_search.DefaultImageMinScore,
+		KeepsRecordStates: isPartOfCombination,
 	}
 	if query.HasSemanticText() {
 		options.Text = strings.TrimSpace(*query.SemanticText)

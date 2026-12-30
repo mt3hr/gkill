@@ -1028,6 +1028,8 @@ func findQueryToPluginQuery(q *find.FindQuery) *gkill_plugin.PluginQuery {
 	findQuery.UpdateCache = false
 	// 意味検索と並べ替えは検索の最後に gkill が行う。プラグインに渡すと、未対応の条件として0件にされかねない
 	findQuery.ClearResultOptions()
+	// 組み合わせ（And / Or）も gkill が行い、プラグインには条件を1つずつ渡す
+	findQuery.And, findQuery.Or = nil, nil
 	pq.FindQuery = &findQuery
 	return pq
 }

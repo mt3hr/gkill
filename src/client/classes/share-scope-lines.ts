@@ -2,10 +2,9 @@
 
 import moment from 'moment'
 import { i18n } from '@/i18n'
+import { combinator_of, has_combination, list_conditions_with_negation } from '@/classes/api/find_query/find-query-tree'
 import type { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
-
-/** 名前を並べる上限。タグは全部にチェックが入っているのがふつうなので、全部並べると画面が埋まる */
-const max_listed_names = 5
+import { describe_names, describe_tag_names } from '@/classes/find-query-summary'
 
 const no_tags_name = 'no tags'
 
@@ -26,6 +25,29 @@ export function build_share_scope_lines(query: FindKyouQuery, view_type: string,
         lines.push(t(is_tasks_only ? 'SHARE_SCOPE_TASKS' : 'SHARE_SCOPE_RECORDS'))
     }
 
+    const conditions = list_conditions_with_negation(query)
+    if (has_combination(query)) {
+        // 条件ごとの行。入れ子の形までは書かず、いちばん外側の合わせ方だけを書く
+        lines.push(`${t('COMBINATION_TITLE')}: ${combinator_of(query) === 'or' ? 'Or' : 'And'}`)
+        conditions.forEach(({ condition, is_negated }, i) => {
+            const title = t('COMBINATION_CONDITION_TITLE', { number: i + 1 })
+            lines.push(`${is_negated ? 'Not ' : ''}${title}: ${build_condition_lines(condition, is_tasks_only).join(' / ')}`)
+        })
+    } else {
+        lines.push(...build_condition_lines(query, is_tasks_only))
+    }
+
+    if (conditions.some(({ condition, is_negated }) => is_negated || condition.tags === null || condition.tags.includes(no_tags_name))) {
+        lines.push(t('SHARE_SCOPE_UNTAGGED'))
+    }
+    lines.push(t('SHARE_SCOPE_LATER_RECORDS'))
+    return lines
+}
+
+/** 条件1つで絞っている内容 */
+function build_condition_lines(query: FindKyouQuery, is_tasks_only: boolean): Array<string> {
+    const t = i18n.global.t
+    const lines = new Array<string>()
     lines.push(`${t('CALENDAR_QUERY_TITLE')}: ${describe_period(query.calendar_start_time, query.calendar_end_time)}`)
     // 画面の条件では、入力した語は keywords にだけ入っている。words が null なら、欄に文字が残っていても使われない
     if (query.words !== null && query.keywords.trim() !== '') {
@@ -38,13 +60,8 @@ export function build_share_scope_lines(query: FindKyouQuery, view_type: string,
         lines.push(`${t('REP_QUERY_REPS_TITLE')}: ${describe_names(query.reps)}`)
     }
     if (query.tags !== null) {
-        lines.push(`${t('TAG_QUERY_TITLE')}: ${describe_names(query.tags.map(tag => tag === no_tags_name ? t('NO_TAGS_NAME') : tag))}`)
+        lines.push(`${t('TAG_QUERY_TITLE')}: ${describe_tag_names(query.tags)}`)
     }
-
-    if (query.tags === null || query.tags.includes(no_tags_name)) {
-        lines.push(t('SHARE_SCOPE_UNTAGGED'))
-    }
-    lines.push(t('SHARE_SCOPE_LATER_RECORDS'))
     return lines
 }
 
@@ -54,13 +71,4 @@ function describe_period(start: Date | null, end: Date | null): string {
     }
     const format = (time: Date | null) => time ? moment(time).format('YYYY-MM-DD HH:mm') : ''
     return `${format(start)} - ${format(end)}`.trim()
-}
-
-function describe_names(names: Array<string>): string {
-    if (names.length === 0) {
-        return '-'
-    }
-    const listed = names.slice(0, max_listed_names).join(', ')
-    const rest = names.length - max_listed_names
-    return rest > 0 ? `${listed} ${i18n.global.t('SHARE_SCOPE_MORE', { count: rest })}` : listed
 }

@@ -353,13 +353,13 @@ func TestHandleGetKyousMCP_UnknownMiBoardNameWarns(t *testing.T) {
 // 地図条件の3値が揃わないときは警告に具体的に書く（欠けると地図条件ごとエラーを出さずに無視される）。
 func TestPartialMapFilterWarning(t *testing.T) {
 	lat, lng, radius := 35.0, 135.0, 500.0
-	if got := partialMapFilterWarning(&find.FindQuery{}); got != "" {
+	if got := partialMapFilterWarning("query", &find.FindQuery{}); got != "" {
 		t.Errorf("地図条件なしで警告が出ている: %q", got)
 	}
-	if got := partialMapFilterWarning(&find.FindQuery{MapLatitude: &lat, MapLongitude: &lng, MapRadius: &radius}); got != "" {
+	if got := partialMapFilterWarning("query", &find.FindQuery{MapLatitude: &lat, MapLongitude: &lng, MapRadius: &radius}); got != "" {
 		t.Errorf("3値揃いで警告が出ている: %q", got)
 	}
-	got := partialMapFilterWarning(&find.FindQuery{MapLatitude: &lat})
+	got := partialMapFilterWarning("query", &find.FindQuery{MapLatitude: &lat})
 	for _, want := range []string{"query.map_latitude is set", "map_longitude / map_radius is missing", "meters"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("警告に %q が無い: %q", want, got)

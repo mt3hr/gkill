@@ -174,6 +174,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0131](0131-read-only-needed-tag-columns-and-timeis-range.md) | 全タグの読み取りは要る列だけにし、記録に付ける打刻は期間に重なるものだけを読む | Accepted |
 | [0132](0132-prepare-media-while-computing.md) | 画像のデータ作りは、計算している間に次のファイルを準備し、一番速い計算のしかたを端末ごとに測って保存する | Accepted |
 | [0133](0133-search-plugin-contents-as-displayed.md) | プラグインの本文は、開いたときに見えている文字を意味検索の対象にする | Accepted |
+| [0134](0134-combine-find-queries-with-and-or.md) | 検索条件は and / or の入れ子で組み合わせ、条件を1つずつ検索して記録ごとに合わせる | Accepted |
 | [0201](0201-append-only-dao.md) | Append-Only DAO — ID 列に主キー制約を置かず、更新も削除も INSERT で表現する | Accepted |
 | [0202](0202-rebuild-cache-only-on-db-change.md) | キャッシュのフルリビルドは実DBが変わったときだけ | Accepted |
 | [0203](0203-write-through-cache-not-reps-count.md) | 書き込み後のキャッシュ反映は要素数ではなく構築時に保存した CachedReps で判定する | Accepted |
@@ -266,6 +267,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0431](0431-children-decide-to-keep-click-default.md) | 記録の中のクリックは、ブラウザの動作が要る子だけが「止めない」と決める | Accepted |
 | [0432](0432-list-rows-open-their-own-record.md) | 一覧の行では、Markdown のリンクの上でダブルクリックしても、その行の記録を開く | Accepted |
 | [0433](0433-route-and-visits-cover-all-positions-without-period.md) | 期間の指定が無いとき、地図の経路と訪問は位置情報の全期間を出し、経路の点はサーバで減らす | Accepted |
+| [0434](0434-combine-conditions-in-sidebar.md) | 条件の組み合わせは、サイドバーに条件を1行ずつ並べ、選んだ条件だけを今の各節で編集する | Accepted |
 | [0501](0501-save-marker-beforeinput-input-pair.md) | KFTL保存マーカーの判定は beforeinput→input の対で行う | Accepted |
 | [0502](0502-kftl-errors-are-per-line.md) | メモ帳（KFTL）の失敗は行ごとに返し、入力ミスとサーバ障害を分ける | Accepted |
 | [0503](0503-kftl-prefix-misuse-is-an-input-error.md) | 引数の無い／引数を同じ行に書いたメモ帳のプレフィックスは、ゼロ値を書かずに行別エラーにする | Accepted |

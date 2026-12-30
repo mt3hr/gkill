@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/find"
+	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/dao"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 )
@@ -33,6 +34,11 @@ type FindKyouContext struct {
 	MatchTimeIsTexts  map[string]reps.Text   `json:"match_time_is_texts"`
 	MatchKyousCurrent map[string][]reps.Kyou `json:"match_kyous_current"`
 	ResultKyous       []reps.Kyou            `json:"result_kyous"`
+
+	// prunedReps は、data_types を出しえないので検索しなかった rep の数。parallelGkillErrs は並行して取得した処理のエラー
+	prunedReps        int
+	parallelGkillErrs []*message.GkillError
+	repStat           *reps.FindKyousStat
 
 	// phaseTimer は FindKyous の処理ごとの所要時間（find_kyous_stat.go）。
 	// テストが FindKyouContext を直に組むときは nil のままでよい（Mark は nil で何もしない）。

@@ -30,6 +30,14 @@ function nullable_array_from_json<T>(value: unknown, fallback: Array<T> | null):
     return Array.isArray(value) ? (value as Array<T>).concat() : fallback
 }
 
+// 組み合わせた条件用。空の配列はサーバが断るので「使わない」（null）にそろえる
+function conditions_from_json(value: unknown): Array<FindKyouQuery> | null {
+    if (!Array.isArray(value) || value.length === 0) {
+        return null
+    }
+    return value.map(condition => FindKyouQuery.parse_find_kyou_query(condition))
+}
+
 function date_from_json(value: unknown, fallback: Date | null): Date | null {
     if (value === undefined || value === null || value === '') {
         return fallback
@@ -135,6 +143,14 @@ export class FindKyouQuery {
     include_end_mi: boolean
     include_end_timeis: boolean
 
+    // 組み合わせる条件（null=使わない。空の配列はサーバが断る）。結果は「自分の欄の条件 かつ and の全部 かつ or のどれか」。
+    // 画面が作るのは、and か or の片方だけを持ち、自分の欄では絞らない形だけ（find-query-tree.ts）。
+    // 並び順・画像だけ・include_* などの検索全体の指定は、いちばん外側のものだけが使われる
+    and: Array<FindKyouQuery> | null
+    or: Array<FindKyouQuery> | null
+    // and / or に並べた条件を裏返す（合わない記録を残す）。いちばん外側では使えない
+    not: boolean
+
     // 検索条件JSONからFindKyouQueryを復元する。
     // 保存元は世代がまばら(ryuu/dashboard/dnote等の設定には数世代前のビルドが書いた
     // JSONが残っている)ため、まず旧形式(use_*フラグ入り)を正規化してから、
@@ -210,7 +226,10 @@ export class FindKyouQuery {
         cloned.include_start_mi = n.include_start_mi as boolean ?? cloned.include_start_mi
         cloned.include_end_mi = n.include_end_mi as boolean ?? cloned.include_end_mi
         cloned.include_end_timeis = n.include_end_timeis as boolean ?? cloned.include_end_timeis
-        // サイドバーが作り直す条件とそろえる。並び順は for_mi と mi_sort_type も見て決めるので、最後に呼ぶ（ずれると、触っていないのに検索し直す）
+        cloned.and = conditions_from_json(n.and)
+        cloned.or = conditions_from_json(n.or)
+        cloned.not = n.not === true
+        // サイドバーが作り直す条件とそろえる。並び順は、組み合わせた条件と for_mi と mi_sort_type も見て決めるので、最後に呼ぶ（ずれると、触っていないのに検索し直す）
         normalize_result_options(cloned)
         return cloned
     }
@@ -266,6 +285,9 @@ export class FindKyouQuery {
         cloned.include_start_mi = this.include_start_mi
         cloned.include_end_mi = this.include_end_mi
         cloned.include_end_timeis = this.include_end_timeis
+        cloned.and = this.and === null ? null : this.and.map(condition => condition.clone())
+        cloned.or = this.or === null ? null : this.or.map(condition => condition.clone())
+        cloned.not = this.not
         return cloned
     }
 
@@ -322,11 +344,17 @@ export class FindKyouQuery {
         this.include_start_mi = false
         this.include_end_mi = false
         this.include_end_timeis = true
+        this.and = null
+        this.or = null
+        this.not = false
     }
 
     // keywords / timeis_keywords をパースして words / not_words 系へ反映する。
-    // グループが未使用（null）の場合は触らない（null のまま送るのが「未使用」の表現）
+    // グループが未使用（null）の場合は触らない（null のまま送るのが「未使用」の表現）。組み合わせた条件にも同じことをする
     parse_words_and_not_words() {
+        this.and?.forEach(condition => condition.parse_words_and_not_words())
+        this.or?.forEach(condition => condition.parse_words_and_not_words())
+
         if (this.words !== null || this.not_words !== null) {
             const words = new Array<string>()
             const not_words = new Array<string>()
@@ -620,13 +648,12 @@ export class FindKyouQuery {
         }
     }
     apply_hide_tags(application_config: ApplicationConfig): void {
-        this.hide_tags.splice(0)
-
+        const hide_tags = new Array<string>()
         let tag_name_walk = (_tag: TagStructElementData): void => { }
         tag_name_walk = (tag: TagStructElementData): void => {
             const tag_children = tag.children
             if (tag.is_force_hide) {
-                this.hide_tags.push(tag.tag_name)
+                hide_tags.push(tag.tag_name)
             }
             if (tag_children) {
                 tag_children.forEach(child_tag => {
@@ -637,5 +664,31 @@ export class FindKyouQuery {
             }
         }
         tag_name_walk(application_config.tag_struct)
+        set_hide_tags(this, hide_tags)
     }
+}
+
+/**
+ * 組み合わせた条件では、中の条件に付ける。外側に付けると、中の条件でチェックしたタグまで隠れる
+ * （チェックしたかは、同じ条件の tags だけで決まる）。
+ * 裏返した条件には、ほかに並ぶ条件が無いとき（or の中を含む）だけ付ける。付けないと非表示の記録が出てしまい、
+ * いつも付けると、並べた条件でチェックしたタグまで隠れる
+ */
+function set_hide_tags(query: FindKyouQuery, hide_tags: ReadonlyArray<string>): void {
+    if (query.and === null && query.or === null) {
+        query.hide_tags = hide_tags.concat()
+        return
+    }
+    query.hide_tags = []
+    const has_positive = query.and?.some(condition => !condition.not) ?? false
+    const set_child = (condition: FindKyouQuery, is_hidden_by_sibling: boolean): void => {
+        if (!condition.not) {
+            set_hide_tags(condition, hide_tags)
+            return
+        }
+        set_hide_tags(condition, [])
+        condition.hide_tags = is_hidden_by_sibling ? [] : hide_tags.concat()
+    }
+    query.and?.forEach(condition => set_child(condition, has_positive))
+    query.or?.forEach(condition => set_child(condition, false))
 }

@@ -88,7 +88,7 @@ var ReadTools = []*jsonobj.Object{
 			"limit / max_size_mb cap what is RETURNED, not what is SEARCHED — narrow the calendar range, data_types or reps to make a query faster. "+
 			"Page by passing next_cursor back as cursor; cursor pages omit total_count, so read remaining_count. count_only / group_by give counts and histograms without payloads. "+
 			"Every entry carries id and rep_name; pass include_attached_ids:true when you need tag_entities[] / text_entities[] (the annotation ids that gkill_update_text / gkill_delete_kyou need). "+
-			"Details: gkill_get_mcp_help topics search (response fields, query semantics, payload shapes), semantic (search by meaning), pagination, mi, data_types, plugin, idf, deleted.",
+			"Details: gkill_get_mcp_help topics search (response fields, query semantics, payload shapes), semantic (search by meaning), combine (and / or), pagination, mi, data_types, plugin, idf, deleted.",
 		schema(buildKyousProperties(), nil),
 	),
 	tool(

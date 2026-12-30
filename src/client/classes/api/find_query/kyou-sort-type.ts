@@ -29,9 +29,24 @@ export function parse_kyou_sort_type(value: unknown): KyouSortType {
     return kyou_sort_type_cycle.find(sort_type => sort_type === value) ?? KyouSortType.related_time_desc
 }
 
-/** 近さで選ぶ条件か。空白だけの検索文は「まだ何も書いていない」で、使っていないのと同じ（Go の HasSemanticFilter と同じ） */
+/** 自分か、組み合わせた条件のどれかが match に当てはまるか。Not の条件は、残る記録に近さが無いので見ない */
+function any_condition(query: FindKyouQuery, match: (condition: FindKyouQuery) => boolean): boolean {
+    return match(query)
+        || (query.and ?? []).concat(query.or ?? []).some(condition => !condition.not && any_condition(condition, match))
+}
+
+/**
+ * 近さで選ぶ条件か（組み合わせた条件も見る）。空白だけの検索文は「まだ何も書いていない」で、使っていないのと同じ
+ * （Go の HasSemanticFilterInAny は Not の条件も数えるが、近さのある記録が無いので並びは同じになる）
+ */
 function has_semantic_filter(query: FindKyouQuery): boolean {
-    return query.similar_kyou_id !== null || (query.semantic_text !== null && query.semantic_text.trim() !== '')
+    return any_condition(query, condition => condition.similar_kyou_id !== null
+        || (condition.semantic_text !== null && condition.semantic_text.trim() !== ''))
+}
+
+/** 「意味」か「類似」を選んでいるか（検索文がまだ空でもよい） */
+function is_semantic_selected(query: FindKyouQuery): boolean {
+    return query.semantic_text !== null || query.similar_kyou_id !== null
 }
 
 /** その条件で sort_type の順に並べられるか */
@@ -79,14 +94,14 @@ export function inherit_result_options(target: FindKyouQuery, source: FindKyouQu
  * 「意味」や「類似」で探していなければ、近さが無いと使えない指定を外す。並び順は、利用者が選んでいなければ自動で決める。
  */
 export function normalize_result_options(query: FindKyouQuery): void {
-    if (query.semantic_text === null && query.similar_kyou_id === null) {
+    if (!is_semantic_selected(query)) {
         query.semantic_min_score = null
         query.semantic_top_k = null
         query.semantic_max_per_text = null
         query.semantic_image_min_score = null
-        if (query.sort_type === KyouSortType.semantic_score) {
-            query.is_sort_type_selected = false
-        }
+    }
+    if (query.sort_type === KyouSortType.semantic_score && !any_condition(query, is_semantic_selected)) {
+        query.is_sort_type_selected = false
     }
     if (!query.is_sort_type_selected) {
         query.sort_type = automatic_kyou_sort_type(query)

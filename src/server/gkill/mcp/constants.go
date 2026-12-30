@@ -197,6 +197,7 @@ var KyousQueryBooleanFields = NewStringSet(
 	"is_image_only",
 	"for_mi",
 	"only_latest_data",
+	"not",
 )
 
 // LegacyUseFlagKeys は廃止された旧 use_X フラグ (フィルタの活性化は値フィールドの非null存在で決まる)。
@@ -301,6 +302,31 @@ func kyousQueryDateTimeField(name string) (DateTimeFieldSpec, bool) {
 	return DateTimeFieldSpec{}, false
 }
 
+// KyousQueryCombinationFields は、query の中に query を並べて条件を組み合わせるキー。
+var KyousQueryCombinationFields = []string{"and", "or"}
+
+// KyousQueryOuterOnlyFields は、検索全体に効くので、いちばん外側の query にだけ書けるキー。
+// 中の条件に書かれたものを gkill は読まないので、気付かないうちに無視されないよう断る。
+//
+// Mirrors: ConditionInside（api/find/find_query_combination.go）が外側の値で置き換える欄。
+var KyousQueryOuterOnlyFields = NewStringSet(
+	"update_cache",
+	"include_deleted_data",
+	"include_create_mi",
+	"include_check_mi",
+	"include_limit_mi",
+	"include_start_mi",
+	"include_end_mi",
+	"include_end_timeis",
+	"for_mi",
+	"mi_sort_type",
+	"sort_type",
+)
+
+// KyousQueryInnerOnlyFields は、and / or に並べた条件にだけ書けるキー。query と同じ項目ではないので、公開するスキーマには載せず、
+// and / or の説明に書く。
+var KyousQueryInnerOnlyFields = NewStringSet("not")
+
 // KyousQueryAllFields は NormalizeKyouQuery が受け付けるクエリキー全体。
 // 個別の集合から導出するので、フィールドを足すときはここを触らなくてよい。
 var KyousQueryAllFields = buildKyousQueryAllFields()
@@ -330,6 +356,9 @@ func buildKyousQueryAllFields() *StringSet {
 		s.Add(spec.Name)
 	}
 	s.Add("sort_type")
+	for _, k := range KyousQueryCombinationFields {
+		s.Add(k)
+	}
 	s.Add("mi_board_name")
 	s.Add("mi_check_state")
 	s.Add("mi_sort_type")

@@ -12,6 +12,7 @@ import type { MiReKyou } from '@/classes/datas/mi-re-kyou'
 import { MiCheckState } from '@/classes/api/find_query/mi-check-state'
 import { MiSortType } from '@/classes/api/find_query/mi-sort-type'
 import { effective_kyou_sort_type, KyouSortType } from '@/classes/api/find_query/kyou-sort-type'
+import { has_combination, hide_tags_in_any, positive_condition } from '@/classes/api/find_query/find-query-tree'
 import { compare_kyous } from '@/classes/kyou-sort'
 
 /**
@@ -93,6 +94,11 @@ function is_rep_types_no_op(query: FindKyouQuery): boolean {
  * (本文・DB全体のTimeIs区間・GPSログ・rep_typeの対応表)を要求する。
  */
 export function can_decide_query_locally(query: FindKyouQuery): LocalDecidability {
+    if (has_combination(query)) {
+        // 判定できない条件が混ざっていても、ほかの条件だけで決まることがあるので、記録ごとに判定する（decide_combined_rows）。
+        // for_mi の列は、画面では組み合わせられない
+        return query.for_mi ? { ok: false, reason: 'combination' } : { ok: true }
+    }
     // 本文検索はrepごとの内容カラムのLIKEと、別系統のTextリポジトリ検索の2経路。
     // Kyouは本文フィールドを持たない
     if (has_word_condition(query)) {
@@ -500,6 +506,10 @@ export function does_kyou_match_query(kyou: Kyou, query: FindKyouQuery): boolean
     if (kyou.is_deleted) {
         return false
     }
+    if (has_combination(query)) {
+        // 画面側で判定できない条件を理由に外さない（Not の中では、合ったことにすると外れてしまう）
+        return match_rows([kyou], query).possible.length !== 0
+    }
     if (!matches_reps(kyou, query)) {
         return false
     }
@@ -516,6 +526,113 @@ export function does_kyou_match_query(kyou: Kyou, query: FindKyouQuery): boolean
         return false
     }
     return matches_period_of_time(kyou.related_time, query)
+}
+
+// ── Combination ──
+
+/**
+ * 組み合わせた条件に、記録の行のどれが合うか。
+ * certain は必ず合う行、possible は画面側で判定できない条件が合ったときに合う行（certain を含む）
+ */
+type CombinedMatch = { certain: Array<Kyou>, possible: Array<Kyou> }
+
+/** 組み合わせの中の条件に、外側の指定を渡したコピー（Go の ConditionInside のうち、画面側の判定に使うもの） */
+function condition_inside(parent: FindKyouQuery, child: FindKyouQuery): FindKyouQuery {
+    const inside = child.clone()
+    inside.include_end_timeis = parent.include_end_timeis
+    inside.is_image_only = parent.is_image_only || child.is_image_only
+    return inside
+}
+
+function match_rows(rows: ReadonlyArray<Kyou>, query: FindKyouQuery): CombinedMatch {
+    const own = query.clone()
+    own.and = null
+    own.or = null
+    // 判定できない条件があっても、期間やタグだけで外れることは分かる
+    const possible = rows.filter(row => does_kyou_match_query(row, own))
+    const certain = can_decide_query_locally(own).ok ? possible : []
+    const matches = new Array<CombinedMatch>()
+    // グループ自身が何も絞っていなければ数えない。数えると、Mi の代表の行に、中の条件に合わない行が混ざる
+    if (!has_combination(query) || certain.length !== rows.length) {
+        matches.push({ certain, possible })
+    }
+    const all: CombinedMatch = { certain: rows.slice(), possible: rows.slice() }
+    for (const condition of (query.and ?? []).filter(condition => !condition.not)) {
+        matches.push(match_rows(rows, condition_inside(query, condition)))
+    }
+    if (query.or !== null) {
+        const or_matches = query.or.map(condition => condition.not
+            ? exclude_rows(rows, all, query, condition)
+            : match_rows(rows, condition_inside(query, condition)))
+        matches.push({
+            certain: unite_rows(rows, or_matches.map(match => match.certain)),
+            possible: unite_rows(rows, or_matches.map(match => match.possible)),
+        })
+    }
+    const positive = matches.length === 0 ? all : {
+        certain: intersect_rows(rows, matches.map(match => match.certain)),
+        possible: intersect_rows(rows, matches.map(match => match.possible)),
+    }
+    return (query.and ?? []).filter(condition => condition.not)
+        .reduce((match, condition) => exclude_rows(rows, match, query, condition), positive)
+}
+
+/** from から、Not を付けた条件に合う行を除く（Go の exclude）。合うかもしれない行は、必ず残るとは言えない */
+function exclude_rows(rows: ReadonlyArray<Kyou>, from: CombinedMatch, parent: FindKyouQuery, condition: FindKyouQuery): CombinedMatch {
+    const excluded = match_rows(rows, condition_inside(parent, positive_condition(condition)))
+    const hide_query = condition.clone()
+    hide_query.tags = null
+    hide_query.hide_tags = hide_tags_in_any(condition)
+    // タスクは記録ごと、打刻は行ごとに除く
+    const subtract = (matched: Array<Kyou>, removed: Array<Kyou>): Array<Kyou> => matched.filter(row =>
+        !(is_mi_data_type(row.data_type) ? removed.length !== 0 : removed.includes(row)) && !is_hidden_by_hide_tags(row, hide_query))
+    return { certain: subtract(from.certain, excluded.possible), possible: subtract(from.possible, excluded.certain) }
+}
+
+/** どれかの条件に合った行 */
+function unite_rows(rows: ReadonlyArray<Kyou>, matches: ReadonlyArray<ReadonlyArray<Kyou>>): Array<Kyou> {
+    return rows.filter(row => matches.some(match => match.includes(row)))
+}
+
+/**
+ * 全部の条件に合った行。打刻は開始と終了の行ごとに比べる。
+ * Mi は1件が1行で出るので、条件ごとに合う行（作成・期限など）が違ってもよく、その中から代表を選ぶ（Go の intersectResults と同じ）
+ */
+function intersect_rows(rows: ReadonlyArray<Kyou>, matches: ReadonlyArray<ReadonlyArray<Kyou>>): Array<Kyou> {
+    if (matches.some(match => match.length === 0)) {
+        return []
+    }
+    if (is_mi_data_type(rows[0].data_type)) {
+        return unite_rows(rows, matches.map(pick_mi_row))
+    }
+    return rows.filter(row => matches.every(match => match.includes(row)))
+}
+
+/** 合った Mi の行のうち、代表の1行 */
+function pick_mi_row(rows: ReadonlyArray<Kyou>): Array<Kyou> {
+    return rows.length === 0 ? [] : [rows.reduce((best, row) => compare_mi_row_priority(row, best) < 0 ? row : best)]
+}
+
+/** 条件を組み合わせた列に、その記録のどの行を入れるか。判定できない条件が結果を左右するときだけ undecidable */
+function decide_combined_rows(kyou: Kyou, query: FindKyouQuery): LocalInsertDecision {
+    const is_mi = is_mi_data_type(kyou.data_type)
+    const rows = is_mi
+        ? build_mi_projection_rows(kyou)
+        : kyou.data_type.startsWith('timeis') ? build_timeis_rows(kyou, query) : [kyou]
+    const match = match_rows(rows, query)
+    if (match.possible.length === 0) {
+        return { kind: 'skip' }
+    }
+    const certain = is_mi ? pick_mi_row(match.certain) : match.certain
+    const possible = is_mi ? pick_mi_row(match.possible) : match.possible
+    if (certain.length !== possible.length || certain.some((row, i) => row !== possible[i])) {
+        return { kind: 'undecidable', reason: 'combination' }
+    }
+    if (effective_kyou_sort_type(query) === KyouSortType.semantic_score) {
+        // 列に入ることは分かっても、近い順のどこに入るかはサーバでしか決まらない
+        return { kind: 'undecidable', reason: 'semantic_score' }
+    }
+    return { kind: 'insert', rows: certain }
 }
 
 // ── Comparator ──
@@ -680,6 +797,9 @@ export function decide_local_insert(kyou: Kyou, query: FindKyouQuery): LocalInse
     }
     if (kyou.is_deleted) {
         return { kind: 'skip' }
+    }
+    if (has_combination(query)) {
+        return decide_combined_rows(kyou, query)
     }
     if (query.for_mi) {
         // for_mi列にkmemo等は原理的に入らない。再検索は不要

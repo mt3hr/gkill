@@ -34,7 +34,7 @@ func TestAdvertisedKeysAndAcceptedKeysAgree(t *testing.T) {
 		advertised := NewStringSet(objAt(t, FindQuerySchema, "properties").Keys()...)
 		accepted := NewStringSet()
 		for _, key := range KyousQueryAllFields.Values() {
-			if !DeprecatedQueryFields.Has(key) {
+			if !DeprecatedQueryFields.Has(key) && !KyousQueryInnerOnlyFields.Has(key) {
 				accepted.Add(key)
 			}
 		}

@@ -1230,6 +1230,12 @@ func TestPluginRepository_FindQueryReachesPlugin(t *testing.T) {
 		t.Errorf("呼び出し元の FindQuery.SemanticText が書き換えられた")
 	}
 
+	// 条件の組み合わせも gkill が行うので、プラグインには渡さない。
+	query.And, query.Or = []find.FindQuery{{}}, []find.FindQuery{{}}
+	if got := findQueryToPluginQuery(query).FindQuery; got.HasCombination() || !query.HasCombination() {
+		t.Errorf("プラグインに組み合わせた条件が渡るか、呼び出し元が書き換えられた")
+	}
+
 	// IDs・Reps が nil（指定なし）なら nil のまま届く（[] と取り違えない）。
 	kyous, err = impl.findPluginKyous(context.Background(), findQueryToPluginQuery(&find.FindQuery{}))
 	if err != nil {

@@ -7,6 +7,7 @@
 
 import { nextTick, type Ref } from 'vue'
 import type { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
+import { list_conditions_for_new_tags } from '@/classes/api/find_query/find-query-tree'
 import type { Tag } from '@/classes/datas/tag'
 
 /**
@@ -63,7 +64,7 @@ export interface RegisteredTagColumnFilterOptions {
 // ── Pure ──
 
 /**
- * 列1つぶんの判定。
+ * 条件1つぶんの判定（組み合わせていない列では、列の条件そのもの）。
  *
  * **`tags_and === true` の列には足してはいけない。** AND は
  * `query.tags.every(...)`（kyou-local-insert.ts の matches_tags、find_filter.go と一致）なので、
@@ -126,12 +127,19 @@ export function useRegisteredTagColumnFilter(options: RegisteredTagColumnFilterO
                 if (!query) {
                     continue
                 }
-                const decision = decide_new_tag_column_patch(query, new_tag_names)
-                if (decision.kind === 'skip') {
+                // 条件を組み合わせた列では、タグの条件は中の1つずつが持つ
+                const next = query.clone()
+                let is_patched = false
+                for (const condition of list_conditions_for_new_tags(next)) {
+                    const decision = decide_new_tag_column_patch(condition, new_tag_names)
+                    if (decision.kind === 'patch') {
+                        condition.tags = decision.tags
+                        is_patched = true
+                    }
+                }
+                if (!is_patched) {
                     continue
                 }
-                const next = query.clone()
-                next.tags = decision.tags
                 // querys と querys_backup は同じ tick で揃える。
                 // backup がずれると、サイドバーの自動で起きる余分なイベントが search() の
                 // deep_equals 早期returnで無視されなくなる

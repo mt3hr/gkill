@@ -6,6 +6,13 @@
             </v-overlay>
         </div>
         <div v-show="inited" class="find_query_editor_view">
+            <template v-if="is_combination_available">
+                <QueryCombination :gkill_api="gkill_api" :find_kyou_query="whole_query"
+                    :selected_condition_id="selected_condition_id" :default_query="default_query"
+                    @requested_select_condition="select_condition" @requested_edit_tree="edit_tree"
+                    @request_update_use_combination="update_use_combination" @request_clear_combination="clear_combination()" />
+                <div> <v-divider /> </div>
+            </template>
             <KeywordQuery :application_config="application_config" :gkill_api="gkill_api" :find_kyou_query="query"
                 :is_semantic_selectable="is_semantic_selectable"
                 @request_update_and_search="emits_current_query()" @request_update_keywords="emits_current_query()"
@@ -70,6 +77,7 @@ import RepQuery from './rep-query.vue'
 import TagQuery from './tag-query.vue'
 import TimeIsQuery from './time-is-query.vue'
 import PeriodOfTimeQuery from './period-of-time-query.vue'
+import QueryCombination from './query-combination.vue'
 import type { FindQueryEditorViewProps } from './find-query-editor-view-props'
 import type { FindQueryEditorViewEmits } from './find-query-editor-view-emits'
 import { useFindQueryEditorView } from '@/classes/use-find-query-editor-view'
@@ -87,6 +95,9 @@ const {
     period_of_time_query,
 
     // State
+    default_query,
+    whole_query,
+    selected_condition_id,
     query,
     loading,
     inited_keyword_query_for_query_sidebar,
@@ -105,6 +116,10 @@ const {
     get_default_query,
 
     // Template event handlers
+    select_condition,
+    edit_tree,
+    update_use_combination,
+    clear_combination,
     emits_current_query,
     emits_cleard_keyword_query,
     emits_cleard_timeis_query,

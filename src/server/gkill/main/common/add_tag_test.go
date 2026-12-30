@@ -123,6 +123,18 @@ func TestParseAddTagRulesJSON_RejectsUnknownKey(t *testing.T) {
 	}
 }
 
+// 組み合わせた条件は、対応していないサーバが読み飛ばして全件を返すので、ルールには使えない。画面が書く null は通る
+func TestParseAddTagRulesJSON_RejectsCombination(t *testing.T) {
+	for _, key := range []string{"and", "or"} {
+		if _, err := parseRuleJSON(t, `{"tag": "a", "query": {"reps": ["x"], "`+key+`": [{"words": ["y"]}]}}`); err == nil || !strings.Contains(err.Error(), "and / or") {
+			t.Errorf("%s should fail: %v", key, err)
+		}
+	}
+	if _, err := parseRuleJSON(t, `{"tag": "a", "query": {"reps": ["x"], "and": null, "or": null}}`); err != nil {
+		t.Errorf("null: %v", err)
+	}
+}
+
 // 意味検索は「近いもの」を必ず返すので、ルールには使えない。空文字は未使用と同じなので通る
 func TestParseAddTagRulesJSON_RejectsSemanticText(t *testing.T) {
 	if _, err := parseRuleJSON(t, `{"tag": "a", "query": {"reps": ["x"], "semantic_text": "検索文"}}`); err == nil || !strings.Contains(err.Error(), "semantic_text") {

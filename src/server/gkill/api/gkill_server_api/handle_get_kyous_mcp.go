@@ -127,7 +127,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	// query.ids があるときは外さない。collectMCPUnmatchedIDWarnings は data_types で絞る**前**の結果と
 	// ID を比較するので、外した rep にある ID を「一致なし」と誤って警告してしまう。
 	// ID 指定の検索は元々 ID の数ぶんしか触らないので、外す得も小さい。
-	if request.Query.IDs == nil {
+	if !request.Query.HasIDsInAny() {
 		request.Query.RepSelectionDataTypes = expandMCPDataTypes(request.DataTypes)
 	}
 
@@ -199,7 +199,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	// デフォルトの並び順のときだけ押し下げる。ほかの並び順では、カーソルより後ろに新しい記録も出る。
 	// 意味検索でも押し下げない。上位何件か（semantic_top_k・semantic_max_per_text）は検索した範囲で決まるので、
 	// 範囲を狭めると、1ページ目と別の集合の続きを返してしまう
-	isPushedDown := hasCursor && isDefaultSort && !request.Query.HasSemanticFilter()
+	isPushedDown := hasCursor && isDefaultSort && !request.Query.HasSemanticFilterInAny()
 	if isPushedDown {
 		if request.Query.CalendarEndTime == nil || request.Query.CalendarEndTime.After(cursor.time) {
 			request.Query.CalendarEndTime = &cursor.time
@@ -261,9 +261,27 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 
 	// Kyou一覧を取得。意味検索と並べ替えは、create_apps などのリクエスト側の絞り込みが済んでから自分で行う
 	// （先に意味検索を掛けると、後の絞り込みで除外される記録が semantic_top_k の枠を使ってしまう）
+	//
+	// 組み合わせた条件（and / or）では、意味検索を条件ごとに行うので、検索の中で済ませる。
+	// リクエスト側の絞り込みは関数で渡して、それぞれの意味検索の手前で掛けさせる
+	isSemanticInCombination := request.Query.HasCombination() && request.Query.HasSemanticFilterInAny()
 	searchQuery := *request.Query
-	searchQuery.ClearResultOptions()
-	allKyous, gkillErrors, err := g.FindFilter.FindKyous(findCtx, userID, device, g.GkillDAOManager, &searchQuery)
+	if isSemanticInCombination {
+		searchQuery.SortType = ""
+	} else {
+		searchQuery.ClearResultOptions()
+	}
+	// 意味検索の手前まで残っていた記録の ID（query.ids の不一致の警告に使う。意味検索で除外された ID は「一致なし」ではない）
+	idsBeforeSemantic := map[string]struct{}{}
+	allKyous, gkillErrors, err := g.FindFilter.FindKyousWithResultFilter(findCtx, userID, device, g.GkillDAOManager, &searchQuery,
+		func(ctx context.Context, kyous []reps.Kyou) ([]reps.Kyou, error) {
+			for i := range kyous {
+				idsBeforeSemantic[kyous[i].ID] = struct{}{}
+			}
+			// 警告は、下でもう一度掛けるときのものを使う
+			kyous, _, _, err := applyMCPRequestFilters(ctx, repositories, kyous, request)
+			return kyous, err
+		})
 	if len(gkillErrors) != 0 || err != nil {
 		if err != nil {
 			err = fmt.Errorf("error at find kyous mcp: %w", err)
@@ -291,50 +309,39 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	}
 	// query.ids の不一致は、絞り込みの前の結果と比較する（絞り込みで除外された ID を
 	// 「一致なし」と言わないため）。他の未知値警告と同じく count_only でも出る。
-	response.Warnings = append(response.Warnings, collectMCPUnmatchedIDWarnings(request.Query, allKyous)...)
-	// data_types のエンティティ名（timeis / mi / mirekyou）は検索結果での data_type 名へ展開してから比較する。
-	// 警告側（collectMCPUnknownValueWarnings）には展開前の値を渡す（expandMCPDataTypes のコメント）。
-	allKyous = applyMCPDataTypesFilter(allKyous, expandMCPDataTypes(request.DataTypes))
-	allKyous = applyMCPCreateAppsFilter(allKyous, request.CreateApps)
-	allKyous = applyMCPUpdateAppsFilter(allKyous, request.UpdateApps)
-	if request.NumMin != nil || request.NumMax != nil {
-		filtered, filterWarnings, filterErr := applyMCPNumFilter(r.Context(), repositories, allKyous, request.NumMin, request.NumMax)
-		response.Warnings = append(response.Warnings, filterWarnings...)
-		if filterErr != nil {
-			reportRequestFilterError("num filter", filterErr)
-			return
-		}
-		allKyous = filtered
+	response.Warnings = append(response.Warnings, collectMCPUnmatchedIDWarnings(request.Query, allKyous, idsBeforeSemantic)...)
+	filtered, filterWarnings, failedFilter, filterErr := applyMCPRequestFilters(r.Context(), repositories, allKyous, request)
+	response.Warnings = append(response.Warnings, filterWarnings...)
+	if filterErr != nil {
+		reportRequestFilterError(failedFilter, filterErr)
+		return
 	}
-	if request.IDFKinds != nil {
-		filtered, filterWarnings, filterErr := applyMCPIDFKindsFilter(r.Context(), repositories, allKyous, request.IDFKinds)
-		response.Warnings = append(response.Warnings, filterWarnings...)
-		if filterErr != nil {
-			reportRequestFilterError("idf_kinds filter", filterErr)
-			return
-		}
-		allKyous = filtered
-	}
+	allKyous = filtered
 
 	phaseTimer.Mark("request_filters")
 
 	var semanticResult *semantic_search.Result
-	if request.Query.HasSemanticFilter() {
+	switch {
+	case isSemanticInCombination:
+		semanticResult = semantic_search.ReportOf(findCtx)
+	case request.Query.HasSemanticFilter():
 		semanticResult, err = api.SearchBySemantic(findCtx, userID, device, g.GkillDAOManager, repositories, request.Query, func(yield func(*reps.Kyou) bool) {
 			for i := range allKyous {
 				if !yield(&allKyous[i]) {
 					return
 				}
 			}
-		})
+		}, false)
 		if err != nil {
 			reportRequestFilterError("semantic search", err)
 			return
 		}
 		allKyous = api.SelectSemanticMatches(allKyous, semanticResult)
-		response.SemanticSearch = semanticSearchMCPDTO(semanticResult)
 		phaseTimer.Mark("semantic")
-		if cursor.sorted != nil && !semanticResult.Status.IsNotSearched() &&
+	}
+	if semanticResult != nil {
+		response.SemanticSearch = semanticSearchMCPDTO(semanticResult)
+		if cursor.sorted != nil && !semanticResult.IsNotSearched() &&
 			cursor.sorted.Conditions != semanticCursorConditions(semanticResult) {
 			response.Errors = append(response.Errors, cursorMismatchError("a semantic_* condition or the model has changed since the first page"))
 			return

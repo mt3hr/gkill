@@ -5,6 +5,7 @@ package find
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 )
 
@@ -18,17 +19,44 @@ import (
 // （共有ページでは、見えていたものより多くの記録が公開される）。
 //
 // keywords の無い条件（MCP や API で words を直接書いたもの）は、書かれたとおりに読みます。
+// 組み合わせた条件（and / or）の中の keywords も、同じように分けます。
 // 旧形式（use_* フラグ）は扱いません。混ざりうるものは先に MigrateLegacyFindQueryJSON を通してください。
 func ParseClientFindQueryJSON(raw []byte) (*FindQuery, error) {
+	return parseClientFindQueryJSON(raw, 0)
+}
+
+func parseClientFindQueryJSON(raw []byte, depth int) (*FindQuery, error) {
+	if depth > MaxCombinationDepth {
+		return nil, fmt.Errorf("and / or can be nested up to %d levels", MaxCombinationDepth)
+	}
 	var client struct {
 		FindQuery
 		Keywords       string `json:"keywords"`
 		TimeIsKeywords string `json:"timeis_keywords"`
+		// FindQuery の And / Or へ直に読むと、中の条件の keywords がエラーも出ずに捨てられるので、1つずつこの関数で読む
+		And []json.RawMessage `json:"and"`
+		Or  []json.RawMessage `json:"or"`
 	}
 	if err := json.Unmarshal(raw, &client); err != nil {
 		return nil, err
 	}
 	query := client.FindQuery
+	for _, list := range []struct {
+		raws    []json.RawMessage
+		queries *[]FindQuery
+	}{{client.And, &query.And}, {client.Or, &query.Or}} {
+		if list.raws == nil {
+			continue
+		}
+		*list.queries = make([]FindQuery, 0, len(list.raws))
+		for _, rawChild := range list.raws {
+			child, err := parseClientFindQueryJSON(rawChild, depth+1)
+			if err != nil {
+				return nil, err
+			}
+			*list.queries = append(*list.queries, *child)
+		}
+	}
 	if query.HasWordFilter() {
 		if words, notWords := splitKeywords(client.Keywords); len(words)+len(notWords) != 0 {
 			query.Words, query.NotWords = words, notWords

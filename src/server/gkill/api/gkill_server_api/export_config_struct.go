@@ -10,6 +10,7 @@ package gkill_server_api
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/find"
@@ -51,6 +52,14 @@ type exportAllowedNames struct {
 // **非 nil の空配列は「0件指定」**なので、空の集合としてそのまま扱う（絞らないではない）。
 // 1列でも nil なら、その欄は絞らない。
 func collectExportAllowedNames(columns []find.FindQuery) *exportAllowedNames {
+	columns = slices.Clone(columns)
+	for i := range columns {
+		column := &columns[i]
+		column.Tags, column.Reps, column.RepTypes =
+			exportNamesInCombination(column, func(q *find.FindQuery) []string { return q.Tags }),
+			exportNamesInCombination(column, func(q *find.FindQuery) []string { return q.Reps }),
+			exportNamesInCombination(column, func(q *find.FindQuery) []string { return q.RepTypes })
+	}
 	allowed := &exportAllowedNames{
 		Tags:     map[string]bool{},
 		Reps:     map[string]bool{},
@@ -118,6 +127,33 @@ func collectExportAllowedNames(columns []find.FindQuery) *exportAllowedNames {
 		}
 	}
 	return allowed
+}
+
+// exportNamesInCombination は、組み合わせた条件のどこかでチェックされていた名前を全部集める。nil は「絞らない」。
+// or は、1つでも絞らない条件があれば nil。and は、絞っている条件が1つでもあれば、その名前だけにする
+// （外側だけを見ると、組み合わせた列の外側は必ず nil なので、チェックしていない名前まで全部埋め込まれる）。
+func exportNamesInCombination(query *find.FindQuery, namesOf func(*find.FindQuery) []string) []string {
+	names := slices.Clone(namesOf(query))
+	add := func(more []string) {
+		if more != nil {
+			names = append(append([]string{}, names...), more...)
+		}
+	}
+	for i := range query.And {
+		add(exportNamesInCombination(&query.And[i], namesOf))
+	}
+	either := []string{}
+	for i := range query.Or {
+		more := exportNamesInCombination(&query.Or[i], namesOf)
+		if more == nil {
+			return names
+		}
+		either = append(either, more...)
+	}
+	if len(query.Or) != 0 {
+		add(either)
+	}
+	return names
 }
 
 // collectExportAllowedMiBoards は列の検索条件から、埋め込んでよいボード名を集める。

@@ -241,6 +241,7 @@ Kyou の削除は1件だけでは終わらない。画面から Kyou を削除�
 - **意味検索** — キーワード欄を「意味」に切り替えると、語の一致ではなく文の意味の近さで探し、近い順にも並べられる（`FindQuery.semantic_text`。計算はサーバの中だけで行い、外部へは送らない。
   [ADR-0118](../adr/0118-semantic-search-runs-in-process.md)）。モデルを `install_tools` で入れていないときや「意味検索を使わない」設定のときは、使えないことを画面に出す。
 - **類似検索** — 記録のメニューの「類似検索」から、その記録に内容が似た記録を探す（`FindQuery.similar_kyou_id`。[ADR-0126](../adr/0126-similar-records-are-a-search-condition.md)）。結果は rykv では新しい列、ほかの画面ではダイアログに出る。
+- **条件の組み合わせ** — rykv のサイドバーの「複数検索条件」にチェックを入れると、条件をいくつも作り、「Or」（どれかに合う）「And」（全部に合う）でつなぐ。グループにまとめると「(A または B) かつ (C または D)」も作れる（`FindQuery.and` / `or`。[ADR-0134](../adr/0134-combine-find-queries-with-and-or.md)・[ADR-0434](../adr/0434-combine-conditions-in-sidebar.md)）。MCP の `gkill_get_kyous` でも同じ形で使える。条件やグループの「Not」を押すと、それに合わない記録になる。
 - **関連する記録** — 同じ日時や内容の近さから、1件の記録の周りの記録をまとめて返す（`/api/get_related_kyous`。MCP の `gkill_get_related_kyous` も使う）。
 - **カレンダー表示** — rykv と mi の右側のカレンダーは、日ごとの件数（件数表示）と、記録の中身を日ごと・時刻ごとに並べた表示（カレンダー表示）を切り替えられる。
 - **記録ビュー**（`/simple_record_view`） — 日付を選んで1日ぶんの記録を読む画面。画面の説明は [screen-specs.md](screen-specs.md) の「2.15 記録ビュー」。

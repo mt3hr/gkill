@@ -376,3 +376,8 @@
 {"name":"kyous: targets and diversity","requests":[]}
 {"name":"help: semantic","requests":[]}
 {"name":"related kyous: for_mi assumes include_create_mi","requests":[]}
+{"name":"help: combine","requests":[]}
+{"name":"kyous: combined conditions","requests":[]}
+{"name":"kyous: unknown key in a condition","requests":[]}
+{"name":"kyous: outer-only key in a condition","requests":[]}
+{"name":"kyous: empty or","requests":[]}

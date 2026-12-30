@@ -76,6 +76,7 @@
         </v-avatar>
         <FindQueryEditorDialog v-if="props.query_type === 'rykv'" v-model="current_editing_query"
           :application_config="props.application_config" :gkill_api="props.gkill_api" :is_semantic_selectable="true"
+          :is_combination_available="true"
           @requested_apply="(query) => onAppliedQuery(query)"
           @received_errors="(errors) => emits('received_errors', errors)"
           @received_messages="(messages) => emits('received_messages', messages)"

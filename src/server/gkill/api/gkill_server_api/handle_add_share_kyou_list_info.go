@@ -22,7 +22,7 @@ import (
 // 公開するつもりのない記録が「近いから」で出る。読めない JSON は、ここでは断らない（今までどおり保存される）。
 func hasSemanticFilter(findQueryJSON string) bool {
 	query := &find.FindQuery{}
-	return json.Unmarshal([]byte(findQueryJSON), query) == nil && query.HasSemanticFilter()
+	return json.Unmarshal([]byte(findQueryJSON), query) == nil && query.HasSemanticFilterInAny()
 }
 
 // HandleAddShareKyouListInfo は検索条件を共有リンクとして公開する設定を1件追加します。

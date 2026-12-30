@@ -2,6 +2,8 @@ import { computed, nextTick, type Ref, ref, watch } from 'vue'
 import { normalize_result_options, inherit_result_options } from '@/classes/api/find_query/kyou-sort-type'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import { deep_equals } from '@/classes/deep-equals'
+import { useCombinedQuery } from '@/classes/use-combined-query'
+import type { EditTree } from '@/pages/views/query-combination-emits'
 import moment from 'moment'
 import { CheckState } from '@/pages/views/check-state'
 import type { FindQueryEditorViewProps } from '@/pages/views/find-query-editor-view-props'
@@ -29,7 +31,10 @@ export function useFindQueryEditorView(options: {
 
     // ── State refs ──
     const default_query: Ref<FindKyouQuery> = ref(new FindKyouQuery())
-    const query: Ref<FindKyouQuery> = ref(new FindKyouQuery())
+    // whole_query は保存する条件の全体。query はそのうち各節に出している条件で、組み合わせていなければ同じもの
+    const {
+        whole_query, selected_condition_id, query, set_whole_query, build_whole_query, set_use_combination, forget_combination,
+    } = useCombinedQuery()
     const is_mounted = ref(false)
     nextTick(() => is_mounted.value = true)
 
@@ -65,11 +70,7 @@ export function useFindQueryEditorView(options: {
             // 新規作成時にApplicationConfigデフォルトが一切適用されなかった
             default_query.value = get_default_query()
             nextTick(() => {
-                if (props.find_kyou_query.query_id === "") {
-                    query.value = default_query.value
-                } else {
-                    query.value = props.find_kyou_query
-                }
+                set_whole_query(props.find_kyou_query.query_id === "" ? default_query.value : props.find_kyou_query)
                 loading.value = false
                 nextTick(() => emits('inited'))
             })
@@ -80,7 +81,7 @@ export function useFindQueryEditorView(options: {
         if (deep_equals(new_value, old_value)) {
             return
         }
-        query.value = new_value
+        set_whole_query(new_value)
     })
 
     // ── Business logic ──
@@ -94,7 +95,16 @@ export function useFindQueryEditorView(options: {
         return q
     }
 
+    /** 今見えている内容で、条件の全体を組み立てる */
     function generate_query(query_id?: string): FindKyouQuery {
+        const find_query = build_whole_query(generate_condition(query_id))
+        // 選んでいない条件にも、今の設定の非表示タグを付ける
+        find_query.apply_hide_tags(props.application_config)
+        return find_query
+    }
+
+    /** 各節に今見えている内容で、選んでいる条件を組み立てる */
+    function generate_condition(query_id?: string): FindKyouQuery {
         const find_query = new FindKyouQuery()
         if (query_id) {
             find_query.query_id = query_id
@@ -174,13 +184,36 @@ export function useFindQueryEditorView(options: {
     }
 
     // ── Template event handlers ──
+    /** 中身を見せる条件を切り替える。各節に入力した内容は残す */
+    function select_condition(id: string): void {
+        set_whole_query(generate_query(whole_query.value.query_id), id)
+    }
+
+    /** 「複数検索条件」のチェックを付け外しする */
+    function update_use_combination(use_combination: boolean): void {
+        set_use_combination(use_combination, generate_query(whole_query.value.query_id), () => props.gkill_api.generate_uuid())
+    }
+
+    /** 組み合わせを消して、選んでいる条件だけにする */
+    function clear_combination(): void {
+        update_use_combination(false)
+        forget_combination()
+    }
+
+    /** 条件を足す・まとめる・消すなど、組み合わせ方を変える */
+    function edit_tree(edit: EditTree): void {
+        const edited = edit(generate_query(whole_query.value.query_id), selected_condition_id.value)
+        if (edited) {
+            set_whole_query(edited.query, edited.selected_id)
+        }
+    }
+
     function emits_current_query(): void {
         // クエリ変更はSave時のみ反映
     }
 
     function emits_cleard_keyword_query(): void {
-        const find_query = generate_query()
-        find_query.query_id = props.gkill_api.generate_uuid()
+        const find_query = generate_condition(props.gkill_api.generate_uuid())
         const d = get_default_query()
         find_query.words = d.words === null ? null : d.words.concat()
         find_query.not_words = d.not_words === null ? null : d.not_words.concat()
@@ -193,8 +226,7 @@ export function useFindQueryEditorView(options: {
     }
 
     function emits_cleard_timeis_query(): void {
-        const find_query = generate_query()
-        find_query.query_id = props.gkill_api.generate_uuid()
+        const find_query = generate_condition(props.gkill_api.generate_uuid())
         const d = get_default_query()
         find_query.timeis_words = d.timeis_words === null ? null : d.timeis_words.concat()
         find_query.timeis_not_words = d.timeis_not_words === null ? null : d.timeis_not_words.concat()
@@ -207,8 +239,7 @@ export function useFindQueryEditorView(options: {
     }
 
     function emits_cleard_rep_query(): void {
-        const find_query = generate_query()
-        find_query.query_id = props.gkill_api.generate_uuid()
+        const find_query = generate_condition(props.gkill_api.generate_uuid())
         const d = get_default_query()
         find_query.reps = d.reps === null ? null : d.reps.concat()
         find_query.devices_in_sidebar = d.devices_in_sidebar.concat()
@@ -217,8 +248,7 @@ export function useFindQueryEditorView(options: {
     }
 
     function emits_cleard_tag_query(): void {
-        const find_query = generate_query()
-        find_query.query_id = props.gkill_api.generate_uuid()
+        const find_query = generate_condition(props.gkill_api.generate_uuid())
         const d = get_default_query()
         find_query.tags = d.tags === null ? null : d.tags.concat()
         find_query.tags_and = d.tags_and
@@ -227,8 +257,7 @@ export function useFindQueryEditorView(options: {
     }
 
     function emits_cleard_map_query(): void {
-        const find_query = generate_query()
-        find_query.query_id = props.gkill_api.generate_uuid()
+        const find_query = generate_condition(props.gkill_api.generate_uuid())
         const d = get_default_query()
         find_query.map_latitude = d.map_latitude
         find_query.map_longitude = d.map_longitude
@@ -238,14 +267,13 @@ export function useFindQueryEditorView(options: {
     }
 
     function emits_cleard_period_of_time_query(): void {
-        const find_query = generate_query()
-        find_query.query_id = props.gkill_api.generate_uuid()
+        const find_query = generate_condition(props.gkill_api.generate_uuid())
         const d = default_query.value
         find_query.period_of_time_start_time_second = d.period_of_time_start_time_second
         find_query.period_of_time_end_time_second = d.period_of_time_end_time_second
         find_query.period_of_time_week_of_days = d.period_of_time_week_of_days === null ? null : d.period_of_time_week_of_days.concat()
         query.value = find_query
-        emits('updated_query', find_query)
+        emits('updated_query', whole_query.value)
     }
 
     async function emits_default_query(): Promise<void> {
@@ -253,7 +281,7 @@ export function useFindQueryEditorView(options: {
         find_query.query_id = props.gkill_api.generate_uuid()
         await tag_query.value?.update_check(find_query.tags ?? [], CheckState.checked, true, true)
         await timeis_query.value?.update_check(find_query.timeis_tags ?? [], CheckState.checked, true, true)
-        query.value = find_query
+        set_whole_query(find_query)
     }
 
     function onRepQueryRequestUpdateCheckedReps(_reps: string[], is_by_user: boolean): void {
@@ -305,6 +333,8 @@ export function useFindQueryEditorView(options: {
 
         // State
         default_query,
+        whole_query,
+        selected_condition_id,
         query,
         is_mounted,
         loading,
@@ -324,6 +354,10 @@ export function useFindQueryEditorView(options: {
         get_default_query,
 
         // Template event handlers
+        select_condition,
+        edit_tree,
+        update_use_combination,
+        clear_combination,
         emits_current_query,
         emits_cleard_keyword_query,
         emits_cleard_timeis_query,

@@ -21,7 +21,22 @@ import (
 //     （Tags/Reps/IDs/RepTypes/TimeIsTags は0件、TimeIsWords は「任意のTimeIsに覆われたKyou」）
 //
 // 複数フィールドで構成されるグループの有効判定は HasXxxFilter ヘルパーを使うこと。
+//
+// 欄どうしは必ず「かつ」になる。条件を「または」や入れ子で組み合わせるときは And / Or に並べる。
+// 結果は「自分の欄の条件 かつ（And の全部）かつ（Or のどれか）」（find_query_combination.go。ADR-0134）。
 type FindQuery struct {
+	// And / Or は組み合わせる条件。nil は使わない。空の配列は、全部とも0件とも読めるのでエラー（ValidateResultOptions）。
+	//
+	// for_mi・include_*・sort_type のような検索全体の指定は、いちばん外側の条件のものだけが有効で、中の条件のものは読まない
+	// （ConditionInside）。rep とプラグインはこの2つの欄を見ない。組み合わせるのは FindFilter.FindKyous だけなので、
+	// rep を直接呼ぶところへ組み合わせた条件を渡すと、外側の欄だけで検索される。
+	And []FindQuery `json:"and,omitempty"`
+	Or  []FindQuery `json:"or,omitempty"`
+
+	// Not は、And / Or に並べた条件を裏返す（この条件に合わない記録を残す）。いちばん外側の条件には付けられない。
+	// 非表示のタグ（HideTags）は「見せない」指定なので裏返さない。
+	Not bool `json:"not,omitempty"`
+
 	UpdateCache                 bool         `json:"update_cache"`
 	RepTypes                    []string     `json:"rep_types"`
 	IDs                         []string     `json:"ids"`
@@ -131,7 +146,20 @@ func (q *FindQuery) WithNormalizedWords() *FindQuery {
 		similarKyouID := strings.TrimSpace(*q.SimilarKyouID)
 		copied.SimilarKyouID = &similarKyouID
 	}
+	copied.And, copied.Or = withNormalizedWordsInAll(q.And), withNormalizedWordsInAll(q.Or)
 	return &copied
+}
+
+// withNormalizedWordsInAll は、組み合わせた条件の語も正規化した、新しいスライスを返す（nil は nil のまま）。
+func withNormalizedWordsInAll(queries []FindQuery) []FindQuery {
+	if queries == nil {
+		return nil
+	}
+	normalized := make([]FindQuery, len(queries))
+	for i := range queries {
+		normalized[i] = *queries[i].WithNormalizedWords()
+	}
+	return normalized
 }
 
 // HasSemanticText は検索文による意味検索が有効かを返す。空白だけの検索文は「まだ何も書いていない」で、未使用と同じ

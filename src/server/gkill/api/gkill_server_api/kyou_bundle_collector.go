@@ -10,6 +10,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api"
@@ -153,6 +154,8 @@ func (g *GkillServerAPI) collectKyouBundle(ctx context.Context, opts *kyouBundle
 	bundle.Kyous = kyous
 
 	findQueryValueForKyouInstances := *findQuery
+	// 見つかった記録の ID で取得するので、組み合わせた条件はもう要らない
+	findQueryValueForKyouInstances.And, findQueryValueForKyouInstances.Or = nil, nil
 	findQueryForKyouInstances := &findQueryValueForKyouInstances
 	findQueryForKyouInstances.IncludeCreateMi = true
 	findQueryForKyouInstances.IncludeStartMi = true
@@ -402,19 +405,8 @@ func (g *GkillServerAPI) collectAttachedTimeIss(ctx context.Context, opts *kyouB
 	timeisQuery.ClearResultOptions()
 	queries = append(queries, timeisQuery)
 
-	if timeisQuery.CalendarStartTime != nil {
-		timeisPlayingHeadQuery := find.FindQuery{}
-		// 浅いコピー由来のポインタ共有を避けるため値コピーで新規に作る
-		playingHeadTime := *timeisQuery.CalendarStartTime
-		timeisPlayingHeadQuery.PlayingTime = &playingHeadTime
-		queries = append(queries, timeisPlayingHeadQuery)
-	}
-
-	if timeisQuery.CalendarEndTime != nil {
-		timeisPlayingHipQuery := find.FindQuery{}
-		playingHipTime := *timeisQuery.CalendarEndTime
-		timeisPlayingHipQuery.PlayingTime = &playingHipTime
-		queries = append(queries, timeisPlayingHipQuery)
+	for _, boundary := range timeisQuery.CalendarBoundaries() {
+		queries = append(queries, find.FindQuery{PlayingTime: &boundary})
 	}
 
 	for _, query := range queries {
@@ -436,7 +428,15 @@ func (g *GkillServerAPI) collectAttachedTimeIss(ctx context.Context, opts *kyouB
 		}
 
 		if len(attachedTimeIsKyousMap) != 0 {
-			playingTimeIss, err := repositories.TimeIsReps.FindTimeIs(ctx, &query)
+			timeisInstanceQuery := query
+			if query.HasCombination() {
+				// 組み合わせた条件を見るのは FindFilter だけ。そのまま渡すと、条件に合わない打刻まで返る
+				timeisInstanceQuery = find.FindQuery{IDs: []string{}, OnlyLatestData: true}
+				for _, timeisKyou := range matchPlayingKyous {
+					timeisInstanceQuery.IDs = append(timeisInstanceQuery.IDs, timeisKyou.ID)
+				}
+			}
+			playingTimeIss, err := repositories.TimeIsReps.FindTimeIs(ctx, &timeisInstanceQuery)
 			if err != nil {
 				err = fmt.Errorf("error at find playing timeis user id = %s device = %s: %w", userID, device, err)
 				return bundleError(ctx, localeName, message.FindKyousShareKyouError,
@@ -475,9 +475,18 @@ func (g *GkillServerAPI) collectAttachedTimeIss(ctx context.Context, opts *kyouB
 // 検索条件に期間が無いときは、渡す記録のいちばん古い日から新しい日までに絞る。
 // 期間なしのまま GetGPSLogs を呼ぶと「全部」の意味になり、記録を数件だけ渡したつもりでも、
 // 持っている位置情報の全期間分が相手に渡る（ADR-0720）。
+//
+// 条件を組み合わせているときは、どの条件の期間にも入らない位置情報を除く（離れた期間を or でつないだときの、間の分）。
 func findBundleGPSLogs(ctx context.Context, repositories *reps.GkillRepositories, findQuery *find.FindQuery, kyous []reps.Kyou) ([]reps.GPSLog, error) {
-	if findQuery.CalendarStartTime != nil || findQuery.CalendarEndTime != nil {
+	if !findQuery.HasCombination() && (findQuery.CalendarStartTime != nil || findQuery.CalendarEndTime != nil) {
 		return repositories.GPSLogReps.GetGPSLogs(ctx, findQuery.CalendarStartTime, findQuery.CalendarEndTime)
+	}
+	if start, end := findQuery.OverallCalendarRange(); start != nil && end != nil {
+		gpsLogs, err := repositories.GPSLogReps.GetGPSLogs(ctx, start, end)
+		if err != nil {
+			return nil, err
+		}
+		return slices.DeleteFunc(slices.Clone(gpsLogs), func(gpsLog reps.GPSLog) bool { return !findQuery.CoversTime(gpsLog.RelatedTime) }), nil
 	}
 	if len(kyous) == 0 {
 		return []reps.GPSLog{}, nil
@@ -505,7 +514,7 @@ func findBundleGPSLogs(ctx context.Context, repositories *reps.GkillRepositories
 	}
 	kept := make([]reps.GPSLog, 0, len(gpsLogs))
 	for _, gpsLog := range gpsLogs {
-		if !gpsLog.RelatedTime.Before(start) && gpsLog.RelatedTime.Before(end) {
+		if !gpsLog.RelatedTime.Before(start) && gpsLog.RelatedTime.Before(end) && findQuery.CoversTime(gpsLog.RelatedTime) {
 			kept = append(kept, gpsLog)
 		}
 	}

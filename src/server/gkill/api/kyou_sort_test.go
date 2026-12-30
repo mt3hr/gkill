@@ -27,7 +27,7 @@ func TestSortKyousMatchesSharedTable(t *testing.T) {
 			RelatedTime time.Time `json:"related_time"`
 			CreateTime  time.Time `json:"create_time"`
 			UpdateTime  time.Time `json:"update_time"`
-			Score       float64   `json:"score"`
+			Score       *float64  `json:"score"` // null は、近さの無い記録
 			DataType    string    `json:"data_type"`
 		} `json:"kyous"`
 		Orders map[find.KyouSortType][]string `json:"orders"`
@@ -39,7 +39,9 @@ func TestSortKyousMatchesSharedTable(t *testing.T) {
 	result := &semantic_search.Result{Matches: map[string]semantic_search.Match{}}
 	for _, row := range table.Kyous {
 		kyous = append(kyous, reps.Kyou{ID: row.ID, RelatedTime: row.RelatedTime, CreateTime: row.CreateTime, UpdateTime: row.UpdateTime, DataType: row.DataType})
-		result.Matches[row.ID] = semantic_search.Match{SortScore: row.Score}
+		if row.Score != nil {
+			result.Matches[row.ID] = semantic_search.Match{SortScore: *row.Score}
+		}
 	}
 	if len(table.Orders) != len(find.KyouSortTypes) {
 		t.Errorf("表にある並び順 = %d 種, want %d 種", len(table.Orders), len(find.KyouSortTypes))

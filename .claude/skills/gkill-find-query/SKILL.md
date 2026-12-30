@@ -10,7 +10,7 @@ description: "検索条件 FindQuery の null の判定の決まりとワード�
 **このファイルは全文が、実際に起きた事故の再発防止である。該当作業では飛ばさずに読むこと。**
 多くは、守らなくても例外やエラーが出ない種類のもので、その場では問題に気づけない。
 
-**検索条件（FindQuery）の null の判定の決まり:** かつて存在した `use_*` 有効化フラグ（14個）は**全廃**され、いまは **値フィールドが非null（Go では非nil）ならそのフィルタが有効**。`FindQuery` は今 50 フィールド（コード由来）。間違えると例外もエラーも出ずに 0 件になるので、以下は規約として守ること。
+**検索条件（FindQuery）の null の判定の決まり:** かつて存在した `use_*` 有効化フラグ（14個）は**全廃**され、いまは **値フィールドが非null（Go では非nil）ならそのフィルタが有効**。`FindQuery` は今 53 フィールド（コード由来）。間違えると例外もエラーも出ずに 0 件になるので、以下は規約として守ること。
 - `null` / `nil` = フィルタ未使用、**非nullの空配列 `[]` = フィルタ有効かつ0件指定**。唯一の例外は `timeis_words: []` で「任意の TimeIs に覆われた Kyou」を意味する
 - 3値そろって初めて有効になるグループがある（地図の `map_latitude` / `map_longitude` / `map_radius`）。Go 側は `HasWordFilter()` / `HasTimeIsFilter()` / `HasCalendarFilter()` / `HasMapFilter()` / `HasPeriodOfTimeFilter()` の**ゲートヘルパ経由で判定する**（nil との比較をあちこちに直接書かない）
 - `PeriodOfTimeWeekOfDays` は **nil を最初の判定で除外する**こと。`len==0` / `len!=7` の分岐へ進むと全件が消える（`find_filter.go` の `sortAndTrimKyousMap` と `sqlite3impl_util.go` の両方に同じ注意が要る）
@@ -36,6 +36,15 @@ description: "検索条件 FindQuery の null の判定の決まりとワード�
 - **実際の並び順は `EffectiveSortType()` / `effective_kyou_sort_type()` で読む。** 検索文が無いのに `semantic_score` が残っている条件は、関連日時順として扱う
 - 比べ方は Go（`api/kyou_sort.go`）と TS（`classes/kyou-sort.ts`）の2か所。片方だけ変えると、アイコンで並べ替えた一覧と開き直した一覧の並びが変わる。`api/testdata/kyou_sort.json` を両方のテストが読む
 - 画面で検索条件を組み立て直すときは `inherit_result_options()` を通す（サイドバーに欄が無いので、通さないと別の欄を変えただけで並び順が戻る）
+
+**条件の組み合わせは `and` / `or`（`[]FindQuery`。null = 使わない。[ADR-0134](../../../documents/adr/0134-combine-find-queries-with-and-or.md)）。** 結果は「自分の欄の条件 かつ `and` の全部 かつ `or` のどれか」。中の条件も同じ形で、入れ子にできる。
+- **`[]` はエラー（400）**で、「0件」でも「条件なし」でもない。上限は入れ子4段階・条件16個（`find_query_combination.go` の定数。画面の `find-query-tree.ts` も同じ値）
+- 並び順・`for_mi`・`include_*`・`only_latest_data`・`include_deleted_data` のような検索全体の指定は、いちばん外側だけが有効（`ConditionInside` が中へ渡す）。検索全体の指定を足したら、`ConditionInside`・MCP の `KyousQueryOuterOnlyFields`・画面の `copy_overall_options` の3か所に足す
+- **`q.Tags != nil` のような外側だけの判定では、組み合わせは「条件なし」に見える。** 意味検索・ID を使うかは `HasSemanticFilterInAny` / `HasIDsInAny`、全部の条件を見るときは `Walk`（画面は `list_conditions`）を使う。共有・HTML 出力・`add_tag` でこれを忘れると、見せるつもりのない記録まで出る
+- `FindQuery` をコピーして別の検索に使う処理では、`And` / `Or` を残すか外すかを決める。外すと範囲が広がる
+- **中の条件の `not: true` は、その条件に合わない記録にする**（いちばん外側では400）。期間も裏返るが、`hide_tags` は裏返さない（`PositiveCondition` で外し、残った記録に掛ける）。見つかった記録が合っている条件だけを見る処理は、`Walk` ではなく `WalkPositive` を使う
+- **画面のグループは、`tags` / `reps` を `null`、`hide_tags` を空にする**（`find-query-tree.ts` の `new_group`）。コンストラクタのままだと `[]` で、エラーも出ずに0件になる。検索条件を書き換える処理（語の組み立て・非表示タグ・意味検索の読み替え）は、中の条件にも同じことをする
+- 守るテスト: `get_kyous_combination_test.go` / `find_query_combination_test.go` / `find-query-tree.test.ts`
 
 **画面が作った検索条件をサーバで読むときは、`json.Unmarshal` ではなく必ず `find.ParseClientFindQueryJSON` を通す。** 画面の条件では、入力した文字は `keywords` / `timeis_keywords` にだけ入っていて、`words` / `timeis_words` は「この条件を使う」ことを示すだけの `[]` である。そのまま読むと、**ワードの条件がエラーも出ずに外れる**（共有ページでは、見えていなかった記録まで公開された。[ADR-0119](../../../documents/adr/0119-split-keywords-when-reading-client-query.md)）。
 - 画面の側で、保存した条件（列・設定・関連情報・ダッシュボード）を使って検索するときも同じ。検索を送る直前に `parse_words_and_not_words()` を呼ぶ
@@ -73,4 +82,5 @@ description: "検索条件 FindQuery の null の判定の決まりとワード�
 - [ADR-0118 意味検索は gkill の中で計算し、ベクトルは文ごとに持つ](../../../documents/adr/0118-semantic-search-runs-in-process.md)
 - [ADR-0119 画面が作った検索条件は、サーバが読むときに語へ分ける](../../../documents/adr/0119-split-keywords-when-reading-client-query.md)
 - [ADR-0129 ワード検索の LIKE に LOWER() を付けない](../../../documents/adr/0129-word-search-like-without-lower.md)
+- [ADR-0134 検索条件は and / or の入れ子で組み合わせる](../../../documents/adr/0134-combine-find-queries-with-and-or.md)
 - [ADR-0231 ワード検索の候補をキャッシュ表の rowid で結んだ FTS5 の索引で絞る](../../../documents/adr/0231-word-search-fts5-candidates-by-rowid.md)

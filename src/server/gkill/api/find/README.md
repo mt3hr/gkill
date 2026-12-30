@@ -5,11 +5,12 @@
 Kyou 検索に使用するクエリ構造体と列挙型を定義する。
 `FindQuery` は API のデータ取得系エンドポイントで検索条件を指定するために使用される。
 
-## ファイル一覧（14ファイル）
+## ファイル一覧（16ファイル）
 
 | ファイル | 説明 |
 |---------|------|
-| `find_query.go` | `FindQuery` 構造体 — 50 フィールドの検索条件とゲート判定ヘルパー |
+| `find_query.go` | `FindQuery` 構造体 — 53 フィールドの検索条件とゲート判定ヘルパー |
+| `find_query_combination.go` | 条件の組み合わせ（`And` / `Or` / `Not`）の検査と、中の条件をたどる `Walk()`、全体の期間 `OverallCalendarRange()`、中の条件も見る判定（ADR-0134） |
 | `find_query_legacy_json.go` | 旧形式（`use_*` フラグ入り）JSON を新形式へ書き換える移行ウォーカー |
 | `client_find_query_json.go` | `ParseClientFindQueryJSON` — 画面の列や設定に保存された条件を読む。入力した文字（`keywords` / `timeis_keywords`）を語と除外語へ分けて入れる（ADR-0119） |
 | `period_of_time.go` | 時間帯フィルタの秒値正規化（`NormalizeSecondOfDay` で 0..86399 のその日の何秒目かへ、`SecondOfDayToHHMMSS` 等） |
@@ -20,13 +21,14 @@ Kyou 検索に使用するクエリ構造体と列挙型を定義する。
 | `kyou_sort_type.go` | 記録の並び順 enum と、実際に使う並び順を決める `EffectiveSortType()`、値の検査、検索文・絞り方・並び順をまとめて外す `ClearResultOptions()`（ADR-0121） |
 | `week_of_days.go` | `WeekOfDays` 列挙型 — 曜日フィルタ |
 | `find_query_test.go` | JSON シリアライズ・デシリアライズテスト |
+| `find_query_combination_test.go` | 条件の組み合わせの検査・全体の期間・中の条件へ渡す指定のテスト |
 | `find_query_legacy_json_test.go` | 旧形式 JSON 移行（`MigrateLegacyFindQueryJSON`）のテスト |
 | `client_find_query_json_test.go` | `ParseClientFindQueryJSON` のテスト。分け方は `testdata/keywords.json` の表で、画面側のテストと共用する |
 | `period_of_time_test.go` | 時間帯フィルタの秒値正規化のテスト |
 
 ## FindQuery 構造体
 
-50 フィールドの検索条件構造体。フィルタグループの有効/無効は **値の null 判定** で表す:
+53 フィールドの検索条件構造体。フィルタグループの有効/無効は **値の null 判定** で表す:
 
 - `nil`（JSON では `null` またはキー欠落）= フィルタ未使用
 - 非nilの空スライス（JSON では `[]`）= フィルタ有効だが空指定
@@ -51,6 +53,7 @@ Kyou 検索に使用するクエリ構造体と列挙型を定義する。
 | 更新時刻 | `UpdateTime != nil` | `UpdateTime`（`*time.Time`） | — |
 | Mi タスク | `ForMi` / `MiBoardName != nil` | `MiBoardName`（`*string`）, `MiCheckState`, `MiSortType`, `IncludeCreateMi` 等 | — |
 | Playing | `PlayingTime != nil` | `PlayingTime`（`*time.Time`） | — |
+| 組み合わせ | `HasCombination()` = `And`≠nil ∨ `Or`≠nil | `And`, `Or`（`[]FindQuery`）。結果は「自分の欄 かつ `And` の全部 かつ `Or` のどれか」。中の条件の `Not` は、合わない記録にする | エラー（400）。ADR-0134 |
 
 `MiCheckState` / `MiSortType` は常時有効（ゲートなし。サーバが値を無条件に読む）。
 

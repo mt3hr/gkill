@@ -92,7 +92,7 @@ src/client/
 │   ├── shared-mi-page.vue
 │   ├── shared-rykv-page.vue
 │   ├── exported-kyou-page.vue   # HTML 出力したファイルの中で開く画面
-│   ├── views/              # ビューコンポーネント（225ファイル）
+│   ├── views/              # ビューコンポーネント（226ファイル）
 │   └── dialogs/            # ダイアログコンポーネント（125ファイル、browse-zip-contents-dialog.vue 含む）
 ├── i18n.ts                 # i18n設定（ja のみ静的、他6言語は動的import）
 ├── assets/                 # 画像等の静的アセット
@@ -109,7 +109,7 @@ src/client/
 │   ├── kftl/               # KFTLパーサー（53ステートメント型）。行ラベル専用の分類器、解釈と書き込みはサーバ（ADR-0507）
 │   ├── component-ref.ts    # ComponentRef 型（any を使うのはここだけにする）
 │   ├── kyou-content-text.ts # Kyou の内容/IDのクリップボードコピー
-│   └── use-*.ts            # Composition関数群（362ファイル）
+│   └── use-*.ts            # Composition関数群（364ファイル）
 ├── __tests__/              # テスト
 │   ├── e2e/                # Playwright E2E（run-e2e.mjs, free-port.mjs, auth.setup.ts 等）
 │   ├── helpers/            # テストヘルパー
@@ -150,7 +150,7 @@ src/server/
     │   ├── gkill_plugin/           # プラグインプロトコル型
     │   │   ├── plugin_manifest.go  # PluginManifest（10フィールド）
     │   │   └── plugin_protocol.go  # PluginRequest / PluginResponse / PluginKyou
-    │   └── gkill_server_api/       # HTTPハンドラ層（241ファイル）
+    │   └── gkill_server_api/       # HTTPハンドラ層（242ファイル）
     │       ├── serve.go            # HTTPサーバー起動・停止
     │       ├── close.go            # サーバー終了処理
     │       ├── gkill_server_api_address.go  # ルート表（108エンドポイント: 107 POST + 1 GET。パス・メソッド・認証区分・ハンドラの定義元）
@@ -317,7 +317,7 @@ src/server/gkill/mcp/
     ├── find_query_schema.go  # gkill_get_kyous の検索条件スキーマ
     ├── access_log.go         # gkill_log 上のロガー（レベルは MCP_LOG / 設定 / --log で制御）
     ├── plugin_tools.go       # 3サーバ共通のプラグインツール（gkill_get_plugin_list）とプラグイン本文のインライン埋め込み
-    ├── help_topics.go        # gkill_get_mcp_help の topic 本文（search / semantic / pagination / mi / data_types / plugin / idf / deleted / reference_types / rep / kftl / config / skills の13件）
+    ├── help_topics.go        # gkill_get_mcp_help の topic 本文（search / semantic / combine / pagination / mi / data_types / plugin / idf / deleted / reference_types / rep / kftl / config / skills の14件）
     ├── status_tool.go        # gkill_status とツール一覧の世代 schema_revision
     ├── gps_cursor.go         # GPS ログのページングカーソル（発行と検証の両方が使う唯一の実装）
     ├── js_date.go / js_util.go # JS の Date・文字列変換と同じ結果を出す互換ヘルパ（応答のバイト一致のため）
@@ -388,7 +388,7 @@ src/locales/
 └── de.json    # ドイツ語
 ```
 
-1272キー/言語。フラットなキーバリューJSON形式。フロントエンド（import）とバックエンド（go:embed）で共用されます。
+1283キー/言語。フラットなキーバリューJSON形式。フロントエンド（import）とバックエンド（go:embed）で共用されます。
 
 ### src/tools/ — ユーティリティスクリプト
 

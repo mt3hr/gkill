@@ -1619,3 +1619,32 @@ func TestForMiDefaultProjectionOptInFlagsAndHistoryOffset(t *testing.T) {
 		expectTrue(t, containsValue(allowed, "include_attached_ids"), "allowed lacks include_attached_ids")
 	})
 }
+
+// 組み合わせた条件（and / or）の中でも、外側と同じ検査をして、場所の付いた誤りを返す。
+// 未定義のキー・外側だけのキー・空の配列は、ゴールデンの kyous: … condition が固定する。
+func TestNormalizeKyouQueryConditions(t *testing.T) {
+	invalid := []struct {
+		field string
+		query *jsonobj.Object
+	}{
+		{"query.or[1].map_longitude", obj("or", arr(obj("words", arr("trip")), obj("map_latitude", 35.0)))},
+		{"query.and[0].or[0].semantic_top_k", obj("and", arr(obj("or", arr(obj("semantic_top_k", 3.0)))))},
+		{"query.or[0].calendar_start_time", obj("or", arr(obj("calendar_start_time", "2026-02-01", "calendar_end_time", "2026-01-01")))},
+		{"query.sort_type", obj("sort_type", "semantic_score", "or", arr(obj("words", arr("trip"))))},
+		{"query.or", obj("or", obj("words", arr("trip")))},
+		{"query.or[0]", obj("or", arr("trip"))},
+		{"query.not", obj("words", arr("trip"), "not", true)},
+		{"query.and[0].not", obj("and", arr(obj("not", "yes")))},
+	}
+	for _, tt := range invalid {
+		_, err := NormalizeKyouQuery(tt.query)
+		if err == nil || !strings.Contains(err.Error(), "'"+tt.field+"'") {
+			t.Errorf("%s: err = %v", tt.field, err)
+		}
+	}
+	normalized, err := NormalizeKyouQuery(obj("and", nil, "or", arr(obj("semantic_text", "sea"), obj("only_latest_data", false, "not", true)), "sort_type", "semantic_score"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	expectEqual(t, normalized, obj("or", arr(obj("semantic_text", "sea"), obj("not", true)), "sort_type", "semantic_score", "only_latest_data", true))
+}

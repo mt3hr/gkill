@@ -71,6 +71,8 @@ Vitest
 | `src/client/__tests__/unit/classes/mi-schedule-date-time.test.ts` | タスクの予定日時の時刻の補い（`fill_mi_schedule_time`）。日付だけなら開始は 0:00、終了と期限は 23:59、時刻だけ・両方空はそのまま（ADR-0511） |
 | `src/client/__tests__/unit/classes/kftl-wrapped-line-count.test.ts` | メモ帳の行ラベルの高さに使う「折り返して何行になるか」（`count_wrapped_lines`）。見えない要素の高さを1行の高さで割ること、測れないときは null で見積もりに任せること |
 | `src/client/__tests__/unit/classes/similar-kyous-query.test.ts` | 「類似検索」の列とダイアログの条件（期間・保管場所・タグで絞らず、非表示のタグだけ守る。件数の上限を付けない）、貼り付けた URL から ID を取り出すこと、使える環境の判定（ADR-0126） |
+| `src/client/__tests__/unit/api/find-query-tree.test.ts` | 組み合わせた検索条件を作り変える関数。グループが自分では絞らないこと（`tags` / `reps` が `[]` だと0件になる）・条件が1つに戻ると元の形に戻ること・上限・保存して読み戻しても同じこと・全体の期間（ADR-0434）。Not の付け外しと、残る記録 |
+| `src/client/__tests__/unit/composables/rykv-sidebar-combination.test.ts` | rykv のサイドバーで条件を組み合わせたときの編集。選んだ条件だけが変わる・切り替えで検索しない・入力中の内容が残る・出力した HTML ではそのまま使う。条件の要約と共有の案内（ADR-0434） |
 | `src/client/__tests__/unit/classes/similar-kyous-menu-source-scan.test.ts` | 記録の種類ごとのメニューの全部に「類似検索」があること（ソーススキャン） |
 | `src/client/__tests__/unit/classes/reload-needed-notice.test.ts` | 追加した記録を列へ挿入できなかったときの再読込を促す通知（ADR-0424）。info の通知を1件作ること、表示中（2.5 秒）は同じ通知を重ねて出さないこと |
 | `src/client/__tests__/unit/classes/kyou-calendar-model.test.ts` | rykv の件数カレンダーの「カレンダー表示」の描き分け（`kyou-calendar-model.ts`）。種類の判定（`mirekyou_*` を mi と取り違えない）、TimeIs の2行（開始・終了）を1件にまとめる、表示範囲と画面送り、型付きデータを取得する対象（Mi は全部・TimeIs はさかのぼる期間の範囲まで・月表示は点の記録の本文を取得しない）、TimeIs のブロック（実行中は今まで伸ばす・日またぎ・重なり・不正なデータ）、Mi の予定ブロックと期限のマークと作成日の終日欄、点の記録の時間帯×種類のまとめと月表示の件数バッジ、画像の idf も描くこと、チップの積み方（「+N」へのまとめ）、DTO の読み方（Go のゼロ値の時刻は値なし） |

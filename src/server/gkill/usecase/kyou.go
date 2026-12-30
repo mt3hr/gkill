@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"time"
 
@@ -118,36 +119,27 @@ func (uc *UsecaseContext) GetKyous(ctx context.Context, userID, device, localeNa
 		})
 	}
 
-	if result := semantic_search.ReportOf(ctx); result != nil && result.Status == semantic_search.StatusModelUnavailable {
-		warningMessages = append(warningMessages, &message.GkillMessage{
-			MessageCode: message.FindKyousSemanticUnavailableWarningMessage,
-			Level:       message.MessageLevelWarning,
-			Message:     api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "SEMANTIC_SEARCH_UNAVAILABLE_MESSAGE"}),
-		})
-	}
-
-	if result := semantic_search.ReportOf(ctx); result != nil && result.Status == semantic_search.StatusDisabled {
-		warningMessages = append(warningMessages, &message.GkillMessage{
-			MessageCode: message.FindKyousSemanticDisabledWarningMessage,
-			Level:       message.MessageLevelWarning,
-			Message:     api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "SEMANTIC_SEARCH_DISABLED_MESSAGE"}),
-		})
-	}
-
-	if result := semantic_search.ReportOf(ctx); result != nil {
-		if warning := similarKyouWarning(result, localeName); warning != nil {
-			warningMessages = append(warningMessages, warning)
+	// 組み合わせた条件では、探せなかった条件が1つでもあれば、ほかの条件で記録が見つかっていても知らせる
+	for _, condition := range semantic_search.ReportOf(ctx).EachCondition() {
+		warning := semanticWarning(condition.Result, localeName)
+		if warning == nil || slices.ContainsFunc(warningMessages, func(m *message.GkillMessage) bool { return m.MessageCode == warning.MessageCode }) {
+			continue
 		}
+		warningMessages = append(warningMessages, warning)
 	}
 
 	return kyous, warningMessages, nil, nil
 }
 
-// similarKyouWarning は、似た記録を探す元の記録が使えず、探せなかったことの警告を返す。探せたときは nil。
-// 0件だけを返すと「似た記録が無い」と区別が付かない。
-func similarKyouWarning(result *semantic_search.Result, localeName string) *message.GkillMessage {
+// semanticWarning は、意味検索・類似検索ができなかったことの警告を返す。探せたときは nil。
+// 0件だけを返すと「近い記録・似た記録が無い」と区別が付かない。
+func semanticWarning(result *semantic_search.Result, localeName string) *message.GkillMessage {
 	code, id := "", ""
 	switch result.Status {
+	case semantic_search.StatusModelUnavailable:
+		code, id = message.FindKyousSemanticUnavailableWarningMessage, "SEMANTIC_SEARCH_UNAVAILABLE_MESSAGE"
+	case semantic_search.StatusDisabled:
+		code, id = message.FindKyousSemanticDisabledWarningMessage, "SEMANTIC_SEARCH_DISABLED_MESSAGE"
 	case semantic_search.StatusSimilarKyouNotFound:
 		if *result.Options.SimilarKyouID == "" {
 			return nil // 「類似」を選んで、まだ何も書いていない

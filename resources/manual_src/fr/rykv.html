@@ -99,6 +99,23 @@
     <li>Chaque fichier peut aussi être téléchargé. Les fichiers trop volumineux ne s'ouvrent pas, et un message l'indique.</li>
   </ul>
 
+  <h3 id="combine">Rechercher en combinant plusieurs conditions</h3>
+  <p>Vous pouvez réunir dans une seule colonne des enregistrements trouvés avec des conditions différentes, par exemple « les voyages de janvier à mars ou les photos d’août ».</p>
+  <ol>
+    <li>En haut de la barre latérale, cochez « Plusieurs conditions ». La condition actuelle devient « Condition 1 » et sa copie devient « Condition 2 ». À partir de la troisième, appuyez sur « Condition » pour l’ajouter.</li>
+    <li>Appuyez sur « Condition 1 » ou « Condition 2 » pour la sélectionner, puis modifiez en dessous le mot-clé, les tags, la période, etc. Seule la condition sélectionnée change.</li>
+    <li>Choisissez « Or » (enregistrements qui remplissent au moins une condition) ou « And » (enregistrements qui les remplissent toutes).</li>
+    <li>Si la recherche ne démarre pas d’elle-même, appuyez sur « Rechercher ».</li>
+  </ol>
+  <ul>
+    <li>Appuyez sur « Not » pour obtenir les enregistrements qui ne remplissent pas cette condition. Par exemple, choisissez « And », mettez « voyage » dans la condition 1 et le tag « photo » dans la condition 2, puis appuyez sur « Not » dans la condition 2 : vous obtenez les voyages sans le tag photo. Le « Not » d’un groupe s’applique à tout le groupe. La période fait partie de la condition : les enregistrements hors de la période comptent donc comme ne la remplissant pas.</li>
+    <li>Avec « Groupe », ou « Mettre dans un groupe » dans le menu « &#8942; » à côté d’une condition, vous pouvez aussi chercher « voyage ou déplacement professionnel » et en même temps « Tokyo ou Kyoto ».</li>
+    <li>Le menu « &#8942; » permet aussi de dupliquer ou de supprimer une condition. Quand il n’en reste qu’une, la case se décoche et vous revenez à une condition unique.</li>
+    <li>Si vous décochez la case, seule la condition sélectionnée sert à la recherche. Cochez-la de nouveau pour retrouver la combinaison précédente.</li>
+    <li>L’ordre de tri et l’affichage des images s’appliquent à toute la colonne. Si une condition cherche par sens ou par similarité et que vous triez par proximité, les enregistrements qui ne remplissent que les autres conditions sont placés à la fin.</li>
+    <li>Vous pouvez combiner jusqu’à 16 conditions. Plus il y en a, plus la recherche est longue.</li>
+  </ul>
+
   <h3 id="meaning">Je veux chercher des enregistrements de sens proche</h3>
   <p>En choisissant « Sens » dans « Mot-clé », vous trouvez des enregistrements au contenu proche, même s'ils ne contiennent pas les mêmes mots. Tout est calculé sur l'ordinateur qui fait tourner gkill et aucun enregistrement n'est envoyé. Cette recherche est conçue pour les enregistrements écrits en japonais ; dans les autres langues, elle peut ne pas trouver ce que vous cherchez.</p>
   <p>Avant de l'utiliser, préparez-la sur l'ordinateur qui fait tourner gkill.</p>
@@ -263,6 +280,10 @@
     <tr>
       <th>Titre</th>
       <th>Comment filtrer</th>
+    </tr>
+    <tr>
+      <td>Plusieurs conditions</td>
+      <td>Cochez la case pour créer plusieurs conditions, puis reliez-les avec « Or » ou « And ». Les rubriques en dessous montrent le contenu de la condition sélectionnée (voir plus haut « <a href="#combine">Rechercher en combinant plusieurs conditions</a> »).</td>
     </tr>
     <tr>
       <td>Mot-clé</td>

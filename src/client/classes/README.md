@@ -9,7 +9,7 @@ Vue コンポーネント（`pages/`）から使用されるロジック層。
 
 ```
 classes/
-├── (ルートファイル 441個)        # use-*.ts Composable + ユーティリティ
+├── (ルートファイル 444個)        # use-*.ts Composable + ユーティリティ
 ├── api/                        # GkillAPI クライアント → api/README.md
 ├── datas/                      # データモデル → datas/README.md
 ├── dnote/                      # Dynamic Note システム → dnote/README.md
@@ -94,6 +94,7 @@ Vue 3 の Composable パターン（`use-*.ts`）でコンポーネントのロ�
 | `use-tag-view.ts` / `use-text-view.ts` / `use-notification-view.ts` | Tag / Text / Notification 表示 |
 | `use-kyou-count-calendar.ts` / `use-kyou-calendar-view.ts` | 件数カレンダー / その「カレンダー表示」（月・週・日） |
 | `use-similar-kyous-dialog.ts` | 類似検索のダイアログ（ADR-0126） |
+| `use-combined-query.ts` / `use-query-combination.ts` | 組み合わせた条件のうち選んでいる1つの編集 / 条件の一覧（`query-combination.vue`）の操作（ADR-0434） |
 | `use-semantic-status-view.ts` | 意味検索の状態 |
 
 ### ページ系 Composable
@@ -275,6 +276,7 @@ Vue 3 の Composable パターン（`use-*.ts`）でコンポーネントのロ�
 | `saved-column-tag-reconcile.ts` | 保存した列の条件のタグを、今のタグツリーに合わせる |
 | `dnote-correlation-matrix-layout.ts` | 相関グラフのヒートマップの列の幅 |
 | `semantic-location.ts` / `semantic-text-fallback.ts` | 意味検索で一致したファイルの中の場所の表示 / モデルの無い環境で「意味」の条件を使えるか |
+| `find-query-summary.ts` | 検索条件を1行の文で表す（組み合わせた条件の一覧と、共有の案内） |
 | `exported-kyou-payload.ts` | HTML 出力のファイルに埋め込んだ JSON を、通信をしない GkillAPI に読み込ませる |
 | `share-include-options.ts` / `share-scope-lines.ts` / `server-link-urls.ts` | 共有リンクに含めるもののチェック欄 / 共有範囲の説明の行 / 共有リンクのアドレスの組み立て |
 | `share-target-dedup.ts` | Android の共有（Web Share Target）の二重保存を防ぐ受信履歴 |

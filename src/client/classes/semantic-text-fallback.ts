@@ -29,12 +29,17 @@ export function is_similar_search_usable(application_config: ApplicationConfig):
  *   キーワード欄は、使えない環境でも選んであれば「類似」を出すので、そこで外せる
  */
 export function replace_unusable_semantic_text(query: FindKyouQuery, application_config: ApplicationConfig): void {
-    if (query.semantic_text === null || is_semantic_text_usable(application_config)) {
+    if (is_semantic_text_usable(application_config)) {
         return
     }
-    query.semantic_text = null
-    // 「ワードを使う」のフラグ。語へ分けるのは送る直前（parse_words_and_not_words）で、元は keywords
-    query.words = []
-    query.not_words = []
+    // 並び順は組み合わせた条件も見て決めるので、中の条件を先に読み替える
+    query.and?.forEach(condition => replace_unusable_semantic_text(condition, application_config))
+    query.or?.forEach(condition => replace_unusable_semantic_text(condition, application_config))
+    if (query.semantic_text !== null) {
+        query.semantic_text = null
+        // 「ワードを使う」のフラグ。語へ分けるのは送る直前（parse_words_and_not_words）で、元は keywords
+        query.words = []
+        query.not_words = []
+    }
     normalize_result_options(query)
 }

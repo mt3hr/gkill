@@ -175,7 +175,7 @@
                             :class="(drawer_mode_is_mobile) ? 'scroll_snap_area' : ''">
                             <Dnote class="rykv_dnote_wrap" :app_content_height="app_content_height"
                                 :app_content_width="app_content_width" :application_config="application_config"
-                                :gkill_api="gkill_api" :query="focused_query" :checked_kyous="focused_column_checked_kyous"
+                                :gkill_api="gkill_api" :query="dnote_query" :checked_kyous="focused_column_checked_kyous"
                                 :editable="false" :fill_height="true"
                                 v-on="{ ...crudRelayHandlers, ...allColumnsRequestHandlers, ...subViewFocusHandlers, ...rykvDialogRelayHandlers }"
                                 ref="dnote_view" />
@@ -277,6 +277,7 @@ const {
     gps_log_map_mode,
     gps_heatmap_start_time,
     gps_heatmap_end_time,
+    dnote_query,
     is_show_kyou_detail_view,
     is_show_kyou_count_calendar,
     is_show_gps_log_map,

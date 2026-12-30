@@ -1270,5 +1270,16 @@
     "GPS_HEATMAP_MAX_RECORD_MESSAGE": "Máx.: {count} registros",
     "GPS_HEATMAP_CALCULATING_MESSAGE": "Contando… {done} / {total} meses",
     "GPS_HEATMAP_NO_DATA_MESSAGE": "No hay lugares que mostrar en el mapa para este período.",
-    "GPS_HEATMAP_MISSING_POSITION_MESSAGE": "Registros sin ubicación conocida: {count}"
+    "GPS_HEATMAP_MISSING_POSITION_MESSAGE": "Registros sin ubicación conocida: {count}",
+    "COMBINATION_TITLE": "Varias condiciones",
+    "COMBINATION_ADD_CONDITION_TITLE": "Condición",
+    "COMBINATION_ADD_GROUP_TITLE": "Grupo",
+    "COMBINATION_CONDITION_TITLE": "Condición {number}",
+    "COMBINATION_GROUP_TITLE": "Grupo {number}",
+    "COMBINATION_EDITING_TITLE": "Contenido de la condición {number}",
+    "COMBINATION_NO_FILTER_TITLE": "Sin filtro",
+    "COMBINATION_DUPLICATE_TITLE": "Duplicar",
+    "COMBINATION_WRAP_TITLE": "Agrupar",
+    "COMBINATION_MOVE_OUT_TITLE": "Sacar del grupo",
+    "COMBINATION_LIMIT_MESSAGE": "Se pueden combinar hasta {count} condiciones"
 }

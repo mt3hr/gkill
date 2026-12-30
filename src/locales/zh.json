@@ -1270,5 +1270,16 @@
     "GPS_HEATMAP_MAX_RECORD_MESSAGE": "最多 {count} 条",
     "GPS_HEATMAP_CALCULATING_MESSAGE": "正在统计… {done} / {total} 个月",
     "GPS_HEATMAP_NO_DATA_MESSAGE": "此期间没有可在地图上显示的地点。",
-    "GPS_HEATMAP_MISSING_POSITION_MESSAGE": "位置不明的记录：{count} 条"
+    "GPS_HEATMAP_MISSING_POSITION_MESSAGE": "位置不明的记录：{count} 条",
+    "COMBINATION_TITLE": "多个搜索条件",
+    "COMBINATION_ADD_CONDITION_TITLE": "条件",
+    "COMBINATION_ADD_GROUP_TITLE": "分组",
+    "COMBINATION_CONDITION_TITLE": "条件{number}",
+    "COMBINATION_GROUP_TITLE": "分组{number}",
+    "COMBINATION_EDITING_TITLE": "条件{number}的内容",
+    "COMBINATION_NO_FILTER_TITLE": "不筛选",
+    "COMBINATION_DUPLICATE_TITLE": "复制并添加",
+    "COMBINATION_WRAP_TITLE": "归入分组",
+    "COMBINATION_MOVE_OUT_TITLE": "移出分组",
+    "COMBINATION_LIMIT_MESSAGE": "最多可组合{count}个条件"
 }

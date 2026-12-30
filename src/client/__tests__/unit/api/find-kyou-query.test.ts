@@ -706,6 +706,9 @@ describe('FindKyouQuery', () => {
       query.include_start_mi = true
       query.include_end_mi = true
       query.include_end_timeis = false
+      query.and = [new FindKyouQuery()]
+      query.or = [new FindKyouQuery(), new FindKyouQuery()]
+      query.not = true
       return query
     }
 
@@ -716,10 +719,10 @@ describe('FindKyouQuery', () => {
       return Object.keys(query)
     }
 
-    test('フィールド集合は新形式の49個で、use_* / update_time が存在しない', () => {
+    test('フィールド集合は新形式の52個で、use_* / update_time が存在しない', () => {
       const keys = fieldNames(new FindKyouQuery())
 
-      expect(keys).toHaveLength(49)
+      expect(keys).toHaveLength(52)
       expect(keys.filter((key) => key.startsWith('use_'))).toEqual([])
       expect(keys).not.toContain('update_time')
     })

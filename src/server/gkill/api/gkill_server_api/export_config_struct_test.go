@@ -8,6 +8,8 @@ package gkill_server_api
 
 import (
 	"encoding/json"
+	"maps"
+	"slices"
 	"testing"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/find"
@@ -337,5 +339,36 @@ func TestPruneExportApplicationConfigStructs_KeepsMiBoardStructWhenNotFiltered(t
 	names := structNames(t, config.MiBoardStruct, exportStructMiBoardNameKey)
 	if len(names) != 1 || names[0] != "BoardA" {
 		t.Errorf("絞らないはずのボードツリーから取り除いている: %v", names)
+	}
+}
+
+// TestCollectExportAllowedNames_Combination は、条件を組み合わせた列で、チェックしていない名前が残らないことを見る。
+// 外側の tags / reps は必ず nil なので、外側だけを見ると「絞らない」になり、全部のタグ名が埋め込まれる。
+func TestCollectExportAllowedNames_Combination(t *testing.T) {
+	names := func(tags ...string) find.FindQuery {
+		return find.FindQuery{Tags: tags, Reps: []string{"Kmemo_TestPC_20240101"}}
+	}
+	for _, tt := range []struct {
+		name   string
+		column find.FindQuery
+		want   []string // nil は「絞らない」
+	}{
+		{"or", find.FindQuery{Or: []find.FindQuery{names("TagA"), names("TagB")}}, []string{"TagA", "TagB"}},
+		{"入れ子", find.FindQuery{And: []find.FindQuery{{Or: []find.FindQuery{names("TagA"), names("TagB")}}, names("TagC")}}, []string{"TagA", "TagB", "TagC"}},
+		{"or に絞らない条件", find.FindQuery{Or: []find.FindQuery{names("TagA"), {}}}, nil},
+		{"and に絞らない条件", find.FindQuery{And: []find.FindQuery{names("TagA"), {}}}, []string{"TagA"}},
+		{"0件の条件だけ", find.FindQuery{Or: []find.FindQuery{{Tags: []string{}}}}, []string{}},
+	} {
+		allowed := collectExportAllowedNames([]find.FindQuery{tt.column})
+		if (allowed.Tags == nil) != (tt.want == nil) {
+			t.Errorf("%s: Tags = %v, want %v", tt.name, allowed.Tags, tt.want)
+			continue
+		}
+		if got := slices.Sorted(maps.Keys(allowed.Tags)); !slices.Equal(got, tt.want) {
+			t.Errorf("%s: Tags = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+	if allowed := collectExportAllowedNames([]find.FindQuery{{Or: []find.FindQuery{names("TagA")}}}); !allowed.Devices["TestPC"] || !allowed.RepTypes["Kmemo"] {
+		t.Errorf("端末と記録種別を rep 名から導けていない: %+v", allowed)
 	}
 }

@@ -56,7 +56,8 @@ type SemanticSearchMCPDTO struct {
 	MatchedRecords   int    `json:"matched_records"`
 	// BestScore は、しきい値に届かなかったものも含めていちばん高かった近さ
 	BestScore *float64 `json:"best_score,omitempty"`
-	MinScore  float64  `json:"min_score"`
+	// MinScore は、使ったしきい値。組み合わせた条件では条件ごとに違うので、Conditions のほうにだけ載る
+	MinScore *float64 `json:"min_score,omitempty"`
 	// TopK / MaxPerText は指定したときだけ載る
 	TopK       int `json:"top_k,omitempty"`
 	MaxPerText int `json:"max_per_text,omitempty"`
@@ -66,6 +67,15 @@ type SemanticSearchMCPDTO struct {
 	IsFused bool `json:"is_fused,omitempty"`
 	// Targets は対象ごとの様子。文のほかに探すものがあったときだけ載る
 	Targets []SemanticTargetMCPDTO `json:"targets,omitempty"`
+	// Conditions は、条件を組み合わせた（query.and / or）ときの、意味検索を使った条件ごとの様子
+	Conditions []SemanticConditionMCPDTO `json:"conditions,omitempty"`
+}
+
+// SemanticConditionMCPDTO は、組み合わせた条件の1つの、意味検索の様子。
+type SemanticConditionMCPDTO struct {
+	// Path は条件の場所（"query.or[0]" など）
+	Path string `json:"path"`
+	SemanticSearchMCPDTO
 }
 
 // SemanticTargetMCPDTO は、意味検索の対象1つの様子。

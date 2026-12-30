@@ -35,6 +35,10 @@ func AppendPluginFindWarning(ctx context.Context, pluginName string) {
 	}
 	warnings.mu.Lock()
 	defer warnings.mu.Unlock()
+	if slices.Contains(warnings.pluginNames, pluginName) {
+		// 組み合わせた条件ごとに同じプラグインへ問い合わせるので、警告は1本にする
+		return
+	}
 	warnings.pluginNames = append(warnings.pluginNames, pluginName)
 }
 

@@ -8,4 +8,6 @@ export interface SearchLogicToggleProps {
     // 「意味」「類似」も選択肢に出すか。省略すると And / Or の2択
     is_show_semantic?: boolean
     is_show_similar?: boolean
+    // 出力した HTML のように、見せるだけで変えられないとき
+    is_disabled?: boolean
 }

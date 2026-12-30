@@ -6,6 +6,7 @@ package reps
 
 import (
 	"context"
+	"strconv"
 	"sync"
 	"testing"
 )
@@ -41,16 +42,17 @@ func TestFindWarnings_ConcurrentAppend(t *testing.T) {
 	ctx := WithFindWarnings(context.Background())
 
 	wg := &sync.WaitGroup{}
-	for range 10 {
+	for i := range 10 {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			AppendPluginFindWarning(ctx, "plugin")
+			AppendPluginFindWarning(ctx, "plugin-"+strconv.Itoa(i))
+			AppendPluginFindWarning(ctx, "plugin-"+strconv.Itoa(i))
 		}()
 	}
 	wg.Wait()
 
 	if got := PluginFindWarnings(ctx); len(got) != 10 {
-		t.Errorf("並行追記10件が全部残るはず: got %d件", len(got))
+		t.Errorf("別々のプラグイン10件が、1件ずつ残るはず: got %d件", len(got))
 	}
 }

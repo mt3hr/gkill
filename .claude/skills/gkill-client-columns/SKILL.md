@@ -57,6 +57,17 @@ description: "rykv / mi / dashboard の列と検索で必ず守る条件。列�
 - 同じ記録の列がもうあれば、足さずにその列へ移る
 - ダイアログは何回たどっても1枚のまま。戻る操作は `useDialogHistoryStack` の `onBack` で前の一覧へ戻る（`use-similar-kyous-dialog.ts`）。たどるたびに履歴を足すと、× で閉じるときに足した数だけ巻き戻すことになる
 
+**rykv のサイドバーは、条件を組み合わせた列では、選んだ条件だけを各節に渡す**（[ADR-0434](../../../documents/adr/0434-combine-conditions-in-sidebar.md)。mi には無い）。守ること:
+- `whole_query`（列の条件の全体）と `query`（選んでいる条件）を取り違えない。各節へ渡すのは `query`、比べる・送る・ID を見るのは `whole_query`。組み合わせていなければ同じもの（`use-combined-query.ts`）
+- `generate_query()` は、選んだ条件だけを差し替えた**全体**を返す。選んでいない条件が1つでも変わると、列を押しただけで検索し直す
+- 「複数検索条件」のチェックは、条件に項目を持たず `has_combination` で決まる。外す前の組み合わせは `use-combined-query.ts` が覚えるだけで、保存しない。条件を作り直す処理（クリア・保存した条件の呼び出し）を足したら `forget_combination()` を呼ぶ
+- Not は条件の中身ではない。各節から作った条件には入っていないので、`replace_condition` が元の行から引き継ぐ。並び順・全体の期間・タグを足す処理・追加した記録の判定は、Not の条件を別に扱う（`list_conditions_for_new_tags`・`exclude_rows`）
+- 選択の切り替えでは `updated_query` を出さない。切り替える前に、各節に入力中の内容を全体へ入れる（自動で検索しない設定では、入れないと消える）
+- 中の条件の `query_id` は条件を見分けるためのもので、列の `query_id` とは別。列を探すのに使わない
+- 集計・地図・ヒートマップへ期間を渡すときは、`calendar_start_time` を直接読まず `overall_calendar_range` / `with_overall_calendar_range` を通す
+- 追加した記録の判定（`decide_combined_rows`）は、判定できない条件が結果を左右するときだけ再読み込みを促す。合わせ方はサーバの `find_filter_combination.go` と同じ
+- 守るテスト: `rykv-sidebar-combination.test.ts` / `find-query-tree.test.ts` / `kyou-local-insert.test.ts` / `e2e/rykv-query-combination.spec.ts`
+
 **一覧の下の並び順アイコンは、再検索せずに手元の配列を並べ替える**（rykv の列だけ。`is_show_sort_button` を渡した `KyouListView` に出る。[ADR-0121](../../../documents/adr/0121-kyou-sort-type-in-find-query.md)）。守ること:
 - 並べ替えは `kyou-sort.ts` の `sort_kyous_in_place` で**配列を差し替えずに**行う（`focused_kyous_list` と、通信中の `refresh_kyou_in_list` が同じ配列を持っている）
 - `querys` / `querys_backup` / `focused_query` の `sort_type` を `run_with_sidebar_search_suppressed` の中でそろえ、`save_column_querys()` で保存する。検索中に押されたら、届いた結果を今の `sort_type` で並べ直してから列へ入れる
@@ -170,5 +181,6 @@ rykv / mi が同じものを使う。守るべき約束:
 - [ADR-0407 init は ApplicationConfig ロード後](../../../documents/adr/0407-init-on-application-config-loaded.md)
 - [ADR-0423 記録ビューは列の機構を使わない別実装](../../../documents/adr/0423-simple-record-view-is-a-separate-implementation.md)
 - [ADR-0425 保存済みの列の条件へ、保存後に増えたタグを足す](../../../documents/adr/0425-reconcile-saved-column-tags-with-snapshot.md)
+- [ADR-0434 条件の組み合わせは、選んだ条件だけを今の各節で編集する](../../../documents/adr/0434-combine-conditions-in-sidebar.md)
 - [ADR-0121 記録の並び順は検索条件に持ち、画面の切り替えは手元で並べ替える](../../../documents/adr/0121-kyou-sort-type-in-find-query.md)
 - [ADR-0118 意味検索は gkill の中で計算し、ベクトルは文ごとに持つ](../../../documents/adr/0118-semantic-search-runs-in-process.md)

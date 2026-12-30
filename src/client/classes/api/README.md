@@ -42,13 +42,14 @@ api/
 
 ## サブディレクトリ
 
-### `find_query/`（8ファイル）— 検索クエリ型
+### `find_query/`（9ファイル）— 検索クエリ型
 
 サーバ側 `api/find/` と対応。
 
 | ファイル | 説明 |
 |---------|------|
 | `find-kyou-query.ts` | `FindKyouQuery` — 検索条件（キーワード、日付範囲、タグ等） |
+| `find-query-tree.ts` | 組み合わせた条件（`and` / `or` / `not`）を調べる・作り変える純関数。条件を足す・グループにまとめる・消す・全体の期間（ADR-0434） |
 | `generate-playing-timeis-query.ts` | `generate_playing_timeis_query()` — playing検索クエリの共通の生成処理（カスタム検索条件の適用と未設定時のデフォルト動作。GkillAPI 非依存の純関数） |
 | `mi-check-state.ts` | Mi チェック状態 enum |
 | `mi-sort-type.ts` | Mi ソート順 enum |

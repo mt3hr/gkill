@@ -99,6 +99,23 @@
     <li>You can also download each file. Files that are too large cannot be opened, and a message says so.</li>
   </ul>
 
+  <h3 id="combine">Search with several conditions combined</h3>
+  <p>You can gather records found with different conditions into one column, such as “trip records from January to March, or photos from August”.</p>
+  <ol>
+    <li>At the top of the sidebar, turn on “Multiple conditions”. Your current condition becomes “Condition 1” and a copy of it becomes “Condition 2”. Press “Condition” to add a third one and more.</li>
+    <li>Press “Condition 1” or “Condition 2” to select it, then change the keyword, tags, period and so on below. Only the selected condition changes.</li>
+    <li>Choose “Or” (records that match at least one condition) or “And” (records that match every condition).</li>
+    <li>If the search does not start by itself, press “Search”.</li>
+  </ol>
+  <ul>
+    <li>Press “Not” to get the records that do not match that condition. For example, choose “And”, set condition 1 to “trip” and condition 2 to the tag “photo”, and press “Not” on condition 2: you get trip records without the photo tag. “Not” on a group applies to the whole group. The period is part of the condition, so records outside the period count as not matching.</li>
+    <li>With “Group”, or “Put in a group” in the “&#8942;” menu next to a condition, you can also search for things like “trip or business trip” and “Tokyo or Kyoto”.</li>
+    <li>The “&#8942;” menu also lets you duplicate or delete a condition. When only one is left, the check is cleared and you are back to a single condition.</li>
+    <li>If you clear the check, only the selected condition is used for the search. Turn it on again to get the combination back.</li>
+    <li>The sort order and the image view apply to the whole column. When a condition searches by meaning or similarity and you sort by closeness, records that match only the other conditions come last.</li>
+    <li>You can combine up to 16 conditions. The more conditions there are, the longer the search takes.</li>
+  </ul>
+
   <h3 id="meaning">Find records that are close in meaning</h3>
   <p>Choose “Meaning” in “Keyword” to find records whose content is close even if they do not contain the same words. Everything is computed on the computer running gkill, and no records are sent out. It is made for records written in Japanese; with records in other languages it may not find what you want.</p>
   <p>Before using it, prepare it on the computer running gkill.</p>
@@ -263,6 +280,10 @@
     <tr>
       <th>Heading</th>
       <th>How it narrows down</th>
+    </tr>
+    <tr>
+      <td>Multiple conditions</td>
+      <td>Turn it on to create several conditions, and join them with “Or” or “And”. The headings below show the settings of the selected condition (see “<a href="#combine">Search with several conditions combined</a>” above).</td>
     </tr>
     <tr>
       <td>Keyword</td>

@@ -7,6 +7,12 @@ import { KyouSortType } from '@/classes/api/find_query/kyou-sort-type'
 /** 記録の ID → 近さ。/api/get_kyous の応答の semantic_scores */
 export type SemanticScores = Record<string, number>
 
+/**
+ * 近さの無い記録の、近い順での値。近さは -1〜1 なので、必ず後ろになる。
+ * 条件を組み合わせると、近さではない条件だけに合った記録が混ざる（Go の noSemanticScore と同じ値）
+ */
+const NO_SEMANTIC_SCORE = -2
+
 type SortKey = { kyou: Kyou, primary: number, related_time: number }
 
 function sort_key_of(kyou: Kyou, sort_type: KyouSortType, scores: SemanticScores): SortKey {
@@ -17,7 +23,7 @@ function sort_key_of(kyou: Kyou, sort_type: KyouSortType, scores: SemanticScores
         case KyouSortType.update_time_desc:
             return { kyou, primary: kyou.update_time.getTime(), related_time }
         case KyouSortType.semantic_score:
-            return { kyou, primary: scores[kyou.id] ?? 0, related_time }
+            return { kyou, primary: scores[kyou.id] ?? NO_SEMANTIC_SCORE, related_time }
         default: {
             // 関連日時順だけは、サーバが秒で比べる（find_filter.go の sortResultKyous）。
             // ミリ秒のまま比べると、同じ秒の記録の並びが検索し直したときと変わる

@@ -50,6 +50,7 @@ const searchTopic = "gkill_get_kyous searches life-log entries (kyou) and return
 	"then id, then data_type, so pages never overlap. It changes the order only, not which records match (mi_sort_type is " +
 	"different: it does change which tasks match). create_time_* also adds create_time to each entry.\n\n" +
 	"Searching by meaning instead of by keyword: query.semantic_text, or query.similar_kyou_id to start from a record. See topic semantic.\n\n" +
+	"Either of two conditions, a different period for each, or everything except a condition: query.or / query.and. See topic combine.\n\n" +
 	"Common query patterns: date range {calendar_start_time:\"2026-03-01\", calendar_end_time:\"2026-03-07\"}; " +
 	"keyword {words:[\"keyword\"]}; tag {tags:[\"tagname\"]}; records without any tag {tags:[\"no tags\"]} (a reserved name; it can be " +
 	"listed next to ordinary tag names, and an allowlist that leaves it out drops every untagged record); tasks {for_mi:true, mi_check_state:\"uncheck\", " +
@@ -143,6 +144,36 @@ const semanticTopic = "query.semantic_text finds records by MEANING: give it a s
 	"say that it is unknown instead of guessing.\n\n" +
 	"Example: {\"query\": {\"semantic_text\": \"a day I felt good after exercise\", \"calendar_start_time\": \"2026-01-01\", " +
 	"\"sort_type\": \"semantic_score\", \"semantic_max_per_text\": 1}, \"data_types\": [\"kmemo\"], \"limit\": 20}"
+
+const combineTopic = "query.or and query.and combine whole conditions. Each is an array of query objects with the same fields as query itself, and " +
+	"those may contain and / or again. A record is returned when it matches the outer fields AND every item of and AND at least one item of or. " +
+	"Fields inside one object are always ANDed, so you need this only for \"this OR that\", or to use the same field twice.\n\n" +
+	"Examples:\n" +
+	"- A keyword or a tag, in one period: {\"calendar_start_time\":\"2026-01-01\", \"calendar_end_time\":\"2026-12-31\", " +
+	"\"or\":[{\"words\":[\"trip\"]}, {\"tags\":[\"photo\"]}]}\n" +
+	"- A different period for each condition: {\"or\":[{\"words\":[\"trip\"], \"calendar_start_time\":\"2026-01-01\", \"calendar_end_time\":\"2026-03-31\"}, " +
+	"{\"tags\":[\"photo\"], \"calendar_start_time\":\"2026-08-01\", \"calendar_end_time\":\"2026-08-31\"}]}\n" +
+	"- (A or B) and (C or D): {\"and\":[{\"or\":[{\"words\":[\"trip\"]}, {\"tags\":[\"photo\"]}]}, {\"or\":[{\"words\":[\"Tokyo\"]}, {\"words\":[\"Kyoto\"]}]}]}\n" +
+	"- Close in meaning, or tagged: {\"sort_type\":\"semantic_score\", \"or\":[{\"semantic_text\":\"a day out with the family\"}, {\"tags\":[\"family\"]}]}\n" +
+	"- A but not B: {\"words\":[\"trip\"], \"and\":[{\"tags\":[\"photo\"], \"not\":true}]}\n\n" +
+	"\"not\":true on an item of and / or keeps the records that do NOT match the rest of that item, its own and / or included " +
+	"(so {\"not\":true, \"or\":[A, B]} means neither A nor B). It is rejected on the outermost query. hide_tags is not reversed: it always hides. " +
+	"Next to another condition it only removes records from what that condition found, so it is cheap; on its own, or as an item of or, " +
+	"it reads every record of the period, so give the outer query a calendar range. A record without semantic data counts as not matching a semantic_text item.\n\n" +
+	"Rules: these belong to the whole search and are accepted only on the outer query: sort_type, for_mi, mi_sort_type, include_*_mi, include_end_timeis, " +
+	"include_deleted_data, update_cache. [] is rejected for and / or: omit the key instead. {} as an item matches everything. Up to 4 levels and 16 conditions. " +
+	"limit, cursor, count_only, group_by, data_types and the other top-level " +
+	"arguments apply to the combined result.\n\n" +
+	"What counts as the same record: a TimeIs start and a TimeIs end are separate entries, and and keeps an entry only when that very entry matches " +
+	"every condition. Everything else is compared by id, and a task (without for_mi) comes back once.\n\n" +
+	"Cost: each condition is searched one after another, so the time grows with their number. Put a shared calendar range on the outer query; it narrows " +
+	"every condition. Several words or tags of one kind need no or at all: words / tags already match any of them unless words_and / tags_and is set.\n\n" +
+	"With semantic_text or similar_kyou_id in the conditions: semantic_score is the highest among the conditions the record matched, and records found only by " +
+	"other conditions have no semantic_* fields and come last under sort_type semantic_score. When conditions mix image scores with text scores, everything is " +
+	"ordered by rank instead (semantic_search.is_fused). semantic_search describes the combined result (a record is counted once), and " +
+	"semantic_search.conditions[] describes each condition: path (such as query.or[0]), the status and min_score of that condition on its own, and matched_records that are " +
+	"still in the combined result (always 0 for an item with not). Check it when a condition may not have been searched at all.\n\n" +
+	"Errors and warnings[] name the place, for example query.or[1].tags."
 
 const paginationTopic = "Pagination: pass next_cursor from the previous response verbatim as cursor — do not construct or edit it " +
 	"(they are opaque tokens). Send the same query on every page: a cursor is rejected when sort_type has changed, and with " +
@@ -558,6 +589,7 @@ const skillsTopic = "A skill is a procedure the user wrote for AI assistants —
 var HelpTopics = []HelpTopic{
 	{Name: "search", Title: "gkill_get_kyous: query semantics, response fields, warnings, payload shapes", Text: searchTopic},
 	{Name: "semantic", Title: "Search by meaning: query.semantic_text and query.similar_kyou_id, scores and threshold, status, repeated and automatic records, records related to one record", Text: semanticTopic},
+	{Name: "combine", Title: "Combining conditions with query.and / query.or: examples, rules, how scores are combined", Text: combineTopic},
 	{Name: "pagination", Title: "Paging (cursor / remaining_count), limit is not speed, count_only and group_by", Text: paginationTopic},
 	{Name: "mi", Title: "Mi tasks: the five projections, for_mi, include_*_mi, mi_sort_type", Text: miTopic},
 	{Name: "data_types", Title: "data_type vocabularies, the data_types filter, num_min / num_max, idf_kinds, create_apps", Text: dataTypesTopic},

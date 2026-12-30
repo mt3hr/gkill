@@ -400,5 +400,10 @@
   {"name": "related kyous: not found", "message": {"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "gkill_get_related_kyous", "arguments": {"id": "no-such-record"}}}},
   {"name": "kyous: targets and diversity", "message": {"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "gkill_get_kyous", "arguments": {"query": {"semantic_text": "sea", "semantic_targets": ["text", "image"], "semantic_top_k": 5, "semantic_diversity": 0.3, "sort_type": "semantic_score"}}}}},
   {"name": "help: semantic", "message": {"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "gkill_get_mcp_help", "arguments": {"topic": "semantic"}}}},
-  {"name": "related kyous: for_mi assumes include_create_mi", "message": {"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "gkill_get_related_kyous", "arguments": {"id": "k1", "query": {"for_mi": true}}}}}
+  {"name": "related kyous: for_mi assumes include_create_mi", "message": {"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "gkill_get_related_kyous", "arguments": {"id": "k1", "query": {"for_mi": true}}}}},
+  {"name": "help: combine", "message": {"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "gkill_get_mcp_help", "arguments": {"topic": "combine"}}}},
+  {"name": "kyous: combined conditions", "message": {"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "gkill_get_kyous", "arguments": {"query": {"sort_type": "semantic_score", "calendar_start_time": "2026-01-01", "and": [{"or": [{"words": ["trip"]}, {"tags": ["photo"], "only_latest_data": false}]}], "or": [{"semantic_text": "sea"}, {"timeis_tags": ["walk"], "not": true}]}}}}},
+  {"name": "kyous: unknown key in a condition", "message": {"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "gkill_get_kyous", "arguments": {"query": {"or": [{"words": ["trip"]}, {"word": "trip"}]}}}}},
+  {"name": "kyous: outer-only key in a condition", "message": {"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "gkill_get_kyous", "arguments": {"query": {"or": [{"sort_type": "create_time_desc"}]}}}}},
+  {"name": "kyous: empty or", "message": {"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "gkill_get_kyous", "arguments": {"query": {"and": [{"or": []}]}}}}}
 ]

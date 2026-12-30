@@ -1270,5 +1270,16 @@
     "GPS_HEATMAP_MAX_RECORD_MESSAGE": "최대 {count}건",
     "GPS_HEATMAP_CALCULATING_MESSAGE": "집계 중… {done} / {total}개월",
     "GPS_HEATMAP_NO_DATA_MESSAGE": "이 기간에는 지도에 표시할 장소가 없습니다.",
-    "GPS_HEATMAP_MISSING_POSITION_MESSAGE": "위치를 알 수 없는 기록: {count}건"
+    "GPS_HEATMAP_MISSING_POSITION_MESSAGE": "위치를 알 수 없는 기록: {count}건",
+    "COMBINATION_TITLE": "여러 검색 조건",
+    "COMBINATION_ADD_CONDITION_TITLE": "조건",
+    "COMBINATION_ADD_GROUP_TITLE": "그룹",
+    "COMBINATION_CONDITION_TITLE": "조건 {number}",
+    "COMBINATION_GROUP_TITLE": "그룹 {number}",
+    "COMBINATION_EDITING_TITLE": "조건 {number}의 내용",
+    "COMBINATION_NO_FILTER_TITLE": "필터 없음",
+    "COMBINATION_DUPLICATE_TITLE": "복사하여 추가",
+    "COMBINATION_WRAP_TITLE": "그룹으로 묶기",
+    "COMBINATION_MOVE_OUT_TITLE": "그룹에서 꺼내기",
+    "COMBINATION_LIMIT_MESSAGE": "조건은 최대 {count}개까지 조합할 수 있습니다"
 }

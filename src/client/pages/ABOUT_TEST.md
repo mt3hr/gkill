@@ -2,7 +2,7 @@
 
 ## 概要
 
-ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、61 specファイル242テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
+ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、62 specファイル246テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
 
 ## E2E の書き方の規約
 
@@ -75,7 +75,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 
 ## テストファイル一覧
 
-### E2E テスト（61 specファイル, 242テスト宣言）
+### E2E テスト（62 specファイル, 246テスト宣言）
 
 #### ページ表示・ナビゲーション系（17ファイル）
 
@@ -148,12 +148,13 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/sample-data-smoke.spec.ts` | 配布サンプルデータの起動スモーク。run-e2e.mjs がサンプルデータのコピーを home にした gkill_server を別ポートで起動し（URL は `GKILL_E2E_SAMPLE_URL`）、embed 配信のフロントエンドを開いただけで（入力なしで）`gkill_sample_data` として自動ログインされ（同じ PC からの自動ログイン。ADR-0715）、rykv に記録が出ること |
 | `src/client/__tests__/e2e/semantic-search.spec.ts` | 意味検索（ADR-0118）の画面から作成コマンドまでのつながり。モデルの無い本体の環境では「意味」が出ず And / Or の2択だけなこと（「意味」の列が残っていても同じで、同じ文のワード検索になる）、サンプル用のサーバ（run-e2e.mjs が `GKILL_E2E_SAMPLE_HOME` に試験用の小さなモデルを置く）では3択になり、作る前は未作成の件数が出て0件、`generate_semantic_cache` の後は記録が出て、期間の条件で先に絞り込まれること、And へ戻すとワード検索に戻ること、mi でも同じこと。「類似」に URL を貼って探せ、無い ID では0件になること、右クリックの「類似検索」が、ライフログビューでは右端の列、タスクと単独の記録の画面ではダイアログで開き、見つかった記録からもう一度探せること（PC とスマートフォンの幅）、意味・類似の列が自動で近い順になること（ADR-0128）、関連情報の「内容が似ている」が選んだ記録を起点にすること（ADR-0126）。**モデルの重みは乱数なので「近い記録が出ること」は確かめない** |
 | `src/client/__tests__/e2e/search-logic-toggle.spec.ts` | And / Or の切り替え（rykv のキーワード・タグ・状況のワード・状況タグ、mi のキーワード・タグ）。選んだほうが検索条件に入って送られること、同じほうをもう一度押しても外れないこと |
+| `src/client/__tests__/e2e/rykv-query-combination.spec.ts` | rykv の「複数検索条件」。チェックを入れて Or / And を切り替える・チェックを外すと1つの条件になり入れ直すと戻る・グループにまとめる・読み直しても残る・消して1つに戻す。切り替えだけでは検索しない。スマートフォンの幅ではみ出さない（ADR-0434）。Not の付け外しと、残る記録 |
 | `src/client/__tests__/e2e/stored-query-keywords.spec.ts` | 保存した検索条件のワードで絞り込まれること（ADR-0119）。ダッシュボードのタスクと集計の両方に入ること、ワードで絞った一覧を共有すると、ログインしていない相手にも同じ範囲だけが出ること |
 | `src/client/__tests__/e2e/skills.spec.ts` | スキル（ADR-0634）の画面の一巡: 設定 → スキル → zip をアップロード（確認 → 適用）→ 一覧 → 表示 → ダウンロード → 同じ名前で上げ直すと「変わる・消える」が確認に出る → md 単体を上げると `SKILL.md` だけ差し替わり付属ファイルが残る → 削除。zip はテストの中で組み立てる（バイナリのフィクスチャをコミットしない） |
 | `src/client/__tests__/e2e/plugin-config.spec.ts` | プラグイン設定の導線（ADR-0714）: 管理者は設定 → サーバ設定 → アカウント管理 → 行の「プラグイン設定」で5枚目のダイアログまで開いて「プラグインはまだありません」が出ること、一般利用者には設定画面に「サーバ設定」ボタンが出ないこと |
 | `src/client/__tests__/e2e/user-content-sandbox.spec.ts` | 取り込んだ HTML ファイルを `/files/` で開くと、中のスクリプトは動くが `document.cookie` と `localStorage` は例外になること（ADR-0711。CSP は `sandbox allow-scripts allow-downloads allow-modals` で `allow-same-origin` 無し）。合成の HTML を `/api/upload_files` で `Files` rep へ上げて開く。拡張子ごとのヘッダの値は Go の `handle_file_serve_test.go` / `handle_zip_cache_file_serve_test.go` が固定する |
 
-### Composable ユニットテスト（106ファイル）
+### Composable ユニットテスト（107ファイル）
 
 | ファイル | テスト内容 |
 |---------|-----------|

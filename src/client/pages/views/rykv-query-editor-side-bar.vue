@@ -2,14 +2,14 @@
     <div>
         <v-card class="sidebar_header_wrap background-white pa-0 ma-0" :height="header_height">
             <ShareKyouFooter v-if="is_show_share_footer" class="sidebar_footer"
-                :application_config="application_config" :gkill_api="gkill_api" :find_kyou_query="query"
+                :application_config="application_config" :gkill_api="gkill_api" :find_kyou_query="whole_query"
                 @request_open_manage_share_kyou_dialog="show_manage_share_kyou_dialog()"
                 @request_open_share_kyou_dialog="show_share_kyou_dialog()"
                 @requested_export_kyou_html="emits('requested_export_kyou_html')"
                 @received_messages="(messages: GkillMessage[]) => emits('received_messages', messages)"
                 @received_errors="(errors: GkillError[]) => emits('received_errors', errors)" />
             <SidebarHeader class="sidebar_header" :application_config="application_config" :gkill_api="gkill_api"
-                :find_kyou_query="query" @requested_search="onSidebarHeaderRequestedSearch"
+                :find_kyou_query="whole_query" @requested_search="onSidebarHeaderRequestedSearch"
                 :inited="inited_sidebar_header_for_query_sidebar"
                 @requested_search_with_update_cache="onSidebarHeaderRequestedSearchWithUpdateCache"
                 @requested_clear_find_query="emits_default_query()" ref="sidebar_header">
@@ -30,6 +30,11 @@
             </SidebarHeader>
         </v-card>
         <div class="rykv_sidebar">
+            <QueryCombination :gkill_api="gkill_api" :find_kyou_query="whole_query" :selected_condition_id="selected_condition_id"
+                :default_query="default_query" :is_readonly="is_combination_readonly"
+                @requested_select_condition="select_condition" @requested_edit_tree="edit_tree"
+                @request_update_use_combination="update_use_combination" @request_clear_combination="clear_combination()" />
+            <div> <v-divider /> </div>
             <!--
                 出力先では隠す節（Kyou 単体では判定できない条件）。
                 **v-if ではなく v-show で隠すこと。** generate_query() が各節の
@@ -46,6 +51,8 @@
                     ref="keyword_query" />
                 <v-divider />
             </div>
+            <!-- 隠すのは v-show で（理由は上と同じ） -->
+            <div v-show="is_show_condition_sections">
             <RepQuery :application_config="application_config" :gkill_api="gkill_api" :find_kyou_query="query"
                 @request_update_checked_reps="onRepQueryRequestUpdateCheckedReps"
                 :is_use_toggleable="true" @request_update_use_rep="onRepQueryRequestUpdateUseRep"
@@ -85,6 +92,7 @@
                     :inited="inited_calendar_query_for_query_sidebar"
                     @inited="onCalendarQueryInited" ref="calendar_query" />
             </div>
+            </div>
             <div v-show="!application_config.for_export_kyou">
                 <v-divider />
                 <MapQuery :application_config="application_config" :gkill_api="gkill_api" :find_kyou_query="query"
@@ -106,6 +114,7 @@ import ShareKyouFooter from './share-kyou-footer.vue'
 import TagQuery from './tag-query.vue'
 import TimeIsQuery from './time-is-query.vue'
 import PeriodOfTimeQuery from './period-of-time-query.vue'
+import QueryCombination from './query-combination.vue'
 import type { RykvQueryEditorSidebarEmits } from './rykv-query-editor-sidebar-emits'
 import type { RykvQueryEditorSidebarProps } from './rykv-query-editor-sidebar-props'
 import type { GkillError } from '@/classes/api/gkill-error'
@@ -127,6 +136,9 @@ const {
     period_of_time_query,
 
     // State
+    default_query,
+    whole_query,
+    selected_condition_id,
     query,
     inited_sidebar_header_for_query_sidebar,
     inited_keyword_query_for_query_sidebar,
@@ -145,11 +157,17 @@ const {
     header_top_px,
     sidebar_top_px,
     saved_find_querys,
+    is_combination_readonly,
+    is_show_condition_sections,
 
     // Business logic / exposed
     generate_query,
     get_default_query,
     apply_saved_query,
+    select_condition,
+    edit_tree,
+    update_use_combination,
+    clear_combination,
 
     // Template event handlers
     emits_current_query,

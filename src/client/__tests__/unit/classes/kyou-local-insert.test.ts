@@ -734,3 +734,83 @@ describe('decide_local_insert', () => {
         expect(kyou.related_time).toEqual(start_time)
     })
 })
+
+// サーバの合わせ方（find_filter_combination.go）と同じになること。画面が作る形（グループ自身は絞らない）で確かめる
+describe('条件を組み合わせた列', () => {
+    const jan: Partial<FindKyouQuery> = { calendar_start_time: new Date('2026-01-01T00:00:00.000Z'), calendar_end_time: new Date('2026-01-31T00:00:00.000Z') }
+    const aug: Partial<FindKyouQuery> = { calendar_start_time: new Date('2026-08-01T00:00:00.000Z'), calendar_end_time: new Date('2026-08-31T00:00:00.000Z') }
+    const and = (...conditions: Array<Partial<FindKyouQuery>>) => make_query({ and: conditions.map(make_query) })
+    const or = (...conditions: Array<Partial<FindKyouQuery>>) => make_query({ or: conditions.map(make_query) })
+    const kind_of = (kyou: Kyou, query: FindKyouQuery) => decide_local_insert(kyou, query).kind
+    const kyou = make_kyou({ tags: ['TagA'] })
+
+    it('or はどれか、and は全部に合えば差し込む。入れ子でも同じ', () => {
+        expect(kind_of(kyou, or({ tags: ['TagB'] }, { tags: ['TagA'] }))).toBe('insert')
+        expect(kind_of(kyou, or({ tags: ['TagB'] }, jan))).toBe('skip')
+        expect(kind_of(kyou, and({ tags: ['TagA'] }, aug))).toBe('insert')
+        expect(kind_of(kyou, and({ tags: ['TagA'] }, jan))).toBe('skip')
+        expect(kind_of(kyou, and(or({ tags: ['TagB'] }, { tags: ['TagA'] }), or(jan, aug)))).toBe('insert')
+        expect(kind_of(kyou, and(or({ tags: ['TagB'] }, { tags: ['TagA'] }), or(jan, { reps: [] })))).toBe('skip')
+    })
+
+    it('判定できない条件は、結果を左右するときだけ再読込が要る', () => {
+        const words: Partial<FindKyouQuery> = { words: [], keywords: '旅行' }
+        expect(kind_of(kyou, or(words, { tags: ['TagA'] })), 'もう片方で入ると決まる').toBe('insert')
+        expect(kind_of(kyou, and(words, { tags: ['TagB'] })), 'もう片方で外れると決まる').toBe('skip')
+        expect(kind_of(kyou, or({ ...words, tags: ['TagB'] }, jan)), '語のほかの欄だけで外れる').toBe('skip')
+        expect(kind_of(kyou, or(words, { tags: ['TagB'] }))).toBe('undecidable')
+        expect(kind_of(kyou, and(words, { tags: ['TagA'] }))).toBe('undecidable')
+    })
+
+    it('Not は合わない記録だけを差し込む。判定できない条件の Not は、結果を左右するときだけ再読込が要る', () => {
+        const words: Partial<FindKyouQuery> = { words: [], keywords: '旅行', not: true }
+        expect(kind_of(kyou, and({ tags: ['TagA'] }, { tags: ['TagB'], not: true }))).toBe('insert')
+        expect(kind_of(kyou, and(aug, { tags: ['TagA'], not: true }))).toBe('skip')
+        expect(kind_of(kyou, and({ tags: ['TagB'], not: true })), 'Not だけ').toBe('insert')
+        expect(kind_of(kyou, or(jan, { tags: ['TagB'], not: true }))).toBe('insert')
+        expect(kind_of(kyou, or(jan, { tags: ['TagA'], not: true }))).toBe('skip')
+        expect(kind_of(kyou, and(aug, { or: [make_query({ tags: ['TagA'] }), make_query({ tags: ['TagB'] })], not: true })), 'グループの Not').toBe('skip')
+        expect(kind_of(kyou, and(aug, words))).toBe('undecidable')
+        expect(kind_of(kyou, and(aug, { ...words, tags: ['TagB'] })), '語のほかの欄だけで合わないと決まる').toBe('insert')
+        expect(kind_of(kyou, and(jan, words)), 'もう片方で外れると決まる').toBe('skip')
+        expect(kind_of(kyou, and({ tags: ['TagB'], hide_tags: ['TagA'], not: true })), '非表示のタグは裏返さない').toBe('skip')
+        expect(does_kyou_match_query(kyou, and(aug, words)), '判定できない条件を理由に外さない').toBe(true)
+        expect(does_kyou_match_query(kyou, and(aug, { tags: ['TagA'], not: true }))).toBe(false)
+    })
+
+    it('近い順の列では、入る位置が分からないので再読込を促す', () => {
+        const query = or({ semantic_text: '旅行', keywords: '旅行' }, { tags: ['TagA'] })
+        query.sort_type = KyouSortType.semantic_score
+        expect(kind_of(kyou, query)).toBe('undecidable')
+        expect(kind_of(make_kyou({ is_deleted: true }), query)).toBe('skip')
+    })
+
+    it('打刻は、開始と終了の行ごとに合わせる', () => {
+        const timeis = make_kyou({ data_type: 'timeis_start', related_time: new Date('2026-01-10T00:00:00.000Z'), tags: ['TagA'] })
+        Object.assign(timeis, { typed_timeis: { start_time: timeis.related_time, end_time: new Date('2026-08-10T00:00:00.000Z') } })
+        const rows_of = (query: FindKyouQuery) => {
+            const decision = decide_local_insert(timeis.clone(), query)
+            return decision.kind === 'insert' ? decision.rows.map(row => row.data_type) : []
+        }
+        expect(rows_of(or(jan, aug))).toEqual(['timeis_start', 'timeis_end'])
+        expect(rows_of(and(aug, { tags: ['TagA'] }))).toEqual(['timeis_end'])
+        expect(rows_of(and(jan, aug)), '同じ行が両方に合わなければ入らない').toEqual([])
+        expect(rows_of(and({ tags: ['TagA'] }, { ...jan, not: true })), 'Not は合った行だけを除く').toEqual(['timeis_end'])
+    })
+
+    it('タスクは記録ごとに合わせ、合った行の中から代表の1行を選ぶ', () => {
+        const task = make_kyou({
+            data_type: 'mi_create', tags: ['TagA'],
+            typed_mi: make_mi({ limit_time: new Date('2026-01-10T00:00:00.000Z') }),
+        })
+        const rows_of = (query: FindKyouQuery) => {
+            const decision = decide_local_insert(task.clone(), query)
+            return decision.kind === 'insert' ? decision.rows.map(row => row.data_type) : []
+        }
+        expect(rows_of(or(jan, { tags: ['TagB'] }))).toEqual(['mi_limit'])
+        expect(rows_of(and(jan, aug)), '条件ごとに別の行で合ってもよい').toEqual(['mi_check'])
+        expect(rows_of(and(jan, { reps: [] }))).toEqual([])
+        expect(rows_of(and({ tags: ['TagA'] }, { ...jan, not: true })), 'Not は、どれかの行が合えば記録ごと除く').toEqual([])
+        expect(rows_of(and({ tags: ['TagB'], not: true })), 'Not だけでも代表の1行').toEqual(['mi_check'])
+    })
+})

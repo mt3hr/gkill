@@ -88,6 +88,9 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
 | `semantic_image_min_score` | number \| null | `image` の近さの下限（文とはモデルが違い、目盛りも違う。null=標準の値） |
 | `semantic_diversity` | number \| null | 似た記録を減らす強さ（0〜1。0=近さだけ、1=違いだけ。null=使わない）。使うときは件数を指定しなければ50件まで |
 | `sort_type` | string | 並び順。`related_time_desc`（省略時）/ `related_time_asc` / `create_time_desc` / `create_time_asc` / `update_time_desc` / `update_time_asc` / `semantic_score`（近い順。`semantic_text` か `similar_kyou_id` が無ければ省略時と同じ）。同じ値どうしは関連日時の新しい順 → ID → 種類（[ADR-0121](../adr/0121-kyou-sort-type-in-find-query.md)）。範囲外の値は `ERR000474`（400） |
+| `and` | []object \| null | 組み合わせる条件（この表と同じ形）。全部に合う記録だけを残す（null=使わない。`[]` は400）。並び順・`for_mi`・`include_*` などの検索全体の指定は、いちばん外側だけが有効。入れ子は4段階、条件は16個まで（[ADR-0134](../adr/0134-combine-find-queries-with-and-or.md)） |
+| `or` | []object \| null | 組み合わせる条件。どれかに合う記録を残す。結果は「自分の欄の条件 かつ `and` の全部 かつ `or` のどれか」 |
+| `not` | bool | `and` / `or` に並べた条件にだけ付けられる。true なら、その条件（中の `and` / `or` を含む）に合わない記録を残す。`hide_tags` は裏返さない。いちばん外側に付けると400 |
 | `tags` | []string \| null | タグ名一覧（非nullでタグフィルタ有効） |
 | `tags_and` | bool | `tags` をAND条件にするか |
 | `reps` | []string \| null | リポジトリ名一覧（非nullでリポジトリフィルタ有効。下記の注を参照） |

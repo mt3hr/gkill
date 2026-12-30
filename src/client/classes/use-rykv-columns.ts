@@ -26,6 +26,7 @@ import type { OpenedRykvDialog, RykvDialogKind, RykvDialogPayload } from '@/page
 import type { ComponentRef } from '@/classes/component-ref'
 import { effective_kyou_sort_type, KyouSortType } from '@/classes/api/find_query/kyou-sort-type'
 import { type SemanticScores, sort_kyous_in_place, to_sorted_kyous } from '@/classes/kyou-sort'
+import { overall_calendar_range, with_overall_calendar_range } from '@/classes/api/find_query/find-query-tree'
 import { reload_query_of, remove_kyou_from_list_by_id, to_refreshed_row } from '@/classes/kyou-local-insert'
 import { collect_all_tag_names, reconcile_saved_column_tags } from '@/classes/saved-column-tag-reconcile'
 import { replace_unusable_semantic_text } from '@/classes/semantic-text-fallback'
@@ -93,8 +94,14 @@ export function useRykvColumns(options: {
     const gps_log_map_mode: Ref<GPSLogMapMode> = ref('route')
     // ヒートマップの集計期間。選択中の列を最後に検索した条件（一覧に出ている結果の条件）の期間で、
     // 記録や日付を押しても動かない
-    const gps_heatmap_start_time = computed(() => querys_backup.value[focused_column_index.value]?.calendar_start_time ?? null)
-    const gps_heatmap_end_time = computed(() => querys_backup.value[focused_column_index.value]?.calendar_end_time ?? null)
+    const gps_heatmap_range = computed(() => {
+        const searched_query = querys_backup.value[focused_column_index.value]
+        return searched_query ? overall_calendar_range(searched_query) : { start: null, end: null }
+    })
+    const gps_heatmap_start_time = computed(() => gps_heatmap_range.value.start)
+    const gps_heatmap_end_time = computed(() => gps_heatmap_range.value.end)
+    // 集計（Dnote）に渡す条件。集計は期間を1つだけ受け取るので、組み合わせた条件では全体の期間にする
+    const dnote_query = computed(() => with_overall_calendar_range(focused_query.value))
     const is_show_kyou_detail_view: Ref<boolean> = ref(false)
     const is_show_kyou_count_calendar: Ref<boolean> = ref(false)
     const is_show_gps_log_map: Ref<boolean> = ref(false)
@@ -308,7 +315,7 @@ export function useRykvColumns(options: {
             const dnote_kyous = effective_kyou_sort_type(current_query) === KyouSortType.related_time_desc
                 ? focused_kyous_list.value
                 : to_sorted_kyous(focused_kyous_list.value, KyouSortType.related_time_desc)
-            await dnote_view.value?.reload(dnote_kyous, target_query)
+            await dnote_view.value?.reload(dnote_kyous, with_overall_calendar_range(target_query))
         } catch (err: unknown) {
             // 中断（画面を離れた・後発の検索に差し替わった）は正常なので出さない
             log_unless_aborted(err)
@@ -906,8 +913,9 @@ export function useRykvColumns(options: {
 
     /** 地図の時間の範囲を検索条件の期間にする。期間の無い条件なら null のまま渡し、全期間を出させる */
     function set_gps_log_map_period_from_query(query: FindKyouQuery): void {
-        gps_log_map_start_time.value = query.calendar_start_time
-        gps_log_map_end_time.value = query.calendar_end_time
+        const range = overall_calendar_range(query)
+        gps_log_map_start_time.value = range.start
+        gps_log_map_end_time.value = range.end
     }
 
     /**
@@ -1307,6 +1315,7 @@ export function useRykvColumns(options: {
         gps_log_map_mode,
         gps_heatmap_start_time,
         gps_heatmap_end_time,
+        dnote_query,
         is_show_kyou_detail_view,
         is_show_kyou_count_calendar,
         is_show_gps_log_map,

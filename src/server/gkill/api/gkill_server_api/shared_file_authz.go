@@ -49,6 +49,8 @@ func (g *GkillServerAPI) collectSharedIDFFilePaths(ctx context.Context, sharedKy
 
 	instanceQueryValue := *findQuery
 	instanceQuery := &instanceQueryValue
+	// 見つかった記録の ID で取得するので、組み合わせた条件はもう要らない
+	instanceQuery.And, instanceQuery.Or = nil, nil
 	if len(kyous) == 0 {
 		// 検索結果なし → 実体も1件も返さない。ここは「明示的に0件指定」である
 		// 非nilの空スライスでなければならない（nil は「IDで絞らない」の意味）。

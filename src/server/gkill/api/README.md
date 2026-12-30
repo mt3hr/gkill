@@ -20,7 +20,7 @@ api/
 ├── gkill_version_data.go        # バージョンデータ構造体
 ├── version.go                   # バージョン情報
 ├── *_test.go                    # 検索フィルタ・rep名絞り込みなどのテスト（21ファイル）
-├── gkill_server_api/            # HTTP ハンドラ（241ファイル）
+├── gkill_server_api/            # HTTP ハンドラ（242ファイル）
 │   ├── gkill_server_api.go      # GkillServerAPI 構造体定義
 │   ├── gkill_server_api_address.go # エンドポイントアドレス定義
 │   ├── serve.go                 # gorilla/mux ルーター設定・ルート表 apiRoutes() の全108ルートを登録
@@ -47,7 +47,7 @@ api/
 └── embed/                       # ビルド生成物（.gitignore 対象）
 ```
 
-## api/ ルートレベルファイル（30ファイル）
+## api/ ルートレベルファイル（31ファイル）
 
 | ファイル | 役割 |
 |---------|------|
@@ -64,7 +64,7 @@ api/
 
 ## サブディレクトリ
 
-### `gkill_server_api/`（241ファイル）— HTTP ハンドラ
+### `gkill_server_api/`（242ファイル）— HTTP ハンドラ
 
 詳細は [gkill_server_api/README.md](gkill_server_api/README.md) を参照。
 
@@ -72,13 +72,14 @@ api/
 handle_*.go は140ファイル（実装109 + テスト31）で、1ハンドラ1ファイルとして分割されている。
 ビジネスロジックは `usecase/` 層に委譲し、ハンドラは HTTP リクエスト/レスポンスの変換に専念する。
 
-### `find/`（14ファイル）— 検索クエリ型定義
+### `find/`（16ファイル）— 検索クエリ型定義
 
 詳細は [find/README.md](find/README.md) を参照。
 
 | ファイル | 説明 |
 |---------|------|
-| `find_query.go` | `FindQuery` 構造体 — 検索条件（50フィールド: キーワード、日付範囲、タグ、データ型等。値がnullなら未使用）と、検索語の正規化 `WithNormalizedWords` |
+| `find_query.go` | `FindQuery` 構造体 — 検索条件（53フィールド: キーワード、日付範囲、タグ、データ型等。値がnullなら未使用）と、検索語の正規化 `WithNormalizedWords` |
+| `find_query_combination.go` | 条件の組み合わせ（`And` / `Or` / `Not`）の検査と、中の条件をたどる関数（ADR-0134） |
 | `find_query_legacy_json.go` | 旧形式（`use_*` フラグ入り）JSON を新形式へ書き換える移行ウォーカー |
 | `client_find_query_json.go` | `ParseClientFindQueryJSON` — 画面が保存した検索条件を読む（ADR-0119） |
 | `period_of_time.go` | 時間帯フィルタの秒値正規化ヘルパー |
@@ -89,6 +90,7 @@ handle_*.go は140ファイル（実装109 + テスト31）で、1ハンドラ1�
 | `kyou_sort_type.go` | 記録の並び順 enum（`sort_type`。ADR-0121） |
 | `week_of_days.go` | 曜日フィルタ enum |
 | `find_query_test.go` | JSON シリアライズ・デシリアライズテスト |
+| `find_query_combination_test.go` | 条件の組み合わせのテスト |
 | `find_query_legacy_json_test.go` | 旧形式 JSON 移行のテスト |
 | `client_find_query_json_test.go` | 画面が保存した検索条件の読み取りのテスト |
 | `period_of_time_test.go` | 時間帯フィルタの秒値正規化のテスト |

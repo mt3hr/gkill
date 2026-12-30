@@ -115,6 +115,9 @@ type Options struct {
 	MaxPerText int
 	// Diversity は、似たものを避けて選ぶ強さ（0〜1）。0 なら近い順のまま
 	Diversity float64
+	// KeepsRecordStates は、記録ごとの状態（比べられたか・データが未作成か）を残すか。
+	// 組み合わせた条件の数を、同じ記録を重ねて数えずに合わせるために使う（Combine）
+	KeepsRecordStates bool
 }
 
 const (
@@ -211,8 +214,13 @@ type Result struct {
 	Targets []TargetResult
 	// IsFused は、違う対象の順位を合わせて並べたか（そのときの SortScore は近さではない）
 	IsFused bool
+	// Conditions は、組み合わせた条件ごとの結果（Combine で作ったときだけ）。このとき Options は空で、
+	// 上の数は、同じ記録を1つに数えた全体のもの
+	Conditions []Condition
 	// similarFingerprint は、起点の記録の中身の見分け
 	similarFingerprint string
+	// recordStates は記録の ID → 状態（Options.KeepsRecordStates のときだけ）
+	recordStates map[string]recordState
 }
 
 // Scores は記録の ID → 検索文か起点の記録との近さ（対象ごとの順位を合わせたときは、合わせた値）。画面が手元で同じ順に並べ替えるために返す。
@@ -330,6 +338,12 @@ func Search(ctx context.Context, userID string, repositories *reps.GkillReposito
 		delete(candidates, options.SimilarKyou.ID)
 	}
 	result.CandidateRecords = len(candidates)
+	if options.KeepsRecordStates {
+		result.recordStates = make(map[string]recordState, len(candidates))
+		for id := range candidates {
+			result.recordStates[id] = 0
+		}
+	}
 	if !IsEnabled() {
 		result.Status = StatusDisabled
 		return result, nil
@@ -606,6 +620,9 @@ func (s *userState) score(ctx context.Context, queries map[Target]targetQuery, c
 		}
 		if len(best) != 0 {
 			result.PreparedRecords++
+		}
+		if result.recordStates != nil {
+			result.recordStates[id] = recordStateOf(hasUnit, len(best) != 0, len(pending) != 0)
 		}
 		for target := range pending {
 			result.Targets[queries[target].result].PendingRecords++

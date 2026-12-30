@@ -204,6 +204,17 @@ func buildFindQuerySchema() *jsonobj.Object {
 			"It only takes effect through the matching include_*_mi projection (limit_time needs include_limit_mi, and so on).",
 		"enum", jsonobj.Strings("create_time", "estimate_start_time", "estimate_end_time", "limit_time"),
 	))
+	// 中の条件の項目は繰り返さない（同じ項目なので、載せると tools/list が何倍にもなる。NormalizeKyouQuery が確かめる）
+	props.Set("or", jsonobj.Obj(
+		"type", "array", "minItems", 1, "items", jsonobj.Obj("type", "object"),
+		"description",
+		"Combine conditions: each item is a query object with these same fields (may nest and / or), and a record must match at least ONE of them. The outer fields apply to all. "+
+			"Example: {\"or\":[{\"words\":[\"trip\"]},{\"tags\":[\"photo\"]}]}. Details: gkill_get_mcp_help topic:combine.",
+	))
+	props.Set("and", jsonobj.Obj(
+		"type", "array", "minItems", 1, "items", jsonobj.Obj("type", "object"),
+		"description", "Like or, but a record must match EVERY item. Add \"not\":true to an item (here or in or) to exclude what it matches.",
+	))
 	// only_latest_data（MCP 層が常に true へ強制する）と旧 use_X フラグはここに載せない。
 	// NormalizeKyouQuery は今までどおり受け付け、届いたら古いスキーマを使っている証拠として警告する（ADR-0620）。
 	o.Set("properties", props)

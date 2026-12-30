@@ -311,6 +311,11 @@ func buildQueryRule(wire addTagRuleJSON, source string) (addTagRule, error) {
 		return fail("query がありません")
 	}
 
+	// and / or を知らない古いサーバは、エラーも出さずに読み飛ばして、組み合わせの無い広い範囲を返す
+	if q.HasCombination() || q.Not {
+		return fail("and / or は使えません(対応していないサーバでは読み飛ばされ、条件の無い検索になります)。条件ごとにルールを分けてください")
+	}
+
 	// keywords はクライアントの入力欄に書かれたままの文字列で、送信直前に words / not_words へ解析される。
 	// CLI では解析しないので、非空のまま受け付けるとエラーも出ずに無視され、広い範囲が対象になる
 	if q.Keywords != "" || q.TimeIsKeywords != "" {
