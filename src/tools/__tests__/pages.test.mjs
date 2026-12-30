@@ -102,6 +102,8 @@ describe('入口ページと読みもの', () => {
   })
 
   test('題名・説明文・共有用の画像がその言語のもので、差し替えの目印が残っていない', () => {
+    // Google Search Console が見に来るので、入口ページから消さない
+    expect(built[0].html).toMatch(/<meta name="google-site-verification" content="[\w-]+">/)
     for (const { lang, name, path: page, html } of built) {
       const t = textsOf(lang)?.[name.replace('.html', '')]
       const og = (key) => html.match(new RegExp(`<meta property="og:${key}" content="([^"]*)">`))[1]
