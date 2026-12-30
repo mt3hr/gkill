@@ -1,5 +1,5 @@
 {
-    "CONFIG_COMMENT": "Indiquez dans source_dirs le dossier où vous avez placé le ZIP de Google Takeout, ou le chemin du ZIP lui-même. Ne décompressez pas le ZIP (les dossiers décompressés ne sont pas lus). Les jokers * ** ? [], un ~ initial et les variables d'environnement (comme $HOME) sont utilisables. Un dossier est parcouru récursivement à la recherche de *.zip, et le JSON de « Mon activité » → « Applications Gemini » est lu dans chaque ZIP. Dans Takeout, choisissez « Mon activité » et exportez avec « Enregistrements d'activité » en JSON sous « Formats multiples » (le « Gemini » de premier niveau ne contient aucune conversation). Laissez vide pour lire le dossier de ce plugin. Indiquez dans language la langue d'affichage (ja / en / zh / ko / es / fr / de) ; sans elle, la langue du système est utilisée. Les modifications s'appliquent dès la prochaine recherche (inutile de redémarrer gkill). Les clés commençant par _ ne sont que des explications et peuvent être supprimées.",
+    "CONFIG_COMMENT": "Indiquez dans source_dirs le dossier où vous avez placé le ZIP de Google Takeout, ou le chemin du ZIP lui-même. Ne décompressez pas le ZIP (les dossiers décompressés ne sont pas lus). Les jokers * ** ? [], un ~ initial et les variables d'environnement (comme $GKILL_USER_DATA (le dossier de données de cet utilisateur), $HOME) sont utilisables. Un dossier est parcouru récursivement à la recherche de *.zip, et le JSON de « Mon activité » → « Applications Gemini » est lu dans chaque ZIP. Dans Takeout, choisissez « Mon activité » et exportez avec « Enregistrements d'activité » en JSON sous « Formats multiples » (le « Gemini » de premier niveau ne contient aucune conversation). Laissez vide pour lire les emplacements par défaut et le dossier de ce plugin. Indiquez dans language la langue d'affichage (ja / en / zh / ko / es / fr / de) ; sans elle, la langue du système est utilisée. Les modifications s'appliquent dès la prochaine recherche (inutile de redémarrer gkill). Les clés commençant par _ ne sont que des explications et peuvent être supprimées.",
     "CONFIG_TITLE": "Plugin de l'historique des conversations Gemini",
     "PROGRESS_UNIT_EXCHANGES": "échanges",
     "STAT_ACTIVITY_FILES": "Fichiers d'activité dans les ZIP",
@@ -11,7 +11,7 @@
     "NOTICE_SOURCE_PROBLEMS": "Problèmes détectés lors de l'analyse :",
     "FORM_SOURCE_DIRS_LABEL": "Source de l'import (un par ligne : le dossier contenant le ZIP de Google Takeout, ou le ZIP lui-même ; jokers acceptés ; s'applique dès la prochaine recherche après enregistrement)",
     "NOTE_MATCHED": "Les dossiers correspondants sont parcourus récursivement à la recherche de `*.zip`, et le JSON situé sous `My Activity/Gemini Apps/` est lu dans chaque ZIP (les noms des dossiers et des fichiers sont traduits dans la langue du compte ; ils sont donc reconnus par leur position et leur contenu, pas par leur nom). Vous pouvez aussi indiquer directement un ZIP. **Ne décompressez pas le ZIP** (les dossiers décompressés ne sont pas lus)",
-    "NOTE_EMPTY_MEANS_PLUGIN_DIR": "Si la clé est omise ou vide, le dossier de ce plugin est lu.",
+    "NOTE_EMPTY_MEANS_PLUGIN_DIR": "Si la clé est omise ou vide, `$GKILL_USER_DATA/GoogleTakeout`, `$GKILL_USER_DATA/GoogleTakeout_*` et le dossier de ce plugin sont lus.",
     "STATUS_LOADED": "**{messages} messages** chargés ({conversations} conversations)",
     "STATUS_LOADED_UPDATE_HINT": "Pour mettre à jour les données, exportez-les à nouveau depuis Google Takeout et placez le nouveau ZIP (même si vous gardez l'ancien ZIP, seule la copie la plus récente de chaque échange est utilisée).",
     "STATUS_NOT_LOADED": "Rien n'a encore été chargé.",
@@ -30,5 +30,6 @@
     "ERROR_READ_ENTRY": "Échec de la lecture de {path}",
     "ERROR_PARSE_ENTRY": "Échec de l'analyse de {path}",
     "RECORD_SENDER_HUMAN": "Vous",
-    "RECORD_ATTACHMENTS_FOLD": "📎 Pièces jointes et notes ({count})"
+    "RECORD_ATTACHMENTS_FOLD": "📎 Pièces jointes et notes ({count})",
+    "DATA_GUIDE": "1. Ouvrez https://takeout.google.com et cliquez sur « Tout désélectionner »\n2. Cochez « Mon activité » et créez l’exportation\n   N’incluez que « Applications Gemini » et, sous « Plusieurs formats », choisissez JSON pour les enregistrements d’activité\n3. Placez le ZIP téléchargé dans le dossier ci-dessus sans le décompresser"
 }

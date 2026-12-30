@@ -16,7 +16,7 @@ Gemini の会話履歴を gkill タイムラインに表示するプラグイン
 
 [Gemini アプリ アクティビティ](https://myactivity.google.com/product/gemini)が無効・一時停止のままだと、書き出しても中身が空になる。
 
-Fitbit・タイムラインも同じ書き出しに入れておけば、1つの ZIP を `gkill_plugin_fitbit` / `gkill_plugin_google_locationhistory` と共用できる（3本とも取り込み元のデフォルトは同じ `~/Kyou/GoogleTakeout_*`）。
+Fitbit・タイムラインも同じ書き出しに入れておけば、1つの ZIP を `gkill_plugin_fitbit` / `gkill_plugin_google_locationhistory` と共用できる（3本とも取り込み元のデフォルトは同じ `$GKILL_USER_DATA/GoogleTakeout`）。
 
 **HTML 形式では読まない。** HTML のマイアクティビティを見つけたら、設定画面の「スキャンで見つかった問題」に「JSON で書き出し直してください」と出す（エラーを出さずに0件にはしない）。
 
@@ -48,14 +48,16 @@ $GKILL_HOME/caches/plugin_cache/{userID}/gkill_plugin_gemini/cache.db
 ### 4. データソースのフォルダを指定する
 
 プラグインの初回起動時に、`manifest.json` と同じフォルダに `config.json` が
-**自動生成される**。デフォルトで `~/Kyou/GoogleTakeout_*` を見るので、そこに ZIP を置くなら編集は要らない。
+**自動生成される**。デフォルトで `$GKILL_USER_DATA/GoogleTakeout` と `$GKILL_USER_DATA/GoogleTakeout_*` を見るので、そこに ZIP を置くなら編集は要らない。
+`$GKILL_USER_DATA` はその利用者のデータのフォルダ（デフォルトでは `$GKILL_HOME/datas/{userID}`）で、`GoogleTakeout` のフォルダはプラグインが作る。
 
 ```json
 {
   "_comment": "書式の説明（読み飛ばされるので消してよい）",
-  "_example_source_dirs": ["~/Kyou/GoogleTakeout_*", "~/Downloads/takeout-*.zip"],
+  "_example_source_dirs": ["$GKILL_USER_DATA/GoogleTakeout", "~/Downloads/takeout-*.zip"],
   "source_dirs": [
-    "~/Kyou/GoogleTakeout_*"
+    "$GKILL_USER_DATA/GoogleTakeout",
+    "$GKILL_USER_DATA/GoogleTakeout_*"
   ]
 }
 ```
@@ -65,7 +67,7 @@ $GKILL_HOME/caches/plugin_cache/{userID}/gkill_plugin_gemini/cache.db
 - ワイルドカード `*` `**` `?` `[]` が使える。マッチしたフォルダは再帰的にスキャンして `*.zip` を探す。ZIP を直接指定してもよい
 - 先頭の `~` と環境変数（`$HOME` など）を展開する
   （Windows サービスとして動かす場合は実行アカウントのホームになるため、絶対パスが確実）
-- `source_dirs` を空にすると、プラグインフォルダ直下を見る
+- `source_dirs` を空にすると、デフォルトの場所と、プラグインフォルダ直下を見る
 - `_` で始まるキーは書式の説明用。プラグインは読まないので消してよい
 - 編集は次の検索から反映される（gkill の再起動は不要）
 

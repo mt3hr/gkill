@@ -25,7 +25,7 @@
     "CONFIGVIEW_FORM_SAVING": "Saving…",
     "CONFIGVIEW_FORM_SAVED": "Saved",
     "CONFIGVIEW_FORM_SAVE_FAILED": "Save failed:",
-    "CONFIGVIEW_SOURCE_DIRS_NOTE": "`source_dirs` accepts **multiple entries as an array** (a single string is also fine). Wildcards `*` `**` `?` `[]` can be used — {matched}. A leading `~` and environment variables (such as `$HOME`) are also expanded (but when gkill runs as a Windows service they point to the service account's home, so absolute paths are safer).",
+    "CONFIGVIEW_SOURCE_DIRS_NOTE": "`source_dirs` accepts **multiple entries as an array** (a single string is also fine). Wildcards `*` `**` `?` `[]` can be used — {matched}. A leading `~` and environment variables (such as `$GKILL_USER_DATA` (this user's data folder), `$HOME`) are also expanded (but when gkill runs as a Windows service they point to the service account's home, so absolute paths are safer).",
     "CONFIGVIEW_SOURCE_DIRS_NOTE_RELOAD": "Changes take effect from the next search (no need to restart gkill).",
     "CHATVIEW_TRUNCATED": "(The rest was omitted because it is too long)",
     "CHATVIEW_NOT_FOUND": "Not found",

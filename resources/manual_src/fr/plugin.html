@@ -7,7 +7,7 @@
   <h2>Que faire si…</h2>
 
   <h3>Je veux savoir depuis quels services je peux importer</h3>
-  <p>Les 11 extensions suivantes sont fournies en standard.</p>
+  <p>Les 12 extensions suivantes sont fournies en standard.</p>
   <table>
     <tr>
       <th>Extension</th>
@@ -54,6 +54,10 @@
       <td>L'historique des commits de dépôts Git archivés en zip. Le zip est lu sans être extrait et donne des enregistrements de même forme que ceux d'un dépôt Git actif (le nom du dépôt affiché est celui du dépôt Git contenu)</td>
     </tr>
     <tr>
+      <td>Twitter</td>
+      <td>L'« archive de vos données » de X (Twitter). Vos posts, réponses et reposts, vos conversations avec Grok et vos messages privés deviennent des enregistrements (les photos sont aussi affichées). Les « J'aime » peuvent aussi être importés, mais cette option est désactivée au départ</td>
+    </tr>
+    <tr>
       <td>VRChat</td>
       <td>Les journaux de VRChat. Ils donnent les mondes visités et leur durée (entrées de temps et signets), les personnes présentes dans la même salle et leur durée (entrées de temps), les URL des vidéos lues (signets) et les changements de votre avatar (mémos). VRChat efface ses anciens journaux au bout de quelques jours : copiez-les ailleurs avant leur suppression et indiquez aussi cet emplacement comme source de l'import</td>
     </tr>
@@ -66,13 +70,65 @@
   <ol>
     <li>Dans le programme d'installation, choisissez « Personnalisée (choisir le compte et les plugins) ». « Installation rapide » n'installe pas d'extensions.</li>
     <li>Dans l'écran de choix des éléments à installer, cochez les extensions voulues sous « Plugins (affichent dans gkill les enregistrements d'autres applications ; à configurer dans gkill) ».</li>
-    <li>Une fois l'installation terminée, passez à « Définir la source de l'import » ci-dessous.</li>
+    <li>Une fois l'installation terminée, la page « Comment ajouter vos données » s'affiche. Pour chaque extension choisie, elle indique le dossier où placer les données et comment les obtenir. Les dossiers sont déjà créés : les données sont importées dès que vous les y placez.</li>
   </ol>
   <p>Pour en ajouter ou en retirer plus tard, relancez le programme d'installation, choisissez « Ajouter ou retirer des plugins » et changez les cases cochées. Une extension décochée est retirée avec ses réglages (<code>config.json</code>). S'il y a au moins deux utilisateurs ordinaires, « Ajouter ou retirer des plugins » n'est pas disponible (impossible de savoir pour quel utilisateur installer) : suivez alors <a href="#command">Installer avec des commandes</a> ci-dessous.</p>
   <p>Une extension est un programme ordinaire qui s'exécute avec les mêmes droits que gkill. gkill ne vérifie pas son contenu (il n'y a pas de vérification de signature) et ne limite pas ce qu'elle peut faire. N'installez que celles fournies avec gkill et celles qui proviennent de sources de confiance.</p>
   <p>Si vous n'utilisez pas le programme d'installation, suivez <a href="#command">Installer avec des commandes</a> ou <a href="#manual">Placer les fichiers à la main</a> ci-dessous.</p>
 
+  <h3 id="folder">Savoir dans quel dossier placer les données</h3>
+  <p>Chaque extension a dès le départ un dossier qu'elle lit. Il se trouve dans le dossier principal de gkill (en général <code>$HOME/gkill</code>), sous <code>datas</code> → « Identifiant utilisateur ». Le dossier est créé au premier chargement de l'extension. Chaque utilisateur a ses propres dossiers : vos données ne se mélangent pas à celles des autres.</p>
+  <table>
+    <tr>
+      <th>Extension</th>
+      <th>Nom du dossier</th>
+    </tr>
+    <tr>
+      <td>Antigravity</td>
+      <td><code>Antigravity</code></td>
+    </tr>
+    <tr>
+      <td>ChatGPT</td>
+      <td><code>ChatGPT</code></td>
+    </tr>
+    <tr>
+      <td>Claude.ai</td>
+      <td><code>ClaudeAI</code></td>
+    </tr>
+    <tr>
+      <td>ClaudeCode</td>
+      <td><code>ClaudeCode</code></td>
+    </tr>
+    <tr>
+      <td>Codex</td>
+      <td><code>Codex</code></td>
+    </tr>
+    <tr>
+      <td>Fitbit / Gemini / GoogleLocation</td>
+      <td><code>GoogleTakeout</code></td>
+    </tr>
+    <tr>
+      <td>HealthConnect</td>
+      <td><code>HealthConnect</code></td>
+    </tr>
+    <tr>
+      <td>ArchivedGit</td>
+      <td><code>ArchivedGit</code></td>
+    </tr>
+    <tr>
+      <td>Twitter</td>
+      <td><code>Twitter</code></td>
+    </tr>
+    <tr>
+      <td>VRChat</td>
+      <td><code>VRChat</code></td>
+    </tr>
+  </table>
+  <p>Vous pouvez aussi créer vos propres dossiers en ajoutant <code>_</code> et le texte de votre choix au nom, par exemple <code>ChatGPT_2024</code>, pour séparer les données. Antigravity, ClaudeCode, Codex et VRChat lisent aussi l'emplacement standard où chaque application enregistre ses journaux : si vous les utilisez sur le même ordinateur, vous n'avez rien à placer. Utilisez le dossier pour les journaux copiés depuis un autre ordinateur.</p>
+  <p>La source des extensions que vous utilisiez déjà ne change pas lors d'une mise à jour.</p>
+
   <h3>Définir la source de l'import</h3>
+  <p>Si vous utilisez les dossiers ci-dessus, ces étapes sont inutiles. Suivez-les pour lire des données placées ailleurs.</p>
   <ol>
     <li>Connectez-vous avec le compte administrateur (<code>admin</code>) et ouvrez Paramètres → Paramètres du serveur → « Gestion des comptes ».</li>
     <li>Appuyez sur « Paramètres de l’extension » sur la ligne de l'utilisateur. Ses extensions s'affichent avec « Nom », « Version » et « État ».</li>
@@ -86,10 +142,10 @@
 
   <h3>Importer les données de ChatGPT ou Claude.ai</h3>
   <p>Pour l'historique des conversations de ChatGPT ou de Claude.ai, <strong>placez dans un dossier le fichier ZIP téléchargé depuis le service, tel quel, sans le décompresser</strong>. Les fichiers JSON extraits ne sont pas lus.</p>
-  <p>Dans <code>source_dirs</code>, écrivez le dossier où se trouve ce fichier ZIP. Vous pouvez aussi écrire le fichier ZIP lui-même. Si vous ajoutez dans le même dossier un ZIP téléchargé plus tard, seule la version la plus récente d'une même conversation est utilisée, et les conversations présentes uniquement dans l'ancien ZIP sont conservées.</p>
+  <p>Dans <code>source_dirs</code>, écrivez le dossier où se trouve ce fichier ZIP. Vous pouvez aussi écrire le fichier ZIP lui-même (dans le dossier indiqué plus haut, il est lu sans rien écrire). Si vous ajoutez dans le même dossier un ZIP téléchargé plus tard, seule la version la plus récente d'une même conversation est utilisée, et les conversations présentes uniquement dans l'ancien ZIP sont conservées.</p>
   <h3>Importer les données de Google Takeout</h3>
   <p>Pour les données de santé (Fitbit), l'historique des positions (GoogleLocation) et les conversations Gemini, <strong>placez dans un dossier les fichiers ZIP téléchargés depuis Google Takeout, tels quels, sans les décompresser</strong>. Les dossiers décompressés ne sont pas lus.</p>
-  <p>Dans <code>source_dirs</code>, écrivez le dossier où se trouvent ces fichiers ZIP. Vous pouvez aussi écrire le fichier ZIP lui-même.</p>
+  <p>Dans <code>source_dirs</code>, écrivez le dossier où se trouvent ces fichiers ZIP. Vous pouvez aussi écrire le fichier ZIP lui-même (dans le dossier indiqué plus haut, il est lu sans rien écrire).</p>
   <table>
     <tr>
       <th>Disposition</th>
@@ -111,10 +167,20 @@
     <strong>Comptage des pas :</strong> quand un même jour contient des pas de la montre et du smartphone, seule la valeur de la montre est utilisée. La valeur du smartphone n'est utilisée que les jours sans données de la montre. Les sources qui servent de « complément les jours sans montre » se changent dans « Sources de données utilisées seulement les jours sans lignes de la montre » de l'écran de réglages de l'extension (vide, tout est additionné).
   </div>
   <h3>Importer les données de Health Connect</h3>
-  <p>Placez dans un dossier, <strong>tel quel, sans le décompresser</strong>, le fichier ZIP créé avec « Exporter les données » dans les réglages de Health Connect d'Android. Dans <code>source_dirs</code>, écrivez le dossier où se trouve ce fichier ZIP. Vous pouvez renommer le fichier ZIP.</p>
+  <p>Placez dans un dossier, <strong>tel quel, sans le décompresser</strong>, le fichier ZIP créé avec « Exporter les données » dans les réglages de Health Connect d'Android. Dans <code>source_dirs</code>, écrivez le dossier où se trouve ce fichier ZIP. Dans le dossier indiqué plus haut, il est lu sans rien écrire. Vous pouvez renommer le fichier ZIP.</p>
   <p>Chaque ZIP exporté contient toutes les données. Vous pouvez placer les nouveaux exports côte à côte dans d'autres dossiers. Pour chaque jour, seules les valeurs de l'export le plus récent sont utilisées : garder les anciens ZIP ne fait pas compter deux fois.</p>
   <div class="tip">
     <strong>Comptage des pas (Health Connect) :</strong> plusieurs applications (podomètre du smartphone, Fitbit, Google Fit, etc.) écrivent parfois des pas pour la même période. Comme Health Connect lui-même, seule la valeur de l'application la mieux placée dans la « priorité des données » est utilisée pour chaque période, et les valeurs des applications absentes de cette priorité ne sont pas comptées. Si vous changez la priorité, refaites un export. Les calories totales dépensées n'additionnent que les enregistrements présents dans l'export : certains jours, le total peut être inférieur à celui affiché par l'application Health Connect.
+  </div>
+  <h3>Importer les données de X (Twitter)</h3>
+  <ol>
+    <li>Dans X, ouvrez « Paramètres et confidentialité » → « Votre compte » → « Télécharger une archive de vos données » et faites la demande.</li>
+    <li>Quand X vous prévient qu'elle est prête (environ un jour), téléchargez le fichier ZIP.</li>
+    <li>Placez le fichier ZIP dans le dossier (<code>Twitter</code>) <strong>tel quel, sans le décompresser</strong>.</li>
+  </ol>
+  <p>Si vous ajoutez un ZIP téléchargé plus tard, seule la version la plus récente d'un même enregistrement est utilisée, et les enregistrements présents uniquement dans l'ancien ZIP (par exemple des posts supprimés ensuite) sont conservés. Les photos sont affichées depuis le ZIP et ne sont jamais demandées à X. Les posts marqués comme sensibles et les photos de Grok et des messages privés sont repliés.</p>
+  <div class="tip">
+    <strong>À propos des « J'aime » :</strong> l'archive ne contient pas la date à laquelle vous avez aimé un post ; ils sont donc placés à la date du post. Ils sont souvent nombreux, c'est pourquoi cette option est désactivée au départ. Pour les importer, cochez l'option des « J'aime » dans l'écran de réglage de l'extension.
   </div>
   <h3>Je veux garder les enregistrements même si l'application d'origine efface ses anciens journaux</h3>
   <div class="tip">
@@ -201,6 +267,10 @@ gkill_server plugin uninstall 〈identifiant utilisateur〉 gkill_plugin_chatgpt
       <td>Position à partir de votre dossier personnel</td>
     </tr>
     <tr>
+      <td>Un chemin commençant par <code>$GKILL_USER_DATA</code></td>
+      <td>Un emplacement à partir du dossier contenant les enregistrements de cet utilisateur (<code>datas</code> → « Identifiant utilisateur » dans le dossier principal de gkill)</td>
+    </tr>
+    <tr>
       <td><code>*</code> <code>**</code> <code>?</code> <code>[]</code></td>
       <td>Une partie d'un nom de dossier ou de fichier est traitée comme « n'importe quoi »</td>
     </tr>
@@ -214,7 +284,7 @@ gkill_server plugin uninstall 〈identifiant utilisateur〉 gkill_plugin_chatgpt
     </tr>
     <tr>
       <td>Laissé vide</td>
-      <td>ChatGPT et Claude.ai regardent le dossier de l'extension ; ClaudeCode, Codex, Antigravity et VRChat, l'emplacement standard où chaque outil enregistre ses journaux ; Fitbit, GoogleLocation, Gemini et HealthConnect, un dossier standard sous votre dossier personnel (ArchivedGit ne lit rien s'il est vide)</td>
+      <td>L'extension regarde le dossier fixé dès le départ (voir « Savoir dans quel dossier placer les données » plus haut). ChatGPT, Claude.ai, Gemini et Twitter regardent aussi le dossier de l'extension</td>
     </tr>
   </table>
   <div class="tip">

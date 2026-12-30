@@ -28,15 +28,6 @@ func expandPatterns(patterns []string) sdk.ExpandedSource {
 	return sdk.ExpandSourcePatterns(patterns)
 }
 
-// defaultSourcePatterns は source_dirs が空のときに見る場所（VRChat のデフォルトの書き出し先）。
-func defaultSourcePatterns() []string {
-	home, err := os.UserHomeDir()
-	if err != nil || home == "" {
-		return nil
-	}
-	return []string{filepath.Join(home, "AppData", "LocalLow", "VRChat", "VRChat")}
-}
-
 // isLogFileName はファイル名だけで出力ログかを決める。
 // 同じフォルダには Player.log やスクリーンショットなどが同居している。
 func isLogFileName(filePath string) bool {

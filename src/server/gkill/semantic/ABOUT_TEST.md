@@ -22,12 +22,12 @@ Go `testing` パッケージ。本物のモデル（数百 MB）は使わず、`
 | `../api/semantic_search/cache_status_test.go` | データ作成の進み具合。件数と速さの数え方（同じファイルを二重に数えないこと）、数えている途中かどうか、今も実行中かの判定、`status.json` が読めないときに空から数え直すこと、サーバを動かしたまま消されたら覚えていた進み具合も捨てること（保存に一度も成功していなければ捨てない） |
 | `../api/semantic_search/semantic_scale_bench_test.go` | 1千・1万・10万件の合成ベクトルで、読み込み・検索・追加の時間とメモリを測るベンチ（`go test -bench Scale`） |
 | `../api/gkill_server_api/semantic_files_test.go` | ファイルの中・画像・多様性・関わりのある記録・意味検索の状態の API。隠した記録が返らないこと、同じ PC 以外からの要求にはファイルのパスを返さないこと |
-| `../api/gkill_server_api/semantic_plugin_test.go` | プラグインの本文を意味で探す（ADR-0133）。テストの exe 自身をプラグインとして起動する |
+| `../api/gkill_server_api/semantic_plugin_test.go` | プラグインの本文と、本文の画像を意味で探す（ADR-0133・0135）。テストの exe 自身をプラグインとして起動する |
 | `../api/gkill_server_api/handle_get_related_kyous_test.go` | 関連する記録（`/api/get_related_kyous`）。意味の近い記録の下限は記録どうし用の値を使い利用者の設定を使わないこと、`total_count` は上限で切る前の件数であること、同じ場所で別のときに付けた記録（ADR-0126） |
 | `../api/gkill_server_api/semantic_similar_test.go` | 似た記録を探す条件（`similar_kyou_id`。ADR-0126） |
 | `../semantic_engine/semantic_engine_test.go` | 画像検索のモデルを動かす子プロセス。テストの exe 自身を llama-server の代わりに起動する |
 | `../content_extractor/content_extractor_test.go` | ファイルの中身の取り出し。形式ごとの場所の形、上限、破損したファイル |
-| `../content_extractor/html_test.go` | プラグインの本文の HTML から、開いたときに見えている文字を取り出す（ADR-0133）。太字やリンクで文を分けないこと、閉じた `<details>`・`hidden`・`<script>` などの扱い、長い本文の区切り |
+| `../content_extractor/html_test.go` | プラグインの本文の HTML から、開いたときに見えている文字と、埋め込まれた画像を取り出す（ADR-0133・0135）。太字やリンクで文を分けないこと、閉じた `<details>`・`hidden`・`<script>` などの扱い、長い本文の区切り |
 | `../main/common/generate_semantic_files_test.go` | ファイルの中・プラグインの本文・画像・録音を作る順、中断と再開、失敗の記録。応答しないプラグインだけを飛ばすこと（ADR-0133）。GPU が動かなくなったら同じ画像から CPU で続け、その画像を「開けなかった」にしないこと（ADR-0130） |
 | `../main/common/generate_semantic_prepare_test.go` | 計算している間に次のファイルを準備すること（ADR-0132） |
 

@@ -52,12 +52,10 @@ func defaultConfigIn(lang string) sdk.Config {
 		configKeyExampleSourceDirs: []string{
 			"~/.codex/sessions",
 			"~/.codex/session_index.jsonl",
+			"$GKILL_USER_DATA/Codex_*",
 			"D:/backup/Codex_*/**/rollout-*.jsonl",
 		},
-		configKeySourceDirs: []string{
-			"~/.codex/sessions",
-			"~/.codex/" + sessionIndexFileName,
-		},
+		configKeySourceDirs:         defaultSourceDirs(),
 		configKeySubagentMode:       subagentModeFold,
 		configKeyScanWorkers:        0,
 		sdk.ConfigKeyArchiveSources: true,
@@ -92,14 +90,11 @@ func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 		ConfiguredLanguage: sdk.ConfiguredLanguage(current),
 	}
 	if current == nil {
-		config.Patterns = defaultSourcePatterns()
+		config.Patterns = sdk.ParseSourcePatterns(nil, defaultSourceDirs()...)
 		return config
 	}
 
-	config.Patterns = sdk.ParseSourcePatterns(current[configKeySourceDirs], "")
-	if len(config.Patterns) == 0 {
-		config.Patterns = defaultSourcePatterns()
-	}
+	config.Patterns = sdk.ParseSourcePatterns(current[configKeySourceDirs], defaultSourceDirs()...)
 	config.SubagentMode = parseSubagentMode(current[configKeySubagentMode])
 	config.ScanWorkers = parseWorkers(current[configKeyScanWorkers])
 	config.ArchiveSources = sdk.ArchiveSourcesEnabled(current)

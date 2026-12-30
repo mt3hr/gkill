@@ -57,6 +57,8 @@ func main() {
 func newHandler(pluginDir string) sdk.Handler {
 	return sdk.Handler{
 		RepName:          repName,
+		DataFolder:       dataFolder,
+		DataGuide:        dataGuide,
 		NewDefaultConfig: defaultConfig,
 
 		// 単独モード（gkill_server generate_plugin_cache）。バックグラウンドのスキャン（kickRefresh）は
@@ -142,11 +144,11 @@ func defaultConfigIn(lang string) sdk.Config {
 	return sdk.Config{
 		configKeyComment: tr(lang, "CONFIG_COMMENT"),
 		configKeyExampleSourceDirs: []string{
-			"~/Kyou/GoogleTakeout_*",
+			"$GKILL_USER_DATA/GoogleTakeout_*",
 			"~/Downloads/takeout-20240310T000000Z-1-001.zip",
 			"D:/backup/GoogleTakeout_*",
 		},
-		configKeySourceDirs:        []string{defaultSourcePattern},
+		configKeySourceDirs:        defaultSourceDirs(),
 		configKeyAccuracyMaxMeters: defaultAccuracyMaxMeters,
 		configKeySources:           []string{},
 		configKeyIncludeFitbitGPS:  true,

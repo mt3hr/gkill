@@ -46,9 +46,10 @@ func defaultConfigIn(lang string) sdk.Config {
 		configKeyExampleSourceDirs: []string{
 			"~/.gemini/antigravity/brain/*/.system_generated/logs/" + transcriptFileName,
 			"~/.gemini/antigravity/" + summariesFileName,
+			"$GKILL_USER_DATA/Antigravity_*",
 			"D:/backup/Antigravity_*/*/" + transcriptFileName,
 		},
-		configKeySourceDirs:         defaultSourcePatternsForConfig(),
+		configKeySourceDirs:         defaultSourceDirs(),
 		sdk.ConfigKeyArchiveSources: true,
 	}
 }
@@ -81,14 +82,11 @@ func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 		ArchiveSources:     sdk.ArchiveSourcesEnabled(current),
 	}
 	if current == nil {
-		config.Patterns = defaultSourcePatterns()
+		config.Patterns = sdk.ParseSourcePatterns(nil, defaultSourceDirs()...)
 		return config
 	}
 
-	config.Patterns = sdk.ParseSourcePatterns(current[configKeySourceDirs], "")
-	if len(config.Patterns) == 0 {
-		config.Patterns = defaultSourcePatterns()
-	}
+	config.Patterns = sdk.ParseSourcePatterns(current[configKeySourceDirs], defaultSourceDirs()...)
 	return config
 }
 

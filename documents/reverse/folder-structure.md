@@ -168,7 +168,7 @@ src/server/
     ├── plugin/                     # プラグイン作者向けSDK
     │   └── sdk/                    # sdk.Run / sdk.Handler / sdk.EnsureConfig
     │       ├── chatview/           # AI チャット系プラグインの本文 HTML（chatview.Message → HTML。head・チップ・折りたたみを1か所に。ADR-0315）
-    │       └── configview/         # 同梱プラグイン11本の設定画面 HTML（configview.Page → HTML。head・保存スクリプト・進捗・フォームを1か所に。ADR-0316）
+    │       └── configview/         # 同梱プラグイン12本の設定画面 HTML（configview.Page → HTML。head・保存スクリプト・進捗・フォームを1か所に。ADR-0316）
     ├── dao/                        # データアクセス層
     │   ├── gkill_dao_manager.go    # DAOマネージャ（ConfigDAOs + GkillRepositories管理）
     │   ├── plugin_manager.go       # プラグインディレクトリをスキャンしてPluginRepositoryを登録
@@ -218,7 +218,7 @@ src/server/
     ├── kyou_cursor/                # MCP のページの続きの位置（cursor）の読み書き。本体と mcp/ の両方が使う（ADR-0121）
     ├── semantic/                   # 意味検索のモデルを動かす（重みの読み込み・文の分割・計算。matrix_{amd64,arm64}.s は CPU のまとめ計算の命令。ADR-0118）
     ├── semantic_engine/            # 画像検索のモデルを動かす llama-server の起動・停止・呼び出し（ADR-0123）
-    ├── content_extractor/          # ファイルの中身を、場所の分かる部分に分けて取り出す（PDF・Office・ZIP・動画・録音。ADR-0125）。プラグインの本文の HTML から見えている文字を取り出すのもここ（html.go。ADR-0133）
+    ├── content_extractor/          # ファイルの中身を、場所の分かる部分に分けて取り出す（PDF・Office・ZIP・動画・録音。ADR-0125）。プラグインの本文の HTML から見えている文字と、埋め込まれた画像を取り出すのもここ（html.go。ADR-0133・0135）
     ├── cli_lang/                   # CLI が出す文言を、OS の表示言語に合わせて日本語か英語から選ぶ
     ├── child_process/              # gkill が終わったら一緒に終わる子プロセスの起動（OS ごとに仕組みが違う）
     └── main/                       # エントリーポイント
@@ -359,16 +359,17 @@ src/plugins/
 ├── gkill_plugin_gemini/                # Google Takeout の「マイ アクティビティ」から Gemini の会話履歴を取り込む（ADR-0321）
 ├── gkill_plugin_google_locationhistory/ # Google Takeout のロケーション履歴を GPSLog 化（Kyouは出さない）
 ├── gkill_plugin_healthconnect/         # Android ヘルスコネクトの書き出し（ZIP の中の SQLite）を日別の KC・測定の KC・睡眠と運動の TimeIs 化（ADR-0322）
+├── gkill_plugin_twitter/               # X（Twitter）の「データのアーカイブ」から投稿・Grok の会話・DM・「いいね」を取り込む（ADR-0326）
 ├── gkill_plugin_vrchat/                # VRChat の出力ログを TimeIs・URLog・Kmemo 化（1本で複数の型別の種類を返す。ADR-0317）
 ├── ABOUT_TEST.md
 └── README.md
 ```
 
-各プラグインは独立した `go.mod` を持つ別モジュール。同梱プラグイン11本（antigravity / archived_git_commit_log / chatgpt / claudeai /
-claudecode / codex / fitbit / gemini / google_locationhistory / healthconnect / vrchat）は
+各プラグインは独立した `go.mod` を持つ別モジュール。同梱プラグイン12本（antigravity / archived_git_commit_log / chatgpt / claudeai /
+claudecode / codex / fitbit / gemini / google_locationhistory / healthconnect / twitter / vrchat）は
 `manifest.json` をバイナリに `//go:embed` しており、`--gkill-print-manifest` / `--gkill-print-config` で
 内容を標準出力に書き出せる（`gkill_example` は埋め込みもフラグも `DefaultConfig` も持たない）。
-この11本は `config.json` の `source_dirs` で取り込み元（フォルダ・glob・zip の実パス）を指定し、
+この12本は `config.json` の `source_dirs` で取り込み元（フォルダ・glob・zip の実パス）を指定し、
 SQLite3 キャッシュを `$GKILL_HOME/caches/plugin_cache/{userID}/{pluginName}/cache.db` に置く
 （解決は SDK の `sdk.CacheDBPath`。先行の6本が同じ実装を持っていたので集約した）。
 

@@ -1,5 +1,5 @@
 {
-    "CONFIG_COMMENT": "在 source_dirs 中填写存放 Google Takeout 的 ZIP 的文件夹，或 ZIP 本身的路径。请不要解压 ZIP（不会读取解压后的文件夹）。可以使用 * ** ? [] 通配符、开头的 ~ 和环境变量（如 $HOME）。指定文件夹时会递归查找 *.zip，并读取 ZIP 中“我的活动”→“Gemini 应用”下的 JSON。在 Takeout 中请选择“我的活动”，并在“多种格式”中把“活动记录”设为 JSON 后导出（顶层的“Gemini”中不包含对话）。留空则读取本插件的文件夹。在 language 中填写显示语言（ja / en / zh / ko / es / fr / de），不填写则跟随操作系统的语言。修改从下一次搜索起生效（无需重启 gkill）。以 _ 开头的键仅用于说明，可以删除。",
+    "CONFIG_COMMENT": "在 source_dirs 中填写存放 Google Takeout 的 ZIP 的文件夹，或 ZIP 本身的路径。请不要解压 ZIP（不会读取解压后的文件夹）。可以使用 * ** ? [] 通配符、开头的 ~ 和环境变量（如 $GKILL_USER_DATA（该用户的数据文件夹）、$HOME）。指定文件夹时会递归查找 *.zip，并读取 ZIP 中“我的活动”→“Gemini 应用”下的 JSON。在 Takeout 中请选择“我的活动”，并在“多种格式”中把“活动记录”设为 JSON 后导出（顶层的“Gemini”中不包含对话）。留空则读取默认位置和本插件的文件夹。在 language 中填写显示语言（ja / en / zh / ko / es / fr / de），不填写则跟随操作系统的语言。修改从下一次搜索起生效（无需重启 gkill）。以 _ 开头的键仅用于说明，可以删除。",
     "CONFIG_TITLE": "Gemini 对话记录插件",
     "PROGRESS_UNIT_EXCHANGES": "轮问答",
     "STAT_ACTIVITY_FILES": "ZIP 中的活动文件数",
@@ -11,7 +11,7 @@
     "NOTICE_SOURCE_PROBLEMS": "扫描中发现的问题：",
     "FORM_SOURCE_DIRS_LABEL": "导入来源（每行一个。存放 Google Takeout 的 ZIP 的文件夹，或 ZIP 本身。可使用通配符。保存后从下一次搜索起生效）",
     "NOTE_MATCHED": "匹配的文件夹会被递归扫描以查找 `*.zip`，并读取 ZIP 中 `My Activity/Gemini Apps/`（中文账号下为“我的活动/Gemini 应用”）下的 JSON（文件夹名和文件名都会按账号的语言翻译，所以按位置和内容而不是名称来识别）。也可以直接指定 ZIP。**请不要解压 ZIP**（不会读取解压后的文件夹）",
-    "NOTE_EMPTY_MEANS_PLUGIN_DIR": "省略该键或留空时，读取本插件的文件夹。",
+    "NOTE_EMPTY_MEANS_PLUGIN_DIR": "省略该键或留空时，读取 `$GKILL_USER_DATA/GoogleTakeout`、`$GKILL_USER_DATA/GoogleTakeout_*` 和本插件的文件夹。",
     "STATUS_LOADED": "已读取 **{messages} 条**消息（{conversations} 个对话）",
     "STATUS_LOADED_UPDATE_HINT": "要更新数据，请从 Google Takeout 重新导出并放入新的 ZIP（即使保留旧 ZIP，同一轮问答也只使用较新的版本）。",
     "STATUS_NOT_LOADED": "尚未读取任何内容。",
@@ -30,5 +30,6 @@
     "ERROR_READ_ENTRY": "读取 {path} 失败",
     "ERROR_PARSE_ENTRY": "解析 {path} 失败",
     "RECORD_SENDER_HUMAN": "你",
-    "RECORD_ATTACHMENTS_FOLD": "📎 附件与注释 ({count})"
+    "RECORD_ATTACHMENTS_FOLD": "📎 附件与注释 ({count})",
+    "DATA_GUIDE": "1. 打开 https://takeout.google.com，点击“取消全选”\n2. 勾选“我的活动”，然后创建导出内容\n   只选择“Gemini 应用”，并在“多种格式”中将活动记录设为 JSON\n3. 将下载的 ZIP 原样放入上面的文件夹，不要解压"
 }

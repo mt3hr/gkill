@@ -221,6 +221,7 @@ gkill以外に残った記録を取り込んで、同じ一覧に並べるため
 - ChatGPT / Claude.ai / Claude Code / Codex / Gemini / Antigravity の会話履歴
 - VRChat のログ（ワールドの滞在・同じ部屋にいた人など）
 - Fitbit / ヘルスコネクト（歩数・睡眠・体重など）
+- X（Twitter）の「データのアーカイブ」（投稿・Grok との会話・DM など）
 - Google ロケーション履歴
 - アーカイブ済み Git コミットログ
 

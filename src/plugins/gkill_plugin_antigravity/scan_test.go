@@ -124,15 +124,13 @@ func TestClassifyFileName(t *testing.T) {
 
 // デフォルトの取り込み元は ~/.gemini/antigravity の下を指す。
 func TestDefaultSourcePatterns(t *testing.T) {
-	for _, pattern := range defaultSourcePatternsForConfig() {
+	for _, pattern := range defaultSourceDirs() {
 		if filepath.IsAbs(pattern) {
 			t.Errorf("config.json に書くデフォルトが絶対パスになっている: %q", pattern)
 		}
 	}
-	patterns := defaultSourcePatterns()
-	if len(patterns) == 0 {
-		t.Skip("ホームが分からない環境")
-	}
+	t.Setenv(sdk.UserDataEnv, t.TempDir())
+	patterns := sdk.ParseSourcePatterns(nil, defaultSourceDirs()...)
 	for _, pattern := range patterns {
 		if !filepath.IsAbs(pattern) {
 			t.Errorf("デフォルトが絶対パスでない: %q", pattern)

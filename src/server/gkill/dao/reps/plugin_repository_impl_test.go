@@ -18,6 +18,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/find"
 	"github.com/mt3hr/gkill/src/server/gkill/api/gkill_plugin"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
+	"github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
 // プラグインリポジトリはプラグインバイナリをサブプロセスとして起動し、
@@ -103,7 +104,7 @@ func runFakePlugin() {
 	if logPath := os.Getenv(envPluginStartLog); logPath != "" {
 		f, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 		if err == nil {
-			fmt.Fprintln(f, "started")
+			fmt.Fprintln(f, "started "+os.Getenv(PluginUserDataEnv))
 			f.Close()
 		}
 	}
@@ -439,9 +440,33 @@ func newFakePluginRepositoryWithProvides(t *testing.T, behavior string, provides
 		Provides:        provides,
 	}
 
-	rep := NewPluginRepository("testuser", pluginDir, manifest)
+	rep := NewPluginRepository("testuser", pluginDir, manifest, nil)
 	t.Cleanup(func() { _ = rep.Close(context.Background()) })
 	return fakePlugin{rep: rep, startLog: startLog, statePath: statePath}
+}
+
+// TestPluginRepository_PassesUserDataDir は、利用者のデータのフォルダが、起動するプラグインにだけ渡ることを確認する。
+// gkill 自身の環境変数に入れると、ほかの利用者のプラグインが別の人のフォルダを読む（ADR-0327）。
+func TestPluginRepository_PassesUserDataDir(t *testing.T) {
+	if PluginUserDataEnv != sdk.UserDataEnv {
+		t.Fatalf("環境変数の名前が SDK と違う: %q, %q", PluginUserDataEnv, sdk.UserDataEnv)
+	}
+	fake := newFakePluginRepository(t, behaviorNormal)
+	want := filepath.Join(t.TempDir(), "testuser")
+	fake.rep.(*pluginRepositoryImpl).userDataDir = func() string { return want }
+	if _, err := fake.rep.GetRepName(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fake.rep.GetConfigHTML(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	log, err := os.ReadFile(fake.startLog)
+	if err != nil || strings.TrimSpace(string(log)) != "started "+want {
+		t.Errorf("プラグインに渡った値 = %q (%v), want %q", log, err, want)
+	}
+	if got, ok := os.LookupEnv(PluginUserDataEnv); ok {
+		t.Errorf("gkill 自身の環境変数に入っている: %q", got)
+	}
 }
 
 // waitPluginReceived は behaviorGate のテスト用プラグインが want 件のリクエストを
@@ -964,7 +989,7 @@ func TestPluginRepository_FindKyousFailureIsWarningNotError(t *testing.T) {
 		RepName:         "broken_plugin_rep",
 		Executable:      "no_such_plugin_executable",
 	}
-	rep := NewPluginRepository("testuser", t.TempDir(), manifest)
+	rep := NewPluginRepository("testuser", t.TempDir(), manifest, nil)
 	t.Cleanup(func() { _ = rep.Close(context.Background()) })
 
 	ctx := WithFindWarnings(context.Background())
@@ -1165,7 +1190,7 @@ func TestPluginExecutablePath_AppendsExeOnWindows(t *testing.T) {
 // generate_plugin_cache はこれを --gkill-plugin-dir に渡す。
 func TestNewPluginRepository_GetPluginDir(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "gkill_plugin_x")
-	rep := NewPluginRepository("testuser", dir, gkill_plugin.PluginManifest{Name: "gkill_plugin_x", Executable: "gkill_plugin_x"})
+	rep := NewPluginRepository("testuser", dir, gkill_plugin.PluginManifest{Name: "gkill_plugin_x", Executable: "gkill_plugin_x"}, nil)
 	if got := rep.GetPluginDir(); got != dir {
 		t.Errorf("GetPluginDir = %q, want %q", got, dir)
 	}

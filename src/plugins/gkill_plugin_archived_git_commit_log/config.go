@@ -22,9 +22,6 @@ type pluginConfig struct {
 
 // defaultConfig は config.json が無いときに書き出すデフォルト設定。
 //
-// デフォルトの source_dirs は空。対象の zip は利用者ごとに違い、実パスを書くものなので、
-// 配置スクリプトか設定画面で入れる。
-//
 // 説明（_comment）は OS の言語で書く。language は書かない（無ければ OS の言語。インストーラーが入れるときは書き足す）。
 func defaultConfig() sdk.Config {
 	return defaultConfigIn(sdk.TemplateLanguage())
@@ -35,11 +32,11 @@ func defaultConfigIn(lang string) sdk.Config {
 	return sdk.Config{
 		configKeyComment: tr(lang, "CONFIG_COMMENT"),
 		configKeyExampleSourceDirs: []string{
-			"$HOME/Kyou/Box_TestPC_20240101/myrepo.zip",
-			"$HOME/Kyou/Box_TestPC_20240102",
+			"$GKILL_USER_DATA/ArchivedGit_*",
+			"$HOME/Archives/myrepo.zip",
 			"D:/backup/repositories/*.zip",
 		},
-		configKeySourceDirs:  []string{},
+		configKeySourceDirs:  defaultSourceDirs(),
 		configKeyMaxGitDirMB: defaultMaxGitDirMB,
 	}
 }
@@ -71,10 +68,7 @@ func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 		Language:           sdk.LanguageOf(current),
 		ConfiguredLanguage: sdk.ConfiguredLanguage(current),
 	}
-	if current == nil {
-		return config
-	}
-	config.Patterns = sdk.ParseSourcePatterns(current[configKeySourceDirs], "")
+	config.Patterns = sdk.ParseSourcePatterns(current[configKeySourceDirs], defaultSourceDirs()...)
 	if mb := parsePositiveInt(current[configKeyMaxGitDirMB]); mb > 0 {
 		config.MaxGitDirBytes = int64(mb) << 20
 	}

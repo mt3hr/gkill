@@ -7,7 +7,7 @@
     "RECORD_VIDEO": "Vídeo",
     "RECORD_VIDEO_IN_WORLD": "Vídeo ({world})",
     "RECORD_VIDEO_DESCRIPTION": "Mundo donde se reprodujo: {world}",
-    "CONFIG_COMMENT": "Escribe en source_dirs las carpetas o archivos que contienen los registros de salida de VRChat (output_log_*.txt). Se pueden usar los comodines * ** ? [], un ~ inicial y variables de entorno (como $HOME). Una carpeta se explora de forma recursiva en busca de output_log_*.txt. VRChat borra los registros antiguos a los pocos días, así que si los trasladas a otro sitio, indica también ese lugar. Aunque el mismo registro esté en varios sitios (una copia trasladada y el original), cada inicio cuenta una sola vez. Si lo dejas vacío, se lee la carpeta de salida predeterminada de VRChat. Escribe en language el idioma de visualización (ja / en / zh / ko / es / fr / de); sin él se usa el idioma del sistema. Los cambios se aplican desde la siguiente búsqueda (no hace falta reiniciar gkill). Las claves que empiezan por _ son solo explicaciones y se pueden borrar.",
+    "CONFIG_COMMENT": "Escribe en source_dirs las carpetas o archivos que contienen los registros de salida de VRChat (output_log_*.txt). Se pueden usar los comodines * ** ? [], un ~ inicial y variables de entorno (como $GKILL_USER_DATA (la carpeta de datos de este usuario), $HOME). Una carpeta se explora de forma recursiva en busca de output_log_*.txt. VRChat borra los registros antiguos a los pocos días, así que si los trasladas a otro sitio, indica también ese lugar. Aunque el mismo registro esté en varios sitios (una copia trasladada y el original), cada inicio cuenta una sola vez. Si lo dejas vacío, se lee la carpeta de salida predeterminada de VRChat. Escribe en language el idioma de visualización (ja / en / zh / ko / es / fr / de); sin él se usa el idioma del sistema. Los cambios se aplican desde la siguiente búsqueda (no hace falta reiniciar gkill). Las claves que empiezan por _ son solo explicaciones y se pueden borrar.",
     "CONFIG_TITLE": "Complemento de registros de VRChat",
     "PROGRESS_UNIT_FILES": "archivos",
     "PROGRESS_FOLDING_NOTE": "{count} inicios pendientes de reconstruir",
@@ -30,5 +30,6 @@
     "STATUS_LOADED": "Se han cargado **{count} registros**",
     "STATUS_NOT_LOADED": "Todavía no se ha cargado nada.",
     "STATUS_NOT_LOADED_HINT_SOURCE": "Indica en «Configuración», más abajo, la carpeta que contiene los registros de salida de VRChat (output_log_*.txt).",
-    "STATUS_NOT_LOADED_HINT_BACKGROUND": "La importación se hace en segundo plano, así que justo después de indicarla puede haber 0 registros."
+    "STATUS_NOT_LOADED_HINT_BACKGROUND": "La importación se hace en segundo plano, así que justo después de indicarla puede haber 0 registros.",
+    "DATA_GUIDE": "No hay que hacer nada: se leen automáticamente los registros de VRChat de este PC (~/AppData/LocalLow/VRChat/VRChat).\nPara leer también los de otro PC, pon una copia en la carpeta de arriba."
 }

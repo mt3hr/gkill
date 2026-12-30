@@ -14,7 +14,7 @@
     "IDE_CONTEXT_ACTIVE": "🖥 IDEのコンテキスト (Active: {active})",
     "IDE_CONTEXT_TABS": "🖥 IDEのコンテキスト (タブ {count}件)",
     "BROWSER_CONTEXT": "🌐 ブラウザのコンテキスト",
-    "CONFIG_COMMENT": "source_dirs に Codex のセッションログ(ロールアウトJSONL)が入ったフォルダかファイルのパスを書きます。* ** ? [] のワイルドカード、先頭の ~ と環境変数($HOME など)が使えます。フォルダを指定すると再帰的にスキャンして rollout-*.jsonl を探します。session_index.jsonl も指定しておくとスレッド名が表示されます。空にすると ~/.codex/sessions を見ます。subagent_mode は \"fold\"(デフォルト・サブエージェントの会話を親の応答にまとめる)か \"own_kyou\"(サブエージェントも独立したKyouにする)。scan_workers は同時に読むファイル数で、0 なら自動。language には表示の言語(ja / en / zh / ko / es / fr / de)を書きます。無ければ OS の言語に合わせます。編集は次の検索から反映されます(gkillの再起動は不要)。_ で始まるキーは説明用なので消して構いません。",
+    "CONFIG_COMMENT": "source_dirs に Codex のセッションログ(ロールアウトJSONL)が入ったフォルダかファイルのパスを書きます。* ** ? [] のワイルドカード、先頭の ~ と環境変数($GKILL_USER_DATA（この利用者のデータのフォルダ）や $HOME など)が使えます。フォルダを指定すると再帰的にスキャンして rollout-*.jsonl を探します。session_index.jsonl も指定しておくとスレッド名が表示されます。空にすると ~/.codex/sessions を見ます。subagent_mode は \"fold\"(デフォルト・サブエージェントの会話を親の応答にまとめる)か \"own_kyou\"(サブエージェントも独立したKyouにする)。scan_workers は同時に読むファイル数で、0 なら自動。language には表示の言語(ja / en / zh / ko / es / fr / de)を書きます。無ければ OS の言語に合わせます。編集は次の検索から反映されます(gkillの再起動は不要)。_ で始まるキーは説明用なので消して構いません。",
     "CONFIG_TITLE": "Codex チャットログプラグイン",
     "PROGRESS_UNIT_FILES": "ファイル",
     "PROGRESS_FOLDING_NOTE": "再集計待ち {count} グループ",
@@ -42,5 +42,6 @@
     "STATUS_LOADED": "**{count} 件**を読み込んでいます",
     "STATUS_NOT_LOADED": "まだ読み込まれていません。",
     "STATUS_NOT_LOADED_HINT_SOURCE": "Codex のセッションログ(ロールアウトJSONL)が入ったフォルダを、下の「設定」で指定してください。",
-    "STATUS_NOT_LOADED_HINT_BACKGROUND": "取り込みはバックグラウンドで進むので、指定した直後は0件のことがあります。"
+    "STATUS_NOT_LOADED_HINT_BACKGROUND": "取り込みはバックグラウンドで進むので、指定した直後は0件のことがあります。",
+    "DATA_GUIDE": "何もしなくても、この PC の Codex の記録（~/.codex/sessions）を読みます。\nほかの PC の記録も読むときは、コピーしたものを上のフォルダへ置いてください。"
 }

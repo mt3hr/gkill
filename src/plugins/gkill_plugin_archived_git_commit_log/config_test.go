@@ -23,8 +23,8 @@ func TestDefaultConfigRoundTrips(t *testing.T) {
 	}
 	pluginDir := t.TempDir()
 	config := configOf(pluginDir, cfg)
-	if len(config.Patterns) != 0 {
-		t.Errorf("デフォルトの source_dirs は空のはず: %v", config.Patterns)
+	if want := sdk.ParseSourcePatterns(sdk.UserDataSourceDirs("ArchivedGit")); !slices.Equal(config.Patterns, want) {
+		t.Errorf("Patterns = %v, want %v", config.Patterns, want)
 	}
 	if config.MaxGitDirBytes != defaultMaxGitDirMB<<20 {
 		t.Errorf("MaxGitDirBytes = %d, want %d MB", config.MaxGitDirBytes, defaultMaxGitDirMB)

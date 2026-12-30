@@ -305,6 +305,8 @@ func (f *fakePluginCacheSource) PluginRepositories(context.Context, string) ([]r
 	return f.plugins, nil
 }
 
+func (f *fakePluginCacheSource) UserDataDir(userID string) string { return "datas/" + userID }
+
 // 存在しない user_id はプラグインのスキャンより前に拒否する。スキャンは plugins/<user>/ を MkdirAll するので、
 // 打ち間違えのたびにディレクトリが増える。
 func TestGeneratePluginCache_RejectsUnknownUserBeforeDiscovery(t *testing.T) {

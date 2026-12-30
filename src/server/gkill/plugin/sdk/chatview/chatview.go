@@ -99,6 +99,8 @@ const (
 	KindAgent Kind = "agent"
 	// KindFold は汎用の折りたたみ。見出し（Summary）はプラグインが絵文字込みで決める。本文（Text）と箇条書き（Items）を持てる。
 	KindFold Kind = "fold"
+	// KindImages は画像の並び。Summary があれば折りたたみ、無ければそのまま出す。中身は本文に埋め込んだ data URI だけを描く。
+	KindImages Kind = "images"
 )
 
 // Block は本文・前置き・作業の経過を組み立てる1要素。Kind に応じた欄だけを見る。
@@ -118,6 +120,17 @@ type Block struct {
 	Summary string
 	// Items は fold の箇条書き。
 	Items []string
+	// Images は images の各画像。
+	Images []Image
+}
+
+// Image は本文に埋め込む画像1枚。
+type Image struct {
+	// DataURI は "data:image/png;base64,..." の形。png / jpeg / gif / webp の base64 以外は描かない（isImageDataURI）。
+	// 外部の URL を渡しても描かない（記録を見ただけで外へ通信しないため）。
+	DataURI string
+	// Alt は画像の説明。描けない画像のときは、画像の代わりにこの文を出す。
+	Alt string
 }
 
 // ToolCall はツール呼び出し1件。実行結果は持たない（ログの大半を占めるので保存しない）。
@@ -392,6 +405,9 @@ func (r *renderer) block(b Block, inProcess bool) {
 
 	case KindFold:
 		r.fold(b)
+
+	case KindImages:
+		r.images(b)
 	}
 }
 

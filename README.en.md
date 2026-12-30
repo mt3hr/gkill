@@ -225,6 +225,7 @@ Plugins bring in records left outside gkill and show them in the same list. Thes
 - Chat history from ChatGPT / Claude.ai / Claude Code / Codex / Gemini / Antigravity
 - VRChat logs (the worlds you were in, the people in the same room and so on)
 - Fitbit / Health Connect (steps, sleep, weight and so on)
+- The X (Twitter) data archive (posts, Grok chats, DMs and more)
 - Google location history
 - Commit logs of archived Git repositories
 

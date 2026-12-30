@@ -268,7 +268,7 @@ func TestSemanticPluginSegmentTargets(t *testing.T) {
 		kind, target string
 		want         int
 	}{
-		{"plugin", "text", http.StatusOK}, {"plugin", "file", http.StatusBadRequest}, {"plugin", "image", http.StatusBadRequest},
+		{"plugin", "text", http.StatusOK}, {"plugin", "file", http.StatusBadRequest}, {"plugin", "image", http.StatusOK},
 		{"document", "file", http.StatusOK}, {"document", "text", http.StatusBadRequest},
 	} {
 		file := map[string]any{"id": "a", "kind": tt.kind, "status": "ok", "segments": []map[string]any{{"target": tt.target, "key": semantic_search.KeyOfText("文")}}}
@@ -319,5 +319,46 @@ func TestPluginContentHTMLNoCache(t *testing.T) {
 	s.setData(semanticPluginData{Records: []semanticPluginRecord{record}})
 	if got, want := fmt.Sprint(get(false), get(true), get(false)), "<p>前の本文</p><p>今の本文</p><p>前の本文</p>"; strings.ReplaceAll(got, " ", "") != want {
 		t.Errorf("覚えた本文・no_cache・覚えた本文 = %q, want %q", got, want)
+	}
+}
+
+// TestSemanticPluginImages は、プラグインの本文に埋め込まれた画像で見つかることと、画像用のモデルが無い環境では、
+// 画像の分を「まだ作っていない」と数えないことを見る。
+func TestSemanticPluginImages(t *testing.T) {
+	records := []semanticPluginRecord{}
+	for _, id := range []string{"sea-1", "sea-2", "mountain-1"} {
+		records = append(records, semanticPluginRecord{ID: id, DataType: semanticPluginDataType, UpdateTime: semanticTestNow})
+	}
+	s := newSemanticPluginServer(t, records...)
+	files, vectors := []map[string]any{}, []req_res.SemanticVector{}
+	for i, file := range s.pendingFiles(map[string]any{"kind": "plugin"}).Files {
+		topic := 0
+		if strings.HasPrefix(file.ID, "mountain") {
+			topic = 1
+		}
+		key := semantic_search.KeyOfContent([]byte(file.ID))
+		files = append(files, map[string]any{"id": file.ID, "kind": "plugin", "size": file.Size, "mod_time": file.ModTime, "status": "ok", "segments": []map[string]any{{"target": "image", "key": key}}})
+		vectors = append(vectors, req_res.SemanticVector{Key: key, Vector: semantic_search.EncodeVector(topicVector(512, topic, uint64(i), 0.2))})
+	}
+	added := req_res.AddSemanticFilesResponse{}
+	s.postOK("/api/add_semantic_files", map[string]any{"files": files}, &added)
+	if ids := s.pendingIDs(); len(ids) != 0 || len(added.MissingKeys) != 0 {
+		t.Errorf("画像用のモデルが無いのに、作る対象になっている: 一覧 %v, 足りないもの %d 件", ids, len(added.MissingKeys))
+	}
+
+	version := installFakeSemanticImageModel(t)
+	if ids := s.pendingIDs(); len(ids) != len(records) {
+		t.Errorf("画像用のモデルを入れた後の一覧 = %v", ids)
+	}
+	if status := s.post("/api/add_semantic_vectors", &req_res.AddSemanticVectorsRequest{SessionID: s.sessionID, ModelVersion: version, Vectors: vectors}, &req_res.AddSemanticVectorsResponse{}); status != http.StatusOK {
+		t.Fatalf("add vectors = %d", status)
+	}
+	if ids := s.pendingIDs(); len(ids) != 0 {
+		t.Errorf("作り終えた記録が残っている: %v", ids)
+	}
+	similar := &find.FindQuery{SimilarKyouID: new("sea-1"), SemanticTargets: []string{"image"}, OnlyLatestData: true}
+	found := s.find(similar)
+	if ids := kyouIDList(found); !slices.Contains(ids, "sea-2") || slices.Contains(ids, "mountain-1") {
+		t.Errorf("似た画像の記録 = %v, 近さ %v", ids, found.SemanticScores)
 	}
 }

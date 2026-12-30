@@ -1,5 +1,5 @@
 {
-    "CONFIG_COMMENT": "在 source_dirs 中填写打包了 Git 仓库的 zip 的实际路径，或存放 zip 的文件夹。可以使用 * ** ? [] 通配符、开头的 ~ 和环境变量（如 $HOME）。指定文件夹时会递归扫描其下的 *.zip。zip 不会被解压，只读取其中的 .git（没有 .git 的 zip 会被跳过）。一个 zip 中可以包含多个仓库。max_git_dir_mb 是单个仓库 .git 总大小的上限（MB），超过的不读取。在 language 中填写显示语言（ja / en / zh / ko / es / fr / de），不填则跟随操作系统语言。编辑从下一次搜索开始生效（无需重启 gkill）。以 _ 开头的键仅为说明，可以删除。",
+    "CONFIG_COMMENT": "在 source_dirs 中填写打包了 Git 仓库的 zip 的实际路径，或存放 zip 的文件夹。可以使用 * ** ? [] 通配符、开头的 ~ 和环境变量（如 $GKILL_USER_DATA（该用户的数据文件夹）、$HOME）。指定文件夹时会递归扫描其下的 *.zip。zip 不会被解压，只读取其中的 .git（没有 .git 的 zip 会被跳过）。一个 zip 中可以包含多个仓库。max_git_dir_mb 是单个仓库 .git 总大小的上限（MB），超过的不读取。在 language 中填写显示语言（ja / en / zh / ko / es / fr / de），不填则跟随操作系统语言。编辑从下一次搜索开始生效（无需重启 gkill）。以 _ 开头的键仅为说明，可以删除。",
     "CONFIG_TITLE": "归档 Git 提交日志插件",
     "PROGRESS_UNIT_REPOS": "个仓库",
     "STAT_TARGET_REPOS": "目标仓库数",
@@ -27,5 +27,6 @@
     "CONTENT_STATS_ERROR": "无法统计行数：{error}",
     "CONTENT_CHANGED_FILES": "更改的文件 {count}",
     "CONTENT_SOURCES": "来源 {count}",
-    "CONTENT_NOT_FOUND": "缓存中没有这个提交。可能正在导入，或其 zip 已不在设置中。"
+    "CONTENT_NOT_FOUND": "缓存中没有这个提交。可能正在导入，或其 zip 已不在设置中。",
+    "DATA_GUIDE": "将不再使用的 Git 仓库文件夹连同 .git 一起打包成 ZIP，放入上面的文件夹。\n无需解压即可读取提交记录。"
 }

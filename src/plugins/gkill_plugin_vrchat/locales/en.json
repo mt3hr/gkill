@@ -7,7 +7,7 @@
     "RECORD_VIDEO": "Video",
     "RECORD_VIDEO_IN_WORLD": "Video ({world})",
     "RECORD_VIDEO_DESCRIPTION": "Played in world: {world}",
-    "CONFIG_COMMENT": "Write in source_dirs the folders or files that hold VRChat output logs (output_log_*.txt). The wildcards * ** ? [], a leading ~ and environment variables (such as $HOME) can be used. A folder is scanned recursively for output_log_*.txt. VRChat deletes old logs after a few days, so if you move them elsewhere, list that place too. Even if the same log exists in several places (a moved copy and the original), one launch counts once. Leave it empty to read VRChat's default output folder. Write the display language (ja / en / zh / ko / es / fr / de) in language; without it the OS language is used. Edits take effect from the next search (no need to restart gkill). Keys starting with _ are only explanations and can be deleted.",
+    "CONFIG_COMMENT": "Write in source_dirs the folders or files that hold VRChat output logs (output_log_*.txt). The wildcards * ** ? [], a leading ~ and environment variables (such as $GKILL_USER_DATA (this user's data folder), $HOME) can be used. A folder is scanned recursively for output_log_*.txt. VRChat deletes old logs after a few days, so if you move them elsewhere, list that place too. Even if the same log exists in several places (a moved copy and the original), one launch counts once. Leave it empty to read VRChat's default output folder. Write the display language (ja / en / zh / ko / es / fr / de) in language; without it the OS language is used. Edits take effect from the next search (no need to restart gkill). Keys starting with _ are only explanations and can be deleted.",
     "CONFIG_TITLE": "VRChat log plugin",
     "PROGRESS_UNIT_FILES": "files",
     "PROGRESS_FOLDING_NOTE": "{count} launches waiting to be rebuilt",
@@ -30,5 +30,6 @@
     "STATUS_LOADED": "Loaded **{count} records**",
     "STATUS_NOT_LOADED": "Nothing has been loaded yet.",
     "STATUS_NOT_LOADED_HINT_SOURCE": "Specify the folder that holds VRChat output logs (output_log_*.txt) in “Settings” below.",
-    "STATUS_NOT_LOADED_HINT_BACKGROUND": "Importing runs in the background, so there may be 0 records right after you set it."
+    "STATUS_NOT_LOADED_HINT_BACKGROUND": "Importing runs in the background, so there may be 0 records right after you set it.",
+    "DATA_GUIDE": "Nothing to do: the VRChat logs on this PC (~/AppData/LocalLow/VRChat/VRChat) are read automatically.\nTo read logs from another PC too, put a copy of them in the folder above."
 }

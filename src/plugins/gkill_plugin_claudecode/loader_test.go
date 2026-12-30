@@ -3,8 +3,11 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
 const (
@@ -473,9 +476,11 @@ func TestParseSourcePatterns(t *testing.T) {
 		t.Errorf("配列+改行 = %v, want %v", got, want)
 	}
 	// 空・nilのときはデフォルトのフォルダにフォールバックする
+	t.Setenv(sdk.UserDataEnv, t.TempDir())
+	wantDefault := sdk.ParseSourcePatterns(defaultSourceDirs())
 	for _, v := range []any{nil, "", []any{}} {
-		if def := parseSourcePatterns(v); len(def) != 1 || def[0] != defaultSourceDir() {
-			t.Errorf("空設定(%v)のフォールバック = %v, want [%s]", v, def, defaultSourceDir())
+		if def := parseSourcePatterns(v); !slices.Equal(def, wantDefault) {
+			t.Errorf("空設定(%v)のフォールバック = %v, want %v", v, def, wantDefault)
 		}
 	}
 }

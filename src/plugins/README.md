@@ -169,6 +169,20 @@ plugins/
 │   ├── go.mod / go.sum
 │   ├── manifest.json
 │   └── README.md
+├── gkill_plugin_twitter/        # X（Twitter）の「データのアーカイブ」（投稿・Grok の会話・DM・いいね）
+│   ├── main.go
+│   ├── types.go                # 書き出しの data/*.js の形
+│   ├── source.go               # 読むエントリの判定（個人情報のファイルは開かない）・差分の署名
+│   ├── loader.go               # data/*.js → 記録、ID の導出、複数の書き出しのまとめ
+│   ├── kyous.go                # 記録 → Kyou（いいねは URLog）、応答の大きさの上限
+│   ├── cache.go / message_query.go
+│   ├── builder.go              # 常駐バックグラウンドビルダ
+│   ├── render.go               # 本文 HTML（写真は ZIP から読んで埋め込む）
+│   ├── html.go / i18n.go / uuid.go / data_folder.go
+│   ├── *_test.go               # テストの中で archive/zip で ZIP を組む
+│   ├── go.mod / go.sum
+│   ├── manifest.json
+│   └── README.md
 └── gkill_plugin_vrchat/         # VRChat の出力ログ（TimeIs・URLog・Kmemo を1本で返す）
     ├── main.go                 # sdk.Handler の登録、行 → Kyou と型別データ
     ├── types.go
@@ -203,6 +217,7 @@ plugins/
 | [`gkill_plugin_google_locationhistory`](gkill_plugin_google_locationhistory/README.md) | `google_location_visit` | Google Takeout のロケーション履歴を位置情報ログとして読み込む（記録は作らない） |
 | [`gkill_plugin_healthconnect`](gkill_plugin_healthconnect/README.md) | `kc`（代表。各記録は `kc` / `timeis_start`） | Android ヘルスコネクトの書き出しから、歩数・睡眠・心拍などの日別の数値・体重や血圧の測定ごとの数値・睡眠と運動の時間帯を返す。複数のアプリの重なりはヘルスコネクトの優先順位でまとめる |
 | [`gkill_plugin_archived_git_commit_log`](gkill_plugin_archived_git_commit_log/README.md) | `git_commit_log` | zip に固めて保管した Git リポジトリのコミットログを、稼働中の Git リポジトリと同じ形（rep 名はリポジトリ名・ID はコミットハッシュ）で返す。zip は展開しない |
+| [`gkill_plugin_twitter`](gkill_plugin_twitter/README.md) | `urlog`（代表。各記録は `twitter_tweet` / `twitter_grok` / `twitter_dm` / `urlog`） | X（Twitter）の「データのアーカイブ」から、自分の投稿・Grok との会話・DM と、オンにしたときは「いいね」を返す。写真は本文に埋め込み、外部へは取りに行かない |
 | [`gkill_plugin_vrchat`](gkill_plugin_vrchat/README.md) | `timeis_start`（代表。各記録は `timeis_start` / `urlog` / `kmemo`） | VRChat の出力ログから、ワールドの滞在（TimeIs と URLog）・同じ部屋にいた人（TimeIs）・自分のアバターの切り替え（Kmemo）・動画の URL（URLog）を返す。1本で複数の型別の種類を返す最初のプラグイン（gkill 1.1.12 以降） |
 
 ---
@@ -221,14 +236,36 @@ $GKILL_HOME/plugins/{userID}/{プラグイン名}/
   source_archive/         # ログを読む4本がコピーした取り込み元のログ（archive_sources。プラグインを外しても残る）
 ```
 
+### データを置くフォルダ（全部の同梱プラグインに共通）
+
+取り込み元のデフォルトは、利用者ごとのデータのフォルダの下にある（[ADR-0327](../../documents/adr/0327-plugin-data-folder-per-user.md)）。
+
+```
+$GKILL_USER_DATA/Twitter/      ← プラグインの起動時とインストーラーが、無ければ作る
+$GKILL_USER_DATA/Twitter_*/    ← 日付などを付けて分けたいときに、自分で作る（無くてもよい）
+```
+
+`$GKILL_USER_DATA` は、その利用者の記録があるフォルダ（デフォルトでは `$GKILL_HOME/datas/{userID}`）。gkill がプラグインを起動するときに環境変数で渡す。
+
+| プラグイン | フォルダの名前 | 一緒に読む場所 |
+|---|---|---|
+| antigravity | `Antigravity` | `~/.gemini/antigravity` |
+| claudecode | `ClaudeCode` | `~/.claude/projects` |
+| codex | `Codex` | `~/.codex/sessions`・`~/.codex/session_index.jsonl` |
+| vrchat | `VRChat` | `~/AppData/LocalLow/VRChat/VRChat` |
+| chatgpt / claudeai | `ChatGPT` / `ClaudeAI` | `source_dirs` が空のときだけ、プラグインフォルダ自身 |
+| fitbit / gemini / google_locationhistory | `GoogleTakeout` | gemini は、`source_dirs` が空のときだけ、プラグインフォルダ自身 |
+| archived_git_commit_log / healthconnect | `ArchivedGit` / `HealthConnect` | — |
+| twitter | `Twitter` | `source_dirs` が空のときだけ、プラグインフォルダ自身 |
+
+すでにある `config.json` は書き換えないので、前から使っているプラグインの `source_dirs` は変わらない。
+
 ### gkill_plugin_claudeai
 
 1. Claude.ai の設定ページからデータをエクスポートし、届いた ZIP（`conversations-000.zip` など）を**解凍せず**そのまま使う
 2. 配置先ディレクトリに `manifest.json`・実行ファイルを置き、gkill_server を再起動する
-3. 同じディレクトリに `config.json` が自動生成されるので、`source_dirs` に
-   ZIP を置いたフォルダ（または ZIP そのもの）を書く。解凍したフォルダや `conversations.json` は読まない
-
-`source_dirs` を空のままにすると、従来どおりプラグインフォルダ自身を見る。
+3. ZIP を `$GKILL_USER_DATA/ClaudeAI` に置く。別の場所に置くなら、自動生成された `config.json` の `source_dirs` に
+   そのフォルダ（または ZIP そのもの）を書く。解凍したフォルダや `conversations.json` は読まない
 
 ### gkill_plugin_chatgpt
 
@@ -236,16 +273,14 @@ $GKILL_HOME/plugins/{userID}/{プラグイン名}/
    - ZIP の中の `conversations-000.json`, `conversations-001.json`, ...（分割ファイル）を読む
    - 無ければ旧形式の `conversations.json`（単一ファイル）を読む
 2. 配置先ディレクトリに `manifest.json`・実行ファイルを置き、gkill_server を再起動する
-3. 自動生成された `config.json` の `source_dirs` に、ZIP を置いたフォルダ（または ZIP そのもの）を書く
-
-こちらも `source_dirs` が空ならプラグインフォルダ自身を見る。
+3. ZIP を `$GKILL_USER_DATA/ChatGPT` に置く。別の場所に置くなら、自動生成された `config.json` の `source_dirs` に、そのフォルダ（または ZIP そのもの）を書く
 
 ### gkill_plugin_claudecode
 
 データファイルの配置は不要。読み込むフォルダは `config.json` で指定する。
 
 1. 配置先ディレクトリに `manifest.json`・実行ファイルを置き、gkill_server を再起動する
-2. 自動生成される `config.json` の `source_dirs` はデフォルトで `~/.claude/projects`。
+2. 自動生成される `config.json` の `source_dirs` はデフォルトで `~/.claude/projects` と `$GKILL_USER_DATA/ClaudeCode`。
    他の場所を読ませたい場合は書き換える
 
 ### gkill_plugin_codex
@@ -254,7 +289,7 @@ $GKILL_HOME/plugins/{userID}/{プラグイン名}/
 
 1. 配置先ディレクトリに `manifest.json`・実行ファイルを置き、gkill_server を再起動する
 2. 自動生成される `config.json` の `source_dirs` はデフォルトで `~/.codex/sessions` と
-   `~/.codex/session_index.jsonl`。他の場所を読ませたい場合は書き換える
+   `~/.codex/session_index.jsonl`、`$GKILL_USER_DATA/Codex`。他の場所を読ませたい場合は書き換える
 3. 取り込みはバックグラウンドで進むので、**置いた直後の1回目の検索は空が返る**。
    進捗は設定画面に出る（実測でフル構築 数秒 / 数百MB / 数十ファイル）
 
@@ -267,7 +302,7 @@ $GKILL_HOME/plugins/{userID}/{プラグイン名}/
 
 1. 配置先ディレクトリに `manifest.json`・実行ファイルを置き、gkill_server を再起動する
 2. 自動生成される `config.json` の `source_dirs` はデフォルトで `~/.gemini/antigravity/brain` と
-   `~/.gemini/antigravity/conversation_summaries.db`。他の場所を読ませたい場合は書き換える
+   `~/.gemini/antigravity/conversation_summaries.db`、`$GKILL_USER_DATA/Antigravity`。他の場所を読ませたい場合は書き換える
 3. 取り込みはバックグラウンドで進むので、**置いた直後の1回目の検索は空が返る**。進捗は設定画面に出る
 
 読むのは `transcript_full.jsonl` だけで、**会話IDはファイル名ではなくフォルダ名に入っている**。
@@ -280,7 +315,7 @@ $GKILL_HOME/plugins/{userID}/{プラグイン名}/
 Google Takeout を読む3つ。**ZIP を解凍せず、そのままフォルダに置く。**
 
 ```
-~/Kyou/GoogleTakeout_<端末>_<日付>/
+$GKILL_USER_DATA/GoogleTakeout/        ← または GoogleTakeout_<端末>_<日付>/
   takeout-20240310T000000Z-1-001.zip
   takeout-20240310T000000Z-1-002.zip   ← 分割されていればそのまま並べる
 ```
@@ -288,7 +323,7 @@ Google Takeout を読む3つ。**ZIP を解凍せず、そのままフォルダ�
 1. Google Takeout から Fitbit / Google Health / タイムライン を書き出す。**Gemini の会話も要るなら、同じ書き出しで「マイ アクティビティ」にもチェックを入れ、その中で「Gemini アプリ」だけに絞り、「複数の形式」で「アクティビティの記録」を JSON にする**（トップレベルの「Gemini」には会話が入らない。Gem と予定アクションの設定だけ）
 2. ダウンロードした ZIP を上のようなフォルダに置く（解凍しない）
 3. 配置先ディレクトリに `manifest.json`・実行ファイルを置き、gkill_server を再起動する
-4. 自動生成される `config.json` の `source_dirs` はデフォルトで `~/Kyou/GoogleTakeout_*`
+4. 自動生成される `config.json` の `source_dirs` はデフォルトで `$GKILL_USER_DATA/GoogleTakeout` と `$GKILL_USER_DATA/GoogleTakeout_*`
 
 **展開済みのフォルダは読まない**（どの書き出しのものか判別できないため）。
 スキャンは `plugin/sdk/source.go` の `sdk.OpenSources` で、3つのプラグインで共通。3つとも別のキャッシュ DB・`config.json`・ログを持つので、同じ ZIP を別々にスキャンしても干渉しない。
@@ -310,12 +345,12 @@ HTML 形式で書き出していると読まないが、設定画面の「スキ
 Android のヘルスコネクトの設定の「データの書き出し」で作る ZIP を読む。**ZIP は展開せずに置く**（中の SQLite だけを読むときに一時ファイルへ展開してすぐ消す）。
 
 ```
-~/Kyou/HealthConnect_<端末>_<日付>/
+$GKILL_USER_DATA/HealthConnect/        ← または HealthConnect_<端末>_<日付>/
   ヘルスコネクト.zip      ← 名前は端末の言語で変わる。中に health_connect_export.db があれば読む
 ```
 
 1. 配置先ディレクトリに `manifest.json`・実行ファイルを置き、gkill_server を再起動する
-2. 自動生成される `config.json` の `source_dirs` はデフォルトで `~/Kyou/HealthConnect_*`。設定画面からも書ける
+2. 自動生成される `config.json` の `source_dirs` はデフォルトで `$GKILL_USER_DATA/HealthConnect` と `$GKILL_USER_DATA/HealthConnect_*`。設定画面からも書ける
 3. 書き出しは毎回データ全体を含む。週ごとの書き出しを別のフォルダへ並べて置いてよい（日ごとに一番新しい書き出しの値だけを使うので二重にならない）
 
 歩数・距離・消費カロリーは複数のアプリが同じ時間帯に重ねて書いているので、ヘルスコネクト自身の集計と同じく
@@ -330,7 +365,7 @@ Android のヘルスコネクトの設定の「データの書き出し」で作
 **zip は展開しない。** 中央ディレクトリを見て `.git/**` のエントリだけをメモリに読み、go-git で開く。
 
 1. 配置先ディレクトリに `manifest.json`・実行ファイルを置き、gkill_server を再起動する
-2. 初回起動で作られる `config.json` の `source_dirs` に、zip の実パス（1行1つ）か zip を置いたフォルダを書く
+2. zip を `$GKILL_USER_DATA/ArchivedGit` に置く。別の場所に置くなら、初回起動で作られる `config.json` の `source_dirs` に、zip の実パス（1行1つ）か zip を置いたフォルダを書く
    （フォルダは配下の `*.zip` を再帰的に探す。`.git` の無い zip は読み飛ばす）。設定画面からも書ける
 3. コミットは稼働中の Git リポジトリと同じ形（`data_type: git_commit_log`・ID はコミットハッシュ・rep 名は
    `.git` を含むディレクトリ名・時刻はコミッタ日時）で出るので、同じコミットが稼働中のリポジトリにもあれば1件にまとめられる。
@@ -340,12 +375,24 @@ Android のヘルスコネクトの設定の「データの書き出し」で作
 ルート直下に `.git/` がある zip は zip のファイル名が rep 名になる。
 `.git` がファイル（worktree / submodule の `gitdir:` ポインタ）のものと、分割 zip は読めない。
 
+### gkill_plugin_twitter
+
+X（Twitter）の「データのアーカイブ」の ZIP を読む。**ZIP は解凍せずに置く。**
+
+1. X の「設定とプライバシー」→「アカウント」→「データのアーカイブをダウンロード」で申し込み、用意ができたら ZIP をダウンロードする（1日ほどかかる）
+2. 配置先ディレクトリに `manifest.json`・実行ファイルを置き、gkill_server を再起動する
+3. ZIP を `$GKILL_USER_DATA/Twitter` に置く
+
+「いいね」は、いいねした日時が書き出されないので、相手が投稿した日時に並ぶ。デフォルトでは取り込まず、設定画面でオンにできる。
+詳しくは [gkill_plugin_twitter/README.md](gkill_plugin_twitter/README.md) と
+[ADR-0326](../../documents/adr/0326-twitter-likes-have-no-liked-time.md)。
+
 ### gkill_plugin_vrchat
 
 データファイルの配置は不要。読み込むフォルダは `config.json` で指定する。
 
 1. 配置先ディレクトリに `manifest.json`・実行ファイルを置き、gkill_server を再起動する
-2. 自動生成される `config.json` の `source_dirs` はデフォルトで `~/AppData/LocalLow/VRChat/VRChat`（VRChat の書き出し先）。
+2. 自動生成される `config.json` の `source_dirs` はデフォルトで `~/AppData/LocalLow/VRChat/VRChat`（VRChat の書き出し先）と `$GKILL_USER_DATA/VRChat`。
    フォルダを指定すると配下の `output_log_*.txt` を再帰的に探す。設定画面からも書ける
 3. 取り込みはバックグラウンドで進むので、**置いた直後の1回目の検索は空が返る**。進捗は設定画面に出る
 
@@ -365,8 +412,8 @@ Android のヘルスコネクトの設定の「データの書き出し」で作
 ```json
 {
   "_comment": "書式の説明（読み飛ばされるので消してよい）",
-  "_example_source_dirs": ["~/Kyou/ClaudeAI_*", "~/Downloads/claude_export/conversations-*.zip"],
-  "source_dirs": []
+  "_example_source_dirs": ["$GKILL_USER_DATA/ClaudeAI", "~/Downloads/claude_export/conversations-*.zip"],
+  "source_dirs": ["$GKILL_USER_DATA/ClaudeAI", "$GKILL_USER_DATA/ClaudeAI_*"]
 }
 ```
 
@@ -384,15 +431,13 @@ Android のヘルスコネクトの設定の「データの書き出し」で作
 - **ファイル** を直接指定すると、名前が規則に合わなくてもそのまま読む（ZIP を読むプラグインでは ZIP に限る）
 - ワイルドカード `*` `**` `?` `[]` が使える（[go-zglob](https://github.com/mattn/go-zglob)）。
   `[` `]` を含む名前のフォルダやファイルが実在すれば、ワイルドカードとは見なさずそれを使う
-- 先頭の `~` と環境変数（`$HOME` など）を展開する。ただし gkill を Windows サービスで動かして
+- 先頭の `~` と環境変数（`$GKILL_USER_DATA`・`$HOME` など）を展開する。ただし gkill を Windows サービスで動かして
   いる場合は**実行アカウントのホーム**になるため、絶対パスのほうが確実
-- 空にすると各プラグインのデフォルト（claudeai / chatgpt はプラグインフォルダ自身、
-  claudecode は `~/.claude/projects`、codex は `~/.codex/sessions` と
-  `~/.codex/session_index.jsonl`、antigravity は `~/.gemini/antigravity`、fitbit / 位置情報 / Gemini は `~/Kyou/GoogleTakeout_*`、ヘルスコネクトは `~/Kyou/HealthConnect_*`、vrchat は `~/AppData/LocalLow/VRChat/VRChat`）を使う
+- 空にすると各プラグインのデフォルト（上の「データを置くフォルダ」の表）を使う
 - 編集は**次の検索から反映される**（gkill_server の再起動は不要）
 - 取り込み元のドライブを外している間も、取り込み済みの記録は残る（antigravity / archived_git_commit_log / claudecode / codex / fitbit / 位置情報 / vrchat）。
   取り込み元のファイルを消したときと、`source_dirs` から外したときは、次の構築で記録も消える（ADR-0325）
-- **antigravity / claudecode / codex / vrchat 以外の7本（chatgpt / claudeai / fitbit / 位置情報 / gemini / ヘルスコネクト / archived_git_commit_log）は ZIP しか読まない。** フォルダを指定するとその下の `*.zip` を
+- **antigravity / claudecode / codex / vrchat 以外の8本（chatgpt / claudeai / fitbit / 位置情報 / gemini / ヘルスコネクト / archived_git_commit_log / twitter）は ZIP しか読まない。** フォルダを指定するとその下の `*.zip` を
   再帰的に探し、ZIP の中をスキャンする。ZIP を直接指定してもよい
 
 ---
@@ -486,6 +531,12 @@ OS の言語で書くと、日本語の Windows に英語で入れたとき英�
 ```bash
 ./gkill_plugin_xxx --gkill-plugin-dir {pluginDir} --gkill-user-id {userID} --gkill-init-config --gkill-language en
 ```
+
+### 取り込み元のフォルダの用意（`--gkill-prepare-data-folder`）
+
+SDK 共通のフラグ。`Handler.DataFolder`（フォルダの名前）と `Handler.DataGuide`（データの入れ方の説明）を設定しておくと、`$GKILL_USER_DATA/〈DataFolder〉` を無ければ作り、
+`{"name": …, "folder": …, "guide": …}` を stdout に1つ書いて終了する。`gkill_server setup --plugin_guide_file <ファイル>`（インストーラー）が、
+アカウントを作った後に呼び、説明を最後の画面に出す（ADR-0327）。フォルダは、普通に起動したときにも作る。
 
 ### ログ
 
@@ -666,7 +717,7 @@ sdk.Run(sdk.Handler{
 
 会話形式の記録（AI チャットのログなど）の `GetContentHTML` は、HTML を自分で組まずに `chatview` へ変換する。
 head（CSS 変数・テーマ追従・iframe のサイズ通知）・吹き出し・チップ・折りたたみ・「見つかりません」ページ・
-コードフェンスの描画・4MiB の打ち切りが1か所に揃う。同梱の antigravity / chatgpt / claudeai / claudecode / codex / gemini の6本が使う
+コードフェンスの描画・4MiB の打ち切りが1か所に揃う。同梱の antigravity / chatgpt / claudeai / claudecode / codex / gemini の6本と twitter が使う
 （[ADR-0315](../../documents/adr/0315-chat-plugins-render-through-sdk-chatview.md)）。
 
 ```go
@@ -696,13 +747,14 @@ GetContentHTML: func(ctx context.Context, kyouID string, cfg sdk.Config) (string
 postMessage のキーは `gkill_iframe_size` / `gkill_theme` の2つだけ（足すならクライアントと cross-boundary-map §9 も）。
 dblclick の転送はクライアントが本文の末尾に足すので書かない。
 
-### 意味検索の対象になる文字
+### 意味検索の対象になる文字と画像
 
 `GetContentHTML` が返す HTML は、画面に表示するだけでなく、利用者が意味検索のデータを作るときにも使われる。プラグインの側ですることは無い
 （[ADR-0133](../../documents/adr/0133-search-plugin-contents-as-displayed.md)）。
 
 - 探せるのは、**開いたときに見えている文字だけ**。閉じた `<details>` は `<summary>` だけが対象になる（`<details open>` なら中身も入る）。`hidden` 属性の中・`<script>`・`<style>` は入らない
-- JavaScript で後から出す文字と、画像の中の文字は探せない。探せるようにしたい文は、HTML に書いておく
+- JavaScript で後から出す文字は探せない。探せるようにしたい文は、HTML に書いておく
+- `<img src="data:image/…;base64,…">` で埋め込んだ画像も探せる（閉じた `<details>` の中でもよい）。`https://` などの画像は、取りに行かないので探せない（[ADR-0135](../../documents/adr/0135-search-images-embedded-in-plugin-contents.md)）
 - **本文を変えたら `UpdateTime` も変える。** 作り直すのは、更新時刻が変わった記録だけ
 - 組み込みの種類（`kc`・`timeis` など）で返す記録は、画面が HTML を使わないので、この対象にならない。タイトルなどが「記録の文」として探せる
 
@@ -756,6 +808,10 @@ go build -o gkill_plugin_healthconnect .
 # gkill_plugin_archived_git_commit_log
 cd src/plugins/gkill_plugin_archived_git_commit_log
 go build -o gkill_plugin_archived_git_commit_log .
+
+# gkill_plugin_twitter
+cd src/plugins/gkill_plugin_twitter
+go build -o gkill_plugin_twitter .
 
 # gkill_plugin_vrchat
 cd src/plugins/gkill_plugin_vrchat

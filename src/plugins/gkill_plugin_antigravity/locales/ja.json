@@ -1,5 +1,5 @@
 {
-    "CONFIG_COMMENT": "source_dirs に Antigravity のチャットログが入ったフォルダかファイルのパスを書きます。* ** ? [] のワイルドカード、先頭の ~ と環境変数($HOME など)が使えます。読むのは transcript_full.jsonl と conversation_summaries.db だけで、フォルダを指定すると再帰的にスキャンして探します。会話IDはファイル名ではなくフォルダ名に入っているので、transcript_full.jsonl は会話IDのフォルダに入ったまま置いてください。conversation_summaries.db を指定しておくと会話タイトルとプロジェクト名が表示されます。空にすると ~/.gemini/antigravity を見ます。language には表示の言語(ja / en / zh / ko / es / fr / de)を書きます。無ければ OS の言語に合わせます。編集は次の検索から反映されます(gkillの再起動は不要)。_ で始まるキーは説明用なので消して構いません。",
+    "CONFIG_COMMENT": "source_dirs に Antigravity のチャットログが入ったフォルダかファイルのパスを書きます。* ** ? [] のワイルドカード、先頭の ~ と環境変数($GKILL_USER_DATA（この利用者のデータのフォルダ）や $HOME など)が使えます。読むのは transcript_full.jsonl と conversation_summaries.db だけで、フォルダを指定すると再帰的にスキャンして探します。会話IDはファイル名ではなくフォルダ名に入っているので、transcript_full.jsonl は会話IDのフォルダに入ったまま置いてください。conversation_summaries.db を指定しておくと会話タイトルとプロジェクト名が表示されます。空にすると ~/.gemini/antigravity を見ます。language には表示の言語(ja / en / zh / ko / es / fr / de)を書きます。無ければ OS の言語に合わせます。編集は次の検索から反映されます(gkillの再起動は不要)。_ で始まるキーは説明用なので消して構いません。",
     "CONFIG_TITLE": "Antigravity チャットログプラグイン",
     "PROGRESS_UNIT_CONVERSATIONS": "会話",
     "STAT_TARGET_FILES": "対象ファイル数",
@@ -13,7 +13,7 @@
     "NOTE_MATCHED": "マッチしたフォルダは再帰的にスキャンし、マッチしたファイルはそのまま対象にします",
     "NOTE_READ_FILES": "読むのは `{transcript}`（会話の本文）と `{summaries}`（会話タイトルとプロジェクト名。任意）だけです。",
     "NOTE_COPIES": "`{truncated}` と `chunks` フォルダの中は、同じ会話のコピーなので読みません。",
-    "NOTE_DEFAULT": "キーごと省略するか空にすると `~/.gemini/antigravity` を使います。",
+    "NOTE_DEFAULT": "キーごと省略するか空にすると `{dir}` を使います。",
     "STATUS_LOADED": "**{count} 件**を読み込んでいます",
     "STATUS_NOT_LOADED": "まだ読み込まれていません。",
     "STATUS_NOT_LOADED_HINT_SOURCE": "Antigravity のチャットログが入ったフォルダを、下の「設定」で指定してください。",
@@ -32,5 +32,6 @@
     "RECORD_NOTICE_CONVERSATION_HISTORY": "会話履歴の引き継ぎ",
     "RECORD_NOTICE_EPHEMERAL": "一時メッセージ",
     "RECORD_NOTICE_ERROR": "エラー",
-    "RECORD_NOTICE_TOOL_ERROR": "ツールのエラー"
+    "RECORD_NOTICE_TOOL_ERROR": "ツールのエラー",
+    "DATA_GUIDE": "何もしなくても、この PC の Antigravity の記録（~/.gemini/antigravity）を読みます。\nほかの PC の記録も読むときは、コピーしたものを上のフォルダへ置いてください。\n（会話ごとのフォルダは、名前を変えずにそのままコピーしてください）"
 }

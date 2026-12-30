@@ -1205,9 +1205,12 @@ func (s *userState) hasImageUnits(modelVersion string, candidates map[string]can
 		return false, err
 	}
 	for id := range candidates {
-		for _, segment := range s.files.records[sources.textIDOf(id)].segments {
-			if segment.target == TargetImage && images.has(segment.key) {
-				return true, nil
+		// プラグインの本文に埋め込まれた画像も数える。見落とすと、ほかに画像が無いとき、エラーも出ずに0件になる
+		for _, index := range []*fileIndex{s.files, s.plugins} {
+			for _, segment := range index.records[sources.textIDOf(id)].segments {
+				if segment.target == TargetImage && images.has(segment.key) {
+					return true, nil
+				}
 			}
 		}
 	}

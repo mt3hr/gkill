@@ -7,7 +7,7 @@
   <h2>遇到这些情况时</h2>
 
   <h3>想知道可以导入哪些服务的记录</h3>
-  <p>标准提供以下11个。</p>
+  <p>标准提供以下12个。</p>
   <table>
     <tr>
       <th>插件</th>
@@ -54,6 +54,10 @@
       <td>打包成 zip 保存的 Git 仓库的提交历史。不解压 zip 直接读取，成为与正在使用的 Git 仓库相同形式的记录（存储库的名称为其中仓库的名称）</td>
     </tr>
     <tr>
+      <td>Twitter</td>
+      <td>X（Twitter）的“数据存档”。自己的帖子、回复、转发，与 Grok 的对话，以及私信会成为记录（照片也会显示）。“喜欢”也可以导入，但最初是关闭的</td>
+    </tr>
+    <tr>
       <td>VRChat</td>
       <td>VRChat 的日志。会成为所在的世界及其时间（打卡和书签）、同一房间中的人及其时间（打卡）、播放过的视频的 URL（书签）、自己的虚拟形象的切换（备忘录）。VRChat 会在几天内删除旧日志，所以请在删除之前复制到别的地方，并把那个位置也写进导入来源</td>
     </tr>
@@ -66,13 +70,65 @@
   <ol>
     <li>在安装程序中选择“自定义（选择账户和插件）”。“快速安装”不会安装插件。</li>
     <li>在选择要安装内容的界面中，从“插件（在 gkill 中显示其他应用的记录；在 gkill 的界面中设置）”下面勾选要使用的插件。</li>
-    <li>安装完成后，进入下面的“设定导入来源”。</li>
+    <li>安装完成后，会出现“如何放入数据”的页面。其中按所选的插件写明了放置数据的文件夹和准备数据的方法。文件夹已经创建好，把数据放进去就会导入。</li>
   </ol>
   <p>之后要添加或移除时，再次运行安装程序并选择“添加或移除插件”，重新勾选。取消勾选的插件，会连同设置（<code>config.json</code>）一起移除。普通用户有2人以上时无法使用“添加或移除插件”（无法确定安装给哪个用户），请按下面的<a href="#command">用命令安装</a>操作。</p>
   <p>插件是以与 gkill 相同的权限运行的普通程序。gkill 不会检查插件的内容（没有签名验证），也不会限制它能做的事情。请只安装 gkill 附带的插件和来自可信来源的插件。</p>
   <p>没有使用安装程序时，请按下面的<a href="#command">用命令安装</a>或<a href="#manual">手动放置</a>操作。</p>
 
+  <h3 id="folder">想知道放置数据的文件夹</h3>
+  <p>每个插件从一开始就有固定读取的文件夹。位置在 gkill 的主文件夹（通常是 <code>$HOME/gkill</code>）中的 <code>datas</code> →“用户ID”下面。文件夹会在插件首次加载时创建。每个用户的文件夹是分开的，所以不会和其他人的数据混在一起。</p>
+  <table>
+    <tr>
+      <th>插件</th>
+      <th>文件夹的名称</th>
+    </tr>
+    <tr>
+      <td>Antigravity</td>
+      <td><code>Antigravity</code></td>
+    </tr>
+    <tr>
+      <td>ChatGPT</td>
+      <td><code>ChatGPT</code></td>
+    </tr>
+    <tr>
+      <td>Claude.ai</td>
+      <td><code>ClaudeAI</code></td>
+    </tr>
+    <tr>
+      <td>ClaudeCode</td>
+      <td><code>ClaudeCode</code></td>
+    </tr>
+    <tr>
+      <td>Codex</td>
+      <td><code>Codex</code></td>
+    </tr>
+    <tr>
+      <td>Fitbit / Gemini / GoogleLocation</td>
+      <td><code>GoogleTakeout</code></td>
+    </tr>
+    <tr>
+      <td>HealthConnect</td>
+      <td><code>HealthConnect</code></td>
+    </tr>
+    <tr>
+      <td>ArchivedGit</td>
+      <td><code>ArchivedGit</code></td>
+    </tr>
+    <tr>
+      <td>Twitter</td>
+      <td><code>Twitter</code></td>
+    </tr>
+    <tr>
+      <td>VRChat</td>
+      <td><code>VRChat</code></td>
+    </tr>
+  </table>
+  <p>也可以自己创建在名称后面加上 <code>_</code> 和任意文字的文件夹（例如 <code>ChatGPT_2024</code>），分开放置。Antigravity、ClaudeCode、Codex、VRChat 还会一起读取各应用保存日志的标准位置，所以在同一台电脑上使用时，什么都不放也可以。这个文件夹用于放置从其他电脑复制来的日志。</p>
+  <p>以前就在使用的插件，更新后导入来源也不会改变。</p>
+
   <h3>设定导入来源</h3>
+  <p>放在上面的文件夹中时，不需要这个步骤。想读取放在其他位置的数据时才进行。</p>
   <ol>
     <li>用管理员账户（<code>admin</code>）登录，打开 设置 → 服务器设置 → “账户管理”。</li>
     <li>点按该用户那一行的“插件设置”。该用户的插件会连同“名称”“版本”“状态”一起排列出来。</li>
@@ -86,10 +142,10 @@
 
   <h3>导入 ChatGPT、Claude.ai 的数据时</h3>
   <p>ChatGPT、Claude.ai 的对话历史，请把从各服务下载的<strong>ZIP 文件不解压，直接放到文件夹中</strong>。解压后取出的 JSON 文件不会被读取。</p>
-  <p>在 <code>source_dirs</code> 中，写放置了该 ZIP 文件的文件夹。直接写 ZIP 文件本身也可以。即使把新下载的 ZIP 添加到同一文件夹中，相同的对话也只使用较新的那份，只存在于旧 ZIP 中的对话会原样保留。</p>
+  <p>在 <code>source_dirs</code> 中，写放置了该 ZIP 文件的文件夹。直接写 ZIP 文件本身也可以（放在上面的文件夹中时，不写也会读取）。即使把新下载的 ZIP 添加到同一文件夹中，相同的对话也只使用较新的那份，只存在于旧 ZIP 中的对话会原样保留。</p>
   <h3>导入 Google Takeout 的数据时</h3>
   <p>健康数据（Fitbit）、位置信息历史（GoogleLocation）、Gemini 的对话这3种，请把从 Google Takeout 下载的<strong>ZIP 文件不解压，直接放到文件夹中</strong>。解压后的文件夹不会被读取。</p>
-  <p>在 <code>source_dirs</code> 中，写放置了该 ZIP 文件的文件夹。直接写 ZIP 文件本身也可以。</p>
+  <p>在 <code>source_dirs</code> 中，写放置了该 ZIP 文件的文件夹。直接写 ZIP 文件本身也可以（放在上面的文件夹中时，不写也会读取）。</p>
   <table>
     <tr>
       <th>放置方式</th>
@@ -111,10 +167,20 @@
     <strong>步数的计算方法:</strong> 同一天同时有手表和智能手机两边的步数时，只使用手表的值。只有在没有手表记录的日子，才使用智能手机的值。把哪个记录来源作为“没有手表的日子的补充”，可以在插件设置界面的“仅在没有手表数据的日子使用的数据源”中更改（留空则全部相加）。
   </div>
   <h3>导入 Health Connect 的数据时</h3>
-  <p>把用 Android 的 Health Connect 设置中的“导出数据”生成的 ZIP 文件，<strong>不解压，直接放到文件夹中</strong>。在 <code>source_dirs</code> 中，写放置了该 ZIP 文件的文件夹。ZIP 文件的名称可以更改。</p>
+  <p>把用 Android 的 Health Connect 设置中的“导出数据”生成的 ZIP 文件，<strong>不解压，直接放到文件夹中</strong>。在 <code>source_dirs</code> 中，写放置了该 ZIP 文件的文件夹。放在上面的文件夹中时，不写也会读取。ZIP 文件的名称可以更改。</p>
   <p>导出的 ZIP 每次都包含全部数据。新导出的 ZIP 可以并排放到别的文件夹中。按天只使用最新一次导出的值，所以即使保留旧的 ZIP 也不会被重复计算。</p>
   <div class="tip">
     <strong>步数的计算方法（Health Connect）:</strong> 智能手机的计步器、Fitbit、Google Fit 等多个应用，有时会写入同一时间的步数。与 Health Connect 本身一样，按时间只使用“数据优先级”最高的应用的值，不在优先级列表中的应用的值不计算。更改了优先级时，请重新导出一次。总消耗卡路里只累加导出中包含的记录，所以有些日子会比 Health Connect 应用中显示的小。
+  </div>
+  <h3>导入 X（Twitter）的数据时</h3>
+  <ol>
+    <li>在 X 中打开“设置和隐私”→“你的账号”→“下载你的数据存档”并提出申请。</li>
+    <li>收到准备完成的通知后（大约需要一天），下载 ZIP 文件。</li>
+    <li>把收到的 ZIP 文件<strong>不解压，原样</strong>放到文件夹（<code>Twitter</code>）中。</li>
+  </ol>
+  <p>即使添加新下载的 ZIP，相同的记录也只使用较新的那份，只存在于旧 ZIP 中的记录（例如后来删除的帖子）会原样保留。照片显示的是 ZIP 中的文件，不会到 X 去获取。带有敏感标记的帖子，以及 Grok 对话和私信中的照片是折叠起来的。</p>
+  <div class="tip">
+    <strong>关于“喜欢”：</strong>存档中没有点“喜欢”的日期和时间，所以会排在对方发帖的时间。数量往往很多，所以最初是关闭的。要导入时，请在插件的设置界面中勾选“喜欢”的选项。
   </div>
   <h3>即使原应用删除旧日志，也想保留记录</h3>
   <div class="tip">
@@ -201,6 +267,10 @@ gkill_server plugin uninstall 〈用户ID〉 gkill_plugin_chatgpt</pre>
       <td>表示从自己的主文件夹开始的位置</td>
     </tr>
     <tr>
+      <td>以 <code>$GKILL_USER_DATA</code> 开头的路径</td>
+      <td>表示从该用户的记录所在的文件夹开始的位置（gkill 的主文件夹中的 <code>datas</code> →“用户ID”）</td>
+    </tr>
+    <tr>
       <td><code>*</code> <code>**</code> <code>?</code> <code>[]</code></td>
       <td>把文件夹名或文件名的一部分当作“任意内容”处理</td>
     </tr>
@@ -214,7 +284,7 @@ gkill_server plugin uninstall 〈用户ID〉 gkill_plugin_chatgpt</pre>
     </tr>
     <tr>
       <td>留空时</td>
-      <td>ChatGPT、Claude.ai 查看插件的文件夹，ClaudeCode、Codex、Antigravity、VRChat 查看各工具保存日志的标准位置，Fitbit、GoogleLocation、Gemini、HealthConnect 查看主文件夹下的标准文件夹（ArchivedGit 留空时不读取）</td>
+      <td>查看从一开始就固定的文件夹（见上面的“想知道放置数据的文件夹”）。ChatGPT、Claude.ai、Gemini、Twitter 还会一起查看插件的文件夹</td>
     </tr>
   </table>
   <div class="tip">

@@ -13,6 +13,7 @@ dao/
 ├── gkill_notificater.go         # Web Push 通知送信
 ├── plugin_manager.go            # プラグインの検出・起動管理
 ├── rep_file_glob.go             # リポジトリ定義のファイルパターンの展開
+├── user_data_dir.go             # 利用者のデータのフォルダ（プラグインへ GKILL_USER_DATA で渡す。ADR-0327）
 ├── unused_cache_remover.go      # 使われなくなったキャッシュの整理（利用者1人ぶん。ADR-0232）
 ├── config_da_os.go              # 設定 DB の DAO をまとめた ConfigDAOs 構造体
 ├── auth_write_generation.go     # アカウント・ログインセッションの DAO の包み（書き込みの世代を数える。ADR-0718）
@@ -200,7 +201,7 @@ MCP も画面も HTTP API 経由で使う（[ADR-0634](../../../../documents/adr
 | `repository_dao.go` | `RepositoryDAO` インタフェース |
 | `repository_dao_sqlite3_impl.go` | SQLite3 実装 |
 
-### `reps/`（150ファイル。テストを含めると242）— メインリポジトリ
+### `reps/`（151ファイル。テストを含めると243）— メインリポジトリ
 
 全 Kyou データ型のリポジトリ。詳細は [reps/README.md](reps/README.md) を参照。
 

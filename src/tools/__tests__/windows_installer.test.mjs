@@ -309,6 +309,17 @@ describe('gkill.iss', () => {
     expect(setupGo).toContain('SetupCmd.Flags().StringVar(&setupPluginArchive, "plugin_archive_sources"')
   })
 
+  test('入れたプラグインのデータの入れ方は、setup の --plugin_guide_file に書かせた文を最後のページに出し、そのフラグが setup にある', () => {
+    expect(ISS).toContain("' --plugin_guide_file ' + AddQuotes(GuideFile())")
+    const setupGo = fs.readFileSync(path.join(COMMON_DIR, 'setup.go'), 'utf8')
+    expect(setupGo).toContain('SetupCmd.Flags().StringVar(&setupPluginGuideFile, "plugin_guide_file"')
+    // 終わりの画面の前。無人実行と、setup が文を書かなかったとき（更新・修復・プラグインなし）は出さない
+    expect(ISS).toContain('GuidePage := CreateOutputMsgMemoPage(wpInfoAfter,')
+    expect(ISS).toMatch(/PageID = GuidePage\.ID then\r?\n.*\r?\n\s+Result := WizardSilent or \(not GuideLoaded\)/)
+    // 手順の文と置く場所はプラグインが持つ。ここに書くと、プラグインを変えたときに食い違う
+    expect(ISS).not.toMatch(/takeout\.google|データのアーカイブ|GKILL_USER_DATA/)
+  })
+
   test('パスワードをコマンドラインに載せない（入力ファイル経由）', () => {
     const code = codeSection(ISS)
     expect(code).toContain('--account_file')

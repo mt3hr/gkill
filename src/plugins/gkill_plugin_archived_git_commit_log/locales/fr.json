@@ -1,5 +1,5 @@
 {
-    "CONFIG_COMMENT": "Indiquez dans source_dirs les chemins réels des zip contenant des dépôts Git, ou les dossiers où se trouvent ces zip. Les jokers * ** ? [], un ~ initial et les variables d'environnement (comme $HOME) sont utilisables. Un dossier est parcouru récursivement à la recherche de *.zip. Les zip ne sont pas décompressés ; seul le .git qu'ils contiennent est lu (un zip sans .git est ignoré). Un même zip peut contenir plusieurs dépôts. max_git_dir_mb est la limite (Mo) de la taille totale du .git d'un dépôt ; ceux qui la dépassent ne sont pas lus. Indiquez dans language la langue d'affichage (ja / en / zh / ko / es / fr / de) ; sans elle, la langue du système est utilisée. Les modifications s'appliquent dès la prochaine recherche (inutile de redémarrer gkill). Les clés commençant par _ ne sont que des explications et peuvent être supprimées.",
+    "CONFIG_COMMENT": "Indiquez dans source_dirs les chemins réels des zip contenant des dépôts Git, ou les dossiers où se trouvent ces zip. Les jokers * ** ? [], un ~ initial et les variables d'environnement (comme $GKILL_USER_DATA (le dossier de données de cet utilisateur), $HOME) sont utilisables. Un dossier est parcouru récursivement à la recherche de *.zip. Les zip ne sont pas décompressés ; seul le .git qu'ils contiennent est lu (un zip sans .git est ignoré). Un même zip peut contenir plusieurs dépôts. max_git_dir_mb est la limite (Mo) de la taille totale du .git d'un dépôt ; ceux qui la dépassent ne sont pas lus. Indiquez dans language la langue d'affichage (ja / en / zh / ko / es / fr / de) ; sans elle, la langue du système est utilisée. Les modifications s'appliquent dès la prochaine recherche (inutile de redémarrer gkill). Les clés commençant par _ ne sont que des explications et peuvent être supprimées.",
     "CONFIG_TITLE": "Plugin de journal des commits Git archivés",
     "PROGRESS_UNIT_REPOS": "dépôts",
     "STAT_TARGET_REPOS": "Dépôts ciblés",
@@ -27,5 +27,6 @@
     "CONTENT_STATS_ERROR": "Impossible de compter les lignes : {error}",
     "CONTENT_CHANGED_FILES": "Fichiers modifiés {count}",
     "CONTENT_SOURCES": "Provenance {count}",
-    "CONTENT_NOT_FOUND": "Ce commit n'est pas dans le cache. Il est encore en cours d'importation, ou son zip ne figure plus dans les paramètres."
+    "CONTENT_NOT_FOUND": "Ce commit n'est pas dans le cache. Il est encore en cours d'importation, ou son zip ne figure plus dans les paramètres.",
+    "DATA_GUIDE": "Compressez en ZIP le dossier d’un dépôt Git que vous n’utilisez plus, avec son dossier .git, et placez le ZIP dans le dossier ci-dessus.\nSes commits sont lus sans décompression."
 }

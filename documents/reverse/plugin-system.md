@@ -76,7 +76,7 @@ $GKILL_HOME/plugins/admin/gkill_plugin_claudeai/
 
 ### manifest.json / config.json の自動生成
 
-同梱プラグイン11本（antigravity / archived_git_commit_log / chatgpt / claudeai / claudecode / codex / fitbit / gemini / google_locationhistory / healthconnect / vrchat）は manifest.json を `//go:embed` でバイナリに埋め込んでおり、
+同梱プラグイン12本（antigravity / archived_git_commit_log / chatgpt / claudeai / claudecode / codex / fitbit / gemini / google_locationhistory / healthconnect / twitter / vrchat）は manifest.json を `//go:embed` でバイナリに埋め込んでおり、
 次のフラグで標準出力に書き出せる。サンプルの `gkill_example` は埋め込みもフラグも持たない。
 
 | フラグ | 出力 |
@@ -115,7 +115,7 @@ cmd := exec.CommandContext(context.Background(),
 稼働中サーバに頼らず、上と同じ引数に `--gkill-build-cache` を足してプラグインを直接起動し、終わるまで待つ。
 `sdk.Run` はこのフラグを見ると stdio ループに入らず `Handler.BuildCache(ctx, cfg)` を同期で1回呼び、
 stdout に結果行（`built`、`BuildCache` が nil なら `no_cache`）を1行だけ書いて exit 0、エラーなら stderr（と `logs/gkill_plugin_<name>_error.log`）に出して exit 1 で終わる。
-同梱11本は既存の同期構築関数（`build` / `refresh`）を `BuildCache` から呼ぶだけで、常駐ビルダは起動しない
+同梱12本は既存の同期構築関数（`build` / `refresh`）を `BuildCache` から呼ぶだけで、常駐ビルダは起動しない
 （`plugin/sdk/build_cache_test.go` の `TestBundledPluginsWireBuildCache` がつなぎ込みをソーススキャンで確かめる）。
 
 gkill 側は子プロセスの stdin を繋がず（フラグを知らない旧バイナリが stdio ループへ入っても EOF で終わる）、
@@ -234,7 +234,7 @@ iframe は `sandbox="allow-scripts allow-forms"`（`allow-same-origin` なし）
 親は受け取ったフォームを `post_plugin_config` に送り、成功したら設定 HTML を取り直して
 読み込み件数などの表示を更新する。生成された `config.json` を手動で編集する経路も従来どおり使える。
 
-**同梱プラグイン11本の設定画面 HTML は SDK の `plugin/sdk/configview` が1か所で描く**（[ADR-0316](../adr/0316-plugin-config-screens-render-through-sdk-configview.md)）。
+**同梱プラグイン12本の設定画面 HTML は SDK の `plugin/sdk/configview` が1か所で描く**（[ADR-0316](../adr/0316-plugin-config-screens-render-through-sdk-configview.md)）。
 各プラグインの `html.go` は自分の文言と統計を `configview.Page` へ入れるだけで、次の体裁は SDK 側にある。
 
 | 欄 | 描くもの |
@@ -308,9 +308,9 @@ stdout の読み取りは**プロセスごとに常駐する1本の goroutine**�
 
 ---
 
-## 6. SQLite3 キャッシュ（同梱プラグイン11本）
+## 6. SQLite3 キャッシュ（同梱プラグイン12本）
 
-同梱プラグイン11本（AI チャット系6本・Google Takeout 系2本・ヘルスコネクト・アーカイブ Git・VRChat）はデータファイルをパースして SQLite3 にキャッシュする。
+同梱プラグイン12本（AI チャット系6本・Google Takeout 系2本・ヘルスコネクト・アーカイブ Git・VRChat・Twitter）はデータファイルをパースして SQLite3 にキャッシュする。
 
 ### キャッシュ位置
 
@@ -481,7 +481,19 @@ Claude Code のメソッドは第2引数に展開済みソース（`expandedSour
 
 ### source_dirs 設定
 
-同梱プラグイン11本すべてが `config.json` の `source_dirs` キーで取り込み元を指定する（ZIP を読む7本: ChatGPT / Claude.ai / Fitbit / 位置情報 / Gemini / ヘルスコネクト / ArchivedGit はエクスポート ZIP を置いたフォルダか ZIP そのもの。展開済み JSON は読まない。Claude Code のデフォルトは `["~/.claude/projects"]`）。
+同梱プラグイン12本すべてが `config.json` の `source_dirs` キーで取り込み元を指定する（ZIP を読む8本: ChatGPT / Claude.ai / Fitbit / 位置情報 / Gemini / ヘルスコネクト / ArchivedGit / Twitter はエクスポート ZIP を置いたフォルダか ZIP そのもの。展開済み JSON は読まない）。
+
+デフォルトは、どのプラグインも `$GKILL_USER_DATA/〈名前〉` と `$GKILL_USER_DATA/〈名前〉_*`（[ADR-0327](../adr/0327-plugin-data-folder-per-user.md)）。
+`$GKILL_USER_DATA` はその利用者のデータのフォルダ（サーバ設定 `USER_DATA_DIRECTORY` の下の利用者 ID のフォルダ。デフォルトでは `$GKILL_HOME/datas/{userID}`）で、
+本体がプラグインを起動するときに環境変数で渡す（`dao/reps/plugin_process_env.go`）。`〈名前〉` のフォルダは、プラグインの起動時とインストーラーが、無ければ作る。
+ログを読む4本は、アプリの書き出し先（Claude Code なら `~/.claude/projects`）も一緒に読む。
+
+| プラグイン | 〈名前〉 |
+|---|---|
+| antigravity / chatgpt / claudeai / claudecode / codex | `Antigravity` / `ChatGPT` / `ClaudeAI` / `ClaudeCode` / `Codex` |
+| archived_git_commit_log / healthconnect / twitter / vrchat | `ArchivedGit` / `HealthConnect` / `Twitter` / `VRChat` |
+| fitbit / gemini / google_locationhistory | `GoogleTakeout`（同じ書き出しを読むので共通） |
+
 
 - `*` `**` `?` `[]` のグロブ、`~`、環境変数を展開する
 - **検索のたびに読み直される**（起動時に一度読むだけではないので、gkill の再起動なしに反映される）
@@ -763,12 +775,13 @@ GitCommitLogContextMenu と同じ項目を持つ。「プラグイン設定」�
 | gkill_plugin_gemini | Gemini | `gemini_conversation` | `src/plugins/gkill_plugin_gemini/` |
 | gkill_plugin_google_locationhistory | GoogleLocation | `google_location_visit` | `src/plugins/gkill_plugin_google_locationhistory/` |
 | gkill_plugin_healthconnect | HealthConnect | `kc`（代表。各 Kyou は `kc` / `timeis_start`。`provides: ["kc","timeis","tag"]`） | `src/plugins/gkill_plugin_healthconnect/` |
+| gkill_plugin_twitter | Twitter | `urlog`（代表。各 Kyou は `twitter_tweet` / `twitter_grok` / `twitter_dm` / `urlog`。`provides: ["urlog","tag"]`） | `src/plugins/gkill_plugin_twitter/` |
 | gkill_plugin_vrchat | VRChat | `timeis_start`（代表。各 Kyou は `timeis_start` / `urlog` / `kmemo`。`provides: ["timeis","urlog","kmemo","tag"]`） | `src/plugins/gkill_plugin_vrchat/` |
 | gkill_plugin_archived_git_commit_log | ArchivedGit（manifest）。記録にはリポジトリ名が付く（`rep_names`） | `git_commit_log`（`provides: ["git_commit_log"]`） | `src/plugins/gkill_plugin_archived_git_commit_log/` |
 | gkill_example | （サンプル） | `example_kyou` | `src/plugins/examples/gkill_example/` |
 
 `gkill_example` は固定の Kyou を返すだけのサンプル実装で、`DefaultConfig` を持たない
-（＝ `config.json` を生成しない）。それ以外の11個は `source_dirs` 設定と SQLite3 キャッシュを持つ。
+（＝ `config.json` を生成しない）。それ以外の12個は `source_dirs` 設定と SQLite3 キャッシュを持つ。
 
 ### ビルド手順
 
@@ -802,6 +815,9 @@ GOOS=windows GOARCH=amd64 go build -o gkill_plugin_healthconnect.exe .
 
 cd src/plugins/gkill_plugin_archived_git_commit_log
 GOOS=windows GOARCH=amd64 go build -o gkill_plugin_archived_git_commit_log.exe .
+
+cd src/plugins/gkill_plugin_twitter
+GOOS=windows GOARCH=amd64 go build -o gkill_plugin_twitter.exe .
 
 cd src/plugins/gkill_plugin_vrchat
 GOOS=windows GOARCH=amd64 go build -o gkill_plugin_vrchat.exe .
@@ -1096,7 +1112,7 @@ GPS ログは Kyou ではない（ID も更新時刻も持たない）ので、K
 ### 取り込み元の ZIP — `sdk.OpenSources`
 
 Google Takeout を取り込む3つのプラグイン（fitbit / 位置情報 / Gemini）、zip の Git リポジトリ（archived_git_commit_log）、ChatGPT / Claude.ai の会話履歴（ADR-0310 / ADR-0321）は、**ZIP を展開せずそのまま読む**。
-スキャンは `plugin/sdk/source.go` に置いてあり、ヘルスコネクトを含む7本で共通。
+スキャンは `plugin/sdk/source.go` に置いてあり、ヘルスコネクトと Twitter を含む8本で共通。
 **ヘルスコネクトだけは例外で、見つけた DB を一時ファイルへ展開して読む**（中身が SQLite で、ZIP の中では開けないため。
 書き出しの識別子は DB エントリの `CRC32:Size` で、同じ ZIP が2か所にあっても1回だけ読む。[ADR-0322](../adr/0322-healthconnect-export-sqlite-in-zip-and-priority-fold.md)）。
 

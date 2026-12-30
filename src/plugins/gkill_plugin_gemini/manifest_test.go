@@ -2,8 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
 // manifest.json とコードの定数がずれていないことを見る。
@@ -59,8 +62,8 @@ func TestManifestMatchesCode(t *testing.T) {
 func TestDefaultConfigPointsAtTakeoutFolder(t *testing.T) {
 	cfg := defaultConfig()
 	dirs, ok := cfg[configKeySourceDirs].([]string)
-	if !ok || len(dirs) != 1 || dirs[0] != defaultSourcePattern {
-		t.Errorf("source_dirs = %v, want [%s]", cfg[configKeySourceDirs], defaultSourcePattern)
+	if want := sdk.UserDataSourceDirs("GoogleTakeout"); !ok || !slices.Equal(dirs, want) {
+		t.Errorf("source_dirs = %v, want %v", cfg[configKeySourceDirs], want)
 	}
 	// --gkill-print-config がそのまま JSON にできること。
 	if _, err := json.MarshalIndent(cfg, "", "  "); err != nil {

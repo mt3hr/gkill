@@ -21,12 +21,16 @@ func TestDefaultConfigRoundTrips(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(pluginDir, "config.json"), data, 0o600); err != nil {
 		t.Fatalf("write: %v", err)
 	}
+	t.Setenv(sdk.UserDataEnv, t.TempDir())
 	config := configOf(pluginDir, nil)
-	if len(config.Patterns) != 1 {
+	// VRChat の書き出し先と、利用者のデータのフォルダの2つ
+	if len(config.Patterns) != 3 {
 		t.Fatalf("Patterns = %v", config.Patterns)
 	}
-	if strings.HasPrefix(config.Patterns[0], "~") {
-		t.Errorf("~ が展開されていない: %q", config.Patterns[0])
+	for _, pattern := range config.Patterns {
+		if strings.ContainsAny(pattern, "~$") {
+			t.Errorf("~ や環境変数が展開されていない: %q", pattern)
+		}
 	}
 	if !strings.Contains(strings.ReplaceAll(config.Patterns[0], `\`, "/"), "VRChat/VRChat") {
 		t.Errorf("デフォルトが VRChat の書き出し先を指していない: %q", config.Patterns[0])

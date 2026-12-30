@@ -26,6 +26,8 @@ import (
 type PluginManager struct {
 	userID     string
 	pluginsDir string // $GKILL_HOME/plugins/{userID}/
+	// userDataDir は利用者のデータのフォルダを返す。プラグインの起動のたびに呼ぶ
+	userDataDir func() string
 
 	mu      sync.RWMutex
 	plugins []reps.PluginRepository
@@ -50,14 +52,15 @@ func isSingleSafePathElement(element string) bool {
 // newPluginManager はユーザ別の PluginManager を生成する。
 // まだプラグインの発見は行わない。
 // userID がパス要素として不正な場合はプラグイン無しとして扱う(pluginsDirを空にする)。
-func newPluginManager(userID string) *PluginManager {
+func newPluginManager(userID string, userDataDir func() string) *PluginManager {
 	pluginsDir := pluginsDirOfUser(userID)
 	if pluginsDir == "" {
 		slog.Log(context.Background(), gkill_log.Warn, "invalid user id for plugin dir, plugins disabled", "user_id", fmt.Sprintf("%q", userID))
 	}
 	return &PluginManager{
-		userID:     userID,
-		pluginsDir: pluginsDir,
+		userID:      userID,
+		pluginsDir:  pluginsDir,
+		userDataDir: userDataDir,
 	}
 }
 
@@ -165,7 +168,7 @@ func (pm *PluginManager) discoverPluginsLocked(ctx context.Context) error {
 			continue
 		}
 
-		repo := reps.NewPluginRepository(pm.userID, pluginDir, *manifest)
+		repo := reps.NewPluginRepository(pm.userID, pluginDir, *manifest, pm.userDataDir)
 		pm.plugins = append(pm.plugins, repo)
 		slog.Log(ctx, gkill_log.Info, "plugin discovered", "plugin_name", fmt.Sprintf("%q", manifest.Name), "user_id", fmt.Sprintf("%q", pm.userID), "rep_name", fmt.Sprintf("%q", manifest.RepName))
 	}

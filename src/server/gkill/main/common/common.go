@@ -433,6 +433,9 @@ type LocalServerEndpoint struct {
 	// IsSemanticDisabled はサーバ設定で意味検索を使わないことになっているか。
 	// サーバだけに付けた --disable_semantic は分からない（API が ERR000476 を返す）
 	IsSemanticDisabled bool
+
+	// UserDataDirectory はサーバ設定の「利用者のデータの置き場所」（環境変数は未展開のまま）
+	UserDataDirectory string
 }
 
 // ResolveLocalServerEndpoint は設定DBを読んで、このマシンで動いているサーバの宛先を組み立てる。
@@ -494,6 +497,7 @@ func localServerEndpointFromServerConfigs(ctx context.Context, serverConfigDAO s
 		Client:  httpClient,
 
 		IsSemanticDisabled: currentServerConfig.DisableSemantic,
+		UserDataDirectory:  currentServerConfig.UserDataDirectory,
 	}, nil
 }
 

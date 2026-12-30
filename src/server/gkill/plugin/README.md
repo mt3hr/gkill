@@ -6,7 +6,7 @@ gkill プラグインシステムのサーバー側実装。プラグインプ�
 
 ```
 plugin/
-└── sdk/                # プラグイン作者向け Go SDK（29ファイルが直下、サブパッケージ含め44ファイル。うちテスト20）
+└── sdk/                # プラグイン作者向け Go SDK（31ファイルが直下、サブパッケージ含め48ファイル。うちテスト22）
     ├── types.go        # 公開型定義（Query, Kyou, Config）。Query は gkill の検索条件の全体（FindQuery）と、よく使う項目のコピー（IDs / Reps / IncludeEndTimeIs）も持つ。MatchID / IDMatcher / MatchRep
     ├── match_words.go  # Query.MatchText / Matcher — ワード判定（gkill 本体と同じ規則。本体は再判定しないので FindKyous で必ず通す）
     ├── handler.go      # Handler struct（プラグイン作者が実装するインターフェース）
@@ -27,6 +27,8 @@ plugin/
     ├── match_words_test.go # Query.MatchText のテスト
     ├── find_query_test.go # find_query・words_skip_id_match の受け取りと MatchID / IDMatcher / MatchRep（ADR-0318）
     ├── source_test.go  # ParseSourceDirs / ExpandSourceDirs のテスト
+    ├── user_data.go    # 取り込み元のデフォルトの場所（$GKILL_USER_DATA の下）と、そのフォルダの作成（ADR-0327）
+    ├── user_data_test.go # その展開・作成と、同梱プラグインがそろっていること
     ├── source_archive_test.go # PrepareSources のテスト
     ├── source_presence_test.go # SplitMissing のテスト
     ├── cache_path_test.go # CacheDBPath のテスト
@@ -38,14 +40,16 @@ plugin/
     ├── i18n_testmain_test.go # テストのあいだ OS の言語を日本語に固定する（chatview/ と configview/ にも同じ名前のファイルがある）
     ├── ABOUT_TEST.md   # テスト仕様
     ├── sdktest/drive.go # プラグインのテスト用（抜き差しできるドライブの代わり）。本体からは import しない
-    ├── chatview/       # 会話形式の Kyou 本文 HTML（AI チャット系6本が使う。ADR-0315）
+    ├── chatview/       # 会話形式の Kyou 本文 HTML（AI チャット系6本と Twitter が使う。ADR-0315）
     │   ├── chatview.go # Message / Block の共通モデルと Render / RenderNotFound / FormatDuration / SummaryLine
     │   ├── head.go     # head（CSS 変数・テーマ追従・gkill_iframe_size のサイズ通知）の唯一の実装
     │   ├── text.go     # RenderText — コードフェンスとインラインコードだけを描き、他はエスケープ
+    │   ├── images.go   # 本文に埋め込む画像（data: だけ。折りたたみも。ADR-0326）
     │   ├── chatview_test.go
+    │   ├── images_test.go
     │   ├── i18n_testmain_test.go
     │   └── text_test.go
-    └── configview/     # 設定画面 HTML（同梱プラグイン11本が使う。ADR-0316）
+    └── configview/     # 設定画面 HTML（同梱プラグイン12本が使う。ADR-0316）
         ├── configview.go # Page / Status / Progress / Row / Notice / Item / Section / Table / ConfigFile のモデルと Render / MissingPatterns / ErrorNotice
         ├── head.go     # head（CSS 変数の明暗2組・OS 配色への追従・gkill_theme の受信）の唯一の実装
         ├── form.go     # Form / Field と保存スクリプト（gkill_plugin_config / gkill_plugin_config_result）の生成

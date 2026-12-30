@@ -73,6 +73,8 @@ func main() {
 
 	sdk.Run(sdk.Handler{
 		RepName:          repName,
+		DataFolder:       dataFolder,
+		DataGuide:        dataGuide,
 		NewDefaultConfig: defaultConfig,
 
 		// 単独モード（gkill_server generate_plugin_cache）。常駐ビルダは起動せず、同期で1周する。

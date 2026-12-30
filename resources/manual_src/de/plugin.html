@@ -7,7 +7,7 @@
   <h2>So geht's</h2>
 
   <h3>Aus welchen Diensten kann ich importieren?</h3>
-  <p>Standardmäßig stehen die folgenden 11 bereit.</p>
+  <p>Standardmäßig stehen die folgenden 12 bereit.</p>
   <table>
     <tr>
       <th>Plugin</th>
@@ -54,6 +54,10 @@
       <td>Commit-Verlauf von Git-Repositorys, die als zip archiviert sind. Die zip wird ohne Entpacken gelesen, und es entstehen Einträge in derselben Form wie bei aktiven Git-Repositorys (der Name der Ablage ist der Name des enthaltenen Repositorys)</td>
     </tr>
     <tr>
+      <td>Twitter</td>
+      <td>Das „Archiv deiner Daten“ von X (Twitter). Ihre Beiträge, Antworten und Reposts, Gespräche mit Grok und Direktnachrichten werden zu Einträgen (Fotos werden ebenfalls angezeigt). „Gefällt mir“-Angaben lassen sich auch importieren, sind anfangs aber ausgeschaltet</td>
+    </tr>
+    <tr>
       <td>VRChat</td>
       <td>Protokolle von VRChat. Daraus werden besuchte Welten und die Zeit dort (Zeiteinträge und Lesezeichen), Personen im selben Raum und die gemeinsame Zeit (Zeiteinträge), URLs abgespielter Videos (Lesezeichen) und Wechsel Ihres Avatars (Notizen). VRChat löscht alte Protokolle nach wenigen Tagen; kopieren Sie sie vorher an einen anderen Ort und tragen Sie auch diesen Ort als Quelle ein</td>
     </tr>
@@ -66,13 +70,65 @@
   <ol>
     <li>Wählen Sie im Installationsprogramm „Benutzerdefiniert (Konto und Plugins auswählen)“. Mit der „Schnellinstallation“ werden keine Plugins installiert.</li>
     <li>Kreuzen Sie im Bildschirm zur Auswahl der Komponenten unter „Plugins (zeigen Einträge anderer Apps in gkill an; Einstellungen in gkill)“ die gewünschten Plugins an.</li>
-    <li>Fahren Sie nach der Installation unten mit „Die Quelle festlegen“ fort.</li>
+    <li>Nach der Installation erscheint die Seite „So fügen Sie Ihre Daten hinzu“. Sie nennt für jedes gewählte Plugin den Ordner für die Daten und wie Sie die Daten bekommen. Die Ordner sind bereits angelegt; sobald Sie die Daten dort ablegen, werden sie importiert.</li>
   </ol>
   <p>Um später Plugins hinzuzufügen oder zu entfernen, führen Sie das Installationsprogramm erneut aus, wählen „Plugins hinzufügen oder entfernen“ und ändern die Häkchen. Ein Plugin, dessen Häkchen Sie entfernen, wird samt seinen Einstellungen (<code>config.json</code>) entfernt. Gibt es zwei oder mehr gewöhnliche Benutzer, lässt sich „Plugins hinzufügen oder entfernen“ nicht verwenden (es ist nicht festzulegen, für welchen Benutzer installiert wird); folgen Sie dann unten <a href="#command">Per Befehl installieren</a>.</p>
   <p>Ein Plugin ist ein gewöhnliches Programm, das mit denselben Rechten wie gkill läuft. gkill prüft seinen Inhalt nicht (es gibt keine Signaturprüfung) und schränkt nicht ein, was es tun kann. Installieren Sie nur die mit gkill gelieferten Plugins und solche aus vertrauenswürdigen Quellen.</p>
   <p>Wenn Sie das Installationsprogramm nicht verwenden, folgen Sie unten <a href="#command">Per Befehl installieren</a> oder <a href="#manual">Von Hand ablegen</a>.</p>
 
+  <h3 id="folder">In welchen Ordner gehören die Daten?</h3>
+  <p>Für jedes Plugin ist von Anfang an ein Ordner festgelegt, den es liest. Er liegt im Hauptordner von gkill (normalerweise <code>$HOME/gkill</code>) unter <code>datas</code> → „Benutzer-ID“. Der Ordner wird angelegt, wenn das Plugin zum ersten Mal geladen wird. Jeder Benutzer hat eigene Ordner; Ihre Daten vermischen sich nicht mit denen anderer.</p>
+  <table>
+    <tr>
+      <th>Plugin</th>
+      <th>Name des Ordners</th>
+    </tr>
+    <tr>
+      <td>Antigravity</td>
+      <td><code>Antigravity</code></td>
+    </tr>
+    <tr>
+      <td>ChatGPT</td>
+      <td><code>ChatGPT</code></td>
+    </tr>
+    <tr>
+      <td>Claude.ai</td>
+      <td><code>ClaudeAI</code></td>
+    </tr>
+    <tr>
+      <td>ClaudeCode</td>
+      <td><code>ClaudeCode</code></td>
+    </tr>
+    <tr>
+      <td>Codex</td>
+      <td><code>Codex</code></td>
+    </tr>
+    <tr>
+      <td>Fitbit / Gemini / GoogleLocation</td>
+      <td><code>GoogleTakeout</code></td>
+    </tr>
+    <tr>
+      <td>HealthConnect</td>
+      <td><code>HealthConnect</code></td>
+    </tr>
+    <tr>
+      <td>ArchivedGit</td>
+      <td><code>ArchivedGit</code></td>
+    </tr>
+    <tr>
+      <td>Twitter</td>
+      <td><code>Twitter</code></td>
+    </tr>
+    <tr>
+      <td>VRChat</td>
+      <td><code>VRChat</code></td>
+    </tr>
+  </table>
+  <p>Sie können auch eigene Ordner anlegen, indem Sie an den Namen <code>_</code> und beliebigen Text anhängen, etwa <code>ChatGPT_2024</code>, um Daten getrennt abzulegen. Antigravity, ClaudeCode, Codex und VRChat lesen zusätzlich den Standardort, an dem die jeweilige App ihre Protokolle speichert; auf demselben Computer müssen Sie daher nichts ablegen. Verwenden Sie den Ordner für Protokolle, die Sie von einem anderen Computer kopieren.</p>
+  <p>Die Quelle bereits verwendeter Plugins ändert sich durch ein Update nicht.</p>
+
   <h3>Die Quelle festlegen</h3>
+  <p>Wenn Sie die oben genannten Ordner verwenden, brauchen Sie diese Schritte nicht. Folgen Sie ihnen, um Daten an einem anderen Ort zu lesen.</p>
   <ol>
     <li>Melden Sie sich mit dem Administratorkonto (<code>admin</code>) an und öffnen Sie Einstellungen → Servereinstellungen → „Kontoverwaltung“.</li>
     <li>Drücken Sie in der Zeile des Benutzers auf „Erweiterungseinstellungen“. Die Plugins dieses Benutzers erscheinen mit „Name“, „Version“ und „Status“.</li>
@@ -86,10 +142,10 @@
 
   <h3>Daten von ChatGPT und Claude.ai importieren</h3>
   <p>Legen Sie den Gesprächsverlauf von ChatGPT bzw. Claude.ai als die vom jeweiligen Dienst heruntergeladene <strong>ZIP-Datei unverändert, ohne zu entpacken, in einen Ordner</strong>. Entpackte JSON-Dateien werden nicht gelesen.</p>
-  <p>Tragen Sie unter <code>source_dirs</code> den Ordner ein, in dem die ZIP-Datei liegt. Sie können auch die ZIP-Datei selbst angeben. Wenn Sie eine neu heruntergeladene ZIP-Datei in denselben Ordner legen, wird bei gleichen Gesprächen nur die neuere verwendet; Gespräche, die nur in der älteren ZIP-Datei stehen, bleiben erhalten.</p>
+  <p>Tragen Sie unter <code>source_dirs</code> den Ordner ein, in dem die ZIP-Datei liegt. Sie können auch die ZIP-Datei selbst angeben (im oben genannten Ordner wird sie ohne Angabe gelesen). Wenn Sie eine neu heruntergeladene ZIP-Datei in denselben Ordner legen, wird bei gleichen Gesprächen nur die neuere verwendet; Gespräche, die nur in der älteren ZIP-Datei stehen, bleiben erhalten.</p>
   <h3>Daten aus Google Takeout importieren</h3>
   <p>Gesundheitsdaten (Fitbit), Standortverlauf (GoogleLocation) und Gespräche mit Gemini legen Sie als die aus Google Takeout heruntergeladene <strong>ZIP-Datei unverändert, ohne zu entpacken, in einen Ordner</strong>. Entpackte Ordner werden nicht gelesen.</p>
-  <p>Tragen Sie unter <code>source_dirs</code> den Ordner ein, in dem die ZIP-Datei liegt. Sie können auch die ZIP-Datei selbst angeben.</p>
+  <p>Tragen Sie unter <code>source_dirs</code> den Ordner ein, in dem die ZIP-Datei liegt. Sie können auch die ZIP-Datei selbst angeben (im oben genannten Ordner wird sie ohne Angabe gelesen).</p>
   <table>
     <tr>
       <th>Ablage</th>
@@ -111,10 +167,20 @@
     <strong>Wie Schritte gezählt werden:</strong> Enthält ein Tag Schritte sowohl von der Uhr als auch vom Smartphone, wird nur der Wert der Uhr verwendet. Nur an Tagen ohne Daten der Uhr wird der Wert des Smartphones verwendet. Welche Datenquelle als „Ersatz an Tagen ohne Uhr“ dient, ändern Sie im Einstellungsbildschirm des Plugins unter „Datenquellen, die nur an Tagen ohne Uhr-Zeilen verwendet werden“ (leer gelassen, wird alles addiert).
   </div>
   <h3>Daten aus Health Connect importieren</h3>
-  <p>Legen Sie die ZIP-Datei, die Sie in den Einstellungen von Health Connect unter Android mit dem Datenexport erstellt haben, <strong>unverändert, ohne zu entpacken, in einen Ordner</strong>. Tragen Sie unter <code>source_dirs</code> den Ordner ein, in dem die ZIP-Datei liegt. Den Namen der ZIP-Datei dürfen Sie ändern.</p>
+  <p>Legen Sie die ZIP-Datei, die Sie in den Einstellungen von Health Connect unter Android mit dem Datenexport erstellt haben, <strong>unverändert, ohne zu entpacken, in einen Ordner</strong>. Tragen Sie unter <code>source_dirs</code> den Ordner ein, in dem die ZIP-Datei liegt. Im oben genannten Ordner wird sie ohne Angabe gelesen. Den Namen der ZIP-Datei dürfen Sie ändern.</p>
   <p>Jede exportierte ZIP-Datei enthält jedes Mal alle Daten. Neu exportierte ZIP-Dateien können Sie in weiteren Ordnern daneben ablegen. Für jeden Tag wird nur der Wert des neuesten Exports verwendet; ältere ZIP-Dateien führen also nicht zu doppelter Zählung.</p>
   <div class="tip">
     <strong>Wie Schritte gezählt werden (Health Connect):</strong> Manchmal schreiben mehrere Apps – etwa der Schrittzähler des Smartphones, Fitbit oder Google Fit – Schritte für dieselbe Zeit. Wie Health Connect selbst wird für jede Zeit nur der Wert der App mit der höchsten Datenpriorität verwendet; Werte von Apps, die nicht in der Prioritätenliste stehen, werden nicht gezählt. Wenn Sie die Prioritäten ändern, exportieren Sie erneut. Für den Gesamtkalorienverbrauch werden nur die im Export enthaltenen Einträge addiert; an manchen Tagen ist der Wert daher kleiner als in der Health-Connect-App.
+  </div>
+  <h3>Daten aus X (Twitter) importieren</h3>
+  <ol>
+    <li>Öffnen Sie in X „Einstellungen und Datenschutz“ → „Dein Account“ → „Ein Archiv deiner Daten herunterladen“ und fordern Sie es an.</li>
+    <li>Sobald X meldet, dass es bereit ist (etwa ein Tag), laden Sie die ZIP-Datei herunter.</li>
+    <li>Legen Sie die ZIP-Datei <strong>unverändert, ohne zu entpacken,</strong> in den Ordner (<code>Twitter</code>).</li>
+  </ol>
+  <p>Wenn Sie eine neu heruntergeladene ZIP-Datei hinzufügen, wird bei gleichen Einträgen nur die neuere verwendet; Einträge, die nur in der älteren ZIP-Datei stehen (etwa später gelöschte Beiträge), bleiben erhalten. Fotos werden aus der ZIP-Datei angezeigt und nie von X abgerufen. Als sensibel markierte Beiträge sowie Fotos aus Grok und Direktnachrichten sind eingeklappt.</p>
+  <div class="tip">
+    <strong>Zu „Gefällt mir“:</strong> Das Archiv enthält nicht, wann Sie „Gefällt mir“ gedrückt haben. Die Einträge stehen deshalb zum Zeitpunkt des Beitrags. Es sind oft sehr viele, darum ist dies anfangs ausgeschaltet. Zum Importieren setzen Sie im Einstellungsbildschirm des Plugins das Häkchen für „Gefällt mir“.
   </div>
   <h3>Einträge behalten, auch wenn die ursprüngliche App alte Protokolle löscht</h3>
   <div class="tip">
@@ -201,6 +267,10 @@ gkill_server plugin uninstall 〈Benutzer-ID〉 gkill_plugin_chatgpt</pre>
       <td>Gibt die Position relativ zu Ihrem Benutzerordner an</td>
     </tr>
     <tr>
+      <td>Ein Pfad, der mit <code>$GKILL_USER_DATA</code> beginnt</td>
+      <td>Ein Ort ausgehend vom Ordner mit den Einträgen dieses Benutzers (<code>datas</code> → „Benutzer-ID“ im Hauptordner von gkill)</td>
+    </tr>
+    <tr>
       <td><code>*</code> <code>**</code> <code>?</code> <code>[]</code></td>
       <td>Teile von Ordner- oder Dateinamen gelten als „beliebig“</td>
     </tr>
@@ -214,7 +284,7 @@ gkill_server plugin uninstall 〈Benutzer-ID〉 gkill_plugin_chatgpt</pre>
     </tr>
     <tr>
       <td>Leer gelassen</td>
-      <td>ChatGPT und Claude.ai lesen den Ordner des Plugins, ClaudeCode, Codex, Antigravity und VRChat den Standardort, an dem das jeweilige Werkzeug seine Protokolle speichert, Fitbit, GoogleLocation, Gemini und HealthConnect einen Standardordner unter dem Benutzerordner (ArchivedGit liest bei leerer Angabe nichts)</td>
+      <td>Gelesen wird der von Anfang an festgelegte Ordner (siehe oben „In welchen Ordner gehören die Daten?“). ChatGPT, Claude.ai, Gemini und Twitter lesen zusätzlich den Ordner des Plugins</td>
     </tr>
   </table>
   <div class="tip">

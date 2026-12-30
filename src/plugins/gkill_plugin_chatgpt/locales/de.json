@@ -1,6 +1,6 @@
 {
     "SENDER_YOU": "Sie",
-    "CONFIG_COMMENT": "Tragen Sie in source_dirs den Ordner ein, in den Sie das aus ChatGPT exportierte ZIP gelegt haben, oder den Pfad des ZIP selbst. Entpacken Sie das ZIP nicht (entpackte Ordner und conversations.json werden nicht gelesen). Die Platzhalter * ** ? [], ein führendes ~ und Umgebungsvariablen (etwa $HOME) sind möglich. Ein Ordner wird rekursiv nach *.zip durchsucht, und die geteilten Dateien im ZIP wie conversations-000.json (falls keine vorhanden, conversations.json) werden gelesen. Leer gelassen, wird der Ordner dieses Plugins gelesen. In language steht die Anzeigesprache (ja / en / zh / ko / es / fr / de); ohne Angabe wird die Sprache des Betriebssystems verwendet. Änderungen gelten ab der nächsten Suche (gkill muss nicht neu gestartet werden). Schlüssel, die mit _ beginnen, sind nur Erläuterungen und können gelöscht werden.",
+    "CONFIG_COMMENT": "Tragen Sie in source_dirs den Ordner ein, in den Sie das aus ChatGPT exportierte ZIP gelegt haben, oder den Pfad des ZIP selbst. Entpacken Sie das ZIP nicht (entpackte Ordner und conversations.json werden nicht gelesen). Die Platzhalter * ** ? [], ein führendes ~ und Umgebungsvariablen (etwa $GKILL_USER_DATA (der Datenordner dieses Benutzers), $HOME) sind möglich. Ein Ordner wird rekursiv nach *.zip durchsucht, und die geteilten Dateien im ZIP wie conversations-000.json (falls keine vorhanden, conversations.json) werden gelesen. Leer gelassen, werden die Standardorte und der Ordner dieses Plugins gelesen. In language steht die Anzeigesprache (ja / en / zh / ko / es / fr / de); ohne Angabe wird die Sprache des Betriebssystems verwendet. Änderungen gelten ab der nächsten Suche (gkill muss nicht neu gestartet werden). Schlüssel, die mit _ beginnen, sind nur Erläuterungen und können gelöscht werden.",
     "CONFIG_TITLE": "ChatGPT-Chatverlauf-Plugin",
     "PROGRESS_UNIT_CONVERSATIONS": "Unterhaltungen",
     "STAT_CONVERSATION_FILES": "Unterhaltungsdateien in den ZIPs",
@@ -12,7 +12,7 @@
     "NOTICE_SOURCE_PROBLEMS": "Beim Scannen gefundene Probleme:",
     "FORM_SOURCE_DIRS_LABEL": "Importquelle (eine Angabe pro Zeile: der Ordner mit dem Export-ZIP oder das ZIP selbst; Platzhalter erlaubt; gilt nach dem Speichern ab der nächsten Suche)",
     "NOTE_MATCHED": "Passende Ordner werden rekursiv nach `*.zip` durchsucht, und in jedem ZIP wird `conversations-*.json` (falls nicht vorhanden, `conversations.json`) gelesen. Sie können auch direkt ein ZIP angeben. **Entpacken Sie das ZIP nicht** (entpackte Ordner und JSON werden nicht gelesen)",
-    "NOTE_EMPTY_MEANS_PLUGIN_DIR": "Fehlt der Schlüssel oder ist er leer, wird der Ordner dieses Plugins gelesen.",
+    "NOTE_EMPTY_MEANS_PLUGIN_DIR": "Fehlt der Schlüssel oder ist er leer, werden `$GKILL_USER_DATA/ChatGPT`, `$GKILL_USER_DATA/ChatGPT_*` und der Ordner dieses Plugins gelesen.",
     "STATUS_LOADED": "**{messages} Nachrichten** geladen ({conversations} Unterhaltungen)",
     "STATUS_LOADED_UPDATE_HINT": "Um die Daten zu aktualisieren, exportieren Sie sie erneut aus ChatGPT und ersetzen das ZIP (auch wenn Sie das alte ZIP behalten, wird von jeder Unterhaltung nur die neuere Fassung verwendet).",
     "STATUS_NOT_LOADED": "Es wurde noch nichts geladen.",
@@ -24,5 +24,6 @@
     "PROBLEM_EXTRACTED_FOLDER": "Wird nicht gelesen, da es kein ZIP ist (entpacktes JSON wird nicht gelesen). Legen Sie das aus ChatGPT exportierte ZIP unentpackt ab und geben Sie dieses ZIP oder seinen Ordner an.",
     "ERROR_NO_ZIP": "Es wurde kein ZIP mit conversations-NNN.json oder conversations.json gefunden. Legen Sie das aus ChatGPT exportierte ZIP unentpackt in den Ordner der Datenquelle",
     "ERROR_READ_ENTRY": "{path} konnte nicht gelesen werden",
-    "ERROR_PARSE_ENTRY": "{path} konnte nicht geparst werden"
+    "ERROR_PARSE_ENTRY": "{path} konnte nicht geparst werden",
+    "DATA_GUIDE": "1. Öffne in ChatGPT Settings → Data controls und klicke auf „Export data“\n2. Lege die heruntergeladene ZIP-Datei in den Ordner oben, ohne sie zu entpacken"
 }

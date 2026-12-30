@@ -56,7 +56,7 @@ Key packages:
 - **関わりのある記録（`related.go`）は、渡された記録だけから作る。** 非表示のタグで隠した記録が、件数や例から分かってしまう。根拠（意味・時間・場所・タグ・参照）は欄を分けて返し、1つの点数にまとめない（[ADR-0127](../../../documents/adr/0127-drop-concept-clusters.md)）
 - **文のモデルと画像のモデルの近さを、足したり比べたりしない。** 目盛りが違う。2つ以上の対象を一緒に並べるときは対象の中の順位から作る（RRF）。下限も別に持つ（[ADR-0123](../../../documents/adr/0123-image-search-with-a-second-model.md)）
 - **似た記録（`SimilarKyouID`）の起点は、検索条件を使わずに ID だけで探す**（`kyou_sort.go` の `findSimilarOrigin`）。探す範囲は、その利用者の保管場所だけ。結果の条件で起点まで絞ると「今年の記録から10年前を探す」ができない。無い・消した・ほかの利用者の記録は、どれも同じ「見つからない」で返し、区別を伝えない。比べるのは作成済みのベクトルだけで、モデルを読み込まない。守るテスト: `gkill_server_api/semantic_similar_test.go`（[ADR-0126](../../../documents/adr/0126-similar-records-are-a-search-condition.md)）
-- **プラグインの本文は、どのプラグインでも同じ決まりで扱い、`text` に入れる。** 画面で HTML として表示する記録（`find.IsBuiltinKyouDataType` が false）の、開いたときに見えている文字だけを使う。プラグイン名や class 名で処理を分けない。検索のときはプラグインと通信しない。一覧を1つでも取れなかったら（`readPluginRecords` の `isComplete`）、`plugin_contents.bin` から何も消さない —— 応答しないだけの記録を「無くなった」と扱うと、全部受け取り直しになる。取り出し方を変えたら `PluginExtractorVersion` を上げる（[ADR-0133](../../../documents/adr/0133-search-plugin-contents-as-displayed.md)）
+- **プラグインの本文は、どのプラグインでも同じ決まりで扱い、文は `text`、`data:` で埋め込まれた画像は `image` に入れる。** 画面で HTML として表示する記録（`find.IsBuiltinKyouDataType` が false）の、開いたときに見えている文字だけを使う。プラグイン名や class 名で処理を分けない。検索のときはプラグインと通信しない。画像は閉じた `<details>` の中も使い、`https://` などの画像は取りに行かない（[ADR-0135](../../../documents/adr/0135-search-images-embedded-in-plugin-contents.md)）。一覧を1つでも取れなかったら（`readPluginRecords` の `isComplete`）、`plugin_contents.bin` から何も消さない —— 応答しないだけの記録を「無くなった」と扱うと、全部受け取り直しになる。取り出し方を変えたら `PluginExtractorVersion` を上げる（[ADR-0133](../../../documents/adr/0133-search-plugin-contents-as-displayed.md)）
 - **ファイルの場所（絶対パス）は、`isTrustedLocalRequest` の要求にだけ返す。** 中身を開くのは `generate_semantic_cache` の側で、サーバは開かない（[ADR-0125](../../../documents/adr/0125-search-inside-files.md)）
 - **意味検索の利用者ごとのロック（`userState.mu`）を持ったまま、ファイルの `Stat`・DB の読み込み・全部の記録との比較をしない**（その利用者の検索が全部待つ）。ロックの外でベクトルを読むときは `vectorStore.snapshot()`。対応表を共有したまま読むと、書き込みと重なった瞬間にサーバごと終了する（`recover` で防げない）
 - 守るテスト: `gkill_server_api/semantic_search_test.go`・`semantic_files_test.go`・`semantic_plugin_test.go`・`semantic_search/vector_store_test.go`・`select_matches_test.go`・`semantic/model_test.go`（PyTorch の出力と一致すること）。経緯は [ADR-0118](../../../documents/adr/0118-semantic-search-runs-in-process.md)
@@ -338,6 +338,7 @@ Web クライアント側は生成せず、`gkill-api.test.ts`「endpoint addres
 - [ADR-0117 検索の後半の処理とプラグインの読み取りを、返る記録を変えずに減らす](../../../documents/adr/0117-narrow-reads-without-changing-results.md)
 - [ADR-0131 全タグの読み取りは要る列だけにし、記録に付ける打刻は期間に重なるものだけを読む](../../../documents/adr/0131-read-only-needed-tag-columns-and-timeis-range.md)
 - [ADR-0133 プラグインの本文は、開いたときに見えている文字を意味検索の対象にする](../../../documents/adr/0133-search-plugin-contents-as-displayed.md)
+- [ADR-0135 プラグインの本文に埋め込まれた画像も意味検索の対象にする](../../../documents/adr/0135-search-images-embedded-in-plugin-contents.md)
 - [ADR-0801 性能判定は allocs で（ns/op ではなく）](../../../documents/adr/0801-perf-judge-by-allocs-not-ns-op.md)
 - [ADR-1001 ログレベルは事象の重さで決める](../../../documents/adr/1001-log-level-by-severity.md)
 - [ADR-0201 追記専用 DAO](../../../documents/adr/0201-append-only-dao.md)

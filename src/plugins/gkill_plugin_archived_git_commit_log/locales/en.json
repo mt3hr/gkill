@@ -1,5 +1,5 @@
 {
-    "CONFIG_COMMENT": "Write in source_dirs the actual paths of zips that hold Git repositories, or the folders where those zips are. The wildcards * ** ? [], a leading ~ and environment variables (such as $HOME) can be used. A folder is scanned recursively for *.zip. Zips are not extracted; only the .git inside is read (a zip without .git is skipped). One zip may hold several repositories. max_git_dir_mb is the upper limit (MB) of the total size of one repository's .git; larger ones are not read. Write the display language (ja / en / zh / ko / es / fr / de) in language; without it the OS language is used. Edits take effect from the next search (no need to restart gkill). Keys starting with _ are only explanations and can be deleted.",
+    "CONFIG_COMMENT": "Write in source_dirs the actual paths of zips that hold Git repositories, or the folders where those zips are. The wildcards * ** ? [], a leading ~ and environment variables (such as $GKILL_USER_DATA (this user's data folder), $HOME) can be used. A folder is scanned recursively for *.zip. Zips are not extracted; only the .git inside is read (a zip without .git is skipped). One zip may hold several repositories. max_git_dir_mb is the upper limit (MB) of the total size of one repository's .git; larger ones are not read. Write the display language (ja / en / zh / ko / es / fr / de) in language; without it the OS language is used. Edits take effect from the next search (no need to restart gkill). Keys starting with _ are only explanations and can be deleted.",
     "CONFIG_TITLE": "Archived Git commit log plugin",
     "PROGRESS_UNIT_REPOS": "repositories",
     "STAT_TARGET_REPOS": "Target repositories",
@@ -27,5 +27,6 @@
     "CONTENT_STATS_ERROR": "Could not count the lines: {error}",
     "CONTENT_CHANGED_FILES": "Changed files {count}",
     "CONTENT_SOURCES": "Sources {count}",
-    "CONTENT_NOT_FOUND": "This commit is not in the cache. It is still being imported, or its zip has been removed from the settings."
+    "CONTENT_NOT_FOUND": "This commit is not in the cache. It is still being imported, or its zip has been removed from the settings.",
+    "DATA_GUIDE": "Zip the folder of a Git repository you no longer use, including its .git folder, and put the ZIP in the folder above.\nIts commits are read without extracting it."
 }

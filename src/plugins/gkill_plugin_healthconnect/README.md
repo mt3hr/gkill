@@ -56,12 +56,14 @@ $GKILL_HOME/plugins/{userID}/gkill_plugin_healthconnect/
 ### 3. 取り込み元のフォルダを指定する
 
 ヘルスコネクトの設定の「データの書き出し」で ZIP を作り、**展開せずそのまま**置く。
-`config.json` の `source_dirs` にそのフォルダを書く（設定画面からも編集できる）。デフォルトは `~/Kyou/HealthConnect_*`。
+`config.json` の `source_dirs` にそのフォルダを書く（設定画面からも編集できる）。デフォルトは `$GKILL_USER_DATA/HealthConnect` と `$GKILL_USER_DATA/HealthConnect_*`。
+`$GKILL_USER_DATA` はその利用者のデータのフォルダ（デフォルトでは `$GKILL_HOME/datas/{userID}`）で、`HealthConnect` のフォルダはプラグインが作る。
 
 ```json
 {
   "source_dirs": [
-    "~/Kyou/HealthConnect_*"
+    "$GKILL_USER_DATA/HealthConnect",
+    "$GKILL_USER_DATA/HealthConnect_*"
   ]
 }
 ```

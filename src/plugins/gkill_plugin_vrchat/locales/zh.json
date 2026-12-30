@@ -7,7 +7,7 @@
     "RECORD_VIDEO": "视频",
     "RECORD_VIDEO_IN_WORLD": "视频（{world}）",
     "RECORD_VIDEO_DESCRIPTION": "播放的世界：{world}",
-    "CONFIG_COMMENT": "在 source_dirs 中填写包含 VRChat 输出日志（output_log_*.txt）的文件夹或文件路径。可以使用 * ** ? [] 通配符、开头的 ~ 和环境变量（如 $HOME）。指定文件夹时会递归扫描并查找 output_log_*.txt。VRChat 会在几天后删除旧日志，如果已移动到其他位置，请把该位置也写上。即使同一日志存在于多个位置（移动的副本和原文件），一次启动也只计为一次。留空则读取 VRChat 的默认输出位置。在 language 中填写显示语言（ja / en / zh / ko / es / fr / de），不填则跟随操作系统语言。编辑从下一次搜索开始生效（无需重启 gkill）。以 _ 开头的键仅为说明，可以删除。",
+    "CONFIG_COMMENT": "在 source_dirs 中填写包含 VRChat 输出日志（output_log_*.txt）的文件夹或文件路径。可以使用 * ** ? [] 通配符、开头的 ~ 和环境变量（如 $GKILL_USER_DATA（该用户的数据文件夹）、$HOME）。指定文件夹时会递归扫描并查找 output_log_*.txt。VRChat 会在几天后删除旧日志，如果已移动到其他位置，请把该位置也写上。即使同一日志存在于多个位置（移动的副本和原文件），一次启动也只计为一次。留空则读取 VRChat 的默认输出位置。在 language 中填写显示语言（ja / en / zh / ko / es / fr / de），不填则跟随操作系统语言。编辑从下一次搜索开始生效（无需重启 gkill）。以 _ 开头的键仅为说明，可以删除。",
     "CONFIG_TITLE": "VRChat 日志插件",
     "PROGRESS_UNIT_FILES": "个文件",
     "PROGRESS_FOLDING_NOTE": "等待重建的启动 {count} 次",
@@ -30,5 +30,6 @@
     "STATUS_LOADED": "已读取 **{count} 条**",
     "STATUS_NOT_LOADED": "尚未读取。",
     "STATUS_NOT_LOADED_HINT_SOURCE": "请在下方的「设置」中指定包含 VRChat 输出日志（output_log_*.txt）的文件夹。",
-    "STATUS_NOT_LOADED_HINT_BACKGROUND": "导入在后台进行，因此刚指定后可能为 0 条。"
+    "STATUS_NOT_LOADED_HINT_BACKGROUND": "导入在后台进行，因此刚指定后可能为 0 条。",
+    "DATA_GUIDE": "无需任何操作：会自动读取本机的 VRChat 记录（~/AppData/LocalLow/VRChat/VRChat）。\n如果还想读取其他电脑的记录，请将其副本放入上面的文件夹。"
 }

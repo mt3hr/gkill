@@ -14,7 +14,7 @@
     "IDE_CONTEXT_ACTIVE": "🖥 Contexte de l'IDE (Active : {active})",
     "IDE_CONTEXT_TABS": "🖥 Contexte de l'IDE ({count} onglets)",
     "BROWSER_CONTEXT": "🌐 Contexte du navigateur",
-    "CONFIG_COMMENT": "Indiquez dans source_dirs les dossiers ou fichiers contenant les journaux de session de Codex (rollout JSONL). Les jokers * ** ? [], un ~ initial et les variables d'environnement (comme $HOME) sont utilisables. Un dossier est parcouru récursivement à la recherche de rollout-*.jsonl. Si vous indiquez aussi session_index.jsonl, les noms des fils sont affichés. Laissez vide pour lire ~/.codex/sessions. subagent_mode vaut \"fold\" (par défaut : les conversations des sous-agents sont repliées dans la réponse du parent) ou \"own_kyou\" (les sous-agents deviennent aussi des Kyou distincts). scan_workers est le nombre de fichiers lus en même temps ; 0 signifie automatique. Indiquez dans language la langue d'affichage (ja / en / zh / ko / es / fr / de) ; sans elle, la langue du système est utilisée. Les modifications s'appliquent dès la prochaine recherche (inutile de redémarrer gkill). Les clés commençant par _ ne sont que des explications et peuvent être supprimées.",
+    "CONFIG_COMMENT": "Indiquez dans source_dirs les dossiers ou fichiers contenant les journaux de session de Codex (rollout JSONL). Les jokers * ** ? [], un ~ initial et les variables d'environnement (comme $GKILL_USER_DATA (le dossier de données de cet utilisateur), $HOME) sont utilisables. Un dossier est parcouru récursivement à la recherche de rollout-*.jsonl. Si vous indiquez aussi session_index.jsonl, les noms des fils sont affichés. Laissez vide pour lire ~/.codex/sessions. subagent_mode vaut \"fold\" (par défaut : les conversations des sous-agents sont repliées dans la réponse du parent) ou \"own_kyou\" (les sous-agents deviennent aussi des Kyou distincts). scan_workers est le nombre de fichiers lus en même temps ; 0 signifie automatique. Indiquez dans language la langue d'affichage (ja / en / zh / ko / es / fr / de) ; sans elle, la langue du système est utilisée. Les modifications s'appliquent dès la prochaine recherche (inutile de redémarrer gkill). Les clés commençant par _ ne sont que des explications et peuvent être supprimées.",
     "CONFIG_TITLE": "Plugin des journaux de discussion Codex",
     "PROGRESS_UNIT_FILES": "fichiers",
     "PROGRESS_FOLDING_NOTE": "{count} groupes en attente de repli",
@@ -42,5 +42,6 @@
     "STATUS_LOADED": "**{count} enregistrements** chargés",
     "STATUS_NOT_LOADED": "Rien n'a encore été chargé.",
     "STATUS_NOT_LOADED_HINT_SOURCE": "Indiquez dans « Paramètres » ci-dessous le dossier contenant les journaux de session de Codex (rollout JSONL).",
-    "STATUS_NOT_LOADED_HINT_BACKGROUND": "L'importation se fait en arrière-plan ; juste après le réglage, il peut y avoir 0 enregistrement."
+    "STATUS_NOT_LOADED_HINT_BACKGROUND": "L'importation se fait en arrière-plan ; juste après le réglage, il peut y avoir 0 enregistrement.",
+    "DATA_GUIDE": "Rien à faire : les journaux de Codex de ce PC (~/.codex/sessions) sont lus automatiquement.\nPour lire aussi ceux d’un autre PC, placez-en une copie dans le dossier ci-dessus."
 }

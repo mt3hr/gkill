@@ -1,5 +1,5 @@
 {
-    "CONFIG_COMMENT": "source_dirs에 Google Takeout ZIP을 둔 폴더나 ZIP 자체의 경로를 적습니다. ZIP은 압축을 풀지 마세요(압축을 푼 폴더는 읽지 않습니다). * ** ? [] 와일드카드, 맨 앞의 ~, 환경 변수($HOME 등)를 쓸 수 있습니다. 폴더를 지정하면 재귀적으로 *.zip을 찾고, ZIP 안의 '내 활동' → 'Gemini 앱'의 JSON을 읽습니다. Takeout에서는 '내 활동'을 선택하고 '여러 형식'에서 '활동 기록'을 JSON으로 바꿔 내보내세요(최상위의 'Gemini'에는 대화가 들어 있지 않습니다). 비워 두면 이 플러그인의 폴더를 봅니다. language에는 표시 언어(ja / en / zh / ko / es / fr / de)를 적습니다. 없으면 OS 언어를 따릅니다. 수정은 다음 검색부터 반영됩니다(gkill 재시작 불필요). _로 시작하는 키는 설명용이므로 지워도 됩니다.",
+    "CONFIG_COMMENT": "source_dirs에 Google Takeout ZIP을 둔 폴더나 ZIP 자체의 경로를 적습니다. ZIP은 압축을 풀지 마세요(압축을 푼 폴더는 읽지 않습니다). * ** ? [] 와일드카드, 맨 앞의 ~, 환경 변수($GKILL_USER_DATA(이 사용자의 데이터 폴더), $HOME 등)를 쓸 수 있습니다. 폴더를 지정하면 재귀적으로 *.zip을 찾고, ZIP 안의 '내 활동' → 'Gemini 앱'의 JSON을 읽습니다. Takeout에서는 '내 활동'을 선택하고 '여러 형식'에서 '활동 기록'을 JSON으로 바꿔 내보내세요(최상위의 'Gemini'에는 대화가 들어 있지 않습니다). 비워 두면 기본 위치와 이 플러그인의 폴더를 봅니다. language에는 표시 언어(ja / en / zh / ko / es / fr / de)를 적습니다. 없으면 OS 언어를 따릅니다. 수정은 다음 검색부터 반영됩니다(gkill 재시작 불필요). _로 시작하는 키는 설명용이므로 지워도 됩니다.",
     "CONFIG_TITLE": "Gemini 대화 기록 플러그인",
     "PROGRESS_UNIT_EXCHANGES": "개 주고받기",
     "STAT_ACTIVITY_FILES": "ZIP 안의 활동 파일 수",
@@ -11,7 +11,7 @@
     "NOTICE_SOURCE_PROBLEMS": "스캔 중 발견된 문제:",
     "FORM_SOURCE_DIRS_LABEL": "가져올 위치(한 줄에 하나. Google Takeout ZIP을 둔 폴더 또는 ZIP 자체. 와일드카드 가능. 저장하면 다음 검색부터 반영됩니다)",
     "NOTE_MATCHED": "일치한 폴더는 재귀적으로 탐색해 `*.zip`을 찾고, ZIP 안의 `My Activity/Gemini Apps/`(한국어 계정에서는 '내 활동/Gemini 앱') 아래의 JSON을 읽습니다(폴더 이름과 파일 이름이 계정의 언어로 번역되므로 이름이 아니라 위치와 내용으로 구별합니다). ZIP을 직접 지정해도 됩니다. **ZIP은 압축을 풀지 마세요**(압축을 푼 폴더는 읽지 않습니다)",
-    "NOTE_EMPTY_MEANS_PLUGIN_DIR": "키를 생략하거나 비워 두면 이 플러그인의 폴더를 봅니다.",
+    "NOTE_EMPTY_MEANS_PLUGIN_DIR": "키를 생략하거나 비워 두면 `$GKILL_USER_DATA/GoogleTakeout`, `$GKILL_USER_DATA/GoogleTakeout_*`와 이 플러그인의 폴더를 봅니다.",
     "STATUS_LOADED": "메시지 **{messages}건**(대화 {conversations}건)을 읽어 들였습니다",
     "STATUS_LOADED_UPDATE_HINT": "데이터를 갱신하려면 Google Takeout에서 다시 내보내고 새 ZIP을 두세요(예전 ZIP을 남겨 두어도 같은 주고받기는 새 쪽만 사용합니다).",
     "STATUS_NOT_LOADED": "아직 아무것도 읽어 들이지 않았습니다.",
@@ -30,5 +30,6 @@
     "ERROR_READ_ENTRY": "{path}을(를) 읽지 못했습니다",
     "ERROR_PARSE_ENTRY": "{path}을(를) 해석하지 못했습니다",
     "RECORD_SENDER_HUMAN": "나",
-    "RECORD_ATTACHMENTS_FOLD": "📎 첨부·메모 ({count})"
+    "RECORD_ATTACHMENTS_FOLD": "📎 첨부·메모 ({count})",
+    "DATA_GUIDE": "1. https://takeout.google.com 을 열고 \"모두 선택 해제\"를 누릅니다\n2. \"내 활동\"을(를) 선택하고 내보내기를 만듭니다\n   \"Gemini 앱\"만 포함하고, \"여러 형식\"에서 활동 기록을 JSON으로 바꿉니다\n3. 받은 ZIP을 압축을 풀지 말고 그대로 위 폴더에 넣습니다"
 }

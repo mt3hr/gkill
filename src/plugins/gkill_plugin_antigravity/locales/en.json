@@ -1,5 +1,5 @@
 {
-    "CONFIG_COMMENT": "Write in source_dirs the folders or files that hold Antigravity chat logs. The wildcards * ** ? [], a leading ~ and environment variables (such as $HOME) can be used. Only transcript_full.jsonl and conversation_summaries.db are read; a folder is scanned recursively for them. The conversation ID is in the folder name, not the file name, so keep transcript_full.jsonl inside its conversation ID folder. If conversation_summaries.db is listed too, conversation titles and project names are shown. Leave it empty to read ~/.gemini/antigravity. Write the display language (ja / en / zh / ko / es / fr / de) in language; without it the OS language is used. Edits take effect from the next search (no need to restart gkill). Keys starting with _ are only explanations and can be deleted.",
+    "CONFIG_COMMENT": "Write in source_dirs the folders or files that hold Antigravity chat logs. The wildcards * ** ? [], a leading ~ and environment variables (such as $GKILL_USER_DATA (this user's data folder), $HOME) can be used. Only transcript_full.jsonl and conversation_summaries.db are read; a folder is scanned recursively for them. The conversation ID is in the folder name, not the file name, so keep transcript_full.jsonl inside its conversation ID folder. If conversation_summaries.db is listed too, conversation titles and project names are shown. Leave it empty to read ~/.gemini/antigravity. Write the display language (ja / en / zh / ko / es / fr / de) in language; without it the OS language is used. Edits take effect from the next search (no need to restart gkill). Keys starting with _ are only explanations and can be deleted.",
     "CONFIG_TITLE": "Antigravity chat log plugin",
     "PROGRESS_UNIT_CONVERSATIONS": "conversations",
     "STAT_TARGET_FILES": "Target files",
@@ -13,7 +13,7 @@
     "NOTE_MATCHED": "Matching folders are scanned recursively, and matching files are used as they are",
     "NOTE_READ_FILES": "Only `{transcript}` (the conversation itself) and `{summaries}` (conversation titles and project names; optional) are read.",
     "NOTE_COPIES": "`{truncated}` and the contents of `chunks` folders are copies of the same conversations, so they are not read.",
-    "NOTE_DEFAULT": "If the key is omitted or empty, `~/.gemini/antigravity` is used.",
+    "NOTE_DEFAULT": "If the key is omitted or empty, `{dir}` is used.",
     "STATUS_LOADED": "Loaded **{count} records**",
     "STATUS_NOT_LOADED": "Nothing has been loaded yet.",
     "STATUS_NOT_LOADED_HINT_SOURCE": "Specify the folder that holds Antigravity chat logs in “Settings” below.",
@@ -32,5 +32,6 @@
     "RECORD_NOTICE_CONVERSATION_HISTORY": "Carried-over conversation history",
     "RECORD_NOTICE_EPHEMERAL": "Ephemeral message",
     "RECORD_NOTICE_ERROR": "Error",
-    "RECORD_NOTICE_TOOL_ERROR": "Tool error"
+    "RECORD_NOTICE_TOOL_ERROR": "Tool error",
+    "DATA_GUIDE": "Nothing to do: the Antigravity logs on this PC (~/.gemini/antigravity) are read automatically.\nTo read logs from another PC too, put a copy of them in the folder above.\n(Copy the per-conversation folders as they are, without renaming them.)"
 }

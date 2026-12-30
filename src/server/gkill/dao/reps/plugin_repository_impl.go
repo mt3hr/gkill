@@ -97,6 +97,8 @@ type pluginRepositoryImpl struct {
 	userID    string // gkillユーザID
 	pluginDir string // $GKILL_HOME/plugins/{userID}/{pluginName}/
 	manifest  gkill_plugin.PluginManifest
+	// userDataDir は利用者のデータのフォルダを返す（起動のたびに呼ぶ）。nil なら渡さない
+	userDataDir func() string
 
 	proc *pluginProcess // nil = 未起動
 
@@ -162,14 +164,15 @@ var _ PluginRepository = (*pluginRepositoryImpl)(nil)
 var _ pluginIndexSource = (*pluginRepositoryImpl)(nil)
 
 // NewPluginRepository はプラグインリポジトリを作成する。
-// プロセスは初回クエリ時に遅延起動する。
-func NewPluginRepository(userID string, pluginDir string, manifest gkill_plugin.PluginManifest) PluginRepository {
+// プロセスは初回クエリ時に遅延起動する。userDataDir は起動のたびに呼び、環境変数 GKILL_USER_DATA で渡す（nil なら渡さない）。
+func NewPluginRepository(userID string, pluginDir string, manifest gkill_plugin.PluginManifest, userDataDir func() string) PluginRepository {
 	rep := &pluginRepositoryImpl{
-		callSlot:   make(chan struct{}, 1),
-		userID:     userID,
-		pluginDir:  pluginDir,
-		manifest:   manifest,
-		stderrRing: newPluginStderrRing(),
+		callSlot:    make(chan struct{}, 1),
+		userID:      userID,
+		pluginDir:   pluginDir,
+		manifest:    manifest,
+		userDataDir: userDataDir,
+		stderrRing:  newPluginStderrRing(),
 	}
 	// providesがgpslogだけのプラグインには索引を作らない。
 	// 索引の材料は型別データと付随データで、GPSログはどちらでもないため
@@ -321,6 +324,11 @@ func (p *pluginRepositoryImpl) ensureStarted() error {
 		"--gkill-user-id", p.userID,
 		"--gkill-protocol-version", p.manifest.ProtocolVersion,
 	)
+	userDataDir := ""
+	if p.userDataDir != nil {
+		userDataDir = p.userDataDir()
+	}
+	cmd.Env = PluginProcessEnv(userDataDir)
 
 	stdin, err := cmd.StdinPipe()
 	if err != nil {

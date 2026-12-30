@@ -50,7 +50,8 @@ $GKILL_HOME/caches/plugin_cache/{userID}/gkill_plugin_claudecode/cache.db
 
 プラグインの初回起動時に、`manifest.json` と同じフォルダに `config.json` が
 **自動生成される**。これを編集してデータソースを指定する。既存ファイルは上書きされない。
-デフォルト値は `~/.claude/projects` なので、デフォルトの場所で足りるなら触らなくてよい。
+デフォルトは Claude Code の書き出し先（`~/.claude/projects`）と `$GKILL_USER_DATA/ClaudeCode`・`$GKILL_USER_DATA/ClaudeCode_*` なので、この場所で足りるなら触らなくてよい。
+`$GKILL_USER_DATA` はその利用者のデータのフォルダ（デフォルトでは `$GKILL_HOME/datas/{userID}`）で、`ClaudeCode` のフォルダはプラグインが作る。ほかの端末のログをコピーして置くのに使う。
 
 ```json
 {

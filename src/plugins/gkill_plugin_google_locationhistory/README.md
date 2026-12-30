@@ -38,16 +38,17 @@ $GKILL_HOME/plugins/{userID}/gkill_plugin_google_locationhistory/
 ### 3. 取り込み元のフォルダを指定する
 
 **Google Takeout の ZIP は展開せず、そのままフォルダに置く。**
+`$GKILL_USER_DATA` はその利用者のデータのフォルダ（デフォルトでは `$GKILL_HOME/datas/{userID}`）で、`GoogleTakeout` のフォルダはプラグインが作る（fitbit・位置情報・Gemini で共通）。
 
 ```
-~/Kyou/GoogleTakeout_<端末>_<日付>/
+$GKILL_USER_DATA/GoogleTakeout/        ← または GoogleTakeout_<端末>_<日付>/
   takeout-20240310T000000Z-1-001.zip
   takeout-20240310T000000Z-1-002.zip   ← 分割されていればそのまま並べる
 ```
 
 ```json
 {
-  "source_dirs": ["~/Kyou/GoogleTakeout_*"],
+  "source_dirs": ["$GKILL_USER_DATA/GoogleTakeout", "$GKILL_USER_DATA/GoogleTakeout_*"],
   "accuracy_max_meters": 100,
   "sources": [],
   "include_fitbit_gps": true,

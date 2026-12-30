@@ -73,7 +73,7 @@ $GKILL_HOME/plugins/{userID}/gkill_plugin_archived_git_commit_log/
 
 | キー | 意味 |
 |---|---|
-| `source_dirs` | スキャン対象。配列でも改行区切りの文字列でもよい。`*` `**` `?` `[]` のワイルドカード、先頭の `~`、環境変数（`$HOME` など）が使える。zip の実パスはその zip だけを、フォルダは配下の `*.zip` を再帰的に読む。デフォルトは空 |
+| `source_dirs` | スキャン対象。配列でも改行区切りの文字列でもよい。`*` `**` `?` `[]` のワイルドカード、先頭の `~`、環境変数（`$HOME` など）が使える。zip の実パスはその zip だけを、フォルダは配下の `*.zip` を再帰的に読む。デフォルトは `$GKILL_USER_DATA/ArchivedGit` と `$GKILL_USER_DATA/ArchivedGit_*`（`$GKILL_USER_DATA` はその利用者のデータのフォルダ（デフォルトでは `$GKILL_HOME/datas/{userID}`）で、`ArchivedGit` のフォルダはプラグインが作る）。空にしても同じ場所を見る |
 | `max_git_dir_mb` | 1リポジトリの `.git` の合計サイズの上限（MB）。超えるものは読まず、設定画面に理由を出す。デフォルト 256 |
 | `language` | 設定画面・本文 HTML の言語（`ja` / `en` / `zh` / `ko` / `es` / `fr` / `de`）。無い・対応外なら OS の言語（OS が7言語外なら英語）。設定画面でも選べる。訳すのは見出しなどの文言だけで、記録の ID・rep 名・コミットメッセージは変わらない |
 

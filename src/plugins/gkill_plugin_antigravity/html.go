@@ -57,7 +57,7 @@ func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats, s
 				tr(lang, "NOTE_MATCHED"),
 				tr(lang, "NOTE_READ_FILES", "transcript", transcriptFileName, "summaries", summariesFileName),
 				tr(lang, "NOTE_COPIES", "truncated", truncatedTranscriptFileName),
-				tr(lang, "NOTE_DEFAULT"),
+				tr(lang, "NOTE_DEFAULT", "dir", strings.Join(defaultSourceDirs(), ", ")),
 			)},
 		},
 	}

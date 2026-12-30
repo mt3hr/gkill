@@ -20,6 +20,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
+	"github.com/mt3hr/gkill/src/server/gkill/dao"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/account"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/migration"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
@@ -56,6 +57,8 @@ var (
 	setupPluginLang  string
 	// setupPluginArchive は --plugin_archive_sources（on / off / ""）
 	setupPluginArchive string
+	// setupPluginGuideFile は --plugin_guide_file（データの入れ方の説明の書き出し先）
+	setupPluginGuideFile string
 )
 
 // SetupCmd は Windows インストーラーがファイルをコピーしたあとの手順を、決まった順で全部行う。
@@ -65,7 +68,8 @@ var (
 //  3. 同梱プラグインを揃える（サーバが止まっているうちに。動いていると exe を上書きできない）
 //  4. タスクを起動し、サーバが応答するまで待つ
 //  5. アカウントを作る（quick は、一般の利用者がもういれば作らない。起動中のサーバの既存 API を呼び出す HTTP クライアント。DB は直接書かない）
-//  6. AI アプリへの登録（--ai_clients を渡されたときだけ。ai_clients.go。ADR-1005）
+//  6. プラグインの取り込み元のフォルダを作る（利用者を作り終えてから。先にあると、サーバが新しい利用者の初期化を止める。ADR-0327）
+//  7. AI アプリへの登録（--ai_clients を渡されたときだけ。ai_clients.go。ADR-1005）
 //
 // どれも何度実行しても同じ結果になり、修復・更新ではインストールと同じ手順をもう一度通す。順序はここ（Go）が持ち、インストーラーの Pascal には持たせない。
 // documents/adr/1004-windows-installer-is-inno-setup-over-subcommands.md
@@ -113,23 +117,25 @@ var SetupCmd = &cobra.Command{
 			}
 		}
 		err = runSetup(cmd.Context(), setupRunOptions{
-			Account:         setupAccount,
-			AccountFile:     setupAccountFile,
-			Plugins:         plugins,
-			PluginsFrom:     from,
-			PluginLanguage:  pluginLanguage,
-			InitPluginConf:  runPluginInitConfig,
-			PluginArchive:   pluginArchiveSources,
-			PrintPluginConf: runPluginPrintConfig,
-			HomeDir:         gkillHomeDir,
-			ConfigDir:       configDir,
-			Autostart:       controller,
-			Migrate:         defaultSetupMigrate(gkillHomeDir, configDir),
-			WaitServer:      waitLocalServer(configDir, setupServerWaitTimeout),
-			NewPassword:     newRandomPassword,
-			WindowsUser:     currentWindowsUserName,
-			IssueAdminSess:  issueLocalAdminSession,
-			AIClients:       aiClients,
+			Account:           setupAccount,
+			AccountFile:       setupAccountFile,
+			Plugins:           plugins,
+			PluginsFrom:       from,
+			PluginLanguage:    pluginLanguage,
+			InitPluginConf:    runPluginInitConfig,
+			PluginArchive:     pluginArchiveSources,
+			PrintPluginConf:   runPluginPrintConfig,
+			PreparePluginData: runPluginPrepareDataFolder,
+			PluginGuideFile:   setupPluginGuideFile,
+			HomeDir:           gkillHomeDir,
+			ConfigDir:         configDir,
+			Autostart:         controller,
+			Migrate:           defaultSetupMigrate(gkillHomeDir, configDir),
+			WaitServer:        waitLocalServer(configDir, setupServerWaitTimeout),
+			NewPassword:       newRandomPassword,
+			WindowsUser:       currentWindowsUserName,
+			IssueAdminSess:    issueLocalAdminSession,
+			AIClients:         aiClients,
 		}, os.Stdout)
 		if err != nil {
 			// インストーラーは出力を画面に出す。ログファイルだけに書くと、失敗の理由が誰にも見えない
@@ -176,6 +182,7 @@ func init() {
 	SetupCmd.Flags().StringVar(&setupComponents, "components", "", "インストーラーで選ばれたコンポーネント（WizardSelectedComponents のまま。plugins\\<名前> だけを取り出し、選ばれたとおりにする）")
 	SetupCmd.Flags().StringVar(&setupPluginLang, "plugin_language", "", "同梱プラグインの表示の言語（ja / en / zh / ko / es / fr / de）。置いたプラグインの config.json に language が無いときだけ書く（あれば利用者の選択を残す）。省略すると書かない")
 	SetupCmd.Flags().StringVar(&setupPluginArchive, "plugin_archive_sources", "", "ログを読む同梱プラグインに、取り込み元のログをプラグインのフォルダへ保管させるか（on / off）。置いたプラグインのうち対応するものの config.json の archive_sources を上書きする。省略すると書かない（雛形のデフォルトはオン）")
+	SetupCmd.Flags().StringVar(&setupPluginGuideFile, "plugin_guide_file", "", "置いた同梱プラグインのデータの入れ方の説明を書き出すファイル（UTF-8。インストーラーが最後の画面に出す）。省略すると書かない")
 	SetupCmd.Flags().StringVar(&setupPluginsFrom, "plugins_from", "", "同梱プラグインのフォルダ（デフォルトはこの exe の隣の plugins/）")
 	SetupCmd.Flags().StringVar(&setupAIClients, "ai_clients", "", "MCP サーバを登録する AI アプリ（ai_clients の --clients と同じ名前のカンマ区切り）。渡すと、選ばなかったアプリからは gkill が書いたままの設定項目を外す。省略すると何も変えない")
 	SetupCmd.Flags().StringVar(&setupAIKind, "ai_kind", "read", "AI に許す操作: read（読み取りだけ） / readwrite（読み書き）")
@@ -222,6 +229,10 @@ type setupRunOptions struct {
 	PluginArchive string
 	// PrintPluginConf はプラグインのデフォルトの config.json を読む（--gkill-print-config。保管に対応するかを見る）
 	PrintPluginConf printPluginConfigFunc
+	// PreparePluginData はプラグインに取り込み元のフォルダを作らせる（--gkill-prepare-data-folder）
+	PreparePluginData preparePluginDataFolderFunc
+	// PluginGuideFile はデータの入れ方の説明を書き出すファイル（"" なら書かない）
+	PluginGuideFile string
 
 	Autostart setupAutostart
 	// Migrate はデータの形式の移行（手順1の migrate と同じ）
@@ -320,7 +331,8 @@ func runSetup(ctx context.Context, opts setupRunOptions, out io.Writer) error {
 	}
 
 	fmt.Fprintln(out, "== プラグイン")
-	if err := setupPluginsForUser(ctx, opts, pluginUserID, out); err != nil {
+	bundledPlugins, installedPlugins, err := setupPluginsForUser(ctx, opts, pluginUserID, out)
+	if err != nil {
 		return err
 	}
 
@@ -341,6 +353,19 @@ func runSetup(ctx context.Context, opts setupRunOptions, out io.Writer) error {
 			return err
 		}
 		userID = input.UserID
+	}
+
+	if len(installedPlugins) != 0 && opts.PreparePluginData != nil {
+		fmt.Fprintln(out, "== プラグインのデータのフォルダ")
+		userDataDir := dao.UserDataDirIn(endpoint.UserDataDirectory, userID)
+		guide := preparePluginDataFolders(ctx, pluginUserDirIn(opts.HomeDir, userID), userID, userDataDir, bundledPlugins, installedPlugins, opts.PluginLanguage, opts.PreparePluginData, out)
+		// 入れ替えるだけ（keep）のときは、もう使っている利用者なので説明を出さない
+		if opts.PluginGuideFile != "" && guide != "" && !opts.Plugins.Keep {
+			// 説明を出せないだけなので、setup は止めない（設定画面でも見られる）
+			if err := writePluginGuideFile(opts.PluginGuideFile, guide); err != nil {
+				fmt.Fprintln(out, err)
+			}
+		}
 	}
 
 	var aiErr error
@@ -546,24 +571,25 @@ func soleGeneralUserID(generalUserIDs []string) (string, error) {
 }
 
 // setupPluginsForUser は利用者のフォルダの同梱プラグインを --plugins に揃える。利用者が決まらない keep は何もしない。
-func setupPluginsForUser(ctx context.Context, opts setupRunOptions, userID string, out io.Writer) error {
+// 同梱プラグインの一覧と、置いた（入れ替えた）ものの名前を返す。
+func setupPluginsForUser(ctx context.Context, opts setupRunOptions, userID string, out io.Writer) ([]bundledPlugin, []string, error) {
 	if userID == "" {
 		fmt.Fprintln(out, "（入っている利用者が分からないので、プラグインは変更しません）")
-		return nil
+		return nil, nil, nil
 	}
 	if opts.Plugins.Keep {
 		if _, err := os.Stat(pluginUserDirIn(opts.HomeDir, userID)); errors.Is(err, os.ErrNotExist) {
 			fmt.Fprintln(out, "（入っているプラグインはありません）")
-			return nil
+			return nil, nil, nil
 		}
 	}
 	bundled, err := listBundledPlugins(opts.PluginsFrom)
 	if err != nil {
 		if opts.Plugins.Keep && errors.Is(err, os.ErrNotExist) {
 			fmt.Fprintln(out, "（同梱プラグインのフォルダがありません）")
-			return nil
+			return nil, nil, nil
 		}
-		return err
+		return nil, nil, err
 	}
 	userDir := pluginUserDirIn(opts.HomeDir, userID)
 	installed, removed, err := syncBundledPlugins(userDir, bundled, opts.Plugins)
@@ -580,7 +606,7 @@ func setupPluginsForUser(ctx context.Context, opts setupRunOptions, userID strin
 		setPluginArchiveSources(ctx, userDir, userID, bundled, installed, opts.PluginArchive == pluginArchiveSourcesOn,
 			opts.PluginLanguage, opts.InitPluginConf, opts.PrintPluginConf, out)
 	}
-	return err
+	return bundled, installed, err
 }
 
 func pluginUserDirIn(homeDir string, userID string) string {

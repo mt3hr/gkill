@@ -27,11 +27,6 @@ const (
 	configKeyExampleSourceDirs = "_example_source_dirs"
 )
 
-// defaultSourcePattern は Takeout を読む3本（fitbit / 位置情報 / Gemini）で共通のデフォルト。
-// 同じフォルダを3本が別々にスキャンするが、キャッシュDB・config.json・ログは
-// プラグイン名ごとに分かれているので干渉しない。
-const defaultSourcePattern = "~/Kyou/GoogleTakeout_*"
-
 // defaultConfig は config.json が無いときに書き出すデフォルト設定。
 // pluginDir に依存しない値にすること(--gkill-print-config から同じものを出すため)。
 //
@@ -45,10 +40,10 @@ func defaultConfigIn(lang string) sdk.Config {
 	return sdk.Config{
 		configKeyComment: tr(lang, "CONFIG_COMMENT"),
 		configKeyExampleSourceDirs: []string{
-			defaultSourcePattern,
+			"$GKILL_USER_DATA/GoogleTakeout_*",
 			"~/Downloads/takeout-*.zip",
 		},
-		configKeySourceDirs: []string{defaultSourcePattern},
+		configKeySourceDirs: defaultSourceDirs(),
 	}
 }
 
@@ -157,6 +152,8 @@ func main() {
 
 	sdk.Run(sdk.Handler{
 		RepName:          repName,
+		DataFolder:       dataFolder,
+		DataGuide:        dataGuide,
 		NewDefaultConfig: defaultConfig,
 
 		// 単独モード（gkill_server generate_plugin_cache）。常駐ビルダは起動せず、同期で1周する。

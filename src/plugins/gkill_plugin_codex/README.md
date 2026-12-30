@@ -61,7 +61,9 @@ $GKILL_HOME/plugins/{userID}/gkill_plugin_codex/
 {
   "source_dirs": [
     "~/.codex/sessions",
-    "~/.codex/session_index.jsonl"
+    "~/.codex/session_index.jsonl",
+    "$GKILL_USER_DATA/Codex",
+    "$GKILL_USER_DATA/Codex_*"
   ],
   "subagent_mode": "fold",
   "scan_workers": 0
@@ -70,7 +72,7 @@ $GKILL_HOME/plugins/{userID}/gkill_plugin_codex/
 
 | キー | 意味 |
 |---|---|
-| `source_dirs` | スキャン対象。配列でも改行区切りの文字列でもよい。`*` `**` `?` `[]` のワイルドカード、先頭の `~`、環境変数（`$HOME` など）が使える。空にすると `~/.codex/sessions` を見る |
+| `source_dirs` | スキャン対象。配列でも改行区切りの文字列でもよい。`*` `**` `?` `[]` のワイルドカード、先頭の `~`、環境変数（`$HOME` など）が使える。デフォルトは上の4つで、空にしても同じ場所を見る。`$GKILL_USER_DATA` はその利用者のデータのフォルダ（デフォルトでは `$GKILL_HOME/datas/{userID}`）で、`Codex` のフォルダはプラグインが作る |
 | `subagent_mode` | `fold`（デフォルト・サブエージェントの会話を親の応答にまとめる）か `own_kyou`（サブエージェントも独立した Kyou にする） |
 | `scan_workers` | 同時に読むファイル数。0 なら自動（CPU数の半分、最大4） |
 

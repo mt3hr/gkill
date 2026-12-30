@@ -25,7 +25,6 @@ const (
 
 // defaultConfig は config.json が無いときに書き出すデフォルト設定。
 // pluginDir に依存しない値にすること(--gkill-print-config から同じものを出すため)。
-// デフォルト値は defaultSourceDir() と同じ場所を ~ 表記で書く。
 //
 // 説明（_comment）は OS の言語で書く。language は書かない（無ければ OS の言語。インストーラーが入れるときは書き足す）。
 func defaultConfig() sdk.Config {
@@ -38,9 +37,10 @@ func defaultConfigIn(lang string) sdk.Config {
 		configKeyComment: tr(lang, "CONFIG_COMMENT"),
 		configKeyExampleSourceDirs: []string{
 			"~/.claude/projects",
+			"$GKILL_USER_DATA/ClaudeCode_*",
 			"D:/backup/ClaudeCode_*/**/*.jsonl",
 		},
-		configKeySourceDirs:         []string{"~/.claude/projects"},
+		configKeySourceDirs:         defaultSourceDirs(),
 		sdk.ConfigKeyArchiveSources: true,
 	}
 }
@@ -210,6 +210,8 @@ func main() {
 
 	sdk.Run(sdk.Handler{
 		RepName:          repName,
+		DataFolder:       dataFolder,
+		DataGuide:        dataGuide,
 		NewDefaultConfig: defaultConfig,
 
 		// 単独モード（gkill_server generate_plugin_cache）。常駐ビルダは起動せず、同期で1周する。

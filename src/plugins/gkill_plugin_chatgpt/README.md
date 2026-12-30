@@ -46,10 +46,10 @@ $GKILL_HOME/caches/plugin_cache/{userID}/gkill_plugin_chatgpt/cache.db
 ```json
 {
   "_comment": "書式の説明（読み飛ばされるので消してよい）",
-  "_example_source_dirs": ["~/Kyou/ChatGPT_*", "~/Downloads/chatgpt_export/*.zip"],
+  "_example_source_dirs": ["$GKILL_USER_DATA/ChatGPT", "~/Downloads/chatgpt_export/*.zip"],
   "source_dirs": [
-    "~/Kyou/ChatGPT_*",
-    "~/Downloads/export"
+    "$GKILL_USER_DATA/ChatGPT",
+    "$GKILL_USER_DATA/ChatGPT_*"
   ]
 }
 ```
@@ -61,7 +61,8 @@ $GKILL_HOME/caches/plugin_cache/{userID}/gkill_plugin_chatgpt/cache.db
   `*.zip` を探し、ZIP の中の `conversations-000.json` などの分割ファイル（無ければ `conversations.json`）を読む。ZIP を直接指定してもよい
 - 先頭の `~` と環境変数（`$HOME` など）を展開する
   （Windows サービスとして動かす場合は実行アカウントのホームになるため、絶対パスが確実）
-- `source_dirs` を空にすると、プラグインフォルダ直下を見る（従来どおりの配置）
+- デフォルトは上の2つ。`$GKILL_USER_DATA` はその利用者のデータのフォルダ（デフォルトでは `$GKILL_HOME/datas/{userID}`）で、`ChatGPT` のフォルダはプラグインが作る
+- `source_dirs` を空にすると、デフォルトの場所と、プラグインフォルダ直下を見る
 - `_` で始まるキーは書式の説明用。プラグインは読まないので消してよい
 - `language` は設定画面・本文表示の言語（`ja` `en` `zh` `ko` `es` `fr` `de`）。無ければ OS の言語（7言語のどれでもなければ英語）。
   設定画面の言語の欄からも変えられる。訳すのは画面の文言と送り手のラベルだけで、会話の本文とタイトルは書き出しのまま

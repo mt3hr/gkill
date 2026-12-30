@@ -48,7 +48,7 @@ func (s FileStatus) IsKnown() bool {
 
 // FileSegment は、ファイルの中の1か所。1つのファイルは何か所にも分かれる。
 type FileSegment struct {
-	// Target は TargetFile（文）か TargetImage（画像）。プラグインの本文なら TargetText
+	// Target は TargetFile（文）か TargetImage（画像）。プラグインの本文の文なら TargetText
 	Target Target
 	Key    string
 	// Locator は、元のファイルのどこか（page:3 / entry:a/b.txt / sheet:表1!A1:F40 / slide:2 / time:12.5。組み合わせは / でつなぐ）。
@@ -316,4 +316,4 @@ func (r fileRecord) isCurrent(size int64, modTime time.Time, version uint32) boo
 const ExtractorVersion = 1
 
 // PluginExtractorVersion は、プラグインの本文の取り出し方のバージョン。変えたら上げる（全部の本文を受け取り直す）。
-const PluginExtractorVersion = 1
+const PluginExtractorVersion = 2

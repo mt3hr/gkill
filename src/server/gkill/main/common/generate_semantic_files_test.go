@@ -3,6 +3,7 @@ package common
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -549,5 +550,38 @@ func TestGenerateSemanticPluginContentsSkipsBrokenPlugin(t *testing.T) {
 	}
 	if n := strings.Count(out.String(), "Broken の本文を"); n != 1 || strings.Contains(out.String(), "Working の本文を") {
 		t.Errorf("飛ばしたことの表示 = %d 回\n%s", n, out)
+	}
+}
+
+// プラグインの本文に埋め込まれた画像も計算する。画像用のモデルが無い・動かないときも、文は今までどおり作る。
+func TestGenerateSemanticPluginContentsWithImages(t *testing.T) {
+	buffer := bytes.Buffer{}
+	if err := jpeg.Encode(&buffer, image.NewGray(image.Rect(0, 0, 8, 8)), nil); err != nil {
+		t.Fatal(err)
+	}
+	content := "<p>画像の付いた投稿です</p><details><summary>画像を見る</summary><img src=\"data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(buffer.Bytes()) + "\"></details>"
+	for _, test := range []struct {
+		name         string
+		modelVersion string
+		embedErr     error
+		wantVectors  int
+	}{
+		{"画像用のモデルがある", "v1", nil, 2},
+		{"画像用のモデルが無い", "", nil, 1},
+		{"画像用のモデルが動かない", "v1", errors.New("the engine stopped"), 1},
+	} {
+		fake, generator, out, _ := newFakeFileServer(t)
+		fake.files = []fakeFile{{id: "post", repName: "TestPosts", kind: semantic_search.FileKindPlugin}}
+		fake.contents = map[string]string{"post": content}
+		generator.kinds = []string{"plugin"}
+		generator.files.imageModelVersion = test.modelVersion
+		generator.files.embedImage = func(context.Context, []byte, bool) ([]float32, error) { return []float32{1}, test.embedErr }
+		if err := generator.run(t.Context(), nil); err != nil {
+			t.Fatal(err)
+		}
+		post := fake.registered["post"]
+		if post.Status != "ok" || len(post.Segments) != 2 || post.Segments[0].Target != "text" || post.Segments[1].Target != "image" || len(fake.stored) != test.wantVectors {
+			t.Errorf("%s: %+v, ベクトル %d 件 (want %d)\n%s", test.name, post, len(fake.stored), test.wantVectors, out)
+		}
 	}
 }

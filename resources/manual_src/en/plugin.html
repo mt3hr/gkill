@@ -7,7 +7,7 @@
   <h2>What do you want to do?</h2>
 
   <h3>See which services I can import from</h3>
-  <p>The following 11 plugins come as standard.</p>
+  <p>The following 12 plugins come as standard.</p>
   <table>
     <tr>
       <th>Plugin</th>
@@ -54,6 +54,10 @@
       <td>The commit history of Git repositories archived as zip files. The zip is read without extracting it, and the records take the same form as those of active Git repositories (the repository name shown in gkill becomes the name of the Git repository inside the zip)</td>
     </tr>
     <tr>
+      <td>Twitter</td>
+      <td>The X (Twitter) data archive. Your posts, replies and reposts, your conversations with Grok and your DMs become records (photos are shown too). Likes can be imported as well, but this is off at first</td>
+    </tr>
+    <tr>
       <td>VRChat</td>
       <td>VRChat logs. They become the worlds you were in and for how long (time entries and bookmarks), the people who were in the same room and for how long (time entries), the URLs of videos played (bookmarks), and your avatar changes (memos). VRChat deletes old logs within a few days, so copy them to another place before they disappear, and list that place as a source too</td>
     </tr>
@@ -66,13 +70,65 @@
   <ol>
     <li>In the installer, choose “Custom (choose the account and plugins)”. “Quick install” does not install plugins.</li>
     <li>On the screen for choosing what to install, check the plugins you want under “Plugins (show records from other apps in gkill; configure them in gkill)”.</li>
-    <li>When the installation is done, go on to “Set the source” below.</li>
+    <li>When the installation is done, the page “How to add your data” appears. For each plugin you chose, it shows the folder to put the data in and how to get the data. The folders are already created, so the data is imported once you put it there.</li>
   </ol>
   <p>To add or remove plugins later, run the installer again, choose “Add or remove plugins”, and change the checks. A plugin you uncheck is removed together with its settings (<code>config.json</code>). If there are two or more regular users, “Add or remove plugins” cannot be used (it cannot decide which user to install for), so <a href="#command">install with commands</a> as described below.</p>
   <p>A plugin is an ordinary program that runs with the same permissions as gkill. gkill does not check what a plugin contains (there is no signature check) and does not limit what it can do. Install only the plugins that come with gkill and ones from sources you trust.</p>
   <p>If you do not use the installer, follow <a href="#command">Install with commands</a> or <a href="#manual">Place them by hand</a> below.</p>
 
+  <h3 id="folder">Find the folder to put data in</h3>
+  <p>Each plugin has a folder it reads from the start. It is in gkill's home folder (usually <code>$HOME/gkill</code>), under <code>datas</code> → “user ID”. The folder is created when the plugin is loaded for the first time. Each user has separate folders, so your data does not mix with other people's.</p>
+  <table>
+    <tr>
+      <th>Plugin</th>
+      <th>Folder name</th>
+    </tr>
+    <tr>
+      <td>Antigravity</td>
+      <td><code>Antigravity</code></td>
+    </tr>
+    <tr>
+      <td>ChatGPT</td>
+      <td><code>ChatGPT</code></td>
+    </tr>
+    <tr>
+      <td>Claude.ai</td>
+      <td><code>ClaudeAI</code></td>
+    </tr>
+    <tr>
+      <td>ClaudeCode</td>
+      <td><code>ClaudeCode</code></td>
+    </tr>
+    <tr>
+      <td>Codex</td>
+      <td><code>Codex</code></td>
+    </tr>
+    <tr>
+      <td>Fitbit / Gemini / GoogleLocation</td>
+      <td><code>GoogleTakeout</code></td>
+    </tr>
+    <tr>
+      <td>HealthConnect</td>
+      <td><code>HealthConnect</code></td>
+    </tr>
+    <tr>
+      <td>ArchivedGit</td>
+      <td><code>ArchivedGit</code></td>
+    </tr>
+    <tr>
+      <td>Twitter</td>
+      <td><code>Twitter</code></td>
+    </tr>
+    <tr>
+      <td>VRChat</td>
+      <td><code>VRChat</code></td>
+    </tr>
+  </table>
+  <p>You can also make your own folders by adding <code>_</code> and any text to the name, such as <code>ChatGPT_2024</code>, to keep the data apart. Antigravity, ClaudeCode, Codex and VRChat also read the standard place where each app saves its logs, so if you use the app on the same computer you do not need to put anything there. Use the folder for logs copied from another computer.</p>
+  <p>The sources of plugins you already use do not change when you update.</p>
+
   <h3>Set the source</h3>
+  <p>You do not need these steps if you use the folders above. Follow them to read data kept somewhere else.</p>
   <ol>
     <li>Log in with the administrator account (<code>admin</code>) and open Settings → Server Settings → “Account Management”.</li>
     <li>Press “Plugin Settings” on the user's row. That user's plugins are listed with their “Name”, “Version” and “Status”.</li>
@@ -86,10 +142,10 @@
 
   <h3>Importing ChatGPT and Claude.ai data</h3>
   <p>For ChatGPT and Claude.ai conversation history, <strong>do not extract the ZIP file downloaded from each service; put it in a folder as it is</strong>. JSON files taken out by extracting it are not read.</p>
-  <p>In <code>source_dirs</code>, write the folder where you put the ZIP file. You may also write the ZIP file itself. If you add a newly downloaded ZIP to the same folder, only the newer one is used for the same conversations, and conversations found only in an older ZIP remain.</p>
+  <p>In <code>source_dirs</code>, write the folder where you put the ZIP file. You may also write the ZIP file itself. (If you use the folder above, it is read without writing anything.) If you add a newly downloaded ZIP to the same folder, only the newer one is used for the same conversations, and conversations found only in an older ZIP remain.</p>
   <h3>Importing Google Takeout data</h3>
   <p>For three kinds of data, health data (Fitbit), location history (GoogleLocation) and Gemini conversations, <strong>do not extract the ZIP file downloaded from Google Takeout; put it in a folder as it is</strong>. Extracted folders are not read.</p>
-  <p>In <code>source_dirs</code>, write the folder where you put the ZIP file. You may also write the ZIP file itself.</p>
+  <p>In <code>source_dirs</code>, write the folder where you put the ZIP file. You may also write the ZIP file itself. (If you use the folder above, it is read without writing anything.)</p>
   <table>
     <tr>
       <th>How you place them</th>
@@ -111,10 +167,20 @@
     <strong>How steps are counted:</strong> When the same day has steps from both a watch and a smartphone, only the watch's value is used. The smartphone's value is used only on days with no watch records. Which sources serve as “backup for days without a watch” can be changed in “Data sources used only on days without watch rows” on the plugin settings screen (leave it empty to add everything together).
   </div>
   <h3>Importing Health Connect data</h3>
-  <p>Put the ZIP file made with “Export data” in Android's Health Connect settings in a folder <strong>as it is, without extracting it</strong>. In <code>source_dirs</code>, write the folder where you put the ZIP file. You may rename the ZIP file.</p>
+  <p>Put the ZIP file made with “Export data” in Android's Health Connect settings in a folder <strong>as it is, without extracting it</strong>. In <code>source_dirs</code>, write the folder where you put the ZIP file. If you use the folder above, it is read without writing anything. You may rename the ZIP file.</p>
   <p>Each exported ZIP contains all the data. You may place newly exported ZIPs side by side in a different folder. For each day, only the values from the newest export are used, so keeping old ZIPs never makes anything count twice.</p>
   <div class="tip">
     <strong>How steps are counted (Health Connect):</strong> Several apps, such as the smartphone's step counter, Fitbit and Google Fit, may write steps for the same time. As in Health Connect itself, for each time only the value from the app highest in “App priority” is used, and values from apps not in the priority list are not counted. When you change the priority, export again. Total calories burned adds up only the records in the export, so on some days it is smaller than what the Health Connect app shows.
+  </div>
+  <h3>Importing X (Twitter) data</h3>
+  <ol>
+    <li>In X, open “Settings and privacy” → “Your account” → “Download an archive of your data” and request it.</li>
+    <li>When X tells you it is ready (it takes about a day), download the ZIP file.</li>
+    <li>Put the ZIP file in the folder (<code>Twitter</code>) <strong>as it is, without extracting it</strong>.</li>
+  </ol>
+  <p>If you add a newly downloaded ZIP, only the newer one is used for the same records, and records found only in an older ZIP (such as posts you deleted later) remain. Photos are shown from inside the ZIP and are never fetched from X. Posts marked as sensitive, and photos in Grok conversations and DMs, are folded.</p>
+  <div class="tip">
+    <strong>About likes:</strong> The archive does not contain when you liked a post, so likes are placed at the time the post was written. There tend to be many of them, so they are off at first. To import them, check the likes option on the plugin's settings screen.
   </div>
   <h3>Keep records even after the original app deletes old logs</h3>
   <div class="tip">
@@ -201,6 +267,10 @@ gkill_server plugin uninstall 〈user ID〉 gkill_plugin_chatgpt</pre>
       <td>A location relative to your home folder</td>
     </tr>
     <tr>
+      <td>A path starting with <code>$GKILL_USER_DATA</code></td>
+      <td>A location starting from the folder holding that user's records (<code>datas</code> → “user ID” in gkill's home folder)</td>
+    </tr>
+    <tr>
       <td><code>*</code> <code>**</code> <code>?</code> <code>[]</code></td>
       <td>Treats part of a folder or file name as “anything”</td>
     </tr>
@@ -214,7 +284,7 @@ gkill_server plugin uninstall 〈user ID〉 gkill_plugin_chatgpt</pre>
     </tr>
     <tr>
       <td>When left empty</td>
-      <td>ChatGPT and Claude.ai look in the plugin's folder; ClaudeCode, Codex, Antigravity and VRChat look in the standard place where each tool saves its logs; Fitbit, GoogleLocation, Gemini and HealthConnect look in standard folders under your home (ArchivedGit reads nothing when left empty)</td>
+      <td>The plugin looks in the folder it reads from the start (see “Find the folder to put data in” above). ChatGPT, Claude.ai, Gemini and Twitter also look in the plugin's folder</td>
     </tr>
   </table>
   <div class="tip">

@@ -114,9 +114,9 @@ func TestTitlesEndWithSuffixAndAreUnique(t *testing.T) {
 	}
 }
 
-// デフォルトの config.json は ~/Kyou/HealthConnect_* を読む。
+// デフォルトの config.json は利用者のデータのフォルダの HealthConnect と HealthConnect_* を読む。
 func TestDefaultConfigSourceDirs(t *testing.T) {
-	if got := defaultConfig()[configKeySourceDirs]; !reflect.DeepEqual(got, []string{"~/Kyou/HealthConnect_*"}) {
+	if got := defaultConfig()[configKeySourceDirs]; !reflect.DeepEqual(got, []string{"$GKILL_USER_DATA/HealthConnect", "$GKILL_USER_DATA/HealthConnect_*"}) {
 		t.Errorf("source_dirs = %#v", got)
 	}
 }

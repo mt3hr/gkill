@@ -191,7 +191,7 @@ const semanticMaxPluginFailures = 3
 // errPluginSkipped は、続けて失敗したので、本文を受け取らずに飛ばしたことを表す。
 var errPluginSkipped = errors.New("skipped because the plugin does not respond")
 
-// fetchPluginContent は、プラグインの記録の本文をサーバから受け取り、見えている文を取り出す。
+// fetchPluginContent は、プラグインの記録の本文をサーバから受け取り、見えている文と、埋め込まれた画像を取り出す。
 func (g *semanticCacheGenerator) fetchPluginContent(ctx context.Context, file req_res.SemanticPendingFile) (*content_extractor.Result, error) {
 	if g.files.pluginFailures[file.RepName] >= semanticMaxPluginFailures {
 		return nil, errPluginSkipped
@@ -206,7 +206,7 @@ func (g *semanticCacheGenerator) fetchPluginContent(ctx context.Context, file re
 	}
 	if err == nil {
 		delete(g.files.pluginFailures, file.RepName)
-		return content_extractor.ExtractHTML(response.HTML), nil
+		return content_extractor.ExtractHTML(response.HTML)
 	}
 	if ctx.Err() != nil {
 		return nil, err

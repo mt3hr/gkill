@@ -6,12 +6,6 @@ import (
 	sdk "github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
-// defaultSourcePattern は設定が空のときに使うデフォルトの取り込み元。
-//
-// 書き出しの保存先は「<Kyou>/HealthConnect_<端末>_<日付>/ヘルスコネクト.zip」の慣習に合わせる
-// （fitbit の ~/Kyou/GoogleTakeout_* と同じ形）。
-const defaultSourcePattern = "~/Kyou/HealthConnect_*"
-
 // pluginConfig は設定を解釈した結果。
 type pluginConfig struct {
 	Patterns []string
@@ -34,12 +28,12 @@ func defaultConfigIn(lang string) sdk.Config {
 	return sdk.Config{
 		configKeyComment: tr(lang, "CONFIG_COMMENT"),
 		configKeyExampleSourceDirs: []string{
-			"~/Kyou/HealthConnect_*",
+			"$GKILL_USER_DATA/HealthConnect_*",
 			// 書き出しの ZIP の名前は端末の言語で変わる
 			"~/Downloads/" + tr(lang, "HC_ZIP_NAME"),
 			"D:/backup/HealthConnect_*",
 		},
-		configKeySourceDirs: []string{defaultSourcePattern},
+		configKeySourceDirs: defaultSourceDirs(),
 	}
 }
 
@@ -62,7 +56,7 @@ func currentConfig(pluginDir string, cfg sdk.Config) sdk.Config {
 // configOf は設定を読み直して解釈する。
 func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 	latest := currentConfig(pluginDir, cfg)
-	patterns := sdk.ParseSourcePatterns(latest[configKeySourceDirs], defaultSourcePattern)
+	patterns := sdk.ParseSourcePatterns(latest[configKeySourceDirs], defaultSourceDirs()...)
 	return pluginConfig{
 		Patterns:           patterns,
 		Source:             sdk.ExpandSourcePatterns(patterns),

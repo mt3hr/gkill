@@ -1,6 +1,10 @@
 package content_extractor
 
 import (
+	"bytes"
+	"encoding/base64"
+	"image"
+	"image/png"
 	"slices"
 	"strings"
 	"testing"
@@ -27,7 +31,7 @@ func TestExtractHTML(t *testing.T) {
 		{"文字参照", `<p>A &amp; B の比較です</p>`, []string{"A & B の比較です"}},
 		{"文が無い", `<div><img src="x"></div>`, nil},
 	} {
-		result := ExtractHTML(test.html)
+		result := extractHTML(t, test.html)
 		got := []string{}
 		for _, text := range result.Texts {
 			got = append(got, strings.Split(text.Content, "\n")...)
@@ -51,7 +55,7 @@ func TestExtractHTMLSplitsLongContents(t *testing.T) {
 	for i := range 3 * DefaultLimits().MaxTexts {
 		document.WriteString("<p>" + strings.Repeat("長い本文の文です。", 30) + strings.Repeat("あ", i%50) + strings.Repeat("い", i/50) + "</p>")
 	}
-	result := ExtractHTML(document.String())
+	result := extractHTML(t, document.String())
 	if len(result.Texts) != DefaultLimits().MaxTexts || result.Status != semantic_search.FileStatusPartial {
 		t.Errorf("%d texts, status = %s", len(result.Texts), result.Status)
 	}
@@ -59,5 +63,77 @@ func TestExtractHTMLSplitsLongContents(t *testing.T) {
 		if n := len([]rune(text.Content)); n > chunkRunes {
 			t.Fatalf("1つの区切りが %d 文字", n)
 		}
+	}
+}
+
+func extractHTML(t *testing.T, document string) *Result {
+	t.Helper()
+	result, err := ExtractHTML(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := result.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return result
+}
+
+// pngDataURI は、一辺が size の画像を埋め込む形にする。
+func pngDataURI(t *testing.T, size int) (uri string, content []byte) {
+	t.Helper()
+	buffer := bytes.Buffer{}
+	if err := png.Encode(&buffer, image.NewGray(image.Rect(0, 0, size, size))); err != nil {
+		t.Fatal(err)
+	}
+	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(buffer.Bytes()), buffer.Bytes()
+}
+
+// 埋め込まれた画像を取り出す。文と違い、閉じた details の中のものも使う。ほかの場所を指す画像は取りに行かない。
+func TestExtractHTMLImages(t *testing.T) {
+	a, contentA := pngDataURI(t, 8)
+	b, contentB := pngDataURI(t, 16)
+	keyA, keyB := semantic_search.KeyOfContent(contentA), semantic_search.KeyOfContent(contentB)
+	for _, test := range []struct {
+		name, html string
+		want       []string
+		wantTexts  int
+		wantStatus semantic_search.FileStatus
+	}{
+		{"本文の画像", `<p>本文の文です</p><img src="` + a + `"><img src="` + b + `">`, []string{keyA, keyB}, 1, semantic_search.FileStatusOK},
+		{"画像だけ", `<img src="` + a + `">`, []string{keyA}, 0, semantic_search.FileStatusOK},
+		{"閉じた details の中", `<details><summary>画像の見出し</summary><p>見えない文です</p><img src="` + a + `"></details>`, []string{keyA}, 1, semantic_search.FileStatusOK},
+		{"同じ画像は1つ", `<img src="` + a + `"><img src="` + a + `">`, []string{keyA}, 0, semantic_search.FileStatusOK},
+		{"hidden と script の中", `<div hidden><img src="` + a + `"></div><script>"<img src='` + a + `'>"</script><img hidden src="` + b + `">`, nil, 0, semantic_search.FileStatusEmpty},
+		{"ほかの場所の画像", `<img src="https://example.com/a.png"><img src="//example.com/a.png"><img src="file:///a.png"><img src="a.png"><img>`, nil, 0, semantic_search.FileStatusEmpty},
+		{"SVG と画像でないもの", `<img src="data:image/svg+xml;base64,PHN2Zy8+"><img src="data:text/plain;base64,QQ==">`, nil, 0, semantic_search.FileStatusEmpty},
+		{"読めない画像があっても文は使う", `<p>本文の文です</p><img src="data:image/png;base64,***">`, nil, 1, semantic_search.FileStatusPartial},
+	} {
+		result := extractHTML(t, test.html)
+		var keys []string
+		for _, image := range result.Images {
+			keys = append(keys, image.Key)
+			if jpeg, err := image.Load(t.Context()); err != nil || !bytes.HasPrefix(jpeg, []byte("\xff\xd8")) {
+				t.Errorf("%s: 計算に渡す画像を作れない: %d バイト, %v", test.name, len(jpeg), err)
+			}
+		}
+		if !slices.Equal(keys, test.want) || len(result.Texts) != test.wantTexts || result.Status != test.wantStatus {
+			t.Errorf("%s: 画像 %d 枚 (want %d), 文 %d (want %d), status = %s (want %s)", test.name, len(keys), len(test.want), len(result.Texts), test.wantTexts, result.Status, test.wantStatus)
+		}
+	}
+}
+
+// 画像が上限より多くても、後ろにある文は取り出す。
+func TestExtractHTMLKeepsTextsAfterTooManyImages(t *testing.T) {
+	document := strings.Builder{}
+	for i := range DefaultLimits().MaxImages + 1 {
+		uri, _ := pngDataURI(t, i+1)
+		document.WriteString(`<img src="` + uri + `">`)
+	}
+	document.WriteString("<p>最後の文です</p>")
+	result := extractHTML(t, document.String())
+	if len(result.Images) != DefaultLimits().MaxImages || len(result.Texts) != 1 || result.Status != semantic_search.FileStatusPartial {
+		t.Errorf("画像 %d 枚, 文 %d, status = %s", len(result.Images), len(result.Texts), result.Status)
 	}
 }

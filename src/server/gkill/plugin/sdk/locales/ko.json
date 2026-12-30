@@ -25,7 +25,7 @@
     "CONFIGVIEW_FORM_SAVING": "저장 중…",
     "CONFIGVIEW_FORM_SAVED": "저장했습니다",
     "CONFIGVIEW_FORM_SAVE_FAILED": "저장하지 못했습니다:",
-    "CONFIGVIEW_SOURCE_DIRS_NOTE": "`source_dirs` 는 **배열로 여러 개 지정**할 수 있습니다(하나라면 문자열도 가능). 와일드카드 `*` `**` `?` `[]` 를 사용할 수 있습니다 — {matched}. 앞의 `~` 와 환경 변수(`$HOME` 등)도 펼쳐집니다(단, gkill 을 Windows 서비스로 실행하는 경우 실행 계정의 홈이 되므로 절대 경로가 확실합니다).",
+    "CONFIGVIEW_SOURCE_DIRS_NOTE": "`source_dirs` 는 **배열로 여러 개 지정**할 수 있습니다(하나라면 문자열도 가능). 와일드카드 `*` `**` `?` `[]` 를 사용할 수 있습니다 — {matched}. 앞의 `~` 와 환경 변수(`$GKILL_USER_DATA`(이 사용자의 데이터 폴더), `$HOME` 등)도 펼쳐집니다(단, gkill 을 Windows 서비스로 실행하는 경우 실행 계정의 홈이 되므로 절대 경로가 확실합니다).",
     "CONFIGVIEW_SOURCE_DIRS_NOTE_RELOAD": "변경 사항은 다음 검색부터 반영됩니다(gkill 재시작 불필요).",
     "CHATVIEW_TRUNCATED": "(이후는 길어서 생략했습니다)",
     "CHATVIEW_NOT_FOUND": "찾을 수 없습니다",

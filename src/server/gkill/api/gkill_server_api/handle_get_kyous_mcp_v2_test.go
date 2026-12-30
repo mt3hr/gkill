@@ -641,7 +641,7 @@ func TestEmptyPluginIndexHint(t *testing.T) {
 		for _, kind := range provides {
 			manifest.Provides = append(manifest.Provides, gkill_plugin.PluginProvidedKind(kind))
 		}
-		return reps.NewPluginRepository("testuser", t.TempDir(), manifest)
+		return reps.NewPluginRepository("testuser", t.TempDir(), manifest, nil)
 	}
 
 	t.Run("索引が一度も構築されていなければ0件の理由を返す", func(t *testing.T) {

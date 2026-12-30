@@ -1375,7 +1375,7 @@ func (g *GkillDAOManager) getOrCreatePluginManager(userID string) *PluginManager
 	if pm, ok := g.pluginManagers[userID]; ok {
 		return pm
 	}
-	pm := newPluginManager(userID)
+	pm := newPluginManager(userID, func() string { return g.UserDataDir(userID) })
 	g.pluginManagers[userID] = pm
 	return pm
 }

@@ -25,7 +25,7 @@
     "CONFIGVIEW_FORM_SAVING": "Wird gespeichert…",
     "CONFIGVIEW_FORM_SAVED": "Gespeichert",
     "CONFIGVIEW_FORM_SAVE_FAILED": "Speichern fehlgeschlagen:",
-    "CONFIGVIEW_SOURCE_DIRS_NOTE": "`source_dirs` nimmt **mehrere Angaben als Array** (eine einzelne geht auch als Zeichenkette). Die Platzhalter `*` `**` `?` `[]` sind möglich — {matched}. Ein führendes `~` und Umgebungsvariablen (etwa `$HOME`) werden ebenfalls erweitert (läuft gkill als Windows-Dienst, zeigen sie jedoch auf das Konto des Dienstes, daher sind absolute Pfade sicherer).",
+    "CONFIGVIEW_SOURCE_DIRS_NOTE": "`source_dirs` nimmt **mehrere Angaben als Array** (eine einzelne geht auch als Zeichenkette). Die Platzhalter `*` `**` `?` `[]` sind möglich — {matched}. Ein führendes `~` und Umgebungsvariablen (etwa `$GKILL_USER_DATA` (der Datenordner dieses Benutzers), `$HOME`) werden ebenfalls erweitert (läuft gkill als Windows-Dienst, zeigen sie jedoch auf das Konto des Dienstes, daher sind absolute Pfade sicherer).",
     "CONFIGVIEW_SOURCE_DIRS_NOTE_RELOAD": "Änderungen gelten ab der nächsten Suche (gkill muss nicht neu gestartet werden).",
     "CHATVIEW_TRUNCATED": "(Der Rest wurde wegen der Länge weggelassen)",
     "CHATVIEW_NOT_FOUND": "Nicht gefunden",

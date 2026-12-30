@@ -18,9 +18,9 @@ import (
 // Gemini のエントリの選び方: documents/adr/0321-gemini-activity-from-my-activity.md
 
 // parseSourcePatterns は設定値をパターンのリストにする。
-// 空なら従来どおりプラグインフォルダ自身を見る。
+// 空ならデフォルトのフォルダと、プラグインフォルダ自身（$GKILL_USER_DATA ができる前のデフォルト）を見る。
 func parseSourcePatterns(value any, pluginDir string) []string {
-	return sdk.ParseSourcePatterns(value, pluginDir)
+	return sdk.ParseSourcePatterns(value, append(defaultSourceDirs(), pluginDir)...)
 }
 
 // isGeminiActivityEntry は ZIP 内のパスが Gemini のアクティビティファイルかどうかを判定する。

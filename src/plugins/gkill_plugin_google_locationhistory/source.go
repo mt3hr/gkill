@@ -6,13 +6,10 @@ import (
 	sdk "github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
-// defaultSourcePattern は設定が空のときに使うデフォルトのデータソース。
-const defaultSourcePattern = "~/Kyou/GoogleTakeout_*"
-
 // parseSourcePatterns は設定値をパターンのリストにする。
 // 展開の実体はSDKにある（fitbitプラグインと共通）。
 func parseSourcePatterns(value any) []string {
-	return sdk.ParseSourcePatterns(value, defaultSourcePattern)
+	return sdk.ParseSourcePatterns(value, defaultSourceDirs()...)
 }
 
 // openSources は取り込み元のZIPを開き、位置情報でありうるエントリだけを列挙する。

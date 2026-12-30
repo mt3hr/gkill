@@ -32,7 +32,7 @@ type pluginConfig struct {
 // defaultConfig は config.json が無いときに書き出すデフォルト設定。
 //
 // デフォルトは VRChat が書き出す場所を指す。VRChat は古いログを数日で消すので、
-// 消える前に同期スクリプトで別の場所へコピーしているなら、その場所も足す（下の例）。
+// 消える前に $GKILL_USER_DATA/VRChat へコピーしておけば、それも読む。
 //
 // 説明（_comment）は OS の言語で書く。language は書かない（無ければ OS の言語。インストーラーが入れるときは書き足す）。
 func defaultConfig() sdk.Config {
@@ -45,11 +45,9 @@ func defaultConfigIn(lang string) sdk.Config {
 		configKeyComment: tr(lang, "CONFIG_COMMENT"),
 		configKeyExampleSourceDirs: []string{
 			"~/AppData/LocalLow/VRChat/VRChat",
-			"$HOME/Kyou/VRChat_*",
+			"$GKILL_USER_DATA/VRChat_*",
 		},
-		configKeySourceDirs: []string{
-			"~/AppData/LocalLow/VRChat/VRChat",
-		},
+		configKeySourceDirs:         defaultSourceDirs(),
 		sdk.ConfigKeyArchiveSources: true,
 	}
 }
@@ -81,12 +79,7 @@ func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 		ConfiguredLanguage: sdk.ConfiguredLanguage(current),
 		ArchiveSources:     sdk.ArchiveSourcesEnabled(current),
 	}
-	if current != nil {
-		config.Patterns = sdk.ParseSourcePatterns(current[configKeySourceDirs], "")
-	}
-	if len(config.Patterns) == 0 {
-		config.Patterns = defaultSourcePatterns()
-	}
+	config.Patterns = sdk.ParseSourcePatterns(current[configKeySourceDirs], defaultSourceDirs()...)
 	return config
 }
 

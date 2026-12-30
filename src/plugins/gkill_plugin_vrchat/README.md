@@ -53,13 +53,15 @@ $GKILL_HOME/plugins/{userID}/gkill_plugin_vrchat/
 ### 3. データソースのフォルダを指定する
 
 `config.json` の `source_dirs` に、出力ログが入ったフォルダかファイルを書く。設定画面からも編集できる。
-デフォルトは VRChat の書き出し先（`~/AppData/LocalLow/VRChat/VRChat`）。
+デフォルトは VRChat の書き出し先（`~/AppData/LocalLow/VRChat/VRChat`）と、`$GKILL_USER_DATA/VRChat`・`$GKILL_USER_DATA/VRChat_*`。
+`$GKILL_USER_DATA` はその利用者のデータのフォルダ（デフォルトでは `$GKILL_HOME/datas/{userID}`）で、`VRChat` のフォルダはプラグインが作る。
 
 ```json
 {
   "source_dirs": [
     "~/AppData/LocalLow/VRChat/VRChat",
-    "$HOME/Kyou/VRChat_*"
+    "$GKILL_USER_DATA/VRChat",
+    "$GKILL_USER_DATA/VRChat_*"
   ]
 }
 ```

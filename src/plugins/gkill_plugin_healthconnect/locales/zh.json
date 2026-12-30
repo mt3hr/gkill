@@ -105,7 +105,7 @@
     "KIND_MEASUREMENT": "每次测量的数值",
     "KIND_SESSION": "时段",
     "HC_ZIP_NAME": "Health Connect.zip",
-    "CONFIG_COMMENT": "在 source_dirs 中填写放置 Health Connect 导出文件（ZIP）的文件夹。请直接放置 ZIP，不要解压（读取 ZIP 中的 health_connect_export.db，ZIP 的名称不限）。指定文件夹时会递归查找其下的 *.zip。也可以直接指定 ZIP。可以使用 * ** ? [] 通配符、开头的 ~ 和环境变量（如 $HOME）。每次导出都包含全部数据，因此可以把每周的导出放在不同的文件夹中并列存放。日期重叠时只使用较新导出的值（不累加）。在 language 中填写显示语言（ja / en / zh / ko / es / fr / de），不填则跟随操作系统语言。记录的名称也会使用该语言（趋势图中的名称也会随之改变）。编辑从下一次搜索开始生效（无需重启 gkill）。以 _ 开头的键仅为说明，可以删除。",
+    "CONFIG_COMMENT": "在 source_dirs 中填写放置 Health Connect 导出文件（ZIP）的文件夹。请直接放置 ZIP，不要解压（读取 ZIP 中的 health_connect_export.db，ZIP 的名称不限）。指定文件夹时会递归查找其下的 *.zip。也可以直接指定 ZIP。可以使用 * ** ? [] 通配符、开头的 ~ 和环境变量（如 $GKILL_USER_DATA（该用户的数据文件夹）、$HOME）。每次导出都包含全部数据，因此可以把每周的导出放在不同的文件夹中并列存放。日期重叠时只使用较新导出的值（不累加）。在 language 中填写显示语言（ja / en / zh / ko / es / fr / de），不填则跟随操作系统语言。记录的名称也会使用该语言（趋势图中的名称也会随之改变）。编辑从下一次搜索开始生效（无需重启 gkill）。以 _ 开头的键仅为说明，可以删除。",
     "CONFIG_TITLE": "Health Connect 插件",
     "CONFIG_INTRO": "读取 Android 的 Health Connect 导出文件（**{zip}**）。请把在 Health Connect 设置的“导出数据”中生成的 ZIP 不经解压直接放入数据来源文件夹。同一时段有多个应用写入的步数等数据时，按 Health Connect 的优先顺序只取一个（不在优先顺序列表中的应用的值不计入）。",
     "PROGRESS_UNIT_EXPORTS": "个导出",
@@ -144,5 +144,6 @@
     "HEADER_NAME": "名称",
     "HEADER_KIND": "类型",
     "HEADER_HOW": "汇总方式",
-    "FORM_SOURCE_DIRS_LABEL": "数据来源（每行一个。放置 ZIP 的文件夹或 ZIP 本身。可使用通配符）"
+    "FORM_SOURCE_DIRS_LABEL": "数据来源（每行一个。放置 ZIP 的文件夹或 ZIP 本身。可使用通配符）",
+    "DATA_GUIDE": "1. 在 Android 的 Health Connect 设置中选择导出数据，生成 ZIP\n2. 将 ZIP 移到本机，原样放入上面的文件夹，不要解压"
 }

@@ -29,7 +29,7 @@ const (
 	// 計算に録音の長さの半分ほどの時間がかかるので、画像とは分けて最後に作る
 	FileKindAudio FileKind = "audio"
 	// FileKindPlugin は、画面で HTML として表示するプラグインの記録（ファイルではないが、中身を区切って作るところは同じ）。
-	// 区切りは「記録の文」（TargetText）として探す
+	// 文は「記録の文」（TargetText）、埋め込まれた画像は TargetImage として探す
 	FileKindPlugin FileKind = "plugin"
 )
 
@@ -46,7 +46,7 @@ func (k FileKind) extractorVersion() uint32 {
 // allows は、その種類の結果に入れてよい区切りか。
 func (k FileKind) allows(target Target) bool {
 	if k == FileKindPlugin {
-		return target == TargetText
+		return target == TargetText || target == TargetImage
 	}
 	return target == TargetFile || target == TargetImage
 }

@@ -40,10 +40,10 @@ func defaultConfigIn(lang string) sdk.Config {
 	return sdk.Config{
 		configKeyComment: tr(lang, "CONFIG_COMMENT"),
 		configKeyExampleSourceDirs: []string{
-			"~/Kyou/ClaudeAI_*",
+			"$GKILL_USER_DATA/ClaudeAI_*",
 			"~/Downloads/claude_export/conversations-*.zip",
 		},
-		configKeySourceDirs: []string{},
+		configKeySourceDirs: defaultSourceDirs(),
 	}
 }
 
@@ -153,6 +153,8 @@ func main() {
 
 	sdk.Run(sdk.Handler{
 		RepName:          repName,
+		DataFolder:       dataFolder,
+		DataGuide:        dataGuide,
 		NewDefaultConfig: defaultConfig,
 
 		// 単独モード（gkill_server generate_plugin_cache）。常駐ビルダは起動せず、同期で1周する。

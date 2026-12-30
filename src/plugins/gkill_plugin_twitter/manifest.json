@@ -1,0 +1,11 @@
+{
+  "protocol_version": "1",
+  "name": "gkill_plugin_twitter",
+  "version": "1.1.15",
+  "description": "X（Twitter）の「データのアーカイブ」の ZIP から、自分の投稿・返信・リツイート、Grok との会話、DM と、設定でオンにしたときは「いいね」(URLog)を gkill の記録として表示する。タグ Twitter_tweet / Twitter_grok / Twitter_dm / Twitter_like を付ける。「いいね」には、いいねした日時が書き出されないので、相手の投稿の日時に置く。ZIP を解凍せずにデータソースのフォルダへ置いて使用。",
+  "data_type": "urlog",
+  "rep_name": "Twitter",
+  "executable": "gkill_plugin_twitter",
+  "min_gkill_version": "1.1.15",
+  "provides": ["urlog", "tag"]
+}

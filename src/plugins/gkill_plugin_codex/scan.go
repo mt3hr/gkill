@@ -43,18 +43,6 @@ func expandPatterns(patterns []string) sdk.ExpandedSource {
 	return sdk.ExpandSourcePatterns(patterns)
 }
 
-// defaultSourcePatterns は source_dirs が空のときに見る場所。
-func defaultSourcePatterns() []string {
-	home, err := os.UserHomeDir()
-	if err != nil || home == "" {
-		return nil
-	}
-	return []string{
-		filepath.Join(home, ".codex", "sessions"),
-		filepath.Join(home, ".codex", sessionIndexFileName),
-	}
-}
-
 // classifyFileName はファイル名だけで種別を決める。
 //
 // 中身を読んで判定しないのは、ロールアウトが数十MBに達することがあり、

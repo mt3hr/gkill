@@ -15,9 +15,9 @@ import (
 // ZIP だけを読む理由と却下案: documents/adr/0310-chat-export-plugins-read-zip.md
 
 // parseSourcePatterns は設定値をパターンのリストにする。
-// 空なら従来どおりプラグインフォルダ自身を見る。
+// 空ならデフォルトのフォルダと、プラグインフォルダ自身（$GKILL_USER_DATA ができる前のデフォルト）を見る。
 func parseSourcePatterns(value any, pluginDir string) []string {
-	return sdk.ParseSourcePatterns(value, pluginDir)
+	return sdk.ParseSourcePatterns(value, append(defaultSourceDirs(), pluginDir)...)
 }
 
 // isConversationEntry は ZIP 内のパスが会話ファイルかどうかを判定する。

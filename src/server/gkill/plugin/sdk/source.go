@@ -665,15 +665,15 @@ type ExpandedSource struct {
 //	"source_dirs": "C:\\a\nC:\\b"
 //	"source_dirs": ["C:\\a", "C:\\b"]
 //
-// 先頭の ~ と環境変数を展開する。空なら defaultPattern にフォールバックする。
-func ParseSourcePatterns(value any, defaultPattern string) []string {
+// 先頭の ~ と環境変数を展開する。空なら defaults を使う（空文字の要素は無視する）。
+func ParseSourcePatterns(value any, defaults ...string) []string {
 	var patterns []string
 	add := func(s string) {
 		s = strings.TrimSpace(strings.TrimSuffix(s, "\r"))
 		if s == "" {
 			return
 		}
-		patterns = append(patterns, ExpandHome(os.ExpandEnv(s)))
+		patterns = append(patterns, expandSourceDir(s))
 	}
 
 	switch v := value.(type) {
@@ -698,8 +698,10 @@ func ParseSourcePatterns(value any, defaultPattern string) []string {
 		}
 	}
 
-	if len(patterns) == 0 && defaultPattern != "" {
-		patterns = append(patterns, ExpandHome(os.ExpandEnv(defaultPattern)))
+	if len(patterns) == 0 {
+		for _, defaultPattern := range defaults {
+			add(defaultPattern)
+		}
 	}
 	return patterns
 }
@@ -773,6 +775,9 @@ func ExpandSourcePatterns(patterns []string) ExpandedSource {
 			continue
 		}
 		matches, err := zglob.Glob(pattern)
+		if err == nil && len(matches) == 0 && isOptionalUserDataPattern(pattern) {
+			continue
+		}
 		if err != nil || len(matches) == 0 {
 			result.Missing = append(result.Missing, pattern)
 			continue

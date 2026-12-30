@@ -105,7 +105,7 @@
     "KIND_MEASUREMENT": "Value per measurement",
     "KIND_SESSION": "Time span",
     "HC_ZIP_NAME": "Health Connect.zip",
-    "CONFIG_COMMENT": "Write in source_dirs the folders that hold Health Connect exports (ZIP). Put each ZIP there as it is, without extracting it (the health_connect_export.db inside the ZIP is read; the ZIP's name does not matter). A folder is searched recursively for *.zip. You can also list a ZIP directly. The wildcards * ** ? [], a leading ~ and environment variables (such as $HOME) can be used. Every export contains all of the data, so weekly exports can sit side by side in separate folders. When dates overlap, only the values from the newest export are used (they are not added up). Write the display language (ja / en / zh / ko / es / fr / de) in language; without it the OS language is used. Record names follow this language too (so do the names in trend charts). Edits take effect from the next search (no need to restart gkill). Keys starting with _ are only explanations and can be deleted.",
+    "CONFIG_COMMENT": "Write in source_dirs the folders that hold Health Connect exports (ZIP). Put each ZIP there as it is, without extracting it (the health_connect_export.db inside the ZIP is read; the ZIP's name does not matter). A folder is searched recursively for *.zip. You can also list a ZIP directly. The wildcards * ** ? [], a leading ~ and environment variables (such as $GKILL_USER_DATA (this user's data folder), $HOME) can be used. Every export contains all of the data, so weekly exports can sit side by side in separate folders. When dates overlap, only the values from the newest export are used (they are not added up). Write the display language (ja / en / zh / ko / es / fr / de) in language; without it the OS language is used. Record names follow this language too (so do the names in trend charts). Edits take effect from the next search (no need to restart gkill). Keys starting with _ are only explanations and can be deleted.",
     "CONFIG_TITLE": "Health Connect plugin",
     "CONFIG_INTRO": "Reads exports from Android's Health Connect (**{zip}**). Put the ZIP made with \"Export data\" in the Health Connect settings into the source folder as it is, without extracting it. When several apps wrote steps and the like for the same period, only one is taken, following Health Connect's app priority (values from apps that are not in the priority list are not counted).",
     "PROGRESS_UNIT_EXPORTS": "exports",
@@ -144,5 +144,6 @@
     "HEADER_NAME": "Name",
     "HEADER_KIND": "Kind",
     "HEADER_HOW": "Aggregation",
-    "FORM_SOURCE_DIRS_LABEL": "Sources (one per line: a folder holding ZIPs, or a ZIP itself; wildcards allowed)"
+    "FORM_SOURCE_DIRS_LABEL": "Sources (one per line: a folder holding ZIPs, or a ZIP itself; wildcards allowed)",
+    "DATA_GUIDE": "1. In Health Connect's settings on Android, choose the data export and create a ZIP\n2. Move the ZIP to this PC and put it in the folder above without extracting it"
 }

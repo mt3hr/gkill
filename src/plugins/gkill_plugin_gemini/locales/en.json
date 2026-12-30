@@ -1,5 +1,5 @@
 {
-    "CONFIG_COMMENT": "Write in source_dirs the folder where you put the Google Takeout ZIP, or the path of the ZIP itself. Do not extract the ZIP (extracted folders are not read). The wildcards * ** ? [], a leading ~ and environment variables (such as $HOME) can be used. A folder is scanned recursively for *.zip, and the JSON under “My Activity” → “Gemini Apps” inside each ZIP is read. In Takeout, select “My Activity” and export with “Activity records” set to JSON under “Multiple formats” (the top-level “Gemini” holds no conversations). Leave it empty to read this plugin's folder. Write the display language (ja / en / zh / ko / es / fr / de) in language; without it the OS language is used. Edits take effect from the next search (no need to restart gkill). Keys starting with _ are only explanations and can be deleted.",
+    "CONFIG_COMMENT": "Write in source_dirs the folder where you put the Google Takeout ZIP, or the path of the ZIP itself. Do not extract the ZIP (extracted folders are not read). The wildcards * ** ? [], a leading ~ and environment variables (such as $GKILL_USER_DATA (this user's data folder), $HOME) can be used. A folder is scanned recursively for *.zip, and the JSON under “My Activity” → “Gemini Apps” inside each ZIP is read. In Takeout, select “My Activity” and export with “Activity records” set to JSON under “Multiple formats” (the top-level “Gemini” holds no conversations). Leave it empty to read the default locations and this plugin's folder. Write the display language (ja / en / zh / ko / es / fr / de) in language; without it the OS language is used. Edits take effect from the next search (no need to restart gkill). Keys starting with _ are only explanations and can be deleted.",
     "CONFIG_TITLE": "Gemini conversation history plugin",
     "PROGRESS_UNIT_EXCHANGES": "exchanges",
     "STAT_ACTIVITY_FILES": "Activity files in the ZIPs",
@@ -11,7 +11,7 @@
     "NOTICE_SOURCE_PROBLEMS": "Problems found during the scan:",
     "FORM_SOURCE_DIRS_LABEL": "Import source (one per line: the folder where you put the Google Takeout ZIP, or the ZIP itself; wildcards allowed; takes effect from the next search after saving)",
     "NOTE_MATCHED": "Matching folders are scanned recursively for `*.zip`, and the JSON under `My Activity/Gemini Apps/` inside each ZIP is read (folder and file names are translated into the account's language, so they are recognized by position and content, not by name). You can also specify a ZIP directly. **Do not extract the ZIP** (extracted folders are not read)",
-    "NOTE_EMPTY_MEANS_PLUGIN_DIR": "If the key is omitted or empty, this plugin's folder is read.",
+    "NOTE_EMPTY_MEANS_PLUGIN_DIR": "If the key is omitted or empty, `$GKILL_USER_DATA/GoogleTakeout`, `$GKILL_USER_DATA/GoogleTakeout_*` and this plugin's own folder are read.",
     "STATUS_LOADED": "Loaded **{messages} messages** ({conversations} conversations)",
     "STATUS_LOADED_UPDATE_HINT": "To update the data, export again from Google Takeout and put the new ZIP in place (even if you keep the old ZIP, only the newer copy of each exchange is used).",
     "STATUS_NOT_LOADED": "Nothing has been loaded yet.",
@@ -30,5 +30,6 @@
     "ERROR_READ_ENTRY": "Failed to read {path}",
     "ERROR_PARSE_ENTRY": "Failed to parse {path}",
     "RECORD_SENDER_HUMAN": "You",
-    "RECORD_ATTACHMENTS_FOLD": "📎 Attachments and notes ({count})"
+    "RECORD_ATTACHMENTS_FOLD": "📎 Attachments and notes ({count})",
+    "DATA_GUIDE": "1. Open https://takeout.google.com and click \"Deselect all\"\n2. Check \"My Activity\" and create the export\n   Include only \"Gemini Apps\", and under \"Multiple formats\" set the activity records to JSON\n3. Put the downloaded ZIP in the folder above without extracting it"
 }

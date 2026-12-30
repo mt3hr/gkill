@@ -73,12 +73,15 @@ type pluginBuildTarget struct {
 	ExecPath        string
 	PluginDir       string
 	ProtocolVersion string
+	// UserDataDir は利用者のデータのフォルダ（プラグインへ GKILL_USER_DATA で渡す）
+	UserDataDir string
 }
 
 // pluginCacheSource は利用者の実在確認とプラグイン一覧の取得。テストで差し替える。
 type pluginCacheSource interface {
 	AccountExists(ctx context.Context, userID string) (bool, error)
 	PluginRepositories(ctx context.Context, userID string) ([]reps.PluginRepository, error)
+	UserDataDir(userID string) string
 }
 
 // gkillPluginCacheSource は InitGkillServerAPI 済みの本番実装。
@@ -95,6 +98,10 @@ func (gkillPluginCacheSource) AccountExists(ctx context.Context, userID string) 
 func (gkillPluginCacheSource) PluginRepositories(_ context.Context, userID string) ([]reps.PluginRepository, error) {
 	// GetPluginManager はスキャン（manifest.json の読み込み）だけで、プロセスは起動しない。
 	return GetGkillServerAPI().GkillDAOManager.GetPluginManager(userID).GetPluginRepositories(), nil
+}
+
+func (gkillPluginCacheSource) UserDataDir(userID string) string {
+	return GetGkillServerAPI().GkillDAOManager.UserDataDir(userID)
 }
 
 // pluginBuildRunner はプラグイン1本を単独モードで起動して結果を返す。本番は runPluginBuildCache。
@@ -160,7 +167,11 @@ func preparePluginBuildTargets(ctx context.Context, userID string, pluginName st
 	if err != nil {
 		return nil, fmt.Errorf("error at discover plugins user id = %s: %w", userID, err)
 	}
-	return selectPluginBuildTargets(plugins, pluginName)
+	targets, err := selectPluginBuildTargets(plugins, pluginName)
+	for i := range targets {
+		targets[i].UserDataDir = src.UserDataDir(userID)
+	}
+	return targets, err
 }
 
 // isSafeUserIDForPluginCache は user_id を子プロセスの引数とパス要素に使ってよいかを返す（ClearPluginCache と同じ規則）。
@@ -213,6 +224,7 @@ func runPluginBuildCache(ctx context.Context, target pluginBuildTarget, userID s
 		"--gkill-protocol-version", target.ProtocolVersion,
 		"--gkill-build-cache",
 	)
+	cmd.Env = reps.PluginProcessEnv(target.UserDataDir)
 	cmd.Stdin = nil
 	var stdout bytes.Buffer
 	cmd.Stdout = &stdout

@@ -1,5 +1,5 @@
 {
-    "CONFIG_COMMENT": "Tragen Sie in source_dirs den Ordner ein, in den Sie das ZIP aus Google Takeout gelegt haben, oder den Pfad des ZIP selbst. Entpacken Sie das ZIP nicht (entpackte Ordner werden nicht gelesen). Die Platzhalter * ** ? [], ein führendes ~ und Umgebungsvariablen (etwa $HOME) sind möglich. Ein Ordner wird rekursiv nach *.zip durchsucht, und in jedem ZIP wird das JSON unter „Meine Aktivitäten“ → „Gemini-Apps“ gelesen. Wählen Sie in Takeout „Meine Aktivitäten“ und exportieren Sie mit „Aktivitätseinträge“ als JSON unter „Mehrere Formate“ (das „Gemini“ auf oberster Ebene enthält keine Unterhaltungen). Leer gelassen, wird der Ordner dieses Plugins gelesen. In language steht die Anzeigesprache (ja / en / zh / ko / es / fr / de); ohne Angabe wird die Sprache des Betriebssystems verwendet. Änderungen gelten ab der nächsten Suche (gkill muss nicht neu gestartet werden). Schlüssel, die mit _ beginnen, sind nur Erläuterungen und können gelöscht werden.",
+    "CONFIG_COMMENT": "Tragen Sie in source_dirs den Ordner ein, in den Sie das ZIP aus Google Takeout gelegt haben, oder den Pfad des ZIP selbst. Entpacken Sie das ZIP nicht (entpackte Ordner werden nicht gelesen). Die Platzhalter * ** ? [], ein führendes ~ und Umgebungsvariablen (etwa $GKILL_USER_DATA (der Datenordner dieses Benutzers), $HOME) sind möglich. Ein Ordner wird rekursiv nach *.zip durchsucht, und in jedem ZIP wird das JSON unter „Meine Aktivitäten“ → „Gemini-Apps“ gelesen. Wählen Sie in Takeout „Meine Aktivitäten“ und exportieren Sie mit „Aktivitätseinträge“ als JSON unter „Mehrere Formate“ (das „Gemini“ auf oberster Ebene enthält keine Unterhaltungen). Leer gelassen, werden die Standardorte und der Ordner dieses Plugins gelesen. In language steht die Anzeigesprache (ja / en / zh / ko / es / fr / de); ohne Angabe wird die Sprache des Betriebssystems verwendet. Änderungen gelten ab der nächsten Suche (gkill muss nicht neu gestartet werden). Schlüssel, die mit _ beginnen, sind nur Erläuterungen und können gelöscht werden.",
     "CONFIG_TITLE": "Gemini-Unterhaltungsverlauf-Plugin",
     "PROGRESS_UNIT_EXCHANGES": "Wortwechsel",
     "STAT_ACTIVITY_FILES": "Aktivitätsdateien in den ZIPs",
@@ -11,7 +11,7 @@
     "NOTICE_SOURCE_PROBLEMS": "Beim Scannen gefundene Probleme:",
     "FORM_SOURCE_DIRS_LABEL": "Importquelle (eine Angabe pro Zeile: der Ordner mit dem ZIP aus Google Takeout oder das ZIP selbst; Platzhalter erlaubt; gilt nach dem Speichern ab der nächsten Suche)",
     "NOTE_MATCHED": "Passende Ordner werden rekursiv nach `*.zip` durchsucht, und in jedem ZIP wird das JSON unter `My Activity/Gemini Apps/` gelesen (Ordner- und Dateinamen werden in die Sprache des Kontos übersetzt, daher werden sie an Position und Inhalt erkannt, nicht am Namen). Sie können auch direkt ein ZIP angeben. **Entpacken Sie das ZIP nicht** (entpackte Ordner werden nicht gelesen)",
-    "NOTE_EMPTY_MEANS_PLUGIN_DIR": "Fehlt der Schlüssel oder ist er leer, wird der Ordner dieses Plugins gelesen.",
+    "NOTE_EMPTY_MEANS_PLUGIN_DIR": "Fehlt der Schlüssel oder ist er leer, werden `$GKILL_USER_DATA/GoogleTakeout`, `$GKILL_USER_DATA/GoogleTakeout_*` und der Ordner dieses Plugins gelesen.",
     "STATUS_LOADED": "**{messages} Nachrichten** geladen ({conversations} Unterhaltungen)",
     "STATUS_LOADED_UPDATE_HINT": "Um die Daten zu aktualisieren, exportieren Sie sie erneut aus Google Takeout und legen das neue ZIP ab (auch wenn Sie das alte ZIP behalten, wird von jedem Wortwechsel nur die neuere Fassung verwendet).",
     "STATUS_NOT_LOADED": "Es wurde noch nichts geladen.",
@@ -30,5 +30,6 @@
     "ERROR_READ_ENTRY": "{path} konnte nicht gelesen werden",
     "ERROR_PARSE_ENTRY": "{path} konnte nicht geparst werden",
     "RECORD_SENDER_HUMAN": "Sie",
-    "RECORD_ATTACHMENTS_FOLD": "📎 Anhänge und Hinweise ({count})"
+    "RECORD_ATTACHMENTS_FOLD": "📎 Anhänge und Hinweise ({count})",
+    "DATA_GUIDE": "1. Öffne https://takeout.google.com und klicke auf „Auswahl aufheben“\n2. Setze ein Häkchen bei „Meine Aktivitäten“ und erstelle den Export\n   Wähle nur „Gemini-Apps“ aus und stelle unter „Mehrere Formate“ die Aktivitätsdaten auf JSON\n3. Lege die heruntergeladene ZIP-Datei in den Ordner oben, ohne sie zu entpacken"
 }

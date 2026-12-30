@@ -7,7 +7,7 @@
     "RECORD_VIDEO": "Vidéo",
     "RECORD_VIDEO_IN_WORLD": "Vidéo ({world})",
     "RECORD_VIDEO_DESCRIPTION": "Monde de lecture : {world}",
-    "CONFIG_COMMENT": "Indiquez dans source_dirs les dossiers ou fichiers contenant les journaux de sortie de VRChat (output_log_*.txt). Les jokers * ** ? [], un ~ initial et les variables d'environnement (comme $HOME) sont utilisables. Un dossier est parcouru récursivement à la recherche de output_log_*.txt. VRChat supprime les anciens journaux après quelques jours ; si vous les déplacez ailleurs, indiquez aussi cet emplacement. Même si le même journal se trouve à plusieurs endroits (une copie déplacée et l'original), un lancement compte une seule fois. Laissez vide pour lire le dossier de sortie par défaut de VRChat. Indiquez dans language la langue d'affichage (ja / en / zh / ko / es / fr / de) ; sans elle, la langue du système est utilisée. Les modifications s'appliquent dès la prochaine recherche (inutile de redémarrer gkill). Les clés commençant par _ ne sont que des explications et peuvent être supprimées.",
+    "CONFIG_COMMENT": "Indiquez dans source_dirs les dossiers ou fichiers contenant les journaux de sortie de VRChat (output_log_*.txt). Les jokers * ** ? [], un ~ initial et les variables d'environnement (comme $GKILL_USER_DATA (le dossier de données de cet utilisateur), $HOME) sont utilisables. Un dossier est parcouru récursivement à la recherche de output_log_*.txt. VRChat supprime les anciens journaux après quelques jours ; si vous les déplacez ailleurs, indiquez aussi cet emplacement. Même si le même journal se trouve à plusieurs endroits (une copie déplacée et l'original), un lancement compte une seule fois. Laissez vide pour lire le dossier de sortie par défaut de VRChat. Indiquez dans language la langue d'affichage (ja / en / zh / ko / es / fr / de) ; sans elle, la langue du système est utilisée. Les modifications s'appliquent dès la prochaine recherche (inutile de redémarrer gkill). Les clés commençant par _ ne sont que des explications et peuvent être supprimées.",
     "CONFIG_TITLE": "Plugin des journaux VRChat",
     "PROGRESS_UNIT_FILES": "fichiers",
     "PROGRESS_FOLDING_NOTE": "{count} lancements en attente de reconstruction",
@@ -30,5 +30,6 @@
     "STATUS_LOADED": "**{count} enregistrements** chargés",
     "STATUS_NOT_LOADED": "Rien n'a encore été chargé.",
     "STATUS_NOT_LOADED_HINT_SOURCE": "Indiquez dans « Paramètres » ci-dessous le dossier contenant les journaux de sortie de VRChat (output_log_*.txt).",
-    "STATUS_NOT_LOADED_HINT_BACKGROUND": "L'importation se fait en arrière-plan ; juste après le réglage, il peut y avoir 0 enregistrement."
+    "STATUS_NOT_LOADED_HINT_BACKGROUND": "L'importation se fait en arrière-plan ; juste après le réglage, il peut y avoir 0 enregistrement.",
+    "DATA_GUIDE": "Rien à faire : les journaux de VRChat de ce PC (~/AppData/LocalLow/VRChat/VRChat) sont lus automatiquement.\nPour lire aussi ceux d’un autre PC, placez-en une copie dans le dossier ci-dessus."
 }

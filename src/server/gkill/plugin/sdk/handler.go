@@ -55,6 +55,16 @@ type Handler struct {
 	// nil でなければ DefaultConfig より優先する。同梱プラグインは全部こちら（TestBundledPluginsBuildDefaultConfigAfterFlags）。
 	NewDefaultConfig func() Config
 
+	// DataFolder は取り込み元のデフォルトのフォルダの名前（"Twitter" など）。空ならフォルダを作らない。
+	// 書いておくと、通常の起動・--gkill-build-cache・--gkill-prepare-data-folder のとき、
+	// config.json の source_dirs がこのフォルダを指していれば $GKILL_USER_DATA/〈名前〉 を作る。
+	// source_dirs のデフォルトは UserDataSourceDirs(名前) にすること。
+	DataFolder string
+
+	// DataGuide はデータの入れ方の説明を lang で返す。インストーラーが最後の画面に出す（--gkill-prepare-data-folder）。
+	// フォルダのパスは SDK が付けるので、書かなくてよい。
+	DataGuide func(lang string) string
+
 	// BuildCache は `--gkill-build-cache` 付きで起動されたとき、stdio ループに入らずに
 	// 同期で1回だけ呼ばれる（gkill_server generate_plugin_cache の実体）。
 	// キャッシュを最新にしてから返ること。常駐ビルダ（EnsureStarted / Kick）は起動せず、

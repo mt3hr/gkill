@@ -25,7 +25,7 @@
     "CONFIGVIEW_FORM_SAVING": "正在保存…",
     "CONFIGVIEW_FORM_SAVED": "已保存",
     "CONFIGVIEW_FORM_SAVE_FAILED": "保存失败：",
-    "CONFIGVIEW_SOURCE_DIRS_NOTE": "`source_dirs` 可以**用数组指定多个**（只有一个时也可以用字符串）。可以使用通配符 `*` `**` `?` `[]` — {matched}。开头的 `~` 和环境变量（如 `$HOME`）也会被展开（但如果 gkill 作为 Windows 服务运行，会变成运行账户的主目录，因此使用绝对路径更可靠）。",
+    "CONFIGVIEW_SOURCE_DIRS_NOTE": "`source_dirs` 可以**用数组指定多个**（只有一个时也可以用字符串）。可以使用通配符 `*` `**` `?` `[]` — {matched}。开头的 `~` 和环境变量（如 `$GKILL_USER_DATA`（该用户的数据文件夹）、`$HOME`）也会被展开（但如果 gkill 作为 Windows 服务运行，会变成运行账户的主目录，因此使用绝对路径更可靠）。",
     "CONFIGVIEW_SOURCE_DIRS_NOTE_RELOAD": "更改从下一次搜索开始生效（无需重启 gkill）。",
     "CHATVIEW_TRUNCATED": "（后续内容过长，已省略）",
     "CHATVIEW_NOT_FOUND": "未找到",

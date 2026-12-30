@@ -53,28 +53,6 @@ func expandPatterns(patterns []string) sdk.ExpandedSource {
 	return sdk.ExpandSourcePatterns(patterns)
 }
 
-// defaultSourcePatterns は source_dirs が空のときに見る場所。
-func defaultSourcePatterns() []string {
-	home, err := os.UserHomeDir()
-	if err != nil || home == "" {
-		return nil
-	}
-	return []string{
-		filepath.Join(home, ".gemini", "antigravity", "brain"),
-		filepath.Join(home, ".gemini", "antigravity", summariesFileName),
-	}
-}
-
-// defaultSourcePatternsForConfig は config.json に書き出すデフォルト値。
-// pluginDir にも実行アカウントのホームにも依存しない ~ 表記にする
-// (--gkill-print-config から同じものを出すため)。
-func defaultSourcePatternsForConfig() []string {
-	return []string{
-		"~/.gemini/antigravity/brain",
-		"~/.gemini/antigravity/" + summariesFileName,
-	}
-}
-
 // classifyFileName はファイル名だけで種別を決める。
 //
 // 中身を読んで判定しないのは、ログが数百KBに達することがあり、

@@ -1,5 +1,5 @@
 {
-    "CONFIG_COMMENT": "source_dirs に Google Takeout の ZIP を置いたフォルダか、ZIP そのもののパスを書きます。ZIP は解凍しないでください(解凍したフォルダは読みません)。* ** ? [] のワイルドカード、先頭の ~ と環境変数($HOME など)が使えます。フォルダを指定すると再帰的に *.zip を探し、ZIP の中の「マイ アクティビティ」→「Gemini アプリ」の JSON を読みます。Takeout では「マイ アクティビティ」を選び、「複数の形式」で「アクティビティの記録」を JSON にして書き出してください(トップレベルの「Gemini」には会話が入りません)。空にするとこのプラグインのフォルダを見ます。language には表示の言語(ja / en / zh / ko / es / fr / de)を書きます。無ければ OS の言語に合わせます。編集は次の検索から反映されます(gkillの再起動は不要)。_ で始まるキーは説明用なので消して構いません。",
+    "CONFIG_COMMENT": "source_dirs に Google Takeout の ZIP を置いたフォルダか、ZIP そのもののパスを書きます。ZIP は解凍しないでください(解凍したフォルダは読みません)。* ** ? [] のワイルドカード、先頭の ~ と環境変数($GKILL_USER_DATA（この利用者のデータのフォルダ）や $HOME など)が使えます。フォルダを指定すると再帰的に *.zip を探し、ZIP の中の「マイ アクティビティ」→「Gemini アプリ」の JSON を読みます。Takeout では「マイ アクティビティ」を選び、「複数の形式」で「アクティビティの記録」を JSON にして書き出してください(トップレベルの「Gemini」には会話が入りません)。空にすると、デフォルトの場所とこのプラグインのフォルダを見ます。language には表示の言語(ja / en / zh / ko / es / fr / de)を書きます。無ければ OS の言語に合わせます。編集は次の検索から反映されます(gkillの再起動は不要)。_ で始まるキーは説明用なので消して構いません。",
     "CONFIG_TITLE": "Gemini 会話履歴プラグイン",
     "PROGRESS_UNIT_EXCHANGES": "やり取り",
     "STAT_ACTIVITY_FILES": "ZIP 内のアクティビティファイル数",
@@ -11,7 +11,7 @@
     "NOTICE_SOURCE_PROBLEMS": "スキャンで見つかった問題:",
     "FORM_SOURCE_DIRS_LABEL": "取り込み元（1行に1つ。Google Takeout の ZIP を置いたフォルダ、または ZIP そのもの。ワイルドカードも可。保存すると次の検索から反映されます）",
     "NOTE_MATCHED": "マッチしたフォルダは再帰的にスキャンして `*.zip` を探し、ZIP の中の `マイ アクティビティ/Gemini アプリ/` 配下の JSON を読みます（フォルダ名もファイル名もアカウントの言語で訳されるので、名前ではなく位置と中身で見分けます）。ZIP を直接指定してもかまいません。**ZIP は解凍しないでください**(解凍したフォルダは読みません)",
-    "NOTE_EMPTY_MEANS_PLUGIN_DIR": "キーごと省略するか空にすると、このプラグインのフォルダを見ます。",
+    "NOTE_EMPTY_MEANS_PLUGIN_DIR": "キーごと省略するか空にすると、`$GKILL_USER_DATA/GoogleTakeout`・`$GKILL_USER_DATA/GoogleTakeout_*` と、このプラグインのフォルダを見ます。",
     "STATUS_LOADED": "**{messages} 件**の発言(会話 {conversations} 件)を読み込んでいます",
     "STATUS_LOADED_UPDATE_HINT": "データを更新するには、Google Takeout から書き出し直して ZIP を置いてください（古い ZIP を残しても、同じやり取りは新しいほうだけを使います）。",
     "STATUS_NOT_LOADED": "まだ読み込まれていません。",
@@ -30,5 +30,6 @@
     "ERROR_READ_ENTRY": "{path} の読み込みに失敗しました",
     "ERROR_PARSE_ENTRY": "{path} のパースに失敗しました",
     "RECORD_SENDER_HUMAN": "あなた",
-    "RECORD_ATTACHMENTS_FOLD": "📎 添付・注記 ({count})"
+    "RECORD_ATTACHMENTS_FOLD": "📎 添付・注記 ({count})",
+    "DATA_GUIDE": "1. https://takeout.google.com を開き、「選択をすべて解除」を押す\n2. 「マイ アクティビティ」にチェックを入れて、書き出しを作る\n   対象は「Gemini アプリ」だけにし、「複数の形式」で「アクティビティの記録」を JSON にする\n3. 届いた ZIP を、解凍せずにそのまま上のフォルダへ置く"
 }

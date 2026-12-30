@@ -51,20 +51,23 @@ $GKILL_HOME/caches/plugin_cache/{userID}/gkill_plugin_antigravity/cache.db
 
 プラグインの初回起動時に、`manifest.json` と同じフォルダに `config.json` が
 **自動生成される**。これを編集してデータソースを指定する。既存ファイルは上書きされない。
-デフォルト値は `~/.gemini/antigravity` なので、Antigravity を入れた端末で gkill を動かすなら触らなくてよい。
+デフォルトは Antigravity の書き出し先と `$GKILL_USER_DATA/Antigravity`・`$GKILL_USER_DATA/Antigravity_*` なので、Antigravity を入れた端末で gkill を動かすなら触らなくてよい。
+`$GKILL_USER_DATA` はその利用者のデータのフォルダ（デフォルトでは `$GKILL_HOME/datas/{userID}`）で、`Antigravity` のフォルダはプラグインが作る。ほかの端末のログをコピーして置くのに使う。
 
 ```json
 {
   "source_dirs": [
     "~/.gemini/antigravity/brain",
-    "~/.gemini/antigravity/conversation_summaries.db"
+    "~/.gemini/antigravity/conversation_summaries.db",
+    "$GKILL_USER_DATA/Antigravity",
+    "$GKILL_USER_DATA/Antigravity_*"
   ]
 }
 ```
 
 | キー | 意味 |
 |---|---|
-| `source_dirs` | スキャン対象。配列でも改行区切りの文字列でもよい。`*` `**` `?` `[]` のワイルドカード、先頭の `~`、環境変数（`$HOME` など）が使える。空にすると `~/.gemini/antigravity` を見る |
+| `source_dirs` | スキャン対象。配列でも改行区切りの文字列でもよい。`*` `**` `?` `[]` のワイルドカード、先頭の `~`、環境変数（`$HOME` など）が使える。空にするとデフォルトの場所を見る |
 
 - フォルダを指定すると再帰的にスキャンして `transcript_full.jsonl` と `conversation_summaries.db` を探す
 - `conversation_summaries.db` も指定しておくと、会話タイトルとプロジェクト名が出る（無くても動く）
@@ -74,7 +77,7 @@ $GKILL_HOME/caches/plugin_cache/{userID}/gkill_plugin_antigravity/cache.db
   確実に指定したいなら絶対パスにする
 
 複数の端末で Antigravity を使っているなら、各端末のログを dvnf で1か所へ集めたフォルダを指す
-（例: `~/Kyou/Antigravity_*`）。**会話IDのフォルダはそのまま保つこと**（後述）。
+（例: `$GKILL_USER_DATA/Antigravity`）。**会話IDのフォルダはそのまま保つこと**（後述）。
 
 ### 4. 取り込み元のログを保管する（`archive_sources`）
 

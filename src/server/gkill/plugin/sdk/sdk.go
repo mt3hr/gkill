@@ -103,7 +103,6 @@ const (
 const InitConfigResultReady = "config_ready"
 
 // Run はプラグインのメインループを起動する。
-// Run はプラグインのメインループを起動する。
 // プラグイン作者はHandlerを実装してこの関数を呼び出すだけでよい。
 //
 // `--gkill-build-cache` 付きで起動されたときは stdio ループに入らず、
@@ -118,7 +117,8 @@ func Run(h Handler) {
 	protocolVersion := flag.String("gkill-protocol-version", "1", "プロトコルバージョン")
 	buildCache := flag.Bool("gkill-build-cache", false, "キャッシュを同期で構築して終了する（stdio ループには入らない）")
 	initConfig := flag.Bool("gkill-init-config", false, "config.json が無ければ雛形を作って終了する（stdio ループには入らない）")
-	language := flag.String("gkill-language", "", "--gkill-init-config で作る雛形の説明を書く言語（ja / en / zh / ko / es / fr / de。無ければ OS の言語）")
+	prepareDataFolder := flag.Bool("gkill-prepare-data-folder", false, "取り込み元のデフォルトのフォルダを作り、データの入れ方を出して終了する（stdio ループには入らない）")
+	language := flag.String("gkill-language", "", "--gkill-init-config で作る雛形の説明と、--gkill-prepare-data-folder の説明を書く言語（ja / en / zh / ko / es / fr / de。無ければ、雛形は OS の言語、データの入れ方は config.json の言語）")
 	flag.Parse()
 	setTemplateLanguage(*initConfig, *language)
 
@@ -126,6 +126,7 @@ func Run(h Handler) {
 	// Android（Termux）では time.Local が UTC のままなので、ハンドラを呼ぶ前に端末のゾーンへ直す（ADR-0319）。
 	// ログの初期化より後にしているのは、直せなかったときの警告をログに残すため。
 	fixAndroidTimezone()
+	setUserDataEnv(*pluginDir, *userID)
 
 	// プロトコルバージョン確認（将来の互換性のため）
 	if *protocolVersion != "1" {
@@ -155,6 +156,21 @@ func Run(h Handler) {
 		LogWarn("error at load config, continuing with an empty config: %v", err)
 		// 設定読み込み失敗は致命的ではないので続行
 		cfg = Config{}
+	}
+
+	if *prepareDataFolder {
+		// インストーラー（gkill_server setup）が、利用者を作り終えた後に呼ぶ
+		ok := runPrepareDataFolder(h, cfg, *language, os.Stdout)
+		closeLogging()
+		if !ok {
+			os.Exit(1)
+		}
+		return
+	}
+	// --gkill-init-config では作らない（上で終わっている）。利用者を作る前に呼ばれることがあり、
+	// 利用者のフォルダが先にあると、gkill が新しい利用者の初期化をエラーで止める
+	if _, _, err := ensureDataFolder(h.DataFolder, cfg); err != nil {
+		LogWarn("%v", err)
 	}
 
 	if *buildCache {

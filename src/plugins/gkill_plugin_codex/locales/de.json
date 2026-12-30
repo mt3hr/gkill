@@ -14,7 +14,7 @@
     "IDE_CONTEXT_ACTIVE": "🖥 IDE-Kontext (Active: {active})",
     "IDE_CONTEXT_TABS": "🖥 IDE-Kontext ({count} Tabs)",
     "BROWSER_CONTEXT": "🌐 Browser-Kontext",
-    "CONFIG_COMMENT": "Tragen Sie in source_dirs die Ordner oder Dateien mit den Codex-Sitzungsprotokollen (Rollout-JSONL) ein. Die Platzhalter * ** ? [], ein führendes ~ und Umgebungsvariablen (etwa $HOME) sind möglich. Ein Ordner wird rekursiv nach rollout-*.jsonl durchsucht. Wenn Sie auch session_index.jsonl angeben, werden Thread-Namen angezeigt. Leer gelassen, wird ~/.codex/sessions gelesen. subagent_mode ist \"fold\" (Standard: Unteragenten-Gespräche werden in die Antwort des übergeordneten Threads eingeklappt) oder \"own_kyou\" (auch Unteragenten werden zu eigenen Kyou). scan_workers ist die Zahl der gleichzeitig gelesenen Dateien; 0 bedeutet automatisch. In language steht die Anzeigesprache (ja / en / zh / ko / es / fr / de); ohne Angabe wird die Sprache des Betriebssystems verwendet. Änderungen gelten ab der nächsten Suche (gkill muss nicht neu gestartet werden). Schlüssel, die mit _ beginnen, sind nur Erläuterungen und können gelöscht werden.",
+    "CONFIG_COMMENT": "Tragen Sie in source_dirs die Ordner oder Dateien mit den Codex-Sitzungsprotokollen (Rollout-JSONL) ein. Die Platzhalter * ** ? [], ein führendes ~ und Umgebungsvariablen (etwa $GKILL_USER_DATA (der Datenordner dieses Benutzers), $HOME) sind möglich. Ein Ordner wird rekursiv nach rollout-*.jsonl durchsucht. Wenn Sie auch session_index.jsonl angeben, werden Thread-Namen angezeigt. Leer gelassen, wird ~/.codex/sessions gelesen. subagent_mode ist \"fold\" (Standard: Unteragenten-Gespräche werden in die Antwort des übergeordneten Threads eingeklappt) oder \"own_kyou\" (auch Unteragenten werden zu eigenen Kyou). scan_workers ist die Zahl der gleichzeitig gelesenen Dateien; 0 bedeutet automatisch. In language steht die Anzeigesprache (ja / en / zh / ko / es / fr / de); ohne Angabe wird die Sprache des Betriebssystems verwendet. Änderungen gelten ab der nächsten Suche (gkill muss nicht neu gestartet werden). Schlüssel, die mit _ beginnen, sind nur Erläuterungen und können gelöscht werden.",
     "CONFIG_TITLE": "Codex Chatprotokoll-Plugin",
     "PROGRESS_UNIT_FILES": "Dateien",
     "PROGRESS_FOLDING_NOTE": "{count} Gruppen warten auf erneutes Einklappen",
@@ -42,5 +42,6 @@
     "STATUS_LOADED": "**{count} Einträge** geladen",
     "STATUS_NOT_LOADED": "Es wurde noch nichts geladen.",
     "STATUS_NOT_LOADED_HINT_SOURCE": "Geben Sie unten unter „Einstellungen“ den Ordner mit den Codex-Sitzungsprotokollen (Rollout-JSONL) an.",
-    "STATUS_NOT_LOADED_HINT_BACKGROUND": "Der Import läuft im Hintergrund, daher kann es direkt nach der Angabe 0 Einträge geben."
+    "STATUS_NOT_LOADED_HINT_BACKGROUND": "Der Import läuft im Hintergrund, daher kann es direkt nach der Angabe 0 Einträge geben.",
+    "DATA_GUIDE": "Nichts zu tun: Die Protokolle von Codex auf diesem PC (~/.codex/sessions) werden automatisch gelesen.\nUm auch die eines anderen PCs zu lesen, lege eine Kopie davon in den Ordner oben."
 }

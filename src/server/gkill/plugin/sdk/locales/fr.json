@@ -25,7 +25,7 @@
     "CONFIGVIEW_FORM_SAVING": "Enregistrement…",
     "CONFIGVIEW_FORM_SAVED": "Enregistré",
     "CONFIGVIEW_FORM_SAVE_FAILED": "Échec de l'enregistrement :",
-    "CONFIGVIEW_SOURCE_DIRS_NOTE": "`source_dirs` accepte **plusieurs entrées sous forme de tableau** (une chaîne suffit pour une seule). Les jokers `*` `**` `?` `[]` sont utilisables — {matched}. Le `~` initial et les variables d'environnement (comme `$HOME`) sont aussi développés (mais si gkill tourne en service Windows, ils désignent le dossier du compte du service ; les chemins absolus sont donc plus sûrs).",
+    "CONFIGVIEW_SOURCE_DIRS_NOTE": "`source_dirs` accepte **plusieurs entrées sous forme de tableau** (une chaîne suffit pour une seule). Les jokers `*` `**` `?` `[]` sont utilisables — {matched}. Le `~` initial et les variables d'environnement (comme `$GKILL_USER_DATA` (le dossier de données de cet utilisateur), `$HOME`) sont aussi développés (mais si gkill tourne en service Windows, ils désignent le dossier du compte du service ; les chemins absolus sont donc plus sûrs).",
     "CONFIGVIEW_SOURCE_DIRS_NOTE_RELOAD": "Les modifications s'appliquent dès la prochaine recherche (inutile de redémarrer gkill).",
     "CHATVIEW_TRUNCATED": "(La suite a été omise car elle est trop longue)",
     "CHATVIEW_NOT_FOUND": "Introuvable",

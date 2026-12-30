@@ -25,7 +25,7 @@
     "CONFIGVIEW_FORM_SAVING": "Guardando…",
     "CONFIGVIEW_FORM_SAVED": "Guardado",
     "CONFIGVIEW_FORM_SAVE_FAILED": "No se pudo guardar:",
-    "CONFIGVIEW_SOURCE_DIRS_NOTE": "`source_dirs` admite **varias entradas como matriz** (con una sola también vale una cadena). Se pueden usar los comodines `*` `**` `?` `[]` — {matched}. También se expanden el `~` inicial y las variables de entorno (como `$HOME`) (pero si gkill se ejecuta como servicio de Windows apuntan al directorio de la cuenta del servicio, así que las rutas absolutas son más seguras).",
+    "CONFIGVIEW_SOURCE_DIRS_NOTE": "`source_dirs` admite **varias entradas como matriz** (con una sola también vale una cadena). Se pueden usar los comodines `*` `**` `?` `[]` — {matched}. También se expanden el `~` inicial y las variables de entorno (como `$GKILL_USER_DATA` (la carpeta de datos de este usuario), `$HOME`) (pero si gkill se ejecuta como servicio de Windows apuntan al directorio de la cuenta del servicio, así que las rutas absolutas son más seguras).",
     "CONFIGVIEW_SOURCE_DIRS_NOTE_RELOAD": "Los cambios se aplican desde la siguiente búsqueda (no hace falta reiniciar gkill).",
     "CHATVIEW_TRUNCATED": "(El resto se omitió por ser demasiado largo)",
     "CHATVIEW_NOT_FOUND": "No encontrado",

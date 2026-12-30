@@ -50,7 +50,7 @@ func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats, s
 			Sample: configview.SampleJSON(defaultConfigIn(lang)),
 			Notes: []string{configview.SourceDirsNote(lang,
 				tr(lang, "NOTE_MATCHED"),
-				tr(lang, "NOTE_DEFAULT_DIR", "dir", defaultSourceDir()),
+				tr(lang, "NOTE_DEFAULT_DIR", "dir", strings.Join(defaultSourceDirs(), ", ")),
 			)},
 		},
 	}

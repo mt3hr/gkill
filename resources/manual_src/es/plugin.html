@@ -7,7 +7,7 @@
   <h2>En estos casos</h2>
 
   <h3>Quiero saber de qué servicios puedo importar</h3>
-  <p>De serie se incluyen estos 11.</p>
+  <p>De serie se incluyen estos 12.</p>
   <table>
     <tr>
       <th>Complemento</th>
@@ -54,6 +54,10 @@
       <td>El historial de commits de repositorios Git guardados comprimidos en zip. Lee el zip sin descomprimirlo y crea registros con la misma forma que un repositorio Git en uso (el nombre del repositorio es el nombre del repositorio que contiene)</td>
     </tr>
     <tr>
+      <td>Twitter</td>
+      <td>El «archivo de tus datos» de X (Twitter). Sus publicaciones, respuestas y reposts, las conversaciones con Grok y los mensajes directos se convierten en registros (también se muestran las fotos). Los «Me gusta» también se pueden importar, pero al principio están desactivados</td>
+    </tr>
+    <tr>
       <td>VRChat</td>
       <td>Los logs de VRChat. Se convierten en los mundos donde estuvo y el tiempo (entradas de tiempo y marcadores), las personas que estuvieron en la misma sala y el tiempo (entradas de tiempo), las URL de los vídeos reproducidos (marcadores) y los cambios de su avatar (notas). VRChat borra los logs antiguos en pocos días, así que cópielos a otro lugar antes de que se borren y escriba también ese lugar en el origen de la importación</td>
     </tr>
@@ -66,13 +70,65 @@
   <ol>
     <li>En el instalador, elija «Personalizada (elegir la cuenta y los complementos)». Con la «Instalación rápida» no se instalan complementos.</li>
     <li>En la pantalla para elegir qué instalar, marque los complementos que va a usar debajo de «Complementos (muestran en gkill los registros de otras aplicaciones; se configuran en gkill)».</li>
-    <li>Cuando termine la instalación, pase a «Fijar el origen de la importación» más abajo.</li>
+    <li>Cuando termine la instalación, aparece la página «Cómo añadir sus datos». Para cada complemento elegido, indica la carpeta donde poner los datos y cómo obtenerlos. Las carpetas ya están creadas, así que los datos se importan en cuanto los ponga allí.</li>
   </ol>
   <p>Para añadirlos o quitarlos más tarde, vuelva a ejecutar el instalador, elija «Añadir o quitar complementos» y cambie las marcas. Los complementos desmarcados se quitan junto con su configuración (<code>config.json</code>). Si hay 2 o más usuarios normales, «Añadir o quitar complementos» no se puede usar (no se puede decidir a qué usuario se instalan), así que siga <a href="#command">Instalar con comandos</a>, más abajo.</p>
   <p>Un complemento es un programa normal que se ejecuta con los mismos permisos que gkill. gkill no comprueba su contenido (no hay verificación de firma) ni limita lo que puede hacer. Instale solo los que vienen con gkill y los de fuentes de confianza.</p>
   <p>Si no usa el instalador, siga <a href="#command">Instalar con comandos</a> o <a href="#manual">Colocarlos a mano</a>, más abajo.</p>
 
+  <h3 id="folder">Saber en qué carpeta poner los datos</h3>
+  <p>Cada complemento tiene desde el principio una carpeta que lee. Está en la carpeta principal de gkill (normalmente <code>$HOME/gkill</code>), dentro de <code>datas</code> → «ID de usuario». La carpeta se crea la primera vez que se carga el complemento. Cada usuario tiene carpetas distintas, así que sus datos no se mezclan con los de otras personas.</p>
+  <table>
+    <tr>
+      <th>Complemento</th>
+      <th>Nombre de la carpeta</th>
+    </tr>
+    <tr>
+      <td>Antigravity</td>
+      <td><code>Antigravity</code></td>
+    </tr>
+    <tr>
+      <td>ChatGPT</td>
+      <td><code>ChatGPT</code></td>
+    </tr>
+    <tr>
+      <td>Claude.ai</td>
+      <td><code>ClaudeAI</code></td>
+    </tr>
+    <tr>
+      <td>ClaudeCode</td>
+      <td><code>ClaudeCode</code></td>
+    </tr>
+    <tr>
+      <td>Codex</td>
+      <td><code>Codex</code></td>
+    </tr>
+    <tr>
+      <td>Fitbit / Gemini / GoogleLocation</td>
+      <td><code>GoogleTakeout</code></td>
+    </tr>
+    <tr>
+      <td>HealthConnect</td>
+      <td><code>HealthConnect</code></td>
+    </tr>
+    <tr>
+      <td>ArchivedGit</td>
+      <td><code>ArchivedGit</code></td>
+    </tr>
+    <tr>
+      <td>Twitter</td>
+      <td><code>Twitter</code></td>
+    </tr>
+    <tr>
+      <td>VRChat</td>
+      <td><code>VRChat</code></td>
+    </tr>
+  </table>
+  <p>También puede crear carpetas propias añadiendo <code>_</code> y cualquier texto al nombre, como <code>ChatGPT_2024</code>, para guardar los datos por separado. Antigravity, ClaudeCode, Codex y VRChat leen además el lugar estándar donde cada aplicación guarda sus logs, así que, si los usa en el mismo ordenador, no hace falta poner nada. Use la carpeta para los logs copiados de otro ordenador.</p>
+  <p>El origen de la importación de los complementos que ya usaba no cambia al actualizar.</p>
+
   <h3>Fijar el origen de la importación</h3>
+  <p>Si usa las carpetas anteriores, no necesita estos pasos. Sígalos para leer datos que están en otro lugar.</p>
   <ol>
     <li>Inicie sesión con la cuenta de administrador (<code>admin</code>) y abra Configuración → Configuración del servidor → «Gestión de cuentas».</li>
     <li>Pulse «Configuración del complemento» en la fila del usuario. Aparecen los complementos de ese usuario con su «Nombre», «Versión» y «Estado».</li>
@@ -86,10 +142,10 @@
 
   <h3>Al importar datos de ChatGPT o Claude.ai</h3>
   <p>El historial de conversaciones de ChatGPT y Claude.ai: coloque en la carpeta <strong>el archivo ZIP descargado de cada servicio tal cual, sin descomprimirlo</strong>. Los archivos JSON extraídos al descomprimirlo no se leen.</p>
-  <p>En <code>source_dirs</code>, escriba la carpeta donde puso ese archivo ZIP. También puede escribir el propio archivo ZIP. Si añade a la misma carpeta un ZIP descargado más tarde, de las conversaciones repetidas solo se usa la más nueva, y las conversaciones que solo están en el ZIP antiguo se conservan.</p>
+  <p>En <code>source_dirs</code>, escriba la carpeta donde puso ese archivo ZIP. También puede escribir el propio archivo ZIP (si usa la carpeta indicada arriba, se lee sin escribir nada). Si añade a la misma carpeta un ZIP descargado más tarde, de las conversaciones repetidas solo se usa la más nueva, y las conversaciones que solo están en el ZIP antiguo se conservan.</p>
   <h3>Al importar datos de Google Takeout</h3>
   <p>Los datos de salud (Fitbit), el historial de ubicaciones (GoogleLocation) y las conversaciones de Gemini: coloque en la carpeta <strong>el archivo ZIP descargado de Google Takeout tal cual, sin descomprimirlo</strong>. Las carpetas descomprimidas no se leen.</p>
-  <p>En <code>source_dirs</code>, escriba la carpeta donde puso ese archivo ZIP. También puede escribir el propio archivo ZIP.</p>
+  <p>En <code>source_dirs</code>, escriba la carpeta donde puso ese archivo ZIP. También puede escribir el propio archivo ZIP (si usa la carpeta indicada arriba, se lee sin escribir nada).</p>
   <table>
     <tr>
       <th>Cómo colocarlos</th>
@@ -111,10 +167,20 @@
     <strong>Cómo se cuentan los pasos:</strong> si el mismo día hay pasos del reloj y del teléfono, solo se usa el valor del reloj. Solo los días sin registros del reloj se usa el valor del teléfono. Qué origen de registros se usa como «complemento para los días sin reloj» se puede cambiar en «Fuentes de datos que solo se usan los días sin filas del reloj» de la pantalla de configuración del complemento (si lo deja vacío, se suma todo).
   </div>
   <h3>Al importar datos de Health Connect</h3>
-  <p>Coloque en la carpeta <strong>el archivo ZIP creado con «Exportar datos» de la configuración de Health Connect de Android tal cual, sin descomprimirlo</strong>. En <code>source_dirs</code>, escriba la carpeta donde puso ese archivo ZIP. Puede cambiar el nombre del archivo ZIP.</p>
+  <p>Coloque en la carpeta <strong>el archivo ZIP creado con «Exportar datos» de la configuración de Health Connect de Android tal cual, sin descomprimirlo</strong>. En <code>source_dirs</code>, escriba la carpeta donde puso ese archivo ZIP. Si usa la carpeta indicada arriba, se lee sin escribir nada. Puede cambiar el nombre del archivo ZIP.</p>
   <p>El ZIP exportado contiene siempre todos los datos. Puede poner los ZIP exportados más tarde en otras carpetas, unos junto a otros. Para cada día solo se usan los valores de la exportación más reciente, así que, aunque conserve los ZIP antiguos, no se cuentan dos veces.</p>
   <div class="tip">
     <strong>Cómo se cuentan los pasos (Health Connect):</strong> a veces varias aplicaciones, como el podómetro del teléfono, Fitbit o Google Fit, escriben los pasos de la misma hora. Igual que el propio Health Connect, para cada hora solo se usa el valor de la aplicación con la mayor «Prioridad de los datos», y no se cuentan los valores de las aplicaciones que no están en la prioridad. Si cambia la prioridad, vuelva a exportar. Las calorías totales quemadas solo suman los registros incluidos en la exportación, así que algunos días son menores que lo que muestra la aplicación Health Connect.
+  </div>
+  <h3>Al importar datos de X (Twitter)</h3>
+  <ol>
+    <li>En X, abra «Configuración y privacidad» → «Tu cuenta» → «Descargar un archivo de tus datos» y solicítelo.</li>
+    <li>Cuando X le avise de que está listo (tarda cerca de un día), descargue el archivo ZIP.</li>
+    <li>Coloque el archivo ZIP en la carpeta (<code>Twitter</code>) <strong>tal cual, sin descomprimirlo</strong>.</li>
+  </ol>
+  <p>Si añade un ZIP descargado más tarde, de los registros repetidos solo se usa el más nuevo, y los que solo están en el ZIP antiguo (por ejemplo, publicaciones que borró después) se conservan. Las fotos se muestran desde el ZIP y nunca se piden a X. Las publicaciones marcadas como sensibles y las fotos de Grok y de los mensajes directos aparecen plegadas.</p>
+  <div class="tip">
+    <strong>Sobre los «Me gusta»:</strong> el archivo no contiene cuándo los marcó, así que se colocan en la fecha y hora de la publicación. Suelen ser muchos, por eso al principio están desactivados. Para importarlos, marque la opción de los «Me gusta» en la pantalla de configuración del complemento.
   </div>
   <h3>Quiero conservar los registros aunque la aplicación original borre los antiguos</h3>
   <div class="tip">
@@ -201,6 +267,10 @@ gkill_server plugin uninstall 〈ID de usuario〉 gkill_plugin_chatgpt</pre>
       <td>Indican una posición a partir de su carpeta personal</td>
     </tr>
     <tr>
+      <td>Una ruta que empieza por <code>$GKILL_USER_DATA</code></td>
+      <td>Una ubicación a partir de la carpeta con los registros de ese usuario (<code>datas</code> → «ID de usuario» en la carpeta principal de gkill)</td>
+    </tr>
+    <tr>
       <td><code>*</code> <code>**</code> <code>?</code> <code>[]</code></td>
       <td>Tratan parte del nombre de la carpeta o del archivo como «cualquier cosa»</td>
     </tr>
@@ -214,7 +284,7 @@ gkill_server plugin uninstall 〈ID de usuario〉 gkill_plugin_chatgpt</pre>
     </tr>
     <tr>
       <td>Si lo deja vacío</td>
-      <td>ChatGPT y Claude.ai miran la carpeta del complemento; ClaudeCode, Codex, Antigravity y VRChat, el lugar estándar donde cada herramienta guarda sus logs; Fitbit, GoogleLocation, Gemini y HealthConnect, la carpeta estándar dentro de la carpeta personal (ArchivedGit no lee nada si se deja vacío)</td>
+      <td>Se mira la carpeta fijada desde el principio (vea «Saber en qué carpeta poner los datos», más arriba). ChatGPT, Claude.ai, Gemini y Twitter miran además la carpeta del complemento</td>
     </tr>
   </table>
   <div class="tip">

@@ -40,77 +40,9 @@ type scannedFile struct {
 	SessionID string
 }
 
-// defaultSourceDir は設定が空のときに使うデフォルトのデータソース。
-func defaultSourceDir() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(home, ".claude", "projects")
-}
-
-// parseSourcePatterns は設定値をパターンのリストにする。
-// 設定は文字列(改行区切り)でも配列でも書ける。
-//
-//	"source_dirs": "C:\\a\nC:\\b"
-//	"source_dirs": ["C:\\a", "C:\\b"]
-//
-// 空ならデフォルトのフォルダにフォールバックする。
+// parseSourcePatterns は設定値をパターンのリストにする。空ならデフォルトの場所を使う。
 func parseSourcePatterns(value any) []string {
-	var patterns []string
-	add := func(s string) {
-		s = strings.TrimSpace(strings.TrimSuffix(s, "\r"))
-		if s == "" {
-			return
-		}
-		patterns = append(patterns, expandHome(os.ExpandEnv(s)))
-	}
-
-	switch v := value.(type) {
-	case nil:
-	case string:
-		for line := range strings.SplitSeq(v, "\n") {
-			add(line)
-		}
-	case []string:
-		for _, s := range v {
-			for line := range strings.SplitSeq(s, "\n") {
-				add(line)
-			}
-		}
-	case []any:
-		for _, e := range v {
-			if s, ok := e.(string); ok {
-				for line := range strings.SplitSeq(s, "\n") {
-					add(line)
-				}
-			}
-		}
-	}
-
-	if len(patterns) == 0 {
-		if d := defaultSourceDir(); d != "" {
-			patterns = append(patterns, d)
-		}
-	}
-	return patterns
-}
-
-// expandHome は先頭の ~ をホームディレクトリに展開する。
-// Windowsサービスとして動くgkillでは実行アカウントのホームになる点に注意
-// (LocalSystemなら systemprofile)。確実に指定したいときは絶対パスを使う。
-func expandHome(path string) string {
-	if path != "~" && !strings.HasPrefix(path, "~/") && !strings.HasPrefix(path, `~\`) {
-		return path
-	}
-	home, err := os.UserHomeDir()
-	if err != nil || home == "" {
-		return path
-	}
-	if path == "~" {
-		return home
-	}
-	return filepath.Join(home, path[2:])
+	return sdk.ParseSourcePatterns(value, defaultSourceDirs()...)
 }
 
 // expandedSource はパターンを展開した結果（Dirs は再帰的にスキャンするディレクトリ、Files は直接対象にするファイル、

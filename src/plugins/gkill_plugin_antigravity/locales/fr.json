@@ -1,5 +1,5 @@
 {
-    "CONFIG_COMMENT": "Indiquez dans source_dirs les dossiers ou fichiers qui contiennent les journaux de chat d'Antigravity. Les jokers * ** ? [], un ~ initial et les variables d'environnement (comme $HOME) sont utilisables. Seuls transcript_full.jsonl et conversation_summaries.db sont lus ; un dossier est parcouru récursivement pour les trouver. L'ID de conversation se trouve dans le nom du dossier, pas dans celui du fichier : laissez donc transcript_full.jsonl dans le dossier de son ID de conversation. Si conversation_summaries.db est aussi indiqué, les titres des conversations et les noms des projets sont affichés. Laissez vide pour lire ~/.gemini/antigravity. Indiquez dans language la langue d'affichage (ja / en / zh / ko / es / fr / de) ; sans elle, la langue du système est utilisée. Les modifications s'appliquent dès la prochaine recherche (inutile de redémarrer gkill). Les clés commençant par _ ne sont que des explications et peuvent être supprimées.",
+    "CONFIG_COMMENT": "Indiquez dans source_dirs les dossiers ou fichiers qui contiennent les journaux de chat d'Antigravity. Les jokers * ** ? [], un ~ initial et les variables d'environnement (comme $GKILL_USER_DATA (le dossier de données de cet utilisateur), $HOME) sont utilisables. Seuls transcript_full.jsonl et conversation_summaries.db sont lus ; un dossier est parcouru récursivement pour les trouver. L'ID de conversation se trouve dans le nom du dossier, pas dans celui du fichier : laissez donc transcript_full.jsonl dans le dossier de son ID de conversation. Si conversation_summaries.db est aussi indiqué, les titres des conversations et les noms des projets sont affichés. Laissez vide pour lire ~/.gemini/antigravity. Indiquez dans language la langue d'affichage (ja / en / zh / ko / es / fr / de) ; sans elle, la langue du système est utilisée. Les modifications s'appliquent dès la prochaine recherche (inutile de redémarrer gkill). Les clés commençant par _ ne sont que des explications et peuvent être supprimées.",
     "CONFIG_TITLE": "Plugin des journaux de chat d'Antigravity",
     "PROGRESS_UNIT_CONVERSATIONS": "conversations",
     "STAT_TARGET_FILES": "Fichiers ciblés",
@@ -13,7 +13,7 @@
     "NOTE_MATCHED": "Les dossiers correspondants sont parcourus récursivement, et les fichiers correspondants sont utilisés tels quels",
     "NOTE_READ_FILES": "Seuls `{transcript}` (le contenu des conversations) et `{summaries}` (titres des conversations et noms des projets ; facultatif) sont lus.",
     "NOTE_COPIES": "`{truncated}` et le contenu des dossiers `chunks` sont des copies des mêmes conversations ; ils ne sont donc pas lus.",
-    "NOTE_DEFAULT": "Si la clé est omise ou vide, `~/.gemini/antigravity` est utilisé.",
+    "NOTE_DEFAULT": "Si la clé est omise ou vide, `{dir}` est utilisé.",
     "STATUS_LOADED": "**{count} enregistrements** chargés",
     "STATUS_NOT_LOADED": "Rien n'a encore été chargé.",
     "STATUS_NOT_LOADED_HINT_SOURCE": "Indiquez le dossier qui contient les journaux de chat d'Antigravity dans « Paramètres » ci-dessous.",
@@ -32,5 +32,6 @@
     "RECORD_NOTICE_CONVERSATION_HISTORY": "Historique de conversation repris",
     "RECORD_NOTICE_EPHEMERAL": "Message temporaire",
     "RECORD_NOTICE_ERROR": "Erreur",
-    "RECORD_NOTICE_TOOL_ERROR": "Erreur d'outil"
+    "RECORD_NOTICE_TOOL_ERROR": "Erreur d'outil",
+    "DATA_GUIDE": "Rien à faire : les journaux de Antigravity de ce PC (~/.gemini/antigravity) sont lus automatiquement.\nPour lire aussi ceux d’un autre PC, placez-en une copie dans le dossier ci-dessus.\n(Copiez les dossiers de chaque conversation tels quels, sans les renommer.)"
 }

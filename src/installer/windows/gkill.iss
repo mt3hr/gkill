@@ -18,6 +18,7 @@
 ; AI 連携（MCP）のページは、`gkill_server ai_clients detect` の結果（入っている AI アプリ）を並べるだけ。登録と解除は setup が行う（ADR-1005）。
 ; 追加ツールのページは、`gkill_server install_tools --list` の結果を並べるだけ。インストールと削除は setup が終わった後の install_tools が行う（ADR-1006）。
 ; 意味検索用のデータを毎日作るタスクも同じページに出し、登録と解除は `gkill_server autostart` が行う（ADR-1007）。
+; 入れたプラグインのデータの入れ方は、setup が --plugin_guide_file に書いた文をそのまま最後のページに出す。文も置く場所もプラグインが持つ（ADR-0327）。
 ; ほかに Inno 標準の /DIR= /TYPE=quick|custom /COMPONENTS= /VERYSILENT /SUPPRESSMSGBOXES /LOG=
 
 #ifndef AppVersion
@@ -528,6 +529,27 @@ ko.DeleteDataConfirm=기록 데이터(%1)도 삭제하시겠습니까?%n%n"아�
 es.DeleteDataConfirm=¿Eliminar también sus registros (%1)?%n%nElija No para conservarlos. La eliminación no se puede deshacer.
 fr.DeleteDataConfirm=Supprimer aussi vos enregistrements (%1) ?%n%nChoisissez Non pour les conserver. La suppression est irréversible.
 de.DeleteDataConfirm=Auch Ihre Einträge (%1) löschen?%n%nWählen Sie Nein, um sie zu behalten. Das Löschen kann nicht rückgängig gemacht werden.
+ja.GuideTitle=データの入れ方
+en.GuideTitle=How to add your data
+zh.GuideTitle=如何放入数据
+ko.GuideTitle=데이터를 넣는 방법
+es.GuideTitle=Cómo añadir sus datos
+fr.GuideTitle=Comment ajouter vos données
+de.GuideTitle=So fügen Sie Ihre Daten hinzu
+ja.GuideDescription=選んだプラグインは、次の手順でデータを置くと gkill に記録が並びます
+en.GuideDescription=The plugins you chose show records in gkill once you put your data in place as follows
+zh.GuideDescription=按以下步骤放入数据后，所选插件的记录就会显示在 gkill 中
+ko.GuideDescription=선택한 플러그인은 다음 순서로 데이터를 넣으면 gkill에 기록이 표시됩니다
+es.GuideDescription=Los complementos elegidos mostrarán registros en gkill cuando coloque los datos de esta forma
+fr.GuideDescription=Les plugins choisis afficheront des enregistrements dans gkill une fois vos données placées comme suit
+de.GuideDescription=Die gewählten Plugins zeigen Einträge in gkill an, sobald Sie Ihre Daten wie folgt ablegen
+ja.GuideSubCaption=フォルダは作ってあります。急がなくてもかまいません（置くと、次の検索から取り込みます）。読む場所を変えるには、gkill に管理者で入り、「サーバ設定」→「アカウント管理」→ 利用者の行の「プラグイン設定」を開いてください。
+en.GuideSubCaption=The folders have already been created. There is no hurry: data is imported from the next search after you put it there. To change where data is read from, sign in to gkill as the administrator and open "Server Settings" > "Account Management" > "Plugin Settings" in the row of the user.
+zh.GuideSubCaption=文件夹已经创建好。不必着急（放入后，从下一次搜索开始导入）。要更改读取位置，请以管理员身份登录 gkill，打开“服务器设置”→“账户管理”→ 用户所在行的“插件设置”。
+ko.GuideSubCaption=폴더는 만들어 두었습니다. 서두르지 않아도 됩니다(넣으면 다음 검색부터 가져옵니다). 읽는 위치를 바꾸려면 gkill에 관리자로 로그인해 "서버 설정" → "계정 관리" → 사용자 행의 "플러그인 설정"을 여세요.
+es.GuideSubCaption=Las carpetas ya están creadas. No hay prisa: los datos se importan a partir de la siguiente búsqueda. Para cambiar de dónde se leen, entre en gkill como administrador y abra «Configuración del servidor» > «Gestión de cuentas» > «Configuración del complemento» en la fila del usuario.
+fr.GuideSubCaption=Les dossiers sont déjà créés. Rien ne presse : les données sont importées dès la recherche suivante. Pour changer l'emplacement lu, connectez-vous à gkill en tant qu'administrateur et ouvrez « Paramètres du serveur » > « Gestion des comptes » > « Paramètres de l’extension » sur la ligne de l'utilisateur.
+de.GuideSubCaption=Die Ordner sind bereits angelegt. Es eilt nicht: Die Daten werden ab der nächsten Suche importiert. Um den Speicherort zu ändern, melden Sie sich bei gkill als Administrator an und öffnen Sie „Servereinstellungen“ > „Kontoverwaltung“ > „Erweiterungseinstellungen“ in der Zeile des Benutzers.
 ja.ExistingTitle=今のアカウントをそのまま使います
 en.ExistingTitle=Your current account will be used
 zh.ExistingTitle=将继续使用现有账户
@@ -639,6 +661,9 @@ var
   ArchiveTaskShown: Boolean;
   // 上書きの前に、AI アプリが動かしていた gkill を止めたか（終わりの画面で AI アプリを開き直すよう案内する）
   AIProcessesStopped: Boolean;
+  // 入れたプラグインのデータの入れ方を出すページ（終わりの画面の前）と、出す文があるか
+  GuidePage: TOutputMsgMemoWizardPage;
+  GuideLoaded: Boolean;
 
 function TestParam(const Name: String): String;
 begin
@@ -731,6 +756,9 @@ begin
   // 中身（入れられるもの）は、ページを出す直前に install_tools --list で埋める
   ToolsPage := CreateInputOptionPage(AIPage.ID, CustomMessage('ToolsTitle'), CustomMessage('ToolsDescription'),
     CustomMessage('ToolsSubCaption'), False, False);
+
+  // 中身は setup が終わった後に LoadPluginGuide で埋める
+  GuidePage := CreateOutputMsgMemoPage(wpInfoAfter, CustomMessage('GuideTitle'), CustomMessage('GuideDescription'), CustomMessage('GuideSubCaption'), '');
 end;
 
 // detect の1行（client=… installed=1 … kind=…）から、名前の値を取り出す
@@ -1006,6 +1034,9 @@ begin
       Result := ExistingUserCount = 0;
     end;
   end
+  else if PageID = GuidePage.ID then
+    // プラグインを入れなかったとき・更新と修復（setup が文を書かない）と、見る人のいない無人実行では出さない
+    Result := WizardSilent or (not GuideLoaded)
   else if PageID = AIPage.ID then
   begin
     // 保守では「AI 連携の設定を変える」を選んだときだけ。入っている AI アプリが無ければ出さない
@@ -1255,6 +1286,12 @@ begin
     Result := ' --plugin_archive_sources off';
 end;
 
+// setup にデータの入れ方を書かせるファイル
+function GuideFile(): String;
+begin
+  Result := ExpandConstant('{tmp}\gkill_plugin_guide.txt');
+end;
+
 // 画面で選ばれたことを、gkill_server setup の引数にする
 function SetupParams(): String;
 var
@@ -1266,7 +1303,8 @@ begin
     ' --plugins_from ' + AddQuotes(ExpandConstant('{app}\plugins')) +
     // 同梱プラグインの表示の言語はインストーラーの言語に合わせる（[Languages] の名前がそのまま言語コード）。
     // setup は config.json に language が無いときだけ書くので、再インストールで利用者の選択を戻さない
-    ' --plugin_language ' + ActiveLanguage;
+    ' --plugin_language ' + ActiveLanguage +
+    ' --plugin_guide_file ' + AddQuotes(GuideFile());
   if IsMaintenance then
   begin
     Result := Result + ' --account keep';
@@ -1323,6 +1361,17 @@ begin
     SuppressibleMsgBox(FmtMessage(CustomMessage('SetupFailed'), [Text]), mbError, MB_OK, IDOK);
   end;
   Result := ResultCode = 0;
+end;
+
+// setup が書いたデータの入れ方（UTF-8）をページに入れる。ファイルが無ければページを出さない
+procedure LoadPluginGuide();
+var
+  Text: AnsiString;
+begin
+  if (not FileExists(GuideFile())) or (not LoadStringFromFile(GuideFile(), Text)) then
+    exit;
+  GuidePage.RichEditViewer.Lines.Text := UTF8Decode(Text);
+  GuideLoaded := True;
 end;
 
 // install_tools・autostart の出力を1行ずつ受け取り、画面に表示する（ダウンロードが長いので、止まって見えないようにする）。
@@ -1416,7 +1465,10 @@ procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
     if RunGkillSetup() then
+    begin
+      LoadPluginGuide();
       ApplyTools();
+    end;
 end;
 
 // 記録データを消すかは利用者に聞く（デフォルトは残す。無人のアンインストールでも残す）

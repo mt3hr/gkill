@@ -7,7 +7,7 @@
     "RECORD_VIDEO": "動画",
     "RECORD_VIDEO_IN_WORLD": "動画（{world}）",
     "RECORD_VIDEO_DESCRIPTION": "再生したワールド: {world}",
-    "CONFIG_COMMENT": "source_dirs に VRChat の出力ログ(output_log_*.txt)が入ったフォルダかファイルのパスを書きます。* ** ? [] のワイルドカード、先頭の ~ と環境変数($HOME など)が使えます。フォルダを指定すると再帰的にスキャンして output_log_*.txt を探します。VRChat は古いログを数日で消すので、別の場所へコピーしているならその場所も書いてください。同じログが複数の場所にあっても(コピーと元のファイル)、1回の起動は1回ぶんとして数えます。空にすると VRChat のデフォルトの書き出し先を見ます。language には表示の言語(ja / en / zh / ko / es / fr / de)を書きます。無ければ OS の言語に合わせます。編集は次の検索から反映されます(gkillの再起動は不要)。_ で始まるキーは説明用なので消して構いません。",
+    "CONFIG_COMMENT": "source_dirs に VRChat の出力ログ(output_log_*.txt)が入ったフォルダかファイルのパスを書きます。* ** ? [] のワイルドカード、先頭の ~ と環境変数($GKILL_USER_DATA（この利用者のデータのフォルダ）や $HOME など)が使えます。フォルダを指定すると再帰的にスキャンして output_log_*.txt を探します。VRChat は古いログを数日で消すので、別の場所へコピーしているならその場所も書いてください。同じログが複数の場所にあっても(コピーと元のファイル)、1回の起動は1回ぶんとして数えます。空にすると VRChat のデフォルトの書き出し先を見ます。language には表示の言語(ja / en / zh / ko / es / fr / de)を書きます。無ければ OS の言語に合わせます。編集は次の検索から反映されます(gkillの再起動は不要)。_ で始まるキーは説明用なので消して構いません。",
     "CONFIG_TITLE": "VRChat ログプラグイン",
     "PROGRESS_UNIT_FILES": "ファイル",
     "PROGRESS_FOLDING_NOTE": "作り直し待ち {count} 回ぶんの起動",
@@ -30,5 +30,6 @@
     "STATUS_LOADED": "**{count} 件**を読み込んでいます",
     "STATUS_NOT_LOADED": "まだ読み込まれていません。",
     "STATUS_NOT_LOADED_HINT_SOURCE": "VRChat の出力ログ（output_log_*.txt）が入ったフォルダを、下の「設定」で指定してください。",
-    "STATUS_NOT_LOADED_HINT_BACKGROUND": "取り込みはバックグラウンドで進むので、指定した直後は0件のことがあります。"
+    "STATUS_NOT_LOADED_HINT_BACKGROUND": "取り込みはバックグラウンドで進むので、指定した直後は0件のことがあります。",
+    "DATA_GUIDE": "何もしなくても、この PC の VRChat の記録（~/AppData/LocalLow/VRChat/VRChat）を読みます。\nほかの PC の記録も読むときは、コピーしたものを上のフォルダへ置いてください。"
 }

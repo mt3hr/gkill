@@ -14,7 +14,7 @@
     "IDE_CONTEXT_ACTIVE": "🖥 IDE 上下文 (Active: {active})",
     "IDE_CONTEXT_TABS": "🖥 IDE 上下文 (标签页 {count} 个)",
     "BROWSER_CONTEXT": "🌐 浏览器上下文",
-    "CONFIG_COMMENT": "在 source_dirs 中填写包含 Codex 会话日志（rollout JSONL）的文件夹或文件路径。可以使用 * ** ? [] 通配符、开头的 ~ 和环境变量（如 $HOME）。指定文件夹时会递归扫描并查找 rollout-*.jsonl。同时指定 session_index.jsonl 时会显示线程名称。留空则读取 ~/.codex/sessions。subagent_mode 为 \"fold\"（默认，将子代理的对话折叠到父级的回复中）或 \"own_kyou\"（子代理也作为独立的 Kyou）。scan_workers 是同时读取的文件数，0 表示自动。在 language 中填写显示语言（ja / en / zh / ko / es / fr / de），不填则跟随操作系统语言。编辑从下一次搜索开始生效（无需重启 gkill）。以 _ 开头的键仅为说明，可以删除。",
+    "CONFIG_COMMENT": "在 source_dirs 中填写包含 Codex 会话日志（rollout JSONL）的文件夹或文件路径。可以使用 * ** ? [] 通配符、开头的 ~ 和环境变量（如 $GKILL_USER_DATA（该用户的数据文件夹）、$HOME）。指定文件夹时会递归扫描并查找 rollout-*.jsonl。同时指定 session_index.jsonl 时会显示线程名称。留空则读取 ~/.codex/sessions。subagent_mode 为 \"fold\"（默认，将子代理的对话折叠到父级的回复中）或 \"own_kyou\"（子代理也作为独立的 Kyou）。scan_workers 是同时读取的文件数，0 表示自动。在 language 中填写显示语言（ja / en / zh / ko / es / fr / de），不填则跟随操作系统语言。编辑从下一次搜索开始生效（无需重启 gkill）。以 _ 开头的键仅为说明，可以删除。",
     "CONFIG_TITLE": "Codex 聊天日志插件",
     "PROGRESS_UNIT_FILES": "个文件",
     "PROGRESS_FOLDING_NOTE": "等待重新折叠的组: {count} 个",
@@ -42,5 +42,6 @@
     "STATUS_LOADED": "已读取 **{count} 条**",
     "STATUS_NOT_LOADED": "尚未读取。",
     "STATUS_NOT_LOADED_HINT_SOURCE": "请在下方的「设置」中指定包含 Codex 会话日志（rollout JSONL）的文件夹。",
-    "STATUS_NOT_LOADED_HINT_BACKGROUND": "导入在后台进行，因此刚指定后可能为 0 条。"
+    "STATUS_NOT_LOADED_HINT_BACKGROUND": "导入在后台进行，因此刚指定后可能为 0 条。",
+    "DATA_GUIDE": "无需任何操作：会自动读取本机的 Codex 记录（~/.codex/sessions）。\n如果还想读取其他电脑的记录，请将其副本放入上面的文件夹。"
 }

@@ -27,6 +27,7 @@ func TestDefaultConfigRoundTrips(t *testing.T) {
 		t.Fatalf("write: %v", err)
 	}
 
+	t.Setenv(sdk.UserDataEnv, t.TempDir())
 	config := configOf(pluginDir, nil)
 	if config.SubagentMode != subagentModeFold {
 		t.Errorf("SubagentMode = %q", config.SubagentMode)
@@ -34,12 +35,13 @@ func TestDefaultConfigRoundTrips(t *testing.T) {
 	if config.ScanWorkers != 0 {
 		t.Errorf("ScanWorkers = %d", config.ScanWorkers)
 	}
-	if len(config.Patterns) != 2 {
+	// ~/.codex の2つと、利用者のデータのフォルダの2つ
+	if len(config.Patterns) != 4 {
 		t.Fatalf("Patterns = %v", config.Patterns)
 	}
 	for _, pattern := range config.Patterns {
-		if strings.HasPrefix(pattern, "~") {
-			t.Errorf("~ が展開されていない: %q", pattern)
+		if strings.ContainsAny(pattern, "~$") {
+			t.Errorf("~ や環境変数が展開されていない: %q", pattern)
 		}
 	}
 	if !strings.Contains(config.Patterns[1], sessionIndexFileName) {
@@ -83,13 +85,8 @@ func TestConfigOfFallsBackToDefaultPatterns(t *testing.T) {
 		t.Fatalf("write: %v", err)
 	}
 	config := configOf(pluginDir, nil)
-	if len(config.Patterns) == 0 {
-		t.Error("空指定のときにデフォルトの場所になっていない")
-	}
-	for _, pattern := range config.Patterns {
-		if !strings.Contains(strings.ReplaceAll(pattern, `\`, "/"), ".codex") {
-			t.Errorf("デフォルトが ~/.codex を指していない: %q", pattern)
-		}
+	if want := sdk.ParseSourcePatterns(defaultSourceDirs()); !slices.Equal(config.Patterns, want) {
+		t.Errorf("空指定のときにデフォルトの場所になっていない: %v, want %v", config.Patterns, want)
 	}
 }
 

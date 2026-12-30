@@ -78,6 +78,10 @@ JSON の読み込みは厳格で、次の指定は**サーバに触る前に exi
   - 再インストール・修復で、利用者が設定画面で選んだ言語（空文字＝OS に合わせる、も含む）を戻さない
   - config.json が無ければ、先にプラグインを `--gkill-init-config` で単独起動してひな形を作らせる（stdout の全文が `config_ready` のときだけ成功）。language だけの config.json を先に書くと、説明とデフォルト値の入ったひな形が二度と作られない
   - 書けなくても setup は止めない（そのプラグインは OS の言語で出るだけ）。理由は出力に出す
+- **setup は、アカウントを作った後に、置いた同梱プラグインの取り込み元のフォルダを作る**（`main/common/setup_plugin_data_folder.go`。プラグインを `--gkill-prepare-data-folder` で単独起動する。ADR-0327）。
+  - **アカウントを作る前に呼ばない。** 利用者のフォルダが先にあると、新しい利用者の用意（`initializeNewUserReps`）がエラーで止まる
+  - `--plugin_guide_file <ファイル>` を渡すと、プラグインが返したデータの入れ方の説明を1つにつなげて書く。インストーラーは最後のページにそのまま出す。**説明の文を setup や `gkill.iss` に書かない**（プラグインの `DATA_GUIDE` が持つ）。言語は `--plugin_language`（インストーラーの画面の言語）
+  - プラグインを置かなかったとき（更新・修復の `--plugins keep`）は書かないので、ページも出ない。1本失敗しても setup は止めず、理由を出力に出す
 - **`setup --plugin_archive_sources on|off` は、置いたプラグインのうちデフォルトの config.json（`--gkill-print-config`）に `archive_sources` があるものだけ、その値を上書きする**（`main/common/setup_plugin_archive.go`。ADR-0324）。
   - インストーラーは「ログを保管する」のチェックを画面で見せたときだけ渡す（無人実行と、保守で「プラグインを足す・外す」以外を選んだときは渡さない）。渡さなければ setup は config.json の `archive_sources` に触らない
   - 書けなくても setup は止めない。理由は `archive_sources: <名前>: …` の行で出力に出す
@@ -199,5 +203,6 @@ Windowsでの世代ごとのローテーション、無効にしたときにロ�
 - [ADR-1009 install_tools all は全部入れ、入れられないものだけを飛ばす](../../../documents/adr/1009-install-tools-all-installs-everything.md)
 - [ADR-1007 意味検索用のデータを毎日作るタスク](../../../documents/adr/1007-daily-task-prepares-semantic-cache.md)
 - [ADR-0132 画像のデータ作りは、計算している間に次のファイルを準備し、一番速い計算のしかたを保存する](../../../documents/adr/0132-prepare-media-while-computing.md)
+- [ADR-0327 同梱プラグインのデフォルトの取り込み元は利用者ごとのデータのフォルダの下](../../../documents/adr/0327-plugin-data-folder-per-user.md)
 - [ADR-0133 プラグインの本文は、開いたときに見えている文字を意味検索の対象にする](../../../documents/adr/0133-search-plugin-contents-as-displayed.md)
 - [ADR-0118 意味検索は gkill の中で計算し、データは generate_semantic_cache だけが作る](../../../documents/adr/0118-semantic-search-runs-in-process.md)

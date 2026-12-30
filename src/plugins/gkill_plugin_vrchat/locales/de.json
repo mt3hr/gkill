@@ -7,7 +7,7 @@
     "RECORD_VIDEO": "Video",
     "RECORD_VIDEO_IN_WORLD": "Video ({world})",
     "RECORD_VIDEO_DESCRIPTION": "Abgespielt in Welt: {world}",
-    "CONFIG_COMMENT": "Tragen Sie in source_dirs die Ordner oder Dateien mit den VRChat-Ausgabeprotokollen (output_log_*.txt) ein. Die Platzhalter * ** ? [], ein führendes ~ und Umgebungsvariablen (etwa $HOME) sind möglich. Ein Ordner wird rekursiv nach output_log_*.txt durchsucht. VRChat löscht alte Protokolle nach einigen Tagen; wenn Sie sie woanders hin verschieben, tragen Sie diesen Ort ebenfalls ein. Auch wenn dasselbe Protokoll an mehreren Orten liegt (verschobene Kopie und Original), zählt ein Start nur einmal. Leer gelassen, wird der Standard-Ausgabeordner von VRChat gelesen. In language steht die Anzeigesprache (ja / en / zh / ko / es / fr / de); ohne Angabe wird die Sprache des Betriebssystems verwendet. Änderungen gelten ab der nächsten Suche (gkill muss nicht neu gestartet werden). Schlüssel, die mit _ beginnen, sind nur Erläuterungen und können gelöscht werden.",
+    "CONFIG_COMMENT": "Tragen Sie in source_dirs die Ordner oder Dateien mit den VRChat-Ausgabeprotokollen (output_log_*.txt) ein. Die Platzhalter * ** ? [], ein führendes ~ und Umgebungsvariablen (etwa $GKILL_USER_DATA (der Datenordner dieses Benutzers), $HOME) sind möglich. Ein Ordner wird rekursiv nach output_log_*.txt durchsucht. VRChat löscht alte Protokolle nach einigen Tagen; wenn Sie sie woanders hin verschieben, tragen Sie diesen Ort ebenfalls ein. Auch wenn dasselbe Protokoll an mehreren Orten liegt (verschobene Kopie und Original), zählt ein Start nur einmal. Leer gelassen, wird der Standard-Ausgabeordner von VRChat gelesen. In language steht die Anzeigesprache (ja / en / zh / ko / es / fr / de); ohne Angabe wird die Sprache des Betriebssystems verwendet. Änderungen gelten ab der nächsten Suche (gkill muss nicht neu gestartet werden). Schlüssel, die mit _ beginnen, sind nur Erläuterungen und können gelöscht werden.",
     "CONFIG_TITLE": "VRChat-Protokoll-Plugin",
     "PROGRESS_UNIT_FILES": "Dateien",
     "PROGRESS_FOLDING_NOTE": "{count} Starts warten auf den Neuaufbau",
@@ -30,5 +30,6 @@
     "STATUS_LOADED": "**{count} Einträge** geladen",
     "STATUS_NOT_LOADED": "Es wurde noch nichts geladen.",
     "STATUS_NOT_LOADED_HINT_SOURCE": "Geben Sie unten unter „Einstellungen“ den Ordner mit den VRChat-Ausgabeprotokollen (output_log_*.txt) an.",
-    "STATUS_NOT_LOADED_HINT_BACKGROUND": "Der Import läuft im Hintergrund, daher kann es direkt nach der Angabe 0 Einträge geben."
+    "STATUS_NOT_LOADED_HINT_BACKGROUND": "Der Import läuft im Hintergrund, daher kann es direkt nach der Angabe 0 Einträge geben.",
+    "DATA_GUIDE": "Nichts zu tun: Die Protokolle von VRChat auf diesem PC (~/AppData/LocalLow/VRChat/VRChat) werden automatisch gelesen.\nUm auch die eines anderen PCs zu lesen, lege eine Kopie davon in den Ordner oben."
 }

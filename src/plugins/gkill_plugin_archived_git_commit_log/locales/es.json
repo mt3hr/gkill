@@ -1,5 +1,5 @@
 {
-    "CONFIG_COMMENT": "Escribe en source_dirs las rutas reales de los zip que contienen repositorios Git, o las carpetas donde están esos zip. Se pueden usar los comodines * ** ? [], un ~ inicial y variables de entorno (como $HOME). Una carpeta se explora de forma recursiva en busca de *.zip. Los zip no se descomprimen; solo se lee el .git que contienen (un zip sin .git se omite). Un mismo zip puede contener varios repositorios. max_git_dir_mb es el límite (MB) del tamaño total del .git de un repositorio; los que lo superan no se leen. Escribe en language el idioma de visualización (ja / en / zh / ko / es / fr / de); sin él se usa el idioma del sistema. Los cambios se aplican desde la siguiente búsqueda (no hace falta reiniciar gkill). Las claves que empiezan por _ son solo explicaciones y se pueden borrar.",
+    "CONFIG_COMMENT": "Escribe en source_dirs las rutas reales de los zip que contienen repositorios Git, o las carpetas donde están esos zip. Se pueden usar los comodines * ** ? [], un ~ inicial y variables de entorno (como $GKILL_USER_DATA (la carpeta de datos de este usuario), $HOME). Una carpeta se explora de forma recursiva en busca de *.zip. Los zip no se descomprimen; solo se lee el .git que contienen (un zip sin .git se omite). Un mismo zip puede contener varios repositorios. max_git_dir_mb es el límite (MB) del tamaño total del .git de un repositorio; los que lo superan no se leen. Escribe en language el idioma de visualización (ja / en / zh / ko / es / fr / de); sin él se usa el idioma del sistema. Los cambios se aplican desde la siguiente búsqueda (no hace falta reiniciar gkill). Las claves que empiezan por _ son solo explicaciones y se pueden borrar.",
     "CONFIG_TITLE": "Plugin de registro de commits de Git archivados",
     "PROGRESS_UNIT_REPOS": "repositorios",
     "STAT_TARGET_REPOS": "Repositorios objetivo",
@@ -27,5 +27,6 @@
     "CONTENT_STATS_ERROR": "No se pudieron contar las líneas: {error}",
     "CONTENT_CHANGED_FILES": "Archivos modificados {count}",
     "CONTENT_SOURCES": "Procedencia {count}",
-    "CONTENT_NOT_FOUND": "Este commit no está en la caché. Se está importando todavía, o su zip ya no está en la configuración."
+    "CONTENT_NOT_FOUND": "Este commit no está en la caché. Se está importando todavía, o su zip ya no está en la configuración.",
+    "DATA_GUIDE": "Comprime en un ZIP la carpeta de un repositorio Git que ya no uses, con su carpeta .git, y ponlo en la carpeta de arriba.\nSus commits se leen sin descomprimirlo."
 }

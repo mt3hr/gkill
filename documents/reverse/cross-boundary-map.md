@@ -508,19 +508,20 @@ KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UU
 | `--gkill-protocol-version` | プロトコルのバージョン | 本体・generate_plugin_cache |
 | `--gkill-build-cache` | キャッシュを同期で作って終了する（stdio のループに入らない） | generate_plugin_cache だけ |
 | `--gkill-init-config` | config.json が無ければ雛形を作って終了する（stdio のループに入らない） | setup だけ（`--plugin_language` を渡されたとき） |
-| `--gkill-language` | `--gkill-init-config` で作る雛形の説明（`_comment` など）を書く言語。無ければ OS の言語 | setup だけ（`--gkill-init-config` に添える） |
+| `--gkill-prepare-data-folder` | 取り込み元のデフォルトのフォルダを無ければ作り、データの入れ方の説明を JSON で出して終了する（stdio のループに入らない） | setup だけ（アカウントを作った後） |
+| `--gkill-language` | `--gkill-init-config` で作る雛形の説明（`_comment` など）と、`--gkill-prepare-data-folder` の説明を書く言語。無ければ、前者は OS の言語、後者は config.json の言語 | setup だけ（その2つに添える） |
 <!-- BOUNDARY-TABLE:plugin-flags:END -->
 
-- 結果行: `--gkill-build-cache` のときプラグインは標準出力に `built` か `no_cache` を1行出し、generate_plugin_cache.go がそれで成否を決める（§11）。`--gkill-init-config` のときは `config_ready` を1行出し、setup_plugin_language.go がそれで成否を決める（ADR-0323）。
+- 結果行: `--gkill-build-cache` のときプラグインは標準出力に `built` か `no_cache` を1行出し、generate_plugin_cache.go がそれで成否を決める（§11）。`--gkill-init-config` のときは `config_ready` を1行出し、setup_plugin_language.go がそれで成否を決める（ADR-0323）。`--gkill-prepare-data-folder` のときは `name`・`folder`・`guide` を持つ JSON を1つ出し、setup_plugin_data_folder.go が読む（ADR-0327）。
 - 個別のプラグインは `--gkill-print-manifest` / `--gkill-print-config` を自分で見る（SDK の外）。setup は `--plugin_archive_sources` を渡されたとき、`--gkill-print-config` の出力に `archive_sources` があるプラグインにだけ書く（setup_plugin_archive.go。ADR-0324）。
-- 環境変数: `GKILL_HOME`（キャッシュの保存先を決める。cache_path.go）、`GKILL_LOG_LEVEL`・`GKILL_LOG_ROTATE_MAX_BYTES`・`GKILL_LOG_ROTATE_KEEP`（ログ）。
+- 環境変数: `GKILL_HOME`（キャッシュの保存先を決める。cache_path.go）、`GKILL_LOG_LEVEL`・`GKILL_LOG_ROTATE_MAX_BYTES`・`GKILL_LOG_ROTATE_KEEP`（ログ）、`GKILL_USER_DATA`（その利用者のデータのフォルダ。取り込み元のデフォルトが使う。本体の環境変数には無く、プラグインを起動するときだけ足す。plugin_process_env.go と SDK の user_data.go。ADR-0327）。
 - ファイル: `$GKILL_HOME/plugins/<利用者>/<プラグイン>/manifest.json`（項目は plugin_manifest.go）と `config.json`、
   `$GKILL_HOME/caches/plugin_cache/<利用者>/<プラグイン>/cache.db`（本体の `clear_cache` と、使われなくなったキャッシュの整理（`dao/unused_cache_remover.go`）も同じ場所を組む）。
 
 ## 9. iframe と postMessage
 
 プラグインの本文と設定画面は iframe（`sandbox="allow-scripts allow-forms"`）に入れる。親の画面とのやりとりは postMessage のキーだけでつながる。
-親側は plugin-html-view.vue・plugin-config-dialog.vue・use-plugin-config-dialog.ts、プラグイン側は SDK の `plugin/sdk/chatview`（AI チャット系6本の本文。head とスクリプトは `head.go` の1か所）と `plugin/sdk/configview`（同梱11本の設定画面。head は `head.go`、保存スクリプトは `form.go` の1か所）、および各プラグインの render.go / html.go がそこへ渡すモデル。
+親側は plugin-html-view.vue・plugin-config-dialog.vue・use-plugin-config-dialog.ts、プラグイン側は SDK の `plugin/sdk/chatview`（AI チャット系6本と Twitter の本文。head とスクリプトは `head.go` の1か所）と `plugin/sdk/configview`（同梱12本の設定画面。head は `head.go`、保存スクリプトは `form.go` の1か所）、および各プラグインの render.go / html.go がそこへ渡すモデル。
 
 <!-- BOUNDARY-TABLE:post-message:BEGIN -->
 | キー | 向き | 送る側 → 受ける側 |

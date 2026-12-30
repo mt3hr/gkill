@@ -71,7 +71,7 @@ func TestConfigOfFallsBackToDefault(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(pluginDir, "config.json"), data, 0o600); err != nil {
 		t.Fatalf("write: %v", err)
 	}
-	if got := configOf(pluginDir, nil).Patterns; len(got) != len(defaultSourcePatterns()) {
+	if got := configOf(pluginDir, nil).Patterns; len(got) != len(defaultSourceDirs()) {
 		t.Errorf("デフォルトになっていない = %v", got)
 	}
 }
