@@ -2,7 +2,7 @@
 
 ## 概要
 
-ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、62 specファイル246テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
+ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、62 specファイル248テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
 
 ## E2E の書き方の規約
 
@@ -75,7 +75,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 
 ## テストファイル一覧
 
-### E2E テスト（62 specファイル, 246テスト宣言）
+### E2E テスト（62 specファイル, 248テスト宣言）
 
 #### ページ表示・ナビゲーション系（17ファイル）
 
@@ -128,7 +128,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/misc-operations.spec.ts` | 追加ダイアログからの GPS ログのアップロード、使えない共有リンクで理由が出ること |
 | `src/client/__tests__/e2e/clipboard-save.spec.ts` | Ctrl+V でクリップボード保存ダイアログ表示（RYKV/Mi）、テキスト入力中は抑制、ダイアログ閉じ、クリップボードテキストのプレビュー |
 | `src/client/__tests__/e2e/share-target-cross-site.spec.ts` | ほかのサイトのフォームから共有の入口（`/share-target`）へ送っても、確認するまで保存されず、最果ての確認で「保存」を押すと保存される（ADR-0724） |
-| `src/client/__tests__/e2e/dialog-history.spec.ts` | ダイアログ履歴で必ず守る条件（×/Escape/ブラウザバックで閉じてもバックスタックに使用済みエントリが残らない、複数ダイアログを開いたまま画面遷移可能、別の画面まで一度に戻ると画面も切り替わる、入力した内容があれば ×・Escape・戻るのどれでも閉じる前に確認する） |
+| `src/client/__tests__/e2e/dialog-history.spec.ts` | ダイアログ履歴で必ず守る条件（×/Escape/ブラウザバックで閉じてもバックスタックに使用済みエントリが残らない、複数ダイアログを開いたまま画面遷移可能、別の画面まで一度に戻ると画面も切り替わる、入力した内容があれば ×・Escape・戻るのどれでも閉じる前に確認する、ヘルプを開いたままテーマや言語を変えても設定が1回で閉じる、ヘルプの中のリンクを押した後も × を押し直せば閉じる） |
 | `src/client/__tests__/e2e/edit-readonly-loading.spec.ts` | Edit系ダイアログの Loading 中 readonly 化とロード完了後の編集可能復帰（API の応答をわざと遅らせて検証） |
 | `src/client/__tests__/e2e/re-kyou.spec.ts` | ReKyou（リポスト）の行を右クリックしたとき、入れ子の参照先ではなくリポスト自身のコンテキストメニューが出ること |
 | `src/client/__tests__/e2e/context-menu-viewport.spec.ts` | コンテキストメニューの外接矩形がビューポートに収まること（縦に狭い画面で上向きに反転する経路）。「メニューが出た」だけでは自前クランプ時代でも通るので矩形を測る |

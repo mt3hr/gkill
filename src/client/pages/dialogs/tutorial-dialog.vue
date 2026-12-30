@@ -14,7 +14,8 @@
       </div>
 
       <div class="gkill-floating-dialog__body tutorial-dialog__body">
-        <iframe :src="tutorial_url" class="tutorial-dialog-iframe" />
+        <!-- テーマか言語で URL が変わったら iframe ごと作り直す（理由は help-dialog.vue と同じ） -->
+        <iframe :key="tutorial_url" :src="tutorial_url" class="tutorial-dialog-iframe" />
       </div>
 
       <div class="tutorial-dialog-footer pa-2">

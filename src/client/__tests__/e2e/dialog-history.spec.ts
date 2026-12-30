@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { checkGkillServer } from './check-server'
 import { loginAsAdmin } from './helpers'
 import {
@@ -264,5 +264,86 @@ test.describe('Dialog History Invariants', () => {
         timeout: 15000,
       })
       .toBe(true)
+  })
+
+  /**
+   * ヘルプの本文（iframe）の URL は、テーマと言語で変わる。開いたままの iframe の URL を差し替えると
+   * ブラウザの履歴が1つ増え、設定を閉じるための「戻る」がそちらに使われて、設定が閉じなくなる。
+   */
+  const settings_changes: Record<string, (page: Page, settings: Locator) => Promise<void>> = {
+    'テーマ': async (page, settings) => {
+      await settings.getByRole('checkbox', { name: 'ダークテーマ' }).check()
+      await expect(page.locator('.help-dialog iframe'), 'ヘルプがダークテーマにならない').toHaveAttribute('src', /theme=dark/)
+    },
+    '言語': async (page, settings) => {
+      await settings.locator('.v-select.select').first().click()
+      await page.locator('.v-overlay--active .v-list-item').filter({ hasText: 'English' }).first().click()
+      await expect(page.locator('.help-dialog iframe'), 'ヘルプが英語にならない').toHaveAttribute('src', /\/en\//)
+    },
+  }
+  const ways_to_close_settings: Array<[string, (page: Page, settings: Locator) => Promise<unknown>]> = [
+    ['×', (_page, settings) => settings.locator('.gkill-floating-dialog__header button:has(.mdi-close)').first().click()],
+    ['キャンセル', (_page, settings) => settings.locator('.gkill-dialog-actions button').last().click()],
+    ['Escape', (page) => page.keyboard.press('Escape')],
+    ['戻る', (page) => page.goBack({ waitUntil: 'commit' })],
+  ]
+
+  async function open_help(page: Page): Promise<Locator> {
+    await page.locator('.v-app-bar button:has(.mdi-help-circle-outline)').first().click()
+    const help = page.locator('.gkill-floating-dialog.help-dialog')
+    await expect(help.frameLocator('iframe').locator('h1, h2').first(), 'ヘルプの本文が出ない').toBeVisible({ timeout: 15000 })
+    return help
+  }
+  async function open_settings(page: Page): Promise<Locator> {
+    await page.locator('.v-app-bar button:has(.mdi-cog)').first().click()
+    const settings = page.locator('.gkill-floating-dialog').filter({ has: page.locator('.gkill_version_info') })
+    await expect(settings, '設定が開かない').toBeVisible({ timeout: 15000 })
+    return settings
+  }
+
+  for (const [change_name, change] of Object.entries(settings_changes)) {
+    test(`ヘルプを開いたまま${change_name}を変えても、設定はどの閉じ方でも1回で閉じる`, async ({ page }) => {
+      await page.goto('/kftl', { waitUntil: 'domcontentloaded' })
+      await navigateToRykv(page) // history: [..., /kftl, /rykv]
+      const help = await open_help(page)
+      const original_url = await help.locator('iframe').getAttribute('src') ?? ''
+
+      for (const [way, close] of ways_to_close_settings) {
+        const settings = await open_settings(page)
+        await change(page, settings)
+        await expect(help.frameLocator('iframe').locator('h1, h2').first()).toBeVisible({ timeout: 15000 })
+
+        await close(page, settings)
+        await expect(settings, `${way} で設定が閉じない`).toHaveCount(0, { timeout: 5000 })
+        await expect(help, `${way} でヘルプまで閉じた`).toBeVisible()
+        await expect(help.locator('iframe'), `${way} のあと、${change_name}が戻らない`).toHaveAttribute('src', original_url)
+      }
+
+      // ヘルプも閉じたら、戻る1回で前の画面へ戻れる（履歴が余っていない）
+      await help.locator('.gkill-floating-dialog__header button:has(.mdi-close)').first().click()
+      await expect(help).toHaveCount(0, { timeout: 5000 })
+      expect(page.url()).toContain('/rykv')
+      await page.goBack({ waitUntil: 'domcontentloaded' })
+      await page.waitForURL(/\/kftl/, { timeout: 15000 })
+    })
+  }
+
+  // リンクで進んだ分の履歴は消せないので、1回目の × はヘルプの中を戻す。もう一度押せば閉じる
+  test('設定を開いたあとにヘルプの中のリンクを押しても、× を押し直せば設定が閉じる', async ({ page }) => {
+    await navigateToRykv(page)
+    const help = await open_help(page)
+    const settings = await open_settings(page)
+    // 設定がヘルプに重なっているので、位置に頼らずリンクそのものを押す
+    await help.frameLocator('iframe').locator('a[href^="getting-started.html"]').first().evaluate((link) => (link as HTMLElement).click())
+    await expect
+      .poll(() => help.locator('iframe').evaluate((el) => (el as HTMLIFrameElement).contentWindow?.location.pathname), { message: 'ヘルプの中で移動しない' })
+      .toContain('getting-started')
+
+    const close_button = settings.locator('.gkill-floating-dialog__header button:has(.mdi-close)').first()
+    await expect(async () => {
+      await close_button.click({ timeout: 1000 })
+      await expect(settings).toHaveCount(0, { timeout: 1500 })
+    }, '× を押し直しても設定が閉じない').toPass({ timeout: 10000 })
+    await expect(help, 'ヘルプまで閉じた').toBeVisible()
   })
 })

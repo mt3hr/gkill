@@ -18,6 +18,8 @@ import { getCurrentInstance, onBeforeUnmount, onMounted, type Ref, watch } from 
  *   go(-1) が iframe 側の履歴を巻いてしまい top-level popstate が発火しないため。
  *   それらは従来通り ref を直接 false にする(プログラム的クローズ分岐が
  *   unmount で iframe が消えた後に巻き戻すので、joint entry ごと消えて安全)。
+ *   開いたままの iframe の URL も差し替えない(手前のダイアログが閉じなくなる)。
+ *   :key に URL を渡して作り直す。
  *
  * Extra:
  * - Escape closes ONLY the topmost dialog (no global "全部閉じる" 問題を回避)
@@ -202,6 +204,38 @@ let pending_close_nav = 0
 // 閉じる対象として指定されたダイアログ (FIFO)。popstate 側で最優先で閉じる。
 // これにより「最上位以外の×」も正しいダイアログが閉じる。
 const pending_close_targets: object[] = []
+// 閉じるための go(-1) を最後に呼んだ時刻。届かなかったときにやり直してよいかを決める
+const close_requested_at = new WeakMap<object, number>()
+const CLOSE_RETRY_AFTER_MS = 1000
+
+/** 閉じるための go(-1) を呼ぶ */
+function request_close_nav(ref_obj: object): void {
+  close_requested_at.set(ref_obj, performance.now())
+  history.go(-1)
+}
+
+/**
+ * 閉じる途中のまま、go(-1) の popstate が届いていないか。
+ *
+ * 開いているヘルプ（iframe）の中でリンクを押すと、履歴がこのダイアログより後ろに増える。
+ * go(-1) は iframe の中を戻すのに使われ、popstate は届かない。
+ * 時間が過ぎただけで自動でやり直すと、画面が重くて遅れているだけのときに2つ戻るので、
+ * 利用者がもう一度閉じようとしたときにだけ見る。連打は CLOSE_RETRY_AFTER_MS で除く。
+ */
+function is_close_stalled(ref_obj: object): boolean {
+  if (pending_close_targets.indexOf(ref_obj) < 0) return false
+  return performance.now() - (close_requested_at.get(ref_obj) ?? 0) >= CLOSE_RETRY_AFTER_MS
+}
+
+/** Escape で次に閉じるダイアログ。閉じる途中のものは飛ばすので、連打で順に閉じられる */
+function find_top_closable_dialog(): Ref<boolean> | null {
+  for (let i = stack.length - 1; i >= 0; i--) {
+    const ref_obj = stack[i].dialog as unknown as object
+    if (pending_close_targets.indexOf(ref_obj) >= 0 && !is_close_stalled(ref_obj)) continue
+    return stack[i].dialog
+  }
+  return null
+}
 // close_dialog_via_history の完了待ち Promise
 const close_waiters = new Map<object, { promise: Promise<void>; resolve: () => void }>()
 
@@ -374,25 +408,25 @@ export function close_dialog_via_history(dialog: Ref<boolean>): Promise<void> {
     return p
   }
 
-  if (pending_close_targets.indexOf(ref_obj) >= 0) return waiter_for(ref_obj)
+  if (pending_close_targets.indexOf(ref_obj) >= 0) {
+    // 前の go(-1) の分をまだ待っているので、pending_close_nav は増やさない
+    if (is_close_stalled(ref_obj)) request_close_nav(ref_obj)
+    return waiter_for(ref_obj)
+  }
 
   const p = waiter_for(ref_obj)
   pending_close_targets.push(ref_obj)
   pending_close_nav++
-  history.go(-1)
+  request_close_nav(ref_obj)
   return p
 }
 
 // Public helper: close only the topmost dialog (history 駆動)。
-// 既にクローズ要求済みのものはスキップするので、連打で順に閉じられる。
 export function close_top_dialog(): boolean {
-  for (let i = stack.length - 1; i >= 0; i--) {
-    const ref_obj = stack[i].dialog as unknown as object
-    if (pending_close_targets.indexOf(ref_obj) >= 0) continue
-    close_dialog_via_history(stack[i].dialog)
-    return true
-  }
-  return false
+  const dialog = find_top_closable_dialog()
+  if (dialog === null) return false
+  close_dialog_via_history(dialog)
+  return true
 }
 
 /** このダイアログより手前にあるダイアログを、手前から順に全部閉じる（閉じられないものが残っていれば何もしない） */
@@ -607,13 +641,9 @@ function ensure_esc_listener_installed() {
       e.preventDefault()
       e.stopPropagation()
 
-      // 閉じる前の確認を出したら閉じない（最前面のダイアログ。閉じる途中のものは飛ばす）
-      for (let i = stack.length - 1; i >= 0; i--) {
-        const ref_obj = stack[i].dialog as unknown as object
-        if (pending_close_targets.indexOf(ref_obj) >= 0) continue
-        if (intercept_close_map.get(ref_obj)?.()) return
-        break
-      }
+      // 閉じる前の確認を出したら閉じない（これから閉じるダイアログのぶんだけ見る）
+      const closing_dialog = find_top_closable_dialog()
+      if (closing_dialog !== null && intercept_close_map.get(closing_dialog as unknown as object)?.()) return
 
       // 1回の ESC で 1つだけ閉じる (×ボタンと同じく history 駆動)
       close_top_dialog()

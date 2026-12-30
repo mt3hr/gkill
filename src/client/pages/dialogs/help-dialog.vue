@@ -14,7 +14,9 @@
       </div>
 
       <div class="gkill-floating-dialog__body help-dialog__body">
-        <iframe :src="help_url" class="help-dialog-iframe" />
+        <!-- テーマか言語で URL が変わったら iframe ごと作り直す。開いたままの iframe の URL を差し替えると
+             ブラウザの履歴が1つ増え、設定ダイアログを閉じるための「戻る」がそちらに使われて閉じなくなる -->
+        <iframe :key="help_url" :src="help_url" class="help-dialog-iframe" />
       </div>
     </div>
   </Teleport>

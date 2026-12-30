@@ -247,11 +247,10 @@ for (const [name, close] of Object.entries(ways_to_close)) {
 
 test('シンプルの設定画面も、「適用」せずに「戻る」で閉じるとテーマが元に戻る', async ({ page }) => {
   await page.goto('/simple_record_view', { waitUntil: 'domcontentloaded' })
-  // 新しい利用者にはチュートリアルが開く。開いたままテーマを変えると中のページが読み直され、最初の「戻る」がそちらの履歴に使われる
+  // 新しい利用者にはチュートリアルが開く。閉じずに、開いたままテーマを変えても閉じることを見る
+  // （中のページの URL がテーマで変わる。履歴を増やすと、最初の「戻る」がそちらに使われる）
   const tutorial = page.locator('.gkill-floating-dialog').filter({ has: page.locator('iframe') })
-  await expect(tutorial, 'チュートリアルが開かない').toBeVisible({ timeout: 30000 })
-  await tutorial.locator('.gkill-floating-dialog__header button:has(.mdi-close)').first().click()
-  await expect(tutorial).toHaveCount(0, { timeout: 15000 })
+  await expect(tutorial.frameLocator('iframe').locator('h1, h2').first(), 'チュートリアルが開かない').toBeVisible({ timeout: 30000 })
   const gear = page.locator('button:has(.mdi-cog)').first()
   await expect(gear).toBeEnabled({ timeout: 30000 })
   await gear.click()
@@ -262,6 +261,14 @@ test('シンプルの設定画面も、「適用」せずに「戻る」で閉�
   await page.goBack()
   await expect(settings, '設定が閉じない').toHaveCount(0, { timeout: 15000 })
   await expect(page.locator(LIGHT), 'テーマが戻らない').toBeVisible({ timeout: 15000 })
+  await expect(tutorial, 'チュートリアルまで閉じた').toBeVisible()
+
+  await gear.click()
+  await settings.getByRole('checkbox', { name: 'ダークテーマ' }).check()
+  await expect(tutorial.locator('iframe'), 'チュートリアルがダークテーマにならない').toHaveAttribute('src', /theme=dark/)
+  await settings.locator('.gkill-floating-dialog__header button:has(.mdi-close)').first().click()
+  await expect(settings, '× で設定が閉じない').toHaveCount(0, { timeout: 5000 })
+  await expect(tutorial, 'チュートリアルまで閉じた').toBeVisible()
 })
 
 test('設定で選んだテーマと言語は、「適用」すると読み直しても残る', async ({ page }) => {
