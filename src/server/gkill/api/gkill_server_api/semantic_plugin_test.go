@@ -18,6 +18,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/gkill_plugin"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 	"github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
@@ -122,7 +123,7 @@ func newSemanticPluginServer(t *testing.T, records ...semanticPluginRecord) sema
 	if err != nil {
 		t.Fatal(err)
 	}
-	copyExecutable(t, self, filepath.Join(pluginDir, "test_chat"+filepath.Ext(self)))
+	copyExecutable(t, self, reps.PluginExecutablePath(pluginDir, "test_chat"))
 	s.postOK("/api/reload_repositories", map[string]any{}, &req_res.ReloadRepositoriesResponse{})
 	return s
 }
