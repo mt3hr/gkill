@@ -176,6 +176,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0133](0133-search-plugin-contents-as-displayed.md) | プラグインの本文は、開いたときに見えている文字を意味検索の対象にする | Accepted |
 | [0134](0134-combine-find-queries-with-and-or.md) | 検索条件は and / or の入れ子で組み合わせ、条件を1つずつ検索して記録ごとに合わせる | Accepted |
 | [0135](0135-search-images-embedded-in-plugin-contents.md) | プラグインの本文に埋め込まれた画像も、意味検索の対象にする（折りたたんだ中も使い、外部の画像は取りに行かない） | Accepted |
+| [0136](0136-compute-texts-on-the-fastest-device.md) | 文の検索用データも、その端末で一番速い装置（GPU か CPU）で作る。大量に作るときだけ GPU を使う | Accepted |
 | [0201](0201-append-only-dao.md) | Append-Only DAO — ID 列に主キー制約を置かず、更新も削除も INSERT で表現する | Accepted |
 | [0202](0202-rebuild-cache-only-on-db-change.md) | キャッシュのフルリビルドは実DBが変わったときだけ | Accepted |
 | [0203](0203-write-through-cache-not-reps-count.md) | 書き込み後のキャッシュ反映は要素数ではなく構築時に保存した CachedReps で判定する | Accepted |

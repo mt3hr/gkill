@@ -31,7 +31,7 @@ JSON の読み込みは厳格で、次の指定は**サーバに触る前に exi
 
 **`generate_plugin_cache <plugin_name|all> <user_id...>` はプラグインを単独モードで直接起動して同期構築する。稼働中サーバには頼らず、stdio プロトコルにもコマンドを足さない。**（`main/common/generate_plugin_cache.go`、2026-09-16）プラグインのキャッシュ（`caches/plugin_cache/{user}/{plugin}/cache.db`）は常駐ビルダが stdio の初回呼び出しの後に非同期で作るので、同期で新しいデータを置いても誰かが画面を開くまで取り込まれず、`update_cache` が作る型別索引も古い cache.db を読む。そこで各プラグインバイナリを `--gkill-plugin-dir <dir> --gkill-user-id <user> --gkill-protocol-version <v> --gkill-build-cache` で起動し（`--gkill-print-manifest` と同じ「stdio ループに入らない起動」と同じ方式。SDK 側は `sdk.Run` が `Handler.BuildCache` を同期で1回呼んで終わる）、終わるまで待つ。`plugin_name` は manifest.json の `name`（＝フォルダ名）の完全一致で、無い名前は何も起動せず利用可能な名前を stderr に列挙して exit 1。**利用者の実在確認（account.db）はプラグインのスキャンより前に置く** —— スキャン（`PluginManager.DiscoverPlugins`）は `plugins/{user}/` を MkdirAll するので、打ち間違えた user_id のたびにディレクトリが増える。実行ファイルの解決は `reps.PluginExecutablePath`（Windows の `.exe` 付与）を常駐起動と共有し、CLI 側で再実装しない。**成否は子プロセスの stdout 全体（前後の空白を除く）が `built` か `no_cache` に完全一致するときだけ成功**: exit 0 で stdout が空なのは「フラグを無視して stdio ループに入り stdin EOF で終わった」旧 SDK・古い独自実装のバイナリ、exit 2 は Go の `flag` が未定義のフラグで終了した旧 SDK のバイナリで、どちらも失敗として報告する（気づかないうちに成功にしない）。SDK を使わないプラグインは自前で結果行を返す必要がある（`gkill_plugin_uguisu` は 2026-09-16 から `no_cache` を返す。配布前の古いバイナリが混ざっている間はその1本だけ失敗行が出る）。子プロセスの stdin は接続しない（nil。旧バイナリが EOF で自然に終わりハングしない）、stderr はそのまま通し、stdout だけ受け取る、タイムアウト無し（fitbit の初回構築は実測で数分かかり環境により数倍変わる）、プラグインは**1つずつ順番**（並列は stderr が混ざり、fitbit の並列パーサが数 GB の ZIP を同時に開く）、1本失敗しても残りを続けて `errors.Join`。`BuildCache` が nil のプラグイン（ひな形の `gkill_example`）は `no_cache` で成功扱い（`all` で毎回失敗にしない）。**分かったうえで受け入れている制約**: サーバ稼働中に同じプラグインの常駐ビルダが走っていれば同じ WAL の cache.db に2プロセスが書く（`busy_timeout` 6秒で破損はしないが、衝突した側はその回だけ失敗して次回やり直す。CLI なら exit 1 → 再実行）。サーバ側の型別索引は次の `update_cache`（か TTL 5分）まで新しい cache.db を読まないので、同期スクリプトでは `generate_plugin_cache all <user>` を `update_cache` の**前**に置く。経緯と却下案（HTTP API 追加／stdio に build_cache コマンド／ポーリング／並列／タイムアウト）は [ADR-1003](../../../documents/adr/1003-generate-plugin-cache-runs-plugin-standalone.md)。守るテストは `main/common/generate_plugin_cache_test.go`（テスト用のプラグインとしてテストバイナリ自身を起動）、`plugin/sdk/build_cache_test.go`（同梱11本が `BuildCache` を設定していることをソーススキャンで確かめる）。
 
-**`generate_semantic_cache <all|user_id...> [--rules_file <path>] [--max_minutes <n>] [--kinds <text,document,plugin,image,audio>] [--retry_failed] [--image_device <auto|cpu>] [--remeasure]` は、起動中サーバの HTTP クライアントで、計算だけをこのプロセスで行う。**（`main/common/generate_semantic_cache.go`。[ADR-0118](../../../documents/adr/0118-semantic-search-runs-in-process.md)）`/api/get_semantic_pending_texts` で「まだベクトルの無い文」を新しい順に受け取り、計算して `/api/add_semantic_vectors` へ少しずつ分けて返す。
+**`generate_semantic_cache <all|user_id...> [--rules_file <path>] [--max_minutes <n>] [--kinds <text,document,plugin,image,audio>] [--retry_failed] [--image_device <auto|cpu>] [--text_device <auto|cpu>] [--remeasure]` は、起動中サーバの HTTP クライアントで、計算だけをこのプロセスで行う。**（`main/common/generate_semantic_cache.go`。[ADR-0118](../../../documents/adr/0118-semantic-search-runs-in-process.md)）`/api/get_semantic_pending_texts` で「まだベクトルの無い文」を新しい順に受け取り、計算して `/api/add_semantic_vectors` へ少しずつ分けて返す。
 - **キャッシュのファイルに自分で書かない。** 書き手がサーバと2つになると、書いている途中の読み取りを防ぐ仕組みが要る
 - セッションは `add_tag` と同じく**対象の利用者本人**のもの（`issueLocalSession`）。数時間かかるので、動いている間は期限を延ばす
 - **途中で止めても、計算し終えた分は送ってから終わる**（Ctrl+C・時間切れ・途中の失敗）。次は残りから始まる。時間切れは失敗ではなく exit 0
@@ -40,11 +40,16 @@ JSON の読み込みは厳格で、次の指定は**サーバに触る前に exi
 - **まだ作っていないファイルの一覧は、まとめて受け取って使い回す。500件ごとなど、小分けに聞き直さない。** サーバは1件返すだけでも全部のファイルの大きさと更新日時を見るので、ファイルが多いと、計算より待ち時間のほうが長くなる。全期間の一覧は `semanticFileListTime`（1時間）使い、最初に数えたときのものもそのまま使う。最近30日の一覧だけは、新しい記録を見つけるために、番が来るたびに聞き直す
   - 表示する残り時間には、計算のほかに、一覧を受け取り直す時間と、種類を切り替えるたびに調べる時間も入れる（`remainingTime`）。一覧を待つ前には、問い合わせていることを出す（何も出ないと、止まったように見える）
 - 1つのファイルの失敗は理由を送って次へ進む。`semantic_engine.ErrRejected`（渡したものが悪い）とエンジンの停止を混ぜない —— 混ぜると、エンジンが止まっただけで残りの全部が「読めないファイル」として記録される
-- **計算している間に、次のファイルを準備する。CPU で計算するときはしない。**（`generate_semantic_prepare.go`。[ADR-0132](../../../documents/adr/0132-prepare-media-while-computing.md)）数は `imageEmbedder.prepareWorkers` が装置の速さで決める
+- **計算している間に、次のファイルを準備する。CPU で計算するときはしない。**（`generate_semantic_prepare.go`。[ADR-0132](../../../documents/adr/0132-prepare-media-while-computing.md)）数は `imageEmbedder.prepareWorkers` が装置の速さで決める。文書とプラグインの本文は、文を GPU で計算するときも先に準備しない（試したが速くならなかった。ADR-0136）
   - 計算・登録・送信は1つの goroutine が元の順番で行う。準備の側から `g.files` の数や `done` を書き換えない
   - 同時に動かしたときの失敗と、欠けた結果（`Result.IsIncomplete`）は、1件だけでもう一度試すまで「開けなかった」と記録しない（メモリー不足や時間切れのこともあり、記録すると `--retry_failed` まで作られない）
   - 途中で抜けるときは `filePreparation.close` と `imageLoader.stop` を必ず通す（一時フォルダーと `ffmpeg` が残る）
-- **一番速い計算のしかたは、端末ごとに測って保存し、環境かバージョンが変わるまで使う。**（`semantic_image_device.go`・`compute_threads.go`）毎回測らない。コアの数や OS の名前だけで決めない。測り直すのは、GPU・CPU の数・プログラムかモデルのバージョンが変わったときと `--remeasure` だけ
+- **文も、大量に作るときは GPU で計算する。**（`generate_semantic_text.go` の `textEmbedder`。[ADR-0136](../../../documents/adr/0136-compute-texts-on-the-fastest-device.md)）CPU（gkill の中の Go）での計算が合計30秒（`semanticTextGPUAfter`。コードの定数）を超えたら装置を選ぶ。毎日の少しの追加分で GPU を起動しない
+  - 文を区切るのは Go の側だけ。`llama-server` には文ではなく番号の列を渡す（区切り方が違うと、エラーも出ずに値がずれる）
+  - GPU の失敗を文のせいにしない。失敗したまとまりは CPU で計算し、「計算できない」と記録しない
+  - 種類が替わるときに、使わないほうの `llama-server` を止める（`releaseTexts`・`releaseOther`）。両方を動かし続けると、GPU のメモリーが足りなくなる
+  - 変換済みのモデル（`gpu_model_v*.gguf`）の書き方を変えたら `GGUFVersion` を上げる。上げないと、前に書いたファイルを使い続ける
+- **一番速い計算のしかたは、端末ごとに測って保存し、環境かバージョンが変わるまで使う。**（`semantic_image_device.go`・`semantic_text_device.go`・`compute_threads.go`）毎回測らない。コアの数や OS の名前だけで決めない。測り直すのは、GPU・CPU の数・プログラムかモデルのバージョンが変わったときと `--remeasure` だけ
 - `--rules_file` の読み込みと検証は `add_tag` と共有する（`loadQueryRules`）。違うのは、`tag` が要らないことと、絞り込みの無い条件（全部の記録）を許すことだけ。片方だけに検証を足さない
 - 送ったのに未作成のままの文があれば、同じものを計算し続けずに止まる
 - モデルが無ければ、サーバに触る前に exit 1
@@ -116,7 +121,8 @@ JSON の読み込みは厳格で、次の指定は**サーバに触る前に exi
 - **vips は Windows なら libvips の公式ビルドの web 版、Termux なら `pkg` の `libvips`。** Linux と macOS は、入れるコマンドを案内するだけにする（`sudo` は gkill から実行しない）。動作確認は `vips --version`（出力が `vips-` で始まる。ffmpeg の `-version` とは形が違うので `toolVersionChecks` で分ける）。バージョンを上げるときは、サムネイルを作る引数のまま各形式を作れるかを確かめる
 - **取り出すファイル名は環境で違う。** Windows の ARM64 だけ、CPU の部品が `ggml-cpu.dll` の1つ。llama.cpp のバージョンを上げるときは4つの環境の中身の名前を見て、`install_all_test.go` の表も直す（取り出し忘れは、約 890 MB をダウンロードした後の確認で初めて分かる。`catalog.go` の値）
 - **モデルのファイルは使い回す。** 今入っているバージョンに大きさと SHA-256 が同じファイルがあれば、取らずにハードリンクする（`reuseInstalledFile`）。動かすプログラムだけを新しくするときは `semanticImageEngineVersion` だけを変え、`SemanticImageModelVersion` は変えない（変えると画像のデータが全部作り直しになる）
-- **画像用のモデルを動かす `llama-server` は Vulkan 版。GPU を使うのは `generate_semantic_cache` の画像と録音だけ。**（[ADR-0130](../../../documents/adr/0130-compute-images-on-the-fastest-device.md)）`semantic_image_device.go` が CPU と、GPU のいろいろな計算のしかた（`gpuMethods`）を測り、CPU と同じ値になる中で一番速いものを保存して使う。検索文の計算と、入れた後の確認は CPU のまま
+- **`llama-server` は Vulkan 版。GPU を使うのは `generate_semantic_cache` だけ。**（[ADR-0130](../../../documents/adr/0130-compute-images-on-the-fastest-device.md)）`semantic_image_device.go` が CPU と、GPU のいろいろな計算のしかた（`gpuMethods`）を測り、CPU と同じ値になる中で一番速いものを保存して使う。検索文の計算と、入れた後の確認は CPU のまま
+  - **文用のモデルだけを入れる環境にも `llama-server` を入れる**（`installLlamaServer`。`tools/llama_server/`。ADR-0136）。画像用のモデルがあればそちらのものを使い、二重に入れない。入れられなくても失敗にしない。利用者が選ぶもの（`PackageNames`）と `--list` には足さない（インストーラーが `--list` の行をそのまま選択肢にする）
   - **GPU があるかを見て配布物を選び分けない。** いつも Vulkan 版を入れ、入れた `llama-server` に GPU を聞いて知らせる（`printGPUs`。全部の環境で呼ぶ）。GPU やドライバーは後から入ることがあり、CPU 版を入れると、そのとき使われない
   - **Termux では、GPU の部品も `pkg` で入れる**（`installGPUPartByTermuxPkg`）。入れられなくても失敗にしない
     - 端末のドライバーには、`LD_LIBRARY_PATH` でつなぐ（`gpuLibraryDir`）。リンクは `$PREFIX` の中に作る（共有ストレージには作れない）。`vulkan-loader-android` は入れない（`ffmpeg` と一緒に入る `vulkan-loader-generic` が消える）
@@ -203,6 +209,7 @@ Windowsでの世代ごとのローテーション、無効にしたときにロ�
 - [ADR-1009 install_tools all は全部入れ、入れられないものだけを飛ばす](../../../documents/adr/1009-install-tools-all-installs-everything.md)
 - [ADR-1007 意味検索用のデータを毎日作るタスク](../../../documents/adr/1007-daily-task-prepares-semantic-cache.md)
 - [ADR-0132 画像のデータ作りは、計算している間に次のファイルを準備し、一番速い計算のしかたを保存する](../../../documents/adr/0132-prepare-media-while-computing.md)
+- [ADR-0136 文の検索用データも、その端末で一番速い装置で作る](../../../documents/adr/0136-compute-texts-on-the-fastest-device.md)
 - [ADR-0327 同梱プラグインのデフォルトの取り込み元は利用者ごとのデータのフォルダの下](../../../documents/adr/0327-plugin-data-folder-per-user.md)
 - [ADR-0133 プラグインの本文は、開いたときに見えている文字を意味検索の対象にする](../../../documents/adr/0133-search-plugin-contents-as-displayed.md)
 - [ADR-0118 意味検索は gkill の中で計算し、データは generate_semantic_cache だけが作る](../../../documents/adr/0118-semantic-search-runs-in-process.md)

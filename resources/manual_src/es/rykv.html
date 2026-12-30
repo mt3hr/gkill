@@ -128,7 +128,7 @@
   <p><strong>Con órdenes (para usarla enseguida o si no usa Windows)</strong></p>
   <ol>
     <li>En el símbolo del sistema u otra terminal, ejecute <code>gkill_server install_tools semantic</code> para instalar el «Modelo de búsqueda por significado» (no hace falta si ya lo instaló con el instalador).</li>
-    <li>Con gkill en marcha, ejecute <code>gkill_server generate_semantic_cache all</code> para preparar los datos de búsqueda. Si tiene muchos registros, la primera vez tarda bastante. Si lo detiene a medias, la próxima vez continúa desde ahí.</li>
+    <li>Con gkill en marcha, ejecute <code>gkill_server generate_semantic_cache all</code> para preparar los datos de búsqueda. Si tiene muchos registros, la primera vez tarda bastante. Si lo detiene a medias, la próxima vez continúa desde ahí. Cuando hay muchos datos que preparar, si hay una GPU rápida se usa automáticamente (añada <code>--text_device cpu</code> para no usar la GPU).</li>
   </ol>
   <p>Si lo instaló con el instalador de Windows, <code>gkill_server.exe</code> está en <code>%LOCALAPPDATA%\Programs\gkill</code>.</p>
   <p><strong>Cómo buscar</strong></p>

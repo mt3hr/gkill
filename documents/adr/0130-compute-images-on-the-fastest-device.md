@@ -63,6 +63,7 @@ ADR-1009 では、install_tools が入れる `llama-server` を Vulkan 版に替
 - **Termux では OpenCL の部品（`llama-cpp-backend-opencl`）を使う** — 端末のドライバーにつなぐ設定が機種ごとに要る。Vulkan なら PC と同じ部品とコードで済む
 
 - **文用のモデル（ruri-v3-70m）も GPU で動かす** — gkill の中の Go の実装で動いていて、CPU でも速い
+  （2026-12-31 追記）長い文が大量に増えたので、文も同じしくみで装置を選ぶようにした（[ADR-0136](0136-compute-texts-on-the-fastest-device.md)）
 
 ## Consequences
 

@@ -1,9 +1,9 @@
-// Package semantic_engine は、画像を意味で探すためのモデル（EmbeddingGemma 2）を、llama.cpp の llama-server を
-// 子プロセスとして動かして計算する。
+// Package semantic_engine は、画像を意味で探すためのモデル（EmbeddingGemma 2）と、GPU で計算するときの文用のモデル（ruri-v3）を、
+// llama.cpp の llama-server を子プロセスとして動かして計算する。
 //
 // 待ち受けるのはこの PC の中だけで、起動のたびに作るキーが必要。通信を切った状態で動く。
 //
-// 経緯と却下案: documents/adr/0123-image-search-with-a-second-model.md
+// 経緯と却下案: documents/adr/0123-image-search-with-a-second-model.md / documents/adr/0136-compute-texts-on-the-fastest-device.md
 package semantic_engine
 
 import (
@@ -22,6 +22,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -48,6 +49,8 @@ const (
 	listDevicesTimeout = 2 * time.Minute
 	// maxTextRunes を超える文は、後ろを使わない（モデルに渡せる長さを超えないように）
 	maxTextRunes = 1500
+	// MaxTextTokens は、EmbedTokens に渡せる1つの文の長さ（semantic.Model.DocumentTokens の上限と同じ）
+	MaxTextTokens = 512
 	logTailBytes = 4096
 )
 
@@ -59,6 +62,8 @@ type Config struct {
 	Model     string
 	Projector string
 	Threads   int
+	// TextBatch は、EmbedTokens で同時に計算する文の数。0 なら、画像用の設定で動かす（1つずつ計算する）
+	TextBatch int
 	// Device は使う GPU（Device.ID）。空なら CPU だけで計算し、GPU のメモリも使わない
 	Device string
 	// GPULibraryDir は、GPU を使うときだけ、部品（.so）をほかより先に探すフォルダー。空なら指定しない
@@ -98,9 +103,14 @@ func Start(ctx context.Context, config Config) (*Engine, error) {
 		client: &http.Client{Transport: &http.Transport{MaxIdleConnsPerHost: 1}},
 	}
 	threads := strconv.Itoa(max(1, config.Threads))
+	tokens, parallel := 2048, 1
+	if config.TextBatch > 0 {
+		tokens, parallel = config.TextBatch*MaxTextTokens, config.TextBatch
+	}
+	size := strconv.Itoa(tokens)
 	args := []string{
 		"-m", config.Model, "--embeddings", "--host", "127.0.0.1", "--port", strconv.Itoa(port),
-		"-t", threads, "-tb", threads, "-c", "2048", "-b", "2048", "-ub", "2048", "-np", "1",
+		"-t", threads, "-tb", threads, "-c", size, "-b", size, "-ub", size, "-np", strconv.Itoa(parallel),
 		"--offline", "--no-webui",
 	}
 	if config.Device != "" {
@@ -315,8 +325,32 @@ func (e *Engine) EmbedAudio(ctx context.Context, wav []byte) ([]float32, error) 
 	}}})
 }
 
+// EmbedTokens は、番号の列（semantic.Model.DocumentTokens）にした文を、まとめて計算する。Config.TextBatch を付けて起動したときに使う。
+// 1つでも計算できなければ、全部を失敗にする。
+func (e *Engine) EmbedTokens(ctx context.Context, texts [][]int32) ([][]float32, error) {
+	vectors, err := e.request(ctx, texts, len(texts))
+	if err != nil {
+		return nil, err
+	}
+	for i := range vectors {
+		if vectors[i], err = toUnitLength(vectors[i]); err != nil {
+			return nil, err
+		}
+	}
+	return vectors, nil
+}
+
 func (e *Engine) embed(ctx context.Context, input any) ([]float32, error) {
-	body, err := json.Marshal(map[string]any{"model": "gkill", "input": []any{input}})
+	vectors, err := e.request(ctx, []any{input}, 1)
+	if err != nil {
+		return nil, err
+	}
+	return shorten(vectors[0])
+}
+
+// request は inputs（count 個）のベクトルを、渡した順に返す。
+func (e *Engine) request(ctx context.Context, inputs any, count int) ([][]float32, error) {
+	body, err := json.Marshal(map[string]any{"model": "gkill", "input": inputs})
 	if err != nil {
 		return nil, err
 	}
@@ -338,7 +372,7 @@ func (e *Engine) embed(ctx context.Context, input any) ([]float32, error) {
 		}
 	}
 	defer func() { _ = response.Body.Close() }()
-	content, err := io.ReadAll(io.LimitReader(response.Body, 4<<20))
+	content, err := io.ReadAll(io.LimitReader(response.Body, int64(4+count)<<20))
 	if err != nil {
 		return nil, fmt.Errorf("error at read response of semantic engine: %w", err)
 	}
@@ -351,16 +385,23 @@ func (e *Engine) embed(ctx context.Context, input any) ([]float32, error) {
 	}
 	answer := struct {
 		Data []struct {
+			Index     int       `json:"index"`
 			Embedding []float32 `json:"embedding"`
 		} `json:"data"`
 	}{}
 	if err := json.Unmarshal(content, &answer); err != nil {
 		return nil, fmt.Errorf("error at parse response of semantic engine: %w", err)
 	}
-	if len(answer.Data) != 1 {
-		return nil, fmt.Errorf("semantic engine answered %d vectors for one input", len(answer.Data))
+	vectors := make([][]float32, count)
+	for _, data := range answer.Data {
+		if data.Index >= 0 && data.Index < count {
+			vectors[data.Index] = data.Embedding
+		}
 	}
-	return shorten(answer.Data[0].Embedding)
+	if len(answer.Data) != count || slices.ContainsFunc(vectors, func(vector []float32) bool { return len(vector) == 0 }) {
+		return nil, fmt.Errorf("semantic engine answered %d vectors for %d inputs", len(answer.Data), count)
+	}
+	return vectors, nil
 }
 
 // shorten は先頭の Dim 個を取り、長さ1に揃え直す。
@@ -368,7 +409,11 @@ func shorten(vector []float32) ([]float32, error) {
 	if len(vector) < Dim {
 		return nil, fmt.Errorf("semantic engine answered a vector of %d values", len(vector))
 	}
-	vector = vector[:Dim]
+	return toUnitLength(vector[:Dim])
+}
+
+// toUnitLength は、長さ1に揃えたものを返す。
+func toUnitLength(vector []float32) ([]float32, error) {
 	sum := 0.0
 	for _, v := range vector {
 		sum += float64(v) * float64(v)
@@ -377,11 +422,11 @@ func shorten(vector []float32) ([]float32, error) {
 	if !(length > 0) || math.IsInf(length, 0) {
 		return nil, fmt.Errorf("%w: the vector is zero or not a number", ErrRejected)
 	}
-	shortened := make([]float32, Dim)
+	unit := make([]float32, len(vector))
 	for i, v := range vector {
-		shortened[i] = float32(float64(v) / length)
+		unit[i] = float32(float64(v) / length)
 	}
-	return shortened, nil
+	return unit, nil
 }
 
 // tailWriter は、出力の最後だけを覚えておく（起動に失敗したときに理由を残すため）。

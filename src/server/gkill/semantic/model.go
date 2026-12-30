@@ -93,6 +93,8 @@ type Model struct {
 
 	weights         *os.File
 	embeddingOffset int64
+	// offsets は、重みの名前 → ファイルの中の場所
+	offsets map[string]int64
 
 	embeddingNorm []float32
 	finalNorm     []float32
@@ -166,6 +168,7 @@ func (m *Model) loadWeights() error {
 		return fmt.Errorf("error at parse model weights header: %w", err)
 	}
 	base := int64(8 + headerBytes)
+	m.offsets = map[string]int64{}
 	locate := func(name string, size int) (int64, error) {
 		tensor := tensorInfo{}
 		if err := json.Unmarshal(tensors[name], &tensor); err != nil {
@@ -175,7 +178,8 @@ func (m *Model) loadWeights() error {
 			tensor.Offsets[1]-tensor.Offsets[0] != int64(size)*4 || base+tensor.Offsets[1] > info.Size() {
 			return 0, fmt.Errorf("unexpected shape of model weight %s", name)
 		}
-		return base + tensor.Offsets[0], nil
+		m.offsets[name] = base + tensor.Offsets[0]
+		return m.offsets[name], nil
 	}
 	var errs []error
 	read := func(name string, size int) []float32 {
@@ -234,10 +238,14 @@ func newRotary(theta float64, positions int, headDim int) rotary {
 	return r
 }
 
+func (m *Model) tokenize(text string) []int32 {
+	return m.tokenizer.encode(text, m.config.BOS, m.config.EOS, m.maxTokens)
+}
+
 // embed は1つの文を計算する。長い文は秒単位でかかるので、層の境目で ctx を見る。
 func (m *Model) embed(ctx context.Context, text string) ([]float32, error) {
 	c := m.config
-	ids := m.tokenizer.encode(text, c.BOS, c.EOS, m.maxTokens)
+	ids := m.tokenize(text)
 	n, dim, ffn := len(ids), c.Dim, c.FFN
 
 	x := make([]float32, n*dim)

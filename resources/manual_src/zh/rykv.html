@@ -128,7 +128,7 @@
   <p><strong>用命令准备时（想马上使用，或不是 Windows）</strong></p>
   <ol>
     <li>在命令提示符等中执行 <code>gkill_server install_tools semantic</code>，安装“语义搜索模型”（已用安装程序安装时不需要）。</li>
-    <li>在 gkill 运行的状态下执行 <code>gkill_server generate_semantic_cache all</code>，生成搜索用的数据。记录较多时，第一次需要较长时间。中途停止后，下次会接着生成。</li>
+    <li>在 gkill 运行的状态下执行 <code>gkill_server generate_semantic_cache all</code>，生成搜索用的数据。记录较多时，第一次需要较长时间。中途停止后，下次会接着生成。需要生成的数据较多时，如果有速度快的 GPU，会自动使用（不想使用 GPU 时，请加上 <code>--text_device cpu</code>）。</li>
   </ol>
   <p>用 Windows 安装程序安装时，<code>gkill_server.exe</code> 位于 <code>%LOCALAPPDATA%\Programs\gkill</code>。</p>
   <p><strong>搜索方法</strong></p>

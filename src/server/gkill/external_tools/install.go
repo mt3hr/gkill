@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"net/http"
 	"os"
 	"os/exec"
@@ -100,7 +101,7 @@ func newInstaller(out io.Writer) *installer {
 		platform:      runtime.GOOS + "/" + runtime.GOARCH,
 		termuxPkg:     findTermuxPkg(),
 		glibcVersion:  glibcVersion,
-		distributions: distributionsOfPackages,
+		distributions: withLlamaServer(distributionsOfPackages),
 		client:        newDownloadClient(),
 		stallTimeout:  defaultStallTimeout,
 		retryWait:     defaultRetryWait,
@@ -112,6 +113,13 @@ func newInstaller(out io.Writer) *installer {
 		hasGPUDevice: hasGPUDevice,
 		out:          out,
 	}
+}
+
+// withLlamaServer は、利用者が選ぶものの表に、文の意味検索と一緒に入れるものを足す。
+func withLlamaServer(distributions map[string]map[string]distribution) map[string]map[string]distribution {
+	distributions = maps.Clone(distributions)
+	distributions[packageLlamaServer] = llamaServerDistributions
+	return distributions
 }
 
 // hasGPUDevice は、Linux の GPU の装置のファイルを探す。GPU があるのに、使うための部品が足りないことを見分けるため。
@@ -270,7 +278,7 @@ func Install(ctx context.Context, out io.Writer, selection Selection, options In
 // installSelected は選ばれたものを順に入れる。all で選ばれただけのものは、この環境で入れられなければ、
 // 理由と手動で入れる方法を出して飛ばす（配布スクリプトが毎回 all を呼ぶので、失敗にすると、直しようのない失敗が毎回出る）。
 func (i *installer) installSelected(ctx context.Context, selection Selection, options InstallOptions) error {
-	return i.each(selection.Names, func(name string) error {
+	err := i.each(selection.Names, func(name string) error {
 		err := i.install(ctx, name, options)
 		if errors.As(err, &unsupportedError{}) && !slices.Contains(selection.Named, name) {
 			i.printf(cli_lang.Text("%s: 飛ばしました。%v\n", "%s: skipped: %v\n"), name, err)
@@ -278,6 +286,56 @@ func (i *installer) installSelected(ctx context.Context, selection Selection, op
 		}
 		return err
 	})
+	if slices.Contains(selection.Names, PackageSemantic) && ctx.Err() == nil {
+		i.installLlamaServer(ctx) // 画像用のモデルが入るかどうかが決まってから
+	}
+	return err
+}
+
+// installLlamaServer は、文を GPU で計算するためのプログラムを入れる。画像用のモデルと一緒に入っていれば、そちらを使う。
+// 無くても CPU で計算できるので、入れられなくても失敗にしない。
+func (i *installer) installLlamaServer(ctx context.Context) {
+	defer forgetLookups()
+	if _, ok := findSemanticModel(i.toolsDir); !ok {
+		return
+	}
+	if _, ok := findSemanticImageModel(i.toolsDir); ok {
+		// 前に文だけを入れたときのものは、もう使わない。使用中で消せなければ、次の実行でまた試す
+		if err := os.Remove(filepath.Join(i.packageDir(packageLlamaServer), installRecordFileName)); err == nil || errors.Is(err, fs.ErrNotExist) {
+			_ = os.RemoveAll(i.packageDir(packageLlamaServer))
+		}
+		return
+	}
+	giveUp := func(err error) {
+		if ctx.Err() == nil {
+			i.printf(cli_lang.Text("%s: 文を GPU で計算するためのプログラムを入れられなかったので、CPU で計算します: %v\n", "%s: the program for computing texts on the GPU could not be installed, so the CPU is used: %v\n"), PackageSemantic, err)
+		}
+	}
+	if i.hasTermuxLlamaServer() {
+		if err := i.installLlamaServerByTermuxPkg(ctx, PackageSemantic); err != nil {
+			giveUp(err)
+			return
+		}
+		i.installGPUPartByTermuxPkg(ctx, PackageSemantic)
+		if program, ok := findInPath(LlamaServer); ok {
+			i.printGPUs(ctx, SemanticImageModel{Program: program}, cli_lang.Text("文", "texts"))
+		}
+		return
+	}
+	i.removeUnusedDirs(packageLlamaServer)
+	dist, unsupported := i.officialDistribution(packageLlamaServer)
+	if unsupported != nil {
+		return // CPU で計算するのに、要るものは無い
+	}
+	if dir, ok := i.installedDir(packageLlamaServer); ok {
+		record, _ := readInstallRecord(i.packageDir(packageLlamaServer))
+		if program, found := findLlamaServer(dir); found && filepath.Dir(program) == dir && record.Version == dist.Version {
+			return
+		}
+	}
+	if err := i.installDistribution(ctx, packageLlamaServer, dist); err != nil {
+		giveUp(err)
+	}
 }
 
 // Remove は install_tools が置いたものを消す。PATH にあるものには触らない。
@@ -369,12 +427,12 @@ func (i *installer) install(ctx context.Context, name string, options InstallOpt
 			record, _ := readInstallRecord(i.packageDir(name))
 			if !supported || record.Version == dist.Version {
 				if supported && name == PackageSemanticImage && i.hasTermuxLlamaServer() {
-					i.installGPUPartByTermuxPkg(ctx) // GPU を使わなかったころに入れた端末のため
+					i.installGPUPartByTermuxPkg(ctx, name) // GPU を使わなかったころに入れた端末のため
 				}
 				if err := i.verifyAll(ctx, tools); err == nil {
 					i.printf(cli_lang.Text("%s: %s が入っています（%s）\n", "%s: %s is already installed (%s)\n"), name, record.Version, tools[0].Path)
 					if name == PackageSemanticImage {
-						i.printGPUs(ctx)
+						i.printGPUsForImages(ctx)
 					}
 					return nil
 				} else if !supported {
@@ -420,10 +478,10 @@ func (i *installer) install(ctx context.Context, name string, options InstallOpt
 // 今までのバージョンのフォルダーは、動いている ffmpeg が使用中のことがあるので、ここでは消さない（次の実行で消える）。
 func (i *installer) installDistribution(ctx context.Context, name string, dist distribution) (err error) {
 	if name == PackageSemanticImage && i.hasTermuxLlamaServer() {
-		if err := i.installLlamaServerByTermuxPkg(ctx); err != nil {
+		if err := i.installLlamaServerByTermuxPkg(ctx, name); err != nil {
 			return err
 		}
-		i.installGPUPartByTermuxPkg(ctx)
+		i.installGPUPartByTermuxPkg(ctx, name)
 	}
 	if dist.UsesProgramInPath {
 		// 大きいモデルを取ってから動かないと分かることがないように、先に確かめる
@@ -524,8 +582,12 @@ func (i *installer) installDistribution(ctx context.Context, name string, dist d
 			"  Searching by meaning also needs data prepared from your records. While gkill is running, run: gkill_server generate_semantic_cache all (this can take hours if you have many records; you can stop it and continue later)\n"))
 		return nil
 	}
+	if name == packageLlamaServer {
+		i.printGPUs(ctx, SemanticImageModel{Program: tools[0].Path}, cli_lang.Text("文", "texts"))
+		return nil
+	}
 	if name == PackageSemanticImage {
-		i.printGPUs(ctx)
+		i.printGPUsForImages(ctx)
 		i.printf("%s", cli_lang.Text(
 			"  画像を意味で探すには、画像を調べたデータも要ります。gkill を動かしたまま gkill_server generate_semantic_cache all を実行してください（GPU が使えなければ1枚に数秒かかります。新しい画像から作り、途中で止めても続きから作れます）\n",
 			"  Searching images by meaning also needs data prepared from your images. While gkill is running, run: gkill_server generate_semantic_cache all (without a usable GPU this takes a few seconds per image, starting with the newest; you can stop it and continue later)\n"))
@@ -563,13 +625,13 @@ func (i *installer) installByTermuxPkg(ctx context.Context, name string) error {
 	return nil
 }
 
-// installLlamaServerByTermuxPkg は、画像用のモデルを動かすプログラムを Termux のパッケージで入れる。
-func (i *installer) installLlamaServerByTermuxPkg(ctx context.Context) error {
+// installLlamaServerByTermuxPkg は、モデル（name）を動かすプログラムを Termux のパッケージで入れる。
+func (i *installer) installLlamaServerByTermuxPkg(ctx context.Context, name string) error {
 	if _, ok := findInPath(LlamaServer); ok {
 		return nil
 	}
 	const packageName = "llama-cpp"
-	i.printf(cli_lang.Text("%s: Termux のパッケージを入れます（pkg install -y %s）\n", "%s: installing the Termux package (pkg install -y %s)\n"), PackageSemanticImage, packageName)
+	i.printf(cli_lang.Text("%s: Termux のパッケージを入れます（pkg install -y %s）\n", "%s: installing the Termux package (pkg install -y %s)\n"), name, packageName)
 	if err := i.runCommand(ctx, i.out, i.termuxPkg, "install", "-y", packageName); err != nil {
 		return fmt.Errorf(cli_lang.Text("pkg install -y %s に失敗しました: %w", "pkg install -y %s failed: %w"), packageName, err)
 	}
@@ -584,23 +646,26 @@ func (i *installer) installLlamaServerByTermuxPkg(ctx context.Context) error {
 //
 // 端末のドライバーにつなぐパッケージ（vulkan-loader-android）は入れない。ffmpeg と一緒に入る vulkan-loader-generic が消えるため
 // （代わりのしくみは gpuLibraryDir）。
-func (i *installer) installGPUPartByTermuxPkg(ctx context.Context) {
+func (i *installer) installGPUPartByTermuxPkg(ctx context.Context, name string) {
 	const packageName = "llama-cpp-backend-vulkan"
 	if _, err := os.Stat(filepath.Join(termuxPrefix(i.termuxPkg), "lib", "libggml-vulkan.so")); !errors.Is(err, fs.ErrNotExist) {
 		return
 	}
-	i.printf(cli_lang.Text("%s: GPU で計算するための Termux のパッケージを入れます（pkg install -y %s）\n", "%s: installing the Termux package for computing on the GPU (pkg install -y %s)\n"), PackageSemanticImage, packageName)
+	i.printf(cli_lang.Text("%s: GPU で計算するための Termux のパッケージを入れます（pkg install -y %s）\n", "%s: installing the Termux package for computing on the GPU (pkg install -y %s)\n"), name, packageName)
 	if err := i.runCommand(ctx, i.out, i.termuxPkg, "install", "-y", packageName); err != nil {
 		i.printf(cli_lang.Text("  入れられなかったので、CPU で計算します: %v\n", "  it could not be installed, so the CPU is used: %v\n"), err)
 	}
 }
 
-// printGPUs は、画像の計算に使える GPU を知らせる。
-func (i *installer) printGPUs(ctx context.Context) {
-	model, ok := findSemanticImageModel(i.toolsDir)
-	if !ok {
-		return
+// printGPUsForImages は、画像の計算に使える GPU を知らせる。
+func (i *installer) printGPUsForImages(ctx context.Context) {
+	if model, ok := findSemanticImageModel(i.toolsDir); ok {
+		i.printGPUs(ctx, model, cli_lang.Text("画像", "images"))
 	}
+}
+
+// printGPUs は、target（画像か文）の計算に使える GPU を知らせる。
+func (i *installer) printGPUs(ctx context.Context, model SemanticImageModel, target string) {
 	devices, err := i.listGPUs(ctx, model)
 	if err != nil {
 		i.printf(cli_lang.Text("  GPU を調べられなかったので、CPU で計算します: %s\n", "  the GPU could not be checked, so the CPU is used: %s\n"), semantic_engine.ErrorSummary(err))
@@ -617,7 +682,7 @@ func (i *installer) printGPUs(ctx context.Context) {
 	for _, device := range devices {
 		names = append(names, device.Name)
 	}
-	i.printf(cli_lang.Text("  GPU が見つかりました（%s）。初めて画像を計算するときに、CPU と GPU の速さを測り、一番速い方法を使います\n", "  found a GPU (%s). The CPU and the GPU are measured the first time images are computed, and the fastest way is used\n"), strings.Join(names, ", "))
+	i.printf(cli_lang.Text("  GPU が見つかりました（%s）。初めて%sを計算するときに、CPU と GPU の速さを測り、一番速い方法を使います\n", "  found a GPU (%s). The CPU and the GPU are measured the first time %s are computed, and the fastest way is used\n"), strings.Join(names, ", "), target)
 }
 
 // gpuGuide は、GPU があるはずなのに見つからないときに、次にすることの案内。無ければ空。
@@ -643,7 +708,18 @@ func (i *installer) gpuGuide(model SemanticImageModel) string {
 		"There is a GPU, but it cannot be used. On Ubuntu or Debian, run: sudo apt install libvulkan1 mesa-vulkan-drivers (NVIDIA GPUs also need the NVIDIA driver). Once it works, it is used automatically without reinstalling")
 }
 
+// remove は name を消す。文の意味検索なら、一緒に入れたプログラムも消す。
 func (i *installer) remove(name string) error {
+	err := i.removePackage(name)
+	if name == PackageSemantic {
+		if _, statErr := os.Stat(i.packageDir(packageLlamaServer)); statErr == nil {
+			err = errors.Join(err, i.removePackage(packageLlamaServer))
+		}
+	}
+	return err
+}
+
+func (i *installer) removePackage(name string) error {
 	defer forgetLookups()
 	packageDir := i.packageDir(name)
 	record, err := readInstallRecord(packageDir)
@@ -660,7 +736,7 @@ func (i *installer) remove(name string) error {
 		return err
 	}
 	if err := retryForWindows(func() error { return os.RemoveAll(packageDir) }); err != nil {
-		if name == PackageSemantic || name == PackageSemanticImage {
+		if name == PackageSemantic || name == PackageSemanticImage || name == packageLlamaServer {
 			return fmt.Errorf(cli_lang.Text("使わないようにしましたが、ファイルを削除できません（動いている gkill が使用中です。10 分ほど後にもう一度実行してください）: %w", "it is no longer used, but its files cannot be removed (the running gkill still has them open; try again in about 10 minutes): %w"), err)
 		}
 		return fmt.Errorf(cli_lang.Text("使わないようにしましたが、ファイルを削除できません（変換の途中なら、終わってからもう一度実行してください）: %w", "it is no longer used, but its files cannot be removed (if a conversion is running, try again after it finishes): %w"), err)

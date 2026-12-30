@@ -214,10 +214,11 @@ src/server/
     │   └── semantic_model.go       # 意味検索のモデルを探す・読めるかを確かめる（$HOME/gkill/tools/semantic/）
     │   ├── semantic_image_model.go # 画像検索のモデルと llama-server を探す・入れる（$HOME/gkill/tools/semantic_image/。ADR-0123）
     │   ├── semantic_image_device.go # 画像の計算に使う装置（GPU か CPU）を選ぶ（ADR-0130）
+    │   ├── semantic_text_device.go # 文の計算に使う装置を選ぶ。選ぶしくみは画像と共用（ADR-0136）
     │   ├── compute_threads.go      # 使う CPU の数を端末ごとに測って選ぶ（ADR-0132）
     ├── kyou_cursor/                # MCP のページの続きの位置（cursor）の読み書き。本体と mcp/ の両方が使う（ADR-0121）
-    ├── semantic/                   # 意味検索のモデルを動かす（重みの読み込み・文の分割・計算。matrix_{amd64,arm64}.s は CPU のまとめ計算の命令。ADR-0118）
-    ├── semantic_engine/            # 画像検索のモデルを動かす llama-server の起動・停止・呼び出し（ADR-0123）
+    ├── semantic/                   # 意味検索のモデルを動かす（重みの読み込み・文の分割・計算。matrix_{amd64,arm64}.s は CPU のまとめ計算の命令。ADR-0118）。gguf.go は llama-server 用の形式への変換（ADR-0136）
+    ├── semantic_engine/            # 画像検索のモデルと、GPU で計算するときの文用のモデルを動かす llama-server の起動・停止・呼び出し（ADR-0123・ADR-0136）
     ├── content_extractor/          # ファイルの中身を、場所の分かる部分に分けて取り出す（PDF・Office・ZIP・動画・録音。ADR-0125）。プラグインの本文の HTML から見えている文字と、埋め込まれた画像を取り出すのもここ（html.go。ADR-0133・0135）
     ├── cli_lang/                   # CLI が出す文言を、OS の表示言語に合わせて日本語か英語から選ぶ
     ├── child_process/              # gkill が終わったら一緒に終わる子プロセスの起動（OS ごとに仕組みが違う）
@@ -229,6 +230,7 @@ src/server/
         │   ├── generate_plugin_cache.go # generate_plugin_cache サブコマンド（プラグインを単独起動して同期構築）
         │   ├── generate_semantic_cache.go # generate_semantic_cache サブコマンド（意味検索用のデータを計算してサーバへ送る）
         │   ├── generate_semantic_files.go # 同上のうち、ファイルの中・プラグインの本文・画像・動画・録音の分（作る順と中断・再開）
+        │   ├── generate_semantic_text.go # 同上のうち、文を CPU と GPU のどちらで計算するかの切り替え（ADR-0136）
         │   ├── generate_semantic_prepare.go # 同上のうち、計算している間に次のファイルを準備する部分（ADR-0132）と、プラグインの本文を受け取る部分（ADR-0133）
         │   ├── password_admin.go   # reset_password サブコマンド、ローカル管理者セッションの発行
         │   ├── migrate.go          # migrate サブコマンド（dao/migration の手順を実行する）
@@ -513,7 +515,7 @@ $HOME/gkill/
 │   ├── gkill_mcp_read.log             # Read MCPサーバの統合ログ（gkill_log の別名ファイル群。レベル別の gkill_mcp_read_{error,warn,info,access,debug,trace,trace_sql}.log も同じプレフィックス）
 │   ├── gkill_mcp_write.log            # Write MCPサーバ（同上）
 │   └── gkill_mcp_readwrite.log        # Read/Write MCPサーバ（同上）
-├── tools/                  # install_tools が入れた外部ツール（ffmpeg/・vips/。ADR-1006・ADR-1009）と意味検索のモデル（semantic/・semantic_image/。ADR-0118・ADR-0123）
+├── tools/                  # install_tools が入れた外部ツール（ffmpeg/・vips/。ADR-1006・ADR-1009）と意味検索のモデル（semantic/・semantic_image/。ADR-0118・ADR-0123）、文を GPU で計算するためのプログラム（llama_server/。ADR-0136）
 └── tls/                    # TLS証明書（オプション）
     ├── cert.cer
     └── key.pem

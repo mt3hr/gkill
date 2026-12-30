@@ -55,7 +55,7 @@ func findSemanticImageModel(toolsDir string) (SemanticImageModel, bool) {
 	return SemanticImageModel{Dir: dir, Version: modelVersion + "/" + semantic_engine.VectorFormat, Program: program}, true
 }
 
-// findLlamaServer は、モデルと一緒に入れたプログラムを探し、無ければ PATH（Termux のパッケージか、利用者が用意したもの）を見る。
+// findLlamaServer は、dir に入れたプログラムを探し、無ければ PATH（Termux のパッケージか、利用者が用意したもの）を見る。
 func findLlamaServer(dir string) (string, bool) {
 	name := LlamaServer
 	if runtime.GOOS == "windows" {
@@ -66,6 +66,19 @@ func findLlamaServer(dir string) (string, bool) {
 		return path, true
 	}
 	return findInPath(LlamaServer)
+}
+
+// LookupLlamaServer は、文を GPU で計算するためのプログラムを探す。画像用のモデルと一緒に入れたもの、文の意味検索と一緒に入れたもの、PATH の順。
+func LookupLlamaServer() (string, bool) {
+	toolsDir := ToolsDir()
+	if model, ok := findSemanticImageModel(toolsDir); ok {
+		return model.Program, true
+	}
+	record, err := readInstallRecord(filepath.Join(toolsDir, packageLlamaServer))
+	if err != nil || record.Source != SourceGkill || !isPlainFileName(record.Dir) {
+		return findInPath(LlamaServer)
+	}
+	return findLlamaServer(filepath.Join(toolsDir, packageLlamaServer, record.Dir))
 }
 
 // EngineConfig は、このモデルを CPU だけで動かす設定を返す。withImages なら画像の部品も読む（メモリが 500MB ほど増える）。
@@ -79,7 +92,11 @@ func (m SemanticImageModel) EngineConfig(threads int, withImages bool) semantic_
 
 // ImageEngineConfig は、画像と音声を device で計算する設定を返す。
 func (m SemanticImageModel) ImageEngineConfig(threads int, device ImageDevice) semantic_engine.Config {
-	config := m.EngineConfig(threads, true)
+	return onDevice(m.EngineConfig(threads, true), device)
+}
+
+// onDevice は、config を device で計算する設定にする。
+func onDevice(config semantic_engine.Config, device ImageDevice) semantic_engine.Config {
 	if device.ID != "" {
 		config.Device, config.GPULibraryDir = device.ID, gpuLibraryDir()
 		method := findGPUMethod(device.Method)

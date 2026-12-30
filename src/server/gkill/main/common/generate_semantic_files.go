@@ -118,6 +118,8 @@ type imageEmbedder struct {
 	// chooseDevice は一番速い装置を選ぶ。nil なら CPU だけを使う
 	chooseDevice func(ctx context.Context) external_tools.ImageDevice
 	start        func(ctx context.Context, device external_tools.ImageDevice) (imageEngine, error)
+	// beforeChoose は、装置を測る前に、GPU のメモリーを空けるために文用の llama-server を止める。nil なら何もしない
+	beforeChoose func()
 
 	isDeviceChosen bool
 	device         external_tools.ImageDevice
@@ -139,6 +141,9 @@ func newImageEmbedder(out io.Writer, model external_tools.SemanticImageModel, is
 func (e *imageEmbedder) embed(ctx context.Context, content []byte, isAudio bool) ([]float32, error) {
 	if !e.isDeviceChosen {
 		if e.chooseDevice != nil {
+			if e.beforeChoose != nil {
+				e.beforeChoose()
+			}
 			e.device = e.chooseDevice(ctx)
 		}
 		if err := ctx.Err(); err != nil {
@@ -229,6 +234,8 @@ type semanticFileGenerator struct {
 	nextStage int
 	// prepareWorkers は imageEmbedder.prepareWorkers。nil なら、計算している間は準備しない
 	prepareWorkers func() int
+	// releaseTexts は、文用の llama-server を止める（画像と録音を作る間は使わない）。nil なら何もしない
+	releaseTexts func()
 
 	// lists は、受け取った一覧の残り。listWaits は、全期間の一覧を受け取るのにかかった時間
 	lists     map[semanticFileStage]*semanticFileList
@@ -386,6 +393,9 @@ func (g *semanticCacheGenerator) runFileStage(ctx context.Context, stage semanti
 	if len(list.files) == 0 {
 		return 0, nil
 	}
+	if kind.NeedsImageModel() && g.files.releaseTexts != nil {
+		g.files.releaseTexts()
+	}
 	files := list.files[:min(len(list.files), semanticFilesPerExtractor)]
 	label := semanticFileKindLabel(kind)
 	if isFirst && stage.recentDays > 0 {
@@ -401,7 +411,7 @@ func (g *semanticCacheGenerator) runFileStage(ctx context.Context, stage semanti
 	next := g.startPreparation(ctx, kind, batches[0], g.parallelism())
 	defer func() { next.close(ctx) }()
 	for i, batch := range batches {
-		doneBefore, startedAt := len(g.files.done), time.Now()
+		doneBefore, startedAt, setupBefore := len(g.files.done), time.Now(), g.texts.setupSpent
 		current := next
 		err := g.finishPreparation(ctx, extractor, current)
 		if err == nil {
@@ -421,7 +431,7 @@ func (g *semanticCacheGenerator) runFileStage(ctx context.Context, stage semanti
 		}
 		list.files = list.files[len(batch):]
 		list.remaining -= len(batch)
-		pace.spent += time.Since(startedAt)
+		pace.spent += time.Since(startedAt) - (g.texts.setupSpent - setupBefore)
 		pace.files += len(batch)
 		g.printProgress(label, count.All, count.Pending, g.remainingTime(kind, *pace))
 		if g.isTimeUp() {

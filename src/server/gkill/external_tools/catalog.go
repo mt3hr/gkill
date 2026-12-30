@@ -2,6 +2,7 @@ package external_tools
 
 import (
 	"regexp"
+	"slices"
 
 	"github.com/mt3hr/gkill/src/server/gkill/semantic"
 )
@@ -146,7 +147,7 @@ var semanticDistribution = distribution{
 const SemanticImageModelVersion = "embeddinggemma-2-q8_0@6ea3e3a3"
 
 const (
-	// LlamaServer は、画像用のモデルを動かすプログラム
+	// LlamaServer は、画像用のモデルと、GPU で計算するときの文用のモデルを動かすプログラム
 	LlamaServer = "llama-server"
 
 	semanticImageEngineVersion = "llama.cpp-b13505-vulkan"
@@ -170,43 +171,49 @@ var semanticImageModelArchives = []archive{
 	},
 }
 
-// semanticImageDistributions は、画像用のモデルと、環境ごとの llama.cpp（MIT。Vulkan 版。GPU があれば使え、無ければ CPU で動く。ADR-0130）の組。
+// packageLlamaServer は、文を GPU で計算するためのプログラム（llama.cpp）を置くフォルダーの名前。画像用のモデルを入れていない環境だけで使う
+// （画像用のモデルには、同じプログラムが一緒に入っている）。文の意味検索（PackageSemantic）と一緒に入れて一緒に消すので、
+// 利用者が選ぶもの（PackageNames）には入れない（ADR-0136）。
+const packageLlamaServer = "llama_server"
+
+// llamaServerDistributions は、環境ごとの llama.cpp（MIT。Vulkan 版。GPU があれば使え、無ければ CPU で動く。ADR-0130）。
 //
 // llama.cpp は CPU の種類ごとの部品（ggml-cpu-*）を持っていて、動かしたときに合うものを選ぶ
 // （Windows の ARM64 だけは ggml-cpu.dll の1つ）。部品が多く、
 // 環境で名前も違うので、使わない実行ファイルを除いたフォルダーごと取り出す。
-// Termux（termuxPlatform）ではモデルだけを取り、プログラムは Termux のパッケージ（llama-cpp）で入れる。
-// ここに無い環境でも、利用者が用意した llama-server が PATH にあれば、同じくモデルだけを取る（installer.distribution）。
-var semanticImageDistributions = func() map[string]distribution {
+var llamaServerDistributions = func() map[string]distribution {
 	const release = "https://github.com/ggml-org/llama.cpp/releases/download/b13505/llama-b13505-bin-"
 	windowsFiles := regexp.MustCompile(`^(llama-server(-impl)?\.(exe|dll)|llama(-common)?\.dll|ggml(-base|-vulkan|-cpu(-[a-z0-9.]+)?)?\.dll|mtmd\.dll|libomp.*\.dll|LICENSE.*)$`)
 	linuxFiles := regexp.MustCompile(`^(llama-server|lib(llama(-common|-server-impl)?|ggml(-base|-cpu-[A-Za-z0-9._-]+)?|mtmd)\.so[.0-9]*|libggml-(vulkan|cpu[A-Za-z0-9._-]*)\.so|LICENSE.*)$`)
-	engines := map[string]archive{
-		"windows/amd64": {URL: release + "win-vulkan-x64.zip", Size: 31038439, SHA256: "92d3b22e39e3a74b7b6c0dc9531e95d499f22b06cfadee9cbf142d1e90d9fb78",
-			Folder: &archiveFolder{Wanted: windowsFiles, Tool: LlamaServer, ToolFile: "llama-server.exe"}},
-		"windows/arm64": {URL: release + "win-vulkan-arm64.zip", Size: 19222700, SHA256: "fce450ca82e0a62afa4f43528aee91c733a3fb97778ebc330b9d4315e070cba2",
-			Folder: &archiveFolder{Wanted: windowsFiles, Tool: LlamaServer, ToolFile: "llama-server.exe"}},
-		"linux/amd64": {URL: release + "ubuntu-vulkan-x64.tar.gz", Size: 29359666, SHA256: "13ee745df986ee5ec902a4810038987e60a4c9a67465a09c9553552aaff1679c",
-			Folder: &archiveFolder{Path: "llama-b13505", IsTar: true, Wanted: linuxFiles, Tool: LlamaServer, ToolFile: "llama-server"}},
-		"linux/arm64": {URL: release + "ubuntu-vulkan-arm64.tar.gz", Size: 24736395, SHA256: "6cd220921aec5d3fb68167a63503211e91605295f5bbfd4181ba0eadf96bc126",
-			Folder: &archiveFolder{Path: "llama-b13505", IsTar: true, Wanted: linuxFiles, Tool: LlamaServer, ToolFile: "llama-server"}},
+	windows := &archiveFolder{Wanted: windowsFiles, Tool: LlamaServer, ToolFile: "llama-server.exe"}
+	linux := &archiveFolder{Path: "llama-b13505", IsTar: true, Wanted: linuxFiles, Tool: LlamaServer, ToolFile: "llama-server"}
+	build := func(minGlibc string, engine archive) distribution {
+		return distribution{Version: semanticImageEngineVersion, Origin: "https://github.com/ggml-org/llama.cpp", MinGlibc: minGlibc, Archives: []archive{engine}}
 	}
+	return map[string]distribution{
+		"windows/amd64": build("", archive{URL: release + "win-vulkan-x64.zip", Size: 31038439, SHA256: "92d3b22e39e3a74b7b6c0dc9531e95d499f22b06cfadee9cbf142d1e90d9fb78", Folder: windows}),
+		"windows/arm64": build("", archive{URL: release + "win-vulkan-arm64.zip", Size: 19222700, SHA256: "fce450ca82e0a62afa4f43528aee91c733a3fb97778ebc330b9d4315e070cba2", Folder: windows}),
+		"linux/amd64":   build("2.34", archive{URL: release + "ubuntu-vulkan-x64.tar.gz", Size: 29359666, SHA256: "13ee745df986ee5ec902a4810038987e60a4c9a67465a09c9553552aaff1679c", Folder: linux}),
+		// ビルドした環境が x64 より新しい
+		"linux/arm64": build("2.38", archive{URL: release + "ubuntu-vulkan-arm64.tar.gz", Size: 24736395, SHA256: "6cd220921aec5d3fb68167a63503211e91605295f5bbfd4181ba0eadf96bc126", Folder: linux}),
+	}
+}()
+
+// semanticImageDistributions は、画像用のモデルと、環境ごとの llama.cpp（llamaServerDistributions）の組。
+//
+// Termux（termuxPlatform）ではモデルだけを取り、プログラムは Termux のパッケージ（llama-cpp）で入れる。
+// ここに無い環境でも、利用者が用意した llama-server が PATH にあれば、同じくモデルだけを取る（installer.distribution）。
+var semanticImageDistributions = func() map[string]distribution {
 	distributions := map[string]distribution{
 		termuxPlatform: {Version: SemanticImageModelVersion, Origin: "https://huggingface.co/ggml-org/embeddinggemma-2-GGUF", Archives: semanticImageModelArchives},
 	}
-	for platform, engine := range engines {
-		d := distribution{
-			Version:  SemanticImageModelVersion + engineVersionSeparator + semanticImageEngineVersion,
-			Origin:   "https://huggingface.co/ggml-org/embeddinggemma-2-GGUF, https://github.com/ggml-org/llama.cpp",
-			Archives: append([]archive{engine}, semanticImageModelArchives...),
+	for platform, engine := range llamaServerDistributions {
+		distributions[platform] = distribution{
+			Version:  SemanticImageModelVersion + engineVersionSeparator + engine.Version,
+			Origin:   "https://huggingface.co/ggml-org/embeddinggemma-2-GGUF, " + engine.Origin,
+			MinGlibc: engine.MinGlibc,
+			Archives: slices.Concat(engine.Archives, semanticImageModelArchives),
 		}
-		switch platform {
-		case "linux/amd64":
-			d.MinGlibc = "2.34"
-		case "linux/arm64":
-			d.MinGlibc = "2.38" // ビルドした環境が x64 より新しい
-		}
-		distributions[platform] = d
 	}
 	return distributions
 }()

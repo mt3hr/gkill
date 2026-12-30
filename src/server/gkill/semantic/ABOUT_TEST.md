@@ -15,6 +15,7 @@ Go `testing` パッケージ。本物のモデル（数百 MB）は使わず、`
 | ファイル | テスト内容 |
 |---------|-----------|
 | `model_test.go` | 下の表 |
+| `gguf_test.go` | `llama-server` 用の形式（GGUF）への変換（ADR-0136）。書き出した重みと言葉の一覧が元のモデルと一致すること、途中で止めたら何も残らないこと、文を番号の列にした結果が計算のときと同じこと、16ビットの小数への変換 |
 | `../api/semantic_search/vector_store_test.go` | データのファイル `vectors.bin`。追記して開き直せること、途中で切れた・先頭の識別用の文字列が違う・モデルのバージョンが違うファイルから作り直せること、30 日使わなかった分だけを片付けること |
 | `../api/semantic_search/attached_key_cache_test.go` | 付随テキストの文のキーを文そのもので覚える `userState.attachedKeys`。計算し直した値と同じこと、中身が同じなら別の文字列でも覚えた値を使うこと、覚えた文が多すぎたら忘れること（ADR-0118 の追記） |
 | `../api/semantic_search/select_matches_test.go` | 文と画像を一緒に探したときの並べ方。対象の中の順位で合わせ、1つの対象で上位が埋まらないこと |
@@ -25,11 +26,12 @@ Go `testing` パッケージ。本物のモデル（数百 MB）は使わず、`
 | `../api/gkill_server_api/semantic_plugin_test.go` | プラグインの本文と、本文の画像を意味で探す（ADR-0133・0135）。テストの exe 自身をプラグインとして起動する |
 | `../api/gkill_server_api/handle_get_related_kyous_test.go` | 関連する記録（`/api/get_related_kyous`）。意味の近い記録の下限は記録どうし用の値を使い利用者の設定を使わないこと、`total_count` は上限で切る前の件数であること、同じ場所で別のときに付けた記録（ADR-0126） |
 | `../api/gkill_server_api/semantic_similar_test.go` | 似た記録を探す条件（`similar_kyou_id`。ADR-0126） |
-| `../semantic_engine/semantic_engine_test.go` | 画像検索のモデルを動かす子プロセス。テストの exe 自身を llama-server の代わりに起動する |
+| `../semantic_engine/semantic_engine_test.go` | 画像検索のモデルと、GPU で計算するときの文用のモデルを動かす子プロセス。テストの exe 自身を llama-server の代わりに起動する |
 | `../content_extractor/content_extractor_test.go` | ファイルの中身の取り出し。形式ごとの場所の形、上限、破損したファイル |
 | `../content_extractor/html_test.go` | プラグインの本文の HTML から、開いたときに見えている文字と、埋め込まれた画像を取り出す（ADR-0133・0135）。太字やリンクで文を分けないこと、閉じた `<details>`・`hidden`・`<script>` などの扱い、長い本文の区切り |
 | `../main/common/generate_semantic_files_test.go` | ファイルの中・プラグインの本文・画像・録音を作る順、中断と再開、失敗の記録。応答しないプラグインだけを飛ばすこと（ADR-0133）。GPU が動かなくなったら同じ画像から CPU で続け、その画像を「開けなかった」にしないこと（ADR-0130） |
 | `../main/common/generate_semantic_prepare_test.go` | 計算している間に次のファイルを準備すること（ADR-0132） |
+| `../main/common/generate_semantic_text_test.go` | 文を CPU と GPU のどちらで計算するかの切り替え（ADR-0136） |
 
 | 確かめていること（`model_test.go`） | 守られないとどうなるか |
 |---|---|

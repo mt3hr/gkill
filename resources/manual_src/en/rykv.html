@@ -128,7 +128,7 @@
   <p><strong>Using commands (to use it right away, or on systems other than Windows)</strong></p>
   <ol>
     <li>In a command prompt or similar, run <code>gkill_server install_tools semantic</code> to install the “Meaning search model” (not needed if you installed it with the installer).</li>
-    <li>With gkill running, run <code>gkill_server generate_semantic_cache all</code> to prepare the data for searching. If you have many records, the first time takes a long time. If you stop it partway, it continues from there next time.</li>
+    <li>With gkill running, run <code>gkill_server generate_semantic_cache all</code> to prepare the data for searching. If you have many records, the first time takes a long time. If you stop it partway, it continues from there next time. When there is a lot to prepare, a fast GPU is used automatically if there is one (add <code>--text_device cpu</code> to keep it off the GPU).</li>
   </ol>
   <p>If you installed with the Windows installer, <code>gkill_server.exe</code> is in <code>%LOCALAPPDATA%\Programs\gkill</code>.</p>
   <p><strong>How to search</strong></p>

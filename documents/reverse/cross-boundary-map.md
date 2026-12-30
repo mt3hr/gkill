@@ -441,6 +441,7 @@ KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UU
 
 `install_tools` もサーバとは話さない。`$GKILL_HOME/tools/<名前>/installed.json`（今使うバージョンを記録したファイル。名前は ffmpeg・vips・semantic・semantic_image）を書き、サーバはサムネイルや動画、意味検索で使うたびにそれを読む（external_tools.go。ファイル越し）。
 意味検索のモデルも同じで、`tools/semantic/installed.json` を書き、サーバは意味で検索するときに、`generate_semantic_cache` は始めるときに読む（semantic_model.go）。
+`install_tools semantic` は、文を GPU で計算するための `llama-server` も `tools/llama_server/` に入れる。使うのは `generate_semantic_cache` だけで、サーバは読まない（semantic_image_model.go の `LookupLlamaServer`）。
 
 **Windows のタスク → `gkill_launcher.exe` → `gkill_server.exe`**（autostart.go が登録する。ADR-1004・ADR-1007）。どちらも登録した後は gkill の外（タスクスケジューラ）が起動するので、呼び出しグラフには出ない。
 

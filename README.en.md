@@ -210,7 +210,7 @@ The command downloads ffmpeg from its distributor ([GyanD/codexffmpeg](https://g
 If you run `gkill_server install_tools` without a name, it installs everything gkill can use (ffmpeg; vips, which makes thumbnails of large photos faster; and the meaning search models for text and for images; about 1.3 GB in total on Windows). Anything that cannot be used on your system is skipped, with the reason shown.
 
 #### 💡 Finding records that are close in meaning (meaning search)
-You can find records with similar content even when they do not contain the same words. Everything is computed on the device that runs gkill, and your records are not sent anywhere. You do not need a GPU (a fast GPU is used automatically if you have one, only when preparing the data for images). It is made for records written in Japanese.
+You can find records with similar content even when they do not contain the same words. Everything is computed on the device that runs gkill, and your records are not sent anywhere. You do not need a GPU (a fast GPU is used automatically if you have one, only when preparing a lot of data for searching). It is made for records written in Japanese.
 ```sh
 gkill_server install_tools semantic
 gkill_server generate_semantic_cache all

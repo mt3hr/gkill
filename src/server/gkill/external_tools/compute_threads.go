@@ -123,7 +123,7 @@ func (c *threadsChooser) save(ctx context.Context, record computeThreadsRecord) 
 
 // ForgetFastestWay は、測って保存した「一番速い計算のしかた」を消す。次に計算するときに測り直す。
 func ForgetFastestWay(text SemanticModel, image SemanticImageModel) error {
-	paths := []string{filepath.Join(text.Dir, computeThreadsFileName)}
+	paths := []string{filepath.Join(text.Dir, computeThreadsFileName), filepath.Join(text.Dir, textDeviceFileName)}
 	if image.Dir != "" {
 		paths = append(paths, filepath.Join(image.Dir, computeThreadsFileName), filepath.Join(image.Dir, imageDeviceFileName))
 	}

@@ -117,10 +117,13 @@ func newFakeSemanticServer(t *testing.T, textCount int, limit int) (*fakeSemanti
 	return fake, &semanticCacheGenerator{
 		client:       newAddTagTestClient(server),
 		modelVersion: "v1",
-		embed: func(_ context.Context, text string) ([]float32, error) {
-			return []float32{float32(len(text))}, nil
+		texts: &textEmbedder{
+			out: out,
+			embed: func(_ context.Context, text string) ([]float32, error) {
+				return []float32{float32(len(text))}, nil
+			},
+			chooseWorkers: func() int { return 3 },
 		},
-		chooseWorkers: func() int { return 3 },
 		out:           out,
 		userID:        "testuser",
 	}, out
@@ -190,8 +193,8 @@ func TestGenerateSemanticCacheUsesRules(t *testing.T) {
 
 func TestGenerateSemanticCacheStopsAtTimeLimit(t *testing.T) {
 	fake, generator, out := newFakeSemanticServer(t, 500, 500)
-	embed := generator.embed
-	generator.embed = func(ctx context.Context, text string) ([]float32, error) {
+	embed := generator.texts.embed
+	generator.texts.embed = func(ctx context.Context, text string) ([]float32, error) {
 		time.Sleep(5 * time.Millisecond)
 		return embed(ctx, text)
 	}
@@ -212,10 +215,10 @@ func TestGenerateSemanticCacheSendsFinishedTextsWhenCanceled(t *testing.T) {
 	fake, generator, _ := newFakeSemanticServer(t, 60, 100)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	embed := generator.embed
+	embed := generator.texts.embed
 	count := 0
-	generator.chooseWorkers = func() int { return 1 }
-	generator.embed = func(ctx context.Context, text string) ([]float32, error) {
+	generator.texts.chooseWorkers = func() int { return 1 }
+	generator.texts.embed = func(ctx context.Context, text string) ([]float32, error) {
 		if count++; count == 11 {
 			cancel()
 		}
@@ -287,9 +290,9 @@ func TestBuildQueryRuleSharesValidationWithAddTag(t *testing.T) {
 // 計算できない文が1つあっても、残りの文は作る。その文は未作成のまま残るが、同じ回に計算し直さず、失敗にもしない。
 func TestGenerateSemanticCacheSkipsRejectedText(t *testing.T) {
 	fake, generator, out := newFakeSemanticServer(t, 10, 4)
-	embed := generator.embed
+	embed := generator.texts.embed
 	rejected := atomic.Int32{}
-	generator.embed = func(ctx context.Context, text string) ([]float32, error) {
+	generator.texts.embed = func(ctx context.Context, text string) ([]float32, error) {
 		if text == "文 001" {
 			rejected.Add(1)
 			return nil, fmt.Errorf("%w: too long", semantic_engine.ErrRejected)
@@ -314,7 +317,7 @@ func TestRunGenerateSemanticCacheRejectsBadArguments(t *testing.T) {
 	gkill_options.ConfigDir = filepath.Join(t.TempDir(), "configs")
 	t.Cleanup(func() {
 		gkill_options.ConfigDir = origConfigDir
-		semanticCacheMaxMinutes, semanticCacheKinds, semanticCacheImageDevice, semanticCacheRulesFileArgs = 0, nil, semanticImageDeviceAuto, nil
+		semanticCacheMaxMinutes, semanticCacheKinds, semanticCacheImageDevice, semanticCacheTextDevice, semanticCacheRulesFileArgs = 0, nil, semanticDeviceAuto, semanticDeviceAuto, nil
 	})
 	emptyRules := filepath.Join(t.TempDir(), "rules.json")
 	if err := os.WriteFile(emptyRules, []byte(`[]`), 0o644); err != nil {
@@ -326,6 +329,7 @@ func TestRunGenerateSemanticCacheRejectsBadArguments(t *testing.T) {
 		minutes int
 		kinds   []string
 		device  string
+		text    string
 		rules   []string
 		want    string
 	}{
@@ -333,10 +337,15 @@ func TestRunGenerateSemanticCacheRejectsBadArguments(t *testing.T) {
 		{name: "時間がマイナス", args: []string{"testuser"}, minutes: -1, device: "auto", want: "--max_minutes"},
 		{name: "未対応の種類", args: []string{"testuser"}, kinds: []string{"text", "video"}, device: "auto", want: `"video"`},
 		{name: "未対応の装置", args: []string{"testuser"}, device: "gpu", want: `"gpu"`},
+		{name: "文に未対応の装置", args: []string{"testuser"}, device: "auto", text: "gpu", want: "--text_device"},
 		{name: "ルールのファイルが無い", args: []string{"testuser"}, device: "auto", rules: []string{emptyRules + ".missing"}, want: "rules.json.missing"},
 		{name: "ルールが0件", args: []string{"testuser"}, device: "auto", rules: []string{emptyRules}, want: "0件"},
 	} {
 		semanticCacheMaxMinutes, semanticCacheKinds, semanticCacheImageDevice, semanticCacheRulesFileArgs = tt.minutes, tt.kinds, tt.device, tt.rules
+		semanticCacheTextDevice = semanticDeviceAuto
+		if tt.text != "" {
+			semanticCacheTextDevice = tt.text
+		}
 		out := &bytes.Buffer{}
 		err := runGenerateSemanticCache(t.Context(), out, tt.args)
 		if err == nil || !strings.Contains(err.Error(), tt.want) || out.Len() != 0 {

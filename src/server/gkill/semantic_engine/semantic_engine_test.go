@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -51,8 +52,12 @@ func fakeEngine(args []string) {
 			return
 		}
 		request := struct{ Input []any }{}
-		if err := json.NewDecoder(r.Body).Decode(&request); err != nil || len(request.Input) != 1 {
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil || strconv.Itoa(len(request.Input)) > option("-np") {
 			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if _, isTokens := request.Input[0].([]any); isTokens {
+			answerTokens(w, request.Input)
 			return
 		}
 		vector := make([]float32, 768)
@@ -74,6 +79,23 @@ func fakeEngine(args []string) {
 	if err := http.ListenAndServe(option("--host")+":"+option("--port"), nil); err != nil {
 		os.Exit(1)
 	}
+}
+
+// answerTokens は、番号の列ごとに「最初の番号の向き」のベクトルを、逆の順で返す（順番は index で決まる）。番号が 99 なら1つ足りなく返す。
+func answerTokens(w http.ResponseWriter, inputs []any) {
+	data := []any{}
+	for i, input := range slices.Backward(inputs) {
+		first := int(input.([]any)[0].(float64))
+		if first == 99 {
+			continue
+		}
+		vector := make([]float32, 8)
+		if first < len(vector) {
+			vector[first] = 3
+		}
+		data = append(data, map[string]any{"index": i, "embedding": vector})
+	}
+	_ = json.NewEncoder(w).Encode(map[string]any{"data": data})
 }
 
 func startFake(t *testing.T, config Config) *Engine {
@@ -116,6 +138,31 @@ func TestEngineEmbeds(t *testing.T) {
 	}
 	if _, err := engine.EmbedQuery(ctx, "海"); err == nil {
 		t.Error("止めた後も答えている")
+	}
+}
+
+// 文は、まとめて渡して、渡した順に受け取る。1つでも値がおかしければ、ほかの文の値として使わない。
+func TestEngineEmbedsTokens(t *testing.T) {
+	engine := startFake(t, Config{TextBatch: 4})
+	for _, option := range []string{"-c", "-b", "-ub"} {
+		if i := slices.Index(engine.cmd.Args, option); engine.cmd.Args[i+1] != "2048" {
+			t.Errorf("%s = %s, want 4 × 512", option, engine.cmd.Args[i+1])
+		}
+	}
+	vectors, err := engine.EmbedTokens(t.Context(), [][]int32{{1, 2}, {5}, {3, 2, 1}})
+	if err != nil || len(vectors) != 3 {
+		t.Fatalf("vectors = %v, %v", vectors, err)
+	}
+	for i, direction := range []int{1, 5, 3} {
+		if len(vectors[i]) != 8 || vectors[i][direction] != 1 {
+			t.Errorf("%d 番目 = %v", i, vectors[i])
+		}
+	}
+	if _, err := engine.EmbedTokens(t.Context(), [][]int32{{1}, {99}}); err == nil {
+		t.Error("足りないのに成功になっている")
+	}
+	if _, err := engine.EmbedTokens(t.Context(), [][]int32{{1}, {50}}); !errors.Is(err, ErrRejected) { // 0 だけのベクトル
+		t.Errorf("err = %v", err)
 	}
 }
 

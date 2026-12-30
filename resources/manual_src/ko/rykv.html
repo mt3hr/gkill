@@ -128,7 +128,7 @@
   <p><strong>명령으로 준비할 때(바로 쓰고 싶을 때·Windows가 아닐 때)</strong></p>
   <ol>
     <li>명령 프롬프트 등에서 <code>gkill_server install_tools semantic</code>을 실행해 ‘의미 검색 모델’을 설치합니다(설치 프로그램으로 넣었다면 필요 없습니다).</li>
-    <li>gkill을 실행한 채로 <code>gkill_server generate_semantic_cache all</code>을 실행해 검색용 데이터를 만듭니다. 기록이 많으면 처음에는 오래 걸립니다. 도중에 멈춰도 다음에는 이어서 만듭니다.</li>
+    <li>gkill을 실행한 채로 <code>gkill_server generate_semantic_cache all</code>을 실행해 검색용 데이터를 만듭니다. 기록이 많으면 처음에는 오래 걸립니다. 도중에 멈춰도 다음에는 이어서 만듭니다. 만들 양이 많을 때는 빠른 GPU가 있으면 자동으로 사용합니다(GPU를 쓰지 않게 하려면 <code>--text_device cpu</code>를 붙입니다).</li>
   </ol>
   <p>Windows 설치 프로그램으로 넣었을 때는 <code>gkill_server.exe</code>가 <code>%LOCALAPPDATA%\Programs\gkill</code>에 있습니다.</p>
   <p><strong>찾는 방법</strong></p>

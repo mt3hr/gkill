@@ -856,6 +856,7 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
 - **モデルが要る。** `$HOME/gkill/tools/semantic/` に置いてあるときだけ、画面に「意味」が出る。使うたびに探すので、入れた後の再起動は要らない
   - `gkill_server install_tools semantic` で入れる（Hugging Face の `cl-nagoya/ruri-v3-70m` を、バージョンを固定して取る。約 282 MB。`catalog.go` の値）。Windows のインストーラーの「追加ツール」のページでも選べる。どの環境でも同じものを使い、Termux・32 ビット ARM の Linux でも入る
   - 日本語向けのモデルなので、ほかの言語の記録では当たりにくい
+  - GPU で計算するためのプログラム（`llama-server`。約 20〜31 MB。`catalog.go` の値）も `tools/llama_server/` に入れる。画像用のモデルがあれば、そちらに付いているものを使うので入れない。入れられない環境では、理由を出して CPU だけで計算する。前からモデルを入れてある環境では、もう一度実行すると足される
   - 外すのは `install_tools semantic --remove`。動いている gkill が読み込んでいる間は消せないことがある（10 分使わなければ解放するので、その後でもう一度）。作ったデータは残る
 - **データは自分で作る。** `gkill_server generate_semantic_cache <all|ユーザーID...>` が、まだ作っていない文だけを計算する。サーバは勝手に作り始めない
   - サーバが動いている必要がある。計算はコマンドの側で行い、CPU をいくつ使うかは、端末ごとに測って決める（下の「一番速い計算のしかた」）
@@ -872,11 +873,14 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
   - 64 ビットの Linux で必要な glibc は、Intel が 2.34、ARM が 2.38 以降（`catalog.go` の値）。それより古い Linux と 32 ビット ARM には、画像・動画・録音を探すためのプログラムの配布物が無い
     - 自分で用意した `llama-server`（[llama.cpp](https://github.com/ggml-org/llama.cpp)）を PATH に置いてから `install_tools semantic_image` を実行すると、それを使い、モデルだけを取る。モデルを取る前に起動するかを、取った後に計算できるかを確かめ、だめなら何も変えずに終わる。配布物が動く環境では、PATH にあっても配布物を使う
   - Linux では `libgomp.so.1` が要る（Ubuntu / Debian では `sudo apt install libgomp1`）
-  - **一番速く計算できる方法を、自動で探して使う**（[ADR-0130](../adr/0130-compute-images-on-the-fastest-device.md)）。初めてのときに、CPU と、GPU のいろいろな設定を数分かけて試し（スマホでは10分ほどかかることがある）、CPU と同じ結果になる中で一番速いものを保存する。試した結果と使う方法は出力に出る
+  - **一番速く計算できる方法を、自動で探して使う**（画像・動画・録音は [ADR-0130](../adr/0130-compute-images-on-the-fastest-device.md)、文は [ADR-0136](../adr/0136-compute-texts-on-the-fastest-device.md)）。初めてのときに、CPU と、GPU のいろいろな設定を数分かけて試し（スマホでは10分ほどかかることがある）、CPU と同じ結果になる中で一番速いものを保存する。試した結果と使う方法は出力に出る
     - GPU が起動しない・途中で止まったときは、その回の残りを CPU で続ける。CPU で作ったデータと GPU で作ったデータは混ざってよく、作り直しは要らない
     - 計算する間は、GPU のメモリを約 1.2 GB 使う（ベンチ）。毎日のタスクでも同じ。使いたくなければ `--image_device cpu` を付ける
+    - **文（記録の文・文書・プラグインの本文）は、大量に作るときだけ GPU を使う。** 1回の実行で CPU での計算が合計30秒（コードの定数）を超えると、GPU を試すか、前に選んだ方法に切り替える。毎日の少しの追加分は CPU だけで終わる。使いたくなければ `--text_device cpu` を付ける
+    - GPU で文を計算するには、`llama-server` 用に変換したモデル（約 143 MB。ベンチ）を、初めてのときに文用のモデルのフォルダーに作る。ダウンロードはしない。CPU のほうが速ければ消す
+    - 種類が替わるときに、使わないほうのプログラムを止めて、GPU のメモリーを空ける
     - GPU で計算している間は、次のファイルの準備（コマの取り出しや縮小）を同時に進める。速い GPU では CPU の数の半分（多くて8件）、遅い GPU では1件。CPU で計算するときは同時には進めない（[ADR-0132](../adr/0132-prepare-media-while-computing.md)）。同時だと失敗することが続けば、残りは1件ずつにする
-  - **一番速い計算のしかたは保存し、次からは測らずに使う。** 保存するのは、画像を計算する装置と方法（`image_device.json`）と、使う CPU の数（`compute_threads.json`）。どちらもモデルのフォルダーに置く
+  - **一番速い計算のしかたは保存し、次からは測らずに使う。** 保存するのは、画像を計算する装置と方法（`image_device.json`）、文を計算する装置と方法（`text_device.json`）、使う CPU の数（`compute_threads.json`）。どれもモデルのフォルダーに置く
     - 自動で測り直すのは、GPU・CPU の数・プログラムかモデルのバージョンが変わったときだけ（文の計算は、gkill のバージョンが変わったときも。数秒）。途中で止めても、次は続きから試す
     - 自分で測り直すには `--remeasure` を付ける。GPU のドライバーを新しくしたときや、別の端末からモデルのフォルダーをコピーしたときに使う
     - Termux では、`install_tools semantic_image` が GPU 用のパッケージ（`llama-cpp-backend-vulkan`）も入れ、見つかった GPU の名前を出す。前からモデルを入れてある端末でも、もう一度実行するか、Termux のセットアップの1行で更新すると足される。`vulkan-loader-android` は入れなくてよい（入れると `vulkan-loader-generic` と、それを必要とするパッケージが消える）
@@ -931,7 +935,7 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
 | `gkill_server clear_cache <thumb\|video\|zip\|plugin\|semantic\|all> <all\|user_id...>` | ディスク上の派生キャッシュを削除。対象は必須で、`all`で全体、user_id指定で該当ユーザーのリポジトリ分のみ |
 | `gkill_server remove_unused_cache <thumb\|video\|zip\|plugin\|local_rep\|all> <all\|user_id...> [--dry_run]` | 元のデータが無くなって30日たったキャッシュだけを消す。サーバが1日に1回する整理を、今すぐ行う（`main/common/remove_unused_cache.go`）。詳細は §9.4 の「使われなくなったキャッシュの自動削除」 |
 | `gkill_server generate_plugin_cache <plugin_name\|all> ユーザーID...` | プラグインのキャッシュ（`caches/plugin_cache/`）を同期構築する。稼働中サーバは不要で、各プラグインバイナリを `--gkill-build-cache` 付きで単独起動して終わるまで待つ（逐次・タイムアウト無し）。`plugin_name` は manifest.json の `name`（＝フォルダ名）。同期スクリプトでは新しいデータを置いた直後・`update_cache` の前に置く |
-| `gkill_server generate_semantic_cache <all\|ユーザーID...> [--rules_file <path>] [--max_minutes <分>] [--kinds <種類,...>] [--retry_failed] [--image_device <auto\|cpu>] [--remeasure]` | 意味検索用のデータ（`caches/semantic_cache/`）を作る（稼働中サーバの HTTP クライアント。`main/common/generate_semantic_cache.go`）。詳細は §9.5 |
+| `gkill_server generate_semantic_cache <all\|ユーザーID...> [--rules_file <path>] [--max_minutes <分>] [--kinds <種類,...>] [--retry_failed] [--image_device <auto\|cpu>] [--text_device <auto\|cpu>] [--remeasure]` | 意味検索用のデータ（`caches/semantic_cache/`）を作る（稼働中サーバの HTTP クライアント。`main/common/generate_semantic_cache.go`）。詳細は §9.5 |
 | `gkill_server add_tag ユーザーID... --rules_file <path>` | 検索条件 JSON に一致する記録へタグを付ける（稼働中サーバの HTTP クライアント。`main/common/add_tag.go`） |
 | `gkill_server reset_password ユーザーID...` | 指定アカウントのパスワードを無効化し、リセットトークンを再発行してURLを表示する。account.db を直接開くのでサーバー稼働中でも実行できる。パスワードはArgon2idで保存されておりDBから復元できないため、**管理者がパスワードを忘れたときやトークンが期限切れになったときの唯一の復帰経路**（`main/common/password_admin.go`） |
 | `gkill_server mcp --kind <read\|write\|readwrite> [--transport stdio\|http] [--config <path>]` | MCP サーバを起動する（起動中の gkill_server への HTTP クライアント）。設定は `$HOME/gkill/configs/gkill_mcp.json`、ログは `logs/gkill_mcp_<kind>*.log`。詳細は §11 |

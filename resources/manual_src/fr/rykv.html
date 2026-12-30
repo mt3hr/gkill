@@ -128,7 +128,7 @@
   <p><strong>Avec des commandes (pour l'utiliser tout de suite, ou hors de Windows)</strong></p>
   <ol>
     <li>Dans l'invite de commandes par exemple, exécutez <code>gkill_server install_tools semantic</code> pour installer le « Modèle de recherche par le sens » (inutile si le programme d'installation l'a déjà fait).</li>
-    <li>Pendant que gkill tourne, exécutez <code>gkill_server generate_semantic_cache all</code> pour préparer les données de recherche. Si vous avez beaucoup d'enregistrements, la première fois prend longtemps. Si vous l'arrêtez en cours de route, la préparation reprend là où elle en était la fois suivante.</li>
+    <li>Pendant que gkill tourne, exécutez <code>gkill_server generate_semantic_cache all</code> pour préparer les données de recherche. Si vous avez beaucoup d'enregistrements, la première fois prend longtemps. Si vous l'arrêtez en cours de route, la préparation reprend là où elle en était la fois suivante. Quand il y a beaucoup de données à préparer, un GPU rapide est utilisé automatiquement s'il y en a un (ajoutez <code>--text_device cpu</code> pour ne pas utiliser le GPU).</li>
   </ol>
   <p>Avec le programme d'installation Windows, <code>gkill_server.exe</code> se trouve dans <code>%LOCALAPPDATA%\Programs\gkill</code>.</p>
   <p><strong>Comment chercher</strong></p>

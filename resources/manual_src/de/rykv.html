@@ -128,7 +128,7 @@
   <p><strong>Mit Befehlen (für die sofortige Nutzung oder ohne Windows)</strong></p>
   <ol>
     <li>Führen Sie z. B. in der Eingabeaufforderung <code>gkill_server install_tools semantic</code> aus, um das „Modell für die Bedeutungssuche“ zu installieren (nicht nötig, wenn es das Installationsprogramm schon installiert hat).</li>
-    <li>Führen Sie bei laufendem gkill <code>gkill_server generate_semantic_cache all</code> aus, um die Daten für die Suche vorzubereiten. Bei vielen Einträgen dauert das beim ersten Mal lange. Wenn Sie zwischendurch abbrechen, geht es beim nächsten Mal dort weiter.</li>
+    <li>Führen Sie bei laufendem gkill <code>gkill_server generate_semantic_cache all</code> aus, um die Daten für die Suche vorzubereiten. Bei vielen Einträgen dauert das beim ersten Mal lange. Wenn Sie zwischendurch abbrechen, geht es beim nächsten Mal dort weiter. Wenn viele Daten vorzubereiten sind, wird eine schnelle GPU automatisch verwendet, falls vorhanden (mit <code>--text_device cpu</code> wird die GPU nicht verwendet).</li>
   </ol>
   <p>Bei einer Installation mit dem Windows-Installationsprogramm liegt <code>gkill_server.exe</code> unter <code>%LOCALAPPDATA%\Programs\gkill</code>.</p>
   <p><strong>So suchen Sie</strong></p>

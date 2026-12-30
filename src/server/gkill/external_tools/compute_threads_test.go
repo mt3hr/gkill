@@ -115,7 +115,7 @@ func TestMeasureTextThreads(t *testing.T) {
 // --remeasure は、保存した結果だけを消す。無くても失敗にしない。
 func TestForgetFastestWay(t *testing.T) {
 	text, image := SemanticModel{Dir: t.TempDir()}, SemanticImageModel{Dir: t.TempDir()}
-	measured := []string{filepath.Join(text.Dir, computeThreadsFileName), filepath.Join(image.Dir, computeThreadsFileName), filepath.Join(image.Dir, imageDeviceFileName)}
+	measured := []string{filepath.Join(text.Dir, computeThreadsFileName), filepath.Join(text.Dir, textDeviceFileName), filepath.Join(image.Dir, computeThreadsFileName), filepath.Join(image.Dir, imageDeviceFileName)}
 	model := filepath.Join(image.Dir, semanticImageModelFile)
 	for _, path := range append(measured, model) {
 		if err := os.WriteFile(path, []byte("{}"), 0o600); err != nil {

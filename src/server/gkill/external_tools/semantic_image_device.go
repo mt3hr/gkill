@@ -65,7 +65,7 @@ func findGPUMethod(id string) gpuMethod {
 	return gpuMethods[0]
 }
 
-// ImageDevice は、画像と音声のベクトルを計算する装置と、計算のしかた。ゼロ値は CPU。
+// ImageDevice は、ベクトルを計算する装置と、計算のしかた。画像と録音のほか、文を計算する装置（ChooseTextDevice）にも使う。ゼロ値は CPU。
 type ImageDevice struct {
 	// ID は semantic_engine.Config.Device に渡す値。空なら CPU
 	ID string
@@ -73,7 +73,7 @@ type ImageDevice struct {
 	Name string
 	// Method は GPU での計算のしかた（gpuMethod.id）
 	Method string
-	// SecondsPerImage と CPUSecondsPerImage は、測ったときの1枚の時間。測っていなければ 0
+	// SecondsPerImage と CPUSecondsPerImage は、測ったときの1枚（文なら1件）の時間。測っていなければ 0
 	SecondsPerImage    float64
 	CPUSecondsPerImage float64
 }
@@ -172,7 +172,50 @@ func programBuild(path string) string {
 	return fmt.Sprintf("%d|%d", info.Size(), info.ModTime().UnixNano())
 }
 
+// deviceTarget は、何を計算する装置を選ぶか（画像か文）で違うところ。
+type deviceTarget struct {
+	name string // ログに出す名前
+	// intro は測り始めるときに、speed は測った速さとして出す言葉
+	intro func() string
+	speed func(seconds float64) string
+	// minCosine は、CPU で計算した値との近さの下限。vectorSize が 0 でなければ、その長さずつに分けて、全部がこれ以上かを見る
+	minCosine  float32
+	vectorSize int
+}
+
+var imageDeviceTarget = deviceTarget{
+	name: "image",
+	intro: func() string {
+		return cli_lang.Text("画像を一番速く計算できる方法を探します。CPU と GPU でいろいろな方法を試すので、数分かかります（結果を保存するので、次からは試しません）\n",
+			"looking for the fastest way to compute images. Several ways are tried on the CPU and GPUs, which takes several minutes (the result is saved, so this is done only once)\n")
+	},
+	speed: func(seconds float64) string {
+		return fmt.Sprintf(cli_lang.Text("1枚 約%.1f秒", "about %.1f s per image"), seconds)
+	},
+	minCosine: imageDeviceMinCosine,
+}
+
+// cosine は、CPU で計算した値との近さ。いくつかの値をつなげたものなら、一番遠いもの。
+func (t deviceTarget) cosine(cpu []float32, gpu []float32) float32 {
+	size := t.vectorSize
+	if size == 0 {
+		size = len(cpu)
+	}
+	if size == 0 || len(cpu) != len(gpu) {
+		return -1
+	}
+	lowest := float32(1)
+	for from := 0; from < len(cpu); from += size {
+		lowest = min(lowest, semantic.Dot(cpu[from:from+size], gpu[from:from+size])) // min は、どちらかが NaN なら NaN
+	}
+	return lowest
+}
+
 type imageDeviceChooser struct {
+	// target が nil なら画像
+	target *deviceTarget
+	// prepare は、測る前に要る準備。失敗したら、測らずに CPU を使い、次の回にもう一度試す。nil なら何もしない
+	prepare    func(ctx context.Context) error
 	out        io.Writer
 	recordPath string
 	program    string
@@ -185,6 +228,9 @@ type imageDeviceChooser struct {
 func (c *imageDeviceChooser) choose(ctx context.Context) ImageDevice {
 	if len(c.devices) == 0 {
 		return ImageDevice{}
+	}
+	if c.target == nil {
+		c.target = &imageDeviceTarget
 	}
 	names, methods := []string{}, []string{}
 	for _, device := range c.devices {
@@ -218,17 +264,25 @@ func (c *imageDeviceChooser) choose(ctx context.Context) ImageDevice {
 		return c.finish(ctx, c.record.CPUSecondsPerImage)
 	}
 
-	_, _ = fmt.Fprint(c.out, cli_lang.Text("画像を一番速く計算できる方法を探します。CPU と GPU でいろいろな方法を試すので、数分かかります（結果を保存するので、次からは試しません）\n",
-		"looking for the fastest way to compute images. Several ways are tried on the CPU and GPUs, which takes several minutes (the result is saved, so this is done only once)\n"))
+	if c.prepare != nil {
+		if err := c.prepare(ctx); err != nil {
+			if ctx.Err() == nil {
+				_, _ = fmt.Fprintf(c.out, cli_lang.Text("GPU で計算する準備ができなかったので、CPU を使います: %v\n", "could not prepare for computing on the GPU, so the CPU is used: %v\n"), err)
+				slog.Log(ctx, gkill_log.Warn, "error at prepare to measure device for semantic search", "target", c.target.name, "error", fmt.Sprintf("%q", err))
+			}
+			return ImageDevice{}
+		}
+	}
+	_, _ = fmt.Fprint(c.out, c.target.intro())
 	cpuSeconds, cpuVectors, err := c.try(ctx, ImageDevice{})
 	if err != nil {
 		if ctx.Err() == nil {
-			slog.Log(ctx, gkill_log.Warn, "error at measure cpu for image search", "error", fmt.Sprintf("%q", err))
+			slog.Log(ctx, gkill_log.Warn, "error at measure cpu for semantic search", "target", c.target.name, "error", fmt.Sprintf("%q", err))
 		}
 		return ImageDevice{} // 正しい値が分からないので、GPU も確かめられない
 	}
 	c.record.CPUSecondsPerImage = cpuSeconds
-	_, _ = fmt.Fprintf(c.out, cli_lang.Text("  CPU: 1枚 約%.1f秒\n", "  CPU: about %.1f s per image\n"), cpuSeconds)
+	_, _ = fmt.Fprintf(c.out, "  CPU: %s\n", c.target.speed(cpuSeconds))
 
 	for _, device := range c.uniqueDevices() {
 		for _, method := range gpuMethods {
@@ -254,7 +308,7 @@ func (c *imageDeviceChooser) choose(ctx context.Context) ImageDevice {
 	if best, ok := c.fastest(); ok && best.SecondsPerImage >= cpuSeconds {
 		if again, _, err := c.try(ctx, ImageDevice{}); err == nil {
 			cpuSeconds = again
-			_, _ = fmt.Fprintf(c.out, cli_lang.Text("  CPU（もう一度）: 1枚 約%.1f秒\n", "  CPU (again): about %.1f s per image\n"), cpuSeconds)
+			_, _ = fmt.Fprintf(c.out, cli_lang.Text("  CPU（もう一度）: %s\n", "  CPU (again): %s\n"), c.target.speed(cpuSeconds))
 		} else if ctx.Err() != nil {
 			return ImageDevice{}
 		}
@@ -293,7 +347,7 @@ func (c *imageDeviceChooser) tryGPU(ctx context.Context, device ImageDevice, cpu
 	cosine := float32(1)
 	for _, vector := range vectors {
 		if err == nil {
-			cosine = min(cosine, semantic.Dot(cpuVector, vector)) // min は、どちらかが NaN なら NaN
+			cosine = min(cosine, c.target.cosine(cpuVector, vector))
 		}
 	}
 	switch {
@@ -303,14 +357,14 @@ func (c *imageDeviceChooser) tryGPU(ctx context.Context, device ImageDevice, cpu
 	case err != nil:
 		result.Status = methodFailed
 		_, _ = fmt.Fprintf(c.out, cli_lang.Text("  %s: 動きませんでした: %s\n", "  %s: did not work: %s\n"), device.Label(), semantic_engine.ErrorSummary(err))
-	case !(cosine >= imageDeviceMinCosine): // NaN も使わない
+	case !(cosine >= c.target.minCosine): // NaN も使わない
 		result.Status, result.SecondsPerImage = methodWrong, seconds
 		_, _ = fmt.Fprintf(c.out, cli_lang.Text("  %s: 計算の結果が CPU と違うので使いません\n", "  %s: gives different results from the CPU, so it is not used\n"), device.Label())
 	default:
 		result.Status, result.SecondsPerImage = methodOK, seconds
-		_, _ = fmt.Fprintf(c.out, cli_lang.Text("  %s: 1枚 約%.1f秒\n", "  %s: about %.1f s per image\n"), device.Label(), seconds)
+		_, _ = fmt.Fprintf(c.out, "  %s: %s\n", device.Label(), c.target.speed(seconds))
 	}
-	slog.Log(ctx, gkill_log.Info, "measured device for image search", "device", fmt.Sprintf("%q", device.Name), "method", device.Method,
+	slog.Log(ctx, gkill_log.Info, "measured device for semantic search", "target", c.target.name, "device", fmt.Sprintf("%q", device.Name), "method", device.Method,
 		"status", string(result.Status), "seconds", seconds, "cosine", cosine, "error", fmt.Sprintf("%v", err))
 	return result
 }
@@ -365,7 +419,7 @@ func (c *imageDeviceChooser) recordedDevice() ImageDevice {
 
 func (c *imageDeviceChooser) save(ctx context.Context) {
 	if err := writeImageDeviceRecord(c.recordPath, c.record); err != nil {
-		slog.Log(ctx, gkill_log.Warn, "error at save measured device for image search", "error", fmt.Sprintf("%q", err))
+		slog.Log(ctx, gkill_log.Warn, "error at save measured device for semantic search", "target", c.target.name, "error", fmt.Sprintf("%q", err))
 	}
 }
 

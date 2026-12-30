@@ -73,6 +73,7 @@ MCP も設定画面も HTTP API 経由で使います（[ADR-0634](../adr/0634-p
 `ToolsDir` は `external_tools` パッケージだけが読み書きします。`install_tools` サブコマンドが `tools/ffmpeg/` と `tools/vips/` へ置き、
 サムネイルと互換動画（`dao/reps`）が、画像や動画を扱うたびに「ここ → PATH」の順で探します（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)）。
 意味検索のモデルは `tools/semantic/` と `tools/semantic_image/` に同じ仕組みで置き、意味検索（`api/semantic_search`）が使うたびに探します。
+文用のモデルだけを入れたときは、検索用のデータを GPU で作るためのプログラム（`llama-server`）も `tools/llama_server/` に置きます（[ADR-0136](../adr/0136-compute-texts-on-the-fastest-device.md)）。
 
 ### サーバー再起動メカニズム
 

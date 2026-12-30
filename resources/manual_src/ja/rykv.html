@@ -128,7 +128,7 @@
   <p><strong>コマンドで準備するとき（すぐ使いたいとき・Windows 以外）</strong></p>
   <ol>
     <li>コマンドプロンプトなどで <code>gkill_server install_tools semantic</code> を実行し、「意味検索のモデル」を入れます（インストーラーで入れてあれば要りません）。</li>
-    <li>gkill を動かしたまま <code>gkill_server generate_semantic_cache all</code> を実行し、検索用のデータを作ります。記録が多いと、はじめは長くかかります。途中で止めても、次は続きから作ります。</li>
+    <li>gkill を動かしたまま <code>gkill_server generate_semantic_cache all</code> を実行し、検索用のデータを作ります。記録が多いと、はじめは長くかかります。途中で止めても、次は続きから作ります。作る量が多いときは、速い GPU があれば自動で使います（GPU を使わせたくないときは <code>--text_device cpu</code> を付けます）。</li>
   </ol>
   <p>Windows のインストーラーで入れたときは、<code>gkill_server.exe</code> は <code>%LOCALAPPDATA%\Programs\gkill</code> にあります。</p>
   <p><strong>探しかた</strong></p>
