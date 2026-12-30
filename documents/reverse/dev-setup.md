@@ -172,6 +172,7 @@ cp -r resources/gkill_sample_data "$HOME/gkill_develop_sample"
 | `node src/tools/verify_docs.mjs --parity` | 構造パリティ・レポート（基準の日本語に対する各言語マニュアルの見出し/表構造のズレを表示） |
 | `npm run build_manuals` | `resources/manual_src/{lang}/{page}.html`（原稿フラグメント）＋ `_layout.html`（共有レイアウト）から 189 マニュアル（7言語 × 27ページ）を生成。`<main>`/表 `<caption>`/`th scope` を自動付与 |
 | `npm run manual_capture` / `npm run manual_capture_wear` | マニュアルの画像を撮り直す（`src/tools/manual_capture/`。Wear OS の画面は `_wear`） |
+| `npm run build_pages` | GitHub Pages で公開するサイトを `build/pages/` に組み立てる（`src/tools/pages/`）。先に `npm run build_manuals` と `npm run build_test_server` が要る |
 | `src/tools/manual_build.mjs` | マニュアル生成の実体。`build_manuals.mjs` と `verify_docs.mjs` の両方から import される |
 | `node src/tools/manual_a11y.mjs` | マニュアルのアクセシビリティ検査 |
 | `node src/tools/manual_ascii_fix.mjs` | fr/es マニュアルの ASCII 代替表記（アクセント欠落）を辞書ベースで是正（コード/pre/href は保護。要ネイティブレビューの初回パス） |

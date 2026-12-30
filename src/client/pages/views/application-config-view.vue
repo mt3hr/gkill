@@ -235,7 +235,7 @@
                     </tr>
                 </tbody>
             </table>
-            <a href="https://github.com/mt3hr/gkill" style="color:inherit;text-decoration:none;" target="_blank">
+            <a href="https://mt3hr.github.io/gkill/" style="color:inherit;text-decoration:none;" target="_blank">
                 <p class="gkill_version_info">gkill v-{{ application_config.version }} ({{
                     application_config.build_time.toLocaleString()
                     }})</p>

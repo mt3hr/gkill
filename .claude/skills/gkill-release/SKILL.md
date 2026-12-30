@@ -167,6 +167,12 @@ cmp release/SHA256SUMS_<バージョン>.txt build/video/release_v<バージョ�
   && (cd build/video/release_v<バージョン> && sha256sum -c SHA256SUMS_<バージョン>.txt)
 ```
 
+リリースを公開すると、GitHub Pages（紹介・マニュアル・サンプル）の更新も自動で始まる（`.github/workflows/pages.yml`）。
+`gh run list --workflow pages.yml --limit 1` が success であることを見る。失敗してもリリースはそのままで、直してから手動で実行し直せばよい
+（`gh workflow run pages.yml --ref main`。マニュアルとサンプルはいつも最新リリースのもの）。
+紹介の2ページ（`resources/pages/story.html`・`why.html`）に載せた gkill の画面は自動では変わらない。画面の見た目を変えたリリースでは、
+`node src/tools/pages/capture_screens.mjs` で撮り、見てから `resources/pages/images/` を差し替える。
+
 ## 導入動画を撮り直す（19〜23）
 
 手順とコマンドの基準になる資料は [intro_video/README.md](../../../src/tools/intro_video/README.md) の「公開したバージョンを撮る」。ここでは抜けると困ることだけを書く。
@@ -180,6 +186,8 @@ cmp release/SHA256SUMS_<バージョン>.txt build/video/release_v<バージョ�
 - Claude が動画を再生して音を聞くことはできないので、コマとコンタクトシートで見られるところまで見て、**音と全編の確認は利用者に頼む**。頼んで返事が無ければ「要手動対応」のままにする
 - リポジトリへ入れるのは字幕を埋め込んだ動画で、23 の `-dev` の準備コミットに載せる。リリースの添付ファイルには付けない
 - YouTube へのアップロード・公開・既存の動画の削除はしない
+- GitHub Pages の入口ページは、日本語以外で英語版の動画を再生する。公開のときに自動で更新されたサイトには撮り直す前の動画が載るので、
+  23 を push したら `gh workflow run pages.yml --ref main` を実行する。サムネイル（`resources/pages/images/video_en_*.jpg`）は動画の1コマなので、画面が大きく変わったら作り直す
 
 ## チェックリスト
 
@@ -229,6 +237,7 @@ cmp release/SHA256SUMS_<バージョン>.txt build/video/release_v<バージョ�
 ## 公開の直後
 - [ ] releases/latest が今回のタグ
 - [ ] 公開版をダウンロードし直し、手元の SHA256SUMS と一致した
+- [ ] GitHub Pages の更新（`pages.yml`）が success で、マニュアルとサンプルが新しいバージョンになっている
 - [ ] 撮影に使うインストーラーとサンプルデータが公開版（ハッシュ値で確認）
 - [ ] 説明文・台本が公開版の画面と合っている
 - [ ] 読み上げを全言語で作った
@@ -241,6 +250,7 @@ cmp release/SHA256SUMS_<バージョン>.txt build/video/release_v<バージョ�
 - [ ] documents/video/ を置き換えた
 - [ ] README・リリースノートの名前と一覧を直した
 - [ ] 次の -dev の準備コミットを push した
+- [ ] `pages.yml` を手動で実行し、GitHub Pages の英語版の動画が撮り直したものになった
 - [-] YouTube（リリース作業では上げない）
 ```
 

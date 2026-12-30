@@ -30,6 +30,7 @@
     "copy_web_to_app_embed": "mkdirp src/server/gkill/api/embed/html && shx cp -r \"build/web/*\" src/server/gkill/api/embed/html",
     "copy_i18n_to_app_embed": "mkdirp src/server/gkill/api/embed/i18n/locales && shx cp \"src/locales/*.json\" src/server/gkill/api/embed/i18n/locales",
     "build_manuals": "node src/tools/build_manuals.mjs",
+    "build_pages": "node src/tools/pages/build_pages.mjs",
     "manual_capture": "node src/tools/manual_capture/capture.mjs",
     "manual_capture_wear": "node src/tools/manual_capture/wear_capture.mjs",
     "copy_manual_to_app_embed": "mkdirp src/server/gkill/api/embed/manual && shx cp -r \"build/manual/*\" src/server/gkill/api/embed/manual",

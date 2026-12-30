@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ja" data-page="story">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>gkill の使い方のイメージと、できるまで</title>
+  <meta name="description" content="ひとことだけのメモから、その日のことを思い出す。ライフログアプリ gkill の使い方のイメージと、できるまでの話。">
+  <link rel="icon" href="images/favicon.png">
+  <link rel="stylesheet" href="pages.css">
+  <script src="pages.js"></script>
+</head>
+
+<body>
+  <header class="band top blue">
+    <div class="inner">
+      <a href="index.html"><img src="images/favicon.png" width="56" height="56" data-alt="home" alt="gkill の入口ページへ"></a>
+      <a data-t="manual" href="index.html#manual">マニュアル</a>
+      <nav class="langs" aria-label="Language">
+        <a href="?lang=ja" lang="ja" aria-current="true">日本語</a>
+        <a href="?lang=en" lang="en">English</a>
+        <a href="?lang=zh" lang="zh">中文</a>
+        <a href="?lang=ko" lang="ko">한국어</a>
+        <a href="?lang=es" lang="es">Español</a>
+        <a href="?lang=fr" lang="fr">Français</a>
+        <a href="?lang=de" lang="de">Deutsch</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="band hero blue">
+      <div class="inner">
+        <div>
+          <h1 data-t="headline"><span>いつか懐かしくなる、</span><span>今日のどうでもいいことを。</span></h1>
+          <p data-t="intro1">「でっか！」は、ある旅行の夜に書かれたメモです。これだけでは、何が大きかったのか分かりません。</p>
+          <p data-t="intro2">gkill では、同じ時間の写真や支払いも、メモと一緒に並びます。</p>
+        </div>
+        <img class="hero-shot" src="images/dekka-row.png" width="220" height="56" data-alt="dekka_alt" alt="2025年8月12日 22時1分のメモ「でっか！」">
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="inner split">
+        <div class="prose">
+          <h2 data-t="big_h">大きかったのは、レモンサワーでした</h2>
+          <p data-t="big_1">メモの1分前に、写真が残っていました。</p>
+          <img class="sour" src="images/sour.jpg" width="676" height="900" data-alt="sour_alt" alt="ふちに塩の付いた、特大のジョッキのレモンサワー">
+          <p data-t="big_2">書いたのは「でっか！」のひとことです。どこにいたかは打刻（いつからいつまで、何をしていたかの記録）が、何を頼んだかは写真と支払いが覚えています。</p>
+          <p data-t="big_3">あとから前後の記録が助けてくれるので、書くときは短くて大丈夫です。</p>
+          <figure>
+            <img src="images/pay-list.png" width="408" height="540" data-alt="pay_alt" alt="支出の記録。エビ醤油ラーメン818円、肉肉焼餃子319円、ギガ塩レモンサワー836円">
+            <figcaption data-t="pay_cap">お店を出たあとに付けた支出です。「ギガ塩レモンサワー」という名前も残っていました。</figcaption>
+          </figure>
+        </div>
+        <figure class="tl">
+          <img src="images/dekka-list.png" width="408" height="1260" data-alt="night_alt" alt="記録の一覧。上から、星4つの気分、「うま！」、ラーメンの写真、焼き餃子の写真、「でっか！」、レモンサワーの写真、お店にいた時間">
+          <figcaption data-t="night_cap">その夜の一覧です。新しい記録が上に並びます。いちばん下が、お店にいた時間の打刻です。</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="band" style="padding-top: 0">
+      <div class="inner">
+        <h2 data-t="uses_h">こんなふうに使えます</h2>
+        <div class="uses">
+          <div class="wide">
+            <img class="shot full" src="images/fast2.png" width="500" height="200" data-alt="fast_alt" alt="メモ帳に「雨があがって、空がきれい」と書き、次の行に「！」と書いたところ">
+            <div>
+              <h3 data-t="fast_h">Enter で開いて、「！」で保存</h3>
+              <p data-t="fast_1"><kbd>Enter</kbd> キーでメモ帳が開きます。書いて、「！」の行で改行すると保存されます。その間、キーボードから手を離さずに済みます。</p>
+              <p data-t="fast_2">メモ帳は空になって待っているので、次に思いついたことも、そのまま書けます。</p>
+            </div>
+          </div>
+          <div>
+            <h3 data-t="drop_h">何でも、ぽいぽい入れる</h3>
+            <p data-t="drop_1">コピーした画像や文章は、<kbd>Ctrl</kbd>+<kbd>V</kbd> で貼り付けて <kbd>Enter</kbd> で保存。写真や書類は、まとめてドロップできます。整理しなくても、時の流れが、その日のこととして並べてくれます。</p>
+            <img class="shot" src="images/paste.png" width="500" height="541" data-alt="paste_alt" alt="コピーしたラーメンの写真を貼り付けたところ">
+          </div>
+          <div>
+            <h3 data-t="find_h">ここを探せば、見つかる</h3>
+            <p data-t="find_1">「うなぎ」で探すと、お店にいた時間も、支払いも、立てていた予定も一度に出てきます。どのアプリに入れたかを、思い出さなくて済みます。</p>
+            <img class="shot" src="images/keyword.png" width="726" height="765" data-alt="find_alt" alt="「うなぎ」で検索した画面。お店にいた時間、支払い、予定が並ぶ">
+          </div>
+          <div class="wide">
+            <img src="images/train.jpg" width="900" height="675" data-alt="train_alt" alt="小さな駅に止まっている、赤い一両の列車">
+            <div>
+              <h3 data-t="quick_h">思ったことを、その場でひとこと</h3>
+              <img class="shot" src="images/train-row.png" width="408" height="60" data-alt="echo_alt" alt="2025年8月12日 14時のメモ「列車のガタンゴトンがやまびこしてます」">
+              <p data-t="quick_1">同じ旅の昼、ローカル線で書いたメモです。</p>
+              <p data-t="quick_2">書いておかないと忘れてしまいそうなことも、残っていれば思い出せます。分類や清書は、書くときにはしなくてかまいません。</p>
+            </div>
+          </div>
+          <div>
+            <h3 data-t="entry_h">探す入口は、いくつもあります</h3>
+            <p data-t="entry_1">言葉でも、日付でも、場所でも探せます。日付もお店の名前も思い出せないときは、「友人と一緒にいたとき」のように、覚えている状況から探せます。</p>
+          </div>
+          <div>
+            <h3 data-t="count_h">あとから数えてみる</h3>
+            <p data-t="count_1">旅のごはんは、全部でいくらだったか。睡眠の時間や気分の平均も、残した記録から集計できます。</p>
+          </div>
+          <div>
+            <h3 data-t="paper_h">紙に書きたい日は、紙に書く</h3>
+            <p data-t="paper_1">スキャンや写真をファイルとして入れておくと、ほかの記録と同じ一列に並びます。書く場所は分かれていても、見返す場所は一つにできます。</p>
+          </div>
+          <div>
+            <h3 data-t="ai_h">AI に探してもらう</h3>
+            <p data-t="ai_1">「去年、気分が良かったのはどんな日？」と聞けば、AI が記録の中を探して答えます。つなぐかどうかは選べます。つないだ場合は、答えるために読んだ記録が、その AI のサービスへ送られます。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" style="padding-top: 0">
+      <div class="inner split">
+        <div class="prose">
+          <h2 data-t="made_h">gkill ができるまで</h2>
+          <p data-t="made_1">gkill は、一人の記録好きが、自分のために作ってきたアプリです。はじめから今の形を目指していたわけではなく、困るたびに作り足してきました。</p>
+        </div>
+        <dl class="years">
+          <div>
+            <dt data-t="y2012">2012年ごろ</dt>
+            <dd><p data-t="y2012_1">パソコンで日記を書きはじめました。翌年にはノートアプリを使いはじめ、メモだけでなく、写真やチャットの記録、メールまで同じ場所に入れようとしていました。</p></dd>
+          </div>
+          <div>
+            <dt data-t="school">高校のころ</dt>
+            <dd>
+              <p data-t="school_1">紙のノートには、板書のほかに、先生の雑談や落書き、考えたことも書いていました。やがて科目ごとに分けるのをやめて、一冊のルーズリーフにまとめました。</p>
+              <p data-t="school_2">時間の順に一か所にまとまっていると、ノートが日記のようになって、読み返すのが面白かったのです。</p>
+            </dd>
+          </div>
+          <div>
+            <dt data-t="y2014">2014年〜</dt>
+            <dd><p data-t="y2014_1">ノートアプリには、保存できる件数に上限がありました。それを知ってからは、リンクを一つ貼るのもためらうようになりました。記録が増えるにつれて、動作も重くなっていきました。</p></dd>
+          </div>
+          <div>
+            <dt data-t="y2017">2017年〜</dt>
+            <dd>
+              <p data-t="y2017_1">サービスが終わっても読めるように、自分で作ることにしました。最初は、メモを書く小さなアプリと、それを見返すアプリでした。</p>
+              <p data-t="y2017_2">支出、打刻、タスク、気分。残したいものが増えるたびに、アプリも増えました。2023年には、メモ帳に文字を打つだけで、いろいろな種類の記録を書き分けられるしくみも作りました。</p>
+            </dd>
+          </div>
+          <div>
+            <dt data-t="y2024">2024年7月</dt>
+            <dd><p data-t="y2024_1">分かれていたアプリを一つにまとめるため、作り直しを始めました。これが gkill です。</p></dd>
+          </div>
+          <div>
+            <dt data-t="y2025">2025年3月</dt>
+            <dd><p data-t="y2025_1">v1.0.0 を公開しました。今は、ほかのアプリに残った記録をプラグインで一緒に並べたり、AI に読ませたりもできます。</p></dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="band yellow">
+      <div class="inner">
+        <div class="prose">
+          <h2 data-t="why_h">機能ごとの考え方</h2>
+          <p data-t="why_1">メモに題名の欄がないのも、探し方がいくつもあるのも、理由があります。何に困って、どう作って、何が良くなったのかを、別のページに書きました。</p>
+        </div>
+        <div class="buttons"><a data-t="to_why" class="button dark" href="why.html">考え方を読む</a></div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="inner split">
+        <h2 data-t="start_h">これから使う方へ</h2>
+        <div class="prose">
+          <p data-t="start_1">使いはじめた日には、懐かしい記録はまだありません。どうでもいいことも残しておいて、3か月後、1年後、3年後に見返してみてほしいです。</p>
+          <p data-t="start_2">記録は、gkill を動かしているパソコンやスマートフォンの中に保存されます。その代わり、バックアップはご自身で取っていただく必要があります。</p>
+          <p data-t="start_3">作者の夢は「人生の再現」です。今の gkill にそこまではできませんが、思い出すきっかけにはなれると思っています。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band blue">
+      <div class="inner">
+        <blockquote class="prose">
+          <p data-t="quote">どうでもいいことは勝手に忘れられていきます。<br>でも、過去の私にとってどうでもいいことの積み重ねが、今の私を作っているというのは実感としてあります。</p>
+        </blockquote>
+        <p data-t="quote_from" class="note" style="margin-top: 12px">2025年5月、作者のメモから</p>
+        <div class="buttons">
+          <a data-t="to_sample" class="button main" href="index.html#sample">サンプルを見る</a>
+          <a data-t="to_download" class="button" href="https://github.com/mt3hr/gkill/releases/latest">ダウンロードページを開く</a>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+
+</html>

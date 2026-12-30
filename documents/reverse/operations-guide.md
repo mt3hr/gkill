@@ -147,6 +147,7 @@ Windows では次のインストーラーか、`gkill_server.exe` を使う。�
 | バージョン・資料・マニュアルの画像の撮り直し（`npm run manual_capture` / `npm run manual_capture_wear`）・テスト・VM での AI 連携の検証 | 手動（公開前に必須） |
 | リリースゲート → ビルド → インストーラー → zip 化 → サンプルデータ → 成果物の検証と `SHA256SUMS` | `npm run release` |
 | タグ・GitHub Releases への公開・ダウンロードし直しての確認 | 手動 |
+| GitHub Pages（紹介・マニュアル・サンプル）の更新 | リリースの公開で自動（`.github/workflows/pages.yml`。最初の設定はその冒頭のコメント） |
 | 導入動画の撮り直し（`src/tools/intro_video/`） | 手動（公開の直後に必須） |
 
 WSL2（Linux）で実行する。

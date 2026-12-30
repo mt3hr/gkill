@@ -1,0 +1,126 @@
+name: Pages
+
+# GitHub Pages（https://mt3hr.github.io/gkill/）に、紹介・マニュアル・サンプルを公開するワークフロー。
+#
+# マニュアル・サンプルデータ・サンプルを出力する gkill は、いつも最新リリースのものを使う。
+# main のものを使うと、まだ配布していないバージョンの説明や画面が先に出てしまう。
+# 入口ページと読みもの（resources/pages/。画像と7言語の文章も含む）・英語版の導入動画（documents/video/）・組み立ての道具（src/tools/pages/）だけを main から使う。
+#
+# サンプルのページはコミットせず、ここで毎回出力する（理由は src/tools/pages/build_pages.mjs の冒頭）。
+#
+# 使う前に、リポジトリの Settings で一度だけ設定が要る。
+#   - Pages の Source を「GitHub Actions」にする
+#   - Environments の github-pages で、タグ `v*` からの公開を許可する
+#     （release のときはタグで実行される。初期設定はデフォルトブランチだけなので、deploy が止まる）
+on:
+  release:
+    # 下書きを公開したときも published になる
+    types: [published]
+
+  # 入口ページや読みものだけを直したときなどに、GitHub Actions画面から手動で実行する
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 同時に実行しない。公開の途中で止めると中途半端になりうるので、先のものは止めずに待つ
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build site
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout main (pages and tools)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          # 後の手順は push しないので、トークンを .git/config に残さない（依存のスクリプトから読まれないように）
+          persist-credentials: false
+
+      # 下書きとプレリリースは含まれない
+      - name: Find the latest release
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::最新リリースのタグの形が想定と違う: $tag"
+            exit 1
+          fi
+          echo "公開するバージョン: $tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      # 動画などの大きなファイルは要らないので、使うフォルダだけ取る
+      - name: Checkout the release (manuals and sample data)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ steps.latest.outputs.tag }}
+          path: release_src
+          persist-credentials: false
+          sparse-checkout: |
+            resources
+            src/locales
+            src/tools
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      # ビルドし直さず、配布したものと同じ gkill で出力する。
+      # --ignore-missing は、一覧にあって取っていない配布物を飛ばすため（1つも確かめられなければ失敗する）
+      - name: Download gkill_server of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.latest.outputs.tag }}
+        run: |
+          version=${TAG#v}
+          mkdir release_server
+          cd release_server
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern "linux_amd64_gkill_server_${version}.zip" --pattern "SHA256SUMS_${version}.txt"
+          sha256sum --check --ignore-missing "SHA256SUMS_${version}.txt"
+          unzip "linux_amd64_gkill_server_${version}.zip"
+          chmod +x gkill_server
+
+      - name: Build manuals of the release
+        run: node release_src/src/tools/build_manuals.mjs
+
+      - name: Build site
+        run: npm run build_pages -- --source release_src --server release_server/gkill_server
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: build/pages
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # 公開に要る権限は、依存パッケージのスクリプトを実行しないこのジョブだけに付ける
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

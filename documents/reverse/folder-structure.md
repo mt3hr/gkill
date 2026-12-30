@@ -22,6 +22,7 @@ gkill/
 ├── release/                # リリースビルド成果物（クロスコンパイル時に生成）
 ├── resources/              # リソースファイル
 │   ├── manual_src/         # マニュアルの原稿（7言語 + _layout.html）。build_manuals.mjs の入力（生成先は build/manual/）
+│   ├── pages/              # GitHub Pages の入口ページと読みもの2ページ（images/ は画像、texts/ は日本語以外の文章。公開は .github/workflows/pages.yml）
 │   └── gkill_sample_data/  # サンプルデータ
 ├── .github/                # GitHub Actions ワークフロー
 ├── node_modules/           # npm依存パッケージ（git管理外）
@@ -420,6 +421,7 @@ src/tools/
 ├── setup_gkill_develop_env_windows.mjs # 上の Windows 用（winget）
 ├── check_develop_packages.mjs   # npm の依存パッケージと Chromium が、この OS で動くかを確かめる（上の3つが使う）
 ├── manual_capture/              # マニュアルの画像を撮る（npm run manual_capture / manual_capture_wear）
+├── pages/                       # GitHub Pages で公開するサイトを build/pages/ に組み立てる（npm run build_pages）。載せる画面の撮影もここ
 ├── intro_video/                 # 導入動画を作る（npm run intro_video_*）
 ├── ai_clients_vm/               # リリース前に VM で AI 連携を確かめる（npm run test_ai_clients_vm）
 ├── npm_audit_gate.mjs           # npm audit の結果を許可一覧（npm_audit_allowlist.json）と比べる

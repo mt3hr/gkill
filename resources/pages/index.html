@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ja" data-page="index">
+<!--
+  GitHub Pages の入口ページ。画像・英語版の動画・マニュアル・サンプルと一緒に build/pages/ へ組み立てて公開する
+  （npm run build_pages。src/tools/pages/build_pages.mjs と .github/workflows/pages.yml）。
+  相対リンクは組み立てたあとの並びが前提なので、このファイルを直接開くと画像とリンク先が出ない。
+
+  ほかに、読みもの2ページ（story.html・why.html）がある。3ページとも本文は日本語で書いてあり、ほかの6言語は
+  pages.js が texts/〈言語〉.json の文に置き換える（?lang=en のように指定。無ければブラウザの言語）。
+  文を変えたら6つの JSON も直すこと（キーの過不足は src/tools/__tests__/pages.test.mjs が検査する）。
+  images/ の画面の画像は src/tools/pages/capture_screens.mjs で撮り直せる。
+-->
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>gkill ｜ 毎日を記録して、あとから見返すアプリ</title>
+  <meta name="description" content="メモ、いた場所、使ったお金、気分、写真などを記録して、あとから見返すアプリ gkill の紹介、マニュアル、サンプル。">
+  <link rel="icon" href="images/favicon.png">
+  <link rel="stylesheet" href="pages.css">
+  <script src="pages.js"></script>
+</head>
+
+<body>
+  <header class="band top blue">
+    <div class="inner">
+      <img src="images/favicon.png" width="56" height="56" alt="gkill">
+      <nav class="langs" aria-label="Language">
+        <a href="?lang=ja" lang="ja" aria-current="true">日本語</a>
+        <a href="?lang=en" lang="en">English</a>
+        <a href="?lang=zh" lang="zh">中文</a>
+        <a href="?lang=ko" lang="ko">한국어</a>
+        <a href="?lang=es" lang="es">Español</a>
+        <a href="?lang=fr" lang="fr">Français</a>
+        <a href="?lang=de" lang="de">Deutsch</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="band hero blue">
+      <div class="inner">
+        <div>
+          <h1 data-t="headline">毎日を記録して、あとから見返す。</h1>
+          <p data-t="intro">gkill は、日々のできごと・気分・お金・やることを記録して、あとから見返すためのアプリです。記録は、gkill を動かしているパソコン（またはスマートフォン）の中に保存されます。</p>
+          <div class="buttons">
+            <a class="button main" href="#manual" data-t="to_manual">マニュアルを読む</a>
+            <a class="button" href="#sample" data-t="to_sample">サンプルを見る</a>
+          </div>
+        </div>
+        <img src="images/gkill_sample_view.png" width="1920" height="1080" data-alt="picture" alt="ライフログビューの画面。旅行の写真・支出・地図・カレンダーが並んでいる">
+      </div>
+    </section>
+
+    <section class="band" id="video">
+      <div class="inner">
+        <h2 data-t="video">動画で見る</h2>
+        <p class="note" style="margin-top: 12px" data-t="video_note">1本1〜3分です。押すと、この場で YouTube の動画を再生します。</p>
+        <!-- 日本語は YouTube の動画、ほかの言語はサイトに載せた英語版（documents/video/）。切り替えと再生は pages.js -->
+        <div data-videos="ja">
+          <div class="videos">
+            <a href="https://www.youtube.com/watch?v=MddxusPxuxg"><span class="thumb"><img src="images/video_intro.jpg" width="960" height="540" loading="lazy" alt=""><span class="length">1:41</span></span><h3>旅先で食べた、あのうなぎ。いつ、いくらだった？</h3></a>
+            <ul>
+              <li><a href="https://www.youtube.com/watch?v=cqybJBF1cKU"><span class="thumb"><img src="images/video_features.jpg" width="960" height="540" loading="lazy" alt=""><span class="length">1:14</span></span><h3>あの旅のごはん、いくら使った？ gkill でできること</h3></a></li>
+              <li><a href="https://www.youtube.com/watch?v=ToRAfcHzSbE"><span class="thumb"><img src="images/video_setup.jpg" width="960" height="540" loading="lazy" alt=""><span class="length">2:00</span></span><h3>gkill の入れ方（Windows）</h3></a></li>
+              <li><a href="https://www.youtube.com/watch?v=BY1ikYboNs8"><span class="thumb"><img src="images/video_ai.jpg" width="960" height="540" loading="lazy" alt=""><span class="length">2:39</span></span><h3>あのうなぎのこと、AI に聞いてみた</h3></a></li>
+            </ul>
+          </div>
+          <p class="all-videos"><a href="https://www.youtube.com/playlist?list=PLMIFMEPaUW20">YouTube で4本まとめて見る</a></p>
+        </div>
+        <div data-videos="en" hidden>
+          <div class="videos">
+            <a href="video/gkill_intro_2_features.en.mp4"><span class="thumb"><img src="images/video_en_features.jpg" width="960" height="540" loading="lazy" alt=""><span class="length"></span></span><h3 data-t="video_features">旅の記録を、状況・場所・期間から見返す</h3></a>
+            <ul>
+              <li><a href="video/gkill_intro_1_setup.en.mp4"><span class="thumb"><img src="images/video_en_setup.jpg" width="960" height="540" loading="lazy" alt=""><span class="length"></span></span><h3 data-t="video_setup">gkill の入れ方（Windows）</h3></a></li>
+              <li><a href="video/gkill_intro_3_ai.en.mp4"><span class="thumb"><img src="images/video_en_ai.jpg" width="960" height="540" loading="lazy" alt=""><span class="length"></span></span><h3 data-t="video_ai">自分の記録のことを、AI に聞く</h3></a></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band yellow" id="about">
+      <div class="inner split">
+        <div>
+          <h2 data-t="about">gkill を知る</h2>
+          <p class="note" data-t="about_note">どんなときに役に立つのか、なぜ今の形になったのかを、実際の画面と一緒に紹介しています。</p>
+        </div>
+        <ul class="rows">
+          <li><a data-t="to_story" href="story.html">使い方のイメージと、できるまで</a></li>
+          <li><a data-t="to_why" href="why.html">機能と、その理由</a></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" id="manual">
+      <div class="inner split">
+        <div>
+          <h2 data-t="manual">マニュアル</h2>
+          <p class="note" data-t="manual_note">最新リリースの内容です。ほかのページへは「はじめに」の一覧から移れます。</p>
+        </div>
+        <ul class="rows">
+          <li><a data-t="page_getting-started" href="manual/ja/getting-started.html">はじめに</a></li>
+          <li><a data-t="page_tutorial" href="manual/ja/tutorial.html">チュートリアル</a></li>
+          <li><a data-t="page_rykv" href="manual/ja/rykv.html">ライフログビュー画面</a></li>
+          <li><a data-t="page_mi" href="manual/ja/mi.html">タスク画面</a></li>
+          <li><a data-t="page_troubleshooting" href="manual/ja/troubleshooting.html">エラーが出たとき</a></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band rule" id="sample">
+      <div class="inner split">
+        <div>
+          <h2 data-t="sample">サンプル</h2>
+          <p class="note" data-t="sample_note">サンプルデータの旅行の記録を、gkill の「HTML エクスポート」で書き出したページです。インストールしなくても、記録の見え方を試せます。見るだけで、追加や編集はできません。</p>
+        </div>
+        <ul class="rows">
+          <li><a href="sample/rykv.html" data-t="sample_rykv">ライフログビュー</a></li>
+          <li><a href="sample/mi.html" data-t="sample_mi">タスク</a></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band blue">
+      <div class="inner">
+        <h2 data-t="download">使ってみる</h2>
+        <p class="note" style="margin-top: 12px" data-t="download_note">Windows 用のインストーラーや Android 版などを、GitHub で配布しています。</p>
+        <div class="buttons">
+          <a class="button main" href="https://github.com/mt3hr/gkill/releases/latest" data-t="to_download">ダウンロードページを開く</a>
+          <a class="button" href="https://github.com/mt3hr/gkill" data-t="to_github">GitHub で見る</a>
+        </div>
+        <footer>gkill — MIT License</footer>
+      </div>
+    </section>
+  </main>
+
+</body>
+
+</html>

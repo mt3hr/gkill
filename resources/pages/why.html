@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ja" data-page="why">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>gkill の機能と、その理由</title>
+  <meta name="description" content="ライフログアプリ gkill の機能が、なぜ今の形になったのか。何に困って、どう作って、何が良くなったかを書いています。">
+  <link rel="icon" href="images/favicon.png">
+  <link rel="stylesheet" href="pages.css">
+  <script src="pages.js"></script>
+</head>
+
+<body>
+  <header class="band top blue">
+    <div class="inner">
+      <a href="index.html"><img src="images/favicon.png" width="56" height="56" data-alt="home" alt="gkill の入口ページへ"></a>
+      <a data-t="manual" href="index.html#manual">マニュアル</a>
+      <nav class="langs" aria-label="Language">
+        <a href="?lang=ja" lang="ja" aria-current="true">日本語</a>
+        <a href="?lang=en" lang="en">English</a>
+        <a href="?lang=zh" lang="zh">中文</a>
+        <a href="?lang=ko" lang="ko">한국어</a>
+        <a href="?lang=es" lang="es">Español</a>
+        <a href="?lang=fr" lang="fr">Français</a>
+        <a href="?lang=de" lang="de">Deutsch</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="band hero blue">
+      <div class="inner">
+        <div>
+          <h1 data-t="headline"><span>めんどうだと、</span><span>記録は続かない。</span></h1>
+          <p data-t="intro1">gkill の機能の多くは、作者が記録を続けるなかで困ったことから生まれました。</p>
+          <p data-t="intro2">このページでは、機能ごとに、何に困って、どう作って、何が良くなったかを書きます。操作の手順は<a href="index.html#manual">マニュアル</a>にあります。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="inner">
+        <h2 data-t="fast_h">思いついたら、手を離さずに残せるように</h2>
+        <div class="why">
+          <dl>
+            <div>
+              <dt data-t="trouble">困っていたこと</dt>
+              <dd data-t="fast_trouble">思いついたことは、書く場所を探しているうちに忘れてしまいます。マウスに持ち替えて、開いて、保存を押す。その少しの手間で、書くのをやめてしまうこともあります。</dd>
+            </div>
+            <div>
+              <dt data-t="did">こうしました</dt>
+              <dd data-t="fast_did"><kbd>Enter</kbd> キーでメモ帳が開き、そのまま書きはじめられます。最後に「！」の行を書いて改行すると、保存されます。</dd>
+            </div>
+            <div>
+              <dt data-t="good">良くなったこと</dt>
+              <dd data-t="fast_good">開いてから保存するまで、キーボードから手を離さずに済みます。保存するとメモ帳は空になるので、続けて次のことも書けます。</dd>
+            </div>
+          </dl>
+          <figure>
+            <img src="images/fast-list.png" width="408" height="540" data-alt="fast_alt" alt="続けて残した3件のメモ。「雨があがって、空がきれい」「このパン屋、また来たい」「コピー用紙がもうない」">
+            <figcaption data-t="fast_cap">最初に <kbd>Enter</kbd> で開いてから、続けて書いた3件です。</figcaption>
+          </figure>
+        </div>
+        <ol class="steps">
+          <li>
+            <p data-t="step1"><kbd>Enter</kbd> で開く</p>
+            <img src="images/fast1.png" width="500" height="200" data-alt="step1_alt" alt="空のメモ帳が開いたところ">
+          </li>
+          <li>
+            <p data-t="step2">書いて、「！」の行で改行</p>
+            <img src="images/fast2.png" width="500" height="200" data-alt="step2_alt" alt="メモ帳に「雨があがって、空がきれい」と書き、次の行に「！」と書いたところ">
+          </li>
+          <li>
+            <p data-t="step3">保存されて、一覧に並ぶ</p>
+            <img src="images/fast3.png" width="408" height="163" data-alt="step3_alt" alt="一覧のいちばん上に「雨があがって、空がきれい」のメモが並んだところ">
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="band rule">
+      <div class="inner">
+        <h2 data-t="drop_h">何でも、ぽいぽい入れられるように</h2>
+        <div class="why">
+          <dl>
+            <div>
+              <dt data-t="trouble">困っていたこと</dt>
+              <dd data-t="drop_trouble">残したいのは、文章だけではありません。気になった画像、コピーした文章、写真、書類。名前を付けて、フォルダを選んで、と考えはじめると、後回しになります。</dd>
+            </div>
+            <div>
+              <dt data-t="did">こうしました</dt>
+              <dd data-t="drop_did">コピーした画像や文章は、<kbd>Ctrl</kbd>+<kbd>V</kbd> で貼り付けて、<kbd>Enter</kbd> で保存できます。写真や書類は、いくつかまとめてドロップできます。</dd>
+            </div>
+            <div>
+              <dt data-t="good">良くなったこと</dt>
+              <dd data-t="drop_good">名前も置き場所も決めずに、気になったものから入れていけます。入れたものは、メモと同じ一覧に並びます。</dd>
+            </div>
+          </dl>
+          <figure>
+            <img src="images/paste.png" width="500" height="541" data-alt="paste_alt" alt="コピーしたラーメンの写真を貼り付けたところ。下に「Enter: 保存」と出ている">
+            <figcaption data-t="paste_cap">コピーした写真を <kbd>Ctrl</kbd>+<kbd>V</kbd> で貼り付けたところです。<kbd>Enter</kbd> で保存されます。</figcaption>
+          </figure>
+          <figure>
+            <img src="images/upload.png" width="500" height="160" data-alt="upload_alt" alt="「ここをクリックまたはファイルをドロップ」と書かれた、ファイルを入れる枠">
+            <figcaption data-t="upload_cap">ファイルは、この枠にドロップすると入ります。</figcaption>
+          </figure>
+          <dl class="find">
+            <div><dt data-t="out">外を歩いているとき</dt><dd data-t="out_by">スマートフォンから</dd></div>
+            <div><dt data-t="hands">スマートフォンを出しにくいとき</dt><dd data-t="hands_by">腕時計（Wear OS）から、用意しておいた内容や気分を</dd></div>
+            <div><dt data-t="web">見ているページを残したいとき</dt><dd data-t="web_by">ブラウザのブックマークから</dd></div>
+            <div><dt data-t="other">ほかのアプリに記録があるとき</dt><dd data-t="other_by">プラグインで取り込んで</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <section class="band rule">
+      <div class="inner">
+        <h2 data-t="one_h">支出も気分も、同じ欄から書けるように</h2>
+        <div class="why">
+          <dl>
+            <div>
+              <dt data-t="trouble">困っていたこと</dt>
+              <dd data-t="one_trouble">買い物を一つ残すのにも、種類を選んで、店名、品名、金額と、欄を順に押していくことになります。スマートフォンでは、そのたびに指を大きく動かすのが大変でした。</dd>
+            </div>
+            <div>
+              <dt data-t="did">こうしました</dt>
+              <dd data-t="one_did">メモ帳の一つの欄に、上から打っていけば残せるようにしました。ふつうに書いた文はメモになります。決まった記号の行を入れると、タグや支出、気分なども一緒に書けます。</dd>
+            </div>
+            <div>
+              <dt data-t="good">良くなったこと</dt>
+              <dd data-t="one_good">メモを書いた流れのまま、支払いや気分も残せます。よく書く内容はテンプレートにしておき、ボタンで呼び出せます。記号を覚えていなくても、画面の「＋」から種類を選んで入力できます。</dd>
+            </div>
+          </dl>
+          <figure>
+            <img src="images/memo.png" width="500" height="570" data-alt="memo_alt" alt="メモ帳の画面。「駅前のパン屋に寄った」に続けて、タグ、支出、気分が書かれている">
+            <figcaption data-t="memo_cap">メモ帳の画面です。パン屋に寄ったメモ、クロワッサンの支出、星4つの気分。この1回で、3件の記録が残ります。左の列には、それぞれの行がどう読まれるかが出ます。</figcaption>
+          </figure>
+          <figure>
+            <img src="images/expense.png" width="500" height="522" data-alt="expense_alt" alt="支出の入力画面。店名、タイトル、金額、日付、時刻、タグの欄がある">
+            <figcaption data-t="expense_cap">「＋」から支出を選んだときの画面です。欄に沿って入力できます。</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="band rule">
+      <div class="inner">
+        <h2 data-t="sort_h">分類を決めなくても、残せるように</h2>
+        <div class="why">
+          <dl>
+            <div>
+              <dt data-t="trouble">困っていたこと</dt>
+              <dd data-t="sort_trouble">「題名は何にしよう」「どこに入れよう」と考えはじめると、書く手が止まります。作者は学生のころ、どれも自分のことなのに、ノートが科目ごとに分かれているのを不思議に思い、一冊にまとめました。</dd>
+            </div>
+            <div>
+              <dt data-t="did">こうしました</dt>
+              <dd data-t="sort_did">メモには、題名の欄も、分類を選ぶ欄もありません。メモも写真も支払いも、日時の順に一列に並びます。タグや説明は、付けたくなったときに付けられます。</dd>
+            </div>
+            <div>
+              <dt data-t="good">良くなったこと</dt>
+              <dd data-t="sort_good">どうでもいいようなことも、迷わず残せます。見返すと、前後に並んだ記録から、その日のようすが分かります。</dd>
+            </div>
+          </dl>
+          <figure>
+            <img src="images/mood.png" width="500" height="336" data-alt="mood_alt" alt="気分の入力画面。星と、日付、時刻、タグの欄だけがある">
+            <figcaption data-t="mood_cap">気分の入力画面です。理由を書く欄はありません。書きたいときは、続けてメモを書けば隣に並びます。</figcaption>
+          </figure>
+          <figure>
+            <img src="images/mood-list.png" width="408" height="720" data-alt="ride_alt" alt="記録の一覧。上から、星4つ半の気分、「おおー！！」のメモ、列車の中の写真、列車に乗っていた時間">
+            <figcaption data-t="ride_cap">一覧では、こう並びます（新しい記録が上）。旅先で列車に乗り、中を写真に撮って、「おおー！！」と書いて、気分を付けました。どの列車だったかは、いちばん下の記録に残っています。</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="band blue">
+      <div class="inner">
+        <blockquote class="time">
+          <p data-t="time">私たちは、一次元の時間の上を生きています。<br>だから、時の流れが、情報を人生として勝手に整理してくれます。</p>
+        </blockquote>
+        <p data-t="time_1" style="margin-top: 20px">gkill が、どんな記録も時刻の順に並べるのは、そのためです。</p>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="inner">
+        <h2 data-t="short_h">短いメモでも、あとで意味が分かるように</h2>
+        <div class="why">
+          <dl>
+            <div>
+              <dt data-t="trouble">困っていたこと</dt>
+              <dd data-t="short_trouble">急いで書いた短いメモは、あとで読むと何のことか分からなくなります。かといって、毎回、場所や相手まで書くのは大変です。</dd>
+            </div>
+            <div>
+              <dt data-t="did">こうしました</dt>
+              <dd data-t="short_did">「いつからいつまで、何をしていたか」を残せるようにしました。gkill では「打刻」と呼んでいます。カラオケのお店に入ったときに付けておくと、その間に書いたメモを開いたとき、カラオケにいたことも一緒に表示されます。</dd>
+            </div>
+            <div>
+              <dt data-t="good">良くなったこと</dt>
+              <dd data-t="short_good">始めと終わりを付けておけば、その間のメモは短くても大丈夫です。「友人と一緒にいた間の記録」のように、あとからまとめて探すこともできます。</dd>
+            </div>
+          </dl>
+          <figure>
+            <img src="images/detail.png" width="400" height="90" data-alt="detail_alt" alt="「手厳しい」というメモの詳細。上に「カラオケまねきねこ」などの札が並ぶ">
+            <figcaption data-t="detail_cap">「手厳しい」とだけ書いたメモを開いたところです。上に、そのとき続いていたことが並びます。カラオケでのひとことだと分かります。</figcaption>
+          </figure>
+          <figure>
+            <img src="images/karaoke-row.png" width="408" height="180" data-alt="karaoke_alt" alt="「カラオケまねきねこ」の打刻。3時間21分、15時27分から18時49分まで">
+            <figcaption data-t="karaoke_cap">その打刻です。始めと終わりを付けると、かかった時間も出ます。</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="band rule">
+      <div class="inner">
+        <h2 data-t="find_h">ここを探せば、見つかるように</h2>
+        <div class="why big">
+          <dl>
+            <div>
+              <dt data-t="trouble">困っていたこと</dt>
+              <dd data-t="find_trouble">メモはメモのアプリ、写真はアルバム、支払いは家計簿、予定はまた別のアプリ。記録が分かれていると、中身を探す前に、どこに入れたかを思い出さなければなりません。</dd>
+            </div>
+            <div>
+              <dt data-t="did">こうしました</dt>
+              <dd data-t="find_did">メモ、写真、支払い、いた場所、タスク、気分を、gkill の一か所に集めました。検索も、種類を分けずにまとめて探します。ほかのアプリの記録も、プラグインで取り込めば一緒に探せます。</dd>
+            </div>
+            <div>
+              <dt data-t="good">良くなったこと</dt>
+              <dd data-t="find_good">「どこに書いたか」を覚えておかなくても、gkill を探せば見つかります。一度の検索で、そのときのことがまとめて出てきます。</dd>
+            </div>
+          </dl>
+          <figure>
+            <img src="images/keyword.png" width="726" height="765" data-alt="find_alt" alt="「うなぎ」で検索した画面。お店にいた時間、うな重の支払い、お店に着く予定のタスクが並ぶ">
+            <figcaption data-t="find_cap">「うなぎ」で探したところです。お店にいた時間も、うな重の支払いも、立てていた予定も、一度に見つかります。</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="band rule">
+      <div class="inner">
+        <h2 data-t="entry_h">いろいろな入口から、探せるように</h2>
+        <div class="why big">
+          <dl>
+            <div>
+              <dt data-t="trouble">困っていたこと</dt>
+              <dd data-t="entry_trouble">一か所に集めても、言葉で探すことしかできないと、その言葉を忘れたら見つかりません。何年も前のことは、日付も、自分がどう書いたかも覚えていません。</dd>
+            </div>
+            <div>
+              <dt data-t="did">こうしました</dt>
+              <dd data-t="entry_did">言葉、タグ、日付、時間帯、場所、していたこと、内容の近さ。どこからでも探せるようにしました。いくつかを組み合わせることも、AI に探してもらうこともできます。</dd>
+            </div>
+            <div>
+              <dt data-t="good">良くなったこと</dt>
+              <dd data-t="entry_good">少しでも覚えていることがあれば、そこから探しはじめられます。見つけた記録の前後を読んで、忘れていたことまで思い出すこともあります。</dd>
+            </div>
+          </dl>
+          <figure>
+            <img src="images/situation.png" width="726" height="660" data-alt="situation_alt" alt="検索の画面。状況に「天竜浜名湖線」と入れて、「めっちゃ喉渇きました」「暑いです」「列車のガタンゴトンがやまびこしてます」が見つかっている">
+            <figcaption data-t="situation_cap">「状況」に列車の路線名を入れて探したところです。「暑いです」にも「めっちゃ喉渇きました」にも路線名は書いていませんが、乗っていた間のメモなので見つかります。</figcaption>
+          </figure>
+          <figure>
+            <img src="images/calendar.png" width="725" height="520" data-alt="calendar_alt" alt="1週間のカレンダー。日ごとに、時刻に合わせて記録が並ぶ">
+            <figcaption data-t="calendar_cap">カレンダーからも探せます。日付や記録を押すと、一覧がそこまで動きます。</figcaption>
+          </figure>
+          <dl class="find">
+            <div><dt data-t="movie">友人と映画を見ていたとき</dt><dd data-t="movie_by">していたこと（打刻）で探す</dd></div>
+            <div><dt data-t="night">夜中に書いたメモ</dt><dd data-t="night_by">時間帯で探す</dd></div>
+            <div><dt data-t="station">あの駅のあたりにいたとき</dt><dd data-t="station_by">地図で場所を選んで探す</dd></div>
+            <div><dt data-t="moving">引っ越しを考えていたころ</dt><dd data-t="moving_by">内容の近さで探す。「引っ越し」と書いていない記録も見つかることがあります</dd></div>
+            <div><dt data-t="again">前にも同じことを考えた気がするとき</dt><dd data-t="again_by">一つの記録から、似た記録を探す</dd></div>
+            <div><dt data-t="vague">うまく言葉にできないとき</dt><dd data-t="vague_by">「夏の旅行で食べたものは？」のように、AI に頼んで探してもらう</dd></div>
+          </dl>
+        </div>
+        <p data-t="entry_note" class="note" style="margin-top: 20px">場所で探すには位置の記録と地図の設定が、内容の近さや似た記録で探すには追加の準備が、AI に頼むには連携の設定が必要です。どれもマニュアルに手順があります。内容の近さは gkill を動かしている機器の中で計算し、記録を外へ送りません。</p>
+      </div>
+    </section>
+
+    <section class="band yellow">
+      <div class="inner split">
+        <h2 data-t="keep_h">サービスが終わっても、記録が残るように</h2>
+        <div class="prose">
+          <p data-t="keep_1">作者は以前、ノートアプリに何でも入れていました。気に入っていましたが、保存できる件数に上限があり、サービスが終われば自分の記録も終わってしまうことが、ずっと気がかりでした。</p>
+          <p data-t="keep_2">そこで gkill は、自分のパソコンやスマートフォンで動かし、記録もその中に保存する形にしました。どこかの会社のサービスが終わっても、手元の記録は残ります。ファイルをコピーして、別の機器へ移すこともできます。</p>
+          <p data-t="keep_3">その代わり、最初に自分の機器へ入れる作業があり、バックアップもご自身で取っていただく必要があります。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="inner">
+        <h2 data-t="more_h">ほかの機能の理由</h2>
+        <div class="more">
+          <div class="with-shot">
+            <div>
+              <h3 data-t="saihate_h">人に見られたくないときの画面</h3>
+              <dl><dt data-t="trouble">困っていたこと</dt><dd data-t="saihate_trouble">外でもスマートフォンで記録したいけれど、画面をのぞかれて、前の記録まで見られるのは困ります。</dd></dl>
+              <dl><dt data-t="did">こうしました</dt><dd data-t="saihate_did">記録を付けることに絞った「さいはて」という画面を作りました。一覧も検索もありません。</dd></dl>
+              <dl><dt data-t="good">良くなったこと</dt><dd data-t="saihate_good">前の記録を並べずに書けます。手が当たって、前の記録を直したり消したりする心配もありません。</dd></dl>
+            </div>
+            <figure>
+              <img src="images/saihate.png" width="360" height="640" data-alt="saihate_alt" alt="さいはての画面。一覧はなく、「＋」から記録の種類を選ぶメニューが開いている">
+              <figcaption data-t="saihate_cap">「さいはて」の画面です。「＋」を押すと、残せる記録の種類が出ます。</figcaption>
+            </figure>
+          </div>
+          <div class="with-shot">
+            <div>
+              <h3 data-t="count_h">好きなものを数えられる、数値の記録と集計</h3>
+              <dl><dt data-t="trouble">困っていたこと</dt><dd data-t="count_trouble">はじめは、筋トレの回数を数えるためのものでした。でも、数えたいものは体重や読んだページ数など、ほかにも出てきます。</dd></dl>
+              <dl><dt data-t="did">こうしました</dt><dd data-t="count_did">「何の数か」と「数」を自由に書けるようにしました。何を集計するかも、自分で決められます。</dd></dl>
+              <dl><dt data-t="good">良くなったこと</dt><dd data-t="count_good">今月の体重の変化も、店ごとの支出も、同じ画面で見られます。集計の内容は、記録したあとからでも決められます。</dd></dl>
+            </div>
+            <figure>
+              <img src="images/dnote.png" width="418" height="402" data-alt="count_alt" alt="集計の画面。支出の多い順と、訪れた場所にいた時間の長い順が並ぶ">
+              <figcaption data-t="count_cap">旅行の記録を集計した画面です。支出の多い順と、その場所にいた時間の長い順に並んでいます。</figcaption>
+            </figure>
+          </div>
+          <div>
+            <h3 data-t="plugin_h">ほかのアプリの記録を並べる、プラグイン</h3>
+            <dl><dt data-t="trouble">困っていたこと</dt><dd data-t="plugin_trouble">歩数や睡眠、AI との会話まで、すべてを手で書くのは大変です。そうした記録は、すでにほかのアプリに残っています。</dd></dl>
+            <dl><dt data-t="did">こうしました</dt><dd data-t="plugin_did">ほかのアプリから書き出したデータなどを読み込み、gkill の記録と同じ一列に並べられるようにしました。</dd></dl>
+            <dl><dt data-t="good">良くなったこと</dt><dd data-t="plugin_good">アプリをいくつも開かなくても、その日のことを一か所で振り返れます。</dd></dl>
+          </div>
+          <div>
+            <h3 data-t="ai_h">AI に探してもらう</h3>
+            <dl><dt data-t="trouble">困っていたこと</dt><dd data-t="ai_trouble">記録が増えると、自分で全部を読み返すのは難しくなります。探す条件を考えるのも、ときには面倒です。</dd></dl>
+            <dl><dt data-t="did">こうしました</dt><dd data-t="ai_did">使っている AI から、gkill の記録を読めるようにしました。読むことだけを許す設定もあります。</dd></dl>
+            <dl><dt data-t="good">良くなったこと</dt><dd data-t="ai_good">「去年の夏は何をしていた？」と聞いて、忘れていた記録を見つけられます。AI が読んだ記録は、その AI のサービスへ送られます。つなぐかどうかは選べます。</dd></dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band blue">
+      <div class="inner">
+        <div class="prose">
+          <h2 data-t="end_h">手軽に残せて、あとで見返せること</h2>
+          <p data-t="end_1">gkill で大事にしているのは、この二つです。ここに書いた機能を、全部使う必要はありません。</p>
+          <p data-t="end_2">自分を管理するために作ったものでもありません。作者は記録するのも見返すのも好きで、続けているうちに今の形になりました。</p>
+          <p data-t="end_3">はじめの一件は、「何を書けばいいか分からない」でも大丈夫です。</p>
+        </div>
+        <div class="buttons">
+          <a data-t="to_story" class="button main" href="story.html">使い方のイメージと、できるまで</a>
+          <a data-t="to_sample" class="button" href="index.html#sample">サンプルを見る</a>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+
+</html>

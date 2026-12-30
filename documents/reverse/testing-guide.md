@@ -16,10 +16,10 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 | フロントエンド ユニット | 3096 | 276 | Vitest |
 | フロントエンド E2E | 248 | 62（+auth.setup.ts） | Playwright |
 | MCP サーバ | 1222 | 51 | Go `testing` |
-| ツール | 354 | 13 | Vitest |
+| ツール | 369 | 14 | Vitest |
 | Android | 74 | 6 | JUnit 4 |
 | Wear OS | 252 | 21 | JUnit 4 + MockK |
-| **合計** | **7,495** | **789** | （テスト由来の件数） |
+| **合計** | **7,510** | **790** | （テスト由来の件数） |
 
 数え直すコマンド:
 
@@ -168,12 +168,14 @@ npm run test_client_e2e -- login.spec.ts --debug
 
 ## CI
 
-`.github/workflows/` には2つのワークフローがある。
+`.github/workflows/` のワークフローは次のとおり。
 
 | ワークフロー | 内容 |
 |---|---|
 | `ci.yml` | ビルドとテスト。次の4ジョブを並列に実行する。<br>・`go` … build / vet / **gofmt**（`test -z "$(gofmt -l .)"`。無かったころ60ファイル分の書式の乱れが溜まっていた）/ test / dao配下の `-race`<br>・`frontend` … type-check / **`npx eslint --max-warnings 0`**（`npm run lint` は `--fix` なのでCIでは使わない。固定sleepや条件分岐の警告を溜めないための制限）/ Vitest / MCP / tools（`test_tools`）<br>・`docs` … `build_manuals` → `verify_docs`<br>・`plugins` … 各プラグインモジュールの **`go vet`** → `go test` |
 | `codeql.yml` | CodeQL 解析（go / java-kotlin / javascript-typescript） |
+| `nightly.yml` | 夜間の時間のかかる検査（E2E / Android・Wear OS / 脆弱性検査。手動でも実行できる） |
+| `pages.yml` | テストではなく公開。リリースを公開したときに、紹介・マニュアル・サンプルを GitHub Pages へ載せる（手動でも実行できる） |
 
 `ci.yml` は E2E・Android・Wear OS を含まない。ローカルの `npm test` は
 `build_test_server` から始まって30分近くかかるため、push ごとに回す層は
