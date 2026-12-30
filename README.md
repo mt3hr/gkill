@@ -12,7 +12,7 @@
 
 ### 導入動画
 
-入れ方から使い方までを、3本の短い動画で紹介しています（字幕と読み上げ付き）。
+入れ方から使い方までを、3本の短い動画で紹介しています。
 
 | 動画 | 内容 | 日本語 | English |
 |---|---|---|---|
@@ -22,33 +22,14 @@
 
 読み上げ: 日本語は VOICEVOX:春日部つむぎ、英語は [Piper](https://github.com/OHF-Voice/piper1-gpl) の `en_GB-alba-medium`（学習データは Alba speech corpus（エディンバラ大学）と Hi-Fi TTS（NVIDIA）、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）
 
-### サンプルデータ（お試し）
+### 入れ方
 
-Windows用の利用例サンプルデータがあります。
-[gkillダウンロード](https://github.com/mt3hr/gkill/releases/latest) から
-「gkill_sample_data_&lt;バージョン&gt;.zip」をダウンロードし、展開して
-LAUNCH_GKILL_SAMPLE_DATA.bat を起動すると、
-ブラウザが開き、ログインの入力なしでサンプルの記録が表示されます。
-自分のデータを入れる前に、記録が貯まった状態を眺めることができます。
+手順は、下の「[ダウンロード・インストール](#install)」を開くと見られます。
 
-### Windowsインストーラー（導入）
-
-同じく[ダウンロードページ](https://github.com/mt3hr/gkill/releases/latest) から
-「gkill_setup_&lt;バージョン&gt;.exe」をダウンロードして実行すると、インストールできます（管理者の権限は不要です）。
-「クイックインストール」では、この PC からはパスワードなしで入れるアカウントが作られ、
-終わるとブラウザで gkill が開きます。次からは Windows にサインインすると自動で起動します。
-画面の文言は7言語対応です。
-
-### Android（Termux）で1行セットアップ
-
-[Termux](https://f-droid.org/packages/com.termux/)（F-Droid 版）に次の1行を貼ると、最新版を入れて起動し、ブラウザで開きます。
-**更新も同じ1行です**（入っていなければ入れ、入っていれば新しいバージョンへ入れ替えます）。
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/mt3hr/gkill/main/src/installer/termux/gkill_termux_setup.sh | bash
-```
-
-Android（APK）・腕時計・サーバ版については、後半の「ダウンロード・インストール」の中に手順があります。
+- **お試し（Windows）**: サンプルデータを展開して起動するだけで、自分のデータを入れる前に、記録が貯まった状態を眺めることができます
+- **Windows**: インストーラーで入れられます。管理者の権限は不要です
+- **Android**: APK をインストールするか、Termux で1行のコマンドを実行します
+- **腕時計・Linux など**: Wear OS 用の APK と、サーバ版の zip があります
 
 ## サンプルデータの中身
 
@@ -134,11 +115,11 @@ MCPで繋ぐと、AIがあなたの記録を直接検索して答えてくれま
 
 あなたが記録したいものをgkillに記録してください。
 欲を言えば、もっともっといいライフログアプリケーションを作って世に放ってください。お待ちしております。
-（gkillはスタンドアロンで動きます。あなたの記録が勝手に外へ送られることはありません。
-外部と通信するのは、地図の表示・ブックマーク登録時のページ取得・自分で設定したときのMCP接続・
-通知(Web Push)を設定したときの配送・`install_tools` を実行したときの ffmpeg・vips・意味検索のモデルの取得に限られます）
+（gkillはスタンドアロンで動きます。あなたの記録が勝手に外へ送られることはありません）
 
 </details>
+
+<a id="install"></a>
 
 <details>
 <summary>ダウンロード・インストール</summary>
@@ -146,7 +127,6 @@ MCPで繋ぐと、AIがあなたの記録を直接検索して答えてくれま
 [gkillダウンロード](https://github.com/mt3hr/gkill/releases/latest)
 
 以下のファイル名の `<バージョン>` は、リリースページに並んでいる最新の番号（例: `1.1.15`）に読み替えてください。
-形式ごとの手順を置きます。
 Windows 版と Linux（x86-64）版は、AVX2 という命令に対応した CPU が必要です（2013年ごろより後の多くのパソコンが対応しています）。対応していない CPU では起動しません。
 
 ### ⭐️gkill体験（サンプルデータ）
@@ -219,7 +199,7 @@ Windows のインストーラーで入れるときは、途中の「追加ツー
 
 配布元（Windows は [GyanD/codexffmpeg](https://github.com/GyanD/codexffmpeg)、Linux は [ffmpeg.martin-riedl.de](https://ffmpeg.martin-riedl.de)）から取り、ハッシュが一致するか確かめて、ホームフォルダの `gkill/tools` に置きます。Termux では `pkg install ffmpeg` を代わりに実行します。すでに入っていれば、それを使います。Ubuntu 22.04・Debian 12 より古い Linux では動かないので、`sudo apt install ffmpeg` で入れてください。
 
-名前を付けずに `gkill_server install_tools` を実行すると、gkill が使うものを全部入れます（ffmpeg、大きい写真のサムネイルを速く作る vips、文用と画像用の意味検索のモデル。Windows で合わせて約1.3 GB。大きさはソースの配布物の表による）。その環境で使えないものは、理由を出して飛ばします。
+名前を付けずに `gkill_server install_tools` を実行すると、gkill が使うものを全部入れます（ffmpeg、大きい写真のサムネイルを速く作る vips、文用と画像用の意味検索のモデル。Windows で合わせて約1.3 GB）。その環境で使えないものは、理由を出して飛ばします。
 
 #### 💡意味の近い記録を探す（意味検索）
 同じ言葉が入っていなくても、内容の近い記録を探せます。計算はすべて gkill を動かしている端末の中で行い、記録を外へ送りません。GPU は無くても使えます（画像用のデータを作るときだけ、速い GPU があれば自動で使います）。日本語で書いた記録に向いています。
@@ -227,7 +207,7 @@ Windows のインストーラーで入れるときは、途中の「追加ツー
 gkill_server install_tools semantic
 gkill_server generate_semantic_cache all
 ```
-1つ目でモデル（約282 MB。大きさはソースの配布物の表による）を [Hugging Face の cl-nagoya/ruri-v3-70m](https://huggingface.co/cl-nagoya/ruri-v3-70m) から取り、2つ目で検索用のデータを作ります（gkill を起動した状態で実行）。そのあと画面を再読込すると、検索条件の「キーワード」で「意味」を選べます。記録を足したら、2つ目をもう一度実行してください（増えた分だけ作ります）。
+1つ目でモデル（約282 MB）を [Hugging Face の cl-nagoya/ruri-v3-70m](https://huggingface.co/cl-nagoya/ruri-v3-70m) から取り、2つ目で検索用のデータを作ります（gkill を起動した状態で実行）。そのあと画面を再読込すると、検索条件の「キーワード」で「意味」を選べます。記録を足したら、2つ目をもう一度実行してください（増えた分だけ作ります）。
 
 Windows のインストーラーで入れるときは、「追加ツール」のページで「意味検索のモデル」を選べます。「意味検索用のデータを毎日作る」も選んでおくと、2つ目は自動で実行されます。
 
@@ -276,7 +256,7 @@ gkill以外に残った記録を取り込んで、同じ一覧に並べるため
 記録を貯め始めたら、まず以下に目を通してください。
 
 - **バックアップ・復旧**: 手順は [運用ガイド](documents/reverse/operations-guide.md) の「バックアップ・リストア」章にあります。スナップショット方式と停止方式の2通り、復元の検証手順まで載っています。
-- **外部との通信**: 上記のとおり、地図・ブックマーク登録時のページ取得・自分で設定したMCP接続・通知(Web Push)の配送・`install_tools` を実行したときの ffmpeg・vips・意味検索のモデルの取得に限られます。記録本文が勝手に外へ送られることはありません。
+- **外部との通信**: 外部と通信するのは、地図の表示・ブックマーク登録時のページ取得・自分で設定したMCP接続・通知(Web Push)を設定したときの配送・`install_tools` を実行したときの ffmpeg・vips・意味検索のモデルの取得に限られます。記録本文が勝手に外へ送られることはありません。
 - **スマホ・ウォッチの接続**: Wear OSコンパニオンからサーバへ繋ぐ場合、ローカル(localhost)以外へは HTTPS が必須です（平文HTTPでは資格情報が漏れるため保存時に拒否されます）。
 - **脆弱性の報告**: [SECURITY.md](SECURITY.md) を参照してください。公開Issueには書かないでください。
 
@@ -289,21 +269,15 @@ gkill以外に残った記録を取り込んで、同じ一覧に並べるため
 <details>
 <summary>資料</summary>
 
-[利用説明書](documents/gkill_user_document.pdf)
-アプリ内ヘルプ（各画面右上の「？」ボタンから開けます。原稿は [resources/manual_src/](resources/manual_src/ja/getting-started.html)）
-[開発者向け起点要件書・設計書](documents/gkill_develop_document.xlsx)
-[開発者向けリバース資料（ソース対応済）](documents/reverse/README.md)
-[開発者向け実装資料（ソース対応済）](src/README.md)
-[AIエージェント向け規約（AGENTS.md）](AGENTS.md)
-
 | 資料 | 対象読者 | 内容 |
 | --------------------------------- | ---------------- | ------------------------- |
-| アプリ内ヘルプ（getting-started） | 初めてのユーザー | 最短の導入手順 |
+| アプリ内ヘルプ（各画面右上の「？」ボタン。[原稿](resources/manual_src/ja/getting-started.html)） | 全ユーザー | 導入の手順と、画面ごとの使い方 |
 | アプリ内チュートリアル | 全ユーザー | 段階的な学習ガイド |
-| 利用説明書（PDF） | 全ユーザー | 機能の説明 |
-| リバース資料 | 開発者 | アーキテクチャ・設計・API |
-| 実装資料（src/README.md） | 開発者 | ソースの歩き方・ビルド手順 |
-| AIエージェント向け規約（AGENTS.md） | AIコーディングエージェント | 全領域の核と、触る場所ごとの必読資料へのルーティング表 |
+| [利用説明書（PDF）](documents/gkill_user_document.pdf) | 全ユーザー | 機能の説明 |
+| [要件書・設計書（Excel）](documents/gkill_develop_document.xlsx) | 開発者 | 要件と設計 |
+| [リバース資料](documents/reverse/README.md) | 開発者 | アーキテクチャ・設計・API |
+| [実装資料](src/README.md) | 開発者 | ソースの歩き方・ビルド手順 |
+| [AIエージェント向け規約（AGENTS.md）](AGENTS.md) | AIコーディングエージェント | 共通の規約と、触る場所ごとの必読資料の表 |
 
 </details>
 
