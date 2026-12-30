@@ -264,7 +264,7 @@ CodeQL の JS/TS 解析はビルドを伴わず**そこにあるファイルを�
 | `src/wear_os/**/build/`, `src/android/build/` | 2812 | Gradle の configuration-cache レポート HTML（インライン JS） |
 | `playwright-report/index.html` | 81 | Playwright のレポート |
 | `dist/assets/*.js`, `embed/html/assets/*.js` | 22 | Vite の minified バンドル（mermaid 等） |
-| **本物** | **5** | `src/client/classes/api/gkill-api.ts` / 旧 Node 実装の MCP ライブラリ（2026-09-20 に Go へ移行済み） |
+| **本物** | **5** | `src/client/classes/api/gkill-api.ts` / MCP ライブラリ（測ったときは Node 実装） |
 
 （Playwright のレポートと Vite のバンドルは、いまは `build/playwright/report/`・`build/web/assets/` に出る。どちらも `**/build/**` で外れる）
 

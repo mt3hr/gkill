@@ -280,13 +280,14 @@ sequenceDiagram
 > **rep名での絞り込みは「どのリポジトリを検索するか」ではなく「どの結果を残すか」で行う。**
 >
 > インメモリキャッシュ（デフォルト `--cache_in_memory=true`）では、型ごとに1個のキャッシュrepへまとめられ、
-> その配下に端末別の重複登録を含む数百個の元のrepが入る。かつては rep名が指定されると
-> `UnWrap()` でラッパを取り除いて**ディスク上の元のrepを検索対象に登録**していたため、
-> **rep名を必ず送るGUIの検索が毎回キャッシュをまったく使わない**状態だった
-> （実データで十数個のキャッシュrepが数百個の元のrepに展開され、git だけで1つの検索期間あたり十数秒）。
-> `--cache_reps_local` のローカルコピー層も同時に外れ、クエリが外付けドライブ上の元DBへ戻っていた。
+> その配下に端末別の重複登録を含む数百個の元のrepが入る。rep名が指定されたときに
+> `UnWrap()` でラッパを取り除いて**ディスク上の元のrepを検索対象に登録**すると、
+> **rep名を必ず送るGUIの検索が毎回キャッシュをまったく使わなくなる**
+> （十数個のキャッシュrepが数百個の元のrepに展開され、git だけで1つの検索期間あたり十数秒かかる。
+> [ADR-0101](../adr/0101-filter-rep-after-cache.md)）。
+> `--cache_reps_local` のローカルコピー層も同時に外れ、クエリが外付けドライブ上の元DBへ行く。
 >
-> いまは `UnWrap()` を「そのラッパに選ばれた実repが1つでもあるか」の**事前の絞り込みの判定にだけ**使い、
+> そこで `UnWrap()` を「そのラッパに選ばれた実repが1つでもあるか」の**事前の絞り込みの判定にだけ**使い、
 > `MatchReps` にはキャッシュrepをそのまま入れる。実際にどの行を残すかは
 > `filterKyousByRepName` が `Kyou.RepName` で決める（キャッシュ表は行ごとに実rep名を持つ）。
 >
@@ -370,8 +371,7 @@ sequenceDiagram
 ```
 
 > **解釈と書き込みはサーバの1実装**（[ADR-0507](../adr/0507-kftl-single-implementation-on-server.md)）。内容の無い記録は書く前に行別エラー（[ADR-0508](../adr/0508-kftl-blank-records-are-input-errors.md)）。
-> 2026-09-15 までブラウザは TS でパースして `add_*` を1つの TXID で fan-out していたが、Go だけに入った修正が
-> Web に届かない問題が繰り返されたので、Wear / MCP と同じ `submit_kftl_text` に統一した。TS の `classes/kftl/` は
+> ブラウザも Wear / MCP と同じ `submit_kftl_text` を使う。TS の `classes/kftl/` は
 > 行ラベルの分類器だけで、誤りのある行は `parse_kftl_text`（`kftl.KFTLStatement.Analyze`。`submit` と同じ
 > `prepareRequests` を通る）の `invalid_lines` で塗る。
 > **新規タグ・ボード名の確認ゲート**はクライアント側の処理。`do_submit(skip_unknown_tag_check, skip_unknown_mi_board_check)`
@@ -906,18 +906,16 @@ sequenceDiagram
 
 プラグインKyouの本文は gkill 本体に保存されていない。`get_kyous` が返すのはメタデータと
 `payload.kind="plugin"`（`rep_name` / `kyou_id`）だけなので、AI に本文を届けるには画面と同じく
-`get_plugin_content_html` を経由する。かつては1件ずつ取る専用ツールがあったが、N件読むのに
-ツール呼び出しが N+1 回必要で LLM のターンを浪費していたため、いまは `gkill_get_kyous` の
-`include_plugin_content` で同じレスポンスへ埋め込む。表示用の CSS/JS がバイト数の大半を占めるため、
+`get_plugin_content_html` を経由する。1件ずつ取るツールにすると、N件読むのにツール呼び出しが N+1 回必要で
+LLM のターンを浪費するため、`gkill_get_kyous` の `include_plugin_content` で同じレスポンスへ埋め込む。表示用の CSS/JS がバイト数の大半を占めるため、
 MCP 側はデフォルトで HTML をプレーンテキストへ変換する。
 
 同一プラグインへは必ず1件ずつ順に送る。gkill 側は1プラグイン1並列なので
 同時発行しても順番待ちが伸びるだけで、待ちきれなかったぶんは `ErrPluginBusy` になる。
 呼び出し元のキャンセルではプロセスは終了しない。回収するのは gkill 自身のデッドラインだけ。
 
-（2026-08-06以前は期限を排他ロックの前に設定していたため、ロック待ちで期限を使い切り、
-期限切れ時の `Process.Kill()` でプラグインプロセスが回収されていた。
-MCPの読み取りが原因でユーザーのプラグインが終了させられるのはこれが理由だった。）
+期限は排他ロックを取った後に設定する。先に設定するとロック待ちで期限を使い切り、
+MCPの読み取りが原因でユーザーのプラグインが終了させられる（[ADR-0301](../adr/0301-plugin-cancel-vs-kill.md)）。
 
 ```mermaid
 sequenceDiagram

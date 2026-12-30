@@ -33,10 +33,9 @@ const record = await waitForKyouByText(page, label)
 ページ遷移後の読み込み待ちは `crud-helpers.ts` の `navigateToRykv` 等が
 読み込み中オーバーレイの消滅を待つ形になっているのでそれを使う。
 
-### 移行状況
+### 規約の適用範囲
 
-**移行は完了している。** 免除リスト（かつての `eslint.config.js` の
-`e2e/playwright-not-migrated` ブロック）は削除済みで、いまは全 spec で `error` が有効になっている。
+全 spec で `error` が有効で、免除リストは無い。
 CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜めることもできない。
 
 ### 検査を厳しくしたときに見つかった落とし穴

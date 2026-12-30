@@ -4,7 +4,7 @@
 
 gkill API のエラーコードとメッセージコードの定数定義、およびレスポンス用構造体を提供する。
 全 API レスポンスは `GkillMessages`（`messages`）と `GkillErrors`（`errors`）を含み、クライアント側でエラー判定・表示に使用される。
-**成功時も `messages` / `errors` は `null` ではなく `[]`**（2026-09-15、[ADR-0710](../../../../../documents/adr/0710-error-kind-and-reason-on-the-wire.md)）。
+**成功時も `messages` / `errors` は `null` ではなく `[]`**（[ADR-0710](../../../../../documents/adr/0710-error-kind-and-reason-on-the-wire.md)）。
 
 ## ファイル一覧（14ファイル）
 
@@ -19,7 +19,7 @@ gkill API のエラーコードとメッセージコードの定数定義、お�
 | `redact.go` | `RedactEnvironmentSpecific` — レスポンスへ載る自由文からホームのユーザー名・メールアドレスを伏せる（[ADR-0707](../../../../../documents/adr/0707-redact-environment-specific-strings.md)） |
 | `redact_test.go` | 伏せ方の表駆動テスト（形は残す・二重適用しない・`@example.` は残す） |
 | `gkill_message.go` | `GkillMessage` 構造体 — `MessageCode` + `Message` + `Level`（`info` デフォルト / `warning`）。`GkillMessages`（nil を `[]` で出す） |
-| `error_codes.go` | エラーコード定数（441 定数: `ERR000001` 〜 `ERR000482`、欠番 41。うち 37 は存在しないエンドポイント（`get_gkill_info` / `get_kftl_template` / `update_*_struct` 等）のコードを 2026-09-14 に削除した跡。ADR-0709） |
+| `error_codes.go` | エラーコード定数（441 定数: `ERR000001` 〜 `ERR000482`、欠番 41。うち 37 は存在しないエンドポイント（`get_gkill_info` / `get_kftl_template` / `update_*_struct` 等）のコードを削除した跡。ADR-0709） |
 | `message_codes.go` | メッセージコード定数（99 定数: `MSG000001` 〜 `MSG000106`、欠番 7） |
 | `http_status.go` | エラーコード → HTTP ステータス対応表（`errorCodeHTTPStatus`、`HTTPStatusOf` / `HTTPStatusForErrors`） |
 | `http_status_test.go` | 全エラーコードが対応表に載っていることを `error_codes.go` のソーススキャンで確かめるテスト |
@@ -109,7 +109,7 @@ type GkillMessage struct {
 | `ERR000416` | メモ帳（KFTL）のテキスト自体が正しくない（400）。行ごとに1件ずつ返す。サーバ側の失敗は `ERR000351`（500）のまま |
 | `ERR000417` 〜 `ERR000418` | 認証系ミドルウェアの先読み `readAuthBody` の失敗（ボディ上限超過は 413、読み取り失敗は 500） |
 | `ERR000419` 〜 `ERR000421` | commit_tx の ROLLBACK（何も書かれていない）、`parse_kftl_text` のリクエスト不正 / サーバ側失敗 |
-| `ERR000422` | 書き込み先 rep 未設定（500 だが kind `config` / reason `write_rep_missing`。以前は nil ポインタ panic） |
+| `ERR000422` | 書き込み先 rep 未設定（500 だが kind `config` / reason `write_rep_missing`） |
 | `ERR000423` | メモ帳（KFTL）の再送キー `idempotency_key` を別の本文で使い回した（409）。同じ本文なら元の `created[]` を `replayed:true` で返す |
 | `ERR000424` 〜 `ERR000444` | スキル（`$GKILL_HOME/skills/<user_id>/<name>/`。ADR-0634）の API。リクエスト不正（400）・スキルやファイルが無い（404）・名前 / パス / SKILL.md / zip の不正（400）・既にある / revision の食い違い（409）・SKILL.md 単独の削除（400）・操作ごとのサーバ側失敗（500） |
 | `ERR000445` 〜 `ERR000451` | 記録の連鎖削除（`/api/delete_kyou_cascade`・`/api/get_delete_kyou_cascade_targets`。ADR-0636）。リクエスト不正（400）・応答の JSON 化の失敗（500）・処理の失敗（500）・記録が無い（404）・もう削除済み（409）・削除できない種類（400）・参照のたどりすぎ（500） |

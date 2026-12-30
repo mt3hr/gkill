@@ -293,11 +293,8 @@ DNote 設定の JSON シリアライズ/デシリアライズ用辞書。
 これを捕捉しないため **Dnote 画面全体が描画不能になる**。
 したがって型判別文字列のリネームは、辞書のキーを差し替えるだけでは済まず、
 保存済みデータ（サンプルデータ `resources/gkill_sample_data/configs/user_config.db` を含む）の
-移行が必須。かつての `Agregate*` → `Aggregate*` のリネームは移行済み。
-
-かつて `TextContentContainsPredicate` → `KmemoContentContainsPredicate` の旧名エイリアスを
-述語辞書へ登録して互換を取っていたが、使っている保存データが0件だったので削除した
-（互換を残さず、旧綴りのデータは一度きりの変換で直す方針。[ADR-0806](../../../../documents/adr/0806-fix-spellings-instead-of-freezing.md)）。
+移行が必須。旧名のエイリアスを辞書へ登録して互換を取ることはせず、
+旧名のデータは一度きりの変換で直す（[ADR-0806](../../../../documents/adr/0806-fix-spellings-instead-of-freezing.md)）。
 
 ## 集計リストの並べ替え（`dnote-list-sort.ts`）
 
@@ -310,7 +307,7 @@ DNote 設定の JSON シリアライズ/デシリアライズ用辞書。
 | `sort_order` | `"desc"` | `desc` = 降順、`asc` = 昇順 |
 
 - 集計値は `dnote-trend/aggregated-value-to-number.ts` で数値にそろえ、**絶対値**で比べる（支出の負の金額が「金額の大きい順」に並ぶように）。
-  以前は平均（`AverageInfo`）を引き算して NaN になり、平均のリストだけ並びが不定だった
+  平均（`AverageInfo`）をそのまま引き算すると NaN になり、平均のリストだけ並びが不定になる
 - 集計キーは数字の大小込みの文字列順（`Intl.Collator` の `numeric`）。気分の `10` が `9` の後に、日付・週・月の見出しが時系列に並ぶ。
   文字列の順が意味の順と違うキー（曜日名）は、`DnoteKeyGetter.key_sort_value` を持たせて序数で並べる（曜日は月曜始まり）
 - 同じ集計値どうしはキーの昇順で並べ、読み込みのたびに順番が揺れないようにする
@@ -357,7 +354,7 @@ PearsonとSpearmanに対応し、係数、比較期間数、p値、Fisher変換�
 Kyou の絡まない計算だけを単体で読めて単体で試せるようにするため。
 外部の統計ライブラリは使っておらず、log Γ のLanczos近似と正則化不完全ベータ関数を自前で持つ。
 
-### 指標ごとのオプション（2026-09 追加）
+### 指標ごとのオプション
 
 `DnoteCorrelationMetric` は条件・集計対象に加えて2つのオプションを持つ。どちらも JSON にキーが無ければデフォルトとして扱う。
 

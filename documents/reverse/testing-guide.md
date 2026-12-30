@@ -402,9 +402,8 @@ src/client/__tests__/
 - **設定画面のスキル管理**: `skills.spec.ts` が zip をテストの中で組み立て（バイナリのフィクスチャをコミットしない）、アップロード（確認 → 適用）→ 一覧 → 表示 → ダウンロード → 同じ名前で上げ直すと差分が確認に出る → 削除の一巡を通す
 
 > **spec ファイルごとの内容は [`src/client/pages/ABOUT_TEST.md`](../../src/client/pages/ABOUT_TEST.md) が持ちます。**
-> 以前はここにも同じ一覧を置いていましたが、spec が増えるたびに二重管理になり、
-> 実際に「40ファイル/215宣言」で取り残されていました。件数は `verify_docs` が
-> 実測と比べますが、ファイル名の一覧までは検査できないため、置き場所を1つにまとめています。
+> 件数は `verify_docs` が実測と比べますが、ファイル名の一覧までは検査できないため、
+> 一覧を2か所に置かず、1つにまとめています。
 >
 > 同じ資料には **E2E の書き方の規約**（条件で本体を包まない / 固定 sleep を使わない）と、
 > 硬いアサーションへ移行したときに問題になった注意点の一覧もあります。
@@ -425,7 +424,7 @@ src/client/__tests__/
 
 ### 3.4 MCP サーバ（`src/server/gkill/mcp/*_test.go`）
 
-MCP テストは全てモック/スタブベース（`mock_client_test.go` とモック gkill `internal/fakegkill`）で動作し、実行中の gkill_server は不要です。OAuth テスト（`oauth_server_test.go`, `oauth_store_test.go`）もインメモリストアを使用するため、外部環境変数（`GKILL_BASE_URL` 等）の設定は不要です。3種のMCPサーバ（Read/Write/ReadWrite）のテストを含みます。2026-09-20 に Node.js 実装から Go へ移し、旧 vitest の `describe` / `test` を `TestXxx` / `t.Run` に 1:1 で対応させてあります（件数は `t.Run` を数える）。
+MCP テストは全てモック/スタブベース（`mock_client_test.go` とモック gkill `internal/fakegkill`）で動作し、実行中の gkill_server は不要です。OAuth テスト（`oauth_server_test.go`, `oauth_store_test.go`）もインメモリストアを使用するため、外部環境変数（`GKILL_BASE_URL` 等）の設定は不要です。3種のMCPサーバ（Read/Write/ReadWrite）のテストを含みます（件数は `t.Run` を数える）。
 
 **共通・Read専用サーバ:**
 
@@ -446,7 +445,7 @@ MCP テストは全てモック/スタブベース（`mock_client_test.go` と�
 | `help_topics_test.go` | `gkill_get_mcp_help` の topic 本文（全 topic に本文・index の列挙・説明文から移した知識の実在・本文に書いてあるツール名の実在・3サーバ搭載・gkill と通信しない） |
 | `schema_contract_test.go` | tools/list どおりに呼べること（スキーマのキー集合 = 受け付けるキーの集合 − 廃止済み、全プロパティ指定スモーク、3サーバの同名ツール同一、世代の一致） |
 | `tool_schema_budget_test.go` | tools/list のバイト量が上限のファイル `src/server/gkill/mcp/tool_schema_budget.json` 内であること（超過・過小の両方で失敗）。説明文を意図して変えたときは `gkill_server mcp schema-budget --update` で上限を書き直す |
-| `golden_test.go` | コミット済みのゴールデン（`testdata/golden/`。最初に記録したのは旧 Node 実装の出力、以後は前回コミットした Go の出力。要求の一覧 383 件）との**バイト一致**（tools/list・`schema_revision`・tools/call の応答（stdio / http × 3サーバ）・gkill へ送った要求）。`GKILL_MCP_UPDATE_GOLDEN=1` の更新経路が「書き直したものと比較が通り、コミット済みと同じバイト列」であることの自己検査を含む |
+| `golden_test.go` | コミット済みのゴールデン（`testdata/golden/`。前回コミットした出力。要求の一覧 383 件）との**バイト一致**（tools/list・`schema_revision`・tools/call の応答（stdio / http × 3サーバ）・gkill へ送った要求）。`GKILL_MCP_UPDATE_GOLDEN=1` の更新経路が「書き直したものと比較が通り、コミット済みと同じバイト列」であることの自己検査を含む |
 | `modern_protocol_test.go` | 新しいバージョン（2026-07-28）の受信処理（`modern_protocol.go`。ADR-0640）: バージョンの判定、ツールの結果が旧バージョンと同じであること、リクエストの外枠・ヘッダ・バージョンの誤りの番号と HTTP ステータス、切れたセッションの 401、並行要求で利用者が混ざらないこと |
 | `skill_resources_test.go` | Skills 拡張（`skill_resources.go`。ADR-0640）: 一覧・単体・中身の形、配らないスキルと理由、「無い」と「gkill の障害」の区別、mimeType の表 |
 | `config_test.go` | 設定ファイル `gkill_mcp.json` の生成と、フラグ > 環境変数 > ファイル > デフォルト値の優先順位、数値として読めない環境変数（`GKILL_FETCH_TIMEOUT_MS` / `MCP_PORT`）で起動を止めること |

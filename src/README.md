@@ -15,7 +15,6 @@ gkill はライフログアプリケーション。テキストメモ、ブッ�
 | `gkill_server` | HTTP サーバ。ブラウザ / PWA からアクセス |
 | `gkill_launcher` | Windows インストーラーが使う、ウィンドウを出さずに `gkill_server` を起動する exe |
 
-デスクトップ版 `gkill`（go-astilectron のウィンドウ）は廃止した（ADR-1008）。
 
 ### 技術構成
 

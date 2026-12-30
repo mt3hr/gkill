@@ -2,9 +2,8 @@
 
 ## 概要
 
-MCP (Model Context Protocol) サーバのテスト。1222テスト（51ファイル）で3種のMCPサーバ（Read専用・Write専用・Read/Write統合）の入力バリデーション、データ正規化、定数定義、ツールハンドラ（Read サーバ 14 + プラグイン1 = 15ツール、Write サーバ 40（書き込み31 + Read便利9）+ プラグイン1 = 41ツール、統合サーバ 45 + プラグイン1 = 46ツール。プラグインツールは3サーバ共通）、APIクライアント、サーバライフサイクル、OAuth 2.1認証（RFC 9728/8707/7591対応）、ファイルリンク配信、プラグイン本文の get_kyous へのインライン埋め込みとHTML→テキスト変換、ログ、設定ファイル、旧 Node 実装とのゴールデン一致をカバーする（テスト数は `t.Run` のサブテスト宣言の静的計数）。
+MCP (Model Context Protocol) サーバのテスト。1222テスト（51ファイル）で3種のMCPサーバ（Read専用・Write専用・Read/Write統合）の入力バリデーション、データ正規化、定数定義、ツールハンドラ（Read サーバ 14 + プラグイン1 = 15ツール、Write サーバ 40（書き込み31 + Read便利9）+ プラグイン1 = 41ツール、統合サーバ 45 + プラグイン1 = 46ツール。プラグインツールは3サーバ共通）、APIクライアント、サーバライフサイクル、OAuth 2.1認証（RFC 9728/8707/7591対応）、ファイルリンク配信、プラグイン本文の get_kyous へのインライン埋め込みとHTML→テキスト変換、ログ、設定ファイル、ゴールデンとの一致をカバーする（テスト数は `t.Run` のサブテスト宣言の静的計数）。
 
-2026-09-20 に Node.js 実装（旧 `src/mcp`、vitest 28 ファイル）を Go へ移した。旧テストの `describe` → `TestXxx`、`test` → `t.Run("<原文のタイトル>")` で 1:1 に対応し、タイトルの一覧を比べて、移植漏れが 0 件であることを確認してある（意図した例外は [ADR-0631](../../../../documents/adr/0631-mcp-lives-in-gkill-server.md)）。
 
 ## テストフレームワーク
 
@@ -53,7 +52,7 @@ Go `testing` パッケージ（gkill 本体との通信は `mockClient`（`mock_
 | `jsonobj/jsonobj_test.go` | 順序つき JSON（`JSON.stringify` 互換のシリアライズ・undefined の判定用の特別な値・キー順・`\b` `\f` の短い表記）。`func Test` 10本で `t.Run` を使わないので、上の件数には入らない |
 | `stdio_transport_test.go` | stdio のメッセージの区切り方の判定を、データの届き方を固定して確かめる。NDJSON の行のうしろに Content-Length 枠が続き**同じチャンクで届いた**ときに両方処理されること（先に `\r\n\r\n` を探す実装だと行ごと1つのヘッダと見なして両方とも失われる）、区切り方の混在、JSON でもヘッダでもない行を捨てて警告すること、不正な Content-Length の警告 |
 | `stdio_e2e_test.go` | stdio の全体を通したテスト。テストバイナリ自身を子プロセスにして NDJSON と Content-Length の両方の区切り方で initialize → tools/call → ping を通し、stdout に JSON-RPC 以外の行が無いこと・不正な行が stderr に警告されることを固定する |
-| `golden_test.go` | 旧 Node 実装から記録したゴールデン（`testdata/golden/`。要求の一覧 383 件）との**バイト一致**: tools/list（3サーバ）と `schema_revision`、tools/call の応答（stdio / http × 3サーバ）、gkill へ送った要求（パス・クエリ・Cookie・本文）。時刻・UUID・トークンは記録したときと同じ固定値の並び。ゴールデン自身が `jsonobj` で読んで書き直してもバイト単位で変わらないことも固定。ツールを意図して変えたときは `GKILL_MCP_UPDATE_GOLDEN=1 go test ./gkill/mcp/ -run Golden` で Go の出力へ書き直し、`git diff testdata/golden` を読んでからコミットする（Node 実装はもう無いので、以後は前回コミットした Go の出力との回帰検査になる） |
+| `golden_test.go` | コミット済みのゴールデン（`testdata/golden/`。要求の一覧 383 件）との**バイト一致**: tools/list（3サーバ）と `schema_revision`、tools/call の応答（stdio / http × 3サーバ）、gkill へ送った要求（パス・クエリ・Cookie・本文）。時刻・UUID・トークンは記録したときと同じ固定値の並び。ゴールデン自身が `jsonobj` で読んで書き直してもバイト単位で変わらないことも固定。ツールを意図して変えたときは `GKILL_MCP_UPDATE_GOLDEN=1 go test ./gkill/mcp/ -run Golden` で Go の出力へ書き直し、`git diff testdata/golden` を読んでからコミットする |
 
 ### プラグインツール（3サーバ共通）
 
@@ -96,7 +95,7 @@ Go `testing` パッケージ（gkill 本体との通信は `mockClient`（`mock_
 - **Plugin Tools**: `gkill_get_plugin_list` と `include_plugin_content` によるプラグイン本文のインライン埋め込み（並列度・文字数の上限・制限時間・1件の失敗がほかへ影響しないこと）、コンテンツHTMLのテキスト変換
 - **Client / Server / Transport**: gkill との通信（認証、エラーハンドリング、レスポンスパース）、3サーバのディスパッチ、JSON-RPC、stdio のメッセージの区切り方、HTTP の OAuth 2.1 と file-link 配信
 - **Config / Log**: 設定ファイルの生成と優先順位、gkill_log 上のロガーのレベル
-- **Golden**: コミット済みのゴールデンとのバイト一致（tools/list・応答・上流要求。採取時は旧 Node 実装の出力、以後は前回コミットした Go の出力との回帰検査。`GKILL_MCP_UPDATE_GOLDEN=1` の更新経路の自己検査を含む）
+- **Golden**: コミット済みのゴールデンとのバイト一致（tools/list・応答・上流要求。前回コミットした出力との回帰検査。`GKILL_MCP_UPDATE_GOLDEN=1` の更新経路の自己検査を含む）
 
 ## 実装の場所
 

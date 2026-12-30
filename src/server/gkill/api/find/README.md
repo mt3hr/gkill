@@ -69,13 +69,12 @@ Kyou 検索に使用するクエリ構造体と列挙型を定義する。
 ### 削除済みデータ
 
 削除済みを含めたいときは `IncludeDeletedData` を使う。
-かつて `IsDeleted` / `HideTimeIsTags` という「定義だけあって参照されない」フィールドがあったが、
-送っているクライアントが実在しなかったため 2026-08-24 に削除した。
-MCP でも使えるキーから外してあるので、送ると未知キーとしてエラーになる（エラーを出さずに無視されるより気付ける）。
+`IsDeleted` / `HideTimeIsTags` というフィールドは無い。MCP から送ると未知キーとしてエラーになる
+（エラーを出さずに無視されるより気付ける。[ADR-0111](../../../../../documents/adr/0111-drop-never-implemented-query-fields.md)）。
 
 ### 旧形式からの移行
 
-かつては `UseXxx: true` フラグでフィルタグループを有効化する設計だった。
+旧形式の JSON は、`use_*` フラグでフィルタグループを有効化する。
 `MigrateLegacyFindQueryJSON`（`find_query_legacy_json.go`）が旧形式 JSON を新形式へ書き換える
 （`use_X=false`→値をnull化、`use_X=true`→値維持・null/欠落配列は `[]` を補う、最後に `use_*` キー除去。何度かけても同じ結果になる）。
 `share_kyou_info.db` の共有クエリは、`migrate` サブコマンドのスキーマ移行（1.0.0→1.1.0。`dao/migration` の最初の手順）がこれを適用する（ADR-0224）。

@@ -19,8 +19,8 @@ gkill の API を MCP サーバとして公開します。MCP サーバは **`gk
 警告された名前を `query.reps` に指定し直すと、利用可能な場所まで検索対象から外れて0件に見えるため、
 復旧するまではその名前を検索条件に入れません。この警告は通常検索・`count_only`・`group_by` のどれでも同じです。
 
-2026-09-20 に Node.js 実装（旧 `src/mcp`）を Go へ移しました。tools/list と tools/call の応答は旧実装とバイト単位で一致します
-（`testdata/golden/` に旧実装から採取したゴールデンがあり、`golden_test.go` が固定します。経緯は [ADR-0631](../../../../documents/adr/0631-mcp-lives-in-gkill-server.md)）。
+tools/list と tools/call の応答は、`testdata/golden/` のゴールデンとバイト単位で一致することを
+`golden_test.go` が固定します（[ADR-0631](../../../../documents/adr/0631-mcp-lives-in-gkill-server.md)）。
 
 ### ファイル構成
 
@@ -178,7 +178,7 @@ HTTPモードではOAuth 2.1が常に有効です。MCP仕様に準拠し、Chat
 - アクセストークン有効期間: 1時間（インメモリ、再起動で消失→リフレッシュトークンで再発行）
 - リフレッシュトークン有効期間: 30日（ローテーション方式）
 - トークンは認可時の gkill のセッションにひも付く。gkill のセッション（ログインから30日）が切れると、`/mcp` は 401 `invalid_token` を返し、そのセッションのトークンを全部破棄する。クライアントは更新も `invalid_grant` で拒否され、認可（ログイン画面）からやり直す（[ADR-0639](../../../../documents/adr/0639-expired-gkill-session-asks-oauth-client-to-reauthorize.md)）
-- リフレッシュトークンとDCRクライアント登録は `$GKILL_HOME/configs/mcp_oauth_<kind>_state.json`（read / write / readwrite ごと）に自動保存（書式は旧 Node 実装と互換。移行時に再認証は不要）。サーバー再起動後も再認証不要
+- リフレッシュトークンとDCRクライアント登録は `$GKILL_HOME/configs/mcp_oauth_<kind>_state.json`（read / write / readwrite ごと）に自動保存。サーバー再起動後も再認証不要
 
 #### 動作確認（curl）
 ```bash
@@ -326,7 +326,7 @@ Write専用サーバにはRead便利ツール9つ（`gkill_status`, `gkill_get_m
 
 ##### 更新系の引数
 
-`gkill_update_*` は **patch セマンティクス**で、`id` 以外はすべて省略可能です。送らなかった項目は現在値のまま残ります。スキーマの `required` も `["id"]` だけです（以前は `title` などを要求しており、スキーマに従って推測値を送ると既存の値を意図せず上書きしていました）。
+`gkill_update_*` は **patch セマンティクス**で、`id` 以外はすべて省略可能です。送らなかった項目は現在値のまま残ります。スキーマの `required` も `["id"]` だけです（ほかの項目まで必須にすると、AI がスキーマに従って推測値を送り、既存の値を意図せず上書きします）。
 
 `gkill_update_timeis` の `end_time` および `gkill_update_mi` / `gkill_update_mirekyou` の `limit_time` / `estimate_start_time` / `estimate_end_time` は3値です — 省略で現状維持、日時指定で設定、**`null` でその日時をクリア**（TimeIs なら進行中へ差し戻し、タスクなら締切・見積を解除）。省略が現状維持である以上、日時を消す手段は `null` だけです。
 
@@ -348,7 +348,7 @@ Write専用サーバにはRead便利ツール9つ（`gkill_status`, `gkill_get_m
 
 プラグインKyou（Claude Code / Claude.ai / ChatGPT / Codex / Antigravity / Gemini の会話ログ等、`payload.kind: "plugin"` の記録）の**本文はgkillのDBに保存されていない**。プラグインプロセスが持っていて、コンテンツHTMLとして取り出すしかない（一方 `provides` で組み込み型を返す Fitbit / ArchivedGit / VRChat 等は組み込みの `payload.kind` に中身が直接入るため `include_plugin_content` は不要）。
 
-かつては1件ずつ取る `gkill_get_plugin_content` ツールを用意していたが、N件読むのにツール呼び出しがN+1回必要になり、そのたびにLLMのターンを消費して非効率だったため廃止した。いまは `gkill_get_kyous` に **`include_plugin_content: true`** を渡すと、検索結果のプラグインペイロードに本文が直接入る。
+`gkill_get_kyous` に **`include_plugin_content: true`** を渡すと、検索結果のプラグインペイロードに本文が直接入る。1件ずつ取るツールは、N件読むのにツール呼び出しがN+1回必要になるので用意していない（[ADR-0602](../../../../documents/adr/0602-mcp-inline-plugin-content.md)）。
 
 導線は次の2ステップ:
 

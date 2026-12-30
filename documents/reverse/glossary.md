@@ -59,7 +59,7 @@ gkill で使われる独自用語・略称・概念の定義集。
 | **Mi** | タスク | `/mi` | タスク管理画面。ボード形式で Mi を表示し、チェック状態のフィルタ・ソート・共有機能を提供 | — |
 | **Kyou** | 記録 | `/kyou` | 1件の記録の詳細を表示する画面 | — |
 | **Mkfl** | 打刻メモ帳 | `/mkfl` | 上半分がメモ帳（KFTL の入力欄）、下半分が実行中の打刻（TimeIs）の一覧になっている画面 | Master Key Fairy Lifelogger。記録導線を「あける」鍵開けの妖精 |
-| **Playing** | 実行中 | `/playing` | 稼働中の TimeIs（`EndTime` が null）を一覧表示する画面。状況キーワードやタグで絞り込み可能。**かつて `plaing` と綴っていたが 2026-09-08 に `playing` へリネームした**（下記参照） | 旧綴り `plaing` は Playing と Plain のミックス造語だった <!-- retired-spelling-ok --> |
+| **Playing** | 実行中 | `/playing` | 稼働中の TimeIs（`EndTime` が null）を一覧表示する画面。状況キーワードやタグで絞り込み可能 | — |
 | **Dashboard** | ダッシュボード | `/dashboard` | 特定日の記録を俯瞰する日次サマリー画面。DnoteView・GPSLogMap・KyouListView（MI一覧）を1画面に集約し、日付ナビゲーションで過去日のデータも確認できる | — |
 | **Rudbeckia** | ポート | `/rudbeckia` | 4画面（ライフログ・タスク・ダッシュボード・実行中）をフローティングウィンドウとして並べて開ける単一画面 | 植物ルドベキア |
 | **SimpleRecordView** | 記録ビュー | `/simple_record_view` | 1列の一覧とカレンダー、キーワード・記録分類・タグの検索条件だけに絞った閲覧画面。新しいアカウントが最初に開く。デフォルトの画面が記録ビューの状態を「シンプル表示」、それ以外を「詳細表示」と呼ぶ（[ADR-0423](../adr/0423-simple-record-view-is-a-separate-implementation.md)） | — |
@@ -243,8 +243,7 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 | `plaing` / `Plaing` | playing | **リネーム済み**（2026-09-08、[ADR-0806](../adr/0806-fix-spellings-instead-of-freezing.md)）。互換は残していない。旧綴りが追跡ファイルに再び現れると `npm run verify_docs` が失敗する <!-- retired-spelling-ok --> |
 | `agregate` | aggregate | **リネーム済み**。読み込み互換も撤去済み |
 
-かつては「永続データまたは外部との取り決めに使われている綴りは凍結する」という判定基準を採っており、
-`plaing` はその第1号だった（[ADR-0802](../adr/0802-freeze-plaing-spelling.md)。ADR-0806 が置き換え）。
+綴りを凍結しない理由は [ADR-0806](../adr/0806-fix-spellings-instead-of-freezing.md) にある。
 
 ## 10. 主要ファイルパス相互参照
 

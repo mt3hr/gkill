@@ -37,9 +37,9 @@ xxx-view-emits.ts     # Emits 定義
 
 ### イベント中継は `v-on="crudRelayHandlers"` に統一
 
-Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_open_rykv_dialog` など）は、子から親へそのまま渡すだけの中継が大半を占める。以前は各 View / Dialog が `@deleted_kyou="..."` を手書きで羅列しており、約63箇所で取りこぼしが起きていた（大半が `requested_open_rykv_dialog`）。
+Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_open_rykv_dialog` など）は、子から親へそのまま渡すだけの中継が大半を占める。各 View / Dialog が `@deleted_kyou="..."` を手書きで羅列すると、イベントを増やしたときに取りこぼしが起きる。
 
-現在は `classes/kyou-view-relay.ts` の `build_kyou_view_relay(emits)` / `build_kyou_dialog_relay(emits)` でハンドラ一式を1箇所で生成し、テンプレート側は
+そこで `classes/kyou-view-relay.ts` の `build_kyou_view_relay(emits)` / `build_kyou_dialog_relay(emits)` でハンドラ一式を1箇所で生成し、テンプレート側は
 
 ```vue
 <KyouView … v-on="crudRelayHandlers" />

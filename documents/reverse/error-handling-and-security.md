@@ -30,7 +30,7 @@ type GkillMessage struct {
   （400/401/403/404/409/413/429/500）
 - 詳細は下の「1.3 HTTPステータスコードの使い分け」
 
-> **成功時の `errors` / `messages` は `[]` で返る**（2026-09-15、[ADR-0710](../adr/0710-error-kind-and-reason-on-the-wire.md)）。レスポンス構造体の型は `message.GkillErrors` / `message.GkillMessages`（名前付きスライス）で、`MarshalJSON` が nil を `[]` にする。それ以前は `[]*message.GkillError` に `omitempty` が無く、ハンドラが失敗時だけ `append` するので成功時は `null` だった。クライアントの `res.errors ?? []` / `if (res.errors && res.errors.length !== 0)` のガード（約180箇所）は**残してある** —— SW キャッシュに残った古い応答や古いサーバとの組み合わせでは今も `null` が来うる。
+> **成功時の `errors` / `messages` は `[]` で返る**（[ADR-0710](../adr/0710-error-kind-and-reason-on-the-wire.md)）。レスポンス構造体の型は `message.GkillErrors` / `message.GkillMessages`（名前付きスライス）で、`MarshalJSON` が nil を `[]` にする。クライアントの `res.errors ?? []` / `if (res.errors && res.errors.length !== 0)` のガード（約180箇所）は**残してある** —— SW キャッシュに残った古い応答や古いサーバとの組み合わせでは今も `null` が来うる。
 
 #### `error_kind`（誰の問題か）と `reason`（何が起きたか）
 
@@ -43,7 +43,7 @@ type GkillMessage struct {
 
 ### 1.2 エラーコード体系
 
-エラーコードは `ERR??????`（6桁数字）形式で、`src/server/gkill/api/message/error_codes.go` に定数として定義されている。合計 **441件** のエラーコードが存在する（ERR000001〜ERR000482、欠番41。うち37は存在しないエンドポイントのコードを 2026-09-14 に削除したもの — [ADR-0709](../adr/0709-api-route-table-single-source.md)）。クライアントだけで発生するエラーには別系統の `ERR9xxxxx` を割り当てている（3.6 参照）。
+エラーコードは `ERR??????`（6桁数字）形式で、`src/server/gkill/api/message/error_codes.go` に定数として定義されている。合計 **441件** のエラーコードが存在する（ERR000001〜ERR000482、欠番41。うち37は存在しないエンドポイントのコードを削除したもの — [ADR-0709](../adr/0709-api-route-table-single-source.md)）。クライアントだけで発生するエラーには別系統の `ERR9xxxxx` を割り当てている（3.6 参照）。
 
 ```bash
 # 数え直すとき
@@ -95,7 +95,7 @@ grep -oE 'ERR[0-9]{6}' src/server/gkill/api/message/error_codes.go | sort -u | w
 | `ERR000418` | ReadRequestBodyError | 認証系ミドルウェアの先読みでのリクエストボディ読み取り失敗（上限超過以外、500） |
 | `ERR000419` | CommitTxRolledBackError | `/api/commit_tx` の確定（temp rep → 実 rep の1つの SQLite トランザクション）が失敗して ROLLBACK した（500）。**実 rep には何も書かれておらず**、temp rep の行は残るので再 commit / discard できる（[ADR-0219](../adr/0219-commit-tx-is-one-sqlite-transaction.md)） |
 | `ERR000420`〜`ERR000421` | InvalidParseKFTLTextRequestDataError / ParseKFTLTextError | `/api/parse_kftl_text` のリクエスト JSON が読めない（400）/ 解析がサーバ側の理由で失敗した（500）。利用者の書き間違いはエラーではなく応答の `invalid_lines` に載る |
-| `ERR000422` | WriteRepMissingError | その種別の書き込み先 rep が未設定のまま追加・更新した。500 だが `error_kind` は `config`、`reason` は `write_rep_missing`（設定→保存先で直せる）。2026-09-15 まで tx を使わない `add_*` は nil ポインタ参照で panic し「内部エラーが発生しました」だけが出ていた |
+| `ERR000422` | WriteRepMissingError | その種別の書き込み先 rep が未設定のまま追加・更新した。500 だが `error_kind` は `config`、`reason` は `write_rep_missing`（設定→保存先で直せる） |
 | `ERR000423` | SubmitKFTLTextIdempotencyKeyConflictError | `/api/submit_kftl_text` の再送キー（`idempotency_key`）を別の本文で使い回した（409）。同じキー・同じ本文なら元の `created[]` を `replayed:true` で返し、本文のハッシュ値が違えば何も書かずにこのコードで返す |
 | `ERR000424`〜`ERR000429` | InvalidGetSkillListRequestDataError 〜 InvalidDeleteSkillRequestDataError | スキル API 6本（`get_skill_list` / `get_skill` / `download_skill` / `upload_skill` / `write_skill_file` / `delete_skill`）のリクエスト JSON が読めない（400）。`upload_skill` は `zip_base64` がデコードできない場合もこれ |
 | `ERR000430`〜`ERR000431` | SkillNotFoundError / SkillFileNotFoundError | 指定の名前のスキルが無い / スキルの中に指定のファイルが無い（404）。保存層は `fs.ErrNotExist` を包まず判定用のエラー（`skills.ErrSkillNotFound` / `skills.ErrFileNotFound`）で返す —— 包むと `reason` が `storage_unavailable` になり、404 に誤った理由が付く |
@@ -323,8 +323,7 @@ Argon2id化によりDBを読んでもログインはできないため、これ�
 
 **スキーマ1.0.0からの移行:**
 
-1.0.0では `ACCOUNT.PASSWORD_SHA256` に無塩SHA-256をそのまま保持していた。つまり
-DBの値がそのままログインに使える状態で、`update_cache` サブコマンドが実際にそうしていた。
+1.0.0の `ACCOUNT.PASSWORD_SHA256` は無塩SHA-256そのもので、DBの値がそのままログインに使える。
 1.1.0への移行（`account_dao_sqlite3_impl.go` の `migrateAccountSchemaFrom100`）は単一トランザクションで
 
 1. `PASSWORD_SHA256` を `PASSWORD_HASH` にリネーム
@@ -561,7 +560,7 @@ Wear OS companion アプリの gkill サーバー接続は、デフォルトで�
 
 ### 2.15 Android 版のデータの保存先（共有ストレージ）
 
-Android APK 同梱の gkill_server はデータの保存先（`--gkill_home_dir`）を共有ストレージの `/sdcard/gkill` に置く（`MainActivity.kt` の `GKILL_HOME`。2026-08-03 にアプリ専用領域 `filesDir/gkill` へ移したが、2026-09-24 に戻した）。ここには全記録のデータベースに加えて、パスワードハッシュとリセットトークンを持つアカウント DB、ログ、TLS の証明書と秘密鍵（`/sdcard/gkill/tls/`）が入る。**共有ストレージなので、全ファイルアクセス権を持つ他のアプリ・USB/MTP 接続・ファイラーアプリのいずれからも中身が読める。** マニフェスト（`AndroidManifest.xml`）の `allowBackup="false"` はこの保存先には働かない。
+Android APK 同梱の gkill_server はデータの保存先（`--gkill_home_dir`）を共有ストレージの `/sdcard/gkill` に置く（`MainActivity.kt` の `GKILL_HOME`。アプリ専用領域に置かない理由は [ADR-1105](../adr/1105-android-home-back-to-sdcard-and-gate-on-storage-access.md)）。ここには全記録のデータベースに加えて、パスワードハッシュとリセットトークンを持つアカウント DB、ログ、TLS の証明書と秘密鍵（`/sdcard/gkill/tls/`）が入る。**共有ストレージなので、全ファイルアクセス権を持つ他のアプリ・USB/MTP 接続・ファイラーアプリのいずれからも中身が読める。** マニフェスト（`AndroidManifest.xml`）の `allowBackup="false"` はこの保存先には働かない。
 
 承知のうえで戻しており、そのときに受け入れた条件は次のとおり（却下案と経緯は [ADR-1105](../adr/1105-android-home-back-to-sdcard-and-gate-on-storage-access.md)）。
 
@@ -587,7 +586,7 @@ Android APK 同梱の gkill_server はデータの保存先（`--gkill_home_dir`
 
 #### 3.1.1 エラー / メッセージの表示（フィード）
 
-表示は `src/client/classes/use-gkill-message-feed.ts`（モジュール単位のシングルトン）と `src/client/pages/views/gkill-message-feed-view.vue` の1組（2026-09-15、[ADR-0411](../adr/0411-error-feed-stays-until-closed.md)）。それ以前は 16 本の `use-*-page.ts` と 15 本の `*-page.vue` に同型のコピーがあり、サーバ由来のエラーは JSON に `show_keep` が無いので「閉じられない・2.5秒で消える」だった。
+表示は `src/client/classes/use-gkill-message-feed.ts`（モジュール単位のシングルトン）と `src/client/pages/views/gkill-message-feed-view.vue` の1組（[ADR-0411](../adr/0411-error-feed-stays-until-closed.md)）。
 
 - **エラーと `level: warning` のメッセージは閉じるまで残る。自動で消えるのは info（2.5秒）だけ**
 - 同じ code + 本文の連続は1枚にまとめて `×N`

@@ -453,7 +453,7 @@ MiReKyou はタイトルを持たないため、対象 Kyou が削除される�
 Kyou を削除すると、付随する Tag / Text / Notification と、それを参照している ReKyou / MiReKyou も
 まとめて論理削除する。処理はサーバの1実装（`/api/delete_kyou_cascade` → `usecase.DeleteKyouCascade`）で、画面の削除確認ダイアログ
 （`classes/cascade-delete-kyou.ts` は API を1回呼ぶだけ）と MCP の `gkill_delete_kyou`（デフォルトで連鎖）が同じものを使う
-（[ADR-0636](../adr/0636-cascade-delete-on-the-server.md)。以前は画面の TypeScript だけが連鎖させ、MCP は対象1件だけを消していた）。
+（[ADR-0636](../adr/0636-cascade-delete-on-the-server.md)）。
 確認ダイアログは開いたときに `/api/get_delete_kyou_cascade_targets` を呼び、同じ探索の結果（消えるもの）を一覧で見せる。調べている間は「削除」を押せない
 （[ADR-0721](../adr/0721-list-cascade-targets-before-delete.md)）。
 **探索（read）と削除（write）を完全に分ける**のが要点で、検索は参照先が削除済みの ReKyou を結果から外すため、先に消してしまうと参照元を探せなくなる。
@@ -489,10 +489,10 @@ flowchart TD
     Emit --> Close([finally でダイアログを閉じる])
 ```
 
-**逆引きはサーバの中で行う**ので、以前の TypeScript 実装が気にしていた Service Worker のキャッシュ（`force_reget`）は関係しない。
+**逆引きはサーバの中で行う**ので、Service Worker のキャッシュ（`force_reget`）は関係しない。
 画面は成功後に `deleted` の全 id のキャッシュを破棄する。
 
-**全件を1つの tx_id で積み、commit_tx で確定する**（2026-09-15、[ADR-0410](../adr/0410-bundle-multi-write-operations-in-tx.md)）。
+**全件を1つの tx_id で積み、commit_tx で確定する**（[ADR-0410](../adr/0410-bundle-multi-write-operations-in-tx.md)）。
 commit_tx は1つの SQLite トランザクション（[ADR-0219](../adr/0219-commit-tx-is-one-sqlite-transaction.md)）なので、
 全部消えるか何も消えないかのどちらか。1本でも積めなければ DiscardTx して `ERR000447` を返し、画面は行をすべて残す
 （想定外の失敗は画面側で `ERR900094 cascade_delete_failed`）。探索に失敗したときも1本も積まない。

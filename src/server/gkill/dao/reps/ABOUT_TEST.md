@@ -187,16 +187,16 @@ stdio の改行区切りJSONで会話する。ここが正しく動かないと
 - **順番待ちが呼び出し元の期限で終わってもビジー**（`TestAcquireCallSlot_DeadlineWhileQueuedIsBusy`）:
   待ちの上限は呼び出し元の残り時間にそろえるので、上限タイマーと期限がほぼ同時に切れる。
   期限の側が選ばれても `ErrPluginBusy` になり、キャンセルは `context.Canceled` のまま返ること。
-  以前は負荷が高いときだけErrPluginBusy ではない通常の期限切れが返り、フルスイートの中でだけ上の順番待ちのテストが失敗していた
+  ここで通常の期限切れを返すと、負荷が高いとき（フルスイートの中など）だけ上の順番待ちのテストが失敗する
 
 ### `gkill_repositories_test.go`（最新版アドレスキャッシュの排他制御）
 
 `GkillRepositories` はユーザ+デバイス単位で共有され、検索（`FindKyous`）と
 追加/更新（`usecase`, `handle_commit_tx`）の両方から同時に触られる。
-最新版アドレスの map をロックなしでそのまま公開していたころは、
+最新版アドレスの map をロックなしでそのまま公開すると、
 「rykv の自動更新中に KFTL で投稿する」「タブを2枚開く」だけで
 `concurrent map read and map write` が起き、recover できない fatal error で
-サーバプロセスごと異常終了していた。
+サーバプロセスごと異常終了する。
 
 **`go test -race` で検出させることを狙ったテスト**なので、
 通常実行で問題なく通ったことは正常性の証明にならない。

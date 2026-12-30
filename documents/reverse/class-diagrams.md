@@ -738,9 +738,8 @@ classDiagram
 
 ## 6. Dnote 集計システム（TypeScript フロントエンド）
 
-> **綴りについて:** かつては `Agregate*`（`DnoteAgregateTarget` 等）という誤綴りだったが、現在は `Aggregate*` に統一済み（`DnoteAggregateTarget`, `AggregateAverageKCNumValue` 等）。
-> 型判別文字列は `ApplicationConfig.dnote_json_data` に保存されるため、リネーム時は保存済みデータの移行が必須
-> （辞書に無い `type` は例外になり Dnote 画面が描画不能になる）。旧綴りのデータは移行済み。
+> **型の名前を変えるとき:** 型判別文字列は `ApplicationConfig.dnote_json_data` に保存されるため、保存済みデータの移行が必須
+> （辞書に無い `type` は例外になり Dnote 画面が描画不能になる）。
 > 詳細は [`src/client/classes/dnote/README.md`](../../src/client/classes/dnote/README.md)。
 
 ```mermaid

@@ -201,7 +201,7 @@ MCP 向けの利用者ごとのスキル（`SKILL.md` と付属ファイル。[A
 
 ### ダイアログ アクセシビリティ
 
-125ダイアログ中124件が `useFloatingDialog()` Composition関数（`src/client/classes/use-floating-dialog.ts`）を共有し、以下のアクセシビリティ機能を提供する（`plugin-config-dialog.vue` も `useFloatingDialog()` へ統一済み）:
+125ダイアログ中124件が `useFloatingDialog()` Composition関数（`src/client/classes/use-floating-dialog.ts`）を共有し、以下のアクセシビリティ機能を提供する:
 
 | 機能 | 説明 |
 |------|------|
@@ -213,7 +213,7 @@ MCP 向けの利用者ごとのスキル（`SKILL.md` と付属ファイル。[A
 
 **ヘッダのタイトル欄は空、名前は本文の先頭に**（利用者の指定）: `.gkill-floating-dialog__title` は全ダイアログで空にそろえ、見せたい名前（スキル名・記録の種別など）は本文（`.gkill-floating-dialog__body`）の先頭に置く。新しいダイアログは既存のものをコピーして作るので、1本に中身を入れると以後のダイアログにも広がる（スキル閲覧ダイアログ `browse-skill-files-dialog.vue` だけがスキル名を出していた）。`convention-source-scan.test.ts` の「ダイアログのヘッダのタイトル欄を空にしている」が `pages/dialogs/*.vue` をスキャンして確かめる（タイトル欄を100本以上検出できたことも確かめる。1本も検出できないと「違反なし」で成功してしまうため）。上の `aria-labelledby` が本文の最初の見出しをダイアログの名前にするので、**ダイアログの中の節見出しを h タグにしない**（設定の「検索条件」ダイアログの3セクションは `div.text-subtitle-1`。§11）。
 
-※ フォーカストラップ（Tab循環）とフォーカス復帰は v1.1.0 で削除されたまま。自動フォーカスのみ復活させた。
+※ フォーカストラップ（Tab / Shift+Tab の循環）と、閉じたときに元の要素へ戻すフォーカス復帰は行わない。
 
 ### ダイアログの重なり順
 
@@ -610,7 +610,7 @@ multipart POST がもう一度届く。届く内容が同一なので、再配�
 
 定義: `src/client/pages/dialogs/edit-saved-find-query-dialog.vue` / `edit-saved-find-query-dialog-props.ts` / `edit-saved-find-query-dialog-emits.ts` / `src/client/classes/use-edit-saved-find-query-dialog.ts`
 
-検索条件にかかわる設定を1か所に集めたダイアログ（2026-09 までは「検索条件」「実行中」「ダッシュボード」の3つの別々のダイアログだった）。
+検索条件にかかわる設定（検索条件・実行中・ダッシュボード）を1か所に集めたダイアログ。
 見出し付きの3セクションを縦に並べ、適用・キャンセルは1組。見出しは h タグにしない（`useFloatingDialog` が本文の最初の見出しをダイアログの名前にするため）。
 
 | セクション | 設定項目 | 編集先 |
@@ -744,13 +744,13 @@ KFTL テキストエリアに内容がある状態でページ離脱しようと
 
 27個の `*-context-menu.vue` は位置を自前で計算しない。共通 composable が返す `menu_target`（`[clientX, clientY]`）を `<v-menu v-model="is_show" :target="menu_target" location="bottom start">` に渡し、Vuetify の connected location strategy に任せる。メニューの実寸を測ったうえで、はみ出す方向へ flip / shift される。
 
-以前は各 composable が `left: min(innerWidth - 130, x)` / `top: min(max(50, innerHeight - (8 + 48 * 項目数)), y)` を25箇所にコピペしていた。幅130px は実際のリスト幅（実測79px）と無関係で、高さの項目数はテンプレートと手動で同期する不文律だったため、構成ツリー系（`*-struct-context-menu`）は実項目5個に対して `48 * 2` のまま下端ではみ出していた。またこのスタイル文字列は `{ }` で囲まれていたため Vue の `parseStringStyle` が `position: absolute` を捨てており、`.v-overlay`（`position: fixed`）の `left` / `top` だけが有効な状態だった。
+composable の側で `left` / `top` を計算すると、リストの幅と項目数をテンプレートに合わせて手動で直し続けることになり、合わなくなった画面のメニューが下端からはみ出す（[ADR-0409](../adr/0409-context-menu-position-by-vuetify.md)）。
 
 `.gkill_context_menu_list { max-height: 70vh; overflow-y: scroll }`（`App.vue`）は残す。極端に項目が多いメニューの高さ上限として機能し、Vuetify はその上限込みの実高さに対して配置する。
 
 ### 並べ替え D&D の挿入線（`drag-drop-indicator.ts`）
 
-並べ替えのドラッグ＆ドロップ（設定の構造ツリー6種 `use-foldable-struct.ts`、集計ビューの項目 `use-dnote-item-view.ts` / `use-dnote-item-list-view.ts` / `use-dnote-item-table-view.ts`、関連情報の編集画面 `use-ryuu-item-view.ts`）は、`classes/drag-drop-indicator.ts` で「どこに入るか」の線を出す。以前はドラッグ中の見た目がブラウザ標準の半透明の像だけで、どこに入るのか分からなかった（利用者報告）。
+並べ替えのドラッグ＆ドロップ（設定の構造ツリー6種 `use-foldable-struct.ts`、集計ビューの項目 `use-dnote-item-view.ts` / `use-dnote-item-list-view.ts` / `use-dnote-item-table-view.ts`、関連情報の編集画面 `use-ryuu-item-view.ts`）は、`classes/drag-drop-indicator.ts` で「どこに入るか」の線を出す。ブラウザ標準の半透明の像だけでは、どこに入るのか分からないため。
 
 | 関数 | 役割 |
 |---|---|
@@ -760,7 +760,7 @@ KFTL テキストエリアに内容がある状態でページ離脱しようと
 | `is_inside_drag_source(el)` | 自分自身とその子孫には線を出さない（フォルダを自分の子孫へは入れられない） |
 | `is_leaving_element(e)` / `has_drag_type(e, type)` | `dragleave` が本当に外へ出たか／ドラッグ中の物がこの並べ替えのものか（`dragover` では `dataTransfer` の中身を読めないので種類 `gkill_struct_obj_json` / `gkill_dnote_item_id` / `gkill_ryuu_query_id` だけを見る） |
 
-- **`dragover` の線と `drop` の挿入先を同じ判定で決める。** 両方が `decide_drop_position` を通る。構造ツリーは `resolve_drop_position` が行の見出し `.foldable_struct_header` の矩形で測る（開いたフォルダの `tr` は子孫の行まで含んだ高さなので、`tr` 全体で測ると3分割の境界が下へずれる）。以前は `drop` だけが `offsetY`（ポインタの下の一番内側の要素からの距離）と固定の行の高さ 24px で判定していて、線は下なのに上に入ることがあった
+- **`dragover` の線と `drop` の挿入先を同じ判定で決める。** 両方が `decide_drop_position` を通る。構造ツリーは `resolve_drop_position` が行の見出し `.foldable_struct_header` の矩形で測る（開いたフォルダの `tr` は子孫の行まで含んだ高さなので、`tr` 全体で測ると3分割の境界が下へずれる）。`drop` だけを `offsetY`（ポインタの下の一番内側の要素からの距離）と固定の行の高さで判定すると、線は下なのに上に入ることがある
 - **線は常に1本。** 「いま線を出している要素1つ」をモジュール変数に持ち、`show_drop_indicator` は前の線を消してからクラスを付ける。構造ツリーは数百ノードを再帰で描くので、リアクティブな状態を全ノードへ配らない。見た目は `App.vue` の `.gkill-drop-before` / `.gkill-drop-after`（inset の `box-shadow` で上辺・下辺に線。行の高さを動かさない）と `.gkill-drop-inside`（見出しを塗って枠で囲む）。`tr` の `box-shadow` / `opacity` を描かないブラウザがあるので、`tr` に付いたときは直下の `td` に描く
 - **ドラッグを始めた要素は次のタスクで半透明にする。** `begin_drag_source` は `gkill-drag-source`（`opacity: 0.45`）を `setTimeout(…, 0)` で付ける。ドラッグ中に表示される画像は `dragstart` の時点の見た目から作られるので、同期で付けるとその画像まで薄くなる
 - **後始末は window の capture で。** 初回に `window` の `drop` / `dragend` を capture で1回だけ登録し、`end_drag()` で線と半透明を消す。ドロップ先がこの仕組みの外でも、Escape やウィンドウの外で取り消しても線が残らない。各行の `@dragleave` / `@dragend` の登録も要る（無いと行の外へ出ても線が残る／取り消しで半透明が残る）
@@ -799,13 +799,13 @@ KFTL テキストエリアに内容がある状態でページ離脱しようと
 rykv・タスクの列、記録ビュー、ダッシュボードは、記録を追加しても再検索しない。追加した記録はその場で列へ加え（`kyou-local-insert.ts` が判定）、
 追加できない（列の条件を判定できない・記録が何行で出るか判定できない・再取得できない）ときは、
 「追加した記録を画面に出すには、再読込してください」の通知（`MSG9000029`、info なので 2.5 秒で消える）を出す。
-以前はその列（ダッシュボードは画面全体）をエラーを出さずに再検索していて、記録を1件足すたびに一覧が空になって待たされた（ADR-0424）。
+自動で再検索すると、記録を1件足すたびに一覧が空になって待たされる（ADR-0424）。
 
 | 決まりごと | 理由 |
 |---|---|
 | 通知は同時に1枚だけにする（モジュールに状態を1つ置く） | 列が複数・ポートで並べた画面・メモ帳構文の複数行で、同じ通知が同時に届く。フィードは info をまとめない |
-| ダッシュボードは Mi リストと Dnote の記録の両方へ追加し、Dnote は手元の記録で集計し直す（300ms まとめる） | 以前は追加のたびにその日の記録を取り直していた |
-| Mi リストのフッタの再読込ボタンを全体の取り直しにつなぐ | 通知が案内している操作。以前は処理がつながっておらず押しても何も起きなかった |
+| ダッシュボードは Mi リストと Dnote の記録の両方へ追加し、Dnote は手元の記録で集計し直す（300ms まとめる） | 追加のたびにその日の記録を取り直さないため |
+| Mi リストのフッタの再読込ボタンを全体の取り直しにつなぐ | 通知が案内している操作。つながないと、押しても何も起きない |
 | 変更バスへの `reload_list` の発行は残す | 実行中（playing）と打刻メモ帳は今までどおり自分で取り直す |
 
 ### 読み込み中表示の遅延（`use-delayed-loading.ts`）

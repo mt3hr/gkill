@@ -349,7 +349,7 @@ type GkillError struct {
 `if err != nil` の中で `GkillError` を組み立てるときは `Cause: err` を付けます（ソーススキャンテストが検査します）。
 `GkillMessage` は `message_code` / `message` / `level`（`info` / `warning`）を持ちます。
 
-- HTTP 200: 正常応答（`errors` は `[]`。2026-09-15 までは `null` だったので、クライアントの `?? []` ガードは残す）
+- HTTP 200: 正常応答（`errors` は `[]`。古い応答・古いサーバでは `null` のことがあるので、クライアントの `?? []` ガードは残す）
 - HTTP 400/401/403/404/409/413/429/500: 失敗。`error_code` から決まる
   （定義元は `src/server/gkill/api/message/http_status.go`、経緯は ADR-0706）
 - ボディの形はステータスによらず同じで、`error_code` は本文にしか入っていない
@@ -623,7 +623,7 @@ gkillはPiniaやVuexを使用せず、**Props/Emit**パターンのみで状態�
 
 ### Kyou削除の連鎖削除
 
-Kyou の削除は Kyou 単体の論理削除ではなく連鎖削除です。処理はサーバの1実装（`/api/delete_kyou_cascade` → `usecase.DeleteKyouCascade`）で、`src/client/classes/cascade-delete-kyou.ts` はそれを1回呼ぶだけです。MCP の `gkill_delete_kyou`（デフォルトで連鎖）も同じ実装を使います（[ADR-0636](../adr/0636-cascade-delete-on-the-server.md)。以前はこのファイルが探索と tx の組み立てを持っていて、MCP は対象1件だけを消していた）。
+Kyou の削除は Kyou 単体の論理削除ではなく連鎖削除です。処理はサーバの1実装（`/api/delete_kyou_cascade` → `usecase.DeleteKyouCascade`）で、`src/client/classes/cascade-delete-kyou.ts` はそれを1回呼ぶだけです。MCP の `gkill_delete_kyou`（デフォルトで連鎖）も同じ実装を使います（[ADR-0636](../adr/0636-cascade-delete-on-the-server.md)）。
 
 1. **探索（readのみ）** — 幅優先でたどります。1件のidにつき付随する Tag / Text / Notification と、そのidを参照する ReKyou / MiReKyou を逆引きし、見つかった ReKyou / MiReKyou をさらにたどります。訪問済みid集合で循環参照を止め、深さ上限は32（`usecase.MaxCascadeDeleteDepth`）。探索が1つでも失敗したら何も書きません。
 2. **削除（write）** — Tag/Text/Notification → ReKyou（深い方から）→ MiReKyou → **最後に Kyou 自身**の順で、全件に同じ `update_time`（現在のバージョンと同じ秒なら1秒進める）と `is_deleted=true` を付けて追加します。

@@ -536,7 +536,6 @@ KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UU
 
 ## 10. 子プロセス
 
-- デスクトップ版（astilectron のウィンドウ）は廃止した（ADR-1008）。
 - **サーバが起動する外部コマンド**: サムネイルと動画は ffmpeg / ffprobe / vips（idf_thumb_file_server.go、idf_video_file_server.go。場所は external_tools が決める: `$GKILL_HOME/tools/` → PATH）、
   ファイル・フォルダを開くのはサーバ設定のコマンド（handle_open_file.go、handle_open_directory.go）、Android の `getprop`（§5）。
 

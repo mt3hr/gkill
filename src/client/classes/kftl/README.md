@@ -10,8 +10,7 @@ KFTL（gkill 独自テキストフォーマット）の本文を行に分類し�
 判定と書き込みはサーバの Go 実装（`src/server/gkill/api/kftl/`）だけが持ち、Web は
 `/api/parse_kftl_text`（解析のみ）の応答で「誤りのある行」をピンクに塗り、未知タグ・未知ボード名の
 確認に使い、`/api/submit_kftl_text` で書く（[ADR-0507](../../../../documents/adr/0507-kftl-single-implementation-on-server.md)）。
-2026-09-15 までは TS 側にも解釈と `add_*` API への fan-out があり、Go だけに入った修正が
-Web に届かないまま残る事故（`/mood` 単独で気分0が書かれる等）を繰り返していた。
+TS 側にも解釈と書き込みを持たせると、Go だけに入った修正が Web に届かないまま残る。
 
 日本語プレフィックス（`。` `ーー` `ーみ` 等、i18n キー経由）に加えて、非日本語ロケール向けの
 **ASCII プレフィックス**（`#` `--` `~~` `/mi` `/mood` `/expense` `/num` `/url` `/start` `/end` `/timeis`

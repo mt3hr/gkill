@@ -33,7 +33,7 @@ Go `testing` パッケージ
   分岐するので、具体的なペイロードがそのままネストして出ることを確認する
 - **応答の `Errors` / `Messages` の型** (`TestResponseErrorAndMessageFieldsUseNamedSliceTypes`)
   成功時に `errors: []` / `messages: []` を返すのは名前付きスライス型の `MarshalJSON` が nil を `[]` に揃えるからで
-  （2026-09-15 まで null だった。ADR-0710・外部レビュー #8）、ただの `[]*message.GkillError` で書いた応答型だけが
+  （ADR-0710）、ただの `[]*message.GkillError` で書いた応答型だけが
   `errors: null` へ気づかないうちに戻る。コンパイルもキー名のテストも通るので、型をソーススキャンで確かめる
 - **`ShouldIncludeTimeIs`** — `is_include_timeis` が未指定 / true / false の三値。
   `*bool` にしているのは「未指定なら true」を表すためで、

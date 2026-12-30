@@ -287,7 +287,7 @@ src/wear_os/
 
 ### src/server/gkill/mcp/ — MCPサーバー
 
-AI連携用のMCP（Model Context Protocol）サーバーです。`gkill_server mcp --kind <kind>` サブコマンド（`src/server/gkill/main/common/mcp.go` が登録）で起動し、起動中の gkill_server への HTTP クライアントとして動きます。2026-09-20 に Node.js 実装から Go へ移しました（[ADR-0631](../adr/0631-mcp-lives-in-gkill-server.md)）。
+AI連携用のMCP（Model Context Protocol）サーバーです。`gkill_server mcp --kind <kind>` サブコマンド（`src/server/gkill/main/common/mcp.go` が登録）で起動し、起動中の gkill_server への HTTP クライアントとして動きます（[ADR-0631](../adr/0631-mcp-lives-in-gkill-server.md)）。
 
 ```
 src/server/gkill/mcp/
@@ -298,7 +298,7 @@ src/server/gkill/mcp/
 ├── config.go                  # 設定ファイル gkill_mcp.json の生成・読み込み・優先順位
 ├── jsonobj/                   # 順序つき JSON（JSON.stringify 互換のシリアライズ。応答のバイト一致のため）
 ├── internal/fakegkill/        # テスト用のモック gkill（ゴールデンの採取と再生が共用）
-├── testdata/golden/           # 旧 Node 実装から採ったゴールデン（tools/list・応答・上流要求）
+├── testdata/golden/           # 応答のゴールデン（tools/list・応答・上流要求）
 ├── tool_schema_budget.go/json # tools/list のバイト量の計測と上限
 ├── README.md / ABOUT_TEST.md
 └── （旧 lib/ 相当。ファイル名は旧 *.mjs と 1:1）
@@ -336,8 +336,8 @@ src/server/gkill/mcp/
 ```
 
 3つのサーバファイルは**ツールの取捨選択とディスパッチだけ**を持ち、実装は同じパッケージ直下の
-`read_handlers.go` / `write_handlers.go` / `server_base.go`（旧 Node 実装の `lib/` に相当）にあります。
-以前は3ファイルが同じ処理を丸ごと持っていて（合計4,000行超）、片方だけ直す事故が起きやすい形でした。
+`read_handlers.go` / `write_handlers.go` / `server_base.go` にあります。
+3ファイルのそれぞれに同じ処理を持たせると、片方だけ直す事故が起きやすくなります。
 
 トランスポート: stdio（デフォルト）またはHTTP（OAuth 2.1認証付き）。
 

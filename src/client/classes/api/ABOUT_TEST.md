@@ -47,13 +47,13 @@ Vitest
 クライアント側の `*_address` プロパティと両方向で比較する。
 以下は許容リストに入れてあり、いずれも理由をコード内のコメントに書いている。
 
-- **クライアント専用**: 0件（未使用定義は削除済み）
+- **クライアント専用**: 0件
 - **サーバにしか無い4件（`NON_WEB_CLIENT_ADDRESSES`）** — MCP サーバ専用
   (`/api/get_kyous_mcp`, `/api/get_rep_infos_mcp`, `/api/write_skill_file`)、
   保守用 CLI (`/api/update_cache`)
 
-> 以前は「`login_address` は `/api/login` である」といった個別テストが3本あったが、
-> これは定数を言い換えているだけでズレを検出できないため置き換えた。
+> 「`login_address` は `/api/login` である」といった個別テストは書かない。
+> 定数を言い換えているだけで、ズレを検出できない。
 
 ### `FindKyouQuery`（検索条件）
 

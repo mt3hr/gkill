@@ -29,7 +29,7 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 - **型やコンパイラが保証済みのものは書かない** — `typeof api.foo === 'function'`、コンストラクタで代入したデフォルト値、`instanceof` の確認など。`vue-tsc --build` と Go のコンパイラが既に保証している
 - **同じ経路の繰り返しはテーブル駆動にまとめる** — 例: エンドポイントごとに書かれていた認証エラーテスト48本は、フィクスチャを1回だけ作る `TestAuthMiddleware_RejectsInvalidSession` の96サブテストになった（粒度は `t.Run` で維持、実行時間は約40秒短縮）
 - **手書きの一覧はソースから機械的に導出する** — 例: エラーコードの重複チェックは、手書きした29個だけでなく `go/parser` で読み取った全定数（導入時406個。定数を足せば対象も自動で増える）が対象になった
-- **条件で包んで「気づかないうちに成功する」テストを作らない** — E2E の `if (await x.count() > 0) { ...本体... }` は、要素が見つからないと何も検証せずパスする。移行は完了しており、`eslint.config.js` の `playwright/no-conditional-in-test` / `no-wait-for-timeout` は**全 spec に error** で適用される（免除リストは無い）
+- **条件で包んで「気づかないうちに成功する」テストを作らない** — E2E の `if (await x.count() > 0) { ...本体... }` は、要素が見つからないと何も検証せずパスする。`eslint.config.js` の `playwright/no-conditional-in-test` / `no-wait-for-timeout` は**全 spec に error** で適用される（免除リストは無い）
 
 <details>
 <summary>カウント方法（再現手順）</summary>
@@ -89,7 +89,7 @@ npm run verify_docs -- --list
 | `server/gkill/usecase/` | [server/gkill/usecase/ABOUT_TEST.md](server/gkill/usecase/ABOUT_TEST.md) | ビジネスロジック層（ハンドラ経由で33〜50%到達） |
 | `server/gkill/dvnf/` | [server/gkill/dvnf/ABOUT_TEST.md](server/gkill/dvnf/ABOUT_TEST.md) | DVNF ファイル管理 |
 | `server/gkill/main/` | [server/gkill/main/ABOUT_TEST.md](server/gkill/main/ABOUT_TEST.md) | CLI エントリポイント |
-| `server/gkill/mcp/` | [server/gkill/mcp/ABOUT_TEST.md](server/gkill/mcp/ABOUT_TEST.md) | MCP サーバ（1222テスト）。コミット済みゴールデンとのバイト一致（最初に記録したのは旧 Node 実装の出力）を含む |
+| `server/gkill/mcp/` | [server/gkill/mcp/ABOUT_TEST.md](server/gkill/mcp/ABOUT_TEST.md) | MCP サーバ（1222テスト）。コミット済みゴールデンとのバイト一致を含む |
 | `android/` | [android/ABOUT_TEST.md](android/ABOUT_TEST.md) | Android APK テスト |
 | `wear_os/` | [wear_os/ABOUT_TEST.md](wear_os/ABOUT_TEST.md) | Wear OS テスト（252テスト） |
 | `server/gkill/plugin/sdk/` | [server/gkill/plugin/sdk/ABOUT_TEST.md](server/gkill/plugin/sdk/ABOUT_TEST.md) | プラグイン SDK（stdio ループ + 単独モード --gkill-build-cache + EnsureConfig + ZIPスキャン + キャッシュDBパス + ワード判定 + rep_names + gkill_log へのログ + chatview の本文 HTML + configview の設定画面 HTML + 検索条件の全体（find_query）の受け取り、147テスト） |

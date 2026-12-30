@@ -28,7 +28,7 @@
 | テスト | 確認している規約 | 破ったときの症状 |
 |-------|----------------|----------------|
 | `TestWriteThroughCacheErrorIsNotDiscarded` | キャッシュ反映のエラーを `_ =` で捨てない | 反映が失敗しても呼び出し元に何も伝わらず、次の `UpdateCache` まで古い応答が見える |
-| `TestUsecaseAddUpdateGuardsWriteRepMissing` | `UsecaseContext` の `Add*` / `Update*`（25本）が本体で `writeRepMissingError(` を呼ぶ | 書き込み先 rep が nil のまま `AddXxxInfo` を呼んで nil ポインタ参照で panic し、利用者には「内部エラー」しか出ない（2026-09-15 まで tx を使わない全 Add/Update がそうだった） |
+| `TestUsecaseAddUpdateGuardsWriteRepMissing` | `UsecaseContext` の `Add*` / `Update*`（25本）が本体で `writeRepMissingError(` を呼ぶ | 書き込み先 rep が nil のまま `AddXxxInfo` を呼んで nil ポインタ参照で panic し、利用者には「内部エラー」しか出ない |
 | `TestPeriodOfTimeWeekOfDaysHasNilGuard` | `PeriodOfTimeWeekOfDays` を nil ガード無しで `len()` しない | nil が「7曜日ではない」と判定され、許可曜日が1つも立たず**全件消える** |
 | `TestNoUnreachablePackages` | どこからも import されないパッケージを残さない | バイト単位の複製が2重管理され、片方だけテストが薄いまま放置される |
 | `TestAggregateFindChunksIDs` | 集約リポジトリの Find 入口が `findChunkedByIDs` を通る | IDリストがSQLのバインド上限(32766)を超えたとき、**GkillError が立たないまま「HTTP 200・errors:null・0件」**で返る |
@@ -49,12 +49,12 @@
 
 ### `write_through_cache_test.go` を例外として置いている理由
 
-キャッシュrepへの書き戻しは、かつて
-`len(repositories.TagReps) == 1 && *gkill_options.CacheTagReps` という
-**要素数による代用判定**で守られていた。プラグインの型別アダプタは
+キャッシュrepへの書き戻しを
+`len(repositories.TagReps) == 1 && *gkill_options.CacheTagReps` のような
+**要素数による代用判定**で守ってはいけない。プラグインの型別アダプタは
 キャッシュrepでの差し替えより後に `XxxReps` へ append されるので、
 `provides` を持つプラグイン（Fitbitの `["kc","tag"]`）が1つ入るだけで
-長さが2になり、判定が常に false になって書き戻しが丸ごと飛んでいた。
+長さが2になり、判定が常に false になって書き戻しが丸ごと飛ぶ。
 読み取りはキャッシュrepしか見ない（下層repへフォールバックしない）ため、
 付けたタグが次の `UpdateCache` まで最大1分間見えず、
 その間にPWAが古い応答をキャッシュし直すとずっと古いまま残る。

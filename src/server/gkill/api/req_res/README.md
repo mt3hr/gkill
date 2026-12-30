@@ -26,7 +26,7 @@
 - `Errors message.GkillErrors` — エラー情報（json タグは `errors`）
 - `Messages message.GkillMessages` — メッセージ情報（json タグは `messages`）
 
-> どちらも名前付きスライス型で、**成功時（nil）でも `"errors": []` / `"messages": []` として出る**（`message.GkillErrors` / `GkillMessages` の `MarshalJSON`。2026-09-15 までは `null` だった）。TypeScript 側の `res.errors ?? []` のガードは古い応答のために残してある。
+> どちらも名前付きスライス型で、**成功時（nil）でも `"errors": []` / `"messages": []` として出る**（`message.GkillErrors` / `GkillMessages` の `MarshalJSON`）。TypeScript 側の `res.errors ?? []` のガードは古い応答のために残してある。
 
 ## 全ファイル一覧（224ファイル: 型定義222 + テスト 2）
 

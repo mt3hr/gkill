@@ -64,7 +64,7 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
 - **ボディの形はステータスによらず同じ。** `error_code` は本文にしか入っていないので、
   ステータスで打ち切らずに本文を読むこと
 
-> **`errors` / `messages` は成功時 `[]` で返る**（2026-09-15、[ADR-0710](../adr/0710-error-kind-and-reason-on-the-wire.md)。それ以前は `null`）。各エラーには `error_kind`（誰の問題か）が必ず、`reason`（何が起きたか）が分類できたときに載る。各メッセージには `level`（`info` / `warning`）が載る。クライアントの `res.errors ?? []` のガードは古い応答（SW キャッシュ・古いサーバ）のために残してある。
+> **`errors` / `messages` は成功時 `[]` で返る**（[ADR-0710](../adr/0710-error-kind-and-reason-on-the-wire.md)）。各エラーには `error_kind`（誰の問題か）が必ず、`reason`（何が起きたか）が分類できたときに載る。各メッセージには `level`（`info` / `warning`）が載る。クライアントの `res.errors ?? []` のガードは古い応答（SW キャッシュ・古いサーバ）のために残してある。
 
 ### 代表的なリクエスト/レスポンス例
 
@@ -104,7 +104,7 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
 | `include_deleted_data` | bool | 削除済みデータを含めるか |
 
 > ページング用の `page` / `page_size` フィールドは存在しない。`FindQuery` にページング機構はない。
-> かつての `use_*` 有効化フラグ群は全廃された（値のnull判定に一本化）。
+> フィルタを使うかどうかは値が null かどうかで決まり、有効化フラグ（`use_*`）は無い。
 
 **`words` / `not_words` の一致判定の規則**（部分一致・大小無視。SQL の `GenerateFindSQLCommon`、Go の `find_word.MatchLoweredWords`、プラグイン SDK の `Query.MatchText` が同じ規則。定義元は [ADR-0113](../adr/0113-word-filter-columns-and-id-prefix.md)、ID の語の長さは [ADR-0114](../adr/0114-word-filter-id-prefix-needs-seven-chars.md)）:
 
@@ -238,11 +238,11 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
 }
 ```
 
-`create_app` は任意で、生成される記録の `create_app` / `update_app` に載る（省略時は `gkill_kftl` = メモ帳と同じ）。Wear companion は `gkill_wear` を送り、MCP の `gkill_submit_kftl` は送らない。`idempotency_key` も任意（同じキーの再送を1回の登録にまとめる。Wear のワーカー再送と MCP が使う）。サーバは成功した送信の本文のハッシュ値（本文と `create_app` の SHA-256）と `created[]` を利用者ごとに10分間保持し、同じキー・同じ本文なら元の `created[]` を `replayed: true` で返し、同じキーで別の本文なら `ERR000423`（409）で何も書かない（[ADR-0510](../adr/0510-kftl-idempotency-key-carries-fingerprint-and-result.md)。2026-09-19 まで本文を見ず「成功・`created` 空」で返していた）。
+`create_app` は任意で、生成される記録の `create_app` / `update_app` に載る（省略時は `gkill_kftl` = メモ帳と同じ）。Wear companion は `gkill_wear` を送り、MCP の `gkill_submit_kftl` は送らない。`idempotency_key` も任意（同じキーの再送を1回の登録にまとめる。Wear のワーカー再送と MCP が使う）。サーバは成功した送信の本文のハッシュ値（本文と `create_app` の SHA-256）と `created[]` を利用者ごとに10分間保持し、同じキー・同じ本文なら元の `created[]` を `replayed: true` で返し、同じキーで別の本文なら `ERR000423`（409）で何も書かない（[ADR-0510](../adr/0510-kftl-idempotency-key-carries-fingerprint-and-result.md)）。
 
 `time_zone` も任意で、書いた日時を読む時間帯の名前（例 `Asia/Tokyo`）。Web はブラウザの時間帯を送る。空・読めない名前ならサーバの時間帯で読む（時計と MCP は送らない。ADR-0512）。`/api/parse_kftl_text` も同じ項目を受け取る。
 
-`created[]` の要素は `{id, data_type, updated, related_time}`。記録本体（kmemo / mi / timeis 等）だけが載り、行から作られたタグ・テキストは載らない。`related_time` は書いた記録の関連時刻（打刻の終了は終了時刻。Web が実行中画面の再取得の基準に使う。2026-09-15 追加）。`updated: true` は新規作成ではなく既存レコードの更新（`/end` 系の打刻終了）を表す。確定は temp rep → `CommitTx` の1つの SQLite トランザクション（[ADR-0219](../adr/0219-commit-tx-is-one-sqlite-transaction.md)）なので、**途中で失敗すると何も残らず `created` は `[]`**になる（`null` ではない。2026-09-15 までは実 rep へ直書きで、そこまでに書けたぶんが載っていた）。同じキーで1回にまとめられた再送は実行されないが、`created` には元の送信の結果が `replayed: true` とともに載る（2026-09-19 まで空だった）。`related_time` は保存層と同じ秒精度。
+`created[]` の要素は `{id, data_type, updated, related_time}`。記録本体（kmemo / mi / timeis 等）だけが載り、行から作られたタグ・テキストは載らない。`related_time` は書いた記録の関連時刻（打刻の終了は終了時刻。Web が実行中画面の再取得の基準に使う）。`updated: true` は新規作成ではなく既存レコードの更新（`/end` 系の打刻終了）を表す。確定は temp rep → `CommitTx` の1つの SQLite トランザクション（[ADR-0219](../adr/0219-commit-tx-is-one-sqlite-transaction.md)）なので、**途中で失敗すると何も残らず `created` は `[]`**になる（`null` ではない）。同じキーで1回にまとめられた再送は実行されないが、`created` には元の送信の結果が `replayed: true` とともに載る。`related_time` は保存層と同じ秒精度。
 
 失敗の返し方は2系統に分かれる（経緯は `documents/adr/0502-kftl-errors-are-per-line.md`）:
 
@@ -671,4 +671,4 @@ MCPサーバは15個のReadツールを提供する。内訳は固有の14（`gk
 - **ハンドラ実装:** `src/server/gkill/api/gkill_server_api/handle_*.go`（1ハンドラ1ファイル）
 - **リクエスト/レスポンス型:** `src/server/gkill/api/req_res/` 配下に各エンドポイント対応の構造体（224ファイル）
 - **ビジネスロジック:** `src/server/gkill/usecase/` 配下にHTTP非依存のユースケース関数（19ファイル）
-- かつて `get_kftl_template` と `get_gkill_info` はアドレス定義だけがあり（ハンドラ未登録で実行時404）、Web クライアントにも使われていない同じ定義が残っていた。2026-09-14 にルート表を唯一の定義元にした際に削除した。Web クライアント（`gkill-api.ts`）の `xxx_address` / `xxx_method` は `gkill-api.test.ts` が表と比較する
+- Web クライアント（`gkill-api.ts`）の `xxx_address` / `xxx_method` は `gkill-api.test.ts` が表と比較する

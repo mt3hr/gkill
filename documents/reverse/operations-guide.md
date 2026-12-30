@@ -787,7 +787,7 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
 - 変更のないrepまで毎回まるごとコピーし直す
 - `LastUpdateCacheChanged()`が常に`true`になり、上位のキャッシュrep（`CachedSQLite3Impl`）のフルリビルド抑止がまったく働かなくなる
 
-の2つが同時に起きる。実データ（rep 数百・数十万行・外付けディスク上の DB 数百本・GB 級）では、これで`update_cache`1回のphase1が **1秒未満から数分** へ悪化していた。回帰は`local_rep_cache_granular_test.go`が検出する。
+の2つが同時に起きる。実データ（rep 数百・数十万行・外付けディスク上の DB 数百本・GB 級）では、これで`update_cache`1回のphase1が **1秒未満から数分** へ悪化する。回帰は`local_rep_cache_granular_test.go`が検出する。
 
 再構築成功の通知（`CommitCacheRebuild`）を受けるまで基準を進めない点も他repと同じ。途中で失敗した回のぶんは次回も再構築される。
 

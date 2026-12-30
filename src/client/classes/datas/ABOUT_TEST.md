@@ -72,11 +72,10 @@ Vitest
 `is_checked_kyou`）はヘルパ側のデフォルト除外リストにある。いずれも
 「必要になった時点で読み直す」遅延ロード用の変数と、その読み込み済みフラグ。
 
-> 以前は各ファイルに「代表的な4フィールドだけ確認する clone テスト」があったが、
-> それでは肝心のフィールド取りこぼしを検出できなかった。
-> あわせて `can be instantiated`（`instanceof` の確認）や
-> `xxx defaults to empty string`（コンストラクタでの代入の確認）といった
-> TypeScript が保証済みのテストも削除している。
+> 「代表的なフィールドだけ確認する clone テスト」では、肝心のフィールド取りこぼしを検出できない。
+> `can be instantiated`（`instanceof` の確認）や
+> `xxx defaults to empty string`（コンストラクタでの代入の確認）といった、
+> TypeScript が保証しているテストも書かない。
 
 ### `load_attached_histories` の横断テスト
 

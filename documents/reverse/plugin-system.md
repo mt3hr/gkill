@@ -158,8 +158,8 @@ SDK 側はリクエストの上限で、`find_query` の `ids`（本体が4000�
 順序が要点で、**まず順番待ちをして、スロットを取ってから期限を設定する**。
 期限をスロット取得より前に設定すると、順番待ちをしているだけで期限を使い切り、
 正常に応答しているプラグインを期限切れとして強制終了してしまう
-（2026-08-06以前はこうなっていて、一覧の行数ぶんの本文取得が同時に来ると
-プロセスの回収と再起動が延々と繰り返され、順番待ちがまったく減らなくなった）。
+（一覧の行数ぶんの本文取得が同時に来ると、プロセスの回収と再起動が延々と繰り返され、
+順番待ちがまったく減らなくなる）。
 呼び出し元が Deadline を持つ場合は、その絶対時刻ではなく**残り時間の長さ**を
 実行に使える時間として引き継ぐ。こうすると `IsAlive` の「5秒だけ待つ」という意図を保ったまま、
 順番待ちで時間を使い切ることがなくなる。
@@ -181,7 +181,7 @@ SDK 側はリクエストの上限で、`find_query` の `ids`（本体が4000�
 
 | コマンド（`PluginRequest.Command`） | 説明 |
 |---|---|
-| `find_kyous` | 検索クエリに合致する Kyou 一覧を返す。`query` には旧来の欄（words〜limit）に加えて、gkill が受けた検索条件の全体 `find_query` と `words_skip_id_match` が入る（1.1.12 から。[ADR-0318](../adr/0318-pass-find-query-to-plugins.md)）。型別索引を作る問い合わせ（`indexFetchAll`）だけは `include_end_timeis` だけを true にした絞り込みなしの `find_query` を送る。**ワード条件（`words` / `not_words` / `words_and`）の判定はプラグインの責任** — gkill 側は本文を持たないので再判定しない（`plugin_repository_impl.go` の `pluginKyouMatchesQuery` は Calendar・IDs・IncludeEndTimeIs だけ。`timeis_end` の Kyou は IncludeEndTimeIs のときだけ残す）。判定は SDK の `sdk.Query.MatchText`（本体と同じ規則: 大小無視の部分一致、ID は前方一致、しかも 7 文字以上の語だけ、除外語は ID を見ない）を使う。型別リポジトリ経由（`rep_types` 指定・Mi 画面）では索引の型別データを本体と同じ列で判定するので、プラグインが独自に検索対象へ足した語はそこでは一致しない |
+| `find_kyous` | 検索クエリに合致する Kyou 一覧を返す。`query` には個別の欄（words〜limit）に加えて、gkill が受けた検索条件の全体 `find_query` と `words_skip_id_match` が入る（1.1.12 から。[ADR-0318](../adr/0318-pass-find-query-to-plugins.md)）。型別索引を作る問い合わせ（`indexFetchAll`）だけは `include_end_timeis` だけを true にした絞り込みなしの `find_query` を送る。**ワード条件（`words` / `not_words` / `words_and`）の判定はプラグインの責任** — gkill 側は本文を持たないので再判定しない（`plugin_repository_impl.go` の `pluginKyouMatchesQuery` は Calendar・IDs・IncludeEndTimeIs だけ。`timeis_end` の Kyou は IncludeEndTimeIs のときだけ残す）。判定は SDK の `sdk.Query.MatchText`（本体と同じ規則: 大小無視の部分一致、ID は前方一致、しかも 7 文字以上の語だけ、除外語は ID を見ない）を使う。型別リポジトリ経由（`rep_types` 指定・Mi 画面）では索引の型別データを本体と同じ列で判定するので、プラグインが独自に検索対象へ足した語はそこでは一致しない |
 | `get_kyou` | 指定 ID の Kyou 1 件を返す |
 | `get_rep_name` | gkill 上のリポジトリ表示名を返す。応答の `rep_name` は manifest と同じ代表名。**`rep_names[]` を載せると、1本のプラグインが複数の rep 名（zip にまとめた Git リポジトリごとの名前など）を持てる**（SDK は `Handler.RepNames`）。gkill はその名前を `get_all_rep_names`・`query.reps` の絞り込み・本文取得の対象探し・MCP の `get_rep_infos.plugins[]` / `get_plugin_list.rep_names` に使い、**TTL 60 秒**でキャッシュする（rep 名の列挙のたびに送る）。null（欄なし）は「未対応 → manifest の1つ」、`[]` は「いまは0個」で意味が違う。失敗しても前回値か manifest 名にフォールバックしてエラーにしない（[ADR-0308](../adr/0308-plugin-multiple-rep-names.md)） |
 | `get_content_html` | 指定 ID の Kyou のコンテンツ HTML を返す |
@@ -218,9 +218,9 @@ SDK 側はリクエストの上限で、`find_query` の `ids`（本体が4000�
 （`resolvePluginTargetUser`。画面を隠すだけでは API を直接呼び出せば通る）。
 `get_plugin_list` は一般利用者も呼ぶ（プラグイン記録の編集・削除メニューの抑止）ので、
 `target_user_id` が空なら通し、他人を指したときだけ弾く。
-2026-11-24 まではプラグイン Kyou のコンテキストメニュー「プラグイン設定」が唯一の入口で、
-**そのプラグインの記録が1件も検索に出ていないと開けなかった**（取り込み元の指定を間違えて
-0件になったときこそ直したいのに、そのときだけ入口が消える）。
+入口をプラグイン Kyou のコンテキストメニューに置かないのは、**そのプラグインの記録が1件も検索に
+出ていないと開けない**ため（取り込み元の指定を間違えて0件になったときこそ直したいのに、
+そのときだけ入口が消える）。
 
 iframe は `sandbox="allow-scripts allow-forms"`（`allow-same-origin` なし）なので、
 **iframe 自身は gkill の API を呼び出せない**。保存は親（ダイアログ）が postMessage を受けて代わりに行う。
@@ -697,8 +697,7 @@ function onWindowMessage(e: MessageEvent): void {
 
 ## 10. PluginKyou コンテキストメニュー
 
-GitCommitLogContextMenu と同じ項目を持つ。**「プラグイン設定」は 2026-11-24 に撤去した**
-（入口はアカウント管理画面へ移った。ADR-0714）。
+GitCommitLogContextMenu と同じ項目を持つ。「プラグイン設定」は無い（入口はアカウント管理画面。ADR-0714）。
 
 | メニュー項目 | 表示条件 |
 |---|---|
@@ -720,7 +719,7 @@ GitCommitLogContextMenu と同じ項目を持つ。**「プラグイン設定」
 | `src/client/classes/use-plugin-html-view.ts` | Viewレベル Composable（コンテキストメニュー表示・crudRelayHandlers） |
 | `src/client/pages/views/plugin-html-context-menu.vue` | コンテキストメニューコンポーネント |
 | `src/client/pages/views/plugin-html-context-menu-props.ts` | `PluginHtmlContextMenuProps`（`= KyouViewPropsBase`） |
-| `src/client/pages/views/plugin-html-context-menu-emits.ts` | `PluginHtmlContextMenuEmits`（`= KyouViewEmits`。固有イベントは撤去済み） |
+| `src/client/pages/views/plugin-html-context-menu-emits.ts` | `PluginHtmlContextMenuEmits`（`= KyouViewEmits`。固有イベントは無い） |
 | `src/client/classes/use-plugin-html-context-menu.ts` | コンテキストメニュー Composable |
 | `src/client/pages/dialogs/manage-plugin-list-dialog.vue` | 対象アカウントのプラグイン一覧（アカウント管理の行から開く） |
 | `src/client/pages/views/manage-plugin-list-view.vue` | 一覧の表（名前・バージョン・説明・状態と行ごとの「設定」） |
@@ -826,7 +825,7 @@ APIの `last_error` と `typed_index.last_build_error` は、**MCP では中身�
 
 読み取り専用。設定書き換え（`/api/post_plugin_config`）はMCPに公開していない。
 
-本文取得は独立したツールではなく、`gkill_get_kyous` の引数 `include_plugin_content` で行う。かつては1件ずつ取る `gkill_get_plugin_content` ツールがあったが、N件読むのにツール呼び出しがN+1回必要で、そのたびにLLMのターンを消費していたため廃止した。
+本文取得は独立したツールではなく、`gkill_get_kyous` の引数 `include_plugin_content` で行う。1件ずつ取るツールにすると、N件読むのにツール呼び出しがN+1回必要で、そのたびにLLMのターンを消費する（[ADR-0602](../adr/0602-mcp-inline-plugin-content.md)）。
 
 ### 取得導線
 
@@ -847,7 +846,7 @@ gkill_get_kyous              … include_plugin_content:true を付けて検索�
 
 ### 並列度と安全弁
 
-**同一プラグインへ並列に送ってはいけない。** プラグインの stdio は1本しかなく呼び出しは1件ずつ順に実行されるので、同時発行しても速くならず順番待ちが伸びるだけで、待ちきれなかったぶんは `ErrPluginBusy` になる。したがってインライン取得は **rep内は必ず直列・rep間は並列（デフォルト4）** にしてある。（2026-08-06以前は期限を排他ロックの**前**に設定していたため、ロック待ちで期限を使い切って `Process.Kill()` が走り、MCPの読み取りが原因でユーザーのプラグインが終了させられていた。）
+**同一プラグインへ並列に送ってはいけない。** プラグインの stdio は1本しかなく呼び出しは1件ずつ順に実行されるので、同時発行しても速くならず順番待ちが伸びるだけで、待ちきれなかったぶんは `ErrPluginBusy` になる。したがってインライン取得は **rep内は必ず直列・rep間は並列（デフォルト4）** にしてある。
 
 実行中のリクエストを abort しても、いまはプロセスには影響しない（呼び出し元のキャンセルではプロセスを回収しない）。それでも MCP 側は abort せず「新しいリクエストを始めない」だけでデッドラインを実現している。MCPサーバは古い gkill にも接続しうるためである。
 
@@ -1030,9 +1029,9 @@ native が SQL で掛ける `START_TIME <= t AND (t <= END_TIME OR END_TIME IS N
 **`XxxReps` の要素数でキャッシュ rep を判定してはいけない。**
 アダプタの append は「キャッシュ rep で `XxxReps` を1個に差し替える」処理より**後**なので、
 `provides` を持つプラグインが1つ入るだけで `len(XxxReps)` は2になる。
-かつて書き込み後のキャッシュ反映が `len(repositories.TagReps) == 1 && *gkill_options.CacheTagReps`
-という個数判定で守られており、Fitbit プラグイン（`provides: ["kc","tag"]`）を入れた環境で
-**タグと数値記録の書き込みがキャッシュ rep へ反映されなくなっていた**。
+書き込み後のキャッシュ反映を `len(repositories.TagReps) == 1 && *gkill_options.CacheTagReps`
+のような個数判定で守ると、Fitbit プラグイン（`provides: ["kc","tag"]`）を入れた環境で
+**タグと数値記録の書き込みがキャッシュ rep へ反映されなくなる**（[ADR-0203](../adr/0203-write-through-cache-not-reps-count.md)）。
 読み取りはキャッシュ rep しか見ない（下層 rep へフォールバックしない）ので、
 付けたタグが次の `UpdateCache` まで最大1分間見えず、その間に PWA が古い応答を
 キャッシュし直すと更新 ID の再通知が来ないので、ずっと古いままキャッシュに残る。

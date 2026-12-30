@@ -24,7 +24,7 @@ Go `testing` パッケージ
 | `export_config_struct_test.go` | 出力 HTML へ埋め込む ApplicationConfig の木（タグ・記録保管場所・端末・記録種別・Mi ボードツリー）から、**チェックされていなかったノード・出力対象外のボードを取り除くこと**。表示を止めるだけでは足りず、木に残っていれば出力に含めなかったタグ名・rep 名・ボード名が渡した相手に読まれる。親ノードは中身が残らなければ一緒に消えること、絞っていない列（nil）が1つでもあれば取り除かないこと、非 nil の空配列は「0件指定」であること、端末は rep 名から導く規則がクライアントと同じであること |
 | `export_sidecar_test.go` | 「HTML ＋ 同名フォルダ」の出力。フォルダの中のファイル名は内容ハッシュ＋元の拡張子で、**元のファイル名をそのまま使わない**（Windows のパス長・使えない文字・ZIP の中の文字化け・実ファイル名そのものが個人情報になりうること。ADR-0713）。同じ内容が1エントリになること、ZIP を開き直してエントリ名が ASCII の英数字だけであること、並びが安定していること |
 | `get_kyous_word_filter_test.go` | ワード検索の型別の判定規則と除外語の適用経路。Lantana は気分値・Nlog は金額・KC は数値・Mi はボード名でも当たること、ID は7文字以上の語の前方一致だけ（途中の部分一致では当たらない）で除外語は ID を見ないこと、除外語が付随テキスト経由にも適用されること、語なし・除外語だけは「絞り込まない全体から引く」（参照先に除外語がある ReKyou も消える）こと、空文字・空白だけの語では絞り込まないこと |
-| `nlog_amount_integer_test.go` | 支出の金額は整数だけ。`add_nlog` / `update_nlog` が小数（`1.5`・`-2.5`）や指数表記（`1e3`）の金額を書き込みの手前で 400 の要求の不備（ERR000035 / ERR000074）として返し、何も書かない・バージョンを増やさないこと（以前は書き込みで失敗して 500 だった）、負の整数（返金）は従来どおり書けること |
+| `nlog_amount_integer_test.go` | 支出の金額は整数だけ。`add_nlog` / `update_nlog` が小数（`1.5`・`-2.5`）や指数表記（`1e3`）の金額を書き込みの手前で 400 の要求の不備（ERR000035 / ERR000074）として返し、何も書かない・バージョンを増やさないこと、負の整数（返金）は書けること |
 | `get_kyous_regressions_test.go` | 記録取得の回帰。プラグイン検索失敗が警告として返ること（エラーにしない）、実行中の指定が無いときは実行中で絞らないこと、打刻タグでの絞り込みが記録側のタグ指定なしでも働くこと |
 | `gzip_middleware_test.go` | API応答のgzip圧縮。`Accept-Encoding` を見て圧縮すること、対象外パスや非対応クライアントには圧縮をかけないこと、ストリーミング応答がそのまま届くこと |
 | `gkill_server_api_rate_limit_test.go` | ログインレート制限テスト（IP別カウント、ウィンドウ期限、IP抽出） |
@@ -82,14 +82,14 @@ Go `testing` パッケージ
 | `kftl_idempotency_test.go` | 再送の重複を防ぐキーの処理済み一覧（`markDone` 後の処理済み判定、TTL が切れたら再び実行できること、`markDone` 時の GC） |
 | `shared_file_authz_test.go` | 共有経路のファイル配信の認可。共有クエリの結果に含まれるファイルだけを許可し、同一 rep 内のほかのファイルは 403 にすること（許可一覧との比較と URL パスの正規化） |
 | `web_push_test.go` | WebPush 送信失敗（`webpush.SendNotification` が nil resp を返す）で panic しないこと |
-| `handle_file_serve_test.go` | `/files/` 配信で `GetRepositories` 失敗が 500 になること。req_res を使わずファイル本体を返す経路で `response_status_guard_test.go` の免除対象のため、ここで直に固定する（かつては 403 で、認可の失敗とサーバ障害がステータスから区別できなかった）。セッションが無効・期限切れなら 401、クッキーが無ければ 403 になること、実際のハンドラに MCP の `FetchFile` をつなぐとセッション切れを見分けられること（ADR-0639）。加えて `/files/` の利用者ファイル配信のセキュリティヘッダ（`TestFileServeSetsSecurityHeaders`、後述） |
+| `handle_file_serve_test.go` | `/files/` 配信で `GetRepositories` 失敗が 500 になること。req_res を使わずファイル本体を返す経路で `response_status_guard_test.go` の免除対象のため、ここで直に固定する（403 を返すと、認可の失敗とサーバ障害をステータスから区別できない）。セッションが無効・期限切れなら 401、クッキーが無ければ 403 になること、実際のハンドラに MCP の `FetchFile` をつなぐとセッション切れを見分けられること（ADR-0639）。加えて `/files/` の利用者ファイル配信のセキュリティヘッダ（`TestFileServeSetsSecurityHeaders`、後述） |
 | `web_manifest_theme_test.go` | PWA の manifest（`/manifest.webmanifest`）が、同じ URL のまま Cookie のテーマに合った色の中身になること。テーマを切り替えたあとの確認で 304 にならず、新しい色が返ること |
 | `embed_static_server_test.go` | embed した画面のファイルの配信（`embedStaticServer`。ADR-0905）。返す中身・状態コード・リダイレクト先が `http.FileServer` と同じこと（index.html の無いディレクトリの一覧だけは返さず 404）、ハッシュ付きの `/assets/` だけ `immutable` でほかは `no-cache`、`ETag` に 304、テキストだけ gzip で展開すると元と同じこと（画像・小さいファイル・Range 付き・gzip を受け付けない要求は圧縮しない）、HEAD |
 | `handle_get_plugin_list_test.go` | `/api/get_plugin_list` が provides 宣言のあるプラグインに型別索引の統計（typed_index）と State / LastBuildError / LastAttemptAt を返すこと（「is_alive=true なのに0件」の理由を API から診断できるようにするため） |
 | `handle_plugin_config_target_user_test.go` | プラグイン設定の認可（ADR-0714）。`/api/get_plugin_config_html` と `/api/post_plugin_config` は自分自身を対象にしても管理者でなければ `AccountNotHasAdminError` + HTTP 403 で弾くこと（設定の中身は取り込み元のフォルダ指定なので、画面を隠すだけでは API を直接呼び出せば通る）。`/api/get_plugin_list` は一般利用者も呼ぶので `target_user_id` が空なら通し、他人を指したときだけ弾くこと。実在しない `target_user_id` はエラーにすること（通すと `GetPluginManager` がその名前でマネージャを作り、それが残り続ける） |
 | `handle_update_user_reps_test.go` | 存在しないユーザIDへのリポジトリ一覧更新が `TargetAccountNotFoundError`（ERR000413）+ HTTP 404 になること。認証経路の `AccountNotFoundError`（ERR000002）を混ぜるとクライアントの check_auth が操作した管理者をログアウトさせるため、コードを分けている |
 | `close_user_repositories_test.go` | rep を閉じる2経路（`/api/reload_repositories` と、`close_database` 付きの `/api/logout`）がキャッシュ ON（本番のデフォルト）でも通り、閉じた後に開き直した rep で読み書きできること（キャッシュ ON/OFF の両方）。キャッシュ ON の MiReKyou は `UnWrap()` が自分自身を返すので、閉じるときに leaf のパスを `GetPath(ctx, "")` で求め直すと必ず失敗し、両方とも ERR000018 / 500 で止まっていた（ログアウトはセッションを消す前に戻っていた）。監視の付け外しが対になっていることは `dao/gkill_dao_manager_close_user_repositories_test.go` |
-| `gkill_error_cause_scan_test.go` | ソーススキャンによる検査。`if err != nil` の中で組み立てる `message.GkillError` に `Cause` が付いていること（このパッケージと usecase）。`err != nil` を OR / AND で他の条件と繋いだ複合条件も対象（2026-09-16 まで単体の `err != nil` しか見ておらず、OR で繋いだ 28 箇所が Cause 無しのまま残っていた）。Cause が無いとそのエラーだけ reason が出ず、`gkill_error.log` の1行に cause が載らない |
+| `gkill_error_cause_scan_test.go` | ソーススキャンによる検査。`if err != nil` の中で組み立てる `message.GkillError` に `Cause` が付いていること（このパッケージと usecase）。`err != nil` を OR / AND で他の条件と繋いだ複合条件も対象（単体の `err != nil` しか見ないと、OR で繋いだ箇所の Cause 漏れを見逃す）。Cause が無いとそのエラーだけ reason が出ず、`gkill_error.log` の1行に cause が載らない |
 | `success_message_scan_test.go` | ソーススキャンによる検査。成功の通知（`message.GkillMessage`）に、失敗の文言（`FAILED_` で始まるキー）を使っていないこと |
 | `handle_add_without_write_rep_test.go` | 書き込み先 rep が無いまま `add_kmemo` すると、panic の 500 ではなく `WriteRepMissingError`（ERR000422）+ `error_kind=config` / `reason=write_rep_missing` で返ること（設定→保存先で直せると伝わる）。設定 DAO は「種別ごとに書き込み先1つ」を検査するので、DB ファイルを消して glob が何も見つけない状態を再現する |
 | `handle_discard_tx_test.go` | `discard_tx` の失敗コードへの変換（`discardTxErrorCode`）。`errors.Join` でまとめたエラーから先頭の種別のコードを取り出すこと、`DiscardTxError` でない失敗と未知の種別は idf_kyou のコードになること、`reps.DiscardTx` が報告しうる13種別が表に載っていること |
@@ -118,11 +118,8 @@ HTTP 500 と Error ログへ同じ失敗が伝播することを、DAOを意図�
   (`TestHandleGetMiBoardList_IncludesMiReKyouOnlyBoard`)
 - **存在しないIDへの更新**: 全13型とも `NotFound*Error` を返す
   (`TestHandleUpdate*_Nonexistent_ReturnsError`)。
-  以前は Mi / MiReKyou 以外の11型で、ユースケース側の存在チェックが
-  書き込みの後ろに置かれていて到達できず、更新のつもりが新規レコードを
-  作って成功を返していた。当時は挙動をそのまま固定した
-  `TestHandleUpdate*_Nonexistent_Succeeds` 群があったが、
-  チェックを書き込みの前へ移したうえでエラー期待へ揃えている
+  ユースケース側の存在チェックを書き込みの後ろに置くと到達できず、
+  更新のつもりが新規レコードを作って成功を返す
 - **通知の更新・削除**: `TestHandleUpdateNotification_ChangesContent` /
   `TestHandleUpdateNotification_MarksDeleted` は `--cache_in_memory` の
   **true / false 両方**で回す（`useCacheInMemory(t)`）。
@@ -137,9 +134,8 @@ HTTP 500 と Error ログへ同じ失敗が伝播することを、DAOを意図�
   空セッション / 不正セッションを1つのフィクスチャで検証する。
   いずれも `AccountSessionNotFoundError`（HTTP 401）を返すことまで確認する。
 
-  > 以前はエンドポイントごとに `Test*_InvalidSession` / `Test*_RequiresSession` を
-  > 48本持っていたが、1本ごとにサーバとDAO一式をグローバルmutex下で起動していたため
-  > このパッケージのテスト時間の約1/3（実測40秒弱）を占めていた。
+  > エンドポイントごとに `Test*_InvalidSession` / `Test*_RequiresSession` を分けると、
+  > 1本ごとにサーバとDAO一式をグローバルmutex下で起動するため、テスト時間が大きく延びる。
   > 検証対象は全て同じ認証経路なので、フィクスチャを1回だけ作る形に集約している。
   > エンドポイント単位の粒度は `t.Run` のサブテスト名で維持している。
 - **トランザクション**: 複数操作の一括処理
@@ -221,10 +217,8 @@ MPEG-TS（is_video）の両方に該当する既知の重複もここで文書�
 管理者権限があれば任意アカウントのリセットトークンを発行できるエンドポイントなので、
 セッション検証が緩いと失効済みセッションや別用途のセッションから全アカウントを奪える。
 
-以前は `LoginSessionDAO.GetLoginSession` を直接呼んでおり、
-「セッションIDがDBに存在するか」しか見ていなかった。他エンドポイントが
-`getAccountFromSessionID` で行っている検証を一切していなかったので、
-同じ関数を通す形に統一したうえで以下を固定している。
+`LoginSessionDAO.GetLoginSession` は「セッションIDがDBに存在するか」しか見ないので、
+直接は呼ばず、他エンドポイントと同じ `getAccountFromSessionID` を通す。以下を固定している。
 
 - **有効期限切れのセッション**: 期限を過ぎたセッションでリセットできないこと
 - **ブックマークレット用セッション**: `ApplicationName` が `urlog_bookmarklet` の

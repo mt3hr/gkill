@@ -294,7 +294,7 @@ Vue 3 の Composable パターン（`use-*.ts`）でコンポーネントのロ�
 
 `KyouViewEmits` の21イベントのうち、ビュー層は18件を中継する。`requested_close_dialog` はダイアログが自分で `hide()` に繋ぐため中継しない。`focused_kyou` / `clicked_kyou` はビュー層が発火源で、入れ子の KyouView で2回発火するためダイアログ層（`build_kyou_dialog_relay`、18+2＝20件）だけが中継する。イベント名はマップ型 + `satisfies` + `Exclude` で漏れがないかを型検査で確かめており、型に足して配列に足し忘れるとビルドが失敗する。
 
-連鎖削除の探索と書き込みはサーバの `usecase.DeleteKyouCascade`（`/api/delete_kyou_cascade`）が1つのトランザクションで行う（ADR-0636。以前はこのディレクトリの TypeScript が探索と tx の組み立てを持ち、MCP は対象1件だけを消していた）。全部消えるか何も消えないかのどちらかで、応答の `deleted` に消した全件の `{id, data_type}` が返る。`cascade_delete_kyou` は成功時にその全 id の Service Worker キャッシュを消し、行になる種別（起点・ReKyou・MiReKyou）の id だけを `deleted_ids` で返す。失敗時はサーバのエラー（深さ超過は `ERR000451`）をそのまま返し、想定外の例外は呼び出し元が `ERR900094 cascade_delete_failed`（i18n: `FAILED_DELETE_KYOU_NOTHING_DELETED_MESSAGE`）にする。
+連鎖削除の探索と書き込みはサーバの `usecase.DeleteKyouCascade`（`/api/delete_kyou_cascade`）が1つのトランザクションで行う（ADR-0636）。全部消えるか何も消えないかのどちらかで、応答の `deleted` に消した全件の `{id, data_type}` が返る。`cascade_delete_kyou` は成功時にその全 id の Service Worker キャッシュを消し、行になる種別（起点・ReKyou・MiReKyou）の id だけを `deleted_ids` で返す。失敗時はサーバのエラー（深さ超過は `ERR000451`）をそのまま返し、想定外の例外は呼び出し元が `ERR900094 cascade_delete_failed`（i18n: `FAILED_DELETE_KYOU_NOTHING_DELETED_MESSAGE`）にする。
 
 ## `dto/` サブディレクトリ（2ファイル）
 
