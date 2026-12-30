@@ -376,7 +376,11 @@ Android のアプリも同じ設定に従います。「アドレス」に特定
 | `gkill_server` を自分で動かしている | 止めてから、新しいバージョンで `gkill_server migrate` を実行し、そのあと起動する |
 
 `gkill_server migrate --dry_run` で、何も書き換えずに移行の内容だけを見られます。
-更新したあとに全員のパスワードの設定し直しが必要なときは、起動した画面に設定用の URL が出ます（くわしくは[運用ガイド](operations-guide.md)の「データの移行」）。
+1.1.6 以前から更新すると、全員のパスワードの設定し直しが必要です（記録はそのまま残ります。くわしくは[運用ガイド](operations-guide.md)の「データの移行」）。
+
+- Android: アプリを起動すると「パスワードを設定し直してください」が出るので、自分のユーザIDを押して決めます。
+- Windows のインストーラー: `%LOCALAPPDATA%\Programs\gkill\gkill_server.exe reset_password ユーザID` を実行し、出てきた `/set_new_password?…` を gkill のアドレスの後ろに付けて開きます。
+- `gkill_server` を自分で動かしている: 起動した画面に設定用の URL が出ます。
 
 ## 7. バックアップする
 

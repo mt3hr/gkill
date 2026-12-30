@@ -110,6 +110,7 @@
     <tr><td>Android</td><td>安装新的 APK 后启动。启动时会自动迁移</td></tr>
     <tr><td><code>gkill_server</code></td><td>先停止服务器，用新版本运行 <code>gkill_server migrate</code>，然后再启动</td></tr>
   </table>
+  <p>从 1.1.6 或更早版本更新后，所有人的密码都会失效（记录会保留）。重新设定的步骤见<a href="login.html#after-update">登录界面</a>中的“从 1.1.6 或更早版本更新后无法登录”。</p>
   <div class="tip">
     <strong>提示：</strong>运行 <code>gkill_server migrate --dry_run</code> 时，不会改写任何内容，只显示迁移的内容。再次运行安装程序时，除了更新之外，还可以选择修复、添加和删除插件、更改 AI 集成的设置、卸载。卸载时会询问是否删除记录数据（主文件夹中的 <code>gkill</code>）。默认为“保留”。更新后无法启动时，请参阅<a href="troubleshooting.html">出现错误时</a>中的“更新后无法启动时”。
   </div>
@@ -118,7 +119,7 @@
   <p>在专用窗口中打开的桌面版 <code>gkill.exe</code> 已停止提供。记录保持不变，可以迁移到安装程序或 <code>gkill_server</code>。</p>
   <ol>
     <li>如果记事本中有尚未保存的内容，请先保存，再关闭 <code>gkill.exe</code>。尚未保存的内容和各列的搜索条件不会带到浏览器中。</li>
-    <li>使用安装程序时，选择“快速安装”。会继续使用现有账户，记录、密码和登录方式都不会改变。如果要同时安装插件，请选择“自定义”（“用户 ID”中已填入现在的 ID；改成不同的 ID 时，会创建没有记录的新账户）。想无需密码进入时，请在<a href="manage-account.html">账户管理</a>中勾选“在本机上无需密码”。</li>
+    <li>使用安装程序时，选择“快速安装”。会继续使用现有账户，记录、密码和登录方式都不会改变（只有从 1.1.6 或更早版本更新时，需要<a href="login.html#after-update">重新设定密码</a>）。如果要同时安装插件，请选择“自定义”（“用户 ID”中已填入现在的 ID；改成不同的 ID 时，会创建没有记录的新账户）。想无需密码进入时，请在<a href="manage-account.html">账户管理</a>中勾选“在本机上无需密码”。</li>
     <li>使用 zip 中的 <code>gkill_server</code> 时，请在启动前运行 <code>gkill_server migrate</code>（<code>gkill.exe</code> 每次启动时都会自动执行）。</li>
     <li>想在专用窗口中使用时，请按照上面的“想在电脑上像应用一样打开”，从浏览器将其安装为应用。</li>
     <li>旧的 <code>gkill.exe</code> 和主文件夹中的 <code>gkill/lib/base_directory</code>（<code>gkill.exe</code> 使用的窗口组件）可以手动删除。</li>

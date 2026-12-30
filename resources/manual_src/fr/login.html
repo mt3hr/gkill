@@ -40,6 +40,14 @@
   </ol>
   <p>Le lien ne s'utilise qu'une fois et cesse de fonctionner 72 heures après sa création. Si « Le lien de réinitialisation du mot de passe a expiré. Veuillez demander à un administrateur de le régénérer. » s'affiche, demandez un nouveau lien à l'administrateur.</p>
 
+  <h3 id="after-update">Je ne peux plus me connecter après une mise à jour depuis la 1.1.6 ou antérieure</h3>
+  <p>Après une mise à jour depuis la version 1.1.6 ou antérieure, les mots de passe de tous les utilisateurs ne fonctionnent plus, et « Veuillez compléter la réinitialisation du mot de passe » s'affiche quand vous essayez de vous connecter. Vos enregistrements ne sont pas perdus. Redéfinissez le mot de passe selon votre utilisation. Vous pouvez reprendre le même qu'avant s'il a au moins 8 caractères.</p>
+  <ul>
+    <li><strong>Application Android</strong> : au lancement de l'application, « Définissez à nouveau le mot de passe » s'affiche. Appuyez sur votre identifiant pour ouvrir l'écran « Paramètres du mot de passe », puis définissez le nouveau mot de passe. Les autres utilisateurs, comme <code>admin</code>, et ceux que vous avez remis à « Plus tard » s'affichent à nouveau au prochain lancement.</li>
+    <li><strong>Programme d'installation Windows</strong> : dans l'invite de commandes, exécutez <code>"%LOCALAPPDATA%\Programs\gkill\gkill_server.exe" reset_password 〈identifiant utilisateur〉</code>. Ajoutez le <code>/set_new_password?…</code> affiché à la fin de l'adresse de gkill et ouvrez-la dans le navigateur (par exemple <code>http://localhost:9999/set_new_password?…</code>). Si vous utilisez aussi <code>admin</code>, faites de même pour <code>admin</code>.</li>
+    <li><strong><code>gkill_server</code></strong> : la fenêtre où vous l'avez démarré affiche une URL pour chaque utilisateur. Ouvrez-la dans le navigateur de l'ordinateur qui fait tourner gkill. L'URL cesse de fonctionner après 72 heures. Si elle a expiré, créez-en une autre avec <code>gkill_server reset_password 〈identifiant utilisateur〉</code>.</li>
+  </ul>
+
   <h2>Éléments de l'écran</h2>
   <table>
     <tr>
@@ -84,7 +92,7 @@
     </tr>
     <tr>
       <td>Veuillez compléter la réinitialisation du mot de passe</td>
-      <td>Le mot de passe est en cours de réinitialisation. L'ancien mot de passe ne fonctionne plus. Définissez un nouveau mot de passe avec le lien reçu de l'administrateur (voir « J'ai reçu un lien pour redéfinir mon mot de passe » ci-dessus).</td>
+      <td>Le mot de passe est en cours de réinitialisation. L'ancien mot de passe ne fonctionne plus. Définissez un nouveau mot de passe avec le lien reçu de l'administrateur (voir « J'ai reçu un lien pour redéfinir mon mot de passe » ci-dessus). Si ce message apparaît après une mise à jour de gkill, voir « Je ne peux plus me connecter après une mise à jour depuis la 1.1.6 ou antérieure » ci-dessus.</td>
     </tr>
     <tr>
       <td>Trop de tentatives de connexion. Veuillez réessayer plus tard.</td>

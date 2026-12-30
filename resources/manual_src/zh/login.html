@@ -40,6 +40,14 @@
   </ol>
   <p>链接只能使用1次，签发后72小时就无法使用。显示“密码重置链接已过期。请联系管理员重新签发。”时，请管理员发出新的链接。</p>
 
+  <h3 id="after-update">从 1.1.6 或更早版本更新后无法登录</h3>
+  <p>从 1.1.6 或更早版本更新后，所有人的密码都会失效，登录时会显示“请完成密码重置”。记录不会丢失。请按照使用方式重新设定密码。只要有8个字符以上，也可以使用和以前相同的密码。</p>
+  <ul>
+    <li><strong>Android 应用</strong>：启动应用后会显示“请重新设置密码”。点击自己的用户ID，会打开“密码设置”界面，在那里设定新密码。<code>admin</code> 等其他用户，以及点了“稍后”的用户，会在下次启动应用时再次显示。</li>
+    <li><strong>Windows 安装程序</strong>：在命令提示符中执行 <code>"%LOCALAPPDATA%\Programs\gkill\gkill_server.exe" reset_password 〈用户ID〉</code>。把显示的 <code>/set_new_password?…</code> 接在 gkill 的地址后面，用浏览器打开（例：<code>http://localhost:9999/set_new_password?…</code>）。如果也使用 <code>admin</code>，对 <code>admin</code> 也同样操作。</li>
+    <li><strong><code>gkill_server</code></strong>：启动它的窗口中会显示每个用户的 URL。请在运行 gkill 的电脑的浏览器中打开。URL 在72小时后失效。失效后，用 <code>gkill_server reset_password 〈用户ID〉</code> 重新签发。</li>
+  </ul>
+
   <h2>界面说明</h2>
   <table>
     <tr>
@@ -84,7 +92,7 @@
     </tr>
     <tr>
       <td>请完成密码重置</td>
-      <td>密码正在重置中。原来的密码已经无法使用。用从管理员那里收到的链接设定新密码（见上面的“收到了重新设定密码的链接”）。</td>
+      <td>密码正在重置中。原来的密码已经无法使用。用从管理员那里收到的链接设定新密码（见上面的“收到了重新设定密码的链接”）。如果是在更新 gkill 之后出现的，请看上面的“从 1.1.6 或更早版本更新后无法登录”。</td>
     </tr>
     <tr>
       <td>登录尝试次数过多，请稍后再试</td>

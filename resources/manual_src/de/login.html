@@ -40,6 +40,14 @@
   </ol>
   <p>Der Link ist nur einmal verwendbar und wird 72 Stunden nach der Ausstellung ungültig. Erscheint „Der Link zum Zurücksetzen des Passworts ist abgelaufen. Bitten Sie einen Administrator, ihn neu auszustellen.“, bitten Sie den Administrator um einen neuen Link.</p>
 
+  <h3 id="after-update">Nach dem Aktualisieren von 1.1.6 oder älter ist keine Anmeldung mehr möglich</h3>
+  <p>Wenn Sie von Version 1.1.6 oder älter aktualisieren, gelten die Passwörter aller Benutzer nicht mehr, und beim Anmelden erscheint „Bitte schließen Sie das Zurücksetzen des Passworts ab“. Ihre Einträge sind nicht verloren. Legen Sie das Passwort je nach Nutzungsart neu fest. Das bisherige Passwort ist wieder möglich, wenn es mindestens 8 Zeichen hat.</p>
+  <ul>
+    <li><strong>Android-App</strong>: Beim Start der App erscheint „Legen Sie das Passwort neu fest“. Tippen Sie auf Ihre Benutzer-ID, um den Bildschirm „Passwort-Einstellungen“ zu öffnen, und legen Sie ein neues Passwort fest. Andere Benutzer wie <code>admin</code> und mit „Später“ verschobene erscheinen beim nächsten Start der App erneut.</li>
+    <li><strong>Windows-Installationsprogramm</strong>: Führen Sie in der Eingabeaufforderung <code>"%LOCALAPPDATA%\Programs\gkill\gkill_server.exe" reset_password 〈Benutzer-ID〉</code> aus. Hängen Sie das angezeigte <code>/set_new_password?…</code> an die Adresse von gkill an und öffnen Sie sie im Browser (z. B. <code>http://localhost:9999/set_new_password?…</code>). Wenn Sie auch <code>admin</code> verwenden, wiederholen Sie das für <code>admin</code>.</li>
+    <li><strong><code>gkill_server</code></strong>: In dem Fenster, in dem Sie ihn gestartet haben, steht für jeden Benutzer eine URL. Öffnen Sie sie im Browser des Computers, auf dem gkill läuft. Die URL wird nach 72 Stunden ungültig. Ist sie abgelaufen, stellen Sie mit <code>gkill_server reset_password 〈Benutzer-ID〉</code> eine neue aus.</li>
+  </ul>
+
   <h2>Aufbau des Bildschirms</h2>
   <table>
     <tr>
@@ -84,7 +92,7 @@
     </tr>
     <tr>
       <td>Bitte schließen Sie das Zurücksetzen des Passworts ab</td>
-      <td>Das Passwort wird gerade zurückgesetzt. Das bisherige Passwort gilt nicht mehr. Legen Sie über den Link vom Administrator ein neues Passwort fest (siehe oben „Sie haben einen Link zum Neufestlegen des Passworts erhalten“).</td>
+      <td>Das Passwort wird gerade zurückgesetzt. Das bisherige Passwort gilt nicht mehr. Legen Sie über den Link vom Administrator ein neues Passwort fest (siehe oben „Sie haben einen Link zum Neufestlegen des Passworts erhalten“). Erscheint die Meldung nach einer Aktualisierung von gkill, lesen Sie oben „Nach dem Aktualisieren von 1.1.6 oder älter ist keine Anmeldung mehr möglich“.</td>
     </tr>
     <tr>
       <td>Zu viele Anmeldeversuche. Bitte versuchen Sie es später erneut.</td>

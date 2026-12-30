@@ -40,6 +40,14 @@
   </ol>
   <p>The link can be used only once and stops working 72 hours after it is issued. If “The password reset link has expired. Please ask an administrator to reissue it.” appears, ask the administrator for a new link.</p>
 
+  <h3 id="after-update">I can no longer log in after updating from 1.1.6 or earlier</h3>
+  <p>When you update from version 1.1.6 or earlier, everyone's password stops working, and “Please complete the password reset” appears when you try to log in. Your records are not lost. Set your password again in the way that matches how you use gkill. You can use the same password as before if it has 8 or more characters.</p>
+  <ul>
+    <li><strong>Android app</strong>: When you start the app, “Set your password again” appears. Tap your user ID to open the “Password Settings” screen, and set a new password. Other users such as <code>admin</code>, and any you put off with “Later”, appear again the next time you start the app.</li>
+    <li><strong>Windows installer</strong>: In a command prompt, run <code>"%LOCALAPPDATA%\Programs\gkill\gkill_server.exe" reset_password 〈user ID〉</code>. Add the <code>/set_new_password?…</code> that appears to the end of the gkill address and open it in a browser (for example <code>http://localhost:9999/set_new_password?…</code>). If you also use <code>admin</code>, do the same for <code>admin</code>.</li>
+    <li><strong><code>gkill_server</code></strong>: The window where you started it shows a URL for each user. Open it in a browser on the computer running gkill. The URL stops working after 72 hours. If it has expired, issue a new one with <code>gkill_server reset_password 〈user ID〉</code>.</li>
+  </ul>
+
   <h2>What's on the screen</h2>
   <table>
     <tr>
@@ -84,7 +92,7 @@
     </tr>
     <tr>
       <td>Please complete the password reset</td>
-      <td>Your password is being reset. Your old password can no longer be used. Set a new password with the link you received from the administrator (see “I received a link to set my password again” above).</td>
+      <td>Your password is being reset. Your old password can no longer be used. Set a new password with the link you received from the administrator (see “I received a link to set my password again” above). If this appears after updating gkill, see “I can no longer log in after updating from 1.1.6 or earlier” above.</td>
     </tr>
     <tr>
       <td>Too many login attempts. Please try again later.</td>

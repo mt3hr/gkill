@@ -110,6 +110,7 @@
     <tr><td>Android</td><td>새 APK를 설치하고 실행합니다. 실행할 때 자동으로 이전합니다</td></tr>
     <tr><td><code>gkill_server</code></td><td>서버를 멈춘 뒤 새 버전으로 <code>gkill_server migrate</code>를 실행하고, 그다음에 시작합니다</td></tr>
   </table>
+  <p>1.1.6 이하에서 업데이트하면 모든 사용자의 비밀번호를 쓸 수 없게 됩니다(기록은 그대로 남습니다). 다시 정하는 순서는 <a href="login.html#after-update">로그인 화면</a>의 ‘1.1.6 이하에서 업데이트했더니 로그인할 수 없다’에 있습니다.</p>
   <div class="tip">
     <strong>팁:</strong> <code>gkill_server migrate --dry_run</code>을 실행하면 아무것도 바꾸지 않고 이전할 내용만 표시합니다. 설치 프로그램을 한 번 더 실행하면 업데이트 외에 복구·플러그인 추가와 제거·AI 연동 설정 변경·제거도 고를 수 있습니다. 제거할 때 기록 데이터(홈 폴더의 <code>gkill</code>)를 지울지 묻습니다. 기본값은 ‘남겨 두기’입니다. 업데이트한 뒤 실행되지 않으면 <a href="troubleshooting.html">오류가 표시될 때</a>의 ‘업데이트한 뒤 실행되지 않을 때’를 보세요.
   </div>
@@ -118,7 +119,7 @@
   <p>전용 창으로 열리던 데스크톱 버전 <code>gkill.exe</code>는 더 이상 제공하지 않습니다. 기록은 그대로 둔 채 설치 프로그램이나 <code>gkill_server</code>로 옮길 수 있습니다.</p>
   <ol>
     <li>메모장에 저장하지 않은 내용이 있으면 저장한 뒤 <code>gkill.exe</code>를 닫습니다. 저장하지 않은 내용과 열의 검색 조건은 브라우저로 이어지지 않습니다.</li>
-    <li>설치 프로그램에서는 ‘빠른 설치’를 고릅니다. 지금 쓰는 계정을 그대로 사용하며 기록·비밀번호·로그인 방법은 바뀌지 않습니다. 플러그인도 함께 넣으려면 ‘사용자 지정’을 고릅니다(‘사용자 ID’에는 지금의 ID가 들어 있습니다. 다른 ID로 바꾸면 기록이 없는 새 계정이 만들어집니다). 비밀번호 없이 들어가고 싶으면 <a href="manage-account.html">계정 관리</a>에서 ‘같은 PC에서는 비밀번호 불필요’에 체크합니다.</li>
+    <li>설치 프로그램에서는 ‘빠른 설치’를 고릅니다. 지금 쓰는 계정을 그대로 사용하며 기록·비밀번호·로그인 방법은 바뀌지 않습니다(1.1.6 이하에서 업데이트했을 때만 <a href="login.html#after-update">비밀번호를 다시 정합니다</a>). 플러그인도 함께 넣으려면 ‘사용자 지정’을 고릅니다(‘사용자 ID’에는 지금의 ID가 들어 있습니다. 다른 ID로 바꾸면 기록이 없는 새 계정이 만들어집니다). 비밀번호 없이 들어가고 싶으면 <a href="manage-account.html">계정 관리</a>에서 ‘같은 PC에서는 비밀번호 불필요’에 체크합니다.</li>
     <li>zip의 <code>gkill_server</code>를 쓸 때는 실행하기 전에 <code>gkill_server migrate</code>를 실행합니다(<code>gkill.exe</code>는 실행할 때마다 자동으로 했습니다).</li>
     <li>전용 창에서 쓰고 싶으면 위의 ‘컴퓨터에서 앱처럼 열고 싶다’에 따라 브라우저에서 앱으로 설치합니다.</li>
     <li>오래된 <code>gkill.exe</code>와 홈 폴더의 <code>gkill/lib/base_directory</code>(<code>gkill.exe</code>가 쓰던 창 부품)는 직접 지워도 됩니다.</li>

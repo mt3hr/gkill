@@ -40,6 +40,14 @@
   </ol>
   <p>El enlace solo se puede usar una vez y deja de servir 72 horas después de emitirse. Si aparece «El enlace para restablecer la contraseña ha caducado. Pida a un administrador que lo vuelva a emitir.», pida al administrador un enlace nuevo.</p>
 
+  <h3 id="after-update">No puedo iniciar sesión después de actualizar desde la 1.1.6 o anterior</h3>
+  <p>Al actualizar desde la versión 1.1.6 o anterior, las contraseñas de todos dejan de servir y, al intentar iniciar sesión, aparece «Por favor, complete el restablecimiento de contraseña». Los registros no se han perdido. Vuelva a fijar la contraseña según su forma de uso. Puede usar la misma de antes si tiene 8 caracteres o más.</p>
+  <ul>
+    <li><strong>Aplicación de Android</strong>: al iniciar la aplicación aparece «Vuelva a establecer la contraseña». Pulse su ID de usuario para abrir la pantalla «Configuración de contraseña» y fije la contraseña nueva. Los demás usuarios, como <code>admin</code>, y los que deje para «Más tarde» vuelven a aparecer la próxima vez que inicie la aplicación.</li>
+    <li><strong>Instalador de Windows</strong>: en el símbolo del sistema, ejecute <code>"%LOCALAPPDATA%\Programs\gkill\gkill_server.exe" reset_password 〈ID de usuario〉</code>. Añada el <code>/set_new_password?…</code> que aparece al final de la dirección de gkill y ábralo en el navegador (por ejemplo, <code>http://localhost:9999/set_new_password?…</code>). Si también usa <code>admin</code>, haga lo mismo con <code>admin</code>.</li>
+    <li><strong><code>gkill_server</code></strong>: en la ventana donde lo inició aparece una URL para cada usuario. Ábrala en el navegador del ordenador donde funciona gkill. La URL deja de servir a las 72 horas. Si ha caducado, emita otra con <code>gkill_server reset_password 〈ID de usuario〉</code>.</li>
+  </ul>
+
   <h2>Elementos de la pantalla</h2>
   <table>
     <tr>
@@ -84,7 +92,7 @@
     </tr>
     <tr>
       <td>Por favor, complete el restablecimiento de contraseña</td>
-      <td>Se está restableciendo la contraseña. La contraseña anterior ya no sirve. Fije una contraseña nueva con el enlace recibido del administrador (vea «He recibido un enlace para volver a fijar la contraseña» más arriba).</td>
+      <td>Se está restableciendo la contraseña. La contraseña anterior ya no sirve. Fije una contraseña nueva con el enlace recibido del administrador (vea «He recibido un enlace para volver a fijar la contraseña» más arriba). Si aparece después de actualizar gkill, vea «No puedo iniciar sesión después de actualizar desde la 1.1.6 o anterior» más arriba.</td>
     </tr>
     <tr>
       <td>Demasiados intentos de inicio de sesión. Inténtelo de nuevo más tarde.</td>
