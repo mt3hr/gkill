@@ -12,14 +12,14 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
-| Go バックエンド | 2244 | 359 | Go `testing` |
+| Go バックエンド | 2249 | 360 | Go `testing` |
 | フロントエンド ユニット | 3096 | 276 | Vitest |
 | フロントエンド E2E | 248 | 62（+auth.setup.ts） | Playwright |
 | MCP サーバ | 1222 | 51 | Go `testing` |
 | ツール | 354 | 13 | Vitest |
 | Android | 74 | 6 | JUnit 4 |
 | Wear OS | 252 | 21 | JUnit 4 + MockK |
-| **合計** | **7,490** | **788** | （テスト由来の件数） |
+| **合計** | **7,495** | **789** | （テスト由来の件数） |
 
 数え直すコマンド:
 
@@ -226,7 +226,7 @@ src/server/gkill/
 │   ├── req_res/                       ← 通信データの形式（JSONタグ名 / omitempty）と応答型の Errors / Messages の型（ソーススキャン）
 │   ├── find_kyou_rep_name_filter_test.go ← rep名での結果側の絞り込み
 │   ├── select_match_reps_cache_test.go   ← 検索対象repの選定（キャッシュを取り除かないこと）
-│   └── gkill_server_api/              ← ハンドラ層（91ファイル）
+│   └── gkill_server_api/              ← ハンドラ層（92ファイル）
 │       ├── gkill_server_api_test.go              ← 統合テスト（全エンドポイント）
 │       ├── gkill_server_api_rate_limit_test.go   ← ログインレート制限
 │       ├── response_status_guard_test.go         ← 全ハンドラが writeErrorStatus を呼ぶこと（ソーススキャン）
@@ -234,6 +234,7 @@ src/server/gkill/
 │       ├── auth_middleware_capped_test.go        ← 無認証経路のボディ上限・読み取り期限・応答ラッパの Unwrap
 │       ├── handle_add_urlog_skip_wiring_test.go  ← URLog 取得抑止フラグの引数順（ソーススキャン）
 │       ├── filter_local_only_test.go             ← 「この PC から直接か」の判定とローカル限定
+│       ├── first_registration_redirect_test.go   ← 初回登録の画面への転送と、期限切れのトークンの出し直し
 │       ├── handle_get_idf_kyou_by_relative_path_test.go ← 相対パス解決
 │       ├── handle_get_shared_kyous_test.go       ← 共有Kyou取得
 │       ├── handle_zip_cache_file_serve_test.go   ← ZIPキャッシュの利用者分離

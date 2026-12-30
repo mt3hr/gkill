@@ -280,6 +280,8 @@ Web クライアント側は生成せず、`gkill-api.test.ts`「endpoint addres
 
 **待受のデフォルトはループバック限定。デフォルト値は `server_config` の定数1組から取る**（2026-09-14）。初回起動で自動生成されるサーバ設定は `Address = server_config.DefaultListenAddress`（`127.0.0.1:9999`）・`IsLocalOnlyAccess = server_config.DefaultIsLocalOnlyAccess`（true）で、初回起動ブロック（`gkill_server_api.go`）と DAO のデフォルトマップ（`serverConfigDefaultValue`）の両方がこの定数を使う。**デフォルト値をどちらかにリテラルで書かないこと** —— 2026-09-14 まで初回起動ブロックは `":9999"` + 許可なし、DAO 側は `IsLocalOnlyAccess=true` と食い違っており、実際のデフォルト（初回起動ブロック）が全インターフェース待受だった。人生記録を保存するアプリなので、起動しただけで LAN の第三者から届く状態にしない。LAN の他端末から使うのはサーバ設定画面で「アドレス」と「ローカルアクセスのみ許可」を開く明示操作。**既存の `server_config.db` は移行も拒否もしない**（旧デフォルトのまま LAN で使っている環境が接続できなくなる。設定を直す CLI が無いので自力復旧できない）。`--address` は設定 DB を書き換えない実行時上書きなので、E2E（空きポート）はデフォルトに依存しない（Android 同梱サーバは 2026-09-24 から上書きせず ServerConfig に従う。[ADR-1104](../../../documents/adr/1104-android-server-follows-server-config.md)）。TLS 無しで非ループバック待受のときの起動時警告（`close.go` の `printInsecureBindWarning`）はそのまま。守るテストは `close_bind_address_test.go` / `gkill_server_api_test.go` の `TestNewGkillServerAPI_FirstRunDefaultsAreLocalOnly` / `dao/server_config/server_config_dao_sqlite3_impl_test.go` の `TestGetDefaultServerConfigUsesListenDefaults`。却下案は [ADR-0708](../../../documents/adr/0708-local-only-listen-by-default.md)。
 
+**初回登録の期限切れのトークンは、同じ端末から開いたときだけ出し直す**（2026-12-30、[ADR-0725](../../../documents/adr/0725-renew-expired-first-registration-token-on-open.md)）。`utils.go` の `ifRedirectResetAdminAccountIsNotFound` が、アカウントが `admin` だけでパスワードが未設定、かつトークンが期限切れのときに出し直して登録画面へ送る（スマートフォンでは `reset_password` を実行できず、登録できないままになっていた）。守ること: **(1)** 出し直しは `isTrustedLocalRequest` の判定の**後**に置く（前に置くと、画面には何も出ないまま、外からの要求で DB が書き換わる）、**(2)** 期限内のトークンは変えない（先に開いた登録画面と、標準出力に出した URL が使えなくなる）、**(3)** ロックを取ってから読み直す（並んで開くと、先に送った利用者のトークンが無効になる）、**(4)** ほかのアカウントがあるときは出し直さない、**(5)** トークンをログに出さない。守るテストは `first_registration_redirect_test.go`。
+
 **IDFスキャンの一時停止は参照カウント**（指摘 M-02）。`SetSkipIDF(true/false)` は共有 `*bool` ではなく `*atomic.Int64` を増減し「カウント>0 で skip」。重なるアップロード（と UpdateCache）が互いのフラグを書き換え合って watcher が動き出す/変更を取りこぼすのを防ぐ。カウントが0へ戻ったときだけ catch-up スキャンを1回キックする（`UpdateCache` の Add(-1) では catch-up しない＝1分周期のリビルド無限ループになるため。`SetSkipIDF` はアップロードハンドラからしか呼ばれず watcher から再入しない）。
 
 ### ログレベル（2026-08-30）
@@ -370,5 +372,6 @@ Web クライアント側は生成せず、`gkill-api.test.ts`「endpoint addres
 - [ADR-0716 「この PC の利用者」のフラグと、利用者が決められる送り先・URL・待受](../../../documents/adr/0716-close-local-trust-gaps-and-user-controlled-destinations.md)
 - [ADR-0717 「ローカルアクセスのみ許可」も転送ヘッダを見て拒み、例外はログインの中継だけ](../../../documents/adr/0717-local-only-rejects-relayed-requests-except-login.md)
 - [ADR-0718 認証のセッションとアカウントの引き当ては、DB が変わるまで覚えて使い回す](../../../documents/adr/0718-remember-session-lookups-until-auth-dbs-change.md)
+- [ADR-0725 初回登録のリセットトークンが期限切れなら、同じ端末からトップを開いたときに出し直す](../../../documents/adr/0725-renew-expired-first-registration-token-on-open.md)
 - [ADR-0710 `errors` / `messages` は成功時も `[]`、`error_kind` と `reason` を載せる](../../../documents/adr/0710-error-kind-and-reason-on-the-wire.md)
 - [ADR-0711 利用者の HTML ファイルは opaque origin のままスクリプトだけ許す](../../../documents/adr/0711-user-html-runs-scripts-in-opaque-origin.md)

@@ -427,6 +427,7 @@ rep名だけで分けると「同名rep × 同一相対パス × 同一ファイ
 `/register_first_account?reset_token=<UUID>` へ307リダイレクトされる。このトークンはadminを丸ごと取れる秘密なので、
 **接続元がループバックで、かつ転送ヘッダ（`forwardingHeaders` の15種）が1つも付いていない場合に限って**渡す
 （`utils.go` の `ifRedirectResetAdminAccountIsNotFound`。判定は `isTrustedLocalRequest`）。
+トークンが期限切れなら、この判定を通った要求に限り、出し直してから渡す（[ADR-0725](../adr/0725-renew-expired-first-registration-token-on-open.md)）。
 それ以外は通常のログイン画面を返す。ループバック以外から初回セットアップする場合は、
 起動時に標準出力へ出るURL（`close.go` の `printInitialSetupURLs`）を使う。
 

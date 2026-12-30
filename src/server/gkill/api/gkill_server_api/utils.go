@@ -19,6 +19,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/mt3hr/gkill/src/server/gkill/api"
@@ -350,31 +351,89 @@ func (g *GkillServerAPI) ifRedirectResetAdminAccountIsNotFound(w http.ResponseWr
 
 	// この関数は bool を返すだけでレスポンスを組み立てないので、
 	// GkillError を作っても載せる先が無い。エラーコードはログに残す
-	accounts, err := g.GkillDAOManager.ConfigDAOs.AccountDAO.GetAllAccounts(r.Context())
+	admin, err := g.findAdminBeforeFirstRegistration(r.Context())
 	if err != nil {
-		err = fmt.Errorf("error at get all account config: %w", err)
 		slog.Log(r.Context(), gkill_log.Debug, "error at get all account config", "error", fmt.Sprintf("%q", err), "error_code", message.GetAllAccountConfigError)
 		return false
 	}
-
-	if len(accounts) == 1 {
-		if accounts[0].UserID != "admin" || accounts[0].PasswordHash != nil || accounts[0].PasswordResetToken == nil {
-			return false
-		}
-
-		// リセットトークンは admin を丸ごと取れてしまう秘密なので、
-		// 同一マシンから直接来たリクエストにしか載せない。
-		// 外から見えている状態だと `curl -sI http://host:9999/` だけで奪われてしまう。
-		// ループバック以外からの初回セットアップは、起動時に標準出力へ出しているURLを使う
-		// (PrintStartedMessage を参照)。
-		if !isTrustedLocalRequest(r) {
-			return false
-		}
-
-		http.Redirect(w, r, fmt.Sprintf("/register_first_account?reset_token=%s", url.QueryEscape(*accounts[0].PasswordResetToken)), http.StatusTemporaryRedirect)
-		return true
+	if admin == nil {
+		return false
 	}
-	return false
+
+	// リセットトークンは admin を丸ごと取れてしまう秘密なので、
+	// 同一マシンから直接来たリクエストにしか載せない。
+	// 外から見えている状態だと `curl -sI http://host:9999/` だけで奪われてしまう。
+	// ループバック以外からの初回セットアップは、起動時に標準出力へ出しているURLを使う
+	// (PrintStartedMessage を参照)。
+	// 期限切れのトークンの出し直しも、必ずこの判定の後で行う（外からの要求で DB を書き換えさせない）。
+	if !isTrustedLocalRequest(r) {
+		return false
+	}
+
+	// 期限切れのまま送ると、登録ボタンを押したところで ERR000408 になる。スマートフォンでは
+	// `gkill_server reset_password` を実行できないので、そこから先へ進めなくなる（ADR-0725）
+	if admin.IsPasswordResetTokenExpired(*admin.PasswordResetToken, time.Now()) {
+		renewed, err := g.renewExpiredFirstRegistrationToken(r.Context())
+		switch {
+		case err != nil:
+			// 応答に載せる先が無いので、ここのログだけが記録になる。
+			// 古いトークンのまま登録画面へ送り、期限切れであることは登録画面のエラーで伝える
+			slog.Log(r.Context(), gkill_log.Error, "error at renew first registration token", "error", fmt.Sprintf("%q", err))
+		case renewed == nil:
+			// 待っている間に登録が済んだ
+			return false
+		default:
+			admin = renewed
+		}
+	}
+
+	http.Redirect(w, r, fmt.Sprintf("/register_first_account?reset_token=%s", url.QueryEscape(*admin.PasswordResetToken)), http.StatusTemporaryRedirect)
+	return true
+}
+
+// findAdminBeforeFirstRegistration は初回登録がまだのとき（アカウントが admin だけで、パスワードが未設定）に
+// その admin を返す。登録が済んでいれば nil を返す。
+func (g *GkillServerAPI) findAdminBeforeFirstRegistration(ctx context.Context) (*account.Account, error) {
+	accounts, err := g.GkillDAOManager.ConfigDAOs.AccountDAO.GetAllAccounts(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("error at get all account config: %w", err)
+	}
+	if len(accounts) != 1 {
+		return nil, nil
+	}
+	admin := accounts[0]
+	if admin.UserID != "admin" || admin.PasswordHash != nil || admin.PasswordResetToken == nil {
+		return nil, nil
+	}
+	return admin, nil
+}
+
+// renewExpiredFirstRegistrationToken は初回登録の admin のリセットトークンが期限切れなら出し直し、いまの admin を返す。
+// 登録が済んでいれば nil を返す。
+//
+// 1件ずつ順に行い、ロックを取ってから読み直す。並んで出し直すと、先に登録画面へ送った利用者のトークンが
+// 後の出し直しで無効になる。
+func (g *GkillServerAPI) renewExpiredFirstRegistrationToken(ctx context.Context) (*account.Account, error) {
+	g.firstRegistrationTokenMutex.Lock()
+	defer g.firstRegistrationTokenMutex.Unlock()
+
+	admin, err := g.findAdminBeforeFirstRegistration(ctx)
+	if err != nil || admin == nil {
+		return nil, err
+	}
+	now := time.Now()
+	if !admin.IsPasswordResetTokenExpired(*admin.PasswordResetToken, now) {
+		return admin, nil
+	}
+
+	passwordResetToken := GenerateNewID()
+	passwordResetTokenExpiration := now.Add(account.PasswordResetTokenTTL)
+	admin.PasswordResetToken = &passwordResetToken
+	admin.PasswordResetTokenExpiration = &passwordResetTokenExpiration
+	if _, err := g.GkillDAOManager.ConfigDAOs.AccountDAO.UpdateAccount(ctx, admin); err != nil {
+		return nil, fmt.Errorf("error at update admin account: %w", err)
+	}
+	return admin, nil
 }
 
 // GetDevice はこのプロセスが動いているデバイス名を返します。

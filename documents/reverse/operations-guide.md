@@ -313,6 +313,7 @@ cd src/wear_os
 Windows サービスなどで標準出力が見えない場合は、
 `gkill_server reset_password admin` を実行すればURLを取り直せる。
 リセットの URL の期限は72時間（`account.PasswordResetTokenTTL`）で、切れたら同じコマンドで出し直す。
+初回登録がまだのときは、期限が切れていても、サーバーと同じマシンのブラウザで `/` を開けば出し直して登録画面へ進む（[ADR-0725](../adr/0725-renew-expired-first-registration-token-on-open.md)）。
 
 パスワードは8文字以上（登録と設定しなおしの画面で確かめる。`register-first-account-password.ts` の `MIN_PASSWORD_LENGTH`。ログインのときは見ない）。
 

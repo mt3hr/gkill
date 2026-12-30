@@ -198,6 +198,10 @@ type GkillServerAPI struct {
 	// 並ぶと、どちらも「まだ上限に達していない」「同じ送り先はまだ無い」と読んで、上限を超えたり重複したりする
 	notificationTargetMutex sync.Mutex
 
+	// firstRegistrationTokenMutex は、初回登録の期限切れのリセットトークンの出し直しを1件ずつ順に行わせる
+	// （utils.go の renewExpiredFirstRegistrationToken）。
+	firstRegistrationTokenMutex sync.Mutex
+
 	// pluginContentHTMLCacheOnce はプラグイン本文HTMLキャッシュの遅延初期化用。
 	// GkillServerAPI はリテラルからも組み立てられるのでコンストラクタに頼らない。
 	pluginContentHTMLCacheOnce sync.Once
