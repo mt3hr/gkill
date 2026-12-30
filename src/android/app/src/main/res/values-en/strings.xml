@@ -11,4 +11,9 @@
     <string name="toast_server_exited">gkill_server exited abnormally (code=%1$d)</string>
     <string name="toast_server_start_error">Failed to start gkill_server: %1$s</string>
     <string name="toast_allow_all_files_access">In the device settings, allow gkill to access all files</string>
+
+    <string name="password_setup_title">Set your password again</string>
+    <string name="password_setup_message">Some users have no password. Updating from data of v1.1.6 or earlier invalidates every password (your records are kept as they are).\n\nSelect a user to open the screen for setting a new password. For the other users, this message appears again the next time gkill starts.</string>
+    <string name="password_setup_later">Later</string>
+    <string name="toast_password_setup_failed">Could not open the screen for setting a password. Restart gkill</string>
 </resources>

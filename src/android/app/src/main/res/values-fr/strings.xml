@@ -11,4 +11,9 @@
     <string name="toast_server_exited">gkill_server s\'est arrêté anormalement (code=%1$d)</string>
     <string name="toast_server_start_error">Impossible de démarrer gkill_server : %1$s</string>
     <string name="toast_allow_all_files_access">Dans les paramètres de l\'appareil, autorisez gkill à accéder à tous les fichiers</string>
+
+    <string name="password_setup_title">Définissez à nouveau le mot de passe</string>
+    <string name="password_setup_message">Des utilisateurs n\'ont pas de mot de passe. La mise à jour depuis des données de la v1.1.6 ou antérieure rend invalides tous les mots de passe (les enregistrements sont conservés).\n\nSélectionnez un utilisateur pour ouvrir l\'écran de définition du nouveau mot de passe. Les autres utilisateurs seront affichés à nouveau au prochain démarrage de gkill.</string>
+    <string name="password_setup_later">Plus tard</string>
+    <string name="toast_password_setup_failed">Impossible d\'ouvrir l\'écran de définition du mot de passe. Redémarrez gkill</string>
 </resources>

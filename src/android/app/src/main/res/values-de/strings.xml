@@ -11,4 +11,9 @@
     <string name="toast_server_exited">gkill_server wurde unerwartet beendet (code=%1$d)</string>
     <string name="toast_server_start_error">gkill_server konnte nicht gestartet werden: %1$s</string>
     <string name="toast_allow_all_files_access">Erlauben Sie gkill in den Geräteeinstellungen den Zugriff auf alle Dateien</string>
+
+    <string name="password_setup_title">Legen Sie das Passwort neu fest</string>
+    <string name="password_setup_message">Es gibt Benutzer ohne Passwort. Beim Aktualisieren von Daten der Version 1.1.6 oder älter werden alle Passwörter ungültig (die Einträge bleiben erhalten).\n\nWählen Sie einen Benutzer aus, um den Bildschirm zum Festlegen des neuen Passworts zu öffnen. Die übrigen Benutzer werden beim nächsten Start von gkill erneut angezeigt.</string>
+    <string name="password_setup_later">Später</string>
+    <string name="toast_password_setup_failed">Der Bildschirm zum Festlegen des Passworts konnte nicht geöffnet werden. Starten Sie gkill neu</string>
 </resources>

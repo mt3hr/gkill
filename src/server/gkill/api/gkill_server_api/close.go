@@ -111,6 +111,10 @@ func (g *GkillServerAPI) printInsecureBindWarning(address string, protocol strin
 // ループバック以外から初回セットアップする場合は、ここに出るURLを使うことになる。
 // 初回起動では、最初のアカウントまで作れる登録画面の URL を出す。admin のパスワードだけを決める画面の
 // URL を出すと、決めたあとにログインできる利用者がいないまま、登録画面へ進む入口も無くなる。
+//
+// Android の PasswordSetupLines.kt が、見出し「パスワードが未設定のアカウントがあります。」から終わりの罫線までを
+// 標準出力から読み取り、利用者を選ぶダイアログにしている（ADR-1106）。APK の利用者は標準出力を見られないので、
+// 見出し・利用者の行・期限切れの行・罫線の形を変えるときは、必ず Android 側も直すこと。
 func (g *GkillServerAPI) printInitialSetupURLs(ctx context.Context, protocol string, port string) {
 	accounts, err := g.GkillDAOManager.ConfigDAOs.AccountDAO.GetAllAccounts(ctx)
 	if err != nil {

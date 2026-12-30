@@ -172,6 +172,56 @@ class MainActivityUnitTest {
     }
 
     /**
+     * URL を発行し直す reset_password も、待受アドレスと TLS の上書きを渡さない。
+     * 利用者 ID は `--` の後に置く（`-` で始まる ID をオプションと取り違えると、発行できない）。
+     */
+    @Test
+    fun resetPasswordArgs_putUserIdAfterDoubleDash() {
+        val args = MainActivity.buildGkillResetPasswordArgs("/lib/libgkill_server.so", "/home/gkill", "-testuser")
+        assertEquals(
+            listOf("/lib/libgkill_server.so", "--gkill_home_dir", "/home/gkill", "--log", "debug", "reset_password", "--", "-testuser"),
+            args
+        )
+    }
+
+    /**
+     * リセットトークンを含む行は診断用の直近の行に残さず、reset_password の出力も logcat へ出さない（ADR-1106）。
+     * 残すと、サーバが異常終了したときに、アカウントを乗っ取れる URL が端末のログに出る。
+     */
+    @Test
+    fun passwordSetup_doesNotLogResetToken() {
+        val code = mainActivityCode()
+        val keep = blockAfter(code, "if (!PasswordSetupLineReader.containsResetToken(line))")
+        assertTrue("直近の行に足すのは判定の中だけにすること: $keep", keep.contains("recentServerLines.addLast(line)"))
+        assertEquals("直近の行に足す場所は1か所", 1, Regex("""recentServerLines\.addLast\(""").findAll(code).count())
+        val reissue = blockAfter(code, "private fun reissuePasswordSetupUrl(")
+        val logs = Regex("""Log\.\w\("gkill", "(.*?)"\)""").findAll(reissue).map { it.groupValues[1] }.toList()
+        assertEquals("ログの呼び出しを2つとも見つけること: $reissue", 2, logs.size)
+        for (log in logs) {
+            assertFalse("ログに URL や出力を載せないこと: $log", Regex("""\$\{?(url|line|userId|serverUrl)\b""").containsMatchIn(log))
+        }
+    }
+
+    /**
+     * 未設定の利用者がいたサーバは使い回さない。一覧はサーバの起動時にしか出ないので、
+     * 使い回すとダイアログが二度と出ず、パスワードを決める画面を開けないままになる。
+     */
+    @Test
+    fun passwordSetup_restartsServerWhilePending() {
+        val code = mainActivityCode()
+        val open = blockAfter(code, "private fun startServerAndOpen()")
+        assertTrue("未設定の利用者がいたら使い回さないこと: $open", open.contains("!isPasswordSetupPending() && isPortOpen("))
+        val required = blockAfter(code, "private fun onPasswordSetupRequired(")
+        assertTrue("いたことを保存すること: $required", required.contains("savePasswordSetupPending(true)"))
+        val read = blockAfter(code, "process.inputStream.bufferedReader().forEachLine")
+        val start = blockAfter(code, "private fun startGkillServer()")
+        assertTrue(
+            "起動行で false に戻し、一覧はその後に読むこと: $read",
+            start.indexOf("savePasswordSetupPending(false)") in 0 until start.indexOf("passwordSetupLines.read(line)")
+        )
+    }
+
+    /**
      * startGkillServer は、旧データの複製の後・サーバの起動の前に migrate を実行し、失敗したら起動しない（ADR-0224）。
      * 順序を入れ替えると、migrate が保存先にファイルを作って旧データの複製が止まる。失敗しても起動すると、
      * 移行の済んでいないデータでサーバが起動を拒否し、画面がスピナーのまま止まる。
@@ -639,7 +689,17 @@ class MainActivityUnitTest {
      */
     @Test
     fun layouts_defineEveryIdMainActivityLooksUp() {
-        val referenced = Regex("""\bR\.id\.(\w+)""").findAll(mainActivityCode()).map { it.groupValues[1] }.toSet()
+        // ダイアログの中身（content.findViewById で探す ID）は activity_main.xml ではなく、専用のレイアウトにある
+        val inDialog = Regex("""\bcontent\.findViewById<\w+>\(R\.id\.(\w+)\)""")
+        val dialogIds = inDialog.findAll(mainActivityCode()).map { it.groupValues[1] }.toSet()
+        assertTrue("ダイアログの ID を取得できていない", dialogIds.isNotEmpty())
+        val dialogLayout = moduleFile("src/main/res/layout/dialog_password_setup.xml").readText()
+        for (id in dialogIds) {
+            assertTrue("dialog_password_setup.xml に無い ID: $id", dialogLayout.contains("android:id=\"@+id/$id\""))
+        }
+
+        val referenced = Regex("""\bR\.id\.(\w+)""").findAll(mainActivityCode().replace(inDialog, ""))
+            .map { it.groupValues[1] }.toSet()
         // 正規表現が何にも一致しないまま検査をすり抜けないように、確実に参照している ID を1つ確かめる
         assertTrue("MainActivity.kt から R.id.webview を取得できていない", referenced.contains("webview"))
 

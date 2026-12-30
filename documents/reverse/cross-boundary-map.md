@@ -368,6 +368,9 @@ URI は `skill://<スキル名>/<スキル内のパス>`。digest・size・front
   渡す引数は `--gkill_home_dir /sdcard/gkill --log debug` だけ（待受アドレスと TLS はサーバ設定に従う）。
 - **URL は標準出力の1行から取る。** Go の close.go の `PrintStartedMessage` が出す `Access your record space at : ...` を、
   MainActivity.kt の `parseServerUrlLine` が読み取って WebView で開く（文字列の取り決めは §11）。
+- **パスワードが未設定の利用者も標準出力から取る。** close.go の `printInitialSetupURLs` が出す一覧を `PasswordSetupLines.kt` が読み取り、
+  選んだ利用者の `/set_new_password` を WebView で開く。URL の期限が切れていれば、同梱の `gkill_server reset_password` を実行して出し直す
+  （[ADR-1106](../adr/1106-android-password-setup-dialog-from-server-output.md)）。
 - Kotlin から `/api` を直接呼び出す箇所は無い。画面はすべて §2 の経路。
 - WebView と JavaScript の橋渡し（`addJavascriptInterface`）は2つ。どちらもアプリがページへ注入したスクリプトだけが呼び、
   画面側のコード（`src/client/`）に Android 専用の呼び出しは無い。
@@ -546,6 +549,7 @@ KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UU
 | 文字列 | 取り決め | 置き場所 | 確かめるもの |
 |---|---|---|---|
 | `Access your record space at :` | Android が WebView で開く URL を読み取る起動時の行 | `gkill_server_api/close.go` `mt3hr/gkill/MainActivity.kt` | MainActivityUnitTest.kt（Kotlin 側）・print_started_message_test.go（Go 側） |
+| `パスワードが未設定のアカウントがあります。` `/set_new_password` | Android がパスワードを決め直す利用者を読み取る、起動時の一覧の見出しと URL | `gkill_server_api/close.go` `mt3hr/gkill/PasswordSetupLines.kt` | PasswordSetupLinesUnitTest.kt（Kotlin 側）・print_started_message_test.go（Go 側） |
 | `ERR000002` `ERR000013` `ERR000238` `ERR000373` | 認証切れのエラーコード（再ログインの合図） | `message/error_codes.go` `api/gkill-api.ts` `mcp/gkill_client.go` | — |
 | `gkill_session_id` | `/files/` の認証に使う Cookie 名 | `gkill_server_api/handle_file_serve.go` `api/gkill-api.ts` `client/serviceWorker.ts` `mcp/gkill_client.go` | — |
 | `use_dark_theme` | 画面のテーマを覚える Cookie 名。サーバが PWA の manifest の色（画面の一番下の色）を選ぶ | `gkill_server_api/web_manifest_theme.go` `api/gkill-api.ts` | theme-color.test.ts・web_manifest_theme_test.go |

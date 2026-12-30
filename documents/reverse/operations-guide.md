@@ -238,6 +238,9 @@ npm run release
      の形で組み立てる（デフォルトは `127.0.0.1:9999`・TLS なしなので `http://localhost:9999`）。Kotlin 側にポートもスキームも持たず、
      `--address` / `--disable_tls` も渡さない。サーバ設定を保存すると行が出直し、オリジンが変わったときだけ開き直す
      （[ADR-1104](../adr/1104-android-server-follows-server-config.md)）
+   - **パスワードが未設定の利用者がいれば、選ぶダイアログを出す。** v1.1.6 以前のデータを移行した後など。`close.go` の `printInitialSetupURLs` が
+     標準出力に出す一覧を読み取り、選んだ利用者のパスワードを決める画面を開く。期限切れなら同梱の `gkill_server reset_password` で出し直す
+     （[ADR-1106](../adr/1106-android-password-setup-dialog-from-server-output.md)）
 
 ### 3.5 Wear OS
 
@@ -372,6 +375,8 @@ gkill_server --gkill_home_dir <ホーム> migrate             # サーバを止�
 
 発行したリセットURLは、移行のあとサーバを起動したときに標準出力へ出るので、**全アカウントぶんをメモしてからパスワードを設定しなおす**。
 設定しなおすパスワードは、前と同じものでもよい。URL の期限は72時間で、切れたら `gkill_server reset_password ユーザーID` で出し直す。
+Android のアプリでは、URL の代わりに利用者を選ぶダイアログが出る。Windows のインストーラーで入れたときは、URL が
+`$GKILL_HOME/logs/gkill_server_console.log` に残る。`%LOCALAPPDATA%\Programs\gkill\gkill_server.exe reset_password ユーザーID` で出し直してもよい。
 
 `migrate` は続けて、スキーマを `1.2.0`（「同じPCならパスワード不要」の列を足す。値は全員オフ）まで進める。この手順ではパスワードは無効にならない。
 

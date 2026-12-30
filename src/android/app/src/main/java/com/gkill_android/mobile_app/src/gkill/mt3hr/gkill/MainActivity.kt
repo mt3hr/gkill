@@ -17,8 +17,10 @@ import android.webkit.SslErrorHandler
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -28,6 +30,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
+import com.google.android.material.button.MaterialButton
 import java.io.File
 import java.io.IOException
 import java.net.InetSocketAddress
@@ -54,6 +57,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var gkillServerProcess: Process? = null
+
+    /** 出しているあいだの、パスワードを決め直す利用者を選ぶダイアログ。 */
+    private var passwordSetupDialog: AlertDialog? = null
 
     companion object {
         private const val STORAGE_PERMISSION_REQUEST = 1001
@@ -91,6 +97,9 @@ class MainActivity : AppCompatActivity() {
         /** 前回取得したサーバURLを保存する SharedPreferences の名前とキー。 */
         private const val PREFS_NAME = "gkill_server"
         private const val PREF_LAST_SERVER_URL = "last_server_url"
+
+        /** 最後に起動したサーバに、パスワードが未設定の利用者がいたか。 */
+        private const val PREF_PASSWORD_SETUP_PENDING = "password_setup_pending"
 
         /** 最後に表示したテーマの通知バーとページの背景の色。ページが表示されるまでの起動画面で使う。 */
         private const val PREF_STATUS_BAR_COLOR = "status_bar_color"
@@ -138,6 +147,20 @@ class MainActivity : AppCompatActivity() {
                 "--gkill_home_dir", gkillHomePath,
                 "--log", "debug",
                 "migrate"
+            )
+
+        /**
+         * パスワードを決める画面の URL を発行し直す gkill_server reset_password の引数を組み立てる（ADR-1106）。
+         *
+         * サーバを動かしたまま実行してよい。利用者 ID が `-` で始まってもオプションと取り違えないよう `--` の後に置く。
+         * --address と --disable_tls は渡さない（サーバの起動引数と同じ理由）。
+         */
+        fun buildGkillResetPasswordArgs(binaryPath: String, gkillHomePath: String, userId: String): List<String> =
+            listOf(
+                binaryPath,
+                "--gkill_home_dir", gkillHomePath,
+                "--log", "debug",
+                "reset_password", "--", userId
             )
 
         /**
@@ -397,16 +420,115 @@ class MainActivity : AppCompatActivity() {
             Log.w("gkill", "サーバーURLからポートを取り出せません: $url")
             return
         }
-        for (i in 1..SERVER_CONNECT_ATTEMPTS) {
-            if (process != null && !process.isAlive) return
-            if (isPortOpen(port, SERVER_CONNECT_TIMEOUT_MS)) {
-                runOnUiThread { showServerPage(url) }
-                return
-            }
-            Thread.sleep(RETRY_INTERVAL_MS)
+        if (waitForPort(port, process)) {
+            runOnUiThread { showServerPage(url) }
+            return
         }
+        if (process != null && !process.isAlive) return
         runOnUiThread {
             Toast.makeText(this, getString(R.string.toast_server_start_failed), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** [port] が応答するまで待つ。[process] が終了したか、待つ上限を超えたら false。 */
+    private fun waitForPort(port: Int, process: Process?): Boolean {
+        for (i in 1..SERVER_CONNECT_ATTEMPTS) {
+            if (process != null && !process.isAlive) return false
+            if (isPortOpen(port, SERVER_CONNECT_TIMEOUT_MS)) return true
+            Thread.sleep(RETRY_INTERVAL_MS)
+        }
+        return false
+    }
+
+    /**
+     * パスワードが未設定の利用者がいるとサーバが知らせたときに呼ばれる。画面を開けるようになってから、
+     * 利用者を選ぶダイアログを出す（ADR-1106）。
+     *
+     * 標準出力の読み取りスレッドから呼ばれるので、待つのは別スレッドで行う（[onServerUrlAnnounced] と同じ）。
+     */
+    private fun onPasswordSetupRequired(request: PasswordSetupRequest, process: Process) {
+        savePasswordSetupPending(true)
+        val port = serverPortOf(request.serverUrl) ?: return
+        Thread {
+            if (waitForPort(port, process)) {
+                runOnUiThread { showPasswordSetupDialog(request) }
+            }
+        }.start()
+    }
+
+    /**
+     * パスワードを決め直す利用者を選ぶダイアログを出す。選ぶと、その利用者のパスワードを決める画面を開く。
+     * 1人ぶんで閉じる。残りの利用者のぶんは、次に起動したときにサーバがもう一度知らせる。
+     */
+    private fun showPasswordSetupDialog(request: PasswordSetupRequest) {
+        if (isFinishing || isDestroyed) return
+        passwordSetupDialog?.dismiss()
+        val content = layoutInflater.inflate(R.layout.dialog_password_setup, null)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.password_setup_title)
+            .setView(content)
+            .setNegativeButton(R.string.password_setup_later, null)
+            .create()
+        // 外側に触れただけで閉じると、次に起動するまで URL を開く手段が無くなる
+        dialog.setCanceledOnTouchOutside(false)
+        val accountsLayout = content.findViewById<LinearLayout>(R.id.password_setup_accounts)
+        for (account in request.accounts) {
+            val button = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
+            button.text = account.userId
+            button.setOnClickListener {
+                dialog.dismiss()
+                openPasswordSetupPage(account, request.serverUrl)
+            }
+            accountsLayout.addView(
+                button,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            )
+        }
+        passwordSetupDialog = dialog
+        dialog.show()
+    }
+
+    /** [account] のパスワードを決める画面を開く。URL の期限が切れていれば、発行し直してから開く。 */
+    private fun openPasswordSetupPage(account: PasswordSetupAccount, serverUrl: String) {
+        if (account.url != null) {
+            webView.loadUrl(account.url)
+            return
+        }
+        Thread {
+            val url = reissuePasswordSetupUrl(account.userId, serverUrl)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (url != null) {
+                    webView.loadUrl(url)
+                } else {
+                    Toast.makeText(this, getString(R.string.toast_password_setup_failed), Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+
+    /**
+     * gkill_server reset_password を実行して、パスワードを決める画面の URL を返す。失敗したら null。
+     * 出力にはリセットトークンが入るので、失敗しても logcat へ出さない。
+     */
+    private fun reissuePasswordSetupUrl(userId: String, serverUrl: String): String? {
+        return try {
+            val pb = ProcessBuilder(buildGkillResetPasswordArgs(serverBinary().absolutePath, GKILL_HOME, userId))
+            pb.environment()["HOME"] = serverHomeEnv()
+            pb.redirectErrorStream(true)
+            val process = pb.start()
+            var url: String? = null
+            process.inputStream.bufferedReader().forEachLine { line ->
+                PasswordSetupLineReader.parseReissuedUrl(line, userId, serverUrl)?.let { url = it }
+            }
+            val exitCode = process.waitFor()
+            if (exitCode != 0 || url == null) {
+                Log.e("gkill", "gkill_server reset_password で URL を発行できませんでした (code=$exitCode)")
+            }
+            if (exitCode == 0) url else null
+        } catch (e: Exception) {
+            Log.e("gkill", "gkill_server reset_password を起動できませんでした (${e.javaClass.simpleName})")
+            null
         }
     }
 
@@ -455,6 +577,13 @@ class MainActivity : AppCompatActivity() {
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit { putString(PREF_LAST_SERVER_URL, url) }
     }
 
+    private fun isPasswordSetupPending(): Boolean =
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getBoolean(PREF_PASSWORD_SETUP_PENDING, false)
+
+    private fun savePasswordSetupPending(pending: Boolean) {
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit { putBoolean(PREF_PASSWORD_SETUP_PENDING, pending) }
+    }
+
     /** 前回のテーマの色で塗る。まだ無ければ何もしない（themes.xml とレイアウトの色のまま）。 */
     private fun paintSavedSystemBarColors() {
         val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
@@ -497,6 +626,10 @@ class MainActivity : AppCompatActivity() {
     private fun serverBinary(): File =
         File(applicationInfo.nativeLibraryDir, "libgkill_server.so")
 
+    /** gkill_server のプロセスへ渡す環境変数 HOME の値。 */
+    private fun serverHomeEnv(): String =
+        filesDir.parentFile?.absolutePath ?: filesDir.absolutePath
+
     private fun startGkillServer() {
         Thread {
             try {
@@ -511,7 +644,7 @@ class MainActivity : AppCompatActivity() {
                         "exec=${gkillBinary.canExecute()}, read=${gkillBinary.canRead()}"
                 )
 
-                val homeDir = filesDir.parentFile?.absolutePath ?: filesDir.absolutePath
+                val homeDir = serverHomeEnv()
                 val gkillHomeDir = File(GKILL_HOME)
 
                 if (!migrateAppPrivateHome(gkillHomeDir)) {
@@ -561,18 +694,25 @@ class MainActivity : AppCompatActivity() {
                 // 全行を logcat へ中継しない — サーバ出力には環境情報が混ざりうるうえ、
                 // Log.d でも release 実行時に出力される(指摘 F-008)。
                 // 異常終了の診断用に直近の行だけメモリに保持し、exitCode != 0 のときに出す。
+                // リセットトークンを含む行は、その診断にも出さないよう保持しない。
                 val recentServerLines = ArrayDeque<String>()
+                val passwordSetupLines = PasswordSetupLineReader()
                 Thread {
                     try {
                         process.inputStream.bufferedReader().forEachLine { line ->
-                            synchronized(recentServerLines) {
-                                recentServerLines.addLast(line)
-                                if (recentServerLines.size > 20) recentServerLines.removeFirst()
+                            if (!PasswordSetupLineReader.containsResetToken(line)) {
+                                synchronized(recentServerLines) {
+                                    recentServerLines.addLast(line)
+                                    if (recentServerLines.size > 20) recentServerLines.removeFirst()
+                                }
                             }
                             parseServerUrlLine(line)?.let { url ->
                                 urlAnnounced.countDown()
+                                // 未設定の利用者がいれば、この後に続く行で true に戻る
+                                savePasswordSetupPending(false)
                                 onServerUrlAnnounced(url, process)
                             }
+                            passwordSetupLines.read(line)?.let { onPasswordSetupRequired(it, process) }
                         }
                     } catch (e: Exception) {
                         // 例外を記録せずに無視すると、ここが止まったときにサーバURLの検出も止まるのに
@@ -834,10 +974,12 @@ class MainActivity : AppCompatActivity() {
         // Activity が作り直されても、動いているサーバを止めて起動し直さないため。
         // ポートは ServerConfig で変わるので、固定値ではなく前回取得した URL から取る。
         // ソケット接続はメインスレッドで行えないので別スレッドで行う。
+        // パスワードが未設定の利用者がいたときは使い回さない。利用者の一覧はサーバの起動時にしか出ないので、
+        // 使い回すと、パスワードを決める画面を開く手段が無いままになる（ADR-1106）。
         Thread {
             val lastUrl = loadLastServerUrl()
             val lastPort = lastUrl?.let { serverPortOf(it) }
-            if (lastUrl != null && lastPort != null && isPortOpen(lastPort, PROBE_TIMEOUT_MS)) {
+            if (lastUrl != null && lastPort != null && !isPasswordSetupPending() && isPortOpen(lastPort, PROBE_TIMEOUT_MS)) {
                 Log.i("gkill", "既存の gkill_server が応答したので起動処理を省略します")
                 openWhenReachable(lastUrl, null)
             } else {
@@ -851,6 +993,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        passwordSetupDialog?.dismiss()
+        passwordSetupDialog = null
         gkillServerProcess?.destroy()
         gkillServerProcess = null
     }

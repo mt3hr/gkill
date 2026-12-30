@@ -11,4 +11,9 @@
     <string name="toast_server_exited">gkill_server terminó de forma anormal (code=%1$d)</string>
     <string name="toast_server_start_error">No se pudo iniciar gkill_server: %1$s</string>
     <string name="toast_allow_all_files_access">En los ajustes del dispositivo, permita que gkill acceda a todos los archivos</string>
+
+    <string name="password_setup_title">Vuelva a establecer la contraseña</string>
+    <string name="password_setup_message">Hay usuarios sin contraseña. Al actualizar desde datos de la v1.1.6 o anterior, las contraseñas de todos dejan de ser válidas (los registros se conservan).\n\nSeleccione un usuario para abrir la pantalla en la que se establece la nueva contraseña. Los demás usuarios volverán a mostrarse la próxima vez que inicie gkill.</string>
+    <string name="password_setup_later">Más tarde</string>
+    <string name="toast_password_setup_failed">No se pudo abrir la pantalla para establecer la contraseña. Reinicie gkill</string>
 </resources>

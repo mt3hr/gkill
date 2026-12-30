@@ -21,4 +21,10 @@
     <string name="toast_server_exited">gkill_server が異常終了しました (code=%1$d)</string>
     <string name="toast_server_start_error">gkill_server の起動に失敗しました: %1$s</string>
     <string name="toast_allow_all_files_access">端末の設定で gkill に「すべてのファイルへのアクセス」を許可してください</string>
+
+    <!-- パスワードを決め直す利用者を選ぶダイアログ（MainActivity。ADR-1106） -->
+    <string name="password_setup_title">パスワードを設定し直してください</string>
+    <string name="password_setup_message">パスワードが設定されていない利用者がいます。v1.1.6 以前のデータから更新すると、全員のパスワードが無効になります（記録はそのまま残っています）。\n\n利用者を選ぶと、新しいパスワードを決める画面を開きます。ほかの利用者のぶんは、次に gkill を起動したときにもう一度表示します。</string>
+    <string name="password_setup_later">あとで</string>
+    <string name="toast_password_setup_failed">パスワードを決める画面を開けませんでした。gkill を起動し直してください</string>
 </resources>

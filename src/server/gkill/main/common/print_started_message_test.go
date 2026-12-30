@@ -16,8 +16,10 @@ import (
 	"io"
 	"log/slog"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/gkill_server_api"
 	"github.com/mt3hr/gkill/src/server/gkill/dao"
@@ -210,5 +212,51 @@ func TestPrintStartedMessagePrintsRegistrationURLOnFirstRun(t *testing.T) {
 				t.Errorf("%q が出ている。出力:\n%s", c.notWant, out)
 			}
 		})
+	}
+}
+
+// TestPrintStartedMessagePrintsPasswordSetupLinesForAndroid は、Android の PasswordSetupLines.kt が読み取る
+// 見出し・利用者の行・期限切れの行・終わりの罫線の形を固定する（ADR-1106）。
+// 形が変わっても Go 側にはエラーが出ず、APK の利用者だけがパスワードを決める画面を開けなくなる。
+// 同じ形を PasswordSetupLinesUnitTest.kt が入力に使っている。
+func TestPrintStartedMessagePrintsPasswordSetupLinesForAndroid(t *testing.T) {
+	originalLogger := slog.Default()
+	t.Cleanup(func() { slog.SetDefault(originalLogger) })
+	slog.SetDefault(slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	resetToken := "reset-token"
+	expired := time.Now().Add(-time.Hour)
+	g := &gkill_server_api.GkillServerAPI{
+		GkillDAOManager: &dao.GkillDAOManager{
+			ConfigDAOs: &dao.ConfigDAOs{
+				ServerConfigDAO: &startedMessageServerConfigDAO{config: &server_config.ServerConfig{
+					Device: "this-device", EnableThisDevice: true, Address: "127.0.0.1:19999",
+				}},
+				AccountDAO: startedMessageAccountDAO{accounts: []*account.Account{
+					{UserID: "admin", IsAdmin: true, PasswordResetToken: &resetToken},
+					{UserID: "testuser", PasswordResetToken: &resetToken, PasswordResetTokenExpiration: &expired},
+				}},
+			},
+		},
+	}
+	lines := startedMessageLines(captureStdout(t, g.PrintStartedMessage))
+
+	const rule = "----------------------------------------------------------------"
+	want := []string{
+		startedMessageLinePrefix + "http://localhost:19999",
+		rule,
+		"パスワードが未設定のアカウントがあります。",
+		"下記のURLからパスワードを設定してください。",
+		"期限が切れた場合は `gkill_server reset_password <user_id>` で再発行できます。",
+		"  admin : http://localhost:19999/set_new_password?user_id=admin&reset_token=reset-token",
+		"  testuser : リセットトークンの期限切れ (`gkill_server reset_password testuser` で再発行)",
+		rule,
+	}
+	start := slices.Index(lines, want[0])
+	if start < 0 || len(lines) < start+len(want) {
+		t.Fatalf("起動行の後の行が足りない: %q", lines)
+	}
+	if got := lines[start : start+len(want)]; !slices.Equal(got, want) {
+		t.Errorf("起動行からの出力 = %q, want %q", got, want)
 	}
 }

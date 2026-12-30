@@ -11,4 +11,9 @@
     <string name="toast_server_exited">gkill_server 异常退出 (code=%1$d)</string>
     <string name="toast_server_start_error">gkill_server 启动失败：%1$s</string>
     <string name="toast_allow_all_files_access">请在设备设置中允许 gkill“访问所有文件”</string>
+
+    <string name="password_setup_title">请重新设置密码</string>
+    <string name="password_setup_message">有用户尚未设置密码。从 v1.1.6 或更早版本的数据更新后，所有人的密码都会失效（记录仍然保留）。\n\n选择用户后会打开设置新密码的页面。其他用户会在下次启动 gkill 时再次显示。</string>
+    <string name="password_setup_later">稍后</string>
+    <string name="toast_password_setup_failed">无法打开设置密码的页面。请重新启动 gkill</string>
 </resources>

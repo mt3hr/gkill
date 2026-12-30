@@ -383,6 +383,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [1103](1103-wear-app-chips-match-tile.md) | ウォッチアプリのチップはタイルと同じ見た目にし、確認画面は ScalingLazyColumn で収める | Accepted |
 | [1104](1104-android-server-follows-server-config.md) | Android 同梱サーバの待受・TLS・画面のアドレスは上書きせず ServerConfig に従わせる | Accepted |
 | [1105](1105-android-home-back-to-sdcard-and-gate-on-storage-access.md) | Android の $GKILL_HOME を /sdcard/gkill に戻し、共有ストレージの権限が許可されるまでサーバを起動しない | Accepted |
+| [1106](1106-android-password-setup-dialog-from-server-output.md) | Android は同梱サーバの標準出力からパスワードが未設定の利用者を読み取り、決め直す画面をアプリが開く | Accepted |
 
 ## 旧→新 対応表
 

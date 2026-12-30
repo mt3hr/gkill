@@ -12,14 +12,14 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
-| Go バックエンド | 2243 | 359 | Go `testing` |
+| Go バックエンド | 2244 | 359 | Go `testing` |
 | フロントエンド ユニット | 3096 | 276 | Vitest |
 | フロントエンド E2E | 248 | 62（+auth.setup.ts） | Playwright |
 | MCP サーバ | 1222 | 51 | Go `testing` |
 | ツール | 354 | 13 | Vitest |
-| Android | 63 | 5 | JUnit 4 |
+| Android | 74 | 6 | JUnit 4 |
 | Wear OS | 252 | 21 | JUnit 4 + MockK |
-| **合計** | **7,478** | **787** | （テスト由来の件数） |
+| **合計** | **7,490** | **788** | （テスト由来の件数） |
 
 数え直すコマンド:
 
@@ -280,7 +280,7 @@ src/server/gkill/
 ├── external_tools/external_tools_test.go ← ffmpeg を入れる・探す（モックの https の配布サーバ。ADR-1006。意味検索のモデルは semantic_model_test.go）
 ├── semantic/model_test.go             ← 意味検索のモデルの計算（PyTorch の出力と一致すること。保存は api/semantic_search/vector_store_test.go。ADR-0118）
 └── main/                              ← CLI・エントリポイント（34ファイル）
-    ├── common/print_started_message_test.go ← 起動行 `Access your record space at : <URL>` が1行だけ・実際の待受と同じプロトコルで出ること（Android が標準出力から読み取る。食い違っても Go 側にエラーは出ない）
+    ├── common/print_started_message_test.go ← 起動行 `Access your record space at : <URL>` が1行だけ・実際の待受と同じプロトコルで出ること（Android が標準出力から読み取る。食い違っても Go 側にエラーは出ない）・パスワードが未設定の利用者の一覧の形（同じく Android が読み取る。ADR-1106）
     └── common/skills_dir_test.go      ← SkillsDir が --gkill_home_dir / GKILL_HOME から派生すること（付け替えの1行を消しても build も vet も通る）
 ```
 
@@ -485,6 +485,7 @@ MCP テストは全てモック/スタブベース（`mock_client_test.go` と�
 
 **Android** (`src/android/`): JUnit 4 + Kotlin
 - ユニットテスト（JVM。`MainActivityUnitTest.kt`）: データの保存先が `/sdcard/gkill` であること、アプリ専用領域からのコピー（`copyAppPrivateHomeIfNeeded`。データの保存先が無いか空のときだけコピーし、中身があれば触らない・中断したコピーの再開・同名のファイルがあれば消さずに止める）、共有ストレージの権限が許可されるまで起動しないゲート（`decideStorageGate`。許可を1回だけ求める・二重に起動しない）、起動引数に `--address` / `--disable_tls` を入れない、起動行の URL 解析とオリジン比較、ループバックだけ自己署名証明書を通す、起動待ちの接続タイムアウトと再試行間隔、`ps` の行の解析（PID の列・gkill_server の行だけを選ぶ）、マニフェストの共有ストレージ権限、レイアウトの ID 網羅、ステータスバーの色
+- ユニットテスト（JVM。`PasswordSetupLinesUnitTest.kt`）: 同梱サーバの標準出力から、パスワードが未設定の利用者を読み取る処理（期限内・期限切れ・初回起動の見出しは読まない・起動したサーバ以外の URL を受け付けない・リセットトークンを文字列にして出さない）
 - ユニットテスト（JVM。`WebFileTransferUnitTest.kt`）: WebView のファイル選択とダウンロード（選択結果の渡し方・保存の画面へ渡す MIME 型と名前・挿入するスクリプトのトークンと fetch の順序・JavaScript から呼ぶ入口のトークン検査・MainActivity への登録）
 - ユニットテスト（JVM。`WebThemeColorUnitTest.kt`）: テーマの色を通知バーとナビゲーションバーの部分へ伝える処理（色の読み取り・挿入するスクリプト・トークン検査・MainActivity での接続と次の起動のための保存）
 - インストルメンテーションテスト（`MainActivityInstrumentedTest.kt`）: パッケージ名と、Context・ファイルの保存先・assets・キャッシュの保存先が取れること
