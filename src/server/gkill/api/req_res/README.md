@@ -165,8 +165,8 @@
 |---------|------|
 | `get_semantic_pending_texts_request.go` / `get_semantic_pending_texts_response.go` | ベクトルが未作成の文の一覧 |
 | `add_semantic_vectors_request.go` / `add_semantic_vectors_response.go` | 計算したベクトルの登録 |
-| `get_semantic_pending_files_request.go` / `get_semantic_pending_files_response.go` | 中身を調べる必要のあるファイルの一覧 |
-| `add_semantic_files_request.go` / `add_semantic_files_response.go` | ファイルの中身を調べた結果の登録 |
+| `get_semantic_pending_files_request.go` / `get_semantic_pending_files_response.go` | 中身を調べる必要のあるファイルとプラグインの記録の一覧 |
+| `add_semantic_files_request.go` / `add_semantic_files_response.go` | ファイルの中身・プラグインの本文を調べた結果の登録 |
 | `get_semantic_status_request.go` / `get_semantic_status_response.go` | 意味検索の状態 |
 
 ### プラグイン系（8ファイル）

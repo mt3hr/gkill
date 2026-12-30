@@ -24,6 +24,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mt3hr/gkill/src/server/gkill/api/find"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 	"github.com/mt3hr/gkill/src/server/gkill/external_tools"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
@@ -488,8 +489,9 @@ type unit struct {
 	segment *indexedSegment
 }
 
-// eachUnit は1つの記録の単位を全部たどる。s.mu を持った状態で呼ぶ。isPending は、ファイルの中身をまだ調べていないか。
-func (s *userState) eachUnit(id string, c candidate, sources textSources, visit func(unit)) (isPending bool) {
+// eachUnit は1つの記録の単位を全部たどる。s.mu を持った状態で呼ぶ。
+// pending は、ファイルの中身やプラグインの本文をまだ調べていないとき、調べればできるはずの対象。調べ終えていれば空。
+func (s *userState) eachUnit(id string, c candidate, sources textSources, visit func(unit)) (pending Target) {
 	ownID := sources.textIDOf(id)
 	if text := s.texts[ownID]; text.hasText {
 		visit(unit{target: TargetText, key: text.key})
@@ -499,12 +501,23 @@ func (s *userState) eachUnit(id string, c candidate, sources textSources, visit 
 	}
 	record, exist := s.files.records[ownID]
 	if !exist {
-		return ownID == id && kindOfDataType(c.dataType) == kindFile
+		record, exist = s.plugins.records[ownID]
 	}
-	for i := range record.segments {
-		visit(unit{target: record.segments[i].target, key: record.segments[i].key, segment: &record.segments[i]})
+	switch {
+	case exist:
+		for i := range record.segments {
+			visit(unit{target: record.segments[i].target, key: record.segments[i].key, segment: &record.segments[i]})
+		}
+	case ownID != id:
+	case kindOfDataType(c.dataType) == kindFile:
+		if s.isMediaRecord(id, c) {
+			return TargetImage
+		}
+		return TargetFile
+	case !find.IsBuiltinKyouDataType(c.dataType):
+		return TargetText
 	}
-	return false
+	return ""
 }
 
 // hit は、ある対象でしきい値に届いた1つの記録と、その中でいちばん近かったところ。
@@ -535,18 +548,17 @@ func (s *userState) score(ctx context.Context, queries map[Target]targetQuery, c
 	hits := map[Target][]hit{}
 	// 同じ文の記録（毎日の打刻・通知など）は多いので、1つの文の計算は1回で済ませる
 	scoreOfKey := map[space]map[textKey]float64{spaceText: {}, spaceImage: {}}
-	_, searchesFiles := queries[TargetFile]
-	_, searchesImages := queries[TargetImage]
 	count := 0
 	for id, c := range candidates {
 		if count++; count%1024 == 0 && ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
 		best := map[Target]hit{}
-		fileParts := 0
+		// parts は、ファイルの中やプラグインの本文を区切った数
+		parts := map[Target]int{}
 		pending := map[Target]bool{}
 		hasUnit := false
-		isFilePending := s.eachUnit(id, c, sources, func(u unit) {
+		notExamined := s.eachUnit(id, c, sources, func(u unit) {
 			query, isSearched := queries[u.target]
 			if !isSearched {
 				return
@@ -569,25 +581,22 @@ func (s *userState) score(ctx context.Context, queries map[Target]targetQuery, c
 				score = roundScore(similarity)
 				scoreOfKey[u.target.space()][u.key] = score
 			}
-			if u.target == TargetFile {
-				fileParts++
+			if u.segment != nil {
+				parts[u.target]++
 			}
 			if current, exist := best[u.target]; !exist || score > current.score {
 				best[u.target] = hit{id: id, target: u.target, key: u.key, segment: u.segment, score: score}
 			}
 		})
-		if isFilePending {
-			// まだ調べていないファイル。画像と動画は、画像用のモデルが無ければ待っても作られないので数えない
-			switch {
-			case s.isMediaRecord(id, c) && searchesImages:
-				hasUnit, pending[TargetImage] = true, true
-			case !s.isMediaRecord(id, c) && searchesFiles:
-				hasUnit, pending[TargetFile] = true, true
-			}
+		// まだ調べていないファイルやプラグインの記録。画像と動画は、画像用のモデルが無ければ待っても作られないので数えない
+		if _, isSearched := queries[notExamined]; isSearched {
+			hasUnit, pending[notExamined] = true, true
 		}
-		if file, exist := best[TargetFile]; exist && fileParts > 1 {
-			file.score = roundScore(float32(file.score - fileLengthPenalty*math.Log(float64(fileParts))))
-			best[TargetFile] = file
+		for _, target := range []Target{TargetText, TargetFile} {
+			if long, exist := best[target]; exist && long.segment != nil && parts[target] > 1 {
+				long.score = roundScore(float32(long.score - fileLengthPenalty*math.Log(float64(parts[target]))))
+				best[target] = long
+			}
 		}
 		if !hasUnit {
 			result.NoTextRecords++
@@ -972,6 +981,12 @@ func RemoveUnused(ctx context.Context, userID string, repositories *reps.GkillRe
 	for _, text := range texts {
 		used[spaceText][keyOfText(text.Text)] = struct{}{}
 	}
+	// 応答しないプラグインの記録は一覧に出ないので、無くなったものと見分けられない。1つでもあれば、プラグインの分は消さない
+	pluginRecords, isPluginsComplete := readPluginRecords(ctx, repositories, func(string, time.Time) bool { return true })
+	pluginIDs := make(map[string]struct{}, len(pluginRecords))
+	for _, record := range pluginRecords {
+		pluginIDs[record.ID] = struct{}{}
+	}
 	fileIDs := make(map[string]struct{}, len(files))
 	for i := range files {
 		fileIDs[files[i].ID] = struct{}{}
@@ -988,9 +1003,16 @@ func RemoveUnused(ctx context.Context, userID string, repositories *reps.GkillRe
 	if err := state.files.sweep(func(id string) bool { _, exist := fileIDs[id]; return exist }); err != nil {
 		return 0, err
 	}
-	for _, record := range state.files.records {
-		for _, segment := range record.segments {
-			used[segment.target.space()][segment.key] = struct{}{}
+	if isPluginsComplete {
+		if err := state.plugins.sweep(func(id string) bool { _, exist := pluginIDs[id]; return exist }); err != nil {
+			return 0, err
+		}
+	}
+	for _, index := range []*fileIndex{state.files, state.plugins} {
+		for _, record := range index.records {
+			for _, segment := range record.segments {
+				used[segment.target.space()][segment.key] = struct{}{}
+			}
 		}
 	}
 	removed := 0
@@ -1022,7 +1044,9 @@ type userState struct {
 	mu      sync.Mutex
 	dir     string
 	vectors map[space]*vectorStore
+	// files はファイルの中を、plugins はプラグインの本文を調べた結果
 	files   *fileIndex
+	plugins *fileIndex
 	// texts は記録の ID → その記録の文。更新時刻が変わっていなければ読み直さない
 	texts map[string]cachedText
 	// works は、データを作る仕事の進み具合。nil なら、まだ status.json を読んでいない
@@ -1129,17 +1153,27 @@ func (s *userState) openVectors(sp space, modelVersion string) (*vectorStore, er
 	return vectors, nil
 }
 
-// openFiles は s.files を読む。ファイルが変わっていなければ読み直さない。mu を持った状態で呼ぶ。
+// openFiles は s.files と s.plugins を読む。ファイルが変わっていなければ読み直さない。mu を持った状態で呼ぶ。
 func (s *userState) openFiles() error {
-	if s.files != nil && !s.files.isStale() {
-		return nil
+	for name, index := range map[string]**fileIndex{filesFileName: &s.files, pluginsFileName: &s.plugins} {
+		if *index != nil && !(*index).isStale() {
+			continue
+		}
+		opened, err := openFileIndex(filepath.Join(s.dir, name))
+		if err != nil {
+			return err
+		}
+		*index = opened
 	}
-	files, err := openFileIndex(filepath.Join(s.dir, filesFileName))
-	if err != nil {
-		return err
-	}
-	s.files = files
 	return nil
+}
+
+// indexOf は、kind の結果を入れるところ。openFiles の後に呼ぶ。
+func (s *userState) indexOf(kind FileKind) *fileIndex {
+	if kind == FileKindPlugin {
+		return s.plugins
+	}
+	return s.files
 }
 
 // hasImageUnits は、候補の中に、ベクトルのある画像が1枚でもあるかを返す。

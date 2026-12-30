@@ -6,15 +6,19 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 )
 
-// SemanticPendingFile は、意味検索のために中身を調べる必要のあるファイル。
+// SemanticPendingFile は、意味検索のために中身を調べる必要のあるファイルか、プラグインの記録。
 type SemanticPendingFile struct {
 	ID string `json:"id"`
 
 	// Path はファイルの場所。同じ PC から直接来た要求にだけ返す
 	Path string `json:"path"`
 
+	// RepName は、プラグインの記録の記録先（get_plugin_content_html に渡す）。ファイルなら空
+	RepName string `json:"rep_name"`
+
 	Size int64 `json:"size"`
 
+	// ModTime はファイルの更新日時。プラグインの記録なら、記録の更新時刻
 	ModTime time.Time `json:"mod_time"`
 }
 

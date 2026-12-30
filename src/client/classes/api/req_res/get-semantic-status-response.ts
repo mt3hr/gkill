@@ -2,8 +2,8 @@
 
 import { GkillAPIResponse } from '../gkill-api-response'
 
-/** データを作る仕事の種類。document は文書などのファイルの中の文 */
-export type SemanticWorkKind = 'text' | 'document' | 'image' | 'audio'
+/** データを作る仕事の種類。plugin はプラグインの記録の本文、document は文書などのファイルの中の文 */
+export type SemanticWorkKind = 'text' | 'plugin' | 'document' | 'image' | 'audio'
 
 /** 1種類の仕事の進み具合 */
 export interface SemanticWork {

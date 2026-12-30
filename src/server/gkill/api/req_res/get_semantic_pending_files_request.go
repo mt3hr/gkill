@@ -7,7 +7,7 @@ type GetSemanticPendingFilesRequest struct {
 
 	LocaleName string `json:"locale_name"`
 
-	// Kind は document（文として読むファイル）か image（画像と動画）か audio（録音）
+	// Kind は document（文として読むファイル）か image（画像と動画）か audio（録音）か plugin（プラグインの本文）
 	Kind string `json:"kind"`
 
 	// RecentDays が 1 以上なら、その日数より新しい記録だけ

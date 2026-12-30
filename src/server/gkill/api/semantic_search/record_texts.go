@@ -19,7 +19,7 @@ type recordText struct {
 	IsDeleted   bool
 }
 
-// textReaders は記録の種類 → その文を読む処理。ここに無い種類（気分値・ファイル・プラグインの本文）は対象外。
+// textReaders は記録の種類 → その文を読む処理。ここに無い種類のうち、ファイルとプラグインの本文は、中身を区切ったもの（fileIndex）を使う。気分値は対象外。
 //
 // 金額・ボード名・URL を入れないのは、文の意味と関係がなく、近さを乱すだけだから。
 // リポスト（rekyou / mirekyou）は自分の文を持たないので、元の記録の文を使う（resolveRepostTargets）。

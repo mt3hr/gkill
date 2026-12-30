@@ -218,7 +218,7 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 | **オレオレTLS** | 自己署名 TLS 証明書の生成機能。サーバ設定画面から生成できる |
 | **ホットリロード** | データの自動再読み込み機能 |
 | **FindQuery** | 検索クエリ。キーワード・日時範囲・タグ・データ型・デバイス等の複合条件で Kyou を検索する |
-| **意味検索** | キーワード欄の「意味」（`FindQuery.SemanticText`）。言葉が一致しなくても、意味の近い記録を探す。文を数の並び（ベクトル）に変えるモデルを端末の中で動かし、ほかの条件で残った記録を、近さが下限以上のものへ絞る（下限は設定画面で変えられる。[ADR-0120](../adr/0120-semantic-search-threshold-and-visibility.md)）。モデルは `$GKILL_HOME/tools/semantic/`（`install_tools semantic` で入れる）、ベクトルは `$GKILL_HOME/caches/semantic_cache/{user_id}/` に置き、`generate_semantic_cache` だけが作る（[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)） |
+| **意味検索** | キーワード欄の「意味」（`FindQuery.SemanticText`）。言葉が一致しなくても、意味の近い記録を探す。文を数の並び（ベクトル）に変えるモデルを端末の中で動かし、ほかの条件で残った記録を、近さが下限以上のものへ絞る（下限は設定画面で変えられる。[ADR-0120](../adr/0120-semantic-search-threshold-and-visibility.md)）。モデルは `$GKILL_HOME/tools/semantic/`（`install_tools semantic` で入れる）、ベクトルは `$GKILL_HOME/caches/semantic_cache/{user_id}/` に置き、`generate_semantic_cache` だけが作る（[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)）。プラグインの記録では、開いたときに見えている本文も探す（[ADR-0133](../adr/0133-search-plugin-contents-as-displayed.md)） |
 | **似た記録（類似検索）** | 1つの記録を起点に、内容の近い記録を探す（`FindQuery.SimilarKyouID`）。キーワード欄の「類似」、記録の右クリックの「類似検索」（ライフログビューでは右端の新しい列、ほかの画面ではダイアログで開く）、関連情報の「内容が似ている」の3か所で使う。作成済みのベクトルどうしを比べるので、モデルを読み込まない。文は文と、画像は画像とだけ比べる（[ADR-0126](../adr/0126-similar-records-are-a-search-condition.md)） |
 | **サムネイルキャッシュ / 互換動画キャッシュ** | IDFリポジトリ配下の画像・動画から作る派生ファイル。`$HOME/gkill/caches/{thumb,video}_cache/{user_id}/{rep_name}/` に `{sha1(相対パス)}_{ファイルサイズ}_{W}x{H}.jpg`（縦横比を保つ `thumb_mode=fit` のときは `_fit.jpg` で終わる。動画は `_compat_720p.mp4`）の名前で保存される。専用の配信ルートは無く、`/files/{rep_name}/...?thumb=` 経由でのみ生成・配信される。rep名は利用者間で一意でないため、利用者IDを1階層挟んで混ざらないようにしている |
 | **ZIPキャッシュ** | IDFKyouのZIPファイルを展開したキャッシュ。`$HOME/gkill/caches/zip_cache/{user_id}/{rep_name}/{sha1}_{サイズ}_{更新時刻}/` に保存される。利用者ID・リポジトリ名・**ZIPファイルの絶対パス**のSHA1・サイズ・更新時刻をキーとし、同一ファイルの再展開を回避する（差し替えると別のキーになる）。配信時は利用者のディレクトリを起点に固定するので、他人のキャッシュは読めない |
@@ -301,7 +301,7 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 | Service Worker | `src/client/serviceWorker.ts` | PWA・キャッシュ・Push通知・Web Share Target |
 | Vuetify 設定 | `src/client/plugins/vuetify.ts` | テーマカラー定義 |
 | i18n 設定 | `src/client/i18n.ts` | 7言語の設定・読み込み |
-| ロケールファイル | `src/locales/*.json` | ja, en, zh, ko, es, fr, de（1271キー/言語） |
+| ロケールファイル | `src/locales/*.json` | ja, en, zh, ko, es, fr, de（1272キー/言語） |
 
 ### その他
 

@@ -48,7 +48,7 @@ func (s FileStatus) IsKnown() bool {
 
 // FileSegment は、ファイルの中の1か所。1つのファイルは何か所にも分かれる。
 type FileSegment struct {
-	// Target は TargetFile（文）か TargetImage（画像）
+	// Target は TargetFile（文）か TargetImage（画像）。プラグインの本文なら TargetText
 	Target Target
 	Key    string
 	// Locator は、元のファイルのどこか（page:3 / entry:a/b.txt / sheet:表1!A1:F40 / slide:2 / time:12.5。組み合わせは / でつなぐ）。
@@ -95,7 +95,9 @@ type fileIndex struct {
 }
 
 const (
-	filesFileName       = "files.bin"
+	filesFileName = "files.bin"
+	// pluginsFileName は、プラグインの記録の本文を調べた結果。形は files.bin と同じ
+	pluginsFileName     = "plugin_contents.bin"
 	filesMagic          = "GKSFIL01"
 	maxFileRecordBytes  = 64 << 20
 	maxSegmentsPerFile  = 2000
@@ -304,11 +306,14 @@ func appendAt(path string, end int64, content []byte) error {
 	return nil
 }
 
-// isCurrent は、ファイルの大きさと更新日時が同じで、今の調べ方で調べたものか。
-func (r fileRecord) isCurrent(size int64, modTime time.Time) bool {
-	return r.size == size && r.modTime == modTime.UnixNano() && r.version == ExtractorVersion
+// isCurrent は、ファイルの大きさと更新日時が同じで、今の調べ方（version）で調べたものか。
+func (r fileRecord) isCurrent(size int64, modTime time.Time, version uint32) bool {
+	return r.size == size && r.modTime == modTime.UnixNano() && r.version == version
 }
 
 // ExtractorVersion は中身の取り出し方のバージョン。分け方・対応する形式を変えたら上げる（全部のファイルを調べ直す。
 // 中身の文が同じ部分のベクトルは、文の見分けで見つかるので計算し直さない）。
 const ExtractorVersion = 1
+
+// PluginExtractorVersion は、プラグインの本文の取り出し方のバージョン。変えたら上げる（全部の本文を受け取り直す）。
+const PluginExtractorVersion = 1

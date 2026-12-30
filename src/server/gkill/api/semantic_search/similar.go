@@ -111,7 +111,7 @@ func (s *userState) ownVectorsOf(id string, c candidate, sources textSources, st
 		vectors: map[space][][]float32{},
 		pending: map[Target]struct{}{},
 	}
-	isFilePending := s.eachUnit(id, c, sources, func(u unit) {
+	notExamined := s.eachUnit(id, c, sources, func(u unit) {
 		// ファイルの名前（IMG_0001.jpg など）は中身を表さないので、比べない
 		if u.segment != nil && u.segment.isFileName() {
 			return
@@ -131,12 +131,8 @@ func (s *userState) ownVectorsOf(id string, c candidate, sources textSources, st
 			own.pending[u.target] = struct{}{}
 		}
 	})
-	if isFilePending {
-		target := TargetFile
-		if s.isMediaRecord(id, c) {
-			target = TargetImage
-		}
-		own.pending[target] = struct{}{}
+	if notExamined != "" {
+		own.pending[notExamined] = struct{}{}
 	}
 	return own
 }

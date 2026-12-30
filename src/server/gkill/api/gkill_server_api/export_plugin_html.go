@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api"
+	"github.com/mt3hr/gkill/src/server/gkill/api/find"
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
@@ -55,7 +56,7 @@ func (g *GkillServerAPI) collectExportPluginHTML(ctx context.Context, request *r
 		// 型別の種類（provides に kc・timeis などを宣言したプラグインの記録）は native の型別ビューで描かれ、
 		// 本文を引かない（クライアントは data_type が組み込みでない記録にだけ本文を出す）。
 		// 問い合わせると1件ずつしか処理できない枠を無駄に使い、SDK のデフォルトの本文（ID だけ）を埋め込むことになる
-		if isBuiltinKyouDataType(kyou.DataType) {
+		if find.IsBuiltinKyouDataType(kyou.DataType) {
 			continue
 		}
 		pluginRepo := pluginManager.GetPluginByRepName(ctx, kyou.RepName)
@@ -92,16 +93,6 @@ func (g *GkillServerAPI) collectExportPluginHTML(ctx context.Context, request *r
 		warnings = append(warnings, exportWarningMessage(request.LocaleName, "EXPORT_KYOU_HTML_PLUGIN_CONTENT_FAILED_WARNING_MESSAGE", map[string]int{"count": failed}))
 	}
 	return warnings
-}
-
-// isBuiltinKyouDataType は data_type が組み込みの種類（mi_create のような名前を含む）かを返す。
-// 組み込みでないものがプラグイン固有の記録で、本文はプラグインに問い合わせて得る。
-func isBuiltinKyouDataType(dataType string) bool {
-	switch payloadKindOfDataType(dataType) {
-	case "kmemo", "kc", "urlog", "nlog", "lantana", "rekyou", "idf", "git_commit_log", "mi", "timeis", "mirekyou":
-		return true
-	}
-	return false
 }
 
 // exportWarningMessage は出力の一部を含めなかったことの警告を作る。

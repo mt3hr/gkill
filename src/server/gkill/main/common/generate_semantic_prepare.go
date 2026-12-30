@@ -10,6 +10,7 @@ package common
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -117,8 +118,9 @@ func (g *semanticCacheGenerator) startPreparation(ctx context.Context, kind sema
 	for i, file := range batch {
 		p.files[i].file = file
 	}
-	// 文書は同時に調べない（PDF を読む部品が、1つで数百 MB のメモリーを使う）
-	if workers < 1 || kind == semantic_search.FileKindDocument {
+	// 文書は同時に調べない（PDF を読む部品が、1つで数百 MB のメモリーを使う）。
+	// プラグインの本文も同時に受け取らない（プラグインは1件ずつしか応答できないので、画面で開いた記録を待たせる）
+	if workers < 1 || !kind.NeedsImageModel() {
 		return p
 	}
 	videoFramesAtOnce := semanticVideoFramesAtOnce
@@ -168,13 +170,56 @@ func (p *filePreparation) close(ctx context.Context) {
 
 // extractFile は1つのファイルを調べる。途中で止められたら、調べていないものとして返す。
 func (g *semanticCacheGenerator) extractFile(ctx context.Context, extractor fileExtractor, kind semantic_search.FileKind, file req_res.SemanticPendingFile) preparedFile {
-	result, err := extractor.Extract(ctx, file.Path, kind)
+	var result *content_extractor.Result
+	var err error
+	if kind == semantic_search.FileKindPlugin {
+		result, err = g.fetchPluginContent(ctx, file)
+	} else {
+		result, err = extractor.Extract(ctx, file.Path, kind)
+	}
 	prepared := preparedFile{file: file, isPrepared: true, result: result, err: err}
 	if ctx.Err() != nil {
 		prepared.close(ctx)
 		return preparedFile{file: file}
 	}
 	return prepared
+}
+
+// semanticMaxPluginFailures 回続けて本文を受け取れなければ、その記録先はこの回はやめる（応答しないプラグインを、1件ずつ時間切れまで待たない）。
+const semanticMaxPluginFailures = 3
+
+// errPluginSkipped は、続けて失敗したので、本文を受け取らずに飛ばしたことを表す。
+var errPluginSkipped = errors.New("skipped because the plugin does not respond")
+
+// fetchPluginContent は、プラグインの記録の本文をサーバから受け取り、見えている文を取り出す。
+func (g *semanticCacheGenerator) fetchPluginContent(ctx context.Context, file req_res.SemanticPendingFile) (*content_extractor.Result, error) {
+	if g.files.pluginFailures[file.RepName] >= semanticMaxPluginFailures {
+		return nil, errPluginSkipped
+	}
+	const path = "/api/get_plugin_content_html"
+	response := &req_res.GetPluginContentHTMLResponse{}
+	err := g.client.post(ctx, path, &req_res.GetPluginContentHTMLRequest{
+		SessionID: g.client.SessionID, LocaleName: addTagLocaleName, RepName: file.RepName, KyouID: file.ID, NoCache: true,
+	}, response)
+	if err == nil {
+		err = addTagResponseError(path, response.Errors)
+	}
+	if err == nil {
+		delete(g.files.pluginFailures, file.RepName)
+		return content_extractor.ExtractHTML(response.HTML), nil
+	}
+	if ctx.Err() != nil {
+		return nil, err
+	}
+	if g.files.pluginFailures == nil {
+		g.files.pluginFailures = map[string]int{}
+	}
+	g.files.pluginFailures[file.RepName]++
+	if g.files.pluginFailures[file.RepName] == semanticMaxPluginFailures {
+		fmt.Fprintf(g.out, cli_lang.Text("%s: %s の本文を %d 回続けて受け取れなかったので、残りは次の実行で作ります: %v\n", "%s: could not get the contents of %s %d times in a row, so the rest is left for the next run: %v\n"),
+			g.userID, file.RepName, semanticMaxPluginFailures, err)
+	}
+	return nil, err
 }
 
 // finishPreparation は、始めてあった準備が終わるのを待ち、残っているものと、同時に動かしたせいで失敗したかもしれないものを、1件ずつ準備する。

@@ -20,7 +20,7 @@ api/
 ├── gkill_version_data.go        # バージョンデータ構造体
 ├── version.go                   # バージョン情報
 ├── *_test.go                    # 検索フィルタ・rep名絞り込みなどのテスト（21ファイル）
-├── gkill_server_api/            # HTTP ハンドラ（240ファイル）
+├── gkill_server_api/            # HTTP ハンドラ（241ファイル）
 │   ├── gkill_server_api.go      # GkillServerAPI 構造体定義
 │   ├── gkill_server_api_address.go # エンドポイントアドレス定義
 │   ├── serve.go                 # gorilla/mux ルーター設定・ルート表 apiRoutes() の全108ルートを登録
@@ -64,7 +64,7 @@ api/
 
 ## サブディレクトリ
 
-### `gkill_server_api/`（240ファイル）— HTTP ハンドラ
+### `gkill_server_api/`（241ファイル）— HTTP ハンドラ
 
 詳細は [gkill_server_api/README.md](gkill_server_api/README.md) を参照。
 
@@ -163,7 +163,7 @@ handle_*.go は140ファイル（実装109 + テスト31）で、1ハンドラ1�
 | `similar.go` | 起点の記録に似た記録を探すときの比べ方（作成済みのベクトルどうしを比べ、モデルは読み込まない）、標準の下限、探せるデータがあるかの判定（ADR-0126） |
 | `related.go` | 1つの記録と関わりのある記録（意味・時間・場所・同じタグ・参照を分けて返す。ADR-0127） |
 | `vector_math.go` | int8 のベクトルどうしの近さの計算と、並行に計算する数 |
-| `files.go` / `file_index.go` | ファイルの中身を調べた結果の受け取りと保存（`files.bin`。ADR-0125） |
+| `files.go` / `file_index.go` | ファイルの中身を調べた結果の受け取りと保存（`files.bin`。ADR-0125）と、プラグインの本文を調べた結果（`plugin_contents.bin`。ADR-0133） |
 | `image_model.go` | 画像を探す2つめのモデルの起動と、使い終わったときの停止（ADR-0123） |
 | `enabled.go` | 意味検索を使う設定かの判定（ADR-0122） |
 | `cache_status.go` | 「意味検索の状態」に出す値（モデル・作った数・残り・大きさ） |

@@ -696,6 +696,16 @@ GetContentHTML: func(ctx context.Context, kyouID string, cfg sdk.Config) (string
 postMessage のキーは `gkill_iframe_size` / `gkill_theme` の2つだけ（足すならクライアントと cross-boundary-map §9 も）。
 dblclick の転送はクライアントが本文の末尾に足すので書かない。
 
+### 意味検索の対象になる文字
+
+`GetContentHTML` が返す HTML は、画面に表示するだけでなく、利用者が意味検索のデータを作るときにも使われる。プラグインの側ですることは無い
+（[ADR-0133](../../documents/adr/0133-search-plugin-contents-as-displayed.md)）。
+
+- 探せるのは、**開いたときに見えている文字だけ**。閉じた `<details>` は `<summary>` だけが対象になる（`<details open>` なら中身も入る）。`hidden` 属性の中・`<script>`・`<style>` は入らない
+- JavaScript で後から出す文字と、画像の中の文字は探せない。探せるようにしたい文は、HTML に書いておく
+- **本文を変えたら `UpdateTime` も変える。** 作り直すのは、更新時刻が変わった記録だけ
+- 組み込みの種類（`kc`・`timeis` など）で返す記録は、画面が HTML を使わないので、この対象にならない。タイトルなどが「記録の文」として探せる
+
 ---
 
 ## ビルド

@@ -1227,6 +1227,7 @@
     "FETCH_URLOG_FAVICON_TITLE": "Lesezeichen-Symbole von einem externen Dienst abrufen",
     "FETCH_URLOG_FAVICON_HINT": "Für das Symbol wird der Hostname des Lesezeichens an den Favicon-Dienst von Google gesendet. Deaktiviert werden keine Symbole abgerufen",
     "SEMANTIC_STATUS_WORK_TEXT_TITLE": "Einträge",
+    "SEMANTIC_STATUS_WORK_PLUGIN_TITLE": "Erweiterungen",
     "SEMANTIC_STATUS_WORK_DOCUMENT_TITLE": "In Dateien",
     "SEMANTIC_STATUS_TITLE": "Status der Bedeutungssuche",
     "SEMANTIC_STATUS_MODEL_TITLE": "Textmodell",

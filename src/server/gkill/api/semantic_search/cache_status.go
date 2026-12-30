@@ -23,12 +23,13 @@ const (
 	WorkDocument WorkKind = "document"
 	WorkImage    WorkKind = "image"
 	WorkAudio    WorkKind = "audio"
+	WorkPlugin   WorkKind = "plugin"
 )
 
 // WorkKinds は仕事の種類の全部。
-var WorkKinds = []WorkKind{WorkText, WorkDocument, WorkImage, WorkAudio}
+var WorkKinds = []WorkKind{WorkText, WorkPlugin, WorkDocument, WorkImage, WorkAudio}
 
-// Work は1種類の仕事の進み具合。数えるのは、文なら違う文の数、ほかはファイルの数。
+// Work は1種類の仕事の進み具合。数えるのは、文なら違う文の数、プラグインなら記録の数、ほかはファイルの数。
 type Work struct {
 	// Total は、最後に数えたときの全部の数（作り終えたものも含む）。0 なら、まだ数えていない
 	Total int `json:"total"`
@@ -279,6 +280,8 @@ func ParseFileKind(kind string) (FileKind, error) {
 		return FileKindImage, nil
 	case FileKindAudio:
 		return FileKindAudio, nil
+	case FileKindPlugin:
+		return FileKindPlugin, nil
 	}
-	return "", fmt.Errorf("%w: kind %q is not one of document, image, audio", ErrInvalidFile, kind)
+	return "", fmt.Errorf("%w: kind %q is not one of document, image, audio, plugin", ErrInvalidFile, kind)
 }

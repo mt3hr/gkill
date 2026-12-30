@@ -4,7 +4,7 @@ package common
 //
 // gkill_server generate_semantic_cache <all|user_id...> [--rules_file <path>] [--max_minutes N] [--kinds ...]
 //
-// 意味検索用のデータ（記録の文・ファイルの中身・画像のベクトル）を作る。
+// 意味検索用のデータ（記録の文・ファイルの中身・プラグインの本文・画像のベクトル）を作る。
 //   - 起動中のサーバの HTTP クライアント。まだ作っていない文を受け取り、このプロセスで計算して返す。
 //     キャッシュに書くのはサーバだけ（書き込むプロセスが2つになると、ファイルを破損させない仕組みが要る）
 //   - 計算は重いので、サーバの中ではしない。途中で止めても、次は続きから作る
@@ -63,20 +63,20 @@ const (
 // semanticCacheKindText は、--kinds で記録の文を表す語。残りは semantic_search.FileKind の値。
 const semanticCacheKindText = "text"
 
-var semanticCacheKindNames = []string{semanticCacheKindText, string(semantic_search.FileKindDocument), string(semantic_search.FileKindImage), string(semantic_search.FileKindAudio)}
+var semanticCacheKindNames = []string{semanticCacheKindText, string(semantic_search.FileKindDocument), string(semantic_search.FileKindPlugin), string(semantic_search.FileKindImage), string(semantic_search.FileKindAudio)}
 
 // GenerateSemanticCacheCmd は `gkill_server generate_semantic_cache`。
 var GenerateSemanticCacheCmd = &cobra.Command{
 	Use:   "generate_semantic_cache",
-	Short: `generate_semantic_cache <all|user_id...> [--rules_file <path>] [--max_minutes <n>] [--kinds <text,document,image,audio>] [--retry_failed] [--image_device <auto|cpu>] [--remeasure]`,
-	Long: `generate_semantic_cache <all|user_id...> [--rules_file <path>] [--max_minutes <n>] [--kinds <text,document,image,audio>] [--retry_failed] [--image_device <auto|cpu>] [--remeasure]
+	Short: `generate_semantic_cache <all|user_id...> [--rules_file <path>] [--max_minutes <n>] [--kinds <text,document,plugin,image,audio>] [--retry_failed] [--image_device <auto|cpu>] [--remeasure]`,
+	Long: `generate_semantic_cache <all|user_id...> [--rules_file <path>] [--max_minutes <n>] [--kinds <text,document,plugin,image,audio>] [--retry_failed] [--image_device <auto|cpu>] [--remeasure]
 
-意味検索用のデータ（記録の文・ファイルの中身・画像）を作る。起動中の gkill に接続し、まだ作っていないものだけを計算する。
+意味検索用のデータ（記録の文・ファイルの中身・プラグインの本文・画像）を作る。起動中の gkill に接続し、まだ作っていないものだけを計算する。
 途中で止めても、次に動かしたときに続きから作る。
 
-作る順は、記録の文 → 最近30日の文書 → 最近30日の画像 → それより前の文書 → それより前の画像 → 録音（1つの種類が多ければ、15分ごとに次の種類へ移る）。
+作る順は、記録の文 → 最近30日の文書 → 最近30日のプラグインの本文 → 最近30日の画像 → それより前の文書 → それより前のプラグインの本文 → それより前の画像 → 録音（1つの種類が多ければ、15分ごとに次の種類へ移る）。
 画像と録音は、画像用のモデル（gkill_server install_tools semantic_image）が入っているときだけ作る。
---kinds で作る種類を選べる（text = 記録の文、document = PDF・Office・ZIP などの中身、image = 画像と動画、audio = 録音）。
+--kinds で作る種類を選べる（text = 記録の文、document = PDF・Office・ZIP などの中身、plugin = プラグインの本文（AI との会話など）、image = 画像と動画、audio = 録音）。
 --retry_failed は、前に開けなかったファイルをもう一度調べる。
 画像と録音は、GPU があって CPU より速ければ GPU で計算する。GPU が動かなければ CPU で続ける。
 --image_device cpu なら、いつも CPU で計算する。
@@ -104,7 +104,7 @@ GPU・CPU の数・プログラムかモデルのバージョンが変わった�
 
 func init() {
 	GenerateSemanticCacheCmd.Flags().StringArrayVar(&semanticCacheRulesFileArgs, "rules_file", nil, "path to a JSON file holding search conditions (same form as add_tag); only matching records are prepared (repeatable)")
-	GenerateSemanticCacheCmd.Flags().StringSliceVar(&semanticCacheKinds, "kinds", nil, "what to prepare: text, document, image, audio (comma separated; default: all)")
+	GenerateSemanticCacheCmd.Flags().StringSliceVar(&semanticCacheKinds, "kinds", nil, "what to prepare: text, document, plugin, image, audio (comma separated; default: all)")
 	GenerateSemanticCacheCmd.Flags().BoolVar(&semanticCacheRetryFailed, "retry_failed", false, "look again into files that could not be read before")
 	GenerateSemanticCacheCmd.Flags().StringVar(&semanticCacheImageDevice, "image_device", semanticImageDeviceAuto, "what computes images and recordings: auto (the fastest GPU or the CPU) or cpu")
 	GenerateSemanticCacheCmd.Flags().BoolVar(&semanticCacheRemeasure, "remeasure", false, "discard the saved fastest way to compute and measure this computer again")
@@ -324,8 +324,12 @@ func (g *semanticCacheGenerator) run(ctx context.Context, rules []addTagRule) er
 	for _, query := range queries {
 		remaining, err := g.runAll(ctx, query)
 		if errors.Is(err, errSemanticTimeLimit) {
-			fmt.Fprintf(g.out, cli_lang.Text("%s: 時間になったので止めました。作った文 %d 件、残り %d 件（次は続きから作ります）\n", "%s: stopped at the time limit. prepared %d texts, %d left (the next run continues from here)\n"),
-				g.userID, g.computedCount, remaining)
+			fmt.Fprintf(g.out, cli_lang.Text("%s: 時間になったので止めました。作った文 %d 件（次は続きから作ります）\n", "%s: stopped at the time limit. prepared %d texts (the next run continues from here)\n"),
+				g.userID, g.computedCount)
+			// 種類ごとの残り。文のほかは printFileSummary が出す
+			if remaining > 0 {
+				fmt.Fprintf(g.out, cli_lang.Text("%s: 記録の文の残り %d 件\n", "%s: %d texts of records left\n"), g.userID, remaining)
+			}
 			g.printFileSummary()
 			return nil
 		}
@@ -345,7 +349,7 @@ func (g *semanticCacheGenerator) run(ctx context.Context, rules []addTagRule) er
 
 func (g *semanticCacheGenerator) printFileSummary() {
 	if g.files != nil && g.files.fileCount+g.files.failedCount != 0 {
-		fmt.Fprintf(g.out, cli_lang.Text("%s: 調べたファイル %d 件、作った画像 %d 枚、開けなかったもの %d 件\n", "%s: looked into %d files, prepared %d images, could not read %d\n"),
+		fmt.Fprintf(g.out, cli_lang.Text("%s: 調べたファイルとプラグインの記録 %d 件、作った画像 %d 枚、開けなかったもの %d 件\n", "%s: looked into %d files and plugin records, prepared %d images, could not read %d\n"),
 			g.userID, g.files.fileCount, g.files.imageCount, g.files.failedCount)
 		for _, kind := range semanticFileKinds {
 			if count := g.files.counts[kind]; count.Pending > 0 {

@@ -1227,6 +1227,7 @@
     "FETCH_URLOG_FAVICON_TITLE": "ブックマークのアイコンを外部のサービスから取得する",
     "FETCH_URLOG_FAVICON_HINT": "アイコンを取るために、ブックマークのホスト名を Google の favicon サービスへ送ります。外すとアイコンを取りません",
     "SEMANTIC_STATUS_WORK_TEXT_TITLE": "記録",
+    "SEMANTIC_STATUS_WORK_PLUGIN_TITLE": "プラグイン",
     "SEMANTIC_STATUS_WORK_DOCUMENT_TITLE": "ファイルの中",
     "SEMANTIC_STATUS_TITLE": "意味検索の状態",
     "SEMANTIC_STATUS_MODEL_TITLE": "文のモデル",

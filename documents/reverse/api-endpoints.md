@@ -84,7 +84,7 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
 | `similar_kyou_id` | string \| null | この ID の記録に似た記録を探す（null=使わない）。起点は期間・タグなどの条件に関係なく探し、条件は結果だけに適用する。起点の記録は結果に入らない。作成済みのベクトルどうしを比べるので、モデルは読み込まない。空文字・見つからない ID は0件（「条件なし」にはならない）で、理由を `messages` に入れる（`MSG000103`〜`MSG000105`）。`semantic_text` と同時には使えない（400）。絞り方は `semantic_*` と同じで、下限の標準の値だけが違う（[ADR-0126](../adr/0126-similar-records-are-a-search-condition.md)） |
 | `semantic_top_k` | number \| null | 意味検索で残す数の上限（違う文で数える。1以上。null=無制限） |
 | `semantic_max_per_text` | number \| null | 同じ文の記録を残す数の上限（1以上。null=無制限） |
-| `semantic_targets` | []string \| null | 意味検索で探す対象。`text`（記録の文）/ `file`（ファイルの中の文）/ `image`（画像・動画・録音）。null=使えるもの全部（[ADR-0123](../adr/0123-image-search-with-a-second-model.md)・[ADR-0125](../adr/0125-search-inside-files.md)） |
+| `semantic_targets` | []string \| null | 意味検索で探す対象。`text`（記録の文。プラグインの記録の本文も含む）/ `file`（ファイルの中の文）/ `image`（画像・動画・録音）。null=使えるもの全部（[ADR-0123](../adr/0123-image-search-with-a-second-model.md)・[ADR-0125](../adr/0125-search-inside-files.md)） |
 | `semantic_image_min_score` | number \| null | `image` の近さの下限（文とはモデルが違い、目盛りも違う。null=標準の値） |
 | `semantic_diversity` | number \| null | 似た記録を減らす強さ（0〜1。0=近さだけ、1=違いだけ。null=使わない）。使うときは件数を指定しなければ50件まで |
 | `sort_type` | string | 並び順。`related_time_desc`（省略時）/ `related_time_asc` / `create_time_desc` / `create_time_asc` / `update_time_desc` / `update_time_asc` / `semantic_score`（近い順。`semantic_text` か `similar_kyou_id` が無ければ省略時と同じ）。同じ値どうしは関連日時の新しい順 → ID → 種類（[ADR-0121](../adr/0121-kyou-sort-type-in-find-query.md)）。範囲外の値は `ERR000474`（400） |
@@ -533,7 +533,7 @@ Append-Only DAO なので「削除」も INSERT で、`is_deleted` を立てた�
 |---|---|
 | `/api/get_semantic_pending_texts` | まだベクトルの無い文を、新しい記録のものから返す（1回にデフォルト 2000 件・最大 5000 件。コード由来。`total_count` は未作成の全部の数、`all_count` は作り終えたものも含めた数）。`query` を渡すと、その検索条件に一致する記録の文だけ。`model_version` がサーバのモデルのバージョンと違う・サーバにモデルが無いときは 409（ERR000472）。`query` 無しで `remove_unused` を true にすると、使われなくなって 30 日過ぎたベクトルを先に消す。 |
 | `/api/add_semantic_vectors` | 計算したベクトルを保存する（`key` は上の応答のもの、`vector` は float32 のリトルエンディアンを base64 にしたもの）。バージョンが違えば 409（ERR000472）、長さや値が不正なら 400（ERR000469）で、1件も保存しない |
-| `/api/get_semantic_pending_files` | 中身を調べていない（または変わった）ファイルを、新しい記録のものから返す。`kind` は `document` / `image` / `audio`。`limit` は返す数の上限（省略すると 500、最大 20000。コードの定数）で、`total_count`（残り）と `all_count`（全部）は上限に関わらず全体の数。ファイルの場所（`path`）は、この PC からの要求にだけ付ける |
+| `/api/get_semantic_pending_files` | 中身を調べていない（または変わった）ファイルかプラグインの記録を、新しい記録のものから返す。`kind` は `document` / `plugin` / `image` / `audio`。`plugin` では、場所の代わりに `rep_name` を返す（本文は `/api/get_plugin_content_html` で受け取る。[ADR-0133](../adr/0133-search-plugin-contents-as-displayed.md)）。`limit` は返す数の上限（省略すると 500、最大 20000。コードの定数）で、`total_count`（残り）と `all_count`（全部）は上限に関わらず全体の数。ファイルの場所（`path`）は、この PC からの要求にだけ付ける |
 | `/api/add_semantic_files` | 調べた結果（場所ごとの部分と抜粋、読めなかった理由）を保存する。部分のベクトルは `/api/add_semantic_vectors` で別に送る |
 | `/api/get_semantic_status` | 入っているモデル・作った数・種類ごとの全部の数と残り・データの大きさ。最後に数えた値を返し、記録を全部は調べない。数え直している間は `is_counting` が true |
 | `/api/get_related_kyous` | 1つの記録の周辺。意味の近い記録・前後の時間・同じタグ・近い場所・参照を、根拠ごとに分けて返す（[ADR-0127](../adr/0127-drop-concept-clusters.md)） |
@@ -589,7 +589,7 @@ MCPサーバは15個のReadツールを提供する。内訳は固有の14（`gk
 | 項目 | 内容 |
 |---|---|
 | リクエスト型 | `GetPluginContentHTMLRequest` |
-| 主要フィールド | `session_id`, `rep_name`, `kyou_id` |
+| 主要フィールド | `session_id`, `rep_name`, `kyou_id`, `no_cache`（true なら、サーバが10分覚えている本文（コードの定数）を使わず、覚えもしない。`generate_semantic_cache` が使う） |
 | レスポンス型 | `GetPluginContentHTMLResponse` |
 | レスポンスフィールド | `html` — iframe srcdoc に直接セット |
 | PWAキャッシュキー | `/cache/api/plugin_content_html/{kyou_id}` |

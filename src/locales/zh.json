@@ -1227,6 +1227,7 @@
     "FETCH_URLOG_FAVICON_TITLE": "从外部服务获取书签图标",
     "FETCH_URLOG_FAVICON_HINT": "为获取图标，会将书签的主机名发送到 Google 的 favicon 服务。取消勾选后不获取图标",
     "SEMANTIC_STATUS_WORK_TEXT_TITLE": "记录",
+    "SEMANTIC_STATUS_WORK_PLUGIN_TITLE": "插件",
     "SEMANTIC_STATUS_WORK_DOCUMENT_TITLE": "文件内容",
     "SEMANTIC_STATUS_TITLE": "语义搜索的状态",
     "SEMANTIC_STATUS_MODEL_TITLE": "文本模型",

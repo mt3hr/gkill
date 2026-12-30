@@ -1078,13 +1078,5 @@ func appendGetKyousMCPSuccess(response *req_res.GetKyousMCPResponse, localeName 
 // 単体取得経路は"mi" / "timeis" を使うので、既知の名前に当たらない値は
 // そのまま返して呼び出し側のcaseに任せます。
 func payloadKindOfDataType(dataType string) string {
-	switch {
-	case strings.HasPrefix(dataType, "mirekyou_"):
-		return "mirekyou"
-	case strings.HasPrefix(dataType, "mi_"):
-		return "mi"
-	case strings.HasPrefix(dataType, "timeis_"):
-		return "timeis"
-	}
-	return dataType
+	return find.EntityOfDataType(dataType)
 }

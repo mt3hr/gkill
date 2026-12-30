@@ -1227,6 +1227,7 @@
     "FETCH_URLOG_FAVICON_TITLE": "Get bookmark icons from an external service",
     "FETCH_URLOG_FAVICON_HINT": "To get the icon, the bookmark's host name is sent to Google's favicon service. If unchecked, icons are not fetched",
     "SEMANTIC_STATUS_WORK_TEXT_TITLE": "Records",
+    "SEMANTIC_STATUS_WORK_PLUGIN_TITLE": "Plugins",
     "SEMANTIC_STATUS_WORK_DOCUMENT_TITLE": "Inside files",
     "SEMANTIC_STATUS_TITLE": "Meaning search status",
     "SEMANTIC_STATUS_MODEL_TITLE": "Text model",

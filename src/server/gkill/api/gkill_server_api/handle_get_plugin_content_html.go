@@ -70,8 +70,17 @@ func (g *GkillServerAPI) HandleGetPluginContentHTML(w http.ResponseWriter, r *ht
 	// 本文はプラグインプロセスへ問い合わせないと取れず、その問い合わせは
 	// プラグインごとに1件ずつ処理される。一覧の行数ぶんの要求が同時に来ると
 	// 待ち行列ができるので、サーバ側でキャッシュして受け止める。
-	cacheKey := pluginContentHTMLCacheKey(userID, request.RepName, request.KyouID)
-	html, err := g.pluginContentHTMLCacheOf().GetOrFetch(r.Context(), cacheKey, fetchPluginContentHTML(pluginRepo, request.KyouID))
+	fetch := fetchPluginContentHTML(pluginRepo, request.KyouID)
+	html := ""
+	if request.NoCache {
+		// 意味検索用のデータは、今の更新時刻の本文から作る（前の本文から作ると、次に更新されるまで古いまま残る）。
+		// 全部の記録を順に読むので、覚えると、画面で見ている記録の分が捨てられる。
+		// 途中で中断するとプラグインのプロセスが終了させられることがあるので、最後まで待つ
+		html, err = fetch(context.WithoutCancel(r.Context()))
+	} else {
+		cacheKey := pluginContentHTMLCacheKey(userID, request.RepName, request.KyouID)
+		html, err = g.pluginContentHTMLCacheOf().GetOrFetch(r.Context(), cacheKey, fetch)
+	}
 	if err != nil {
 		err = fmt.Errorf("error at get plugin content html %s %s: %w", request.RepName, request.KyouID, err)
 		slog.Log(r.Context(), gkill_log.Debug, "error at get plugin content html", "error", fmt.Sprintf("%q", err))

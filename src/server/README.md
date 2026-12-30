@@ -50,7 +50,7 @@ server/
     ├── dvnf/                  # データバージョニング → dvnf/README.md
     ├── child_process/         # gkill が終わったら一緒に終わる子プロセスの起動（OS 別）
     ├── cli_lang/              # CLI が端末へ出す文言の言語（日本語か英語）を選ぶ
-    ├── content_extractor/     # ファイルの中身から、意味検索用の文と画像を取り出す（ADR-0125）
+    ├── content_extractor/     # ファイルの中身とプラグインの本文から、意味検索用の文と画像を取り出す（ADR-0125・ADR-0133）
     ├── external_tools/        # ffmpeg / vips / 意味検索のモデルを探す・入れる（install_tools）
     ├── kyou_cursor/           # MCP のページの続きの位置（cursor）の読み書き。本体と mcp/ の両方が使う
     ├── semantic/              # 意味検索のモデルの計算（文。Go と CPU の命令だけで計算する）
@@ -145,7 +145,7 @@ go build ./...
 ## 関連ドキュメント
 
 - [api/README.md](gkill/api/README.md) — HTTP API 共通基盤・ハンドラ層（全108エンドポイント一覧）
-- [api/gkill_server_api/README.md](gkill/api/gkill_server_api/README.md) — HTTP ハンドラ（240ファイル）
+- [api/gkill_server_api/README.md](gkill/api/gkill_server_api/README.md) — HTTP ハンドラ（241ファイル）
 - [api/kftl/README.md](gkill/api/kftl/README.md) — KFTL パーサ
 - [api/req_res/README.md](gkill/api/req_res/README.md) — Request/Response 構造体
 - [api/message/README.md](gkill/api/message/README.md) — エラーコード・メッセージコード

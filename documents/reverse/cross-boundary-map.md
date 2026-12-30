@@ -90,7 +90,7 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 | `/api/get_updated_datas_by_time` | POST | authSession | `get_updated_datas_by_time()` | — | `HandleGetUpdatedDatasByTime` | handle_get_updated_datas_by_time.go | 直接: `repositories.LatestDataRepositoryAddressDAO` | GetUpdatedDatasByTimeRequest / GetUpdatedDatasByTimeResponse | = |
 | `/api/update_cache` | POST | authSession | — 非Web | CLI | `HandleUpdateCache` | handle_update_cache.go | 直接: `repositories.UpdateCache` | UpdateCacheRequest / UpdateCacheResponse | — |
 | `/api/get_plugin_list` | POST | authSession | `get_plugin_list()` | MCP | `HandleGetPluginList` | handle_get_plugin_list.go | 直接: `GetPluginManager` | GetPluginListRequest / GetPluginListResponse | = |
-| `/api/get_plugin_content_html` | POST | authSession | `get_plugin_content_html()` | SW MCP | `HandleGetPluginContentHTML` | handle_get_plugin_content_html.go | 直接: `GetPluginManager` / `g.pluginContentHTMLCacheOf`（§8 の get_content_html） | GetPluginContentHTMLRequest / GetPluginContentHTMLResponse | = |
+| `/api/get_plugin_content_html` | POST | authSession | `get_plugin_content_html()` | SW MCP CLI | `HandleGetPluginContentHTML` | handle_get_plugin_content_html.go | 直接: `GetPluginManager` / `g.pluginContentHTMLCacheOf`（§8 の get_content_html） | GetPluginContentHTMLRequest / GetPluginContentHTMLResponse | = |
 | `/api/parse_kftl_text` | POST | authSession | `parse_kftl_text()` | — | `HandleParseKFTLText` | handle_parse_kftl_text.go | 直接: `kftl.KFTLStatement`（解析だけ。書かない） | ParseKFTLTextRequest / ParseKFTLTextResponse | = |
 | `/api/get_plugin_config_html` | POST | authSession | `get_plugin_config_html()` | — | `HandleGetPluginConfigHTML` | handle_get_plugin_config_html.go | 直接: `GetPluginManager`（§8 の get_config_html） | GetPluginConfigHTMLRequest / GetPluginConfigHTMLResponse | = |
 | `/api/post_plugin_config` | POST | authSession | `post_plugin_config()` | — | `HandlePostPluginConfig` | handle_post_plugin_config.go | 直接: `GetPluginManager` / `g.pluginContentHTMLCacheOf`（§8 の post_config） | PostPluginConfigRequest / PostPluginConfigResponse | = |
@@ -424,6 +424,7 @@ KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UU
 | `/api/add_semantic_vectors` | `generate_semantic_cache` | generate_semantic_cache.go |
 | `/api/get_semantic_pending_files` | `generate_semantic_cache` | generate_semantic_files.go |
 | `/api/add_semantic_files` | `generate_semantic_cache` | generate_semantic_files.go |
+| `/api/get_plugin_content_html` | `generate_semantic_cache`（意味検索に使う本文。`no_cache` を付ける） | generate_semantic_prepare.go |
 | `/api/get_all_rep_names` | `add_tag` | add_tag.go |
 | `/api/get_kyous` | `add_tag`（ルールの検索条件で2回） | add_tag.go |
 | `/api/add_tag` | `add_tag` | add_tag.go |

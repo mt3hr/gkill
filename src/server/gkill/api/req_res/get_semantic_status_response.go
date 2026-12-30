@@ -8,7 +8,7 @@ import (
 
 // SemanticWork は、意味検索用のデータを作る仕事の進み具合。
 type SemanticWork struct {
-	// Kind は text（記録の文）・document（ファイルの中の文）・image（画像と動画）
+	// Kind は text（記録の文）・plugin（プラグインの記録の本文）・document（ファイルの中の文）・image（画像と動画）・audio（録音）
 	Kind string `json:"kind"`
 
 	// RemainingCount は残りの数（前に数えたときの数から、終わった数を引いたもの）

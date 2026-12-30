@@ -1227,6 +1227,7 @@
     "FETCH_URLOG_FAVICON_TITLE": "북마크 아이콘을 외부 서비스에서 가져오기",
     "FETCH_URLOG_FAVICON_HINT": "아이콘을 가져오기 위해 북마크의 호스트 이름을 Google의 favicon 서비스로 보냅니다. 해제하면 아이콘을 가져오지 않습니다",
     "SEMANTIC_STATUS_WORK_TEXT_TITLE": "기록",
+    "SEMANTIC_STATUS_WORK_PLUGIN_TITLE": "플러그인",
     "SEMANTIC_STATUS_WORK_DOCUMENT_TITLE": "파일 내용",
     "SEMANTIC_STATUS_TITLE": "의미 검색 상태",
     "SEMANTIC_STATUS_MODEL_TITLE": "글 모델",

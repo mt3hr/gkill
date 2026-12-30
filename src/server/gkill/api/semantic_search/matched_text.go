@@ -35,7 +35,7 @@ const (
 // locatedText は、記録の文や画像のどれか1つ。
 type locatedText struct {
 	key textKey
-	// segment はファイルの中のどこか（ファイルでなければ nil）
+	// segment はファイルの中か、プラグインの本文のどこか（どちらでもなければ nil）
 	segment *indexedSegment
 }
 
@@ -130,6 +130,8 @@ func matchedTextOfSegment(segment *indexedSegment, isRepost bool) MatchedText {
 		matched.Field, matched.Locator = "file_name", ""
 	case segment.target == TargetImage:
 		matched.Field = "image"
+	case segment.target == TargetText:
+		matched.Field = "plugin_content"
 	}
 	if isRepost {
 		matched.Field = repostFieldPrefix + matched.Field

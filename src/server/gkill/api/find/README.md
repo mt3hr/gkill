@@ -14,7 +14,7 @@ Kyou 検索に使用するクエリ構造体と列挙型を定義する。
 | `client_find_query_json.go` | `ParseClientFindQueryJSON` — 画面の列や設定に保存された条件を読む。入力した文字（`keywords` / `timeis_keywords`）を語と除外語へ分けて入れる（ADR-0119） |
 | `period_of_time.go` | 時間帯フィルタの秒値正規化（`NormalizeSecondOfDay` で 0..86399 のその日の何秒目かへ、`SecondOfDayToHHMMSS` 等） |
 | `rep_types.go` | `KyouRepTypes` — `RepTypes` が受け付ける値の一覧（`selectMatchRepsFromQuery` との集合一致をテストで固定） |
-| `data_types.go` | `EntityDataTypeProjections` — エンティティ名（timeis / mi / mirekyou）→ 検索結果での data_type 名の対応表（定義はここだけ）と `DataTypesOfEntity`（MCP の data_types と 検索する rep の絞り込みが参照する） |
+| `data_types.go` | `EntityDataTypeProjections` — エンティティ名（timeis / mi / mirekyou）→ 検索結果での data_type 名の対応表（定義はここだけ）と `DataTypesOfEntity`（MCP の data_types と 検索する rep の絞り込みが参照する）、組み込みの種類かどうかの判定 `IsBuiltinKyouDataType` |
 | `mi_check_state.go` | `MiCheckState` 列挙型 — Mi タスクのチェック状態フィルタ |
 | `mi_sort_type.go` | `MiSortType` 列挙型 — Mi タスクのソート順 |
 | `kyou_sort_type.go` | 記録の並び順 enum と、実際に使う並び順を決める `EffectiveSortType()`、値の検査、検索文・絞り方・並び順をまとめて外す `ClearResultOptions()`（ADR-0121） |

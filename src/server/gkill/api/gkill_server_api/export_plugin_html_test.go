@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mt3hr/gkill/src/server/gkill/api/find"
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
@@ -127,12 +128,12 @@ func TestCollectExportPluginHTML_AsksOnlyPluginKindKyous(t *testing.T) {
 func TestIsBuiltinKyouDataType(t *testing.T) {
 	for _, dataType := range []string{"kmemo", "kc", "urlog", "nlog", "lantana", "rekyou", "idf", "git_commit_log",
 		"mi_create", "mi_check", "timeis_start", "timeis_end", "mirekyou_limit"} {
-		if !isBuiltinKyouDataType(dataType) {
+		if !find.IsBuiltinKyouDataType(dataType) {
 			t.Errorf("%s が組み込みとして扱われない", dataType)
 		}
 	}
 	for _, dataType := range []string{"claude_conversation", "vrchat_world", ""} {
-		if isBuiltinKyouDataType(dataType) {
+		if find.IsBuiltinKyouDataType(dataType) {
 			t.Errorf("%s が組み込みとして扱われる（プラグインの本文を引かなくなる）", dataType)
 		}
 	}

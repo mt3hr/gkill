@@ -22,7 +22,7 @@ $HOME/gkill/
 │   ├── local_rep_cache/            # ローカルリポジトリキャッシュDB
 │   ├── git_commit_log_cache/       # Gitコミットログキャッシュ DB
 │   ├── plugin_cache/{userID}/{pluginName}/ # プラグインのキャッシュDB（ユーザー＋プラグイン単位）
-│   ├── semantic_cache/{user_id}/   # 意味検索用のデータ（vectors.bin = 文・文書、image_vectors.bin = 画像・動画・録音、files.bin = ファイルを調べた結果。generate_semantic_cache が作る。ADR-0118）
+│   ├── semantic_cache/{user_id}/   # 意味検索用のデータ（vectors.bin = 文・文書、image_vectors.bin = 画像・動画・録音、files.bin = ファイルを調べた結果、plugin_contents.bin = プラグインの本文を調べた結果。generate_semantic_cache が作る。ADR-0118）
 │   ├── word_search_fts/{user_id}/  # ワード検索の索引（KMEMO.db など種類ごと。サーバ設定で索引をディスクに置くときだけ。起動のたびに作り直す。ADR-0231）
 │   ├── temp_cache/                 # 一時キャッシュDB（非メモリモード時のみ）
 │   ├── latest_data_repository_address_cache/ # 最新データリポジトリアドレスキャッシュDB（非メモリモード時のみ）
@@ -855,9 +855,12 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
   - 途中で止めても（`Ctrl+C` でもよい）、次は続きから作る。`--max_minutes 120` のように時間を区切れる
   - `--rules_file` に `add_tag` と同じ形の検索条件（`tag` は無くてよい）を渡すと、一致する記録だけを対象にする
   - ホームを変えて動かしているときは、サーバと同じ `--gkill_home_dir` と `--address` を付ける
-- **ファイルの中と、画像・動画・録音も同じコマンドで作る。** 順番は、記録の文 → 最近30日の文書 → 最近30日の画像 → 古い文書 → 古い画像 → 録音（コードの定数）。1つの種類が15分で終わらなければ次の種類へ移り、一回りしたら最初へ戻る（コードの定数）
+- **ファイルの中・プラグインの本文・画像・動画・録音も同じコマンドで作る。** 順番は、記録の文 → 最近30日の文書 → 最近30日のプラグインの本文 → 最近30日の画像 → 古い文書 → 古いプラグインの本文 → 古い画像 → 録音（コードの定数）。1つの種類が15分で終わらなければ次の種類へ移り、一回りしたら最初へ戻る（コードの定数）
   - 画像・動画・録音には、別のモデルが要る（`gkill_server install_tools semantic_image`。約 890 MB。`catalog.go` の値。引数なしの `install_tools` でも入る）。作る間は約 1 GB のメモリを使い、CPU では1枚に数秒かかる（ベンチ）
-  - 一部だけ作るには `--kinds text,document` のように書く（`text` / `document` / `image` / `audio`）。読めなかったファイルをもう一度調べるには `--retry_failed`
+  - **プラグインの本文**（AI との会話など）は、記録を開いたときに見えている文字を探せるようにする（[ADR-0133](../adr/0133-search-plugin-contents-as-displayed.md)）。折りたたまれて見えない部分は対象外。文のモデルだけで作れる。記録が数万件あると、初めは数時間かかる
+    - 本文はプラグインから受け取るので、プラグインが動いている必要がある。同じ記録先で3回（コードの定数）続けて受け取れなければ、その回は残りを飛ばし、理由を出す。次の実行でまた試す
+    - プラグインの記録だけを探すときは、記録先で絞る
+  - 一部だけ作るには `--kinds text,document` のように書く（`text` / `document` / `plugin` / `image` / `audio`）。読めなかったファイルをもう一度調べるには `--retry_failed`
   - Termux では、先に `pkg upgrade` をする。古い部品が混ざっていると、画像のモデルを動かすプログラムが起動しない
   - 64 ビットの Linux で必要な glibc は、Intel が 2.34、ARM が 2.38 以降（`catalog.go` の値）。それより古い Linux と 32 ビット ARM には、画像・動画・録音を探すためのプログラムの配布物が無い
     - 自分で用意した `llama-server`（[llama.cpp](https://github.com/ggml-org/llama.cpp)）を PATH に置いてから `install_tools semantic_image` を実行すると、それを使い、モデルだけを取る。モデルを取る前に起動するかを、取った後に計算できるかを確かめ、だめなら何も変えずに終わる。配布物が動く環境では、PATH にあっても配布物を使う

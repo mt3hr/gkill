@@ -1,9 +1,9 @@
 package common
 
-// generate_semantic_cache のうち、ファイルの中身（PDF・Office・ZIP など）と、画像・動画を
+// generate_semantic_cache のうち、ファイルの中身（PDF・Office・ZIP など）と、プラグインの本文と、画像・動画を
 // 作る部分。文だけの部分は generate_semantic_cache.go。
 //
-// 作る順は「記録の文 → 最近の文書 → 最近の画像 → 昔の文書 → 昔の画像 → 録音」。画像は1枚に数秒かかり、全部が終わるまで
+// 作る順は「記録の文 → 最近の文書とプラグイン → 最近の画像 → 昔の文書とプラグイン → 昔の画像 → 録音」。画像は1枚に数秒かかり、全部が終わるまで
 // 何日もかかることがあるので、最近のものから探せるようにし、ときどき新しい記録の文を見直しながら、種類を順番に回す。
 //
 // documents/adr/0123-image-search-with-a-second-model.md / documents/adr/0125-search-inside-files.md /
@@ -79,15 +79,17 @@ type semanticFilePace struct {
 // （画像が何万枚もあっても、録音や昔の文書に順番が回るように）。
 var semanticFileStages = []semanticFileStage{
 	{semantic_search.FileKindDocument, semanticRecentDays},
+	{semantic_search.FileKindPlugin, semanticRecentDays},
 	{semantic_search.FileKindImage, semanticRecentDays},
 	{semantic_search.FileKindDocument, 0},
+	{semantic_search.FileKindPlugin, 0},
 	{semantic_search.FileKindImage, 0},
 	{semantic_search.FileKindAudio, semanticRecentDays},
 	{semantic_search.FileKindAudio, 0},
 }
 
 // semanticFileKinds はファイルの種類の全部。
-var semanticFileKinds = []semantic_search.FileKind{semantic_search.FileKindDocument, semantic_search.FileKindImage, semantic_search.FileKindAudio}
+var semanticFileKinds = []semantic_search.FileKind{semantic_search.FileKindDocument, semantic_search.FileKindPlugin, semantic_search.FileKindImage, semantic_search.FileKindAudio}
 
 func semanticFileKindLabel(kind semantic_search.FileKind) string {
 	switch kind {
@@ -95,6 +97,8 @@ func semanticFileKindLabel(kind semantic_search.FileKind) string {
 		return cli_lang.Text("画像と動画", "images and videos")
 	case semantic_search.FileKindAudio:
 		return cli_lang.Text("録音", "recordings")
+	case semantic_search.FileKindPlugin:
+		return cli_lang.Text("プラグインの本文", "contents of plugins")
 	}
 	return cli_lang.Text("文書", "documents")
 }
@@ -240,6 +244,8 @@ type semanticFileGenerator struct {
 	engineFailures int
 	// recoveredCount は、同時に準備すると失敗し、1件だけでやり直すと成功した数
 	recoveredCount int
+	// pluginFailures は、プラグインの記録先ごとに、続けて本文を受け取れなかった回数
+	pluginFailures map[string]int
 }
 
 // pendingFiles は、調べていないファイルの一覧をサーバに聞く。
@@ -354,7 +360,7 @@ func (g *semanticCacheGenerator) runFiles(ctx context.Context, query *find.FindQ
 }
 
 func (g *semanticCacheGenerator) wants(kind semantic_search.FileKind) bool {
-	if kind != semantic_search.FileKindDocument && (g.files.imageModelVersion == "" || g.files.engineFailures >= semanticMaxEngineFailures) {
+	if kind.NeedsImageModel() && (g.files.imageModelVersion == "" || g.files.engineFailures >= semanticMaxEngineFailures) {
 		return false
 	}
 	return len(g.kinds) == 0 || slices.Contains(g.kinds, string(kind))
@@ -371,7 +377,7 @@ func (g *semanticCacheGenerator) runFileStage(ctx context.Context, stage semanti
 	isUsedUp := list != nil && len(list.files) == 0 && list.remaining > 0
 	// 最近のものは、新しい記録を見つけるためなので、順番が来るたびに受け取り直す
 	if list == nil || isUsedUp || (isFirst && stage.recentDays > 0) || time.Since(list.receivedAt) >= semanticFileListTime {
-		fmt.Fprintf(g.out, cli_lang.Text("%s: まだ作っていない%sをサーバに問い合わせています（ファイルが多いと数分かかります）\n", "%s: asking the server for %s that are not prepared yet (this takes minutes with many files)\n"), g.userID, stage.label())
+		fmt.Fprintf(g.out, cli_lang.Text("%s: まだ作っていない%sをサーバに問い合わせています（多いと数分かかります）\n", "%s: asking the server for %s that are not prepared yet (this takes minutes when there are many)\n"), g.userID, stage.label())
 		if err := g.fetchFileList(ctx, stage, query); err != nil {
 			return 0, err
 		}
@@ -453,6 +459,9 @@ func (g *semanticCacheGenerator) computeFiles(ctx context.Context, kind semantic
 		if err != nil {
 			// 読めないだけかもしれない（使用中・外したディスク）ので、結果は残さず次の実行で試す
 			g.files.failedCount++
+			if errors.Is(err, errPluginSkipped) {
+				continue
+			}
 			slog.Log(ctx, gkill_log.Warn, "error at extract file for semantic search", "id", fmt.Sprintf("%q", file.ID), "error", fmt.Sprintf("%q", err))
 			continue
 		}
@@ -461,10 +470,14 @@ func (g *semanticCacheGenerator) computeFiles(ctx context.Context, kind semantic
 			slog.Log(ctx, gkill_log.Info, "file could not be read for semantic search", "id", fmt.Sprintf("%q", file.ID), "status", string(result.Status), "reason", fmt.Sprintf("%q", result.Reason))
 		}
 		entry := req_res.SemanticFile{ID: file.ID, Kind: string(kind), Size: file.Size, ModTime: file.ModTime, Status: string(result.Status), Segments: []req_res.SemanticFileSegment{}}
+		textTarget := semantic_search.TargetFile
+		if kind == semantic_search.FileKindPlugin {
+			textTarget = semantic_search.TargetText
+		}
 		for _, text := range result.Texts {
 			key := semantic_search.KeyOfText(text.Content)
 			texts[key] = text.Content
-			entry.Segments = append(entry.Segments, req_res.SemanticFileSegment{Target: string(semantic_search.TargetFile), Key: key, Locator: text.Locator, Excerpt: text.Content})
+			entry.Segments = append(entry.Segments, req_res.SemanticFileSegment{Target: string(textTarget), Key: key, Locator: text.Locator, Excerpt: text.Content})
 		}
 		for _, image := range result.Images {
 			entry.Segments = append(entry.Segments, req_res.SemanticFileSegment{Target: string(semantic_search.TargetImage), Key: image.Key, Locator: image.Locator})

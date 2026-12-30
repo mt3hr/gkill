@@ -1227,6 +1227,7 @@
     "FETCH_URLOG_FAVICON_TITLE": "Récupérer les icônes des signets depuis un service externe",
     "FETCH_URLOG_FAVICON_HINT": "Pour obtenir l'icône, le nom d'hôte du signet est envoyé au service de favicons de Google. Décoché, aucune icône n'est récupérée",
     "SEMANTIC_STATUS_WORK_TEXT_TITLE": "Entrées",
+    "SEMANTIC_STATUS_WORK_PLUGIN_TITLE": "Extensions",
     "SEMANTIC_STATUS_WORK_DOCUMENT_TITLE": "Dans les fichiers",
     "SEMANTIC_STATUS_TITLE": "État de la recherche par sens",
     "SEMANTIC_STATUS_MODEL_TITLE": "Modèle de texte",

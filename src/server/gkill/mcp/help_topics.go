@@ -86,7 +86,8 @@ const semanticTopic = "query.semantic_text finds records by MEANING: give it a s
 	"terms, where this is weak; combining both means a record must satisfy both.\n\n" +
 	"What is searched: memos, attached texts, task / TimeIs / numeric titles, expense title and shop, bookmark titles and " +
 	"descriptions, git commit messages, and the target record's text for reposts. When the user has prepared them, also the names and contents of documents (PDF, Office, text, ZIP) and " +
-	"images, videos and sound recordings. NOT plugin content or mood values. semantic_targets limits this to text, file (documents, and the name of any file) or " +
+	"images, videos and sound recordings, and the body of plugin entries as it looks when opened (text inside a closed fold is left out). NOT mood values. " +
+	"semantic_targets limits this to text (plugin entries belong here; narrow query.reps to search only them), file (documents, and the name of any file) or " +
 	"image (pictures, videos and sound recordings: one model handles all three); [] searches nothing and returns nothing (status no_candidates).\n\n" +
 	"How records are chosen: (1) all other conditions are applied first — query fields AND the top-level data_types / " +
 	"create_apps / update_apps / num_min / num_max / idf_kinds; (2) every remaining record whose score reaches " +
@@ -100,7 +101,7 @@ const semanticTopic = "query.semantic_text finds records by MEANING: give it a s
 	"user's settings is used, and 0.80 when that is not set either (images: 0.66). semantic_search.min_score shows the one actually applied.\n\n" +
 	"Per entry: semantic_score; semantic_rank (1 = closest; counted over different texts in the whole result, so records with " +
 	"the same text share a rank and it does not restart on the next page); semantic_matched_field (content, title, " +
-	"\"title,shop\", \"title,description\", commit_message, or texts = an attached text; file_content, file_name or image for a file; prefixed with target. when it is the " +
+	"\"title,shop\", \"title,description\", commit_message, plugin_content, or texts = an attached text; file_content, file_name or image for a file; prefixed with target. when it is the " +
 	"reposted record's); semantic_matched_text (the first 120 characters of the text that matched). These fields are absent " +
 	"when neither semantic_text nor similar_kyou_id is used.\n\n" +
 	"semantic_search (also returned with count_only and group_by) describes the whole search, not the page: status, model, " +

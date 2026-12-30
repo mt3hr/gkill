@@ -98,7 +98,7 @@ src/
 │       ├── usecase/ #   ユースケース層 (HTTP非依存ビジネスロジック)
 │       ├── semantic/          # 意味検索のモデルの計算 (文)
 │       ├── semantic_engine/   # 画像を意味で探すモデルの計算 (llama-server を子プロセスで動かす)
-│       ├── content_extractor/ # ファイルの中身から意味検索用の文と画像を取り出す
+│       ├── content_extractor/ # ファイルの中身とプラグインの本文から意味検索用の文と画像を取り出す
 │       ├── external_tools/    # ffmpeg / vips / 意味検索のモデルを探す・入れる
 │       ├── child_process/     # gkill が終わったら一緒に終わる子プロセスの起動
 │       ├── kyou_cursor/       # 検索結果の続きの位置 (cursor) の形

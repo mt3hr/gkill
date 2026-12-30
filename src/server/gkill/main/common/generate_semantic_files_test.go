@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
 	"github.com/mt3hr/gkill/src/server/gkill/external_tools"
@@ -30,10 +31,15 @@ type fakeSemanticFiles struct {
 	asked      []string // 一覧を求められた順（種類と「最近だけか」）
 	fileLimit  int      // 1回に渡すファイルの数。0 なら全部
 	added      []string // 調べた結果を受け取った順
+	// contents は、プラグインの記録の ID → 本文。無ければ、受け取れない
+	contents map[string]string
+	// contentAsked は、本文を求められた記録
+	contentAsked []string
 }
 
 type fakeFile struct {
 	id, path string
+	repName  string // プラグインの記録だけ
 	kind     semantic_search.FileKind
 	isRecent bool
 }
@@ -66,8 +72,18 @@ func (f *fakeSemanticServer) serveFiles(r *http.Request) any {
 			if f.fileLimit > 0 && len(response.Files) >= f.fileLimit {
 				continue
 			}
-			response.Files = append(response.Files, req_res.SemanticPendingFile{ID: file.id, Path: file.path})
+			response.Files = append(response.Files, req_res.SemanticPendingFile{ID: file.id, Path: file.path, RepName: file.repName})
 		}
+		return response
+	case "/api/get_plugin_content_html":
+		request, response := &req_res.GetPluginContentHTMLRequest{}, &req_res.GetPluginContentHTMLResponse{}
+		decode(request)
+		f.contentAsked = append(f.contentAsked, request.KyouID)
+		content, exist := f.contents[request.KyouID]
+		if !exist || !request.NoCache || request.RepName == "" {
+			response.Errors = append(response.Errors, &message.GkillError{ErrorCode: message.GetPluginContentHTMLError, ErrorMessage: "failed"})
+		}
+		response.HTML = content
 		return response
 	case "/api/add_semantic_files":
 		request, response := &req_res.AddSemanticFilesRequest{}, &req_res.AddSemanticFilesResponse{}
@@ -132,7 +148,7 @@ func TestGenerateSemanticFiles(t *testing.T) {
 		t.Errorf("作った順 = %v", fake.added)
 	}
 	// 全期間の一覧は、最初に数えたときのものを使い、作る番が来ても聞き直さない
-	if !slices.Equal(fake.asked, []string{"document false", "image false", "audio false", "document true", "image true", "audio true"}) {
+	if !slices.Equal(fake.asked, []string{"document false", "plugin false", "image false", "audio false", "document true", "plugin true", "image true", "audio true"}) {
 		t.Errorf("一覧を求めた順 = %v", fake.asked)
 	}
 	if file := fake.registered["new.txt"]; file.Status != "ok" || file.Segments[0].Locator != "line:1" || file.Segments[0].Excerpt != "最近の文書の中身です" {
@@ -463,5 +479,75 @@ func TestImageEmbedderChoosesDeviceOnce(t *testing.T) {
 	}
 	if newImageEmbedder(io.Discard, external_tools.SemanticImageModel{}, true).chooseDevice != nil {
 		t.Error("CPU だけを使う指定なのに、装置を選ぼうとしている")
+	}
+}
+
+// プラグインの本文は、画像用のモデルが無くても、見えている文を「記録の文」として登録する。文書と同じ順番で作る。
+func TestGenerateSemanticPluginContents(t *testing.T) {
+	fake, generator, out, _ := newFakeFileServer(t)
+	generator.files.imageModelVersion = ""
+	fake.contents = map[string]string{
+		"old-chat": "<p>昔の会話の<b>中身</b>です</p>",
+		"new-chat": "<p>最近の会話の中身です</p><details><summary>道具の使用結果</summary>見えない記録です</details>",
+	}
+	fake.files = append(fake.files,
+		fakeFile{id: "old-chat", repName: "TestChat", kind: semantic_search.FileKindPlugin},
+		fakeFile{id: "new-chat", repName: "TestChat", kind: semantic_search.FileKindPlugin, isRecent: true})
+	if err := generator.run(t.Context(), nil); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(fake.added, []string{"new.txt", "new-chat", "old.txt", "old-chat"}) {
+		t.Errorf("作った順 = %v\n%s", fake.added, out)
+	}
+	chat := fake.registered["new-chat"]
+	if chat.Kind != "plugin" || chat.Status != "ok" || len(chat.Segments) != 1 || chat.Segments[0].Target != "text" || chat.Segments[0].Locator != "" || chat.Segments[0].Excerpt != "最近の会話の中身です\n道具の使用結果" {
+		t.Errorf("new-chat = %+v", chat)
+	}
+	if fake.registered["old.txt"].Segments[0].Target != "file" {
+		t.Errorf("文書の対象 = %+v", fake.registered["old.txt"])
+	}
+	if len(fake.stored) != 2+2+2 {
+		t.Errorf("ベクトル = %d 件", len(fake.stored))
+	}
+
+	// 種類を選べる
+	fake, generator, _, _ = newFakeFileServer(t)
+	fake.contents = map[string]string{"chat": "<p>会話の中身です</p>"}
+	fake.files = append(fake.files, fakeFile{id: "chat", repName: "TestChat", kind: semantic_search.FileKindPlugin})
+	generator.kinds = []string{"plugin"}
+	if err := generator.run(t.Context(), nil); err != nil || !slices.Equal(fake.added, []string{"chat"}) || len(fake.stored) != 1 {
+		t.Errorf("--kinds plugin で作ったもの = %v, ベクトル %d 件 (%v)", fake.added, len(fake.stored), err)
+	}
+}
+
+// 本文を受け取れない記録は登録しない（次の実行で試す）。続けて失敗した記録先だけを飛ばし、ほかは作る。
+func TestGenerateSemanticPluginContentsSkipsBrokenPlugin(t *testing.T) {
+	fake, generator, out, _ := newFakeFileServer(t)
+	fake.files, fake.contents = nil, map[string]string{}
+	generator.kinds = []string{"plugin"}
+	for i := range 10 {
+		id := fmt.Sprintf("working-%d", i)
+		fake.contents[id] = fmt.Sprintf("<p>会話の中身です%d</p>", i)
+		if i == 5 {
+			delete(fake.contents, id) // 1件だけの失敗では、残りを飛ばさない
+		}
+		fake.files = append(fake.files,
+			fakeFile{id: fmt.Sprintf("broken-%d", i), repName: "Broken", kind: semantic_search.FileKindPlugin},
+			fakeFile{id: id, repName: "Working", kind: semantic_search.FileKindPlugin})
+	}
+	if err := generator.run(t.Context(), nil); err != nil {
+		t.Fatal(err)
+	}
+	asked := 0
+	for _, id := range fake.contentAsked {
+		if strings.HasPrefix(id, "broken-") {
+			asked++
+		}
+	}
+	if asked != semanticMaxPluginFailures || len(fake.registered) != 9 {
+		t.Errorf("失敗する記録先に聞いた回数 = %d, want %d。登録した記録 = %d, want 9", asked, semanticMaxPluginFailures, len(fake.registered))
+	}
+	if n := strings.Count(out.String(), "Broken の本文を"); n != 1 || strings.Contains(out.String(), "Working の本文を") {
+		t.Errorf("飛ばしたことの表示 = %d 回\n%s", n, out)
 	}
 }

@@ -1227,6 +1227,7 @@
     "FETCH_URLOG_FAVICON_TITLE": "Obtener los iconos de los marcadores de un servicio externo",
     "FETCH_URLOG_FAVICON_HINT": "Para obtener el icono, se envía el nombre de host del marcador al servicio de favicons de Google. Si se desmarca, no se obtienen iconos",
     "SEMANTIC_STATUS_WORK_TEXT_TITLE": "Registros",
+    "SEMANTIC_STATUS_WORK_PLUGIN_TITLE": "Complementos",
     "SEMANTIC_STATUS_WORK_DOCUMENT_TITLE": "Dentro de archivos",
     "SEMANTIC_STATUS_TITLE": "Estado de la búsqueda por significado",
     "SEMANTIC_STATUS_MODEL_TITLE": "Modelo de texto",

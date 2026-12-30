@@ -4,7 +4,7 @@ import "time"
 
 // SemanticFileSegment は、ファイルの中の1か所。
 type SemanticFileSegment struct {
-	// Target は file（文）か image（画像）
+	// Target は file（文）か image（画像）か text（プラグインの本文）
 	Target string `json:"target"`
 
 	// Key は文か画像の中身から作るキー（semantic_search.KeyOfText / KeyOfContent）

@@ -181,7 +181,7 @@ func TestFileRecordIsCurrent(t *testing.T) {
 		"更新日時が違う":   {record, 10, modTime.Add(time.Second), false},
 		"前の調べ方で調べた": {old, 10, modTime, false},
 	} {
-		if got := tc.record.isCurrent(tc.size, tc.modTime); got != tc.want {
+		if got := tc.record.isCurrent(tc.size, tc.modTime, ExtractorVersion); got != tc.want {
 			t.Errorf("%s: isCurrent = %v, want %v", name, got, tc.want)
 		}
 	}

@@ -52,7 +52,7 @@ func (g *GkillServerAPI) HandleGetSemanticPendingFiles(w http.ResponseWriter, r 
 		response.ImageModelVersion, _ = semantic_search.ImageModelVersion()
 		response.Files = make([]req_res.SemanticPendingFile, 0, len(pending))
 		for _, file := range pending {
-			response.Files = append(response.Files, req_res.SemanticPendingFile{ID: file.ID, Path: file.Path, Size: file.Size, ModTime: file.ModTime})
+			response.Files = append(response.Files, req_res.SemanticPendingFile{ID: file.ID, Path: file.Path, RepName: file.RepName, Size: file.Size, ModTime: file.ModTime})
 		}
 		return nil
 	})

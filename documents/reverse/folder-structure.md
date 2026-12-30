@@ -141,7 +141,7 @@ src/server/
     │   ├── find_filter_helpers.go  # 検索フィルタヘルパー
     │   ├── find_kyou_context.go    # 検索コンテキスト
     │   ├── find/                   # 検索クエリ構造体
-    │   ├── semantic_search/        # 意味検索（対象の文の取り出し・近い記録への絞り込み・ベクトルの保存・似た記録・関わりのある記録。ADR-0118・0123・0125・0126・0127）
+    │   ├── semantic_search/        # 意味検索（対象の文の取り出し・近い記録への絞り込み・ベクトルの保存・似た記録・関わりのある記録。ADR-0118・0123・0125・0126・0127・0133）
     │   ├── message/                # メッセージ/エラー構造体
     │   ├── req_res/                # リクエスト/レスポンス構造体（224ファイル）
     │   ├── kftl/                   # KFTLパーサー（バックエンド側、50ステートメント型）
@@ -150,7 +150,7 @@ src/server/
     │   ├── gkill_plugin/           # プラグインプロトコル型
     │   │   ├── plugin_manifest.go  # PluginManifest（10フィールド）
     │   │   └── plugin_protocol.go  # PluginRequest / PluginResponse / PluginKyou
-    │   └── gkill_server_api/       # HTTPハンドラ層（240ファイル）
+    │   └── gkill_server_api/       # HTTPハンドラ層（241ファイル）
     │       ├── serve.go            # HTTPサーバー起動・停止
     │       ├── close.go            # サーバー終了処理
     │       ├── gkill_server_api_address.go  # ルート表（108エンドポイント: 107 POST + 1 GET。パス・メソッド・認証区分・ハンドラの定義元）
@@ -217,7 +217,7 @@ src/server/
     ├── kyou_cursor/                # MCP のページの続きの位置（cursor）の読み書き。本体と mcp/ の両方が使う（ADR-0121）
     ├── semantic/                   # 意味検索のモデルを動かす（重みの読み込み・文の分割・計算。matrix_{amd64,arm64}.s は CPU のまとめ計算の命令。ADR-0118）
     ├── semantic_engine/            # 画像検索のモデルを動かす llama-server の起動・停止・呼び出し（ADR-0123）
-    ├── content_extractor/          # ファイルの中身を、場所の分かる部分に分けて取り出す（PDF・Office・ZIP・動画・録音。ADR-0125）
+    ├── content_extractor/          # ファイルの中身を、場所の分かる部分に分けて取り出す（PDF・Office・ZIP・動画・録音。ADR-0125）。プラグインの本文の HTML から見えている文字を取り出すのもここ（html.go。ADR-0133）
     ├── cli_lang/                   # CLI が出す文言を、OS の表示言語に合わせて日本語か英語から選ぶ
     ├── child_process/              # gkill が終わったら一緒に終わる子プロセスの起動（OS ごとに仕組みが違う）
     └── main/                       # エントリーポイント
@@ -227,8 +227,8 @@ src/server/
         │   ├── remove_unused_cache.go # remove_unused_cache サブコマンド（使われなくなったキャッシュの整理を今すぐ行う）
         │   ├── generate_plugin_cache.go # generate_plugin_cache サブコマンド（プラグインを単独起動して同期構築）
         │   ├── generate_semantic_cache.go # generate_semantic_cache サブコマンド（意味検索用のデータを計算してサーバへ送る）
-        │   ├── generate_semantic_files.go # 同上のうち、ファイルの中・画像・動画・録音の分（作る順と中断・再開）
-        │   ├── generate_semantic_prepare.go # 同上のうち、計算している間に次のファイルを準備する部分（ADR-0132）
+        │   ├── generate_semantic_files.go # 同上のうち、ファイルの中・プラグインの本文・画像・動画・録音の分（作る順と中断・再開）
+        │   ├── generate_semantic_prepare.go # 同上のうち、計算している間に次のファイルを準備する部分（ADR-0132）と、プラグインの本文を受け取る部分（ADR-0133）
         │   ├── password_admin.go   # reset_password サブコマンド、ローカル管理者セッションの発行
         │   ├── migrate.go          # migrate サブコマンド（dao/migration の手順を実行する）
         │   ├── mcp.go              # mcp サブコマンド（MCP サーバー）
@@ -388,7 +388,7 @@ src/locales/
 └── de.json    # ドイツ語
 ```
 
-1271キー/言語。フラットなキーバリューJSON形式。フロントエンド（import）とバックエンド（go:embed）で共用されます。
+1272キー/言語。フラットなキーバリューJSON形式。フロントエンド（import）とバックエンド（go:embed）で共用されます。
 
 ### src/tools/ — ユーティリティスクリプト
 

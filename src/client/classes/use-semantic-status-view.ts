@@ -7,6 +7,7 @@ import type { SemanticStatusViewProps } from '@/pages/views/semantic-status-view
 
 const WORK_TITLE_KEYS: Record<SemanticWorkKind, string> = {
     text: 'SEMANTIC_STATUS_WORK_TEXT_TITLE',
+    plugin: 'SEMANTIC_STATUS_WORK_PLUGIN_TITLE',
     document: 'SEMANTIC_STATUS_WORK_DOCUMENT_TITLE',
     image: 'SEMANTIC_STATUS_WORK_IMAGE_TITLE',
     audio: 'SEMANTIC_STATUS_WORK_AUDIO_TITLE',

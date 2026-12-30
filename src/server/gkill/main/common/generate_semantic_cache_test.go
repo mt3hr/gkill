@@ -92,7 +92,7 @@ func (f *fakeSemanticServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		response = &req_res.AddSemanticVectorsResponse{}
-	case "/api/get_semantic_pending_files", "/api/add_semantic_files":
+	case "/api/get_semantic_pending_files", "/api/add_semantic_files", "/api/get_plugin_content_html":
 		response = f.serveFiles(r)
 	case "/api/get_all_rep_names":
 		response = &req_res.GetAllRepNamesResponse{RepNames: []string{"Memo_TestPC_20240101"}}

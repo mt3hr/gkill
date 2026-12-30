@@ -45,6 +45,16 @@ describe('useSemanticStatusView', () => {
         expect(view.rows.value).toHaveLength(base.view.rows.value.length + 2)
     })
 
+    it('仕事の種類ごとに、違う名前の行を出す', async () => {
+        const work = { remaining_count: 1, total_count: 1, is_counting: false, counted_at: '2024-01-01T00:00:00Z', is_running: false, remaining_seconds: 0 }
+        const kinds = ['text', 'plugin', 'document', 'image', 'audio'] as const
+        const { view } = create_view(make_status({ works: kinds.map(kind => ({ ...work, kind })) }))
+        await view.onClickedToggle()
+        const titles = view.rows.value.map(row => row.title)
+        expect(new Set(titles).size).toBe(titles.length)
+        expect(titles).toContain(i18n.global.t('SEMANTIC_STATUS_WORK_PLUGIN_TITLE'))
+    })
+
     it('全部の数と残りを並べ、数えている間はそう出す', async () => {
         const t = i18n.global.t
         const work = { kind: 'image' as const, counted_at: '2024-01-01T00:00:00Z', is_running: true, remaining_seconds: 0 }
