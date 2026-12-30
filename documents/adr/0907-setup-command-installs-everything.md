@@ -37,7 +37,7 @@ ffmpeg と vips は、無くてもテストがスキップされて成功と表�
 
 ## Consequences
 
-- 引数なしの実行は時間がかかり、数 GB を使う。PR を出すだけの人には `--minimal` を案内する（`CONTRIBUTING.md`）。
+- 引数なしの実行は時間がかかり、数 GB を使う。PR を出すだけの人には `--minimal` を案内する。
 - **PowerShell では `npm run 〈名前〉 -- --check` の `--` が npm に届かず、引数が消える。** 見落とすと、検査だけのつもりで全部入れてしまう。
   npm が環境変数 `npm_config_check` に残すので、それも読む（`parseOptions`）。`npm run dev -- --api=…` も同じで、消えると普段使う 9999 につながる。
 - winget のパッケージ名が変わると、Windows の導入だけが動かなくなる。自動のテストでは確かめられない。

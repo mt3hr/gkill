@@ -284,7 +284,7 @@ gkill以外に残った記録を取り込んで、同じ一覧に並べるため
 
 ## 開発に参加する
 
-バグの修正や機能の提案は Pull Request で受け付けています。始め方は [CONTRIBUTING.md](CONTRIBUTING.md)、開発環境の作り方は [環境構築資料](documents/reverse/dev-setup.md) を見てください。
+バグの修正や機能の提案は Pull Request で受け付けています。開発環境の作り方は [環境構築資料](documents/reverse/dev-setup.md) を見てください。
 
 <details>
 <summary>資料</summary>
