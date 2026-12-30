@@ -155,7 +155,9 @@ func (s *combinationSearch) search(ctx context.Context, query *find.FindQuery, p
 		matches := make([]*combinationResult, 0, len(node.Or))
 		for i := range node.Or {
 			childPath := find.CombinationPath(path, "or", i)
-			next, gkillErrs, err := (*combinationResult)(nil), []*message.GkillError(nil), error(nil)
+			var next *combinationResult
+			var gkillErrs []*message.GkillError
+			var err error
 			if node.Or[i].Not {
 				next, gkillErrs, err = s.exclude(ctx, &node, &node.Or[i], childPath, nil)
 			} else {
