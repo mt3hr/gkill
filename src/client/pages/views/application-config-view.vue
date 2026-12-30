@@ -235,7 +235,7 @@
                     </tr>
                 </tbody>
             </table>
-            <a href="https://mt3hr.github.io/gkill/" style="color:inherit;text-decoration:none;" target="_blank">
+            <a :href="gkill_site_url" style="color:inherit;text-decoration:none;" target="_blank">
                 <p class="gkill_version_info">gkill v-{{ application_config.version }} ({{
                     application_config.build_time.toLocaleString()
                     }})</p>
@@ -380,6 +380,7 @@ const {
     has_pending_child_edits,
     cloned_application_config,
     locale_name,
+    gkill_site_url,
     google_map_api_key,
     rykv_image_list_column_number,
     rykv_hot_reload,

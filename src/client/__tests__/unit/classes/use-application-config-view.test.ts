@@ -293,6 +293,14 @@ describe('cancel_pending_changes', () => {
         expect(theme_stub.global.name.value, 'キャンセルでテーマが戻らない').toBe('gkill_theme')
     })
 
+    test('バージョンを押すと、選んでいる言語の紹介サイトを開く', () => {
+        const { locale_name, gkill_site_url } = useApplicationConfigView({ props: createProps(), emits: noop_emits })
+
+        expect(gkill_site_url.value).toBe('https://mt3hr.github.io/gkill/')
+        locale_name.value = 'en'
+        expect(gkill_site_url.value).toBe('https://mt3hr.github.io/gkill/en/')
+    })
+
     test('ロケールを開いた時点へ戻す', async () => {
         const props = createProps()
         const { locale_name, cancel_pending_changes } = useApplicationConfigView({ props, emits: noop_emits })

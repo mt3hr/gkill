@@ -75,6 +75,8 @@ export function useApplicationConfigView(options: {
     const cloned_application_config: Ref<ApplicationConfig> = ref(props.application_config.clone())
 
     const locale_name: Ref<'ja' | 'en' | 'zh' | 'ko' | 'es' | 'fr' | 'de'> = ref(i18n.global.locale)
+    // バージョンを押すと開く紹介サイト。日本語はサイトの直下、ほかは言語ごとのフォルダにある（src/tools/pages/）
+    const gkill_site_url = computed(() => `https://mt3hr.github.io/gkill/${locale_name.value === 'ja' ? '' : `${locale_name.value}/`}`)
     const google_map_api_key: Ref<string> = ref(cloned_application_config.value.google_map_api_key)
     const rykv_image_list_column_number: Ref<number> = ref(cloned_application_config.value.rykv_image_list_column_number)
     const rykv_hot_reload: Ref<boolean> = ref(cloned_application_config.value.rykv_hot_reload)
@@ -656,6 +658,7 @@ javascript: (function () {
         display_modes,
 
         // Computed
+        gkill_site_url,
         urlog_bookmarklet,
 
         // Business logic

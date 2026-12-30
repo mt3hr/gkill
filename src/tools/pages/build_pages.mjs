@@ -3,7 +3,8 @@
 //
 //   npm run build_manuals && npm run build_pages
 //
-// 中身: 入口ページと読みもの2ページ（resources/pages/）・英語版の導入動画（documents/video/）・7言語のマニュアル・サンプルデータを「HTML エクスポート」した2ページ。
+// 中身: 入口ページと読みもの2ページ（resources/pages/。7言語の HTML をここで作る）・英語版の導入動画（documents/video/）・7言語のマニュアル・サンプルデータを「HTML エクスポート」した2ページ。
+// 検索と共有のための情報（別の言語のページ・説明文・共有用の画像・sitemap.xml）もここで付ける。
 // 公開は .github/workflows/pages.yml が行う。手元では、公開する前の見た目を確かめるのに使う。
 //
 // **サンプルのページはコミットせず、毎回ここで出力する。** コミットすると、差し替えるたびに 20 MB 近く（サンプルデータの出力で測った値）
@@ -21,7 +22,7 @@ import { chromium } from '@playwright/test'
 import { getFreePort } from '../../client/__tests__/e2e/free-port.mjs'
 import { migrateArgs, serverArgs, serverEnv, translator } from '../manual_capture/capture_lib.mjs'
 import { requireTestServerBin } from '../test_server_bin.mjs'
-import { PAGES, SAMPLES, parsePagesArgs, requiredFiles, videoFiles } from './pages_lib.mjs'
+import { LANGS, PAGES, SAMPLES, decorateManual, hideFromSearch, linkedFiles, localizePage, pagePath, parsePagesArgs, sitemapXml, videoFiles } from './pages_lib.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 // サンプルデータは日本での旅行の記録なので、ランナーの時間帯（UTC）ではなく日本時間で出力する
@@ -159,6 +160,7 @@ async function buildSamples(bin, source, outDir) {
         await page.screenshot({ path: path.join(ROOT, 'build', 'pages_failed.png') }).catch(() => {})
         throw e
       }
+      fs.writeFileSync(file, hideFromSearch(fs.readFileSync(file, 'utf8')))
       await checkSample(browser, sample, file)
       console.log(`出力: sample/${sample.file}（${(fs.statSync(file).size / 1024 / 1024).toFixed(1)} MB）`)
     }
@@ -178,24 +180,51 @@ async function main() {
   const manual = path.join(source, 'build', 'manual')
   if (!fs.existsSync(manual)) throw new Error(`マニュアルが生成されていない: ${manual}（先に npm run build_manuals）`)
 
+  const pages = path.join(ROOT, 'resources', 'pages')
+  const read = (...rel) => fs.readFileSync(path.join(...rel), 'utf8')
+  const texts = Object.fromEntries(LANGS.map((lang) => [lang, lang === 'ja' ? null : JSON.parse(read(pages, 'texts', `${lang}.json`))]))
+
   fs.rmSync(out, { recursive: true, force: true })
-  fs.cpSync(path.join(ROOT, 'resources', 'pages'), out, { recursive: true })
+  fs.mkdirSync(out, { recursive: true })
+  for (const name of ['images', 'pages.css', 'pages.js']) fs.cpSync(path.join(pages, name), path.join(out, name), { recursive: true })
   fs.copyFileSync(path.join(ROOT, 'documents', 'resources', 'gkill_sample_view.png'), path.join(out, 'images', 'gkill_sample_view.png'))
   fs.copyFileSync(path.join(ROOT, 'public', 'favicon.png'), path.join(out, 'images', 'favicon.png'))
-  fs.cpSync(manual, path.join(out, 'manual'), { recursive: true })
   // 英語版の導入動画。リリースの公開のあとに撮り直すので、リリースのタグではなくこのリポジトリのものを使う
   fs.mkdirSync(path.join(out, 'video'))
-  for (const name of videoFiles(fs.readFileSync(path.join(out, 'index.html'), 'utf8'))) {
+  for (const name of videoFiles(read(pages, 'index.html'))) {
     fs.copyFileSync(path.join(ROOT, 'documents', 'video', name), path.join(out, 'video', name))
   }
+
+  const written = []
+  for (const lang of LANGS) {
+    fs.mkdirSync(path.join(out, pagePath('index.html', lang)), { recursive: true })
+    for (const name of PAGES) {
+      const page = pagePath(name, lang)
+      const html = localizePage(read(pages, name), { name, lang, texts: texts[lang] })
+      fs.writeFileSync(path.join(out, page, name === 'index.html' ? name : ''), html)
+      written.push(page)
+    }
+  }
+
+  fs.cpSync(manual, path.join(out, 'manual'), { recursive: true })
+  const japaneseHome = read(pages, 'story.html').match(/data-alt="home" alt="([^"]*)"/)[1]
+  for (const lang of LANGS) {
+    for (const file of fs.readdirSync(path.join(manual, lang)).filter((f) => f.endsWith('.html')).sort()) {
+      const langs = LANGS.filter((l) => fs.existsSync(path.join(manual, l, file)))
+      const html = decorateManual(read(manual, lang, file), { file, lang, langs, home: texts[lang]?.common.home ?? japaneseHome })
+      fs.writeFileSync(path.join(out, 'manual', lang, file), html)
+      written.push(`manual/${lang}/${file}`)
+    }
+  }
+  fs.writeFileSync(path.join(out, 'sitemap.xml'), sitemapXml(written))
   await buildSamples(bin, source, path.join(out, 'sample'))
 
-  const langs = fs.readdirSync(path.join(out, 'manual'))
-  for (const name of PAGES) {
-    const missing = requiredFiles(fs.readFileSync(path.join(out, name), 'utf8'), langs).filter((f) => !fs.existsSync(path.join(out, f)))
-    if (missing.length !== 0) throw new Error(`${name} のリンク先が無い: ${missing.join(', ')}`)
+  for (const page of written) {
+    const html = read(out, page === '' || page.endsWith('/') ? `${page}index.html` : page)
+    const missing = linkedFiles(html, page).filter((f) => !fs.existsSync(path.join(out, f)))
+    if (missing.length !== 0) throw new Error(`${page || 'index.html'} のリンク先が無い: ${missing.join(', ')}`)
   }
-  console.log(`組み立てた: ${path.relative(ROOT, out).replaceAll('\\', '/')}（マニュアル ${langs.length} 言語・サンプル ${SAMPLES.length} ページ）`)
+  console.log(`組み立てた: ${path.relative(ROOT, out).replaceAll('\\', '/')}（${LANGS.length} 言語・${written.length} ページとサンプル ${SAMPLES.length} ページ）`)
 }
 
 main().catch((e) => {

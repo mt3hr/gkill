@@ -45,6 +45,9 @@ a:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 .langs a:hover { text-decoration: underline; }
 .langs a[aria-current] { font-weight: 700; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; text-decoration-color: var(--yellow); }
 
+/* 日本語のページで、ほかの言語のページを案内する（pages.js）。帯の幅いっぱいに出す */
+.top .guide { display: flex; justify-content: center; margin: -16px calc(-1 * max(5vw, 16px)) 16px; padding: 8px 16px; background: var(--yellow); color: #15181f; font-weight: 700; }
+
 .hero { padding-top: clamp(16px, 2vw, 32px); }
 .hero .inner { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 36px clamp(24px, 5vw, 80px); align-items: center; }
 .hero p { margin-top: 18px; }
@@ -127,7 +130,6 @@ kbd { display: inline-block; padding: 0 .5em; border: 1px solid currentColor; bo
 .time { font-size: clamp(22px, 2.6vw, 34px); font-weight: 700; line-height: 1.7; word-break: auto-phrase; }
 
 /* index.html */
-[hidden] { display: none !important; }
 .videos { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 24px clamp(24px, 4vw, 56px); margin-top: 28px; align-items: start; }
 .videos a { display: block; text-decoration: none; }
 .videos a:hover h3 { text-decoration: underline; }

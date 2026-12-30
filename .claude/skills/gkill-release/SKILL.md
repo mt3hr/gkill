@@ -172,6 +172,7 @@ cmp release/SHA256SUMS_<バージョン>.txt build/video/release_v<バージョ�
 （`gh workflow run pages.yml --ref main`。マニュアルとサンプルはいつも最新リリースのもの）。
 紹介の2ページ（`resources/pages/story.html`・`why.html`）に載せた gkill の画面は自動では変わらない。画面の見た目を変えたリリースでは、
 `node src/tools/pages/capture_screens.mjs` で撮り、見てから `resources/pages/images/` を差し替える。
+SNS にリンクを貼ったときに出る画像（`share.ja.png`・`share.en.png`）は README のスクリーンショットから作るので、それを撮り直したら `node src/tools/pages/render_share_images.mjs` で作り直す。
 
 ## 導入動画を撮り直す（19〜23）
 

@@ -6,6 +6,8 @@
 どうでもいいことも記録しておいて、3ヶ月後、1年後、3年後に見返してみてほしいです。
 貯まった記録は、AIに読ませて要約や分析をしてもらうこともできます。
 
+**[紹介・動画・サンプル・マニュアルを Web で見る](https://mt3hr.github.io/gkill/)**（[English](https://mt3hr.github.io/gkill/en/)）
+
 ![gkill_sample_view](documents/resources/gkill_sample_view.png)
 
 ## お試しと、導入について
