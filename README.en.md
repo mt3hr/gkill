@@ -40,7 +40,7 @@ Open "[Download and install](#install)" below for the steps.
 
 ## What is in the sample data
 
-The screenshot above shows a trip of four days and three nights in August 2025, which comes with the sample data.
+The screenshot above shows a trip of five days and four nights in August 2025, which comes with the sample data.
 
 The first memo is a plan written five months before the trip.
 The task board lists the steps of the trip, such as meeting up, checking in and checking opening hours.
