@@ -24,6 +24,7 @@ Go `testing` パッケージ
 | `find_filter_tags_test.go` | タグ絞り込みの動作（AND/OR、存在しないタグ名、大小無視、「タグなし」の扱い、空指定） |
 | `find_filter_tag_ref_test.go` | 全タグを読む経路（「タグなし」を含む・33個以上の名前）で、キャッシュの有無、ほかの rep での名前の変更と削除によらず、一致するタグ・付け先・タグの付いた記録の集合・強制非表示タグが正しいこと。打刻のタグも同じ（ADR-0131） |
 | `find_filter_timeis_test.go` | 打刻タグでの絞り込みと、打刻検索が最新版だけを見ること |
+| `tag_name_matcher_test.go` | タグ名の比較が `strings.EqualFold` と同じ結果になること（全部の文字・正しくない UTF-8・`ToLower` と食い違う文字）。ベンチマークは名前を1つずつ比べる前の方法と並べて測る |
 | `filter_tags_kyous_test.go` | タグ AND 検索を map 参照へ置き換えた性能改善で結果が変わらないこと（`find_filter_tags_test.go` と同じ関数を別観点で検査） |
 | `select_match_reps_cache_test.go` | 検索対象リポジトリの選定。種別フィルタとの和集合、非nil空指定（＝候補0件）の扱い、そして**rep名を指定してもキャッシュrepを取り除かない**こと（`UnWrap()` は対象外の rep を除く判定にだけ使う。取り除くとGUIの検索が毎回キャッシュをバイパスする）。配下の一部だけが指定された部分一致も見る。リーフが `RepNamesProvider`（複数の rep 名を返すプラグイン）なら、返した名前のどれか1つが `Reps` にあれば選ばれ、manifest の代表名では選ばれないこと |
 | `find_kyou_rep_name_filter_test.go` | rep名での**結果側**の絞り込み（`filterKyousByRepName`）。指定repだけ残る／全部除外されたIDはキーごと消える（空スライスを残すとあとの処理が `kyous[0]` で panic）／`Reps == nil` は未指定／`RepName` が空の行は残す（追加直後の行がこれ）／本文ヒット由来の2回目の検索にも適用される |

@@ -14,12 +14,13 @@ api/
 ├── find_filter.go               # 検索フィルタロジック
 ├── find_filter_helpers.go       # 検索フィルタヘルパー
 ├── find_kyou_context.go         # Kyou 検索コンテキスト
+├── tag_name_matcher.go          # タグ名の比較（名前の数によらない手間で判定する）
 ├── find_filter_data_types.go    # data_types で、検索する rep を減らす
 ├── find_kyous_stat.go           # 検索の処理ごとの所要時間のログ
 ├── kyou_sort.go                 # 記録の並べ替えと、意味検索の選び方
 ├── gkill_version_data.go        # バージョンデータ構造体
 ├── version.go                   # バージョン情報
-├── *_test.go                    # 検索フィルタ・rep名絞り込みなどのテスト（21ファイル）
+├── *_test.go                    # 検索フィルタ・rep名絞り込みなどのテスト（22ファイル）
 ├── gkill_server_api/            # HTTP ハンドラ（253ファイル）
 │   ├── gkill_server_api.go      # GkillServerAPI 構造体定義
 │   ├── gkill_server_api_address.go # エンドポイントアドレス定義
@@ -47,7 +48,7 @@ api/
 └── embed/                       # ビルド生成物（.gitignore 対象）
 ```
 
-## api/ ルートレベルファイル（31ファイル）
+## api/ ルートレベルファイル（33ファイル）
 
 | ファイル | 役割 |
 |---------|------|
@@ -57,10 +58,11 @@ api/
 | `find_filter_data_types.go` | MCP の data_types を1件も出しえない rep を検索の前に外す（`pruneMatchRepsByDataTypes`。ADR-0116） |
 | `find_kyous_stat.go` | 検索の処理ごとの所要時間を1行で出す `SearchPhaseTimer`（合計が1秒以上で Info、未満は Debug） |
 | `find_kyou_context.go` | Kyou 検索時のコンテキスト構造体 |
+| `tag_name_matcher.go` | タグ名の比較（`tagNameMatcher`）。`strings.EqualFold` と同じ結果を、指定した名前の数によらない手間で出す |
 | `kyou_sort.go` | 記録の並べ替え（`SortKyous`）と、意味検索の選び方（`SearchBySemantic`。Web と MCP の両方が使う。ADR-0120・0121） |
 | `gkill_version_data.go` | バージョンデータ構造体定義 |
 | `version.go` | ビルド時に埋め込まれるバージョン情報 |
-| `*_test.go`（21ファイル） | 検索フィルタ（タグ・位置・Mi・TimeIs・ソート等）・rep名絞り込み・rep選択キャッシュ・rep種別網羅・data_types で検索する rep を絞り込むこと・処理ごとの所要時間・サンプルデータのテスト |
+| `*_test.go`（22ファイル） | 検索フィルタ（タグ・位置・Mi・TimeIs・ソート等）・rep名絞り込み・rep選択キャッシュ・rep種別網羅・data_types で検索する rep を絞り込むこと・処理ごとの所要時間・サンプルデータのテスト |
 
 ## サブディレクトリ
 

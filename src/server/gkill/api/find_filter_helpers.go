@@ -61,16 +61,6 @@ gkillErrLoop:
 	return gkillErrors, errors.Join(errs...)
 }
 
-// containsString はスライス内に対象文字列が含まれるかを返す
-func containsString(slice []string, target string) bool {
-	for _, s := range slice {
-		if s == target {
-			return true
-		}
-	}
-	return false
-}
-
 // calcDistanceKm は2点間の距離(km)を返す (球面余弦定理)
 func calcDistanceKm(lat1, lng1, lat2, lng2 float64) float64 {
 	lat1 *= R_DEGREE

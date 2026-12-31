@@ -259,7 +259,7 @@ function has_tag_name(kyou: Kyou, tag_name: string): boolean {
  * 以前は tags が null のとき適用しない仕様で、サーバ側 find_filter.go と対で変更した）。
  * 「hide_tags に載っている(大小無視)が query.tags には無い(大小区別)」タグを持つと除外される。
  * この大小の非対称は find_filter.go の実装そのままで、
- * hide_tags 側は GetTagsByTagName の比較、query.tags 側は containsString の == による。
+ * hide_tags 側は GetTagsByTagName の比較、query.tags 側は getMatchHideTagsWhenUnchecked の完全一致による。
  * tags が null のときは「チェック済みのタグは無い」= 全 hide_tags が有効。
  */
 function is_hidden_by_hide_tags(kyou: Kyou, query: FindKyouQuery): boolean {

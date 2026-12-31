@@ -723,8 +723,8 @@ const maxTagNamesForSQLFilter = 32
 // 別々に投げていて、ある日の本番のプロファイルではタグ名の絞り込みだけで
 // 実質CPUの半分近く（数十秒）、非表示タグの取得でさらに十数秒を使っていた。
 //
-// 比較は `strings.EqualFold` の完全一致・大小無視。filterTagsKyous のAND分岐と同じ動作で、
-// SQLが出していた `LOWER(TAG) = LOWER(?)` と等価。SQL は TAG 列だけでなく
+// 比較は `strings.EqualFold` の完全一致・大小無視（tagNameMatcher が、名前の数によらない手間で同じ判定をする）。
+// filterTagsKyous のAND分岐と同じ動作で、SQLが出していた `LOWER(TAG) = LOWER(?)` と等価。SQL は TAG 列だけでなく
 // ID 列とも比較していたので、そこも同じにしてある。
 func (f *FindFilter) collectTagsForFilter(ctx context.Context, findCtx *FindKyouContext, needMatchTags bool, needRelatedTagIDs bool, needHideTags bool) ([]*message.GkillError, error) {
 	var queryTagNames []string
@@ -761,15 +761,6 @@ func (f *FindFilter) collectTagsForFilter(ctx context.Context, findCtx *FindKyou
 		return nil, fmt.Errorf("error at get all tags: %w", err)
 	}
 
-	matchesAnyName := func(names []string, tag reps.TagRef) bool {
-		for _, name := range names {
-			if strings.EqualFold(name, tag.Tag) || strings.EqualFold(name, tag.ID) {
-				return true
-			}
-		}
-		return false
-	}
-
 	// rep跨ぎでIDごとの最新バージョンを決める。保持するのは判定に必要な3つだけ。
 	// ここで reps.Tag(240バイト)をそのまま持つと実データで百MB超になる
 	type latestTagRef struct {
@@ -782,8 +773,9 @@ func (f *FindFilter) collectTagsForFilter(ctx context.Context, findCtx *FindKyou
 	matchTagCandidates := map[string]reps.TagRef{}
 	hideTagCandidates := map[string]reps.TagRef{}
 	// 新しいバージョンで名前が変わって一致しなくなったなら、古いバージョンの分を取り消す
-	collectByName := func(names []string, candidates map[string]reps.TagRef, tag reps.TagRef) {
-		if matchesAnyName(names, tag) {
+	queryTagMatcher, hideTagMatcher := newTagNameMatcher(queryTagNames), newTagNameMatcher(hideTagNames)
+	collectByName := func(matcher *tagNameMatcher, candidates map[string]reps.TagRef, tag reps.TagRef) {
+		if matcher.matches(tag) {
 			candidates[tag.ID] = tag
 			return
 		}
@@ -795,10 +787,10 @@ func (f *FindFilter) collectTagsForFilter(ctx context.Context, findCtx *FindKyou
 		}
 		latestTags[tag.ID] = latestTagRef{updateTime: tag.UpdateTime, targetID: tag.TargetID, isDeleted: tag.IsDeleted}
 		if needMatchTags {
-			collectByName(queryTagNames, matchTagCandidates, tag)
+			collectByName(queryTagMatcher, matchTagCandidates, tag)
 		}
 		if needHideTags {
-			collectByName(hideTagNames, hideTagCandidates, tag)
+			collectByName(hideTagMatcher, hideTagCandidates, tag)
 		}
 	}
 
@@ -890,8 +882,12 @@ func (f *FindFilter) getMatchHideTagsWhenUnchecked(
 	checkedTagNames []string,
 	output map[string]reps.Tag,
 ) {
+	checkedTagNameSet := make(map[string]struct{}, len(checkedTagNames))
+	for _, checkedTagName := range checkedTagNames {
+		checkedTagNameSet[checkedTagName] = struct{}{}
+	}
 	for _, hideTag := range findCtx.AllHideTagsWhenUnchecked {
-		if !containsString(checkedTagNames, hideTag.Tag) {
+		if _, checked := checkedTagNameSet[hideTag.Tag]; !checked {
 			output[hideTag.ID] = hideTag
 		}
 	}
@@ -951,20 +947,14 @@ func (f *FindFilter) findTimeIsTags(ctx context.Context, findCtx *FindKyouContex
 	}
 	candidates := map[string]reps.TagRef{}
 	latest := map[string]time.Time{}
+	matcher := newTagNameMatcher(names)
 	for _, tag := range allTagsList {
 		if ut, exist := latest[tag.ID]; exist && !tag.UpdateTime.After(ut) {
 			continue
 		}
 		latest[tag.ID] = tag.UpdateTime
-		matched := false
-		for _, name := range names {
-			if strings.EqualFold(name, tag.Tag) || strings.EqualFold(name, tag.ID) {
-				matched = true
-				break
-			}
-		}
 		// 新しいバージョンで名前が変わって一致しなくなったら古いバージョンの分を取り消す
-		if matched {
+		if matcher.matches(tag) {
 			candidates[tag.ID] = tag
 		} else {
 			delete(candidates, tag.ID)
@@ -1576,15 +1566,13 @@ func (f *FindFilter) filterTagsKyous(ctx context.Context, findCtx *FindKyouConte
 		// 以前は交差の内側もループして文字列比較しており、
 		// タグAND5個 × Kyou 5,000件で約1.25億回の比較になっていた。
 		kyousByQueryTagName := make(map[string]map[string][]reps.Kyou, len(queryTagNames))
+		queryTagNamesByFoldKey := groupTagNamesByFoldKey(queryTagNames)
 		for _, tag := range findCtx.MatchTags {
 			kyous, exist := findCtx.MatchKyousCurrent[tag.TargetID]
 			if !exist {
 				continue
 			}
-			for _, queryTagName := range queryTagNames {
-				if !strings.EqualFold(queryTagName, tag.Tag) {
-					continue
-				}
+			for _, queryTagName := range queryTagNamesByFoldKey[tagNameFoldKey(tag.Tag)] {
 				if _, exist := kyousByQueryTagName[queryTagName]; !exist {
 					kyousByQueryTagName[queryTagName] = map[string][]reps.Kyou{}
 				}
@@ -1729,15 +1717,13 @@ func (f *FindFilter) filterTagsTimeIs(ctx context.Context, findCtx *FindKyouCont
 		queryTagNames := uniqueStrings(findCtx.ParsedFindQuery.TimeIsTags)
 
 		timeIssByQueryTagName := make(map[string]map[string]reps.TimeIs, len(queryTagNames))
+		queryTagNamesByFoldKey := groupTagNamesByFoldKey(queryTagNames)
 		for _, tag := range findCtx.MatchTimeIsTags {
 			timeis, exist := findCtx.MatchTimeIssAtFindTimeIs[tag.TargetID]
 			if !exist {
 				continue
 			}
-			for _, queryTagName := range queryTagNames {
-				if !strings.EqualFold(queryTagName, tag.Tag) {
-					continue
-				}
+			for _, queryTagName := range queryTagNamesByFoldKey[tagNameFoldKey(tag.Tag)] {
 				if _, exist := timeIssByQueryTagName[queryTagName]; !exist {
 					timeIssByQueryTagName[queryTagName] = map[string]reps.TimeIs{}
 				}

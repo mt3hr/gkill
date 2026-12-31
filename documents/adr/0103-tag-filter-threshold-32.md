@@ -91,9 +91,18 @@ Unicode の範囲で残っている）。境目を動かすと、この食い違
 「全部取ってGoで比較」の経路は、15列の `reps.Tag` ではなく要る5列だけを読むようにした（[ADR-0131](0131-read-only-needed-tag-columns-and-timeis-range.md)）。
 比べ方と結果は変えていない。上の表はどちらも、この追記より前の読み方の値。境目の 32 も、上と同じ理由で動かしていない。
 
+## 追記（2026-12-31）
+
+Go 側の比較を、全タグ × 全部の名前で `strings.EqualFold` を呼ぶ形から、`tagNameMatcher`（`tag_name_matcher.go`）の
+map 引きに替えた。画面の初期条件は全部のタグ名を並べるので、タグの数とタグ名の数の積だけ比べていた。
+比べ方と結果は変えていない。キーは「大文字小文字だけが違う文字のうち最も小さいもの」で、全部の文字について
+`EqualFold` と一致することをテストが確かめる。`strings.ToLower` は `EqualFold` と食い違う文字があるので、キーに使えない。
+境目の 32 は、上と同じ理由で動かしていない。
+
 ## Related tests
 
 - `src/server/gkill/api/find_filter_test.go`（2経路の結果一致を固定）
+- `src/server/gkill/api/tag_name_matcher_test.go`（map 引きの比較が `strings.EqualFold` と同じ結果になること）
 - `src/server/gkill/dao/reps/tag_find_bench_test.go`（実測表）
 - `src/server/gkill/dao/reps/tag_lower_index_test.go`（式の索引の実行計画と、索引の有無で結果が同じこと）
 - `src/server/gkill/api/gkill_server_api/get_kyous_tag_filter_test.go`
