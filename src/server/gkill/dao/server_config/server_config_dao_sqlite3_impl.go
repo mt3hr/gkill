@@ -845,6 +845,10 @@ HAVING DEVICE = ?
 				&serverConfig.IsFTSCacheInMemory,
 				&serverConfig.FetchURLogFavicon,
 			)
+			// 途中の列で止まると「ローカルのみ許可」が false のまま残るので、読めたところまでの設定を返さない
+			if err != nil {
+				return nil, fmt.Errorf("error at scan server config device = %s: %w", device, err)
+			}
 			serverConfigs = append(serverConfigs, serverConfig)
 		}
 	}

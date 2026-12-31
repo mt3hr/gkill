@@ -527,3 +527,58 @@ END;`); err != nil {
 		}
 	})
 }
+
+// 設定の値が読み取れないときは、読めたところまでの設定を返さずエラーにする。
+//
+// 読み取りは列の順に進むので、IS_LOCAL_ONLY_ACCESS で止まると「ローカルのみ許可」が false のまま残る。
+// エラーを確かめずに返すと、外からの要求まで通す設定として扱われる。
+func TestGetServerConfigReturnsErrorWhenValueIsUnreadable(t *testing.T) {
+	ctx := context.Background()
+	filename := filepath.Join(t.TempDir(), "server_config.db")
+	dao, err := NewServerConfigDAOSQLite3Impl(ctx, filename)
+	if err != nil {
+		t.Fatalf("failed to create server config dao: %v", err)
+	}
+	t.Cleanup(func() { dao.Close(ctx) })
+
+	cfg := makeTestServerConfig("test-device")
+	cfg.IsLocalOnlyAccess = true
+	if _, err := dao.AddServerConfig(ctx, cfg); err != nil {
+		t.Fatalf("AddServerConfig failed: %v", err)
+	}
+
+	db, err := sql.Open("sqlite", sqlite3impl.SQLiteFileURI(filename))
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer db.Close()
+	for _, key := range []string{"IS_LOCAL_ONLY_ACCESS", "URLOG_TIMEOUT"} {
+		t.Run(key, func(t *testing.T) {
+			var original any
+			if err := db.QueryRowContext(ctx, `SELECT VALUE FROM SERVER_CONFIG WHERE DEVICE = ? AND KEY = ?`, "test-device", key).Scan(&original); err != nil {
+				t.Fatalf("read original value: %v", err)
+			}
+			if _, err := db.ExecContext(ctx, `UPDATE SERVER_CONFIG SET VALUE = 'unreadable' WHERE DEVICE = ? AND KEY = ?`, "test-device", key); err != nil {
+				t.Fatalf("write unreadable value: %v", err)
+			}
+			got, err := dao.GetServerConfig(ctx, "test-device")
+			if err == nil {
+				t.Errorf("GetServerConfig() のエラーが nil。IsLocalOnlyAccess=%v の設定が返っている", got.IsLocalOnlyAccess)
+			}
+			if err != nil && got != nil {
+				t.Errorf("エラーなのに設定が返っている: %+v", got)
+			}
+			if _, err := db.ExecContext(ctx, `UPDATE SERVER_CONFIG SET VALUE = ? WHERE DEVICE = ? AND KEY = ?`, original, "test-device", key); err != nil {
+				t.Fatalf("restore value: %v", err)
+			}
+		})
+	}
+
+	got, err := dao.GetServerConfig(ctx, "test-device")
+	if err != nil {
+		t.Fatalf("値を戻した後の GetServerConfig failed: %v", err)
+	}
+	if !got.IsLocalOnlyAccess {
+		t.Error("IsLocalOnlyAccess = false, want true")
+	}
+}
