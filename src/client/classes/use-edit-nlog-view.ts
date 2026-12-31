@@ -95,6 +95,10 @@ export function useEditNlogView(options: {
         if (!nlog) {
             return false
         }
+        // 履歴の古い行から開いたときは、触っていなくても、その内容で新しいバージョンを作る（前の内容に戻す）
+        if (props.kyou.is_past_version) {
+            return true
+        }
         const amount = parse_nlog_amount(nlog_amount_value.value, nlog_kind.value)
         return !(amount.ok && amount.amount === nlog.amount &&
             nlog_shop_value.value === nlog.shop &&
@@ -249,6 +253,10 @@ export function useEditNlogView(options: {
                     updated_nlog.shop = nlog_shop_value.value
                     updated_nlog.title = nlog_title_value.value
                     updated_nlog.related_time = moment(related_date_string.value + " " + related_time_string.value).toDate()
+                    if (props.kyou.is_past_version) {
+                        // 削除されたときのバージョンから戻しても、削除した状態に戻さない
+                        updated_nlog.is_deleted = false
+                    }
                     updated_nlog.update_app = "gkill"
                     updated_nlog.update_device = props.application_config.device
                     updated_nlog.update_time = new Date(Date.now())

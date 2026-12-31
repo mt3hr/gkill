@@ -56,7 +56,7 @@ Vitest
 | `src/client/__tests__/unit/classes/cascade-delete-kyou.test.ts` | Kyou 削除の連鎖削除（Tag/Text/Notification と参照元 ReKyou/MiReKyou、削除順、深さ上限） |
 | `src/client/__tests__/unit/classes/use-confirm-delete-kyou-view.test.ts` | Kyou 削除確認ビュー（一緒に消えるものの一覧、連鎖削除の呼び出し、完了メッセージ、クローズ） |
 | `src/client/__tests__/unit/classes/confirm-dialog-close.test.ts` | 確認ダイアログ（Tag/Text/Notification 削除・リポスト作成）が例外時も必ず閉じること、連打で多重リクエストにならないこと |
-| `src/client/__tests__/unit/classes/edit-view-no-update-check.test.ts` | 「更新がありません」判定に `related_time` を含めること（日時だけ変更しても保存される） |
+| `src/client/__tests__/unit/classes/edit-view-no-update-check.test.ts` | 「更新がありません」判定に `related_time` を含めること（日時だけ変更しても保存される）。履歴の古い行から開いたときは、何も変えなくても保存できること（ADR-0435） |
 | `src/client/__tests__/unit/classes/delayed-loading.test.ts` | 読み込み中表示の遅延（速く終わった読み込みで明滅させない） |
 | `src/client/__tests__/unit/classes/use-device-kind.test.ts` | 端末種別の判定（PC / タブレット / スマートフォン）とシングルトン性・リアクティブ性 |
 | `src/client/__tests__/unit/classes/kyou-reload.test.ts` | Kyou の再取得手順（キャッシュ削除→reload→型付きデータ再取得の順、添付タグの強制再取得、同じ更新から発生した再取得を1回にまとめること、失敗時のリトライ、再取得中フラグ） |

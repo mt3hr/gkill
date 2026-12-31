@@ -52,8 +52,9 @@ export function useEditTextView(options: {
                 return
             }
 
-            // 更新がなかったらエラーメッセージを出力する
-            if (cloned_text.value.text === text_value.value) {
+            // 更新がなかったらエラーメッセージを出力する。
+            // 履歴の古い行から開いたときは、触っていなくても、その内容で新しいバージョンを作る（前の内容に戻す）
+            if (!props.text.is_past_version && cloned_text.value.text === text_value.value) {
                 const error = new GkillError()
                 error.error_code = GkillErrorCodes.text_is_no_update
                 error.error_message = i18n.global.t("TEXT_IS_NO_UPDATE_MESSAGE")
@@ -66,6 +67,10 @@ export function useEditTextView(options: {
             // 更新後テキスト情報を用意する
             const updated_text = cloned_text.value.clone()
             updated_text.text = text_value.value
+            if (props.text.is_past_version) {
+                // 削除されたときのバージョンから戻しても、削除した状態に戻さない
+                updated_text.is_deleted = false
+            }
             updated_text.update_app = "gkill"
             updated_text.update_device = props.application_config.device
             updated_text.update_time = new Date(Date.now())

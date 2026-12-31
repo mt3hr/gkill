@@ -212,3 +212,19 @@ describe('中継ハンドラ一式の二重登録のスキャン', () => {
         expect(text.includes('@updated_kyou=')).toBe(true)
     })
 })
+
+// つなぎ忘れると、履歴の行の右クリックメニューで「編集」「削除」などを押しても何も起きない（エラーも出ない）。
+// 型では検出できない。タグとテキストの履歴で実際に抜けていた
+describe('履歴のダイアログは、中の一覧から届くイベントを親へ渡す', () => {
+    const dialogs_dir = join(client_root, 'pages', 'dialogs')
+    const names = readdirSync(dialogs_dir).filter(name => name.endsWith('-histories-dialog.vue'))
+
+    it('記録・タグ・テキスト・通知の4つとも v-on="crudRelayHandlers" を付けている', () => {
+        expect(names).toHaveLength(4)
+        const missing = names.filter(name => {
+            const list_view = /<\w+HistoriesView\s[^>]*>/.exec(read_source(join(dialogs_dir, name)))
+            return !list_view?.[0].includes('v-on="crudRelayHandlers"')
+        })
+        expect(missing).toEqual([])
+    })
+})

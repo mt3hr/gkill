@@ -65,6 +65,10 @@ export function useEditIDFKyouView(options: {
         if (!idf_kyou) {
             return false
         }
+        // 履歴の古い行から開いたときは、触っていなくても、その内容で新しいバージョンを作る（前の内容に戻す）
+        if (props.kyou.is_past_version) {
+            return true
+        }
         return moment(idf_kyou.related_time).toDate().getTime() !== moment(related_date_string.value + " " + related_time_string.value).toDate().getTime()
     }
 
@@ -158,6 +162,10 @@ export function useEditIDFKyouView(options: {
                 if (body_changed) {
                     const updated_idf_kyou = idf_kyou.clone()
                     updated_idf_kyou.related_time = moment(related_date_string.value + " " + related_time_string.value).toDate()
+                    if (props.kyou.is_past_version) {
+                        // 削除されたときのバージョンから戻しても、削除した状態に戻さない
+                        updated_idf_kyou.is_deleted = false
+                    }
                     updated_idf_kyou.update_app = "gkill"
                     updated_idf_kyou.update_device = props.application_config.device
                     updated_idf_kyou.update_time = new Date(Date.now())

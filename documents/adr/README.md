@@ -274,6 +274,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0432](0432-list-rows-open-their-own-record.md) | 一覧の行では、Markdown のリンクの上でダブルクリックしても、その行の記録を開く | Accepted |
 | [0433](0433-route-and-visits-cover-all-positions-without-period.md) | 期間の指定が無いとき、地図の経路と訪問は位置情報の全期間を出し、経路の点はサーバで減らす | Accepted |
 | [0434](0434-combine-conditions-in-sidebar.md) | 条件の組み合わせは、サイドバーに条件を1行ずつ並べ、選んだ条件だけを今の各節で編集する | Accepted |
+| [0435](0435-restore-past-version-as-is.md) | 履歴の古い行から保存すると、内容も日時もそのバージョンに戻し、更新日時だけを今にする | Accepted |
 | [0501](0501-save-marker-beforeinput-input-pair.md) | KFTL保存マーカーの判定は beforeinput→input の対で行う | Accepted |
 | [0502](0502-kftl-errors-are-per-line.md) | メモ帳（KFTL）の失敗は行ごとに返し、入力ミスとサーバ障害を分ける | Accepted |
 | [0503](0503-kftl-prefix-misuse-is-an-input-error.md) | 引数の無い／引数を同じ行に書いたメモ帳のプレフィックスは、ゼロ値を書かずに行別エラーにする | Accepted |

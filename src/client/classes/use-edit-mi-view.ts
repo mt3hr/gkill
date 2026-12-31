@@ -173,6 +173,10 @@ export function useEditMiView(options: {
         if (!mi) {
             return false
         }
+        // 履歴の古い行から開いたときは、触っていなくても、その内容で新しいバージョンを作る（前の内容に戻す）
+        if (props.kyou.is_past_version) {
+            return true
+        }
         return !(mi.title === mi_title.value &&
             mi.board_name === mi_board_name.value &&
             (moment(mi.estimate_start_time).toDate().getTime() === moment(mi_estimate_start_date_string.value + " " + mi_estimate_start_time_string.value).toDate().getTime() || (mi.estimate_start_time == null && mi_estimate_start_date_string.value === "" && mi_estimate_start_time_string.value === "")) &&
@@ -361,6 +365,10 @@ export function useEditMiView(options: {
                     updated_mi.estimate_start_time = estimate_start_time
                     updated_mi.estimate_end_time = estimate_end_time
                     updated_mi.limit_time = limit_time
+                    if (props.kyou.is_past_version) {
+                        // 削除されたときのバージョンから戻しても、削除した状態に戻さない
+                        updated_mi.is_deleted = false
+                    }
                     updated_mi.update_app = "gkill"
                     updated_mi.update_device = props.application_config.device
                     updated_mi.update_time = new Date(Date.now())

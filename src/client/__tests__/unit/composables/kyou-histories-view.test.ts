@@ -1,9 +1,9 @@
 /**
  * useKyouHistoriesView（履歴一覧）の検証。
  *
- * 1. 履歴の related_time 付け替えループは、新しく読み直した cloned_kyou_value を見ること。
- *    古い ref (cloned_kyou.value) を見ていたときは初期値が new Kyou()（履歴0件）なので
- *    ループが1度も回らず、一覧の並び順の元になる related_time が更新時刻に揃わなかった。
+ * 1. 履歴の行は、そのバージョンの related_time を持ったままにすること。更新日時に置き換えていたころは、
+ *    履歴の行から編集画面を開くと関連日時の欄に更新日時が入り、保存すると記録の日時が変わった。
+ *    先頭（最新版）以外の行には is_past_version を付け、編集画面が「前の内容に戻す保存」と見分けられるようにする。
  * 2. requested_reload_kyou では取得し直さない。タグ/テキスト/通知を足しても履歴は増えないので、
  *    取得し直すと無駄な get_kyou が1回増えるだけになる。
  */
@@ -27,6 +27,7 @@ interface FakeHistory {
     id: string
     update_time: Date
     related_time: Date
+    is_past_version: boolean
 }
 
 /**
@@ -49,6 +50,7 @@ function make_kyou(id: string, histories: Array<FakeHistory>) {
                         id: history.id,
                         update_time: history.update_time,
                         related_time: history.related_time,
+                        is_past_version: history.is_past_version,
                     }))
                     return []
                 },
@@ -62,9 +64,10 @@ function make_kyou(id: string, histories: Array<FakeHistory>) {
 }
 
 function make_histories(): Array<FakeHistory> {
+    // サーバは新しい順に返す
     return [
-        { id: 'h1', update_time: new Date('2026-03-01T10:00:00+09:00'), related_time: new Date('2020-01-01T00:00:00+09:00') },
-        { id: 'h2', update_time: new Date('2026-03-02T10:00:00+09:00'), related_time: new Date('2020-01-01T00:00:00+09:00') },
+        { id: 'h1', update_time: new Date('2026-03-02T10:00:00+09:00'), related_time: new Date('2020-01-02T00:00:00+09:00'), is_past_version: false },
+        { id: 'h2', update_time: new Date('2026-03-01T10:00:00+09:00'), related_time: new Date('2020-01-01T00:00:00+09:00'), is_past_version: false },
     ]
 }
 
@@ -89,8 +92,8 @@ async function flush(): Promise<void> {
     }
 }
 
-describe('履歴の related_time 付け替え', () => {
-    test('読み直した clone の履歴を対象にするので、全件が update_time に揃う', async () => {
+describe('履歴の行の中身', () => {
+    test('関連日時は、そのバージョンのものを変えない', async () => {
         const histories = make_histories()
         const { kyou } = make_kyou('kyou-1', histories)
         const { view } = create_view(kyou)
@@ -98,12 +101,19 @@ describe('履歴の related_time 付け替え', () => {
 
         const loaded = view.cloned_kyou.value.attached_histories as unknown as Array<FakeHistory>
         expect(loaded, '履歴が読み込まれていない').toHaveLength(2)
-        for (let i = 0; i < loaded.length; i++) {
-            expect(
-                loaded[i].related_time.getTime(),
-                '付け替えループが古い ref を見ているので1度も回っていない',
-            ).toBe(loaded[i].update_time.getTime())
-        }
+        expect(
+            loaded.map((history) => history.related_time.getTime()),
+            '関連日時を書き換えると、履歴の行から編集して保存したときに記録の日時が変わる',
+        ).toEqual(histories.map((history) => history.related_time.getTime()))
+    })
+
+    test('先頭（最新版）以外の行だけが過去のバージョンになる', async () => {
+        const { kyou } = make_kyou('kyou-1', make_histories())
+        const { view } = create_view(kyou)
+        await flush()
+
+        const loaded = view.cloned_kyou.value.attached_histories as unknown as Array<FakeHistory>
+        expect(loaded.map((history) => history.is_past_version)).toEqual([false, true])
     })
 
     test('履歴0件でも例外にならず、空のまま入る', async () => {

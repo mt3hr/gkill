@@ -67,6 +67,10 @@ export function useEditLantanaView(options: {
         if (!lantana) {
             return false
         }
+        // 履歴の古い行から開いたときは、触っていなくても、その内容で新しいバージョンを作る（前の内容に戻す）
+        if (props.kyou.is_past_version) {
+            return true
+        }
         return !(lantana.mood === await edit_lantana_flowers.value?.get_mood() &&
             moment(lantana.related_time).toDate().getTime() === moment(related_date_string.value + " " + related_time_string.value).toDate().getTime())
     }
@@ -163,6 +167,10 @@ export function useEditLantanaView(options: {
                     // refがnullでも例外にしない。throwするとダイアログが閉じないまま固まる
                     updated_lantana.mood = await edit_lantana_flowers.value?.get_mood() ?? lantana.mood
                     updated_lantana.related_time = moment(related_date_string.value + " " + related_time_string.value).toDate()
+                    if (props.kyou.is_past_version) {
+                        // 削除されたときのバージョンから戻しても、削除した状態に戻さない
+                        updated_lantana.is_deleted = false
+                    }
                     updated_lantana.update_app = "gkill"
                     updated_lantana.update_device = props.application_config.device
                     updated_lantana.update_time = new Date(Date.now())

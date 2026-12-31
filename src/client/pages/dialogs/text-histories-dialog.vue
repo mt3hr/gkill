@@ -32,27 +32,8 @@
             </v-row>
           </v-card-title>
           <textHistoriesView :application_config="application_config" :gkill_api="gkill_api" :text="text" :kyou="kyou"
-            
             :highlight_targets="text_highlight_targets" :enable_context_menu="enable_context_menu"
-            :enable_dialog="enable_dialog"
-            
-          
-          
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            
-             />
+            :enable_dialog="enable_dialog" v-on="crudRelayHandlers" />
           <v-card v-if="show_kyou">
             <KyouView :application_config="application_config" :gkill_api="gkill_api"
               :is_image_request_to_thumb_size="false" :highlight_targets="text_highlight_targets" :is_image_view="false"

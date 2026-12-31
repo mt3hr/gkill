@@ -70,8 +70,9 @@ export function useEditNotificationView(options: {
                 return
             }
 
-            // 更新がなかったらエラーメッセージを出力する
-            if (cloned_notification.value.content === content_value.value &&
+            // 更新がなかったらエラーメッセージを出力する。
+            // 履歴の古い行から開いたときは、触っていなくても、その内容で新しいバージョンを作る（前の内容に戻す）
+            if (!props.notification.is_past_version && cloned_notification.value.content === content_value.value &&
                 (moment(cloned_notification.value.notification_time).toDate().getTime() === moment(notification_date_string.value + " " + notification_time_string.value).toDate().getTime())) {
                 const error = new GkillError()
                 error.error_code = GkillErrorCodes.notification_is_no_update
@@ -86,6 +87,10 @@ export function useEditNotificationView(options: {
             const updated_notification = cloned_notification.value.clone()
             updated_notification.content = content_value.value
             updated_notification.notification_time = moment(notification_date_string.value + " " + notification_time_string.value).toDate()
+            if (props.notification.is_past_version) {
+                // 削除されたときのバージョンから戻しても、削除した状態に戻さない
+                updated_notification.is_deleted = false
+            }
             updated_notification.update_app = "gkill"
             updated_notification.update_device = props.application_config.device
             updated_notification.update_time = moment(new Date(Date.now())).toDate()

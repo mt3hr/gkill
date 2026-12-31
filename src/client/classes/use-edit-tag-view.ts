@@ -52,8 +52,9 @@ export function useEditTagView(options: {
                 return
             }
 
-            // 更新がなかったらエラーメッセージを出力する
-            if (cloned_tag.value.tag === tag_name.value) {
+            // 更新がなかったらエラーメッセージを出力する。
+            // 履歴の古い行から開いたときは、触っていなくても、その内容で新しいバージョンを作る（前の内容に戻す）
+            if (!props.tag.is_past_version && cloned_tag.value.tag === tag_name.value) {
                 const error = new GkillError()
                 error.error_code = GkillErrorCodes.tag_is_no_update
                 error.error_message = i18n.global.t("TAG_IS_NO_UPDATE_MESSAGE")
@@ -66,6 +67,10 @@ export function useEditTagView(options: {
             // 更新後タグ情報を用意する
             const updated_tag = cloned_tag.value.clone()
             updated_tag.tag = tag_name.value
+            if (props.tag.is_past_version) {
+                // 削除されたときのバージョンから戻しても、削除した状態に戻さない
+                updated_tag.is_deleted = false
+            }
             updated_tag.update_app = "gkill"
             updated_tag.update_device = props.application_config.device
             updated_tag.update_time = new Date(Date.now())

@@ -112,6 +112,8 @@ export class Kyou extends InfoBase {
     // rep_name でプラグインを特定し、GetContentHTML でView HTMLを取得する。
     typed_plugin: { rep_name: string } | null
     is_typed_data_loaded: boolean
+    // 履歴の一覧で、最新版でない行だけ true（classes/past-version.ts が付ける）。画面用で、サーバには保存しない
+    is_past_version: boolean
 
     async load_attached_histories(_query?: FindKyouQuery): Promise<Array<GkillError>> {
         if (this.data_type.startsWith("git")) {
@@ -669,6 +671,10 @@ export class Kyou extends InfoBase {
         this.update_device = latest_kyou.update_device
         this.update_user = latest_kyou.update_user
         this.image_source = latest_kyou.image_source
+        if (is_updated_info) {
+            // 中身を最新版に置き換えたので、過去のバージョンではなくなる
+            this.is_past_version = false
+        }
 
         if (query) {
             // MiReKyouもMiと同じ並び替え規則に従うが、data_typeのプレフィックスだけ変える
@@ -752,6 +758,7 @@ export class Kyou extends InfoBase {
         cloned_kyou.typed_mirekyou = this.typed_mirekyou
         cloned_kyou.typed_plugin = this.typed_plugin
         cloned_kyou.is_typed_data_loaded = this.is_typed_data_loaded
+        cloned_kyou.is_past_version = this.is_past_version
         cloned_kyou._attached_tags = this._attached_tags ? this._attached_tags.slice() : null
         cloned_kyou._attached_texts = this._attached_texts ? this._attached_texts.slice() : null
         cloned_kyou._attached_notifications = this._attached_notifications ? this._attached_notifications.slice() : null
@@ -789,6 +796,7 @@ export class Kyou extends InfoBase {
         this.typed_mirekyou = null
         this.typed_plugin = null
         this.is_typed_data_loaded = false
+        this.is_past_version = false
     }
 
 }

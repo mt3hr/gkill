@@ -58,6 +58,7 @@ export class Tag extends MetaInfoBase {
         tag.update_app = this.update_app
         tag.update_device = this.update_device
         tag.update_user = this.update_user
+        tag.is_past_version = this.is_past_version
         tag.tag = this.tag
         return tag
     }

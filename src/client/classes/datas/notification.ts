@@ -65,6 +65,7 @@ export class Notification extends MetaInfoBase {
         notification.update_app = this.update_app
         notification.update_device = this.update_device
         notification.update_user = this.update_user
+        notification.is_past_version = this.is_past_version
         notification.notification_time = this.notification_time
         notification.content = this.content
         return notification

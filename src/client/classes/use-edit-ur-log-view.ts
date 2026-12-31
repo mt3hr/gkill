@@ -94,6 +94,10 @@ export function useEditURLogView(options: {
         if (!urlog) {
             return false
         }
+        // 履歴の古い行から開いたときは、触っていなくても、その内容で新しいバージョンを作る（前の内容に戻す）
+        if (props.kyou.is_past_version) {
+            return true
+        }
         // 「再取得」にチェックが入っていれば、ほかを変えていなくても取り直すために保存する
         return re_get_urlog_content.value || !(urlog.title === title.value &&
             urlog.url === url.value &&
@@ -202,6 +206,10 @@ export function useEditURLogView(options: {
                     updated_urlog.title = title.value
                     updated_urlog.url = url.value
                     updated_urlog.related_time = moment(related_date_string.value + " " + related_time_string.value).toDate()
+                    if (props.kyou.is_past_version) {
+                        // 削除されたときのバージョンから戻しても、削除した状態に戻さない
+                        updated_urlog.is_deleted = false
+                    }
                     updated_urlog.update_app = "gkill"
                     updated_urlog.update_device = props.application_config.device
                     updated_urlog.update_time = new Date(Date.now())

@@ -64,6 +64,10 @@ export function useEditReKyouView(options: {
         if (!rekyou) {
             return false
         }
+        // 履歴の古い行から開いたときは、触っていなくても、その内容で新しいバージョンを作る（前の内容に戻す）
+        if (props.kyou.is_past_version) {
+            return true
+        }
         return moment(rekyou.related_time).toDate().getTime() !== moment(related_date_string.value + " " + related_time_string.value).toDate().getTime()
     }
 
@@ -156,6 +160,10 @@ export function useEditReKyouView(options: {
                 if (body_changed) {
                     const updated_rekyou = rekyou.clone()
                     updated_rekyou.related_time = moment(related_date_string.value + " " + related_time_string.value).toDate()
+                    if (props.kyou.is_past_version) {
+                        // 削除されたときのバージョンから戻しても、削除した状態に戻さない
+                        updated_rekyou.is_deleted = false
+                    }
                     updated_rekyou.update_app = "gkill"
                     updated_rekyou.update_device = props.application_config.device
                     updated_rekyou.update_time = new Date(Date.now())

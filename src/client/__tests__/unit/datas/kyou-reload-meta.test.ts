@@ -63,6 +63,21 @@ describe('Kyou.reload が最新版からコピーするメタ情報', () => {
     expect(kyou.rep_name).toBe('RepB')
   })
 
+  // 履歴の古い行に付けるフラグ（classes/past-version.ts。ADR-0435）。最新版に置き換えた後も残ると、
+  // 開いて保存しただけで、中身の同じ新しいバージョンが増える
+  test.each([
+    { is_updated_info: true, expected: false, name: '最新版に置き換えたら、過去のバージョンではなくなる' },
+    { is_updated_info: false, expected: true, name: '自分のバージョンを読み直しただけなら、過去のバージョンのまま' },
+  ])('$name', async ({ is_updated_info, expected }) => {
+    const kyou = await make_kyou('kmemo')
+    kyou.is_past_version = true
+    mockApi.get_kyou = vi.fn().mockResolvedValue({ errors: [], kyou_histories: [await make_latest('kmemo')] })
+
+    expect(await kyou.reload(is_updated_info)).toEqual([])
+
+    expect(kyou.is_past_version).toBe(expected)
+  })
+
   test('打刻の終了の行は、履歴が開始の行なら関連日時（終了時刻）を書き換えない', async () => {
     const kyou = await make_kyou('timeis_end')
     mockApi.get_kyou = vi.fn().mockResolvedValue({ errors: [], kyou_histories: [await make_latest('timeis_start')] })

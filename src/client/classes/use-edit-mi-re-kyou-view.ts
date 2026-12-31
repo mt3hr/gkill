@@ -80,6 +80,10 @@ export function useEditMiReKyouView(options: {
         if (!mirekyou) {
             return false
         }
+        // 履歴の古い行から開いたときは、触っていなくても、その内容で新しいバージョンを作る（前の内容に戻す）
+        if (props.kyou.is_past_version) {
+            return true
+        }
         const times = schedule.resolve_times()
         const is_same_time = (before: Date | null, after: Date | null): boolean => {
             if (before === null && after === null) {
@@ -207,6 +211,10 @@ export function useEditMiReKyouView(options: {
                     updated_mirekyou.estimate_start_time = times.estimate_start_time
                     updated_mirekyou.estimate_end_time = times.estimate_end_time
                     updated_mirekyou.limit_time = times.limit_time
+                    if (props.kyou.is_past_version) {
+                        // 削除されたときのバージョンから戻しても、削除した状態に戻さない
+                        updated_mirekyou.is_deleted = false
+                    }
                     updated_mirekyou.update_app = "gkill"
                     updated_mirekyou.update_device = props.application_config.device
                     updated_mirekyou.update_time = new Date(Date.now())

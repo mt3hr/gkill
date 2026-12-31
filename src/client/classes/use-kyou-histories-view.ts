@@ -3,6 +3,7 @@ import type { KyouHistoriesViewProps } from '@/pages/views/kyou-histories-view-p
 import type { KyouViewEmits } from '@/pages/views/kyou-view-emits'
 import { Kyou } from '@/classes/datas/kyou'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
+import { mark_past_versions } from '@/classes/past-version'
 
 export function useKyouHistoriesView(options: {
     props: KyouHistoriesViewProps,
@@ -23,13 +24,7 @@ export function useKyouHistoriesView(options: {
     async function load_cloned_kyou() {
         const cloned_kyou_value = props.kyou.clone()
         await cloned_kyou_value.load_attached_histories()
-        // ループ条件は新しく読み直した cloned_kyou_value を見ること。
-        // 古い ref (cloned_kyou.value) を見ていたときは初期値が new Kyou()
-        // (attached_histories が空) なのでループが1度も回らず、related_time の
-        // 付け替えが反映されていなかった
-        for (let i = 0; i < cloned_kyou_value.attached_histories.length; i++) {
-            cloned_kyou_value.attached_histories[i].related_time = cloned_kyou_value.attached_histories[i].update_time
-        }
+        mark_past_versions(cloned_kyou_value.attached_histories)
         cloned_kyou.value = cloned_kyou_value
     }
 

@@ -66,6 +66,10 @@ export function useEditKmemoView(options: {
         if (!kmemo) {
             return false
         }
+        // 履歴の古い行から開いたときは、触っていなくても、その内容で新しいバージョンを作る（前の内容に戻す）
+        if (props.kyou.is_past_version) {
+            return true
+        }
         return !(kmemo.content === kmemo_value.value &&
             moment(kmemo.related_time).toDate().getTime() === moment(related_date_string.value + " " + related_time_string.value).toDate().getTime())
     }
@@ -172,6 +176,10 @@ export function useEditKmemoView(options: {
                     const updated_kmemo = kmemo.clone()
                     updated_kmemo.content = kmemo_value.value
                     updated_kmemo.related_time = moment(related_date_string.value + " " + related_time_string.value).toDate()
+                    if (props.kyou.is_past_version) {
+                        // 削除されたときのバージョンから戻しても、削除した状態に戻さない
+                        updated_kmemo.is_deleted = false
+                    }
                     updated_kmemo.update_app = "gkill"
                     updated_kmemo.update_device = props.application_config.device
                     updated_kmemo.update_time = new Date(Date.now())

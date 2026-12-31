@@ -58,6 +58,7 @@ export class Text extends MetaInfoBase {
         text.update_app = this.update_app
         text.update_device = this.update_device
         text.update_user = this.update_user
+        text.is_past_version = this.is_past_version
         text.text = this.text
         return text
     }

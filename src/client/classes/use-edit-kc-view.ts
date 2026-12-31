@@ -76,6 +76,10 @@ export function useEditKCView(options: {
         if (!kc) {
             return false
         }
+        // 履歴の古い行から開いたときは、触っていなくても、その内容で新しいバージョンを作る（前の内容に戻す）
+        if (props.kyou.is_past_version) {
+            return true
+        }
         return !(kc.title === title.value && kc.num_value === parse_kc_num_value(num_value.value) &&
             moment(kc.related_time).toDate().getTime() === moment(related_date_string.value + " " + related_time_string.value).toDate().getTime())
     }
@@ -205,6 +209,10 @@ export function useEditKCView(options: {
                     updated_kc.title = title.value
                     updated_kc.num_value = parsed_num_value
                     updated_kc.related_time = moment(related_date_string.value + " " + related_time_string.value).toDate()
+                    if (props.kyou.is_past_version) {
+                        // 削除されたときのバージョンから戻しても、削除した状態に戻さない
+                        updated_kc.is_deleted = false
+                    }
                     updated_kc.update_app = "gkill"
                     updated_kc.update_device = props.application_config.device
                     updated_kc.update_time = new Date(Date.now())

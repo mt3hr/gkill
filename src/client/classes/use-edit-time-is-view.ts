@@ -100,6 +100,10 @@ export function useEditTimeIsView(options: {
         if (!timeis) {
             return false
         }
+        // 履歴の古い行から開いたときは、触っていなくても、その内容で新しいバージョンを作る（前の内容に戻す）
+        if (props.kyou.is_past_version) {
+            return true
+        }
         return !(timeis.title === timeis_title.value &&
             (moment(timeis.start_time).toDate().getTime() === moment(timeis_start_date_string.value + " " + timeis_start_time_string.value).toDate().getTime()) &&
             (moment(timeis.end_time).toDate().getTime() === moment(timeis_end_date_string.value + " " + timeis_end_time_string.value).toDate().getTime() || (timeis.end_time === null && timeis_end_date_string.value === "" && timeis_end_time_string.value === "")))
@@ -225,6 +229,10 @@ export function useEditTimeIsView(options: {
                     updated_timeis.title = timeis_title.value
                     updated_timeis.start_time = moment(timeis_start_date_string.value + " " + timeis_start_time_string.value).toDate()
                     updated_timeis.end_time = end_time
+                    if (props.kyou.is_past_version) {
+                        // 削除されたときのバージョンから戻しても、削除した状態に戻さない
+                        updated_timeis.is_deleted = false
+                    }
                     updated_timeis.update_app = "gkill"
                     updated_timeis.update_device = props.application_config.device
                     updated_timeis.update_time = new Date(Date.now())

@@ -15,6 +15,8 @@ export abstract class MetaInfoBase {
     update_app: string
     update_device: string
     update_user: string
+    // 履歴の一覧で、最新版でない行だけ true（classes/past-version.ts が付ける）。画面用で、サーバには保存しない
+    is_past_version: boolean
 
     abstract load_attached_histories(): Promise<Array<GkillError>>
     abstract load_attached_datas(): Promise<Array<GkillError>> 
@@ -35,6 +37,7 @@ export abstract class MetaInfoBase {
         this.update_app = ""
         this.update_device = ""
         this.update_user = ""
+        this.is_past_version = false
     }
 }
 
