@@ -347,6 +347,7 @@ export function useRykvQueryEditorSideBar(options: {
         const find_query = get_default_query().clone()
         find_query.query_id = whole_query.value.query_id
         forget_combination()
+        map_query.value?.uncheck_if_area_not_selected()
         set_whole_query(find_query)
         timeis_query.value?.update_check(find_query.timeis_tags ?? [], CheckState.checked, true, true)
         rep_query.value?.update_check_devices(find_query.devices_in_sidebar, CheckState.checked, true, true)
@@ -364,6 +365,7 @@ export function useRykvQueryEditorSideBar(options: {
         replace_unusable_semantic_text(saved_query, props.application_config)
         saved_query.query_id = whole_query.value.query_id
         forget_combination()
+        map_query.value?.uncheck_if_area_not_selected()
         set_whole_query(saved_query)
         const find_query = query.value
         timeis_query.value?.update_check(find_query.timeis_tags ?? [], CheckState.checked, true, true)

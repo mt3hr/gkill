@@ -930,8 +930,9 @@ describe('useMapQuery: 地図3値の null 判定とローカル保持', () => {
       application_config: make_fake_application_config(),
       find_kyou_query: initial,
     })
-    const view = useMapQuery({ props: props as never, emits: vi.fn() as never })
-    return { props, view }
+    const emits = vi.fn()
+    const view = useMapQuery({ props: props as never, emits: emits as never })
+    return { props, view, emits }
   }
 
   test('非nullが渡るとチェックが付いて座標が同期され、nullが渡ると座標を保持してチェックだけ外れる', async () => {
@@ -979,6 +980,100 @@ describe('useMapQuery: 地図3値の null 判定とローカル保持', () => {
     props.find_kyou_query = q_no_radius
     await flush_watchers()
     expect(view.get_use_map(), '半径が無ければ地図フィルタは成立しない').toBe(false)
+  })
+
+  function make_map_query(query_id: string, latitude: number | null): FindKyouQuery {
+    const q = new FindKyouQuery()
+    q.query_id = query_id
+    q.map_latitude = latitude
+    q.map_longitude = latitude === null ? null : 20.25
+    q.map_radius = latitude === null ? null : 300
+    return q
+  }
+
+  function click_map(view: ReturnType<typeof useMapQuery>, latitude: number, longitude: number): void {
+    view.handle_map_click({ latLng: { lat: () => latitude, lng: () => longitude } } as never)
+  }
+
+  test('チェックしただけでは絞り込まず、地図を押したらそこで絞り込む', () => {
+    const { view } = create_view(make_map_query('q1', null))
+    view.use_map.value = true
+    expect(view.get_use_map(), '場所を選んでいないのに、最初に映る場所の周辺だけに絞られる').toBe(false)
+    expect(view.is_area_selected.value).toBe(false)
+    expect(view.circle.value.visible, '絞り込んでいないのに範囲の円を出さない').toBe(false)
+
+    click_map(view, 10.5, 20.25)
+    expect(view.get_use_map()).toBe(true)
+    expect(view.get_latitude()).toBe(10.5)
+    expect(view.get_longitude()).toBe(20.25)
+    expect(view.circle.value.visible).toBe(true)
+  })
+
+  test('場所を選ぶ前にほかの条件を変えても、チェックは外れない', async () => {
+    const { props, view } = create_view(make_map_query('q1', null))
+    view.use_map.value = true
+
+    const q_keyword = make_map_query('q1', null)
+    q_keyword.keywords = 'テスト'
+    props.find_kyou_query = q_keyword
+    await flush_watchers()
+    expect(view.use_map.value).toBe(true)
+    expect(view.get_use_map()).toBe(false)
+  })
+
+  test('別の列へ移ったら、チェックも選んだ場所も引き継がない', async () => {
+    const { props, view } = create_view(make_map_query('q1', 10.5))
+    expect(view.get_use_map()).toBe(true)
+
+    props.find_kyou_query = make_map_query('q2', null)
+    await flush_watchers()
+    expect(view.use_map.value).toBe(false)
+    view.use_map.value = true
+    expect(view.get_use_map(), '前の列で選んだ場所で絞り込んでしまう').toBe(false)
+  })
+
+  test('最初から場所の条件があれば、その場所で絞り込み、円を出す', () => {
+    const { view } = create_view(make_map_query('q1', 10.5))
+    expect(view.get_use_map()).toBe(true)
+    expect(view.get_latitude()).toBe(10.5)
+    expect(view.get_longitude()).toBe(20.25)
+    expect(view.get_radius()).toBe(300)
+    expect(view.circle.value.visible, 'どこで絞り込んでいるか分からない').toBe(true)
+  })
+
+  test('チェックを外して入れ直すと、選んだ場所で絞り込む', async () => {
+    const { props, view } = create_view(make_map_query('q1', 10.5))
+    view.use_map.value = false
+    props.find_kyou_query = make_map_query('q1', null)
+    await flush_watchers()
+    view.use_map.value = true
+    expect(view.get_use_map()).toBe(true)
+    expect(view.get_latitude()).toBe(10.5)
+  })
+
+  test('クリアすると、場所を選ぶ前のチェックも、選んだ場所も戻る', () => {
+    const { view, emits } = create_view(make_map_query('q1', null))
+    view.use_map.value = true
+    view.onClickedClear()
+    expect(view.use_map.value, '条件が変わらないクリアでは props が届かないので、自分で外す').toBe(false)
+    expect(emits).toHaveBeenCalledWith('request_clear_map_query')
+
+    view.use_map.value = true
+    click_map(view, 10.5, 20.25)
+    view.onClickedClear()
+    view.use_map.value = true
+    expect(view.get_use_map()).toBe(false)
+  })
+
+  test('全体を戻す操作では、場所を選ぶ前のチェックだけを外す', () => {
+    const { view } = create_view(make_map_query('q1', null))
+    view.use_map.value = true
+    view.uncheck_if_area_not_selected()
+    expect(view.use_map.value).toBe(false)
+
+    const selected = create_view(make_map_query('q1', 10.5)).view
+    selected.uncheck_if_area_not_selected()
+    expect(selected.get_use_map(), '選んだ場所の条件は、届いた条件に従う').toBe(true)
   })
 })
 

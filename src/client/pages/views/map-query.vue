@@ -11,7 +11,7 @@
         </v-col>
         <v-spacer class="pa-0 ma-0" />
         <v-col cols="auto" class="pb-0 mb-0 pr-0 pt-2">
-            <v-btn dark color="secondary" @click="emits('request_clear_map_query')">{{ i18n.global.t("CLEAR_TITLE")
+            <v-btn dark color="secondary" @click="onClickedClear()">{{ i18n.global.t("CLEAR_TITLE")
             }}</v-btn>
         </v-col>
     </v-row>
@@ -35,7 +35,8 @@
         </GoogleMap>
     </v-sheet>
     <v-sheet v-show="use_map">
-        <v-slider min="0" max="10000" v-model="radius" :label="i18n.global.t('RANGE_TITLE')" />
+        <v-slider min="0" max="10000" v-model="radius" :disabled="!is_area_selected"
+            :label="i18n.global.t('RANGE_TITLE')" />
     </v-sheet>
 </template>
 <script lang="ts" setup>
@@ -58,11 +59,14 @@ const {
     google_map_language,
     google_map_region,
     use_map,
+    is_area_selected,
     radius,
     zoom,
     center,
     circle,
     handle_map_click,
+    onClickedClear,
+    uncheck_if_area_not_selected,
     get_use_map,
     get_latitude,
     get_longitude,
@@ -70,5 +74,5 @@ const {
     get_is_enable_circle,
 } = useMapQuery({ props, emits })
 
-defineExpose({ get_use_map, get_latitude, get_longitude, get_radius, get_is_enable_circle })
+defineExpose({ uncheck_if_area_not_selected, get_use_map, get_latitude, get_longitude, get_radius, get_is_enable_circle })
 </script>

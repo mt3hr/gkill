@@ -11,7 +11,7 @@ export function useMapQuery(options: {
     const { props, emits } = options
 
     // ── State refs ──
-    const query: Ref<FindKyouQuery> = ref(new FindKyouQuery())
+    const query: Ref<FindKyouQuery> = ref(props.find_kyou_query?.clone() ?? new FindKyouQuery())
 
     const google_map_api_key: Ref<string> = ref(props.gkill_api.get_google_map_api_key())
 
@@ -27,9 +27,12 @@ export function useMapQuery(options: {
     }
 
     const use_map: Ref<boolean> = ref(is_map_filter_enabled(props.find_kyou_query))
-    const latitude: Ref<number> = ref(35.6586295)
-    const longitude: Ref<number> = ref(139.7449018)
-    const radius: Ref<number> = ref(500)
+    // 絞り込む場所を選んだか。チェックしただけで絞り込むと、最初に映る場所の周辺だけになり、
+    // 理由が分からないまま0件になる。地図を押すか、場所の入った条件が届くまでは絞り込まない
+    const is_area_selected: Ref<boolean> = ref(use_map.value)
+    const latitude: Ref<number> = ref(query.value.map_latitude ?? 35.6586295)
+    const longitude: Ref<number> = ref(query.value.map_longitude ?? 139.7449018)
+    const radius: Ref<number> = ref(query.value.map_radius ?? 500)
 
     const zoom = ref(11) // mapのズーム
     const is_enable_circle = ref(query.value.is_enable_map_circle_in_sidebar)
@@ -37,7 +40,8 @@ export function useMapQuery(options: {
     const center = ref({ lat: 35.6586295, lng: 139.7449018 }) // 東京タワー。shape-ok（公開の地点）
     const circle = computed(() => {
         return {
-            visible: is_enable_circle.value,
+            // 絞り込む場所があるときは必ず出す。無いと、どこで絞り込んでいるか分からない
+            visible: is_area_selected.value,
             center: { lat: latitude.value, lng: longitude.value },
             radius: radius.value,
             strokeColor: 'black',
@@ -53,8 +57,19 @@ export function useMapQuery(options: {
         }
         // props同期はユーザー操作ではないのでemitしない。
         // ここでemitすると、フォーカス切替のたびにサイドバーが実検索を発火してループする
+        const is_other_query = query.value.query_id !== props.find_kyou_query.query_id
         query.value = props.find_kyou_query.clone()
-        use_map.value = is_map_filter_enabled(props.find_kyou_query)
+        if (is_map_filter_enabled(props.find_kyou_query)) {
+            is_area_selected.value = true
+            use_map.value = true
+        } else if (is_other_query) {
+            // 前の列で選んだ場所を、別の列へ引き継がない
+            is_area_selected.value = false
+            use_map.value = false
+        } else if (is_area_selected.value) {
+            use_map.value = false
+        }
+        // 残り（同じ列で、場所をまだ選んでいない）は、ほかの条件が変わっただけなので、チェックをそのままにする
         // null着信（フィルタ未使用）ではローカルの座標・半径をデフォルト値のまま保持し、
         // 非null着信のときだけ上書きする
         if (props.find_kyou_query.map_latitude !== null) {
@@ -92,14 +107,31 @@ export function useMapQuery(options: {
             return
         }
         is_enable_circle.value = true
+        is_area_selected.value = true
         latitude.value = event.latLng.lat()
         longitude.value = event.latLng.lng()
         emits('request_update_area', event.latLng.lat(), event.latLng.lng(), radius.value)
     }
 
-    // ── Exposed getters ──
+    // ── Template event handlers ──
+    function onClickedClear(): void {
+        // 場所を選ぶ前は条件が変わらず、props が届かないことがあるので、ここで戻す
+        use_map.value = false
+        is_area_selected.value = false
+        emits('request_clear_map_query')
+    }
+
+    // ── Exposed methods ──
+    /** 場所を選ぶ前のチェックを外す。条件を全部戻すときに親が呼ぶ（条件の値には現れないので、props では届かない） */
+    function uncheck_if_area_not_selected(): void {
+        if (!is_area_selected.value) {
+            use_map.value = false
+        }
+    }
+
+    /** 地図の条件で絞り込むか。チェックしただけで、場所を選んでいなければ false */
     function get_use_map(): boolean {
-        return use_map.value
+        return use_map.value && is_area_selected.value
     }
     function get_latitude(): number {
         return latitude.value
@@ -127,6 +159,7 @@ export function useMapQuery(options: {
         google_map_language,
         google_map_region,
         use_map,
+        is_area_selected,
         latitude,
         longitude,
         radius,
@@ -137,6 +170,8 @@ export function useMapQuery(options: {
 
         // Methods
         handle_map_click,
+        onClickedClear,
+        uncheck_if_area_not_selected,
         get_use_map,
         get_latitude,
         get_longitude,
