@@ -112,7 +112,7 @@ CLI フラグの値とフォルダーの場所を入れるグローバル変数�
 | `TLSKeyFileDefault` | `$GKILL_HOME/tls/key.pem` | TLS 秘密鍵ファイルの場所の初期値 |
 | `GoroutinePool` | `runtime.NumCPU()` | ゴルーチンプールサイズ |
 | `CacheClearCountLimit` | `3000` | キャッシュクリアしきい値 |
-| `CacheUpdateDuration` | `1m` | キャッシュ更新間隔 |
+| `CacheUpdateDuration` | `1m` | 監視を有効にした rep（デフォルトは無効）のファイルが変わったかを確かめて、キャッシュを更新する間隔 |
 | `PreLoadUserNames` | （なし） | 起動時プリロード対象ユーザ |
 | `IsCacheInMemory` | `true` | 記録のキャッシュをメモリに置く（`--cache_in_memory`） |
 | `CacheXxxReps` | `&IsCacheInMemory` | データ型ごとのフラグ。どれも `IsCacheInMemory` を指す（Kmemo, TimeIs, Mi 等） |

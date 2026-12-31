@@ -148,7 +148,7 @@ func TestHandleGetKyous_RepFilter_CacheInMemory(t *testing.T) {
 			// キャッシュONのとき、write-through は呼び出し側の値をそのまま INSERT するので
 			// キャッシュ表の REP_NAME は**空**（実rep名が入るのは次の UpdateCache）。
 			// filterKyousByRepName が「RepName が空の行は残す」のはこのため。
-			// 除外すると**いま追加した記録が最大1分間一覧から消える**。
+			// 除外すると**いま追加した記録が次の UpdateCache まで一覧から消える**（デフォルトでは自動で実行されない）。
 			addedRepName := repNameOfAddedKyou(t)
 			if cacheInMemory && addedRepName != "" {
 				t.Logf("追加直後の RepName が %q。空を想定していたので、"+

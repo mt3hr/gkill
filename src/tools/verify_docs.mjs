@@ -473,7 +473,7 @@ function computeMiscMetrics() {
 
   // 書き込み後のキャッシュ反映（WriteThroughXxxCache）の呼び出し件数。
   //   CLAUDE.md が「N箇所」と書いているのはこの数。定義側（GkillRepositories のメソッド）と
-  //   テストは除く。反映を飛ばすと最大1分だけ古い応答が見え、PWA がその応答を保存したままになることがあるので、
+  //   テストは除く。反映を飛ばすと次のキャッシュ更新まで古い応答が見え、PWA がその応答を保存したままになることがあるので、
   //   件数が動いたら CLAUDE.md も見直す、を自動チェックで促す。
   const writeThroughCalls = listFilesRec('src/server/gkill', (f) => f.endsWith('.go') && !f.endsWith('_test.go'))
     .reduce((sum, f) => {

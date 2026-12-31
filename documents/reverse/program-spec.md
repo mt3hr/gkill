@@ -524,11 +524,16 @@ gkill から記録を追加・更新したときは、元のDBに書いたあと
 | パラメータ | デフォルト | 説明 |
 |---|---|---|
 | `--cache_clear_count_limit` | 3000 | ブラウザに残した応答を1件ずつ消す上限。更新された記録がこれより多ければ、まとめて全部消す |
-| `--cache_update_duration` | 1m | 外から書き換わったDBファイルを読み直す間隔 |
+| `--cache_update_duration` | 1m | 「更新を監視」を有効にしたリポジトリ（デフォルトは無効）のDBファイルが外から書き換わったときに、読み直す間隔 |
 
 ### ファイル監視によるキャッシュ更新
 
-`FileRepCacheUpdater`が対象リポジトリファイルの変更を`fsnotify`で監視し、変更を検出するとキャッシュを自動更新します。
+`FileRepCacheUpdater`が、「更新を監視」（`IsWatchTargetForUpdateRep`。**デフォルトは無効**）を有効にしたリポジトリのDBファイルを`fsnotify`で監視します。
+directoryで監視するのは`.gkill/gkill_id.db`だけで、フォルダへ置いたファイルは対象外です。git_commit_logとgpslogは、有効にしても監視しません。
+変更を検出すると更新を予約し（`UpdateCacheNextTick`）、`--cache_update_duration`（デフォルト1分）ごとの確認で、予約があればキャッシュを更新します。
+
+監視を有効にしたリポジトリが無ければ、キャッシュは自動では更新されません。更新されるのは、画面の「検索」の長押し（`update_cache`付きの検索）・
+`/api/update_cache`と、リポジトリの組み直し（`/api/reload_repositories`・`close_database`付きのログアウト・サーバーの再起動）のときです。
 
 ## 8. セッション・認証
 
@@ -699,7 +704,7 @@ Vuetifyで2つのテーマを定義しています。
 | `--cache_reps_local` | `false` | リポジトリをローカルにキャッシュ |
 | `--goroutine_pool` | `runtime.NumCPU()` | ゴルーチンプールサイズ |
 | `--cache_clear_count_limit` | `3000` | ブラウザに残した応答を1件ずつ消す上限（超えたらまとめて全部消す） |
-| `--cache_update_duration` | `1m` | 外から書き換わったDBファイルを読み直す間隔 |
+| `--cache_update_duration` | `1m` | 「更新を監視」を有効にしたリポジトリ（デフォルトは無効）のDBファイルが外から書き換わったときに、読み直す間隔 |
 | `--pre_load_users` | （なし） | 起動時にリポジトリを先読みするユーザ（複数指定可）。`PreLoadRepositories` が処理する |
 | `--log` | `error` | ログレベル: `none`, `error`, `warn`, `info`, `access`, `debug`, `trace`, `trace_sql` |
 | `--log_rotate_max_bytes` | `33554432`（32 MiB） | ログファイル1本の上限。超える直前に回転する。0以下で回転を無効化 |

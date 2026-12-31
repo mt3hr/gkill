@@ -1,4 +1,4 @@
-// Package rep_cache_updater はリポジトリキャッシュの定期更新処理(代替パス)。
+// Package rep_cache_updater は、監視を有効にしたrep(デフォルトは無効)のファイルが変わったときに、キャッシュを更新する処理。
 package rep_cache_updater
 
 type FileRepCacheUpdater interface {

@@ -160,7 +160,7 @@ JSON の読み込みは厳格で、次の指定は**サーバに触る前に exi
 | `--cache_reps_local` | `false` | Cache repositories locally |
 | `--goroutine_pool` | `runtime.NumCPU()` | Goroutine pool size |
 | `--cache_clear_count_limit` | `3000` | Cache item limit before clearing |
-| `--cache_update_duration` | `1m` | Cache refresh interval |
+| `--cache_update_duration` | `1m` | How often to check whether a watched repository (`IsWatchTargetForUpdateRep`, off by default) has changed and needs a cache update. Not a periodic refresh |
 | `--pre_load_users` | (none) | Pre-load specified users' repositories on startup |
 | `--log` | `error` | Log level: `none`, `error`, `warn`, `info`, `access`, `debug`, `trace`, `trace_sql`。プラグインの子プロセスへも環境変数 `GKILL_LOG_LEVEL` で引き継がれる |
 | `--log_rotate_max_bytes` | `33554432` (32 MiB) | 1ログファイルの上限。0以下はローテーションを無効にする |

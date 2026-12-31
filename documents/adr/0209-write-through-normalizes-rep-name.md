@@ -86,6 +86,13 @@ readwrite MCP の点検（実測）:
 キャッシュ ON/OFF の両方で実行すると、修正前は `cacheInMemory=true` 側だけが
 `data_type "kmemo" のrep_nameが空(常時付与のはず)` で失敗し、修正後は両方通る。
 
+## 追記（2026-12-31）
+
+上の「次の `UpdateCache`（デフォルト1分）で直る」「追加直後の1分間だけ」は、監視を有効にした rep のファイルが変わった場合の時間になる。
+監視はデフォルトで無効なので、デフォルトの設定では、次に利用者がキャッシュを更新するまで直らない
+（[ADR-0202](0202-rebuild-cache-only-on-db-change.md) の同じ日の追記）。不具合の影響は上に書いたより大きいが、決定は変わらない。
+`GetRepName` に失敗したときに空文字を入れて続ける判断もそのまま（空文字の行は残るので、記録は消えない）。
+
 ## Related tests
 
 - `src/server/gkill/api/gkill_server_api/handle_get_kyous_mcp_test.go`

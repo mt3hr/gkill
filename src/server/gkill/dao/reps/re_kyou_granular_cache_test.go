@@ -381,7 +381,7 @@ func TestGkillRepositories_UpdateCacheKeepsDeletedReKyouVersions(t *testing.T) {
 //
 // 最新版アドレス表への書き込みは UpdateCache のクロージャ1箇所だけで、
 // そこが「表に無い」か「表のものより新しい」ものだけを選ぶ取り決めになっている。
-// この選別を外すと、データが1件も変わっていない定期更新でも
+// この選別を外すと、データが1件も変わっていない UpdateCache でも
 // 全件ぶんの書き込みが走り、共有の書き込みロックを保持し続けてしまう。
 //
 // 全件読み込みが1回で済むことは TestGkillRepositories_UpdateCacheBuildsReKyouOnFirstPass 側で見ている。

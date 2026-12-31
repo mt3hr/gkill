@@ -123,7 +123,7 @@ func TestFindKyous_FiltersResultsByRepName(t *testing.T) {
 	t.Run("RepNameが空の行は残す", func(t *testing.T) {
 		// キャッシュrepへの write-through は呼び出し側の値をそのまま INSERT するので、
 		// 追加直後の行は REP_NAME が空のまま(実rep名が入るのは次の UpdateCache)。
-		// ここで除外すると**いま追加した記録が最大1分間一覧から消える**。
+		// ここで除外すると**いま追加した記録が次の UpdateCache まで一覧から消える**(デフォルトでは自動で実行されない)。
 		rep := &stubKyouSearchRep{byQuery: func(_ *find.FindQuery) map[string][]reps.Kyou {
 			return map[string][]reps.Kyou{"just-added": {kyouInRep("just-added", "", now)}}
 		}}

@@ -282,7 +282,8 @@ type FindKyouContext struct {
 
 ## 8. ファイル監視とキャッシュ更新
 
-リポジトリ定義で`IsWatchTargetForUpdateRep=true`の場合、ファイル変更を検知してキャッシュを自動更新します。
+リポジトリ定義で`IsWatchTargetForUpdateRep=true`（デフォルトは`false`）の場合、ファイル変更を検知して、`--cache_update_duration`（デフォルト1分）ごとの確認でキャッシュを自動更新します。
+`false`のリポジトリのファイルが変わっても、自動更新のきっかけにはなりません。
 
 ```mermaid
 graph TD

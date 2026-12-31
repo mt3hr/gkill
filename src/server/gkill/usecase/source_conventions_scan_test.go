@@ -69,7 +69,7 @@ func walkGoFiles(t *testing.T, root string, includeTest bool, fn func(path strin
 }
 
 // 書き込み後のキャッシュ反映のエラーを `_ =` で捨てている箇所。
-// 反映が失敗しても呼び出し元には何も伝わらず、次の UpdateCache まで最大1分
+// 反映が失敗しても呼び出し元には何も伝わらず、次の UpdateCache（デフォルトでは自動で実行されない）まで
 // 古い応答が見え続ける（その間にPWAがキャッシュするとずっと古いまま）。
 // KFTL の13箇所がこの形だったので、wrap + slog へ揃えたうえで確認する。
 var discardedWriteThroughPattern = regexp.MustCompile(`_\s*=\s*[\w.]*\.WriteThrough\w*Cache\(`)
@@ -383,7 +383,7 @@ func TestCommitTxSetsRealRepNameBeforeWriteThrough(t *testing.T) {
 			found, commitTxExpectedTypes)
 	}
 	if len(violations) != 0 {
-		t.Fatalf("commit_tx でキャッシュへ書き戻していない型がある。反映を飛ばすと確定した記録が最大1分見えない:\n%s",
+		t.Fatalf("commit_tx でキャッシュへ書き戻していない型がある。反映を飛ばすと確定した記録が次の UpdateCache まで見えない:\n%s",
 			strings.Join(violations, "\n"))
 	}
 }
@@ -424,8 +424,8 @@ func TestCommitTxRestoresIDFTargetRepNameBeforeRealWrite(t *testing.T) {
 // leaf rep は REP_NAME 列を持たず読むときにGo側が自分の名前を入れるので実害が出ないが、
 // **キャッシュrepは REP_NAME 列を持ち、ここで渡した値をそのまま INSERT する**。
 // --cache_in_memory(デフォルトtrue) では検索がキャッシュrepしか見ないため、
-// 1型でも抜けると「追加直後だけ rep絞り込みから漏れ、次のUpdateCache(デフォルト1分)で戻る」
-// という一時的な不具合になる。しかも他の型のテストは成功したまま通る。
+// 1型でも抜けると「追加した記録が rep絞り込みから漏れ、次のUpdateCache(デフォルトでは自動で実行されない)まで戻らない」
+// という不具合になる。しかも他の型のテストは成功したまま通る。
 //
 // IDFKyou だけは例外。handle_upload_files.go が request.TargetRepName で
 // リクエストごとに書き込み先repを選ぶので、g.WriteIDFKyouRep とは別のrepになりうる。
@@ -492,7 +492,7 @@ func TestWriteThroughSetsWriteRepName(t *testing.T) {
 	}
 	if len(violations) != 0 {
 		t.Fatalf("キャッシュへ書き戻す前に書き込み先repの実名を入れていない型がある。"+
-			"追加した記録が rep絞り込みから最大1分消える:\n%s",
+			"追加した記録が rep絞り込みから次の UpdateCache まで消える:\n%s",
 			strings.Join(violations, "\n"))
 	}
 }

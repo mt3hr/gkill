@@ -41,6 +41,19 @@ cached rep の `UpdateCache` は `DELETE FROM` ＋ 全行再INSERT である。�
 
 - `--cache_reps_local=true` の本番構成で phase1 が **1秒未満 → 数分**（毎回GB級のコピー ＋ 抑止の無効化）。2026-08-12 に修正して1秒未満へ戻した
 
+## 追記（2026-12-31）
+
+上の Context の「`UpdateCache` はデフォルト1分周期で回る」は正しくない。1分ごと（`--cache_update_duration`）に行うのは、
+更新の予約があるかの確認だけで、予約が無ければ何もしない。予約するのは、「更新を監視」（`IsWatchTargetForUpdateRep`）を
+有効にした rep のファイルが変わったときだけで、監視はデフォルトで無効になっている。
+
+- 監視を有効にした場合: その rep の DB ファイルが変わってから、最大1分後に `UpdateCache` が1回実行される
+  （directory で見るのは `.gkill/gkill_id.db` だけで、フォルダへ置いたファイルは対象外。git_commit_log と gpslog は、有効にしても監視しない）
+- デフォルトの場合: 自動では実行されない。実行されるのは rep の構築・読み直しと、「検索」の長押し（`update_cache` 付きの検索）・`/api/update_cache` のときだけ
+
+決定は変わらない。手動の更新でも、変わっていない rep まで作り直せば、その間は全種類の検索が止まる。
+Rejected alternatives の「毎周期ハッシュを取ると」は「更新のたびにハッシュを取ると」と読む。
+
 ## Related tests
 
 - `src/server/gkill/dao/reps/db_file_change_detector_test.go`

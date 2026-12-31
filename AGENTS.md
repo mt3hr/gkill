@@ -17,7 +17,7 @@ gkill で必ず守る条件の多くは、破っても例外やエラーが出�
 
 | 触るファイル | 先に読む | 読み落とすと |
 |---|---|---|
-| `src/server/gkill/` の `api/**`・`dao/**`・`usecase/**`・`semantic*/**`・`kyou_cursor/**` | [gkill-go-backend](.claude/skills/gkill-go-backend/SKILL.md) | rep名絞り込みがキャッシュを丸ごとバイパスし検索が十数rep→数百rep・十数秒かかる／`FindQuery.IDs` が6553件でエラーも出ず0件になる／追加したタグが最大1分消え、PWA のキャッシュに古いまま残る |
+| `src/server/gkill/` の `api/**`・`dao/**`・`usecase/**`・`semantic*/**`・`kyou_cursor/**` | [gkill-go-backend](.claude/skills/gkill-go-backend/SKILL.md) | rep名絞り込みがキャッシュを丸ごとバイパスし検索が十数rep→数百rep・十数秒かかる／`FindQuery.IDs` が6553件でエラーも出ず0件になる／追加したタグが次のキャッシュ更新まで見えず、PWA のキャッシュに古いまま残る |
 | `src/server/gkill/api/find/**`・`find_word/**`・`find_filter.go`・`src/client/classes/api/find_query/**`・`src/server/gkill/mcp/constants.go` | [gkill-find-query](.claude/skills/gkill-find-query/SKILL.md) | null と `[]` の意味を取り違えて例外もエラーも出ずに全件か0件になる／TS 側の `undefined` が localStorage への保存と読み込みでデフォルト値に戻る／ワードの判定を SQL と Go の片方だけ変えて rep 種別ごとに結果が食い違う |
 | `src/server/gkill/main/**`・`gkill_options/**`・`external_tools/**`・`local_rep_cache_path.go` | [gkill-cli-ops](.claude/skills/gkill-cli-ops/SKILL.md) | update_cache / add_tag をオフライン操作と誤解する（実体は起動中サーバの HTTP クライアント）／派生キャッシュの削除で他ユーザーの分まで消す |
 | `package.json`・`src/tools/**`・`src/installer/**`・`vite.config.ts`・`vite.export.config.ts`・`playwright.config.ts`・`src/client/__tests__/e2e/**` | [gkill-build-test](.claude/skills/gkill-build-test/SKILL.md) | embed 無しの `go build` だけだと「コンパイルは通るのに起動直後に終了する」バイナリを作る／E2E がポート固定で本番サーバと衝突する／リリースゲートを外してテスト未実施のコミットが配布される |
@@ -42,7 +42,7 @@ gkill で必ず守る条件の多くは、破っても例外やエラーが出�
 | タグの個数で検索結果が変わる | gkill-go-backend |
 | `8` のような7文字未満の語で ID や git のハッシュが前方一致し無関係な記録が出る／7文字以上の語で UUID・短縮ハッシュを検索できない／除外語で消える／気分記録が検索に出ない | gkill-find-query |
 | 実在する記録にタグ/テキストを付けると ERR000092（対象が見つからない） | gkill-go-backend |
-| 追加したタグ・記録が最大1分見えない／PWA に古い内容が残り続ける | gkill-go-backend |
+| 追加したタグ・記録が、キャッシュを更新するまで見えない／PWA に古い内容が残り続ける | gkill-go-backend |
 | 全種類の検索が数分止まる | gkill-go-backend |
 | 障害の原因がログに残らない／`gkill_error.log` が利用者由来の403で埋まる | gkill-go-backend |
 | 検索結果が別の列に出る／列クリックで検索がやり直しになる | gkill-client-columns |

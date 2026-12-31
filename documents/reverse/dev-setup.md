@@ -412,7 +412,7 @@ npm run put_version_info_embed
 | `--cache_reps_local` | `false` | ローカルキャッシュ有効化 |
 | `--goroutine_pool` | `runtime.NumCPU()` | ゴルーチンプール数 |
 | `--cache_clear_count_limit` | `3000` | ブラウザに残した応答を1件ずつ消す上限（超えたらまとめて全部消す） |
-| `--cache_update_duration` | `1m` | 外から書き換わったDBファイルを読み直す間隔 |
+| `--cache_update_duration` | `1m` | 「更新を監視」を有効にした記録保管場所（デフォルトは無効）のDBファイルが外から書き換わったときに、読み直す間隔 |
 | `--pre_load_users` | （なし） | 起動時にリポジトリを先読みするユーザ（複数指定可） |
 | `--log` | `error` | ログレベル: none/error/warn/info/access/debug/trace/trace_sql |
 | `--log_rotate_max_bytes` | `33554432` | ログファイル1つの上限バイト数。超えたら新しいファイルに切り替える（0以下なら切り替えない） |

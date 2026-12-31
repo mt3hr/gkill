@@ -180,7 +180,7 @@ type CachedReps struct {
 // キャッシュrepはREP_NAME列を持ちここで渡した値をそのままINSERTする。
 // --cache_in_memory(デフォルトtrue)では検索がキャッシュrepしか見ないため、
 // 空文字や取得元repの名前がそのまま検索結果に出て、
-// **次のUpdateCache(デフォルト1分)まで rep絞り込みが働かない**。
+// **次のUpdateCacheまで rep絞り込みが働かない**(デフォルトでは自動で実行されない。UpdateCacheNextTickを参照)。
 //
 // 取れなければ空にする ―― 空はfilterKyousByRepNameが残すので安全側。
 // 実在しないrep名を入れるほうが重大な不具合(記録がエラーも出ずに検索結果から消える)になる。
@@ -697,7 +697,7 @@ func NewGkillRepositories(userID string) (*GkillRepositories, error) {
 		return nil, err
 	}
 
-	// UpdateCacheNextTick用のTicker。キャッシュ更新（ファイル監視起動用）
+	// UpdateCacheNextTick用のTicker。キャッシュ更新（ファイル監視起動用）。予約が無い回は何もしない
 	ticker := time.NewTicker(gkill_options.CacheUpdateDuration)
 
 	repositories := &GkillRepositories{
@@ -1152,7 +1152,7 @@ func (g *GkillRepositories) UpdateCache(ctx context.Context) error {
 	}
 	timer.mark("mirekyou")
 
-	// オプションなしのANALYZEは、変更のない定期更新でもキャッシュ全体をスキャンするので重い。
+	// オプションなしのANALYZEは、変更のないUpdateCacheでもキャッシュ全体をスキャンするので重い。
 	// analysis_limitを付けると1インデックスあたりのスキャン行数が打ち切られ、
 	// 統計の精度をほぼ下げずに定数時間で終わる。
 	//
@@ -1184,6 +1184,13 @@ func (g *GkillRepositories) UpdateCache(ctx context.Context) error {
 	return nil
 }
 
+// UpdateCacheNextTick は、次の確認(--cache_update_duration ごと。デフォルト1分)で UpdateCache を実行するように予約します。
+//
+// **UpdateCache は定期的には実行されない。** 予約するのは、監視を有効にした rep
+// (IsWatchTargetForUpdateRep。デフォルトは無効)の DB ファイルが変わったときだけです(rep_cache_updater)。
+// 監視を有効にした rep が無ければ、キャッシュが更新されるのは「検索」の長押し(update_cache 付きの検索)・
+// /api/update_cache と、rep の組み直し(/api/reload_repositories・close_database 付きのログアウト・サーバの再起動)のときだけです。
+// キャッシュへの反映(WriteThroughXxxCache)を飛ばすと、待っていても直りません。
 func (g *GkillRepositories) UpdateCacheNextTick() {
 	syncState := g.syncState()
 	syncState.updateReqGen.Add(1)

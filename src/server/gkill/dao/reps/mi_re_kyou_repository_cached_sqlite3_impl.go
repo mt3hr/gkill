@@ -552,7 +552,8 @@ func (m *miReKyouRepositoryCachedSQLite3Impl) AddMiReKyouInfo(ctx context.Contex
 	// そこは実repの名前ではなく**ハードコードの "MiReKyou"（集約の表示名）**を返す。
 	// REP_NAME 列に実在しない名前が入ると、find_filter.go の filterKyousByRepName が
 	// 「非空で、指定repに無い名前」として除外するので、mirekyou repのファイル名がデフォルトでない環境では
-	// **追加した直後のタスクが最大1分間どの列にも出ない**（エラーも警告も出ない）。
+	// **追加した直後のタスクが、次の UpdateCache までどの列にも出ない**（エラーも警告も出ない。
+	// デフォルトでは自動で実行されないので、待っても出てこない）。
 	// 取れないときは空のままにする ―― 空は filterKyousByRepName が残すので安全側。
 	// ReKyou 側（re_kyou_repository_cached_sqlite3_impl.go の AddReKyouInfo）と同じ形。
 	if mirekyou.RepName == "" {

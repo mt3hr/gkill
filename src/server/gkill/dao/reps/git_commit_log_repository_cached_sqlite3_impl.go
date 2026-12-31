@@ -26,7 +26,7 @@ type gitCommitLogRepositoryCachedSQLite3Impl struct {
 	ownDB            bool        // trueの場合、永続ファイルDBを自前で管理する
 	backgroundUpdate bool        // trueの場合、初回フルリビルドをバックグラウンドで実行する
 	isCacheBuilding  atomic.Bool // trueの場合、バックグラウンドキャッシュビルド中（検索goroutineと並行に読み書きされる）
-	// 並行UpdateCache（1分周期の更新とCLIのupdate_cacheの重なり等）で無ロックに
+	// 並行UpdateCache（ファイル監視による更新とCLIのupdate_cacheの重なり等）で無ロックに
 	// 書かれるためatomic。ただのboolだとraceになる
 	lastUpdateCacheChanged atomic.Bool
 	// cacheBuilt は UpdateCache がキャッシュ表を実リポジトリに揃え終えたことを表す。

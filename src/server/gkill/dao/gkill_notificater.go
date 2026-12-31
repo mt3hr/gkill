@@ -110,7 +110,7 @@ func (n *notificator) waitAndNotify() {
 		updatedNotification.RepName = ""
 	}
 
-	// 読み取りはキャッシュrepしか見ないので、ここを飛ばすと次のUpdateCache(最大1分)まで
+	// 読み取りはキャッシュrepしか見ないので、ここを飛ばすと次のUpdateCache(デフォルトでは自動で実行されない)まで
 	// IsNotificated=false のまま読まれる。その間にPWAが古い応答をキャッシュし直すと、
 	// 更新IDの再通知が来ないぶん「未通知」の状態がずっと残る。
 	// 書き込みの手順は usecase/notification.go の AddNotification と同じ

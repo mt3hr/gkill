@@ -1067,7 +1067,7 @@ native が SQL で掛ける `START_TIME <= t AND (t <= END_TIME OR END_TIME IS N
 のような個数判定で守ると、Fitbit プラグイン（`provides: ["kc","tag"]`）を入れた環境で
 **タグと数値記録の書き込みがキャッシュ rep へ反映されなくなる**（[ADR-0203](../adr/0203-write-through-cache-not-reps-count.md)）。
 読み取りはキャッシュ rep しか見ない（下層 rep へフォールバックしない）ので、
-付けたタグが次の `UpdateCache` まで最大1分間見えず、その間に PWA が古い応答を
+付けたタグが次の `UpdateCache` まで見えず（デフォルトでは自動で実行されない）、その間に PWA が古い応答を
 キャッシュし直すと更新 ID の再通知が来ないので、ずっと古いままキャッシュに残る。
 
 キャッシュ rep の実体は構築時に `GkillRepositories.CachedReps` へ保存してあり、
