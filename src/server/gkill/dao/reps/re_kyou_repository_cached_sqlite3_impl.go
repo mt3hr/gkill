@@ -26,6 +26,8 @@ type reKyouRepositoryCachedSQLite3Impl struct {
 	gkillRepositories *GkillRepositories
 	addReKyouInfoSQL  string
 	addReKyouInfoStmt *sqllib.Stmt
+	// duringRebuild は作り直しているあいだに足された行を覚える（write_through_during_rebuild.go）
+	duringRebuild writeThroughDuringRebuild[ReKyou]
 }
 
 func NewReKyouRepositoryCachedSQLite3Impl(ctx context.Context, rekyouRep ReKyouRepository, gkillRepositories *GkillRepositories, cacheDB *sqllib.DB, m *sync.RWMutex, dbName string) (ReKyouRepository, error) {
@@ -541,6 +543,9 @@ func (r *reKyouRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) err
 		return nil
 	}
 
+	// ここから入れ直しが終わるまでに保存された記録は、下で読む行に入らないことがあるので覚えておく
+	defer r.duringRebuild.begin()()
+
 	// ターゲット解決前のデータ（削除のバージョンも含む全バージョン）をキャッシュする（MiReKyou と同じ）。
 	// 下層の FindReKyou で入れ直すと IsDeleted のバージョンをすべて捨て、ターゲット解決できない ReKyou も捨てるので、
 	// 再構築のたびに削除したリポストが削除前のバージョンに戻って見える。削除の除外とターゲット解決は
@@ -553,6 +558,8 @@ func (r *reKyouRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) err
 
 	r.m.Lock()
 	defer r.m.Unlock()
+
+	allReKyous = r.duringRebuild.merge(allReKyous, func(rekyou ReKyou) (string, time.Time) { return rekyou.ID, rekyou.UpdateTime })
 
 	tx, err := r.cachedDB.BeginTx(ctx, nil)
 	if err != nil {
@@ -1071,6 +1078,7 @@ func (r *reKyouRepositoryCachedSQLite3Impl) AddReKyouInfo(ctx context.Context, r
 		err = fmt.Errorf("error at insert in to REKYOU %s: %w", rekyou.ID, err)
 		return err
 	}
+	r.duringRebuild.add(rekyou)
 	return nil
 }
 

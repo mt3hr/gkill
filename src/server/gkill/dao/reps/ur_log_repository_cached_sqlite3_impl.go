@@ -34,6 +34,8 @@ type urlogRepositoryCachedSQLite3Impl struct {
 	repsByName     map[string]URLogRepository
 	// wordFTS はワード検索の候補を絞る索引（無ければ nil。word_search_fts.go）
 	wordFTS *wordSearchFTS
+	// duringRebuild は作り直しているあいだに足された行を覚える（write_through_during_rebuild.go）
+	duringRebuild writeThroughDuringRebuild[URLog]
 }
 
 // ownerRepOf は、そのバージョンを持っているrepを REP_NAME から引きます。
@@ -626,6 +628,9 @@ func (u *urlogRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) erro
 		return nil
 	}
 
+	// ここから入れ直しが終わるまでに保存された記録は、下で読む行に入らないことがあるので覚えておく
+	defer u.duringRebuild.begin()()
+
 	// サムネイルはキャッシュ表に入れないので、下層から読む段階で外す。
 	// これを付けないと、全件を []URLog に載せる時点で
 	// Goのヒープに数十MBが乗ってしまう（実データ数百行の合計）。
@@ -643,6 +648,8 @@ func (u *urlogRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) erro
 
 	u.m.Lock()
 	defer u.m.Unlock()
+
+	allURLogs = u.duringRebuild.merge(allURLogs, func(urlog URLog) (string, time.Time) { return urlog.ID, urlog.UpdateTime })
 
 	tx, err := u.cachedDB.BeginTx(ctx, nil)
 	if err != nil {
@@ -1278,6 +1285,7 @@ func (u *urlogRepositoryCachedSQLite3Impl) AddURLogInfo(ctx context.Context, url
 		err = fmt.Errorf("error at insert in to URLog %s: %w", urlog.ID, err)
 		return err
 	}
+	u.duringRebuild.add(urlog)
 	return nil
 }
 

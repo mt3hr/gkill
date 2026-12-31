@@ -28,6 +28,8 @@ type nlogRepositoryCachedSQLite3Impl struct {
 	addNlogInfoStmt *sqllib.Stmt
 	// wordFTS はワード検索の候補を絞る索引（無ければ nil。word_search_fts.go）
 	wordFTS *wordSearchFTS
+	// duringRebuild は作り直しているあいだに足された行を覚える（write_through_during_rebuild.go）
+	duringRebuild writeThroughDuringRebuild[Nlog]
 }
 
 func NewNlogRepositoryCachedSQLite3Impl(ctx context.Context, nlogRep NlogRepository, cacheDB *sqllib.DB, m *sync.RWMutex, dbName string) (NlogRepository, error) {
@@ -557,6 +559,9 @@ func (n *nlogRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) error
 		return nil
 	}
 
+	// ここから入れ直しが終わるまでに保存された記録は、下で読む行に入らないことがあるので覚えておく
+	defer n.duringRebuild.begin()()
+
 	query := &find.FindQuery{
 		UpdateCache:    false,
 		OnlyLatestData: false,
@@ -570,6 +575,8 @@ func (n *nlogRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) error
 
 	n.m.Lock()
 	defer n.m.Unlock()
+
+	allNlogs = n.duringRebuild.merge(allNlogs, func(nlog Nlog) (string, time.Time) { return nlog.ID, nlog.UpdateTime })
 
 	tx, err := n.cachedDB.BeginTx(ctx, nil)
 	if err != nil {
@@ -1165,6 +1172,7 @@ func (n *nlogRepositoryCachedSQLite3Impl) AddNlogInfo(ctx context.Context, nlog 
 		err = fmt.Errorf("error at insert in to NLOG %s: %w", nlog.ID, err)
 		return err
 	}
+	n.duringRebuild.add(nlog)
 	return nil
 }
 

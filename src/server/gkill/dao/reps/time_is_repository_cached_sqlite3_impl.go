@@ -28,6 +28,8 @@ type timeIsRepositoryCachedSQLite3Impl struct {
 	addTimeIsInfoStmt *sqllib.Stmt
 	// wordFTS はワード検索の候補を絞る索引（無ければ nil。word_search_fts.go）
 	wordFTS *wordSearchFTS
+	// duringRebuild は作り直しているあいだに足された行を覚える（write_through_during_rebuild.go）
+	duringRebuild writeThroughDuringRebuild[TimeIs]
 }
 
 func NewTimeIsRepositoryCachedSQLite3Impl(ctx context.Context, timeisRep TimeIsRepository, cacheDB *sqllib.DB, m *sync.RWMutex, dbName string) (TimeIsRepository, error) {
@@ -642,6 +644,9 @@ func (t *timeIsRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) err
 		return nil
 	}
 
+	// ここから入れ直しが終わるまでに保存された記録は、下で読む行に入らないことがあるので覚えておく
+	defer t.duringRebuild.begin()()
+
 	query := &find.FindQuery{
 		UpdateCache:    false,
 		OnlyLatestData: false,
@@ -655,6 +660,8 @@ func (t *timeIsRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) err
 
 	t.m.Lock()
 	defer t.m.Unlock()
+
+	allTimeiss = t.duringRebuild.merge(allTimeiss, func(timeis TimeIs) (string, time.Time) { return timeis.ID, timeis.UpdateTime })
 
 	tx, err := t.cachedDB.BeginTx(ctx, nil)
 	if err != nil {
@@ -1470,6 +1477,7 @@ func (t *timeIsRepositoryCachedSQLite3Impl) AddTimeIsInfo(ctx context.Context, t
 		err = fmt.Errorf("error at insert in to timeis %s: %w", timeis.ID, err)
 		return err
 	}
+	t.duringRebuild.add(timeis)
 	return nil
 }
 

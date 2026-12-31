@@ -311,6 +311,7 @@ SQLite3 をバックエンドとし、4層のアーキテクチャで構成さ�
 | `unused_derived_cache.go` | サムネイル・互換動画・ZIP のキャッシュのうち、元のファイルが無くなったものを見分ける。ZIP の展開先の名前（`ZipCacheFolderName`）もここで決める（ADR-0232） |
 | `local_rep_cache_copy.go` | 元 DB ファイルをローカルキャッシュへコピーし直す必要があるかの判定（mtime + サイズ） |
 | `db_file_change_detector.go` | rep の実 DB ファイルが前回のキャッシュ再構築から変わったかの検知（フルリビルドの抑止） |
+| `write_through_during_rebuild.go` | キャッシュ rep を作り直しているあいだに足された行を覚えておき、入れ直しに足す（12種類で共通。ADR-0203 の追記） |
 | `update_cache_stat.go` | `UpdateCache` の rep 単位の所要時間の集計と遅い rep のログ出し |
 | `rep_load_failures.go` | 構築時に読み込めなかった rep の記録（警告メッセージへ載る。パスは入れない） |
 | `find_warnings.go` | 検索中に起きた「致命的ではない欠落」（プラグイン失敗等）を context 経由で集める |

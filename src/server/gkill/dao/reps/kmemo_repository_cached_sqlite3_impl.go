@@ -26,6 +26,8 @@ type kmemoRepositoryCachedSQLite3Impl struct {
 	addKmemoInfoStmt *sqllib.Stmt
 	// wordFTS はワード検索の候補を絞る索引（無ければ nil。word_search_fts.go）
 	wordFTS *wordSearchFTS
+	// duringRebuild は作り直しているあいだに足された行を覚える（write_through_during_rebuild.go）
+	duringRebuild writeThroughDuringRebuild[Kmemo]
 }
 
 func NewKmemoRepositoryCachedSQLite3Impl(ctx context.Context, kmemoRep KmemoRepository, cacheDB *sqllib.DB, m *sync.RWMutex, dbName string) (KmemoRepository, error) {
@@ -536,6 +538,9 @@ func (k *kmemoRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) erro
 		return nil
 	}
 
+	// ここから入れ直しが終わるまでに保存された記録は、下で読む行に入らないことがあるので覚えておく
+	defer k.duringRebuild.begin()()
+
 	query := &find.FindQuery{
 		UpdateCache:    false,
 		OnlyLatestData: false,
@@ -549,6 +554,8 @@ func (k *kmemoRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) erro
 
 	k.m.Lock()
 	defer k.m.Unlock()
+
+	allKmemos = k.duringRebuild.merge(allKmemos, func(kmemo Kmemo) (string, time.Time) { return kmemo.ID, kmemo.UpdateTime })
 
 	tx, err := k.cachedDB.BeginTx(ctx, nil)
 	if err != nil {
@@ -1114,6 +1121,7 @@ func (k *kmemoRepositoryCachedSQLite3Impl) AddKmemoInfo(ctx context.Context, kme
 		err = fmt.Errorf("error at insert in to KMEMO %s: %w", kmemo.ID, err)
 		return err
 	}
+	k.duringRebuild.add(kmemo)
 	return nil
 }
 

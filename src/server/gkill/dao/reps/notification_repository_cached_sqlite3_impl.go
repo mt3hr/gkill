@@ -26,6 +26,8 @@ type notificationRepositoryCachedSQLite3Impl struct {
 	addNotificationInfoStmt *sqllib.Stmt
 	// wordFTS はワード検索の候補を絞る索引（無ければ nil。word_search_fts.go）
 	wordFTS *wordSearchFTS
+	// duringRebuild は作り直しているあいだに足された行を覚える（write_through_during_rebuild.go）
+	duringRebuild writeThroughDuringRebuild[Notification]
 }
 
 func NewNotificationRepositoryCachedSQLite3Impl(ctx context.Context, notificationRep NotificationRepository, cacheDB *sqllib.DB, m *sync.RWMutex, dbName string) (NotificationRepository, error) {
@@ -741,6 +743,9 @@ func (n *notificationRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Contex
 		return nil
 	}
 
+	// ここから入れ直しが終わるまでに保存された記録は、下で読む行に入らないことがあるので覚えておく
+	defer n.duringRebuild.begin()()
+
 	query := &find.FindQuery{
 		UpdateCache:        false,
 		OnlyLatestData:     false,
@@ -755,6 +760,8 @@ func (n *notificationRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Contex
 
 	n.m.Lock()
 	defer n.m.Unlock()
+
+	allNotifications = n.duringRebuild.merge(allNotifications, func(notification Notification) (string, time.Time) { return notification.ID, notification.UpdateTime })
 
 	tx, err := n.cachedDB.BeginTx(ctx, nil)
 	if err != nil {
@@ -1058,6 +1065,7 @@ func (n *notificationRepositoryCachedSQLite3Impl) AddNotificationInfo(ctx contex
 		err = fmt.Errorf("error at insert in to NOTIFICATION %s: %w", notification.ID, err)
 		return err
 	}
+	n.duringRebuild.add(notification)
 	return nil
 }
 

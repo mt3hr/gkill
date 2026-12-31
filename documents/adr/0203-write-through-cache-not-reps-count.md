@@ -50,3 +50,19 @@
 - `src/server/gkill/usecase/write_through_cache_test.go`（`TestNoRepsCountCacheGuard` を含む）
 - `src/server/gkill/usecase/cached_rep_insert_alignment_test.go`
 - `src/client/__tests__/unit/classes/delete-gkill-cache.test.ts`
+
+## 追記（2026-12-31）
+
+反映を書き込み直後に行っても、`UpdateCache` が作り直している途中だと消えることがあった。キャッシュ rep の `UpdateCache` は「元の DB を全件読む（ロックの外）→ ロックを取る → 全行を消して読んだ行を入れる」の順に進むので、読み終わってから入れ直すまでに `AddXxxInfo` が足した行は、読んだ行に入っていない。次の更新まで追加した記録が一覧に出ず、消した記録は戻って見える。エラーは出ない。
+
+作り直しているあいだに足された行を覚えておき、入れ直しに足すようにした（`src/server/gkill/dao/reps/write_through_during_rebuild.go`。12種類のキャッシュ rep で共通）。ID と更新時刻（秒）が同じ行は、覚えた側を1行だけ残す。
+
+採らなかった案:
+
+- **ロックを先に取ってから元の DB を読む** — 読むあいだ、共有のロックを待つ全種類の検索が止まる（ADR-0202 で避けたことと同じ）。
+- **読み始めの rowid の最大値を覚えて、それより後の行を残す** — キャッシュ表の行には「どの読み取りに間に合ったか」が無く、元の DB の読み取りに間に合った行が2行になる。
+- **入れ直しが終わってから、もう一度作り直す** — 1件の保存のたびに全行の入れ直しが2回になる。
+
+同じ理由で、`GkillRepositories.UpdateCache` が集めたアドレスは、集めているあいだに保存された新しいバージョンのアドレスを上書きしない。
+
+- `src/server/gkill/dao/reps/write_through_during_rebuild_test.go`

@@ -56,6 +56,7 @@ SQLite3 を持たず、ローカルの git リポジトリや GPX ファイル�
 | `reps/find_kyous_stat_test.go` | 検索中の rep ごとの所要時間の集計（`FindKyousStat`）。外側の集計を使い回すこと、遅い順に上限つきで並べること、閾値未満と集計の無い context では何もしないこと |
 | `git_commit_log_cached_period_index_test.go` | git の永続キャッシュ（`NewGitRepCachedSQLite3ImplPersistent`）がディスクに保存しない実装と同じ索引を持ち、期間＋語の検索が `RELATED_TIME_UNIX` の単独索引を使うこと |
 | `db_file_change_detector_test.go` | DBファイル変更検出（キャッシュ無効化トリガ） |
+| `write_through_during_rebuild_test.go` | キャッシュ rep の作り直しの途中で保存された記録が、キャッシュから消えないこと（[ADR-0203](../../../../../documents/adr/0203-write-through-cache-not-reps-count.md) の追記）。元の DB を全件読む関数が返った直後に保存を割り込ませ、12種類のキャッシュ rep で、追加した記録が残る・消した記録が戻らない・同じ秒の編集は新しい側だけが残る・同じ行が2行にならないことを表の行で確かめる。作り直しが失敗・中断しても覚えた行が残らないこと、作り直しが重なっても必要な行を捨てないこと、保存と作り直しの同時実行（`-race` 用）、`UpdateCache` が集めた古いアドレスで、集めているあいだに保存された新しいアドレスを上書きしないことも確かめる |
 | `derived_cache_path_test.go` | 派生キャッシュ（サムネ/動画/ZIP）のユーザ別パス解決 |
 | `unused_derived_cache_test.go` | サムネイル・互換動画・ZIP のうち、元のファイルが無くなったものだけを30日後に消すこと（[ADR-0232](../../../../../documents/adr/0232-remove-unused-caches-after-30-days.md)）。削除・移動・サイズの変更、失敗と変換不要のマーク、同じ名前のフォルダの rep の共有、利用者の分離。記録先が見えない・空に見える・索引を読めない・切り離された rep・リンク先が無いときは何も消さないこと。キャッシュを作る側の名前と、見分ける側の形が合っていること |
 | `idf_thumb_batch_test.go` | サムネイル一括生成が、生成済みを作り直さず・索引にあって実体の無い行で失敗せず・ファイルが差し替わったら別名で作り直すこと（[ADR-0212](../../../../../documents/adr/0212-derived-cache-scan-lists-directories.md)） |

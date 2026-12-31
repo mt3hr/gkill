@@ -28,6 +28,8 @@ type tagRepositoryCachedSQLite3Impl struct {
 	getAllTagNamesSQL     string
 	getAllTagNamesStmt    *sqllib.Stmt
 	m                     *sync.RWMutex
+	// duringRebuild は作り直しているあいだに足された行を覚える（write_through_during_rebuild.go）
+	duringRebuild writeThroughDuringRebuild[Tag]
 }
 
 func NewTagRepositoryCachedSQLite3Impl(ctx context.Context, tagRep TagRepository, cacheDB *sqllib.DB, m *sync.RWMutex, dbName string) (TagRepository, error) {
@@ -816,6 +818,9 @@ func (t *tagRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) error 
 		return nil
 	}
 
+	// ここから入れ直しが終わるまでに保存された記録は、下で読む行に入らないことがあるので覚えておく
+	defer t.duringRebuild.begin()()
+
 	query := &find.FindQuery{
 		UpdateCache:        false,
 		OnlyLatestData:     false,
@@ -830,6 +835,8 @@ func (t *tagRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) error 
 
 	t.m.Lock()
 	defer t.m.Unlock()
+
+	allTags = t.duringRebuild.merge(allTags, func(tag Tag) (string, time.Time) { return tag.ID, tag.UpdateTime })
 
 	tx, err := t.cachedDB.BeginTx(ctx, nil)
 	if err != nil {
@@ -1119,6 +1126,7 @@ func (t *tagRepositoryCachedSQLite3Impl) AddTagInfo(ctx context.Context, tag Tag
 		err = fmt.Errorf("error at insert in to TAG %s: %w", tag.ID, err)
 		return err
 	}
+	t.duringRebuild.add(tag)
 	return nil
 }
 

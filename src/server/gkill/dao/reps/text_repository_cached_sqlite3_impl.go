@@ -28,6 +28,8 @@ type textRepositoryCachedSQLite3Impl struct {
 	m                      *sync.RWMutex
 	// wordFTS はワード検索の候補を絞る索引（無ければ nil。word_search_fts.go）
 	wordFTS *wordSearchFTS
+	// duringRebuild は作り直しているあいだに足された行を覚える（write_through_during_rebuild.go）
+	duringRebuild writeThroughDuringRebuild[Text]
 }
 
 func NewTextRepositoryCachedSQLite3Impl(ctx context.Context, textRep TextRepository, cacheDB *sqllib.DB, m *sync.RWMutex, dbName string) (TextRepository, error) {
@@ -609,6 +611,9 @@ func (t *textRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) error
 		return nil
 	}
 
+	// ここから入れ直しが終わるまでに保存された記録は、下で読む行に入らないことがあるので覚えておく
+	defer t.duringRebuild.begin()()
+
 	query := &find.FindQuery{
 		UpdateCache:        false,
 		OnlyLatestData:     false,
@@ -623,6 +628,8 @@ func (t *textRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) error
 
 	t.m.Lock()
 	defer t.m.Unlock()
+
+	allTexts = t.duringRebuild.merge(allTexts, func(text Text) (string, time.Time) { return text.ID, text.UpdateTime })
 
 	tx, err := t.cachedDB.BeginTx(ctx, nil)
 	if err != nil {
@@ -917,6 +924,7 @@ func (t *textRepositoryCachedSQLite3Impl) AddTextInfo(ctx context.Context, text 
 		err = fmt.Errorf("error at insert in to TEXT %s: %w", text.ID, err)
 		return err
 	}
+	t.duringRebuild.add(text)
 	return nil
 }
 

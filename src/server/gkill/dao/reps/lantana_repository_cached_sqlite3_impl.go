@@ -24,6 +24,8 @@ type lantanaRepositoryCachedSQLite3Impl struct {
 	m                  *sync.RWMutex
 	addLantanaInfoSQL  string
 	addLantanaInfoStmt *sqllib.Stmt
+	// duringRebuild は作り直しているあいだに足された行を覚える（write_through_during_rebuild.go）
+	duringRebuild writeThroughDuringRebuild[Lantana]
 }
 
 func NewLantanaRepositoryCachedSQLite3Impl(ctx context.Context, lantanaRep LantanaRepository, cacheDB *sqllib.DB, m *sync.RWMutex, dbName string) (LantanaRepository, error) {
@@ -536,6 +538,9 @@ func (l *lantanaRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) er
 		return nil
 	}
 
+	// ここから入れ直しが終わるまでに保存された記録は、下で読む行に入らないことがあるので覚えておく
+	defer l.duringRebuild.begin()()
+
 	query := &find.FindQuery{
 		UpdateCache:    false,
 		OnlyLatestData: false,
@@ -549,6 +554,8 @@ func (l *lantanaRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) er
 
 	l.m.Lock()
 	defer l.m.Unlock()
+
+	allLantanas = l.duringRebuild.merge(allLantanas, func(lantana Lantana) (string, time.Time) { return lantana.ID, lantana.UpdateTime })
 
 	tx, err := l.cachedDB.BeginTx(ctx, nil)
 	if err != nil {
@@ -1114,6 +1121,7 @@ func (l *lantanaRepositoryCachedSQLite3Impl) AddLantanaInfo(ctx context.Context,
 		err = fmt.Errorf("error at insert in to LANTANA %s: %w", lantana.ID, err)
 		return err
 	}
+	l.duringRebuild.add(lantana)
 	return nil
 }
 

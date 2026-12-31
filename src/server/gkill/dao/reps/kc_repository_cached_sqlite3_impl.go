@@ -28,6 +28,8 @@ type kcRepositoryCachedSQLite3Impl struct {
 	addKCInfoStmt *sqllib.Stmt
 	// wordFTS はワード検索の候補を絞る索引（無ければ nil。word_search_fts.go）
 	wordFTS *wordSearchFTS
+	// duringRebuild は作り直しているあいだに足された行を覚える（write_through_during_rebuild.go）
+	duringRebuild writeThroughDuringRebuild[KC]
 }
 
 func NewKCRepositoryCachedSQLite3Impl(ctx context.Context, kcRep KCRepository, cacheDB *sqllib.DB, m *sync.RWMutex, dbName string) (KCRepository, error) {
@@ -542,6 +544,9 @@ func (k *kcRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) error {
 		return nil
 	}
 
+	// ここから入れ直しが終わるまでに保存された記録は、下で読む行に入らないことがあるので覚えておく
+	defer k.duringRebuild.begin()()
+
 	query := &find.FindQuery{
 		UpdateCache:    false,
 		OnlyLatestData: false,
@@ -555,6 +560,8 @@ func (k *kcRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) error {
 
 	k.m.Lock()
 	defer k.m.Unlock()
+
+	allKCs = k.duringRebuild.merge(allKCs, func(kc KC) (string, time.Time) { return kc.ID, kc.UpdateTime })
 
 	tx, err := k.cachedDB.BeginTx(ctx, nil)
 	if err != nil {
@@ -1141,6 +1148,7 @@ func (k *kcRepositoryCachedSQLite3Impl) AddKCInfo(ctx context.Context, kc KC) er
 		err = fmt.Errorf("error at insert in to kc %s: %w", kc.ID, err)
 		return err
 	}
+	k.duringRebuild.add(kc)
 	return nil
 }
 

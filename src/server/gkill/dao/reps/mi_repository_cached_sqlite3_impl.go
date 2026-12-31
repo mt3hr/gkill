@@ -30,6 +30,8 @@ type miRepositoryCachedSQLite3Impl struct {
 	getBoardNamesStmt *sqllib.Stmt
 	// wordFTS はワード検索の候補を絞る索引（無ければ nil。word_search_fts.go）
 	wordFTS *wordSearchFTS
+	// duringRebuild は作り直しているあいだに足された行を覚える（write_through_during_rebuild.go）
+	duringRebuild writeThroughDuringRebuild[Mi]
 }
 
 func NewMiRepositoryCachedSQLite3Impl(ctx context.Context, miRep MiRepository, cacheDB *sqllib.DB, m *sync.RWMutex, dbName string) (MiRepository, error) {
@@ -1164,6 +1166,9 @@ func (m *miRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) error {
 		return nil
 	}
 
+	// ここから入れ直しが終わるまでに保存された記録は、下で読む行に入らないことがあるので覚えておく
+	defer m.duringRebuild.begin()()
+
 	query := &find.FindQuery{
 		UpdateCache:     false,
 		OnlyLatestData:  false,
@@ -1182,6 +1187,8 @@ func (m *miRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) error {
 
 	m.m.Lock()
 	defer m.m.Unlock()
+
+	allMis = m.duringRebuild.merge(allMis, func(mi Mi) (string, time.Time) { return mi.ID, mi.UpdateTime })
 
 	tx, err := m.cachedDB.BeginTx(ctx, nil)
 	if err != nil {
@@ -2519,6 +2526,7 @@ func (m *miRepositoryCachedSQLite3Impl) AddMiInfo(ctx context.Context, mi Mi) er
 		err = fmt.Errorf("error at insert in to mi %s: %w", mi.ID, err)
 		return err
 	}
+	m.duringRebuild.add(mi)
 	return nil
 }
 

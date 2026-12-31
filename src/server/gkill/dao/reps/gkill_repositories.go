@@ -1031,9 +1031,20 @@ func (g *GkillRepositories) UpdateCache(ctx context.Context) error {
 			if g.latestDataRepositoryAddresses == nil {
 				g.latestDataRepositoryAddresses = map[string]gkill_cache.LatestDataRepositoryAddress{}
 			}
+			notOvertaken := updatedLatestDataRepositoryAddresses[:0]
 			for _, updatedLatestDataRepositoryAddress := range updatedLatestDataRepositoryAddresses {
+				// 集めているあいだに新しいバージョンが保存されていたら、集めた古いほうで上書きしない（表にも書かない）。
+				// 保存した側が自分でアドレスを書き、次回の UpdateCache でも rep から計算し直される。
+				// 比べるのは表の精度に合わせて秒単位。同じ秒なら今までどおり書く
+				// （API が書いたアドレスは秒より細かい時刻を持つので、細かく比べると同じ記録を新しいと見なしてしまう）。
+				current, exist := g.latestDataRepositoryAddresses[updatedLatestDataRepositoryAddress.TargetID]
+				if exist && current.DataUpdateTime.Unix() > updatedLatestDataRepositoryAddress.DataUpdateTime.Unix() {
+					continue
+				}
 				g.latestDataRepositoryAddresses[updatedLatestDataRepositoryAddress.TargetID] = updatedLatestDataRepositoryAddress
+				notOvertaken = append(notOvertaken, updatedLatestDataRepositoryAddress)
 			}
+			updatedLatestDataRepositoryAddresses = notOvertaken
 		}()
 
 		if len(updatedLatestDataRepositoryAddresses) > 0 {

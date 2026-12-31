@@ -51,6 +51,8 @@ type miReKyouRepositoryCachedSQLite3Impl struct {
 	cachedDB          *sqllib.DB
 	m                 *sync.RWMutex
 	gkillRepositories *GkillRepositories
+	// duringRebuild は作り直しているあいだに足された行を覚える（write_through_during_rebuild.go）
+	duringRebuild writeThroughDuringRebuild[MiReKyou]
 }
 
 func NewMiReKyouRepositoryCachedSQLite3Impl(ctx context.Context, mirekyouRep MiReKyouRepository, gkillRepositories *GkillRepositories, cacheDB *sqllib.DB, m *sync.RWMutex, dbName string) (MiReKyouRepository, error) {
@@ -341,6 +343,9 @@ func (m *miReKyouRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) e
 		return nil
 	}
 
+	// ここから入れ直しが終わるまでに保存された記録は、下で読む行に入らないことがあるので覚えておく
+	defer m.duringRebuild.begin()()
+
 	// ターゲット解決前のデータをキャッシュする。
 	// ターゲットの存在確認は読み出しの都度行うため、対象が消えたMiReKyouも保持しておく。
 	var allMiReKyous []MiReKyou
@@ -357,6 +362,8 @@ func (m *miReKyouRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) e
 
 	m.m.Lock()
 	defer m.m.Unlock()
+
+	allMiReKyous = m.duringRebuild.merge(allMiReKyous, func(mirekyou MiReKyou) (string, time.Time) { return mirekyou.ID, mirekyou.UpdateTime })
 
 	tx, err := m.cachedDB.BeginTx(ctx, nil)
 	if err != nil {
@@ -607,6 +614,7 @@ func (m *miReKyouRepositoryCachedSQLite3Impl) AddMiReKyouInfo(ctx context.Contex
 		return err
 	}
 	isCommitted = true
+	m.duringRebuild.add(mirekyou)
 	return nil
 }
 
