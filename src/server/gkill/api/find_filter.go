@@ -367,6 +367,7 @@ func (f *FindFilter) findOneCondition(ctx context.Context, userID string, device
 		phaseTimer.Mark("timeis")
 	}
 
+	findKyouContext.mainQuery = tagPlan.narrowMainQuery(findQuery, findKyouContext.MatchTags)
 	gkillErr, err = f.findKyous(ctx, findKyouContext)
 	if err != nil {
 		err = fmt.Errorf("error at find kyous: %w", err)
@@ -1100,8 +1101,11 @@ func (f *FindFilter) findKyous(ctx context.Context, findCtx *FindKyouContext) ([
 	notWordsOnly := len(findCtx.ParsedFindQuery.Words) == 0 && len(notWords) != 0
 
 	mainQuery := findCtx.ParsedFindQuery
+	if findCtx.mainQuery != nil {
+		mainQuery = findCtx.mainQuery
+	}
 	if notWordsOnly {
-		copied := *findCtx.ParsedFindQuery
+		copied := *mainQuery
 		copied.NotWords = nil
 		mainQuery = &copied
 	}

@@ -82,7 +82,7 @@ handle_*.go は144ファイル（実装112 + テスト32）で、1ハンドラ1�
 
 | ファイル | 説明 |
 |---------|------|
-| `find_query.go` | `FindQuery` 構造体 — 検索条件（53フィールド: キーワード、日付範囲、タグ、データ型等。値がnullなら未使用）と、検索語の正規化 `WithNormalizedWords` |
+| `find_query.go` | `FindQuery` 構造体 — 検索条件（54フィールド: キーワード、日付範囲、タグ、データ型等。値がnullなら未使用）と、検索語の正規化 `WithNormalizedWords` |
 | `find_query_combination.go` | 条件の組み合わせ（`And` / `Or` / `Not`）の検査と、中の条件をたどる関数（ADR-0134） |
 | `find_query_legacy_json.go` | 旧形式（`use_*` フラグ入り）JSON を新形式へ書き換える移行ウォーカー |
 | `client_find_query_json.go` | `ParseClientFindQueryJSON` — 画面が保存した検索条件を読む（ADR-0119） |

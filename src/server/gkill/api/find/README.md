@@ -9,7 +9,7 @@ Kyou 検索に使用するクエリ構造体と列挙型を定義する。
 
 | ファイル | 説明 |
 |---------|------|
-| `find_query.go` | `FindQuery` 構造体 — 53 フィールドの検索条件とゲート判定ヘルパー |
+| `find_query.go` | `FindQuery` 構造体 — 54 フィールドの検索条件とゲート判定ヘルパー |
 | `find_query_combination.go` | 条件の組み合わせ（`And` / `Or` / `Not`）の検査と、中の条件をたどる `Walk()`、全体の期間 `OverallCalendarRange()`、中の条件も見る判定（ADR-0134） |
 | `find_query_legacy_json.go` | 旧形式（`use_*` フラグ入り）JSON を新形式へ書き換える移行ウォーカー |
 | `client_find_query_json.go` | `ParseClientFindQueryJSON` — 画面の列や設定に保存された条件を読む。入力した文字（`keywords` / `timeis_keywords`）を語と除外語へ分けて入れる（ADR-0119） |
@@ -28,7 +28,7 @@ Kyou 検索に使用するクエリ構造体と列挙型を定義する。
 
 ## FindQuery 構造体
 
-53 フィールドの検索条件構造体。フィルタグループの有効/無効は **値の null 判定** で表す:
+54 フィールドの検索条件構造体。フィルタグループの有効/無効は **値の null 判定** で表す:
 
 - `nil`（JSON では `null` またはキー欠落）= フィルタ未使用
 - 非nilの空スライス（JSON では `[]`）= フィルタ有効だが空指定

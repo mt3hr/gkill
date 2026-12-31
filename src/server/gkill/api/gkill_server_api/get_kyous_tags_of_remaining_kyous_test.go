@@ -147,7 +147,7 @@ func TestFindKyous_TagConditionsSameAsPickingOneByOne(t *testing.T) {
 }
 
 // setUpTagReadTest は、キャッシュを使う設定で、TagA を付けた記録とタグの無い記録を1件ずつ持つサーバを用意する。
-func setUpTagReadTest(t *testing.T) (repositories *reps.GkillRepositories, findKyous func(query find.FindQuery) ([]string, error)) {
+func setUpTagReadTest(t *testing.T) (repositories *reps.GkillRepositories, taggedID string, findKyous func(query find.FindQuery) ([]string, error)) {
 	t.Helper()
 	useCacheInMemory(t)
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
@@ -161,10 +161,10 @@ func setUpTagReadTest(t *testing.T) (repositories *reps.GkillRepositories, findK
 	if err != nil {
 		t.Fatalf("GetRepositories: %v", err)
 	}
-	taggedID := addTestKmemo(t, tsURL, sessionID, "タグの付いたメモ")
+	taggedID = addTestKmemo(t, tsURL, sessionID, "タグの付いたメモ")
 	addTestKmemo(t, tsURL, sessionID, "タグの無いメモ")
 	addTestTagTo(t, tsURL, sessionID, taggedID, "TagA")
-	return repositories, func(query find.FindQuery) ([]string, error) {
+	return repositories, taggedID, func(query find.FindQuery) ([]string, error) {
 		query.OnlyLatestData = true // usecase.GetKyous と同じ
 		kyous, gkillErrs, err := (&api.FindFilter{}).FindKyous(context.Background(), "admin", device, gkillAPI.GkillDAOManager, &query)
 		if err == nil && len(gkillErrs) != 0 {
@@ -181,7 +181,7 @@ func setUpTagReadTest(t *testing.T) (repositories *reps.GkillRepositories, findK
 // 本検索の後のタグの読み取りに失敗したら、検索もエラーにする。
 // 捨てると、タグの付いた記録まで「タグなし」として、エラーも出ずに返る。
 func TestFindKyous_TagReadAfterMainSearchFails(t *testing.T) {
-	repositories, findKyous := setUpTagReadTest(t)
+	repositories, _, findKyous := setUpTagReadTest(t)
 	query := find.FindQuery{Tags: []string{api.NoTags}}
 	if ids, err := findKyous(query); err != nil || len(ids) != 1 {
 		t.Fatalf("タグの表を消す前: %d件 err = %v, want 1件（テストの前提が崩れている）", len(ids), err)
@@ -207,7 +207,7 @@ func (r findTagsCountingRep) FindTags(ctx context.Context, query *find.FindQuery
 
 // 記録のタグと打刻のタグの両方が全部のタグを使う検索でも、読むのは1回だけ。
 func TestFindKyous_ReadsAllTagsOnceForKyousAndTimeIs(t *testing.T) {
-	repositories, findKyous := setUpTagReadTest(t)
+	repositories, _, findKyous := setUpTagReadTest(t)
 	count := 0
 	for i, rep := range repositories.TagReps {
 		repositories.TagReps[i] = findTagsCountingRep{rep, &count}
@@ -221,6 +221,43 @@ func TestFindKyous_ReadsAllTagsOnceForKyousAndTimeIs(t *testing.T) {
 	}
 	if want := len(repositories.TagReps); count != want {
 		t.Errorf("FindTags を%d回呼んだ, want %d回（rep ごとに1回）", count, want)
+	}
+}
+
+// idsRecordingRep は、本検索が渡した IDs を覚える rep。
+type idsRecordingRep struct {
+	reps.Repository
+	ids *[][]string
+}
+
+func (r idsRecordingRep) FindKyous(ctx context.Context, query *find.FindQuery) (map[string][]reps.Kyou, error) {
+	*r.ids = append(*r.ids, query.IDs)
+	return r.Repository.FindKyous(ctx, query)
+}
+
+// 少ないタグだけで絞る検索では、本検索がタグの付いた記録だけを調べる。全部を調べても結果は同じなので、渡した条件で確かめる。
+func TestFindKyous_SearchesOnlyTaggedKyous(t *testing.T) {
+	repositories, taggedID, findKyous := setUpTagReadTest(t)
+	passedIDs := [][]string{}
+	repositories.Reps[0] = idsRecordingRep{repositories.Reps[0], &passedIDs}
+	for _, tt := range []struct {
+		tag  string
+		want []string
+	}{
+		{"TagA", []string{taggedID}},
+		{"使っていない名前", []string{}},
+	} {
+		passedIDs = nil
+		ids, err := findKyous(find.FindQuery{Tags: []string{tt.tag}})
+		if err != nil {
+			t.Fatalf("%s: FindKyous: %v", tt.tag, err)
+		}
+		if !slices.Equal(ids, tt.want) {
+			t.Errorf("%s: 結果 = %v, want %v", tt.tag, ids, tt.want)
+		}
+		if len(passedIDs) != 1 || passedIDs[0] == nil || !slices.Equal(passedIDs[0], tt.want) {
+			t.Errorf("%s: 本検索に渡した IDs = %#v, want %v を1回", tt.tag, passedIDs, tt.want)
+		}
 	}
 }
 

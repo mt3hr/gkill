@@ -40,6 +40,10 @@ type FindKyouContext struct {
 	parallelGkillErrs []*message.GkillError
 	repStat           *reps.FindKyousStat
 
+	// mainQuery は、本検索へ渡す条件（tagCollectionPlan.narrowMainQuery）。
+	// nil なら ParsedFindQuery をそのまま渡す（テストが FindKyouContext を直に組む経路）。
+	mainQuery *find.FindQuery
+
 	// phaseTimer は FindKyous の処理ごとの所要時間（find_kyous_stat.go）。
 	// テストが FindKyouContext を直に組むときは nil のままでよい（Mark は nil で何もしない）。
 	phaseTimer *SearchPhaseTimer

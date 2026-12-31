@@ -121,6 +121,50 @@ func TestGitCommitLogLocalDirFindKyousIDsSemantics(t *testing.T) {
 	}
 }
 
+// どのブランチからもたどれなくなったコミットは、ID を指定した検索でだけ返す。
+//
+// タグで絞る検索は、タグの付け先を IDs に入れて調べる。付け先が1件だけのときに ID の指定と同じ近道を使うと、
+// amend で消えたコミットに付いたタグの検索が、付け先の数によって0件になったり1件になったりする。
+func TestGitCommitLogLocalDirFindKyous_CommitNotReachableFromBranches(t *testing.T) {
+	ctx := context.Background()
+	rep, firstHash, amendedHash := newTempGitCommitLogRepo(t)
+	dir, err := rep.GetPath(ctx, "")
+	if err != nil {
+		t.Fatalf("GetPath failed: %v", err)
+	}
+	gitRep, err := git.PlainOpen(dir)
+	if err != nil {
+		t.Fatalf("git.PlainOpen failed: %v", err)
+	}
+	worktree, err := gitRep.Worktree()
+	if err != nil {
+		t.Fatalf("Worktree failed: %v", err)
+	}
+	signature := &object.Signature{Name: "test_user", Email: "test_user@example.com", When: gitCommitLogSecondTime()}
+	if _, err := worktree.Commit("amended", &git.CommitOptions{Amend: true, Author: signature, Committer: signature}); err != nil {
+		t.Fatalf("amend failed: %v", err)
+	}
+
+	for _, tt := range []struct {
+		name  string
+		query find.FindQuery
+		want  int
+	}{
+		{"ID を指定した", find.FindQuery{IDs: []string{amendedHash}}, 1},
+		{"タグの付け先が、消えたコミットの1件", find.FindQuery{IDs: []string{amendedHash}, IsIDsNarrowedByTags: true}, 0},
+		{"タグの付け先が、残っているコミットの1件", find.FindQuery{IDs: []string{firstHash}, IsIDsNarrowedByTags: true}, 1},
+		{"タグの付け先が2件", find.FindQuery{IDs: []string{firstHash, amendedHash}, IsIDsNarrowedByTags: true}, 1},
+	} {
+		kyous, err := rep.FindKyous(ctx, &tt.query)
+		if err != nil {
+			t.Fatalf("%s: FindKyous failed: %v", tt.name, err)
+		}
+		if got := countGitCommitLogKyous(kyous); got != tt.want {
+			t.Errorf("%s: %d件, want %d件", tt.name, got, tt.want)
+		}
+	}
+}
+
 // FindGitCommitLog も、IDs の意味は FindKyous と同じ。
 //
 // 非nil空のとき全コミットを返していたので、結果が0件の共有ページ（ログイン不要）を、git のキャッシュを

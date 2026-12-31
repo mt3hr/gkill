@@ -110,6 +110,15 @@ type FindQuery struct {
 	// JSONには出しません（クライアントから指定させる項目ではないため）。
 	WordsSkipIDMatch bool `json:"-"`
 
+	// IsIDsNarrowedByTags は、IDs が ID の指定ではなく、タグの付け先に狭めたもの（api の narrowMainQuery）であることを示します。
+	//
+	// git を直接読む rep は、IDs が1件ならそのコミットから読み始めるので、どのブランチからもたどれなくなった
+	// コミット（amend や rebase の前のもの）も返します。ID を指定した検索ではそれでよいのですが、タグの検索は
+	// ブランチからたどれるものだけを返すので、このフラグが立っているときは近道を使いません。
+	//
+	// JSONには出しません（クライアントから指定させる項目ではないため）。
+	IsIDsNarrowedByTags bool `json:"-"`
+
 	// RepSelectionDataTypes は検索するrepを「この data_type を出しうるもの」に絞ることを指示します。
 	//
 	// MCP の gkill_get_kyous の data_types（エンティティ名を検索結果の data_type へ展開済み）を載せます。

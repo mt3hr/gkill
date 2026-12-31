@@ -97,7 +97,7 @@ func (g *gitCommitLogRepositoryLocalImpl) FindKyous(ctx context.Context, query *
 	kyous := map[string][]Kyou{}
 
 	var logs object.CommitIter
-	if len(query.IDs) == 1 {
+	if canStartFromSpecifiedCommit(query) {
 		logs, err = g.gitrep.Log(&git.LogOptions{From: plumbing.NewHash((query.IDs)[0])})
 		if err != nil {
 			// IDがこのリポジトリに無いだけでもLogはエラーを返すため、
@@ -176,6 +176,12 @@ loop:
 		}
 	}
 	return kyous, nil
+}
+
+// canStartFromSpecifiedCommit は、履歴の先頭からではなく、IDs で指定された1件のコミットから読み始めてよいかを返す。
+// 速いが、どのブランチからもたどれないコミットも返る（find.FindQuery.IsIDsNarrowedByTags を参照）。
+func canStartFromSpecifiedCommit(query *find.FindQuery) bool {
+	return len(query.IDs) == 1 && !query.IsIDsNarrowedByTags
 }
 
 // hasCommit は id のコミットがこのリポジトリに在るかを、履歴を歩かずに答える。
@@ -355,7 +361,7 @@ func (g *gitCommitLogRepositoryLocalImpl) FindGitCommitLog(ctx context.Context, 
 	// Phase 1: フィルタに一致するコミットを収集（StatsContextなし）
 	var matchedCommits []*object.Commit
 	var logs object.CommitIter
-	if len(query.IDs) == 1 {
+	if canStartFromSpecifiedCommit(query) {
 		logs, err = g.gitrep.Log(&git.LogOptions{From: plumbing.NewHash((query.IDs)[0])})
 		if err != nil {
 			// IDがこのリポジトリに無いだけでもLogはエラーを返すため、
