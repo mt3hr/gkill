@@ -300,12 +300,7 @@ WHERE
 				continue
 			}
 
-			match := true
-			if query.HasWordFilter() {
-				match = find_word.MatchLoweredWords(findWordTextOfIDFKyou(ctx, idf.TargetFile, filename), findWordIDOf(query, idf.ID), words, notWords, query.WordsAnd)
-			}
-
-			if match {
+			if idfKyouMatchesWords(ctx, query, idf.TargetFile, filename, idf.ID, words, notWords) {
 				kyou := Kyou{}
 				kyou.IsDeleted = idf.IsDeleted
 				kyou.ID = idf.ID
@@ -1010,12 +1005,7 @@ WHERE
 				return nil, err
 			}
 
-			match := true
-			if query.HasWordFilter() {
-				match = find_word.MatchLoweredWords(findWordTextOfIDFKyou(ctx, idf.TargetFile, filename), findWordIDOf(query, idf.ID), words, notWords, query.WordsAnd)
-			}
-
-			if match {
+			if idfKyouMatchesWords(ctx, query, idf.TargetFile, filename, idf.ID, words, notWords) {
 				idfKyous = append(idfKyous, idf)
 			}
 		}

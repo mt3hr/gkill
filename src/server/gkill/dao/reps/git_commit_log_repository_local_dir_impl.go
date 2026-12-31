@@ -140,7 +140,8 @@ loop:
 				}
 			}
 
-			if query.HasWordFilter() {
+			// 語も除外語も無ければ必ず一致するので、判定しない（空の一覧も「無い」に含む）
+			if isWordFilterEnabled(query) {
 				words := find_word.LowerWords(query.Words)
 				notWords := find_word.LowerWords(query.NotWords)
 				findWordText := findWordTextOfGitCommit(commit.Message)
@@ -405,7 +406,8 @@ loop:
 				}
 			}
 
-			if query.HasWordFilter() {
+			// 語も除外語も無ければ必ず一致するので、判定しない（空の一覧も「無い」に含む）
+			if isWordFilterEnabled(query) {
 				words := find_word.LowerWords(query.Words)
 				notWords := find_word.LowerWords(query.NotWords)
 				findWordText := findWordTextOfGitCommit(commit.Message)

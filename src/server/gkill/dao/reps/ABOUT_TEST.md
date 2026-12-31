@@ -76,6 +76,7 @@ SQLite3 を持たず、ローカルの git リポジトリや GPX ファイル�
 | `plugin_repository_impl_test.go` | プラグインのサブプロセス管理（後述）と、検索失敗をエラーではなく警告として返す処理。`GetRepNames`（`get_rep_name` の `rep_names`）が null なら manifest の1つ、申告名は空と重複を除いて TTL 内はキャッシュから答え、失敗してもエラーにせず前回値か manifest 名を代わりに使うこと |
 | `find_warnings_test.go` | 検索中の警告コレクタ（収集、コレクタ未設定時の無害さ、並行追加） |
 | `find_word_match_test.go` | キーワード検索の対象テキスト組み立て（判定本体は `api/find_word/match_words_test.go`）。IDF のファイル本文のスキャンと絶対パスを検索対象に含めないこと、git のコミットIDをテキストに連結せず ID 前方一致で引くこと（7文字以上の語だけ。7文字未満の語はコミットIDを見ない。[ADR-0114](../../../../../documents/adr/0114-word-filter-id-prefix-needs-seven-chars.md)）、`WordsSkipIDMatch` で ID の一致判定をしないこと |
+| `find_word_match_skip_body_test.go` | IDF のワード検索で、答えが先に決まるときはファイルの本文（.md / .txt）を読まないこと（`idfKyouMatchesWords`）と、それで結果が変わらないこと。必ず本文まで読む以前の判定をテストに残し、語・除外語・AND/OR・ID を見るか・nil と `[]` の全組み合わせで、元の rep とキャッシュ rep の `FindKyous` / `FindIDFKyou` の4つを比べる（名前だけ・本文だけ・名前と本文の境目をまたぐ語・読めないファイルを含む）。語が空の検索と、除外語だけの検索の本検索では1つも開かず、開くファイルも1回の検索で1度だけ。場所が空の行の扱い（飛ばす／エラー）と、別の rep を指す記録でどちらのフォルダの本文を読むかが前と同じこと。git の作業フォルダを直接読む rep も、以前の判定と全組み合わせで比べる |
 | `cached_find_only_latest_test.go` | 「最新版のみ」指定がキャッシュ実装でも非キャッシュ実装と同じように働くこと（Nlog / KC / TimeIs） |
 | `get_kyou_latest_version_test.go` | 単体取得が最新版を返すこと |
 | `repositories_id_chunk_test.go` | IDリストの分割（`findChunkedByIDs`）。SQLite のバインド変数上限を超えると**エラーが立たないまま0件**になるので、上限またぎを実データ寸法で確かめる |

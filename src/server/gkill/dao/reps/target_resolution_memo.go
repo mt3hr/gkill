@@ -239,9 +239,10 @@ func resolveMiReKyouWordMatchTargetIDs(ctx context.Context, dataReps Repositorie
 	return findNarrowedWordMatchTargetIDs(ctx, dataReps, query, targetIDs)
 }
 
-// isWordFilterEnabled はワード委譲検索が要るかを返す。
-// ReKyou/MiReKyouの3実装で同じ判定をするのでここに置く。
-// （nilは未使用、非nil空は語なし=委譲不要なので、実質len判定だけで足りる）
+// isWordFilterEnabled は、語か除外語が1つでもあるか（判定しないと答えが決まらないか）を返す。
+// ReKyou/MiReKyouの3実装のワード委譲検索と、git・プラグインの索引を1行ずつ調べる検索で使う
+// （IDF は idfKyouMatchesWords が、小文字にした語の一覧の長さで同じ判定をする）。
+// 「語の欄を使っているか」を見る FindQuery.HasWordFilter とは違う（あちらは空の一覧でも true）。
 func isWordFilterEnabled(query *find.FindQuery) bool {
 	return len(query.Words) > 0 || len(query.NotWords) > 0
 }

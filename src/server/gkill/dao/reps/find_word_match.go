@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/find"
+	"github.com/mt3hr/gkill/src/server/gkill/api/find_word"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 )
 
@@ -32,6 +33,61 @@ func findWordIDOf(query *find.FindQuery, id string) string {
 	return strings.ToLower(id)
 }
 
+// onIDFFileBodyRead はテストがファイルの本文を読みに行った回数を数えるためのフック。本番では nil。
+var onIDFFileBodyRead func(path string)
+
+// idfKyouMatchesWords は、IDFKyou がワード検索の条件（語と除外語）を満たすかを返します。
+//
+// 判定の規則は find_word.MatchLoweredWords のとおりで、読まなくても答えが決まるときだけ、
+// ファイルの本文（.md / .txt）を読まずに答えます。語の欄を空にした検索や、除外語だけの検索の本検索
+// （find_filter.go が除外語を外して全体を取る）でも、対象の全ファイルを開いていたためです。
+//
+// 本文は相対パスの後ろに続けて判定するので、読んでも「含む語」が増えるだけで、減ることはありません。
+// そのため次の3つは、本文が何であっても答えが変わりません。
+//   - 語も除外語も無い → 満たす
+//   - 相対パスが除外語を含む → 満たさない
+//   - 除外語が無く、相対パスと ID だけで語の条件を満たす → 満たす
+//
+// absolutePath は本文を読むためだけに使います（findWordTextOfIDFKyou を参照）。
+// loweredWords・loweredNotWords には query.Words・query.NotWords を find_word.LowerWords に通したものを渡します。
+// 行ごとに作り直さないよう、呼び出し側が1回の検索につき1度だけ作ります。
+func idfKyouMatchesWords(ctx context.Context, query *find.FindQuery, targetFile string, absolutePath string, id string, loweredWords []string, loweredNotWords []string) bool {
+	if len(loweredWords) == 0 && len(loweredNotWords) == 0 {
+		return true
+	}
+
+	// 除外語だけを渡しているので、false なら相対パスが除外語を含んでいる
+	loweredTargetFile := strings.ToLower(targetFile)
+	if !find_word.MatchLoweredWords(loweredTargetFile, "", nil, loweredNotWords, false) {
+		return false
+	}
+
+	// こちらは語だけ。除外語があるときは、本文に除外語が無いことまで確かめないと答えが決まらない
+	loweredID := findWordIDOf(query, id)
+	matchesWithoutBody := find_word.MatchLoweredWords(loweredTargetFile, loweredID, loweredWords, nil, query.WordsAnd)
+	if matchesWithoutBody && len(loweredNotWords) == 0 {
+		return true
+	}
+	if !hasIDFWordSearchBody(targetFile, absolutePath) {
+		return matchesWithoutBody
+	}
+
+	return find_word.MatchLoweredWords(findWordTextOfIDFKyou(ctx, targetFile, absolutePath), loweredID, loweredWords, loweredNotWords, query.WordsAnd)
+}
+
+// hasIDFWordSearchBody は、本文もワード検索の対象になるファイルかを返します（.md / .txt だけ）。
+func hasIDFWordSearchBody(targetFile string, absolutePath string) bool {
+	if absolutePath == "" {
+		return false
+	}
+	switch strings.ToLower(filepath.Ext(targetFile)) {
+	case ".md", ".txt":
+		return true
+	default:
+		return false
+	}
+}
+
 // findWordTextOfIDFKyou はIDFKyouのキーワード検索対象テキストを小文字で組み立てます。
 //
 // 対象はrep内の相対パス（targetFile）と、拡張子が .md / .txt のときはその本文です。
@@ -44,15 +100,13 @@ func findWordIDOf(query *find.FindQuery, id string) string {
 func findWordTextOfIDFKyou(ctx context.Context, targetFile string, absolutePath string) string {
 	text := strings.ToLower(targetFile)
 
-	switch strings.ToLower(filepath.Ext(targetFile)) {
-	case ".md", ".txt":
-	default:
-		return text
-	}
-	if absolutePath == "" {
+	if !hasIDFWordSearchBody(targetFile, absolutePath) {
 		return text
 	}
 
+	if onIDFFileBodyRead != nil {
+		onIDFFileBodyRead(absolutePath)
+	}
 	file, err := os.OpenFile(absolutePath, os.O_RDONLY, os.ModePerm)
 	if err != nil {
 		slog.Log(ctx, gkill_log.Debug, "error at open file for find word", "file", absolutePath, "error", fmt.Sprintf("%q", err))

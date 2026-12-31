@@ -315,7 +315,7 @@ SQLite3 をバックエンドとし、4層のアーキテクチャで構成さ�
 | `update_cache_stat.go` | `UpdateCache` の rep 単位の所要時間の集計と遅い rep のログ出し |
 | `rep_load_failures.go` | 構築時に読み込めなかった rep の記録（警告メッセージへ載る。パスは入れない） |
 | `find_warnings.go` | 検索中に起きた「致命的ではない欠落」（プラグイン失敗等）を context 経由で集める |
-| `find_word_match.go` | キーワード検索の対象テキストの組み立て（IDF の本文・git のコミットメッセージ。判定本体は `api/find_word`） |
+| `find_word_match.go` | キーワード検索の対象テキストの組み立て（IDF の本文・git のコミットメッセージ。判定本体は `api/find_word`）。IDF は、本文を読まなくても答えが決まるときはファイルを開かない（`idfKyouMatchesWords`） |
 | `find_kyous_stat.go` | 検索の rep 単位の所要時間の集計と、遅い rep のログ出し |
 | `latest_data_address_generation.go` | 最新版アドレス表への書き込みの回数（世代）を数える |
 | `row_string_interner.go` | 1回の検索で読む行の、同じ値の文字列を1つにまとめる（メモリの節約） |
