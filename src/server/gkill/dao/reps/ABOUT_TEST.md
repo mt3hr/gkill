@@ -50,7 +50,7 @@ SQLite3 を持たず、ローカルの git リポジトリや GPX ファイル�
 | `re_kyou_cached_deadlock_test.go` | 共有RWMutexの再帰RLockによる検索恒久ハングの回帰テスト |
 | `git_commit_log_cached_nested_pool_test.go` | gitキャッシュビルド中フォールバックのネスト並列プール枯渇と isCacheBuilding データ競合の回帰テスト |
 | `mi_re_kyou_cached_nested_pool_test.go` | MiReKyou キャッシュのネスト並列プール枯渇の回帰テスト（`git_commit_log_cached_nested_pool_test.go` と同種） |
-| `gkill_repositories_test.go` | 最新版アドレスキャッシュの排他制御（後述）と、`GetAllRepNames` が `RepNamesProvider` の申告名を全部並べること（1リーフが複数の名前を返しても集約が詰まらない） |
+| `gkill_repositories_test.go` | 最新版アドレスキャッシュの排他制御（後述）と、`GetAllRepNames` が `RepNamesProvider` の申告名を全部並べること（1リーフが複数の名前を返しても集約が詰まらない）・プラグインの返事を待つあいだ共有の処理枠を使わないこと |
 | `repositories_get_kyou_histories_cache_test.go` | `/api/get_kyou`（update_time 指定なし）の実体 `GetKyouHistoriesByRepName` の回帰。rep 名の指定が無いときは `UnWrap()` せずキャッシュ rep の `GetKyouHistories` を呼ぶこと（取り除くと leaf 数百本に毎回問い合わせて、取り直しが十数秒になる。ADR-0218） |
 | `target_resolution_memo_test.go` | ReKyou/MiReKyou ワード委譲検索のターゲット解決。実データrepへの委譲が参照先IDに絞られること（利用者の IDs とは共通部分を取る・参照先0件なら委譲しない）、ReKyou → MiReKyou の経路は絞らずメモで1回にまとめること、メモの集合を書き換えないこと（ADR-0115） |
 | `reps/find_kyous_stat_test.go` | 検索中の rep ごとの所要時間の集計（`FindKyousStat`）。外側の集計を使い回すこと、遅い順に上限つきで並べること、閾値未満と集計の無い context では何もしないこと |

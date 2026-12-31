@@ -37,7 +37,7 @@
 
 同種の罠がもう1つある: 共有 `RWMutex` の**再帰 RLock**。cached の複合メソッドが外側でロックを取ったまま内側の単体メソッドを呼ぶと、間に Writer が並んだ瞬間に恒久ハングする（`c91a3456`）。「cached 複合メソッドは外側ロックを取らない」「集約 ReKyou は cached `FindKyous` を呼ばない」も同じ理由で守る。
 
-プラグイン rep は `Repositories` のファンアウトでスロットを取らない（`goForRep`）。プラグインのロック待ちで検索全体が止まらないようにするため。
+プラグイン rep は `Repositories` のファンアウトと `GetAllRepNames` でスロットを取らない（`goForRep`）。プラグインのロック待ちで検索全体が止まらないようにするため。
 
 ## Evidence
 

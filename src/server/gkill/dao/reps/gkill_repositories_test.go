@@ -11,6 +11,8 @@ import (
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/find"
 	gkill_cache "github.com/mt3hr/gkill/src/server/gkill/dao/reps/cache"
+	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
+	"github.com/mt3hr/gkill/src/server/gkill/main/common/threads"
 )
 
 // GkillRepositoriesはユーザ+デバイス単位で共有され、
@@ -382,5 +384,56 @@ func TestGkillRepositoriesGetAllRepNames_IncludesDeclaredRepNames(t *testing.T) 
 	want := []string{"repo-alpha", "repo-beta", "repo-eta"}
 	if !slices.Equal(got, want) {
 		t.Errorf("GetAllRepNames = %v, want %v（申告名を全部・manifest名は入れない・同名は1つ）", got, want)
+	}
+}
+
+// waitingPluginStubRep は、release を閉じるまで rep 名を返さないプラグイン。
+type waitingPluginStubRep struct {
+	PluginRepository
+	started chan struct{}
+	release chan struct{}
+}
+
+func (s *waitingPluginStubRep) UnWrap() ([]Repository, error) { return []Repository{s}, nil }
+func (s *waitingPluginStubRep) GetRepNames(_ context.Context) ([]string, error) {
+	close(s.started)
+	<-s.release
+	return []string{"repo-alpha"}, nil
+}
+
+// GetAllRepNames が、プラグインの返事を待つあいだ共有の処理枠（threads）を使わないこと。
+// 使うと、返事の遅いプラグインの数だけ、ほかの検索が使える枠が減る。
+func TestGkillRepositoriesGetAllRepNames_DoesNotHoldThreadSlotWhileWaitingForPlugin(t *testing.T) {
+	plugin := &waitingPluginStubRep{started: make(chan struct{}), release: make(chan struct{})}
+	repositories := &GkillRepositories{Reps: Repositories{plugin}}
+
+	type result struct {
+		names []string
+		err   error
+	}
+	done := make(chan result, 1)
+	go func() {
+		names, err := repositories.GetAllRepNames(context.Background())
+		done <- result{names, err}
+	}()
+	<-plugin.started
+
+	// 枠を全部取れれば、プラグインを待つ処理は枠を使っていない
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	slots := max(gkill_options.GoroutinePool, 1)
+	for i := range slots {
+		release, err := threads.Acquire(ctx)
+		if err != nil {
+			t.Errorf("%d個の枠のうち%d個しか空いていない: %v", slots, i, err)
+			break
+		}
+		defer release()
+	}
+
+	close(plugin.release)
+	got := <-done
+	if got.err != nil || !slices.Equal(got.names, []string{"repo-alpha"}) {
+		t.Errorf("GetAllRepNames = %v, %v", got.names, got.err)
 	}
 }

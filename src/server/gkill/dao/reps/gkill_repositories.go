@@ -1722,7 +1722,7 @@ func (g *GkillRepositories) GetAllRepNames(ctx context.Context) ([]string, error
 
 	// 並列処理
 	for _, rep := range repImpls {
-		err := threads.Go(ctx, wg, func() {
+		err := goForRep(ctx, wg, rep, func() {
 			names, err := RepNamesOf(ctx, rep)
 			if err != nil {
 				errch <- err
