@@ -74,13 +74,6 @@ CREATE TABLE IF NOT EXISTS ` + sqlite3impl.QuoteIdent(latestDataRepositoryAddres
 	gkill_log.LogSQL(ctx, sql)
 	_, err = stmt.ExecContext(ctx)
 	if err != nil {
-		err = fmt.Errorf("error at create LATEST_DATA_REPOSITORY_ADDRESS table: %w", err)
-		return nil, err
-	}
-
-	gkill_log.LogSQL(ctx, sql)
-	_, err = stmt.ExecContext(ctx)
-	if err != nil {
 		err = fmt.Errorf("error at create %s table: %w", latestDataRepositoryAddress.tableName, err)
 		return nil, err
 	}
@@ -423,14 +416,17 @@ LIMIT ?
 	return latestDataRepositoryAddresses, nil
 }
 
+// AddOrUpdateLatestDataRepositoryAddress は1件を書く。同じ TARGET_ID の行があれば全部の列を置き換える。
+//
+// 行が新しくなるかどうかは比べない（DATA_UPDATE_TIME_UNIX が古い値でも上書きする）。
+// 新しいものだけを書くかどうかは呼び出し側が決める。
+//
+// DO UPDATE の SET には TARGET_ID 以外の全部の列を書く。書き忘れた列はエラーも出ずに前の値のまま残る。
+// ON CONFLICT(TARGET_ID) は表の PRIMARY KEY(TARGET_ID) を使う（無い表では SQL の準備がエラーになる）。
 func (l *latestDataRepositoryAddressSQLite3Impl) AddOrUpdateLatestDataRepositoryAddress(ctx context.Context, latestDataRepositoryAddress LatestDataRepositoryAddress) (bool, error) {
 	l.m.Lock()
 	defer l.m.Unlock()
-	deleteSQL := `
-DELETE FROM ` + sqlite3impl.QuoteIdent(l.tableName) + `
-WHERE TARGET_ID = ?`
-
-	insertSQL := `
+	upsertSQL := `
 INSERT INTO ` + sqlite3impl.QuoteIdent(l.tableName) + ` (
   IS_DELETED,
   TARGET_ID,
@@ -446,45 +442,27 @@ INSERT INTO ` + sqlite3impl.QuoteIdent(l.tableName) + ` (
   ?,
   ?
 )
+ON CONFLICT(TARGET_ID) DO UPDATE SET
+  IS_DELETED = excluded.IS_DELETED,
+  TARGET_ID_IN_DATA = excluded.TARGET_ID_IN_DATA,
+  LATEST_DATA_REPOSITORY_NAME = excluded.LATEST_DATA_REPOSITORY_NAME,
+  DATA_UPDATE_TIME_UNIX = excluded.DATA_UPDATE_TIME_UNIX,
+  LATEST_DATA_REPOSITORY_ADDRESS_UPDATED_TIME_UNIX = excluded.LATEST_DATA_REPOSITORY_ADDRESS_UPDATED_TIME_UNIX
 `
-
-	gkill_log.LogSQL(ctx, deleteSQL)
-	deleteStmt, err := l.db.PrepareContext(ctx, deleteSQL)
+	gkill_log.LogSQL(ctx, upsertSQL)
+	stmt, err := l.db.PrepareContext(ctx, upsertSQL)
 	if err != nil {
-		err = fmt.Errorf("error at add or update latest data repoisitory address delete sql: %w", err)
+		err = fmt.Errorf("error at add or update latest data repository address sql: %w", err)
 		return false, err
 	}
 	defer func() {
-		err := deleteStmt.Close()
+		err := stmt.Close()
 		if err != nil {
 			slog.Log(context.Background(), gkill_log.Debug, "error at defer close statement", "error", fmt.Sprintf("%q", err))
 		}
 	}()
 
-	deleteQueryArgs := []any{
-		latestDataRepositoryAddress.TargetID,
-	}
-	gkill_log.LogSQLQuery(ctx, deleteSQL, deleteQueryArgs)
-	_, err = deleteStmt.ExecContext(ctx, deleteQueryArgs...)
-	if err != nil {
-		err = fmt.Errorf("error at query :%w", err)
-		return false, err
-	}
-
-	gkill_log.LogSQL(ctx, insertSQL)
-	insertStmt, err := l.db.PrepareContext(ctx, insertSQL)
-	if err != nil {
-		err = fmt.Errorf("error at add or update latest data repoisitory insert address sql: %w", err)
-		return false, err
-	}
-	defer func() {
-		err := insertStmt.Close()
-		if err != nil {
-			slog.Log(context.Background(), gkill_log.Debug, "error at defer close statement", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-
-	insertQueryArgs := []any{
+	queryArgs := []any{
 		latestDataRepositoryAddress.IsDeleted,
 		latestDataRepositoryAddress.TargetID,
 		latestDataRepositoryAddress.TargetIDInData,
@@ -492,8 +470,8 @@ INSERT INTO ` + sqlite3impl.QuoteIdent(l.tableName) + ` (
 		latestDataRepositoryAddress.DataUpdateTime.Unix(),
 		latestDataRepositoryAddress.LatestDataRepositoryAddressUpdatedTime.Unix(),
 	}
-	gkill_log.LogSQLQuery(ctx, insertSQL, insertQueryArgs)
-	_, err = insertStmt.ExecContext(ctx, insertQueryArgs...)
+	gkill_log.LogSQLQuery(ctx, upsertSQL, queryArgs)
+	_, err = stmt.ExecContext(ctx, queryArgs...)
 	if err != nil {
 		err = fmt.Errorf("error at query :%w", err)
 		return false, err
@@ -501,6 +479,10 @@ INSERT INTO ` + sqlite3impl.QuoteIdent(l.tableName) + ` (
 	return true, nil
 }
 
+// AddOrUpdateLatestDataRepositoryAddresses は複数件を1つのトランザクションで書く。
+// 1件ごとの書き方は AddOrUpdateLatestDataRepositoryAddress と同じで、同じ TARGET_ID が2回あれば後のものが残る。
+//
+// VALUES を並べて1文にまとめない（1行ずつ実行するより遅い。ADR-0801）。
 func (l *latestDataRepositoryAddressSQLite3Impl) AddOrUpdateLatestDataRepositoryAddresses(ctx context.Context, latestDataRepositoryAddresses []LatestDataRepositoryAddress) (bool, error) {
 	l.m.Lock()
 	defer l.m.Unlock()
@@ -521,23 +503,7 @@ func (l *latestDataRepositoryAddressSQLite3Impl) AddOrUpdateLatestDataRepository
 		}
 	}()
 
-	deleteSQL := `
-DELETE FROM ` + sqlite3impl.QuoteIdent(l.tableName) + `
-WHERE TARGET_ID = ?`
-
-	deleteStmt, err := tx.PrepareContext(ctx, deleteSQL)
-	if err != nil {
-		err = fmt.Errorf("error at add or update latest data repoisitory address delete sql: %w", err)
-		return false, err
-	}
-	defer func() {
-		err := deleteStmt.Close()
-		if err != nil {
-			slog.Log(context.Background(), gkill_log.Debug, "error at defer close statement", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-
-	insertSQL := `
+	upsertSQL := `
 INSERT INTO ` + sqlite3impl.QuoteIdent(l.tableName) + ` (
   IS_DELETED,
   TARGET_ID,
@@ -553,51 +519,39 @@ INSERT INTO ` + sqlite3impl.QuoteIdent(l.tableName) + ` (
   ?,
   ?
 )
+ON CONFLICT(TARGET_ID) DO UPDATE SET
+  IS_DELETED = excluded.IS_DELETED,
+  TARGET_ID_IN_DATA = excluded.TARGET_ID_IN_DATA,
+  LATEST_DATA_REPOSITORY_NAME = excluded.LATEST_DATA_REPOSITORY_NAME,
+  DATA_UPDATE_TIME_UNIX = excluded.DATA_UPDATE_TIME_UNIX,
+  LATEST_DATA_REPOSITORY_ADDRESS_UPDATED_TIME_UNIX = excluded.LATEST_DATA_REPOSITORY_ADDRESS_UPDATED_TIME_UNIX
 `
-	insertStmt, err := tx.PrepareContext(ctx, insertSQL)
+	gkill_log.LogSQL(ctx, upsertSQL)
+	stmt, err := tx.PrepareContext(ctx, upsertSQL)
 	if err != nil {
-		err = fmt.Errorf("error at add or update latest data repoisitory address insert sql: %w", err)
+		err = fmt.Errorf("error at add or update latest data repository addresses sql: %w", err)
 		return false, err
 	}
 	defer func() {
-		err := insertStmt.Close()
+		err := stmt.Close()
 		if err != nil {
 			slog.Log(context.Background(), gkill_log.Debug, "error at defer close statement", "error", fmt.Sprintf("%q", err))
 		}
 	}()
 
 	for _, latestDataRepositoryAddress := range latestDataRepositoryAddresses {
-		_, err := func() (bool, error) {
-			gkill_log.LogSQL(ctx, deleteSQL)
-			deleteQueryArgs := []any{
-				latestDataRepositoryAddress.TargetID,
-			}
-			gkill_log.LogSQLQuery(ctx, deleteSQL, deleteQueryArgs)
-			_, err = deleteStmt.ExecContext(ctx, deleteQueryArgs...)
-			if err != nil {
-				err = fmt.Errorf("error at query :%w", err)
-				return false, err
-			}
-
-			gkill_log.LogSQL(ctx, insertSQL)
-			insertQueryArgs := []any{
-				latestDataRepositoryAddress.IsDeleted,
-				latestDataRepositoryAddress.TargetID,
-				latestDataRepositoryAddress.TargetIDInData,
-				latestDataRepositoryAddress.LatestDataRepositoryName,
-				latestDataRepositoryAddress.DataUpdateTime.Unix(),
-				latestDataRepositoryAddress.LatestDataRepositoryAddressUpdatedTime.Unix(),
-			}
-
-			gkill_log.LogSQLQuery(ctx, insertSQL, insertQueryArgs)
-			_, err = insertStmt.ExecContext(ctx, insertQueryArgs...)
-			if err != nil {
-				err = fmt.Errorf("error at query :%w", err)
-				return false, err
-			}
-			return true, nil
-		}()
+		queryArgs := []any{
+			latestDataRepositoryAddress.IsDeleted,
+			latestDataRepositoryAddress.TargetID,
+			latestDataRepositoryAddress.TargetIDInData,
+			latestDataRepositoryAddress.LatestDataRepositoryName,
+			latestDataRepositoryAddress.DataUpdateTime.Unix(),
+			latestDataRepositoryAddress.LatestDataRepositoryAddressUpdatedTime.Unix(),
+		}
+		gkill_log.LogSQLQuery(ctx, upsertSQL, queryArgs)
+		_, err = stmt.ExecContext(ctx, queryArgs...)
 		if err != nil {
+			err = fmt.Errorf("error at query :%w", err)
 			return false, err
 		}
 	}

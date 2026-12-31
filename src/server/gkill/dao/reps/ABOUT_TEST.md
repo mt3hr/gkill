@@ -119,6 +119,7 @@ SQLite3 を持たず、ローカルの git リポジトリや GPX ファイル�
 | `secure_join_test.go` | `SecureJoin` が rootDir の真下だけを許可すること。rootDir 自身を返すと、呼び出し元（アップロード保存先・サムネ/動画配信元・ZIP展開先）がディレクトリをファイルとして扱うことになる |
 | `testhelper_test.go` | テストヘルパーユーティリティ |
 | `cache/latest_data_repository_address_dao_sqlite3_impl_test.go` | キャッシュアドレス DAO |
+| `cache/latest_data_repository_address_upsert_test.go` | 最新版アドレス表への書き込み（INSERT … ON CONFLICT DO UPDATE の1文）が、以前の DELETE と INSERT の2文と同じ結果になること。1件ずつ書く関数と複数件を書く関数を、メモリ DB とファイル DB の両方で、全列の値と型・行数・索引を使う読み取りの結果まで比べる（付いている先の ID が NULL に戻る、同じ ID が1回に2つあれば後のものが残る、更新時刻が古い行でも上書きする）。書き込みに失敗したら元の行が残ること。ベンチ `BenchmarkAddOrUpdateLatestDataRepositoryAddresses` / `BenchmarkAddOrUpdateLatestDataRepositoryAddress`（同じプロセスで交互に実行した時間の比と確保回数）を含む |
 | `rep_cache_updater/rep_cache_updater_test.go` | キャッシュ更新処理 |
 
 ## テスト内容

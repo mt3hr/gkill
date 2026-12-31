@@ -1010,8 +1010,8 @@ func (g *GkillRepositories) UpdateCache(ctx context.Context) error {
 		}
 
 		// 更新すべきものだけを抜き出す。「表に無い」か「表のものより新しい」なら更新対象。
-		// 変わっていないものまで書くと、AddOrUpdate が1件ずつ DELETE+INSERT する
-		// トランザクションが無駄に膨らむ。
+		// 変わっていないものまで書くと、1件ずつ書き込む AddOrUpdate のトランザクションが
+		// その件数ぶん長くなり、共有の書き込みロックを持ち続ける。
 		updatedLatestDataRepositoryAddresses := make([]gkill_cache.LatestDataRepositoryAddress, 0, len(latestDataRepositoryAddresses))
 		for _, addr := range latestDataRepositoryAddresses {
 			existing, exist := existingLatestDataRepositoryAddresses[addr.TargetID]
