@@ -108,21 +108,27 @@ export function useConfigStructSync(options: {
     }
 
     // ── Business logic ──
-    /** 登録・更新されたタグがツリーに無ければ足す */
+    /**
+     * 登録・更新されたタグがツリーに無ければ足す。
+     * ツリーにあるタグでは通信しない。タグ名の一覧はサーバが全部のタグを読んで作るので時間がかかり、
+     * 一覧のキャッシュは、タグを書き込んだ API（gkill-api.ts）がその場で捨てている。
+     */
     async function check_tag_update(tag: Tag): Promise<void> {
         const name = tag.tag
         if (!name) return
+        if (tag_exists_in_tag_struct(name, application_config.value.tag_struct)) return
 
         const req = new GetAllTagNamesRequest()
         req.force_reget = true
         await gkill_api().get_all_tag_names(req)
 
-        if (tag_exists_in_tag_struct(name, application_config.value.tag_struct)) return
-
         await refresh_tag_struct()
     }
 
-    /** 登録・更新されたKyouが持つボード名がツリーに無ければ足す */
+    /**
+     * 登録・更新されたKyouが持つボード名がツリーに無ければ足す。
+     * ボード名の一覧のキャッシュは書き込んだ API が捨てないので、タグと違い、ツリーにあっても取り直す
+     */
     async function check_mi_board_update(kyou: Kyou): Promise<void> {
         // ボードを持つのは Mi と MiReKyou だけ。それ以外は get_kyou を送る前に除外する
         // （data_type が空のときは判断できないので通す）

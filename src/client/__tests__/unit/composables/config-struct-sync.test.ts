@@ -9,7 +9,7 @@
  * ここで固定するのは次の4点:
  *   - ボードを持たない種別(kmemo等)には get_kyou を送らない（無駄な通信の抑止）
  *   - "mirekyou" は "mi" に前方一致するので MiReKyou を先に判定する
- *   - 既存のボード/タグならツリーの取り直しも保存もしない
+ *   - 既存のボード/タグならツリーの取り直しも保存もしない（タグは一覧の取り直しもしない）
  *   - 増えていないときは clone() しない（identity を見る watch を無駄に走らせない）
  */
 import { describe, expect, test, vi, type Mock } from 'vitest'
@@ -354,12 +354,12 @@ describe('check_tag_update', () => {
         expect(harness.append_not_found_tags).not.toHaveBeenCalled()
     })
 
-    test('既にタグツリーにあるタグならツリーの取り直しも保存もしない', async () => {
+    test('既にタグツリーにあるタグなら、タグ名の一覧もツリーも取り直さず、保存もしない', async () => {
         const harness = create_harness({ tag_names: ['既存タグ'] })
 
         await harness.sync.check_tag_update(as_tag('既存タグ'))
 
-        expect(harness.get_all_tag_names.mock.calls[0][0].force_reget).toBe(true)
+        expect(harness.get_all_tag_names, 'もうあるタグなのに一覧を取り直している').not.toHaveBeenCalled()
         expect(harness.append_not_found_tags).not.toHaveBeenCalled()
         expect(harness.clone).not.toHaveBeenCalled()
         expect(harness.set_saved_application_config).not.toHaveBeenCalled()
@@ -374,6 +374,8 @@ describe('check_tag_update', () => {
 
         await harness.sync.check_tag_update(as_tag('新タグ'))
 
+        expect(harness.get_all_tag_names).toHaveBeenCalledTimes(1)
+        expect(harness.get_all_tag_names.mock.calls[0][0].force_reget).toBe(true)
         expect(harness.append_not_found_tags).toHaveBeenCalledTimes(1)
         expect(harness.clone).toHaveBeenCalledTimes(1)
         expect(harness.current_serial()).toBe(1)
