@@ -23,6 +23,11 @@ import { to_export_kyou_dto } from '@/classes/dto/export_dto'
 import { prune_empty } from '@/classes/dto/export_prune'
 import type { ComponentRef } from '@/classes/component-ref'
 import { build_error_message_relay } from '@/classes/kyou-view-relay'
+import { push_errors } from '@/classes/use-gkill-message-feed'
+
+// 記録の関連データを同時に読む件数。1件ずつ待つと件数×RTTかかる(1,000件 × RTT20ms で約20秒)ので
+// 並列で読むが、サーバのgoroutineプールを埋め尽くさない程度に抑える
+const LOAD_CONCURRENCY = 8
 
 export interface DnoteDefinition {
     name: string
@@ -74,6 +79,7 @@ export function useDnoteView(options: {
     // 編集画面（editable）は集計しないので、読み込み中の幕を最初から出さない
     const is_loading = ref(!props.editable)
     const is_fetching_from_api = ref(false)
+    const is_exporting = ref(false)
 
     const target_kyous_count = ref(0)
     const getted_kyous_count = ref(0)
@@ -490,21 +496,17 @@ export function useDnoteView(options: {
     // 進捗表示のためかか共通からコピー。
     // 呼び出し元はここ1箇所で「複製して関連データを読む」用途しかないため、
     // 元実装にあった get_latest_data / clone の分岐は取り除いてある
+    // 付いているテキストは集計に使わないので読まない（使うのは JSON の書き出しだけ。load_texts_for_export）
     async function load_kyous(ac: AbortController, kyous: Array<Kyou>): Promise<Array<Kyou>> {
-        // 1件ずつ待つと件数×RTTかかる(1,000件 × RTT20ms で約20秒)ので
-        // 一定数ずつ並列で読む。件数はサーバのgoroutineプールを
-        // 埋め尽くさない程度に抑える。
-        const load_concurrency = 8
         const cloned_kyous = new Array<Kyou>()
-        for (let start = 0; start < kyous.length; start += load_concurrency) {
-            const chunk = kyous.slice(start, start + load_concurrency)
+        for (let start = 0; start < kyous.length; start += LOAD_CONCURRENCY) {
+            const chunk = kyous.slice(start, start + LOAD_CONCURRENCY)
             const prepared = await Promise.all(chunk.map(async source => {
                 const kyou: Kyou = source.clone()
                 kyou.abort_controller = ac
                 await Promise.all([
                     kyou.load_typed_datas(),
                     kyou.load_attached_tags(),
-                    kyou.load_attached_texts(),
                 ])
                 // 進捗表示用。1件終わるごとに増やす
                 getted_kyous_count.value++
@@ -515,10 +517,42 @@ export function useDnoteView(options: {
         return cloned_kyous
     }
 
+    /**
+     * 書き出す記録に付いているテキストを読む。読めなければエラーを画面に出して false を返す。
+     *
+     * 記録が持っている abort_controller は使わない。集計の定義を切り替えると中断済みになり、
+     * そのまま読むと、テキストの入っていない JSON がエラーも出ずにできる。
+     */
+    async function load_texts_for_export(kyous: Array<Kyou>): Promise<boolean> {
+        const ac = new AbortController()
+        for (let start = 0; start < kyous.length; start += LOAD_CONCURRENCY) {
+            const chunk = kyous.slice(start, start + LOAD_CONCURRENCY)
+            const errors = (await Promise.all(chunk.map(kyou => {
+                kyou.abort_controller = ac
+                return kyou.load_attached_texts()
+            }))).flat()
+            if (errors.length !== 0) {
+                // emit は、読んでいる間に集計ビューを閉じると届かない。失敗に気づけるように、画面のエラー一覧へ直接出す
+                push_errors(errors)
+                return false
+            }
+        }
+        return true
+    }
+
     async function download_kyous_json(): Promise<void> {
         const kyous = loaded_kyous.value
-        if (!kyous || kyous.length === 0) return
+        // 書き出しには件数に応じた時間がかかる。その間にもう一度押されても、2つ目は始めない
+        if (!kyous || kyous.length === 0 || is_exporting.value) return
+        is_exporting.value = true
+        try {
+            await export_kyous_json(kyous)
+        } finally {
+            is_exporting.value = false
+        }
+    }
 
+    async function export_kyous_json(kyous: Array<Kyou>): Promise<void> {
         const start_date = new Date(kyous[kyous.length - 1].related_time)
         const end_date = new Date(kyous[0].related_time)
         const now = new Date(Date.now())
@@ -527,29 +561,42 @@ export function useDnoteView(options: {
         const format_date_time_string = (d: Date) => `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`
         const filename = `gkill_export_data_${format_date_string(start_date)}_${format_date_string(end_date)}_exported_${format_date_time_string(now)}.json`
 
-        if ("showSaveFilePicker" in window) {
-            await stream_save_json_array(kyous, filename)
-            return
-        }
-
-        const json_str = JSON.stringify(kyous)
-        const blob = new Blob([json_str], { type: "application/json;charset=utf-8" })
-        save_as(blob, filename)
-    }
-
-    async function stream_save_json_array(items: Kyou[], filename: string): Promise<void> {
-        // 呼び出し前に "showSaveFilePicker" in window で存在を確かめている
-        const handle = await window.showSaveFilePicker!({
+        // 保存先の選択は、ボタンを押した直後でないとブラウザに拒まれる。時間のかかるテキストの読み込みより先に行う
+        const handle = window.showSaveFilePicker ? await window.showSaveFilePicker({
             suggestedName: filename,
             types: [{ description: "JSON", accept: { "application/json": [".json"] } }],
-        })
-
-        const writable = await handle.createWritable()
+        }) : null
 
         const start_message = new GkillMessage()
         start_message.message_code = GkillMessageCodes.start_export_kyous
         start_message.message = i18n.global.t('START_EXPORT_KYOUS_MESSAGE')
         emits('received_messages', [start_message])
+
+        let is_saved = false
+        try {
+            if (!await load_texts_for_export(kyous)) return
+
+            if (handle) {
+                await stream_save_json_array(kyous, handle)
+            } else {
+                const json_str = JSON.stringify(kyous)
+                const blob = new Blob([json_str], { type: "application/json;charset=utf-8" })
+                save_as(blob, filename)
+            }
+            is_saved = true
+        } finally {
+            // 選んだファイルは、選んだ時点でブラウザが空にしている。書き出せなかったら、空や途中までのファイルを残さない
+            if (!is_saved) await handle?.remove?.().catch(() => { })
+        }
+
+        const finish_message = new GkillMessage()
+        finish_message.message_code = GkillMessageCodes.start_export_kyous
+        finish_message.message = i18n.global.t('FINISH_EXPORT_KYOUS_MESSAGE')
+        emits('received_messages', [finish_message])
+    }
+
+    async function stream_save_json_array(items: Kyou[], handle: FileSystemFileHandleLike): Promise<void> {
+        const writable = await handle.createWritable()
 
         try {
             await writable.write("[\n")
@@ -577,10 +624,6 @@ export function useDnoteView(options: {
             await writable.write("\n]\n")
         } finally {
             await writable.close()
-            const finish_message = new GkillMessage()
-            finish_message.message_code = GkillMessageCodes.start_export_kyous
-            finish_message.message = i18n.global.t('FINISH_EXPORT_KYOUS_MESSAGE')
-            emits('received_messages', [finish_message])
         }
     }
 
@@ -649,6 +692,7 @@ export function useDnoteView(options: {
         abort_controller,
         is_loading,
         is_fetching_from_api,
+        is_exporting,
         target_kyous_count,
         getted_kyous_count,
         estimate_aggregate_task,

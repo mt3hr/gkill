@@ -2,7 +2,9 @@ import type DnotePredicate from "./dnote-predicate";
 import type { Kyou } from "../datas/kyou";
 
 /**
- * 1件ぶんの読み込み。clone / 最新版取り直し / 付随データ取得をまとめる。
+ * 1件ぶんの読み込み。clone / 最新版取り直し / 種別データとタグの取得をまとめる。
+ * 付いているテキストは、集計の条件でも関連する記録の条件でも見ないので読まない
+ * （記録を表示する画面は、表示するときに自分で読む）。
  */
 async function prepare_kyou(abort_controller: AbortController, source: Kyou, get_latest_data: boolean, clone: boolean): Promise<Kyou> {
     let kyou: Kyou = source
@@ -17,7 +19,6 @@ async function prepare_kyou(abort_controller: AbortController, source: Kyou, get
         await Promise.all([
             kyou.load_typed_datas(),
             kyou.load_attached_tags(),
-            kyou.load_attached_texts(),
         ])
     }
     return kyou

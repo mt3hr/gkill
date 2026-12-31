@@ -13,13 +13,13 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
 | Go バックエンド | 2350 | 378 | Go `testing` |
-| フロントエンド ユニット | 3134 | 278 | Vitest |
+| フロントエンド ユニット | 3142 | 279 | Vitest |
 | フロントエンド E2E | 256 | 64（+auth.setup.ts） | Playwright |
 | MCP サーバ | 1229 | 52 | Go `testing` |
 | ツール | 380 | 14 | Vitest |
 | Android | 74 | 6 | JUnit 4 |
 | Wear OS | 252 | 21 | JUnit 4 + MockK |
-| **合計** | **7,675** | **813** | |
+| **合計** | **7,683** | **814** | |
 
 数え直すコマンド:
 
@@ -357,7 +357,7 @@ src/client/__tests__/
 │   ├── datas/                         ← データモデル（35ファイル）
 │   ├── dnote/                         ← D-note モジュール（13ファイル、trend-aggregator / correlation-graph-editor-view / dnote-item-table-columns（列の追加・削除、ダブルクリックの閲覧 / 編集の分岐、並べ替えの挿入位置）含む）
 │   ├── kftl/                          ← KFTL 行分類器（8ファイル。kftl-line-labels 含む）
-│   ├── composables/                   ← Vue Composable（108ファイル。mi-kyou-view / add-views / edit-views /
+│   ├── composables/                   ← Vue Composable（109ファイル。mi-kyou-view / add-views / edit-views /
 │   │                                     tx-bundle-views / shared-mi-view-dialog / context-menus / page-composables /
 │   │                                     query-composables / idf-kyou-view / re-kyou-view /
 │   │                                     mi-re-kyou-view / kyou-view / kyou-count-calendar /

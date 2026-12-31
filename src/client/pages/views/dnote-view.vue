@@ -58,7 +58,7 @@
                 <v-col cols="auto pa-0 ma-0" v-if="!editable">
                     <v-tooltip :text="i18n.global.t('TOOLTIP_DOWNLOAD', { count: loaded_kyous?.length ?? 0 })">
                         <template v-slot:activator="{ props }">
-                            <v-btn v-bind="props" :disabled="!loaded_kyous || loaded_kyous.length === 0" icon="mdi-download-circle-outline"
+                            <v-btn v-bind="props" :disabled="!loaded_kyous || loaded_kyous.length === 0 || is_exporting" :loading="is_exporting" icon="mdi-download-circle-outline"
                                 @click="download_kyous_json" />
                         </template>
                     </v-tooltip>
@@ -189,6 +189,7 @@ const {
     current_definition_index,
     is_loading,
     is_fetching_from_api,
+    is_exporting,
     target_kyous_count,
     getted_kyous_count,
     estimate_aggregate_task,

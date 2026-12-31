@@ -34,7 +34,9 @@ function makeKyou(id: string, tracker: Tracker): Kyou {
         reload: async () => [],
         load_typed_datas: load,
         load_attached_tags: load,
-        load_attached_texts: load,
+        load_attached_texts: async () => {
+            throw new Error('集計で使わないテキストを読んでいる')
+        },
     }
     return kyou as unknown as Kyou
 }
@@ -47,7 +49,7 @@ describe('load_kyous', () => {
         const result = await load_kyous(new AbortController(), kyous, false, true)
 
         expect(result).toHaveLength(24)
-        if (tracker.max_inflight <= 3) {
+        if (tracker.max_inflight <= 2) {
             throw new Error(`1件ずつの読み込みに戻っている (同時実行の最大 = ${tracker.max_inflight})。件数×RTTかかる`)
         }
     })

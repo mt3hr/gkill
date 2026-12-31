@@ -14,6 +14,8 @@ interface FileSystemWritableFileStream {
 
 interface FileSystemFileHandleLike {
     createWritable(): Promise<FileSystemWritableFileStream>;
+    // 標準には入っていないので、無いブラウザがある
+    remove?(): Promise<void>;
 }
 
 interface ShowSaveFilePickerAcceptType {

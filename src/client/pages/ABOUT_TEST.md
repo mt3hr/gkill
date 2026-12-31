@@ -155,7 +155,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/plugin-attachment.spec.ts` | プラグインの本文に付いた写真・動画（ADR-0328）: sandbox の iframe の中で、一覧とダイアログの両方に写真が出ること、折りたたみの中と動画は開くまで読まないこと、取れなかった・描けなかったときの代わりの文。プラグインの応答は差し替える |
 | `src/client/__tests__/e2e/user-content-sandbox.spec.ts` | 取り込んだ HTML ファイルを `/files/` で開くと、中のスクリプトは動くが `document.cookie` と `localStorage` は例外になること（ADR-0711。CSP は `sandbox allow-scripts allow-downloads allow-modals` で `allow-same-origin` 無し）。合成の HTML を `/api/upload_files` で `Files` rep へ上げて開く。拡張子ごとのヘッダの値は Go の `handle_file_serve_test.go` / `handle_zip_cache_file_serve_test.go` が固定する |
 
-### Composable ユニットテスト（108ファイル）
+### Composable ユニットテスト（109ファイル）
 
 | ファイル | テスト内容 |
 |---------|-----------|
@@ -215,6 +215,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/dnote-correlation-graph-crud.test.ts` | 相関グラフの CRUD 導線がトレンドグラフと同じ形で端まで繋がっていること |
 | `src/client/__tests__/unit/composables/dnote-relay-chain.test.ts` | Dnote の中継チェーンが `requested_reload_kyou` を親まで通すこと（タグ/テキスト/通知の変更はこれしか信号を出さない） |
 | `src/client/__tests__/unit/composables/dnote-editable-and-trend-hover.test.ts` | 推移グラフは点が1つなら v-sparkline の代わりに「日付: 値」を文字で出すこと（Vuetify は1点を横線にする）、点が0個のとき v-sparkline を描かないこと（Vuetify は点が無くてもホバーで currentIndex=0 を設定し `points[0].value` でエラーになる。集計前・読み込み中・編集画面で起きていた）、編集画面（editable）の Dnote は読み込み中のオーバーレイを出さず reload でも集計を呼ばないこと（editable でなければ集計する対照つき） |
+| `src/client/__tests__/unit/composables/dnote-export-texts.test.ts` | 集計ビューが、付いているテキストを JSON の書き出しのときだけ読むこと（集計では API を増やさない）。保存先を選んでから読むこと、集計の定義を切り替えたあと（記録の `abort_controller` が中断済み）でもテキストが入ること、読めない・書き込めないときはエラーを出し、選んだ時点で空になったファイルを消すこと、書き出している間の二度押しで2つ目を始めないこと |
 | `src/client/__tests__/unit/composables/edit-kyou-tags-view.test.ts` | 追加/編集画面に埋め込むタグ欄。値を集めるだけで登録は親の `save()` が行う |
 | `src/client/__tests__/unit/composables/edit-mi-board-struct-view.test.ts` | Mi のボード構造の編集（削除のためにツリーをたどる処理が「子で true が返ったら親が splice」の形になっていること） |
 | `src/client/__tests__/unit/composables/edit-saved-find-query-dialog.test.ts` | 設定の「検索条件」ダイアログ（実行中の「カスタマイズする」チェックの3状態の扱い、適用で変更したセクションだけを渡すこと） |
