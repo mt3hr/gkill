@@ -40,9 +40,14 @@ export function useTutorialDialog(options: {
         const req = new UpdateApplicationConfigRequest()
         req.session_id = props.gkill_api.get_session_id()
         req.application_config = config
-        await props.gkill_api.update_application_config(req)
+        const res = await props.gkill_api.update_application_config(req)
+        if (res.errors && res.errors.length !== 0) {
+            return
+        }
+        // 画面が持っている設定にも反映する。サーバへ送ったコピーだけを変えると、
+        // 続けて設定を保存したときに「表示する」が送られて、元に戻ってしまう
+        props.application_config.show_tutorial_on_startup = false
         // ブラウザ側キャッシュも更新
-        config.show_tutorial_on_startup = false
         props.gkill_api.set_saved_application_config(props.application_config)
     })
     async function close_dialog(): Promise<void> {
