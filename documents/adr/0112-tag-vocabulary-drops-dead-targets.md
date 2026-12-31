@@ -86,6 +86,19 @@ Kyou rep への参照を持たないため、そちらへ入れると値コピ�
 - 追加 I/O が無いことはコード上で確認: `GetAllTagNames` は元から `GetAllTags` を呼んでおり、
   `Tag.TargetID` は取得済み
 
+## 追記（2027-01-01）
+
+「そのタグ名は実在するか」の判定は、先に名前ごとに索引で確かめるようにした（`TagRepositories.HasLiveTagNamed`）。
+一覧を作るには全部のタグを読むので、名前を1つ指定しただけの検索でも、タグが多いほど時間がかかっていた。
+
+- 全部の名前が実在すると確かめられたら、一覧は読まない。確かめられない名前がある・33個以上・キャッシュが無効・
+  読み取りに失敗した、のどれかなら、今までどおり `GetAllTagNamesIncludingDeletedTargets` と比べる。警告を決めるのはこちらだけ
+- `HasLiveTagNamed` が true と答えた名前は、必ず一覧にもある。false は「無い」ではなく「確かめられなかった」
+- 候補の確認に `GetTag` を使わない。更新時刻は秒までなので、同じ秒に2つのバージョンがあると、`GetTag` と一覧とで
+  選ぶほうが違うことがある。`GetTagHistories` で見て、最も新しいバージョンが全部その名前のときだけ true にする
+- `GetTagsByTagName` で候補を集めない（キャッシュ rep の場合）。よく使うタグでは、一覧を読むより遅くなった（ベンチ）。
+  件数を限って ID だけを引く
+
 ## Related tests
 
 - `src/server/gkill/dao/reps/gkill_repositories_test.go`

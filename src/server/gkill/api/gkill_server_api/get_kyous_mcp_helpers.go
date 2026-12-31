@@ -1127,6 +1127,7 @@ func collectMCPUnknownValueWarnings(ctx context.Context, repositories *reps.Gkil
 	}
 	// 一覧は、必要になったときに1回だけ読む
 	lists := &mcpKnownNames{
+		areAllTagNamesKnown: sync.OnceValue(func() bool { return areAllTagNamesKnown(ctx, repositories, query) }),
 		// 検証には対象の生死を問わない一覧を使う。GetAllTagNames は対象が削除済みの
 		// タグを除外するので、include_deleted_data で削除済みを開いた検索に
 		// 「未知のタグ」という誤った警告が出てしまう。
@@ -1148,9 +1149,79 @@ func collectMCPUnknownValueWarnings(ctx context.Context, repositories *reps.Gkil
 
 // mcpKnownNames は、綴り違いを見分けるための名前の一覧。
 type mcpKnownNames struct {
-	tagNames   func() ([]string, error)
-	repNames   func() ([]string, error)
-	boardNames func() ([]string, error)
+	// areAllTagNamesKnown は、検索全体に書かれたタグ名が全部実在すると、tagNames を読まずに分かったか。
+	// tagNames は全部のタグを読むので、先にこちらを見る。
+	areAllTagNamesKnown func() bool
+	tagNames            func() ([]string, error)
+	repNames            func() ([]string, error)
+	boardNames          func() ([]string, error)
+}
+
+// mcpTagField は、タグ名を書く欄の名前と、そこに書かれたうち実在するかを確かめる名前。
+type mcpTagField struct {
+	name     string
+	tagNames []string
+}
+
+// mcpTagFieldsOf は、1つの条件（and / or の中は見ない）の、タグ名を書く欄を返す。
+// 「タグなし」（api.NoTags）は tags と timeis_tags でだけ特別な意味を持つので、その2つからは除く。
+func mcpTagFieldsOf(query *find.FindQuery) []mcpTagField {
+	withoutNoTags := func(tagNames []string) []string {
+		return slices.DeleteFunc(slices.Clone(tagNames), func(tagName string) bool { return tagName == api.NoTags })
+	}
+	return []mcpTagField{
+		{"tags", withoutNoTags(query.Tags)},
+		{"hide_tags", query.HideTags},
+		{"timeis_tags", withoutNoTags(query.TimeIsTags)},
+	}
+}
+
+// maxMCPTagNamesForIndexLookup は、タグ名を1つずつ索引で引いて確かめる名前の数の上限（1リクエストの合計）。
+// 超えたら一覧を1回読むほうに任せる。
+//
+// 値も考え方も検索のタグの絞り込みの上限（api の maxTagNamesForSQLFilter）と同じだが、別の定数にしてある。
+// あちらは超えると名前の比べ方が変わるので動かせない（ADR-0103）。こちらはどちらで確かめても同じ警告になる。
+const maxMCPTagNamesForIndexLookup = 32
+
+// areAllTagNamesKnown は、query（and / or の中も含む）に書かれたタグ名が全部実在することを、名前ごとに索引で引いて確かめる。
+//
+// false は「実在しない」ではなく「ここでは確かめられなかった」（TagRepositories.HasLiveTagNamed）。
+// 呼び出し側は、今までどおりタグ名の一覧（GetAllTagNamesIncludingDeletedTargets）と比べる。
+// 警告を出すかどうかも文も、一覧と比べる側だけで決める。
+func areAllTagNamesKnown(ctx context.Context, repositories *reps.GkillRepositories, query *find.FindQuery) bool {
+	// 同じ名前は、いくつの条件に書かれていても1回だけ引く。一覧と比べるときと同じく、大文字と小文字は区別しない
+	seen := map[string]struct{}{}
+	tagNames := []string{}
+	query.Walk(func(_ string, condition *find.FindQuery) {
+		for _, field := range mcpTagFieldsOf(condition) {
+			for _, tagName := range field.tagNames {
+				lowerName := strings.ToLower(tagName)
+				if _, ok := seen[lowerName]; ok {
+					continue
+				}
+				seen[lowerName] = struct{}{}
+				tagNames = append(tagNames, tagName)
+			}
+		}
+	})
+	if len(tagNames) == 0 {
+		return true
+	}
+	// 名前の索引があるのはキャッシュ rep だけ（--cache_in_memory=false では、名前1つごとに全行を調べることになる）
+	if repositories.CachedReps.Tag == nil || len(tagNames) > maxMCPTagNamesForIndexLookup {
+		return false
+	}
+	for _, tagName := range tagNames {
+		isKnown, err := repositories.TagReps.HasLiveTagNamed(ctx, tagName)
+		if err != nil {
+			slog.Log(ctx, gkill_log.Warn, "error at find tag by name, checking against all tag names instead", "error", fmt.Sprintf("%q", err))
+			return false
+		}
+		if !isKnown {
+			return false
+		}
+	}
+	return true
 }
 
 // unknownValuesInCondition は、1つの条件（and / or の中は見ない）の collectMCPUnknownValueWarnings。
@@ -1168,9 +1239,9 @@ func unknownValuesInCondition(ctx context.Context, repositories *reps.GkillRepos
 		}
 	}
 
-	tagNamesToCheck := 0
-	tagNamesToCheck += len(query.Tags) + len(query.HideTags) + len(query.TimeIsTags)
-	if tagNamesToCheck > 0 {
+	tagFields := mcpTagFieldsOf(query)
+	hasTagNames := slices.ContainsFunc(tagFields, func(field mcpTagField) bool { return len(field.tagNames) != 0 })
+	if hasTagNames && !lists.areAllTagNamesKnown() {
 		allTagNames, err := lists.tagNames()
 		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("could not validate tag names against the tag list: %v", err))
@@ -1179,19 +1250,13 @@ func unknownValuesInCondition(ctx context.Context, repositories *reps.GkillRepos
 			for _, tagName := range allTagNames {
 				knownTags[strings.ToLower(tagName)] = struct{}{}
 			}
-			checkTagField := func(fieldName string, tagNames []string, allowNoTags bool) {
-				for _, tagName := range tagNames {
-					if allowNoTags && tagName == api.NoTags {
-						continue
-					}
+			for _, field := range tagFields {
+				for _, tagName := range field.tagNames {
 					if _, ok := knownTags[strings.ToLower(tagName)]; !ok {
-						warnings = append(warnings, fmt.Sprintf("unknown tag %q in %s (no tag with this name exists)", tagName, fieldName))
+						warnings = append(warnings, fmt.Sprintf("unknown tag %q in %s.%s (no tag with this name exists)", tagName, queryPath, field.name))
 					}
 				}
 			}
-			checkTagField(queryPath+".tags", query.Tags, true)
-			checkTagField(queryPath+".hide_tags", query.HideTags, false)
-			checkTagField(queryPath+".timeis_tags", query.TimeIsTags, true)
 		}
 	}
 

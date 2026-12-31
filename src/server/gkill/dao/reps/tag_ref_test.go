@@ -7,6 +7,7 @@ import (
 	"math/rand/v2"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -136,5 +137,119 @@ func TestFindLatestTagRefs_PluginTags(t *testing.T) {
 	slices.SortFunc(refs, byID)
 	if !reflect.DeepEqual(refs, want) {
 		t.Errorf("プラグインのタグ = %v, want %v", refs, want)
+	}
+}
+
+// HasLiveTagNamed が true と答えた名前は、タグ名の一覧にも必ずある（逆は言えない）。
+func TestHasLiveTagNamed_TrueOnlyWhenListed(t *testing.T) {
+	ctx := context.Background()
+	cached, raw := newTagRefTestRepos(t)
+	for name, tagReps := range map[string]TagRepositories{
+		"キャッシュ rep だけ":           {cached},
+		"キャッシュを使わない rep だけ":      {raw},
+		"両方（キャッシュ rep とほかの rep）": {cached, raw},
+	} {
+		tagNames, err := tagReps.GetAllTagNames(ctx)
+		if err != nil {
+			t.Fatalf("%s: GetAllTagNames: %v", name, err)
+		}
+		listed := map[string]bool{}
+		for _, tagName := range tagNames {
+			listed[strings.ToLower(tagName)] = true
+		}
+		// newTagRefTestRepos が付けうる名前の全部（大文字にしたもの）と、タグの ID
+		asked := []string{"tag-00", "tag-01", ""}
+		for i := range 10 {
+			for version := range 3 {
+				asked = append(asked, fmt.Sprintf("TAG%02d-%d", i, version))
+			}
+		}
+		confirmed, notListed := 0, 0
+		for _, tagName := range asked {
+			got, err := tagReps.HasLiveTagNamed(ctx, tagName)
+			if err != nil {
+				t.Fatalf("%s: HasLiveTagNamed(%q): %v", name, tagName, err)
+			}
+			isListed := listed[strings.ToLower(tagName)]
+			if got && !isListed {
+				t.Errorf("%s: %q は一覧に無いのに、あると答えた", name, tagName)
+			}
+			if got {
+				confirmed++
+			}
+			if !isListed {
+				notListed++
+			}
+		}
+		if confirmed == 0 || notListed <= 3 {
+			t.Errorf("%s: テストの前提が違う: あると答えた = %d, 一覧に無い = %d（テストの値）", name, confirmed, notListed)
+		}
+	}
+}
+
+// プラグインのタグ。gkill 側で名前を変えたら、プラグインに残っている前の名前を「ある」と答えない。
+func TestHasLiveTagNamed_PluginTags(t *testing.T) {
+	ctx := context.Background()
+	fake := newFakePluginRepositoryWithProvides(t, behaviorTypedMixed, mixedProvides)
+	adapters := NewPluginTypedRepositories(fake.rep)
+	if err := fake.rep.UpdateCache(ctx); err != nil {
+		t.Fatalf("UpdateCache: %v", err)
+	}
+	pluginTags, err := adapters.Tag.GetAllTags(ctx)
+	if err != nil || len(pluginTags) == 0 {
+		t.Fatalf("テストの前提が違う: プラグインのタグ = %d件, err = %v", len(pluginTags), err)
+	}
+	cached, _ := newTagRefTestRepos(t)
+	tagReps := TagRepositories{cached, adapters.Tag}
+	check := func(tagName string, want bool) {
+		t.Helper()
+		got, err := tagReps.HasLiveTagNamed(ctx, tagName)
+		if err != nil || got != want {
+			t.Errorf("HasLiveTagNamed(%q) = %v, err = %v, want %v", tagName, got, err, want)
+		}
+	}
+	oldName := pluginTags[0].Tag
+	check(oldName, true)
+	for _, tag := range pluginTags {
+		if tag.Tag != oldName {
+			continue
+		}
+		tag.Tag, tag.UpdateTime = "gkill で付けた名前", tag.UpdateTime.Add(time.Hour)
+		if err := cached.AddTagInfo(ctx, tag); err != nil {
+			t.Fatalf("AddTagInfo: %v", err)
+		}
+	}
+	check(oldName, false)
+	check("gkill で付けた名前", true)
+}
+
+// 名前の索引で引き、件数を限り、前の名前と消したタグを候補に入れないこと。
+func TestFindLiveTagIDsByName(t *testing.T) {
+	ctx := context.Background()
+	repo, cacheDB := newTagLowerIndexTestRepo(t)
+	plan := explainQueryPlan(t, cacheDB, liveTagIDsByNameSQL(repo.dbName), "TagA", 1)
+	if !strings.Contains(plan, "INDEX_"+tagLowerIndexTestTable+"_LOWER_TAG") || strings.Contains(plan, "SCAN") {
+		t.Errorf("実行計画が名前の索引を使っていない（索引の式と SQL の式がずれている可能性）: %s", plan)
+	}
+
+	renamed := makeTag("tag-0001", "target-0001", "TagRenamed")
+	renamed.UpdateTime = renamed.UpdateTime.Add(time.Hour)
+	deleted := makeTag("tag-0002", "target-0002", "taga")
+	deleted.UpdateTime, deleted.IsDeleted = deleted.UpdateTime.Add(time.Hour), true
+	for _, tag := range []Tag{renamed, deleted} {
+		if err := repo.AddTagInfo(ctx, tag); err != nil {
+			t.Fatalf("AddTagInfo: %v", err)
+		}
+	}
+	if ids, err := repo.findLiveTagIDsByName(ctx, "TagA", 10); err != nil || !slices.Equal(ids, []string{"tag-0003"}) {
+		t.Errorf("TagA の候補 = %v, err = %v, want [tag-0003]", ids, err)
+	}
+	for i := range 5 {
+		if err := repo.AddTagInfo(ctx, makeTag(fmt.Sprintf("tag-many-%d", i), "target-many", "TagMany")); err != nil {
+			t.Fatalf("AddTagInfo: %v", err)
+		}
+	}
+	if ids, err := repo.findLiveTagIDsByName(ctx, "tagmany", 3); err != nil || len(ids) != 3 {
+		t.Errorf("上限3件（テストの値）で %d件, err = %v", len(ids), err)
 	}
 }
