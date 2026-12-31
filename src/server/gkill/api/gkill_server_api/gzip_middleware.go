@@ -2,12 +2,32 @@ package gkill_server_api
 
 import (
 	"compress/gzip"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 
 	"github.com/gorilla/mux"
 )
+
+// gzipWriterPool は使い終わった圧縮器を次の応答で使い回すための保存先です。
+//
+// 圧縮器は1個作るたびに内部の表へ1MB級を確保します。応答ごとに作ると、小さい応答では圧縮そのものより
+// この確保のほうが時間がかかります（BenchmarkGzipSmallResponse）。
+var gzipWriterPool = sync.Pool{
+	New: func() any {
+		gzipWriter, err := gzip.NewWriterLevel(io.Discard, gzip.BestSpeed)
+		if err != nil {
+			// BestSpeedは有効値なのでここへは来ない
+			panic(err)
+		}
+		return gzipWriter
+	},
+}
+
+// errGzipResponseFinished は、応答を返し終えたあとに書き込もうとしたことを表します。
+var errGzipResponseFinished = errors.New("gzip response is already finished")
 
 // gzipMiddleware は /api/ 配下の応答をgzip圧縮するミドルウェアを返します。
 //
@@ -30,16 +50,13 @@ func gzipMiddleware() mux.MiddlewareFunc {
 			w.Header().Set("Content-Encoding", "gzip")
 			w.Header().Add("Vary", "Accept-Encoding")
 
-			gzipWriter, err := gzip.NewWriterLevel(w, gzip.BestSpeed)
-			if err != nil {
-				// BestSpeedは有効値なのでここへは来ないが、来たら圧縮せずそのまま返す
-				w.Header().Del("Content-Encoding")
-				next.ServeHTTP(w, r)
-				return
-			}
-			defer gzipWriter.Close()
+			gzipWriter := gzipWriterPool.Get().(*gzip.Writer)
+			gzipWriter.Reset(w)
+			gzipResponse := &gzipResponseWriter{ResponseWriter: w, gzipWriter: gzipWriter}
+			// ハンドラがpanicしても、圧縮器を元の状態に戻してから返す
+			defer gzipResponse.finish()
 
-			next.ServeHTTP(&gzipResponseWriter{ResponseWriter: w, gzipWriter: gzipWriter}, r)
+			next.ServeHTTP(gzipResponse, r)
 		})
 	}
 }
@@ -47,11 +64,30 @@ func gzipMiddleware() mux.MiddlewareFunc {
 // gzipResponseWriter はWriteをgzip圧縮に通すResponseWriterラッパです。
 type gzipResponseWriter struct {
 	http.ResponseWriter
+	// gzipWriter は応答を返し終えると nil になる（finish）
 	gzipWriter *gzip.Writer
+}
+
+// finish は圧縮の残りを書き出し、圧縮器を次の応答で使えるように返します。
+//
+// 順番に意味があります。先にこの応答から圧縮器への参照を外すので、ハンドラが持っていた ResponseWriter へ
+// 後から書いてもエラーになり、同じ圧縮器を使う別の応答には混ざりません。ただし排他はしていないので、
+// 別の goroutine からの書き込みは防げません。応答を別の goroutine から書くなら、ハンドラから戻る前に終わらせること。
+// 出力先を io.Discard に替えてから返すのは、返し終えた応答を保存先に残さないためです。
+func (g *gzipResponseWriter) finish() {
+	gzipWriter := g.gzipWriter
+	// 相手が接続を切っていると失敗するが、応答はもう届けられないので何もしない
+	_ = gzipWriter.Close()
+	g.gzipWriter = nil
+	gzipWriter.Reset(io.Discard)
+	gzipWriterPool.Put(gzipWriter)
 }
 
 // Write は応答ボディをgzipライタへ書きます。
 func (g *gzipResponseWriter) Write(data []byte) (int, error) {
+	if g.gzipWriter == nil {
+		return 0, errGzipResponseFinished
+	}
 	return g.gzipWriter.Write(data)
 }
 
@@ -65,6 +101,9 @@ func (g *gzipResponseWriter) Unwrap() http.ResponseWriter {
 // Flush はgzipの内部バッファを掃き出してから下位のFlusherへ委譲します。
 // ストリーミング応答(json.NewEncoderの逐次書き込み)を途中で送出できるようにするためのものです。
 func (g *gzipResponseWriter) Flush() {
+	if g.gzipWriter == nil {
+		return
+	}
 	g.gzipWriter.Flush()
 	if flusher, ok := g.ResponseWriter.(http.Flusher); ok {
 		flusher.Flush()

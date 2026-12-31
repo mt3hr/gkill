@@ -19,7 +19,7 @@ gkill_server_api/
 ├── auth_context.go                  # AuthContext 構造体・コンテキストキー
 ├── auth_middleware.go               # 認証ミドルウェアラッパー
 ├── recover_middleware.go            # リカバリミドルウェア
-├── gzip_middleware.go               # /api/ 配下の応答を gzip 圧縮するミドルウェア
+├── gzip_middleware.go               # /api/ 配下の応答を gzip 圧縮するミドルウェア（圧縮器は使い回す）
 ├── embed_static_server.go           # 埋め込んだ画面とマニュアルのファイルを、キャッシュ用のヘッダと gzip 付きで返す（ADR-0905）
 ├── web_manifest_theme.go            # PWA の manifest を、利用者のテーマ（Cookie）に合った色のもので返す
 ├── unused_cache_schedule.go         # 使われなくなったキャッシュの整理を1日に1回行う（ADR-0232）

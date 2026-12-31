@@ -301,7 +301,7 @@ func TestResponseStatus_SuccessIsStill200(t *testing.T) {
 // TestResponseStatus_PanicReturns500WithGzip は panic 時に
 // 500 と、gzipとして展開できるJSON本文が返ることを確認する。
 //
-// **これは実際に起きていた。** gzipMiddleware の defer gzipWriter.Close() が
+// **これは実際に起きていた。** gzipMiddleware の後始末（圧縮器の Close）が
 // panic の後始末で先に実行されて空のgzipストリームを書き、暗黙200を確定させるので、
 // 外側の recoverMiddleware が書く500は捨てられていた。
 // 再現テストで「status=200 / 展開すると空の本文」を確認したうえで、

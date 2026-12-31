@@ -42,7 +42,7 @@ func (g *GkillServerAPI) Serve(ctx context.Context) error {
 	router := g.GkillDAOManager.GetRouter()
 	// 登録順の先頭が最外層になる(gorilla/mux)。
 	// recoverMiddleware を最外層と最内層の両方に置いてあるのは、gzipMiddleware の
-	// defer gzipWriter.Close() が panic の後始末で先に実行されて暗黙200を確定させ、
+	// 後始末（圧縮器の Close）が panic のとき先に実行されて暗黙200を確定させ、
 	// 外側 recover の 500 が捨てられるのを防ぐため(理由の全文は recover_middleware.go)。
 	router.Use(g.recoverMiddleware)
 	router.Use(g.accessLogMiddleware)

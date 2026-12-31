@@ -14,7 +14,7 @@ import (
 // recoverMiddleware は panic を回収して 500 を返します。
 //
 // **serve.go では最外層と最内層の両方に登録してあります。** 内側にも要るのは、
-// gzipMiddleware の defer gzipWriter.Close() が panic の巻き戻しで先に走ってしまい、
+// gzipMiddleware の後始末（圧縮器の Close。gzipResponseWriter.finish）が panic の巻き戻しで先に走ってしまい、
 // 空の gzip ストリームを書いて暗黙 200 を確定させるためです。そうなると外側の recover が
 // 書く 500 は捨てられ、利用者には **200 + 展開すると空になる本文** が返っていました
 // (2026-08 に再現テストで確認)。内側の recover が gzip の Close より先に 500 を書けば、

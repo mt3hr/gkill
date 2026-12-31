@@ -186,10 +186,16 @@ ERR000002 でログアウトさせるので、**存在しないユーザIDにパ
 **embed した画面のファイルは `embedStaticServer`（`embed_static_server.go`）で返す。`http.FileServer` に戻さない。** embed のファイルは更新時刻がゼロなので、`http.FileServer` だと `Last-Modified`・`ETag`・`Cache-Control` が付かず、Service Worker が答えないときは毎回数 MB を全部送る。`/assets/`（名前にハッシュ）だけ `immutable`、ほかは `no-cache` + 内容の `ETag`、テキストは最初の要求で1回だけ gzip にして覚える（Range 付きは圧縮しない）。返す中身・リダイレクトは `http.FileServer` と同じで、`embed_static_server_test.go` が比べる（[ADR-0905](../../../documents/adr/0905-web-assets-lazy-pages-and-cache-headers.md)）。静的ファイルを `gzipMiddleware` の対象に広げない（下の panic の順序の問題が広がる）。`/manifest.webmanifest` だけは `withThemedWebManifest`（`web_manifest_theme.go`）が、Cookie `use_dark_theme` でライトとダークの中身を選ぶ。新しい Android Chrome が PWA の画面の一番下を manifest の `theme_color` で塗るため。テーマごとに URL を分けない（インストール済みの PWA が更新されなくなる恐れがある）。
 
 **`recoverMiddleware` は `serve.go` で最外層と最内層の両方に登録してある。** 内側が要るのは、
-`gzipMiddleware` の `defer gzipWriter.Close()` が panic のスタック巻き戻しで先に走り、
+`gzipMiddleware` の後始末（圧縮器の `Close`）が panic のスタック巻き戻しで先に走り、
 空の gzip ストリームを書いて200を自動的に確定させるため。外側の recover が書く500は捨てられ、
 **200 ＋ 展開すると空の本文**が返っていた（再現テストで確認）。順序を戻さないこと。
 守るのは `response_status_test.go` の `TestResponseStatus_PanicReturns500WithGzip`。
+圧縮器は `sync.Pool` で使い回す（1個作るたびに1MB級を確保するため。`BenchmarkGzipSmallResponse`）。
+返す順は `finish` のとおり「`Close` → 応答から圧縮器への参照を外す → `Reset(io.Discard)` → `Put`」。
+参照を外し忘れると、ハンドラが終わったあとの書き込みが、同じ圧縮器を使う**別の利用者の応答に混ざる**。
+守るテストは `gzip_middleware_test.go` の `TestGzipMiddlewareRejectsWriteAfterFinish`（参照を外すこと）と
+`TestGzipMiddlewareReusedWriterKeepsResponsesSeparate`（同時の要求・panic・切断の後でも本文が混ざらないこと）。
+応答を別の goroutine から書く処理を足すなら、ハンドラから戻る前に必ず終わらせること（排他はしておらず、テストも検出しない）。
 
 **外部への通信（gkill がHTTPクライアントのとき）も 2xx を見る。** `api/safefetch` の `GetCapped` は
 2xx 以外をエラーにする。見ていなかったので404ページのHTMLが favicon として base64 で
