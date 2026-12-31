@@ -384,6 +384,11 @@ Argon2id化によりDBを読んでもログインはできないため、これ�
 LAN の他端末から使うのはサーバ設定画面で両方を開く明示操作（手順は `operations-guide.md` 4.3）。
 2026-09-14 より前に作られた既存の設定は移行されない（[ADR-0708](../adr/0708-local-only-listen-by-default.md)）。
 
+**設定の値は覚えて使い回す。** 要求のたびに `server_config.db` を読まず、このプロセスの書き込みの世代と DB ファイルの更新時刻・サイズが
+変わっていなければ、覚えた真偽値を最長 30 秒使う（`local_only_access_cache.go`）。設定を変えると、次の要求から新しい値で判定する
+（別のプロセスが変えて、更新時刻もサイズも変わらなかったときだけ、最長 30 秒遅れる）。
+読めなかったときは覚えず、要求を断る（[ADR-0726](../adr/0726-remember-local-only-setting-until-server-config-changes.md)）。
+
 **実装箇所:** `src/server/gkill/api/gkill_server_api/filter_local_only.go` (`filterLocalOnly` メソッド)
 
 #### エンドポイント別アクセス制御

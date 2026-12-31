@@ -17,6 +17,7 @@ dao/
 ├── unused_cache_remover.go      # 使われなくなったキャッシュの整理（利用者1人ぶん。ADR-0232）
 ├── config_da_os.go              # 設定 DB の DAO をまとめた ConfigDAOs 構造体
 ├── auth_write_generation.go     # アカウント・ログインセッションの DAO の包み（書き込みの世代を数える。ADR-0718）
+├── server_config_write_generation.go # サーバ設定の DAO の包み（書き込みの世代を数える。ADR-0726）
 ├── account/                     # ユーザアカウント
 ├── account_state/               # ログインセッション・ファイルアップロード履歴
 ├── gkill_notification/          # 通知対象管理
@@ -79,6 +80,7 @@ MCP も画面も HTTP API 経由で使う（[ADR-0634](../../../../documents/adr
 |---------|------|
 | `config_da_os.go` | 設定 DB の DAO（アカウント・ログインセッション・サーバ設定・アプリ設定・rep 定義など）をまとめた `ConfigDAOs` 構造体 |
 | `auth_write_generation.go` | アカウントとログインセッションの DAO の包み。書き込みのたびに世代を進め、DB ファイル名を返す。認証が結果を覚えて使い回してよいかの判定に使う（ADR-0718） |
+| `server_config_write_generation.go` | サーバ設定の DAO の包み。書き込みのたびに世代を進め、DB ファイル名を返す。「ローカルアクセスのみ許可」の値を覚えて使い回してよいかの判定に使う（ADR-0726） |
 | `gkill_dao_manager.go` | `GkillDAOManager` 本体。全リポジトリの初期化・接続管理・ライフサイクル統括 |
 | `gkill_notificater.go` | Web Push 通知の送信ロジック。VAPID 鍵を使用したブラウザ通知 |
 | `plugin_manager.go` | プラグインバイナリの検出・起動管理。userID をパス要素として使用する前に検証する |

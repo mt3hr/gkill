@@ -172,7 +172,7 @@ npm run test_client_e2e -- login.spec.ts --debug
 
 | ワークフロー | 内容 |
 |---|---|
-| `ci.yml` | ビルドとテスト。次の4ジョブを並列に実行する。<br>・`go` … build / vet / **gofmt**（`test -z "$(gofmt -l .)"`。無かったころ60ファイル分の書式の乱れが溜まっていた）/ test / dao配下の `-race`<br>・`frontend` … type-check / **`npx eslint --max-warnings 0`**（`npm run lint` は `--fix` なのでCIでは使わない。固定sleepや条件分岐の警告を溜めないための制限）/ Vitest / MCP / tools（`test_tools`）<br>・`docs` … `build_manuals` → `verify_docs`<br>・`plugins` … 各プラグインモジュールの **`go vet`** → `go test` |
+| `ci.yml` | ビルドとテスト。次の4ジョブを並列に実行する。<br>・`go` … build / vet / **gofmt**（`test -z "$(gofmt -l .)"`。無かったころ60ファイル分の書式の乱れが溜まっていた）/ test / `-race`（dao 配下の全部と、`gkill_server_api` のうち要求をまたいで共有する物のテスト）<br>・`frontend` … type-check / **`npx eslint --max-warnings 0`**（`npm run lint` は `--fix` なのでCIでは使わない。固定sleepや条件分岐の警告を溜めないための制限）/ Vitest / MCP / tools（`test_tools`）<br>・`docs` … `build_manuals` → `verify_docs`<br>・`plugins` … 各プラグインモジュールの **`go vet`** → `go test` |
 | `codeql.yml` | CodeQL 解析（go / java-kotlin / javascript-typescript） |
 | `nightly.yml` | 夜間の時間のかかる検査（E2E / Android・Wear OS / 脆弱性検査。手動でも実行できる） |
 | `pages.yml` | テストではなく公開。リリースを公開したときに、紹介・マニュアル・サンプルを GitHub Pages へ載せる（手動でも実行できる） |
@@ -621,7 +621,7 @@ npm ci
   ```
 
 - ffmpeg・vips が PATH に無いと、サムネイルと動画のテストは**スキップされ、成功と表示される**。`go test -v` の `SKIP` の行で分かる
-- CI は `go test -race ./gkill/dao/...` も実行する。`-race` には C コンパイラ（gcc）が要るので、手元で試すなら Linux / WSL で実行する
+- CI は `go test -race ./gkill/dao/...` と、要求をまたいで共有する物のテスト（`./gkill/api/gkill_server_api/` の一部。`ci.yml`）も実行する。`-race` には C コンパイラ（gcc）が要るので、手元で試すなら Linux / WSL で実行する
 
 ### フロントエンド ユニットテスト
 

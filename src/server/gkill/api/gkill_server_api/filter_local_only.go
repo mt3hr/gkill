@@ -29,11 +29,9 @@ func (g *GkillServerAPI) filterLocalOnly(w http.ResponseWriter, r *http.Request)
 		return false
 	}
 
-	// serverConfigを取得
-	serverConfig, err := g.GkillDAOManager.ConfigDAOs.ServerConfigDAO.GetServerConfig(r.Context(), device)
+	isLocalOnlyAccess, err := g.lookupIsLocalOnlyAccess(r.Context(), device)
 	if err != nil {
-		err = fmt.Errorf("error at get serverConfig device = %s: %w", device, err)
-		slog.Log(r.Context(), gkill_log.Debug, "error at get serverConfig device", "error", fmt.Sprintf("%q", err))
+		slog.Log(r.Context(), gkill_log.Debug, "error at lookup local only access", "error", fmt.Sprintf("%q", err))
 		writeGkillErrorResponse(r.Context(), w, &message.GkillError{
 			ErrorCode:    message.GetServerConfigError,
 			ErrorMessage: localeUnawareLocalizer().MustLocalizeMessage(&i18n.Message{ID: "FAILED_GET_SERVER_CONFIG_MESSAGE"}),
@@ -41,16 +39,7 @@ func (g *GkillServerAPI) filterLocalOnly(w http.ResponseWriter, r *http.Request)
 		})
 		return false
 	}
-	if serverConfig == nil {
-		err = fmt.Errorf("error at server config is nil device = %s: %w", device, err)
-		slog.Log(r.Context(), gkill_log.Debug, "error at server config is nil device", "error", fmt.Sprintf("%q", err))
-		writeGkillErrorResponse(r.Context(), w, &message.GkillError{
-			ErrorCode:    message.GetServerConfigError,
-			ErrorMessage: localeUnawareLocalizer().MustLocalizeMessage(&i18n.Message{ID: "FAILED_GET_SERVER_CONFIG_MESSAGE"}),
-		})
-		return false
-	}
-	if !serverConfig.IsLocalOnlyAccess {
+	if !isLocalOnlyAccess {
 		return true
 	}
 

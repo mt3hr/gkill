@@ -27,6 +27,7 @@ Go `testing` パッケージ（インメモリ SQLite3 使用）
 | `gkill_notificater_test.go` | 通知を配信したあとのバージョン（`notifiedVersion`）が作成の欄を元のまま持ち、更新の欄に「アプリ gkill_notificator・このサーバの利用者と端末・配信した時刻」を記録すること。あわせて `GkillNotificator.Close` が1時間ごとの定期更新の goroutine を止め、設定 DAO から抜けるまで待ってから返ること（閉じたあとの `UpdateNotificationTargets` も DAO を触らない）。**待たずに返ると、`GkillDAOManager.Close` が設定 DAO を nil にしたあとで定期更新が参照し、goroutine 内の nil ポインタ参照でプロセスごと異常終了する**（`GetRepositories` が通知を作るので、rep を組み立てて閉じるテストのどれでも CI でまれに起きていた） |
 | `rep_file_glob_test.go` | REPOSITORY の `FILE` パターンの展開が go-zglob と同じ集合を返すこと（`*` が `/` をまたがない・`?` と `[` はリテラル・`*` も `{` も無いパターンは go-zglob へ渡さず名前そのものとして扱う・無効にした定義の一致判定も同じ判定を使う・`**` は go-zglob へフォールバック・区切りの二連・ファイルシステムのルートをスキャンしない）。**ずれると rep がエラーも出ないまま増減する**（[ADR-0211](../../../../documents/adr/0211-expand-rep-patterns-without-walking.md)） |
 | `user_data_dir_test.go` | サーバ設定の `USER_DATA_DIRECTORY` から利用者のデータのフォルダを組み立てること（環境変数の展開、フォルダの外を指す利用者 ID を使わないこと。ADR-0327） |
+| `server_config_write_generation_test.go` | サーバ設定の DAO の包みが、インタフェースの書き込みのメソッド全部で世代を進めること（包み忘れてもコンパイルは通るので、メソッドを全部呼んで確かめる。ADR-0726） |
 | `unused_cache_remover_test.go` | 使われなくなったキャッシュの整理のうち、設定とプラグインのフォルダを見る部分（[ADR-0232](../../../../documents/adr/0232-remove-unused-caches-after-30-days.md)）。外したプラグインの分だけが消えて `plugins/` 以下が変わらないこと、rep のローカルコピーと設定の対応（無効・パターン・別の利用者・見えない元のフォルダ）、所有者が分からないときに断ること、同時に2つ動かないこと |
 | `unused_cache/unused_cache_test.go` | 30日の猶予の規則そのもの。日付の記録・期限・復帰・再起動をまたぐこと・`dry_run` が何も書かないこと・確かめられないときに何も変えないこと・管理ファイルの破損・リンクとジャンクションをたどらないこと・途中で止まった削除の続き・作る処理や `clear_cache` との同時実行 |
 

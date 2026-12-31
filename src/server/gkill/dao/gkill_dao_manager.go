@@ -94,10 +94,14 @@ func NewGkillDAOManager() (*GkillDAOManager, error) {
 	}
 
 	gkillDAOManager.ConfigDAOs = &ConfigDAOs{}
-	gkillDAOManager.ConfigDAOs.ServerConfigDAO, err = server_config.NewServerConfigDAOSQLite3Impl(ctx, filepath.Join(configDBRootDir, "server_config.db"))
+	// サーバ設定の DAO は、書き込みの世代とファイル名を返す包みで作る。
+	// 「ローカルアクセスのみ許可」の値を覚えて使い回してよいかの判定に使う（server_config_write_generation.go）
+	serverConfigDBFileName := filepath.Join(configDBRootDir, "server_config.db")
+	serverConfigDAO, err := server_config.NewServerConfigDAOSQLite3Impl(ctx, serverConfigDBFileName)
 	if err != nil {
 		return nil, err
 	}
+	gkillDAOManager.ConfigDAOs.ServerConfigDAO = newWriteCountingServerConfigDAO(serverConfigDAO, serverConfigDBFileName)
 	// アカウントとログインセッションの DAO は、書き込みの世代とファイル名を返す包みで作る。
 	// 認証が結果を覚えて使い回してよいかの判定に使う（auth_write_generation.go）
 	authWriteGeneration := newAuthWriteGeneration()

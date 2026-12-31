@@ -29,6 +29,7 @@ Go `testing` パッケージ
 | `gzip_middleware_test.go` | API応答のgzip圧縮。`Accept-Encoding` を見て圧縮すること、対象外パスや非対応クライアントには圧縮をかけないこと、ストリーミング応答がそのまま届くこと |
 | `gkill_server_api_rate_limit_test.go` | ログインレート制限テスト（IP別カウント、ウィンドウ期限、IP抽出） |
 | `filter_local_only_test.go` | 「この PC から直接か」の判定（`isTrustedLocalRequest`。接続元と、各転送ヘッダの値あり・空・複数）、ローカル限定のときトンネル越しの画面は 403 で `POST /api/login` の中継だけ通ること、HTTP の MCP の OAuth ログインがデフォルトの設定で通ること、ブックマークレット用のフラグが付いたセッションでもトンネル越しは `open_file` を使えないこと、ブックマークレット用セッションのフラグを付け直すこと（ADR-0717） |
+| `local_only_access_cache_test.go` | 「ローカルアクセスのみ許可」の値を覚えて使い回す仕組み（ADR-0726）。2回目からは DB を読まないこと、「ローカルのみ」に変えた直後の外からの要求が必ず断られること（このプロセスからの変更。値を読んでいる途中の変更と、ファイルの更新時刻もサイズも変わらない変更を含む。同じファイルを別に開いた DAO からの変更は、更新時刻かサイズが変わる場合だけ）、30 秒で読み直すこと、読めなかった結果は覚えないこと、包んでいない DAO では覚えないこと。判定1回あたりの確保が減ることも数えてログに出す |
 | `first_registration_redirect_test.go` | 初回登録の画面への転送（ADR-0725）。期限内のトークンは変えないこと、期限切れなら出し直して新しいトークンでパスワードを決められること、別の端末・転送ヘッダ付きの要求では送らず出し直しもしないこと、並んで開いても全員が同じ使えるトークンを受け取ること、登録が済んだ後は触らないこと |
 | `close_bind_address_test.go` | `isLoopbackOnlyBindAddress` の待受アドレス判定（ホスト部が空・`0.0.0.0`・`[::]`・LAN は全インターフェース扱い、`127.0.0.0/8`・`[::1]`・`localhost` はループバック）と、`server_config.DefaultListenAddress` / `DefaultIsLocalOnlyAccess` がループバック限定であること（ADR-0708） |
 | `handle_get_idf_kyou_by_relative_path_test.go` | Markdown 相対リンクの IDFKyou 解決ハンドラ（同一 Rep 内解決、パストラバーサル防止） |

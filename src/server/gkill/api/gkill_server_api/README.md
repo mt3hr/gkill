@@ -24,6 +24,7 @@ gkill_server_api/
 ├── web_manifest_theme.go            # PWA の manifest を、利用者のテーマ（Cookie）に合った色のもので返す
 ├── unused_cache_schedule.go         # 使われなくなったキャッシュの整理を1日に1回行う（ADR-0232）
 ├── filter_local_only.go             # ローカルアクセス制限
+├── local_only_access_cache.go       # 「ローカルアクセスのみ許可」の値を、サーバ設定の DB が変わるまで覚えて使い回す（ADR-0726）
 ├── write_response_status.go         # errors 配列から HTTP ステータスを決めて書く（エンコードより前に呼ぶ）
 ├── shared_file_authz.go             # 共有経路のファイル配信の認可（共有クエリ結果の許可一覧と比較）
 ├── shared_task_times.go             # 「タスク時間のみ」の共有から、タスクの日時だけの応答を作る
@@ -53,11 +54,11 @@ gkill_server_api/
 ├── export_sidecar.go                # 出力: 同名フォルダの中身（名前は内容ハッシュ）と ZIP
 ├── export_html_render.go            # 出力: 埋め込みの JSON の型とひな形への差し込み
 ├── handle_*.go                      # 各エンドポイントのハンドラ（実装112ファイル + テスト32ファイル）
-└── *_test.go                        # テスト全95ファイル（handle_*_test.go 32本を含む。一覧は ABOUT_TEST.md）
+└── *_test.go                        # テスト全96ファイル（handle_*_test.go 32本を含む。一覧は ABOUT_TEST.md）
 ```
 
-**合計: 253ファイル**（基盤44 + ハンドラ実装112 + テスト95 + README.md 1 + ABOUT_TEST.md 1）
-`.go` だけなら251ファイル。`handle_*.go` という名前のファイルは144あるが、うち32はテスト。
+**合計: 255ファイル**（基盤45 + ハンドラ実装112 + テスト96 + README.md 1 + ABOUT_TEST.md 1）
+`.go` だけなら253ファイル。`handle_*.go` という名前のファイルは144あるが、うち32はテスト。
 
 ## GkillServerAPI 構造体
 

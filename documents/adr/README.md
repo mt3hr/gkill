@@ -353,6 +353,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0723](0723-password-length-cert-names-and-push-key.md) | 新しく決めるパスワードは 8 文字以上、自己署名の証明書は名前の制約付き、通知の登録は今の公開鍵だけ | Accepted |
 | [0724](0724-share-target-saves-only-after-confirmation.md) | 共有の入口は、ページ遷移では保存せず、画面で確認してから保存する（ほかのサイトのフォームと見分けられないため） | Accepted |
 | [0725](0725-renew-expired-first-registration-token-on-open.md) | 初回登録のリセットトークンが期限切れなら、同じ端末からトップを開いたときに出し直す | Accepted |
+| [0726](0726-remember-local-only-setting-until-server-config-changes.md) | 「ローカルアクセスのみ許可」の値は、このプロセスの書き込みの世代と `server_config.db` の状態が変わるまで覚えて使い回す（最長 30 秒）。覚えるのは真偽値だけ | Accepted |
 | [0801](0801-perf-judge-by-allocs-not-ns-op.md) | 性能判断は ns/op ではなく allocs/op・B/op・EXPLAIN QUERY PLAN で行う | Accepted |
 | [0802](0802-freeze-plaing-spelling.md) | 綴りは「保存データに含まれるか」で決める — plaing は直さず、agregate はリネームして読み込み互換を残す | Superseded |
 | [0803](0803-verify-docs-checks-filenames.md) | 資料は件数だけでなく「資料に載っているファイル名の実在」も自動チェックする | Accepted |

@@ -189,6 +189,9 @@ type GkillServerAPI struct {
 	authSessionCacheOnce sync.Once
 	authSessionCacheRef  *authSessionCache
 
+	// localOnlyAccess は「ローカルアクセスのみ許可」の値を覚えておく場所（local_only_access_cache.go）。
+	localOnlyAccess localOnlyAccessCache
+
 	passwordResetRateLimiter *loginRateLimiter
 
 	// localAutoLoginRateLimiter は自動ログインの問い合わせ（/api/local_auto_login）の枠。ログインとは別にする

@@ -99,6 +99,11 @@ jobs:
         working-directory: src/server
         run: go test -race ./gkill/dao/...
 
+      # 要求をまたいで共有する値（認証・「ローカルアクセスのみ許可」の覚えた値）のテストだけを実行する。
+      - name: go test -race (gkill_server_api)
+        working-directory: src/server
+        run: go test -race ./gkill/api/gkill_server_api/ -run 'TestAuthSessionCache|TestLocalOnlyAccessCache'
+
   frontend:
     name: Frontend (type_check / lint / unit)
     runs-on: ubuntu-latest
