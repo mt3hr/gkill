@@ -241,27 +241,25 @@ func (f *FindFilter) findOneCondition(ctx context.Context, userID string, device
 	//   - RelatedTagIDs           … タグが1つでも付いているIDの集合(「タグ無し」仮想タグ用)
 	//   - AllHideTagsWhenUnchecked … 強制非表示タグ(チェックが外れているときに対象を消す)
 	//
-	// **タグ名の絞り込みをSQLへ降ろすかどうかは名前の個数で決める。**
-	// tag rep のワード検索は `LOWER(TAG) = LOWER(?)` を出すので列に関数がかかって索引が使われず、
-	// **全行に LOWER() を適用**したうえで名前の数だけ繰り返す。
-	// 詳細と実測は collectTagsForFilter と maxTagNamesForSQLFilter のコメントを参照。
-	needMatchTags := findQuery.Tags != nil
-	needRelatedTagIDs := containsNoTags(findQuery.Tags) || (findQuery.HasTimeIsFilter() && containsNoTags(findQuery.TimeIsTags))
-	// hide_tags はタグ絞り込み(tags/timeis_tags)の有無と独立に働く。
-	// 以前は「タグ絞り込みを使うときだけ」収集しており、hide_tags 単独指定が
-	// エラーも警告も出さずに無視されていた（指摘 S4）。
-	// 経緯と却下案: documents/adr/0109-hide-tags-standalone.md
-	needHideTags := len(findQuery.HideTags) != 0
-	if needMatchTags || needRelatedTagIDs || needHideTags {
+	// 名前で絞って読むか全部読むか、本検索の前に読むか後に読むかは planTagCollection が決める。
+	tagPlan := planTagCollection(findQuery, findKyouContext.Repositories.TagReps)
+	// 打刻のタグ条件もあると全部のタグを2か所で使うので、読むのは1回にする
+	readAllTags := sync.OnceValues(func() ([]reps.TagRef, error) {
+		return findAllLatestTagRefs(ctx, findKyouContext.Repositories.TagReps)
+	})
+	collectTags := func() ([]*message.GkillError, error) {
+		gkillErr, err := f.collectTagsForFilter(ctx, findKyouContext, tagPlan, readAllTags)
+		if err != nil {
+			return gkillErr, fmt.Errorf("error at collect tags for filter: %w", err)
+		}
+		slog.Log(ctx, gkill_log.Trace, "finish collectTagsForFilter", "CurrentMatchKyous", findKyouContext.MatchKyousCurrent)
+		return gkillErr, nil
+	}
+	if tagPlan.isNeeded() && !tagPlan.isAfterMainSearch {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			ge, e := f.collectTagsForFilter(ctx, findKyouContext, needMatchTags, needRelatedTagIDs, needHideTags)
-			if e != nil {
-				e = fmt.Errorf("error at collect tags for filter: %w", e)
-			} else {
-				slog.Log(ctx, gkill_log.Trace, "finish collectTagsForFilter", "CurrentMatchKyous", findKyouContext.MatchKyousCurrent)
-			}
+			ge, e := collectTags()
 			errch <- e
 			gkillErrch <- ge
 		}()
@@ -316,7 +314,7 @@ func (f *FindFilter) findOneCondition(ctx context.Context, userID string, device
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			ge, e := f.findTimeIsTags(ctx, findKyouContext)
+			ge, e := f.findTimeIsTags(ctx, findKyouContext, readAllTags)
 			if e != nil {
 				e = fmt.Errorf("error at find timeis tags: %w", e)
 			} else {
@@ -387,6 +385,14 @@ func (f *FindFilter) findOneCondition(ctx context.Context, userID string, device
 		return nil, gkillErr, err
 	}
 	slog.Log(ctx, gkill_log.Trace, "finish filterMiForMi", "CurrentMatchKyous", findKyouContext.MatchKyousCurrent)
+	if tagPlan.isAfterMainSearch {
+		phaseTimer.Mark("post_filters")
+		gkillErr, err = collectTags()
+		if err != nil {
+			return nil, gkillErr, err
+		}
+		phaseTimer.Mark("kyou_tags")
+	}
 	// hide_tags はタグ絞り込みの有無と独立に働く（単独有効化。ADR-0109）
 	if findQuery.Tags != nil || len(findQuery.HideTags) != 0 {
 		gkillErr, err = f.getMatchHideTagsWhenUnckedKyou(ctx, findKyouContext)
@@ -711,11 +717,17 @@ func (f *FindFilter) updateCache(ctx context.Context, findCtx *FindKyouContext) 
 // documents/adr/0104-related-tag-ids-only-for-no-tags.md
 const maxTagNamesForSQLFilter = 32
 
-// collectTagsForFilter はタグ絞り込みに要る3つを作ります。
+// findAllLatestTagRefs は全部のタグを読みます。IDごとの最新版だけを、必要な列だけ読みます(reps.Tag を行数ぶん作らない)。
+func findAllLatestTagRefs(ctx context.Context, tagReps reps.TagRepositories) ([]reps.TagRef, error) {
+	return collectFromRepos([]reps.TagRepository(tagReps), func(tagRep reps.TagRepository) ([]reps.TagRef, error) {
+		return reps.FindLatestTagRefs(ctx, tagRep)
+	})
+}
+
+// collectTagsForFilter はタグ絞り込みに要る3つ(MatchTags・RelatedTagIDs・AllHideTagsWhenUnchecked)を、plan のとおりに作ります。
 //
-//   - MatchTags                … クエリのタグ名に一致するタグ(needMatchTags のとき)
-//   - RelatedTagIDs            … タグが1つでも付いているIDの集合(needRelatedTagIDs のとき)
-//   - AllHideTagsWhenUnchecked … 強制非表示タグ(needHideTags のとき)
+// plan.isAfterMainSearch のときは、MatchKyousCurrent に残っている記録に付いたタグだけを読みます。
+// 残りが多く、全部読むほうが速いときは readAllTags で全部読みます。
 //
 // **「タグ無し」仮想タグを使う検索では、名前の比較もGo側でやる。**
 // RelatedTagIDs のために結局は全タグを取るので、そこから名前を探しても追加の取得は要らない。
@@ -726,39 +738,35 @@ const maxTagNamesForSQLFilter = 32
 // 比較は `strings.EqualFold` の完全一致・大小無視（tagNameMatcher が、名前の数によらない手間で同じ判定をする）。
 // filterTagsKyous のAND分岐と同じ動作で、SQLが出していた `LOWER(TAG) = LOWER(?)` と等価。SQL は TAG 列だけでなく
 // ID 列とも比較していたので、そこも同じにしてある。
-func (f *FindFilter) collectTagsForFilter(ctx context.Context, findCtx *FindKyouContext, needMatchTags bool, needRelatedTagIDs bool, needHideTags bool) ([]*message.GkillError, error) {
-	var queryTagNames []string
-	if needMatchTags {
-		// 同じ名前を何度も比べない
-		queryTagNames = uniqueStrings(findCtx.ParsedFindQuery.Tags)
-	}
-	var hideTagNames []string
-	if needHideTags {
-		hideTagNames = uniqueStrings(findCtx.ParsedFindQuery.HideTags)
-	}
-
-	// 全タグを取るなら、名前の比較もそこからやったほうが安い。
-	// 全タグを取らないなら、引く名前が少ないうちはSQLに絞らせたほうが安い
-	if !needRelatedTagIDs && len(queryTagNames)+len(hideTagNames) <= maxTagNamesForSQLFilter {
-		if needMatchTags {
+func (f *FindFilter) collectTagsForFilter(ctx context.Context, findCtx *FindKyouContext, plan tagCollectionPlan, readAllTags func() ([]reps.TagRef, error)) ([]*message.GkillError, error) {
+	if !plan.readsAllTags {
+		if plan.needMatchTags {
 			if ge, err := f.findTagsByNameInSQL(ctx, findCtx); err != nil {
 				return ge, err
 			}
 		}
-		if needHideTags {
-			if ge, err := f.findHideTagsByNameInSQL(ctx, findCtx, hideTagNames); err != nil {
+		if plan.needHideTags {
+			if ge, err := f.findHideTagsByNameInSQL(ctx, findCtx, plan.hideTagNames); err != nil {
 				return ge, err
 			}
 		}
 		return nil, nil
 	}
 
-	// 全タグを読む。IDごとの最新版だけを、必要な列だけ読む(reps.Tag を行数ぶん作らない)
-	allTagsList, err := collectFromRepos([]reps.TagRepository(findCtx.Repositories.TagReps), func(tagRep reps.TagRepository) ([]reps.TagRef, error) {
-		return reps.FindLatestTagRefs(ctx, tagRep)
-	})
-	if err != nil {
-		return nil, fmt.Errorf("error at get all tags: %w", err)
+	var tags []reps.TagRef
+	var err error
+	isNarrowed := false
+	if plan.isAfterMainSearch {
+		tags, isNarrowed, err = findCtx.Repositories.TagReps.FindLatestTagRefsOfTargets(ctx, slices.Collect(maps.Keys(findCtx.MatchKyousCurrent)))
+		if err != nil {
+			return nil, fmt.Errorf("error at get tags of remaining kyous: %w", err)
+		}
+	}
+	if !isNarrowed {
+		tags, err = readAllTags()
+		if err != nil {
+			return nil, fmt.Errorf("error at get all tags: %w", err)
+		}
 	}
 
 	// rep跨ぎでIDごとの最新バージョンを決める。保持するのは判定に必要な3つだけ。
@@ -768,12 +776,12 @@ func (f *FindFilter) collectTagsForFilter(ctx context.Context, findCtx *FindKyou
 		targetID   string
 		isDeleted  bool
 	}
-	latestTags := make(map[string]latestTagRef, len(allTagsList))
+	latestTags := make(map[string]latestTagRef, len(tags))
 	// 名前が一致したタグだけは実体で持つ(件数が少ないので安い)
 	matchTagCandidates := map[string]reps.TagRef{}
 	hideTagCandidates := map[string]reps.TagRef{}
 	// 新しいバージョンで名前が変わって一致しなくなったなら、古いバージョンの分を取り消す
-	queryTagMatcher, hideTagMatcher := newTagNameMatcher(queryTagNames), newTagNameMatcher(hideTagNames)
+	queryTagMatcher, hideTagMatcher := newTagNameMatcher(plan.queryTagNames), newTagNameMatcher(plan.hideTagNames)
 	collectByName := func(matcher *tagNameMatcher, candidates map[string]reps.TagRef, tag reps.TagRef) {
 		if matcher.matches(tag) {
 			candidates[tag.ID] = tag
@@ -781,20 +789,20 @@ func (f *FindFilter) collectTagsForFilter(ctx context.Context, findCtx *FindKyou
 		}
 		delete(candidates, tag.ID)
 	}
-	for _, tag := range allTagsList {
+	for _, tag := range tags {
 		if existing, exist := latestTags[tag.ID]; exist && !tag.UpdateTime.After(existing.updateTime) {
 			continue
 		}
 		latestTags[tag.ID] = latestTagRef{updateTime: tag.UpdateTime, targetID: tag.TargetID, isDeleted: tag.IsDeleted}
-		if needMatchTags {
+		if plan.needMatchTags {
 			collectByName(queryTagMatcher, matchTagCandidates, tag)
 		}
-		if needHideTags {
+		if plan.needHideTags {
 			collectByName(hideTagMatcher, hideTagCandidates, tag)
 		}
 	}
 
-	if needRelatedTagIDs {
+	if plan.needRelatedTagIDs {
 		// タグの対象をリスト
 		for id, tag := range latestTags {
 			if !findCtx.isLatestData(id, tag.updateTime) {
@@ -905,7 +913,7 @@ func (f *FindFilter) getMatchHideTagsWhenUnckedTimeIs(ctx context.Context, findC
 	return nil, nil
 }
 
-func (f *FindFilter) findTimeIsTags(ctx context.Context, findCtx *FindKyouContext) ([]*message.GkillError, error) {
+func (f *FindFilter) findTimeIsTags(ctx context.Context, findCtx *FindKyouContext, readAllTags func() ([]reps.TagRef, error)) ([]*message.GkillError, error) {
 	// タグを使わない場合はnil
 	if findCtx.ParsedFindQuery.TimeIsTags == nil {
 		return nil, nil
@@ -939,9 +947,7 @@ func (f *FindFilter) findTimeIsTags(ctx context.Context, findCtx *FindKyouContex
 
 	// 全タグ取得 → Go で比較。collectTagsForFilter の Go 経路と同じ動作
 	// (rep跨ぎで UpdateTime 最大のバージョンを選び、strings.EqualFold で Tag/ID を完全一致・大小無視)。
-	allTagsList, err := collectFromRepos([]reps.TagRepository(findCtx.Repositories.TagReps), func(tagRep reps.TagRepository) ([]reps.TagRef, error) {
-		return reps.FindLatestTagRefs(ctx, tagRep)
-	})
+	allTagsList, err := readAllTags()
 	if err != nil {
 		return nil, fmt.Errorf("error at get all tags for timeis tags: %w", err)
 	}

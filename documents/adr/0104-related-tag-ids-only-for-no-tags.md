@@ -43,6 +43,11 @@
 
 実測なし — 到達可能性からの判断（読み手が `NoTags` 分岐の4箇所しか無いことをソースで確認した）。削減幅そのものは → ADR-0103 の統合後の数字（実質CPU 約4割減）に含まれる。
 
+## 追記（2027-01-01）
+
+`NoTags` を使う検索でも、残った記録が少なければ、その記録に付いたタグだけから `RelatedTagIDs` を作る
+（[ADR-0138](0138-narrow-tags-and-main-search-by-each-other.md)）。`NoTags` を使わない検索で作らないことは変わらない。
+
 ## Related tests
 
 - `src/server/gkill/api/gkill_server_api/get_kyous_tag_filter_test.go`（「タグ名で絞る」「タグ無しで絞る」「両方(OR)」「空配列は0件」を固定）

@@ -404,38 +404,7 @@ WHERE
 	}
 	sql += commonWhereSQL
 
-	gkill_log.LogSQLParams(ctx, sql, queryArgs)
-	rows, err := t.cachedDB.QueryContext(ctx, sql, queryArgs...)
-	if err != nil {
-		return nil, fmt.Errorf("error at select latest tag refs from TAG: %w", err)
-	}
-	defer func() {
-		err := rows.Close()
-		if err != nil {
-			slog.Log(context.Background(), gkill_log.Debug, "error at defer close rows", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-
-	refs := []TagRef{}
-	interner := newRowStringInterner()
-	for rows.Next() {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		ref := TagRef{}
-		updateTimeUnix := int64(0)
-		if err := rows.Scan(&ref.IsDeleted, &ref.ID, &ref.TargetID, &ref.Tag, &updateTimeUnix); err != nil {
-			return nil, fmt.Errorf("error at read rows at find latest tag refs: %w", err)
-		}
-		// 同じ名前のタグが何行もあるので、名前の文字列を1つにまとめる
-		ref.Tag = interner.intern(ref.Tag)
-		ref.UpdateTime = time.Unix(updateTimeUnix, 0).Local()
-		refs = append(refs, ref)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("error at iterate rows: %w", err)
-	}
-	return refs, nil
+	return t.appendTagRefs(ctx, []TagRef{}, newRowStringInterner(), sql, queryArgs)
 }
 
 func (t *tagRepositoryCachedSQLite3Impl) Close(ctx context.Context) error {

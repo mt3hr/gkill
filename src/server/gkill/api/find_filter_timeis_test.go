@@ -109,7 +109,7 @@ func TestFindTimeIsTags_BothPathsAgree(t *testing.T) {
 				MatchTimeIsTags:                  map[string]reps.Tag{},
 			}
 			f := &FindFilter{}
-			if _, err := f.findTimeIsTags(ctx, findCtx); err != nil {
+			if _, err := f.findTimeIsTags(ctx, findCtx, func() ([]reps.TagRef, error) { return findAllLatestTagRefs(ctx, repositories.TagReps) }); err != nil {
 				t.Fatalf("findTimeIsTags failed: %v", err)
 			}
 			return findCtx.MatchTimeIsTags

@@ -142,6 +142,7 @@ src/server/
     │   ├── find_filter_helpers.go  # 検索フィルタヘルパー
     │   ├── find_kyou_context.go    # 検索コンテキスト
     │   ├── tag_name_matcher.go     # タグ名の比較
+    │   ├── tag_collection_plan.go  # タグをいつ・どう読むかの判断
     │   ├── find/                   # 検索クエリ構造体
     │   ├── semantic_search/        # 意味検索（対象の文の取り出し・近い記録への絞り込み・ベクトルの保存・似た記録・関わりのある記録。ADR-0118・0123・0125・0126・0127・0133）
     │   ├── message/                # メッセージ/エラー構造体
@@ -152,7 +153,7 @@ src/server/
     │   ├── gkill_plugin/           # プラグインプロトコル型
     │   │   ├── plugin_manifest.go  # PluginManifest（10フィールド）
     │   │   └── plugin_protocol.go  # PluginRequest / PluginResponse / PluginKyou
-    │   └── gkill_server_api/       # HTTPハンドラ層（254ファイル）
+    │   └── gkill_server_api/       # HTTPハンドラ層（255ファイル）
     │       ├── serve.go            # HTTPサーバー起動・停止
     │       ├── close.go            # サーバー終了処理
     │       ├── gkill_server_api_address.go  # ルート表（111エンドポイント: 110 POST + 1 GET。パス・メソッド・認証区分・ハンドラの定義元）

@@ -320,6 +320,7 @@ SQLite3 をバックエンドとし、4層のアーキテクチャで構成さ�
 | `latest_data_address_generation.go` | 最新版アドレス表への書き込みの回数（世代）を数える |
 | `row_string_interner.go` | 1回の検索で読む行の、同じ値の文字列を1つにまとめる（メモリの節約） |
 | `tag_ref.go` | 全部のタグを、名前と付け先だけで読む。その名前のタグがあることを、全部を読まずに索引で確かめる |
+| `tag_ref_by_target.go` | 決まった記録に付いたタグだけを、付け先の索引で読む（ADR-0138） |
 | `time_is_overlap.go` | ある時刻や期間に動いていた打刻だけを読む |
 | `target_resolution_memo.go` | ReKyou / MiReKyou のワード委譲検索で参照先の解決をメモ化する（ADR-0107） |
 | `gps_log_period.go` | `GetGPSLogs` の期間指定の正規化 |

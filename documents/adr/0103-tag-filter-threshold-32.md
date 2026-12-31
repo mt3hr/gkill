@@ -99,6 +99,11 @@ map 引きに替えた。画面の初期条件は全部のタグ名を並べる�
 `EqualFold` と一致することをテストが確かめる。`strings.ToLower` は `EqualFold` と食い違う文字があるので、キーに使えない。
 境目の 32 は、上と同じ理由で動かしていない。
 
+## 追記（2027-01-01）
+
+「全部取ってGoで比較」の経路でも、残った記録が少なければ、その記録に付いたタグだけを本検索の後に読むようにした
+（[ADR-0138](0138-narrow-tags-and-main-search-by-each-other.md)）。比べ方・結果・境目の 32 は変えていない。
+
 ## Related tests
 
 - `src/server/gkill/api/find_filter_test.go`（2経路の結果一致を固定）

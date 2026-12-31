@@ -122,6 +122,19 @@ func TestHandleGetKyous_TagFilterAndNoTags(t *testing.T) {
 //
 // 動作: hide_tags のタグ名が tags に**入っていない**とき、そのタグが付いた記録を消す。
 func TestHandleGetKyous_HideTagsBothPaths(t *testing.T) {
+	// キャッシュを使うときだけ、33個以上の名前のタグを本検索の後に読む（ADR-0138）
+	for _, isCached := range []bool{false, true} {
+		t.Run(fmt.Sprintf("isCached=%v", isCached), func(t *testing.T) {
+			if isCached {
+				useCacheInMemory(t)
+			}
+			testHideTagsBothPaths(t)
+		})
+	}
+}
+
+func testHideTagsBothPaths(t *testing.T) {
+	t.Helper()
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
 

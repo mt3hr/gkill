@@ -93,14 +93,13 @@ func TestCollectTags_AllTagsPathWithRenamesAndDeletes(t *testing.T) {
 				return got
 			}
 			for _, c := range []struct {
-				name               string
-				tags               []string
-				needsRelatedTagIDs bool
-				want               map[string]string
+				name string
+				tags []string
+				want map[string]string
 			}{
-				{"タグなしを含む", []string{NoTags, "taga"}, true, map[string]string{"target-a": "TagA"}},
-				{"変更後の名前", []string{NoTags, "TagB"}, true, map[string]string{"target-renamed": "TagB"}},
-				{"33個以上の名前", manyNames("TagA", "TagB"), false, map[string]string{"target-a": "TagA", "target-renamed": "TagB"}},
+				{"タグなしを含む", []string{NoTags, "taga"}, map[string]string{"target-a": "TagA"}},
+				{"変更後の名前", []string{NoTags, "TagB"}, map[string]string{"target-renamed": "TagB"}},
+				{"33個以上の名前", manyNames("TagA", "TagB"), map[string]string{"target-a": "TagA", "target-renamed": "TagB"}},
 			} {
 				findCtx := &FindKyouContext{
 					ParsedFindQuery:          &find.FindQuery{Tags: c.tags, HideTags: []string{"hidden"}, TimeIsTags: manyNames(c.tags...)},
@@ -111,11 +110,21 @@ func TestCollectTags_AllTagsPathWithRenamesAndDeletes(t *testing.T) {
 					RelatedTagIDs:            map[string]struct{}{},
 				}
 				f := &FindFilter{}
-				if _, err := f.collectTagsForFilter(ctx, findCtx, true, c.needsRelatedTagIDs, true); err != nil {
+				// 記録のタグと打刻のタグの両方が全部のタグを使うときも、読むのは1回だけ
+				readCount := 0
+				readAllTags := sync.OnceValues(func() ([]reps.TagRef, error) {
+					readCount++
+					return findAllLatestTagRefs(ctx, repositories.TagReps)
+				})
+				plan := planTagCollection(findCtx.ParsedFindQuery, repositories.TagReps)
+				if _, err := f.collectTagsForFilter(ctx, findCtx, plan, readAllTags); err != nil {
 					t.Fatalf("%s: collectTagsForFilter: %v", c.name, err)
 				}
-				if _, err := f.findTimeIsTags(ctx, findCtx); err != nil {
+				if _, err := f.findTimeIsTags(ctx, findCtx, readAllTags); err != nil {
 					t.Fatalf("%s: findTimeIsTags: %v", c.name, err)
+				}
+				if readCount != 1 {
+					t.Errorf("%s: 全部のタグを%d回読んだ, want 1回", c.name, readCount)
 				}
 				if got := namesByTarget(findCtx.MatchTags); !maps.Equal(got, c.want) {
 					t.Errorf("%s: MatchTags = %v, want %v", c.name, got, c.want)
@@ -126,7 +135,7 @@ func TestCollectTags_AllTagsPathWithRenamesAndDeletes(t *testing.T) {
 				if got := namesByTarget(findCtx.AllHideTagsWhenUnchecked); !maps.Equal(got, map[string]string{"target-hidden": "hidden"}) {
 					t.Errorf("%s: AllHideTagsWhenUnchecked = %v", c.name, got)
 				}
-				if c.needsRelatedTagIDs {
+				if slices.Contains(c.tags, NoTags) {
 					// 削除したタグの付け先は「タグなし」に戻る
 					want := []string{"target-a", "target-hidden", "target-renamed"}
 					if got := slices.Sorted(maps.Keys(findCtx.RelatedTagIDs)); !slices.Equal(got, want) {

@@ -178,6 +178,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0135](0135-search-images-embedded-in-plugin-contents.md) | プラグインの本文に埋め込まれた画像も、意味検索の対象にする（折りたたんだ中も使い、外部の画像は取りに行かない） | Accepted |
 | [0136](0136-compute-texts-on-the-fastest-device.md) | 文の検索用データも、その端末で一番速い装置（GPU か CPU）で作る。大量に作るときだけ GPU を使う | Accepted |
 | [0137](0137-start-and-stop-semantic-cache-from-screen.md) | 意味検索用のデータの作成は、画面から自分の分だけ始められ、止めるのは強制終了ではなく合図で頼む | Accepted |
+| [0138](0138-narrow-tags-and-main-search-by-each-other.md) | タグの読み取りと本検索は、先に範囲が決まるほうの結果で、もう一方を絞る | Accepted |
 | [0201](0201-append-only-dao.md) | Append-Only DAO — ID 列に主キー制約を置かず、更新も削除も INSERT で表現する | Accepted |
 | [0202](0202-rebuild-cache-only-on-db-change.md) | キャッシュのフルリビルドは実DBが変わったときだけ | Accepted |
 | [0203](0203-write-through-cache-not-reps-count.md) | 書き込み後のキャッシュ反映は要素数ではなく構築時に保存した CachedReps で判定する | Accepted |

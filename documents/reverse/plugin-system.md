@@ -965,7 +965,7 @@ Kmemo→KC→URLog→Nlog→Lantana→TimeIs→Mi→GitCommitLog の順で最初
 
 アダプタの読み取りメソッドは**決してプラグインに問い合わせない**。1件ずつ問い合わせると処理が追いつかなくなるため。
 
-- `find_filter` の `getAllTags` は検索1回につき全 `TagReps` の `FindTags` を呼ぶ
+- `find_filter` は、タグで絞る検索1回につき、全 `TagReps` からタグを読む（プラグインのタグは、名前で絞るときも全部読むときも `FindTags`）。全部読む検索で残った記録が少なければ、その記録に付いたタグだけを索引から引く（ADR-0138）
 - MCP の `handle_get_kyous_mcp` は Kyou 1件ごとに `GetTagsByTargetID` 等を呼ぶ
 - ブラウザは画面上の Kyou ごとに `get_kc` / `get_tags_by_target_id` を8並列で投げる
 

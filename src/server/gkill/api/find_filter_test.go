@@ -230,7 +230,8 @@ func TestFindTags_ExcludeRenamedAwayVersion(t *testing.T) {
 			}
 
 			f := &FindFilter{}
-			if _, err := f.collectTagsForFilter(ctx, findCtx, true, false, false); err != nil {
+			readAllTags := func() ([]reps.TagRef, error) { return findAllLatestTagRefs(ctx, repositories.TagReps) }
+			if _, err := f.collectTagsForFilter(ctx, findCtx, planTagCollection(findCtx.ParsedFindQuery, repositories.TagReps), readAllTags); err != nil {
 				t.Fatalf("collectTagsForFilter failed: %v", err)
 			}
 			if len(findCtx.MatchTags) != c.wantCount {
@@ -241,7 +242,7 @@ func TestFindTags_ExcludeRenamedAwayVersion(t *testing.T) {
 			// 2経路を名前の個数で切り替える(maxTagNamesForSQLFilter)。
 			// **どちらを通っても結果が同じ**でなければ、タグの個数によって
 			// 検索結果が変わり、しかもエラーが出ないので気づけない。
-			// needRelatedTagIDs=true はGo側で比較する経路
+			// readsAllTags=true はGo側で比較する経路
 			goPathCtx := &FindKyouContext{
 				DisableLatestDataRepositoryCache: disableCache,
 				ParsedFindQuery:                  &find.FindQuery{Tags: []string{c.tagName}},
@@ -249,7 +250,8 @@ func TestFindTags_ExcludeRenamedAwayVersion(t *testing.T) {
 				MatchTags:                        map[string]reps.Tag{},
 				RelatedTagIDs:                    map[string]struct{}{},
 			}
-			if _, err := f.collectTagsForFilter(ctx, goPathCtx, true, true, false); err != nil {
+			goPathPlan := tagCollectionPlan{needMatchTags: true, needRelatedTagIDs: true, queryTagNames: []string{c.tagName}, readsAllTags: true}
+			if _, err := f.collectTagsForFilter(ctx, goPathCtx, goPathPlan, readAllTags); err != nil {
 				t.Fatalf("collectTagsForFilter (Go側で比較する経路) failed: %v", err)
 			}
 			if len(goPathCtx.MatchTags) != c.wantCount {
