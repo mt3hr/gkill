@@ -776,7 +776,7 @@ OpenAttachment: func(ctx context.Context, kyouID string, key string, cfg sdk.Con
 - 写真は見える位置に来たとき、動画は再生を押したときに読まれる。表示できるのは png / jpeg / gif / webp と mp4 / webm / quicktime、1つ 256MiB まで（コードの定数）
 - `Body` が `io.Seeker` なら、大きなファイルを途中から読める。そうでなければ、SDK が毎回先頭から読み飛ばす
 - 利用者が開くまで見えない所に置いた添付は、`Folded` を true にする（AI に、隠してある写真だと伝わる）
-- 添付の写真は、意味検索・HTML 出力でも使われる（1枚 4MiB・1件で合わせて 8MiB まで。コードの定数）
+- 添付の写真は、意味検索（1枚 64MiB・1件で合わせて 512MiB まで。コードの定数）と、HTML 出力（1枚 4MiB・1件で合わせて 8MiB まで。コードの定数）でも使われる。縮小は gkill が行うので、プラグインは元の写真を渡す（[ADR-0329](../../documents/adr/0329-plugin-attachments-use-idf-thumbnails.md)）
 
 ### 意味検索の対象になる文字と画像
 

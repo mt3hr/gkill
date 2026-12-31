@@ -1,6 +1,6 @@
 package reps
 
-// 意味検索のために、画像と動画を「縮めた JPEG」にする入口。
+// 意味検索とプラグインの添付のために、画像と動画を「縮めた JPEG」にする入口。
 // 復号の手順と、ffmpeg に渡してよい形式の制限は、サムネイルと同じもの（idf_thumb_file_server.go）を使う。
 
 import (
@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"strings"
@@ -30,6 +31,41 @@ func IsMediaToolMissing(err error) bool { return errors.Is(err, errFFToolsNotAva
 // WriteFittedJPEG は、画像を長辺 side 以下に縮め、JPEG にして dst へ書く（小さい画像は拡大しない）。
 func WriteFittedJPEG(ctx context.Context, src string, dst string, side int) error {
 	return generateThumbJpeg(ctx, src, dst, side, side, mediaFrameJPEGQuality, thumbModeFit)
+}
+
+// ThumbRequest は、URL のクエリで頼まれた縮小（?thumb=WxH&thumb_mode=…&is_video=true）。/files/ と同じ形。
+type ThumbRequest struct {
+	// IsVideo なら、動画から1コマを取る。
+	IsVideo bool
+
+	width, height int
+	mode          thumbMode
+}
+
+// ParseThumbRequest は、クエリから縮小の指定を読む。指定が無いか正しくなければ ok=false で、呼び出し元は元のまま返す（/files/ と同じ）。
+func ParseThumbRequest(query url.Values) (request ThumbRequest, ok bool) {
+	width, height, isSize := parseThumb(query.Get("thumb"))
+	mode, isMode := parseThumbMode(query.Get(thumbModeQueryKey))
+	if !isSize || !isMode || width <= 0 || height <= 0 || width > thumbMaxSize || height > thumbMaxSize {
+		return ThumbRequest{}, false
+	}
+	return ThumbRequest{IsVideo: query.Get("is_video") == "true", width: width, height: height, mode: mode}, true
+}
+
+// WriteJPEG は、src を頼まれた大きさに縮め、JPEG にして dst へ書く。/files/ のサムネイルと同じ手順で作り、
+// 同時に動かす数の制限も共有する。結果も失敗のマークも保存しない。
+func (t ThumbRequest) WriteJPEG(ctx context.Context, src string, dst string) error {
+	thumbSem <- struct{}{}
+	defer func() { <-thumbSem }()
+
+	logThumbBackends(ctx)
+	if !t.IsVideo {
+		return generateThumbJpeg(ctx, src, dst, t.width, t.height, thumbJPEGQuality, t.mode)
+	}
+	if !hasFFTools() {
+		return errFFToolsNotAvailable
+	}
+	return generateVideoThumbJpeg(ctx, src, dst, t.width, t.height, t.mode)
 }
 
 // VideoDurationSeconds は動画の長さ。

@@ -388,3 +388,10 @@
 {"name":"plugin attachment: entry without attachments","requests":[]}
 {"name":"plugin attachment: missing key","requests":[]}
 {"name":"plugin attachment: unknown argument","requests":[]}
+{"name":"plugin attachment: thumb of a large photo","requests":[]}
+{"name":"plugin attachment: thumb crop","requests":[]}
+{"name":"plugin attachment: thumb came back as the original","requests":[]}
+{"name":"plugin attachment: still frame of a video","requests":[]}
+{"name":"plugin attachment: video with thumb only","requests":[]}
+{"name":"plugin attachment: is_video without thumb","requests":[]}
+{"name":"plugin attachment: thumb too large","requests":[]}

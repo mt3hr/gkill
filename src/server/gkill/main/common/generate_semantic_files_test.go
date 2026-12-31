@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"image"
 	"image/jpeg"
+	"image/png"
 	"io"
 	"net/http"
 	"os"
@@ -18,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mt3hr/gkill/src/server/gkill/api/gkill_plugin"
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
@@ -36,6 +38,10 @@ type fakeSemanticFiles struct {
 	contents map[string]string
 	// contentAsked は、本文を求められた記録
 	contentAsked []string
+	// attachments は、本文の写真のキー → 中身。attachmentStatus にあるキーは、そのステータスで断る
+	attachments      map[string][]byte
+	attachmentStatus map[string]int
+	attachmentAsked  []string
 }
 
 type fakeFile struct {
@@ -81,10 +87,13 @@ func (f *fakeSemanticServer) serveFiles(r *http.Request) any {
 		decode(request)
 		f.contentAsked = append(f.contentAsked, request.KyouID)
 		content, exist := f.contents[request.KyouID]
-		if !exist || !request.NoCache || !request.InlineAttachments || request.RepName == "" {
+		if !exist || !request.NoCache || request.RepName == "" {
 			response.Errors = append(response.Errors, &message.GkillError{ErrorCode: message.GetPluginContentHTMLError, ErrorMessage: "failed"})
 		}
 		response.HTML = content
+		for key, attachment := range f.attachments {
+			response.Attachments = append(response.Attachments, gkill_plugin.PluginAttachment{Key: key, SizeBytes: int64(len(attachment))})
+		}
 		return response
 	case "/api/add_semantic_files":
 		request, response := &req_res.AddSemanticFilesRequest{}, &req_res.AddSemanticFilesResponse{}
@@ -101,6 +110,23 @@ func (f *fakeSemanticServer) serveFiles(r *http.Request) any {
 		return response
 	}
 	panic(r.URL.Path)
+}
+
+func (f *fakeSemanticServer) serveAttachment(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	key := query.Get("key")
+	f.attachmentAsked = append(f.attachmentAsked, key)
+	cookie, err := r.Cookie("gkill_session_id")
+	if err != nil || cookie.Value == "" || query.Get("rep_name") == "" || f.contents[query.Get("kyou_id")] == "" {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	if status := f.attachmentStatus[key]; status != 0 {
+		w.WriteHeader(status)
+		return
+	}
+	w.Header().Set("Content-Type", http.DetectContentType(f.attachments[key]))
+	_, _ = w.Write(f.attachments[key])
 }
 
 // newFakeFileServer は、文書2つ（1つは最近）・画像2枚（1枚は最近）・破損した画像1枚を持つサーバを作る。
@@ -582,6 +608,64 @@ func TestGenerateSemanticPluginContentsWithImages(t *testing.T) {
 		post := fake.registered["post"]
 		if post.Status != "ok" || len(post.Segments) != 2 || post.Segments[0].Target != "text" || post.Segments[1].Target != "image" || len(fake.stored) != test.wantVectors {
 			t.Errorf("%s: %+v, ベクトル %d 件 (want %d)\n%s", test.name, post, len(fake.stored), test.wantVectors, out)
+		}
+	}
+}
+
+// 添付の写真は、本文に埋め込まれていなくても、大きくても計算する。受け取れない写真があっても文は作り、
+// 混んでいるだけなら登録せずに次の実行で試す。
+func TestGenerateSemanticPluginContentsWithAttachments(t *testing.T) {
+	small, large := bytes.Buffer{}, bytes.Buffer{}
+	if err := jpeg.Encode(&small, image.NewGray(image.Rect(0, 0, 8, 8)), nil); err != nil {
+		t.Fatal(err)
+	}
+	encoder := png.Encoder{CompressionLevel: png.NoCompression}
+	if err := encoder.Encode(&large, image.NewGray(image.Rect(0, 0, 3000, 2000))); err != nil {
+		t.Fatal(err)
+	}
+	if large.Len() <= 4<<20 {
+		t.Fatalf("前の上限（4MiB）より大きくない: %d バイト", large.Len())
+	}
+	for _, test := range []struct {
+		name         string
+		failedKey    string
+		failedStatus int
+		wantStatus   string // 空なら登録しない。一覧に無いキーがあるので、全部受け取れても partial
+		wantVectors  int
+		wantAsked    int
+	}{
+		{"どちらも受け取れる", "", 0, "partial", 3, 2},
+		{"片方が無い", "small", http.StatusNotFound, "partial", 2, 2},
+		{"片方が失敗する", "small", http.StatusInternalServerError, "partial", 2, 2},
+		{"混んでいる", "small", http.StatusServiceUnavailable, "", 0, 1},
+		{"セッションが切れた", "small", http.StatusUnauthorized, "", 0, 1},
+	} {
+		fake, generator, out, _ := newFakeFileServer(t)
+		fake.files = []fakeFile{{id: "post", repName: "Test & Posts", kind: semantic_search.FileKindPlugin}}
+		fake.contents = map[string]string{"post": `<p>写真の付いた投稿です</p><img data-gkill-attachment="small"><img data-gkill-attachment="large"><img data-gkill-attachment="not listed">`}
+		fake.attachments = map[string][]byte{"small": small.Bytes(), "large": large.Bytes()}
+		fake.attachmentStatus = map[string]int{test.failedKey: test.failedStatus}
+		generator.kinds = []string{"plugin"}
+		biggest := 0
+		generator.files.embedImage = func(_ context.Context, content []byte, _ bool) ([]float32, error) {
+			config, format, err := image.DecodeConfig(bytes.NewReader(content))
+			if err != nil || format != "jpeg" {
+				t.Errorf("%s: モデルに渡した画像 = %s, %v", test.name, format, err)
+			}
+			biggest = max(biggest, config.Width)
+			return []float32{1}, nil
+		}
+		if err := generator.run(t.Context(), nil); err != nil {
+			t.Fatal(err)
+		}
+		if post := fake.registered["post"]; post.Status != test.wantStatus || len(fake.stored) != test.wantVectors {
+			t.Errorf("%s: %+v, ベクトル %d 件 (want %d)\n%s", test.name, post, len(fake.stored), test.wantVectors, out)
+		}
+		if len(fake.attachmentAsked) != test.wantAsked {
+			t.Errorf("%s: 頼んだ写真 = %v, want %d 回", test.name, fake.attachmentAsked, test.wantAsked)
+		}
+		if test.wantVectors > 1 && biggest != semantic_engine.ImageBoxPixels {
+			t.Errorf("%s: 大きな写真の幅 = %d, want %d", test.name, biggest, semantic_engine.ImageBoxPixels)
 		}
 	}
 }

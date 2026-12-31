@@ -2,7 +2,7 @@
 
 ## 概要
 
-MCP (Model Context Protocol) サーバのテスト。1225テスト（52ファイル）で3種のMCPサーバ（Read専用・Write専用・Read/Write統合）の入力バリデーション、データ正規化、定数定義、ツールハンドラ（Read サーバ 15 + プラグイン1 = 16ツール、Write サーバ 40（書き込み31 + Read便利9）+ プラグイン1 = 41ツール、統合サーバ 46 + プラグイン1 = 47ツール。プラグインツールは3サーバ共通）、APIクライアント、サーバライフサイクル、OAuth 2.1認証（RFC 9728/8707/7591対応）、ファイルリンク配信、プラグイン本文の get_kyous へのインライン埋め込みとHTML→テキスト変換、ログ、設定ファイル、ゴールデンとの一致をカバーする（テスト数は `t.Run` のサブテスト宣言の静的計数）。
+MCP (Model Context Protocol) サーバのテスト。1229テスト（52ファイル）で3種のMCPサーバ（Read専用・Write専用・Read/Write統合）の入力バリデーション、データ正規化、定数定義、ツールハンドラ（Read サーバ 15 + プラグイン1 = 16ツール、Write サーバ 40（書き込み31 + Read便利9）+ プラグイン1 = 41ツール、統合サーバ 46 + プラグイン1 = 47ツール。プラグインツールは3サーバ共通）、APIクライアント、サーバライフサイクル、OAuth 2.1認証（RFC 9728/8707/7591対応）、ファイルリンク配信、プラグイン本文の get_kyous へのインライン埋め込みとHTML→テキスト変換、ログ、設定ファイル、ゴールデンとの一致をカバーする（テスト数は `t.Run` のサブテスト宣言の静的計数）。
 
 
 ## テストフレームワーク
@@ -52,14 +52,14 @@ Go `testing` パッケージ（gkill 本体との通信は `mockClient`（`mock_
 | `jsonobj/jsonobj_test.go` | 順序つき JSON（`JSON.stringify` 互換のシリアライズ・undefined の判定用の特別な値・キー順・`\b` `\f` の短い表記）。`func Test` 10本で `t.Run` を使わないので、上の件数には入らない |
 | `stdio_transport_test.go` | stdio のメッセージの区切り方の判定を、データの届き方を固定して確かめる。NDJSON の行のうしろに Content-Length 枠が続き**同じチャンクで届いた**ときに両方処理されること（先に `\r\n\r\n` を探す実装だと行ごと1つのヘッダと見なして両方とも失われる）、区切り方の混在、JSON でもヘッダでもない行を捨てて警告すること、不正な Content-Length の警告 |
 | `stdio_e2e_test.go` | stdio の全体を通したテスト。テストバイナリ自身を子プロセスにして NDJSON と Content-Length の両方の区切り方で initialize → tools/call → ping を通し、stdout に JSON-RPC 以外の行が無いこと・不正な行が stderr に警告されることを固定する |
-| `golden_test.go` | コミット済みのゴールデン（`testdata/golden/`。要求の一覧 390 件）との**バイト一致**: tools/list（3サーバ）と `schema_revision`、tools/call の応答（stdio / http × 3サーバ）、gkill へ送った要求（パス・クエリ・Cookie・本文）。時刻・UUID・トークンは記録したときと同じ固定値の並び。ゴールデン自身が `jsonobj` で読んで書き直してもバイト単位で変わらないことも固定。ツールを意図して変えたときは `GKILL_MCP_UPDATE_GOLDEN=1 go test ./gkill/mcp/ -run Golden` で Go の出力へ書き直し、`git diff testdata/golden` を読んでからコミットする |
+| `golden_test.go` | コミット済みのゴールデン（`testdata/golden/`。要求の一覧 397 件）との**バイト一致**: tools/list（3サーバ）と `schema_revision`、tools/call の応答（stdio / http × 3サーバ）、gkill へ送った要求（パス・クエリ・Cookie・本文）。時刻・UUID・トークンは記録したときと同じ固定値の並び。ゴールデン自身が `jsonobj` で読んで書き直してもバイト単位で変わらないことも固定。ツールを意図して変えたときは `GKILL_MCP_UPDATE_GOLDEN=1 go test ./gkill/mcp/ -run Golden` で Go の出力へ書き直し、`git diff testdata/golden` を読んでからコミットする |
 
 ### プラグインツール（3サーバ共通）
 
 | ファイル | テスト内容 |
 |---------|-----------|
 | `plugin_tools_test.go` | プラグインツール（`gkill_get_plugin_list`）の定義とエンドポイント振り分け、`CollectPluginPayloads` / `RunGroupedWithConcurrency`（同じキーの中は1件ずつ順に・キー間並列・例外がほかへ影響しないこと）、`InlinePluginContents`（format別レスポンス・truncated・重複取得の集約・rep単位の失敗打ち切り・max_kyous・文字数の上限・時間切れでのskip・統計の整合）・summarize関数、`provides` を宣言しないプラグインを warnings に名前を出すこと |
-| `plugin_attachments_test.go` | プラグインの写真（`plugin_attachments.go`。ADR-0328）: `content_attachments` は添付があるときだけ・20件まで、写真は image ブロックで1回だけ届くこと、要求ごとのセッションで取ること、動画・大きすぎるもの・無いキーは中身を取る前に断ること |
+| `plugin_attachments_test.go` | プラグインの写真（`plugin_attachments.go`。ADR-0328）: `content_attachments` は添付があるときだけ・20件まで、写真は image ブロックで1回だけ届くこと、要求ごとのセッションで取ること、動画・大きすぎるもの・無いキーは中身を取る前に断ること。縮小（ADR-0329）: 大きな写真と動画の1コマ、縮小できず元の写真が届いたときに `thumb` を付けないこと、`install_tools` の案内 |
 | `html_text_test.go` | `HtmlToText` / `DecodeHtmlEntities`（script/style/コメント破棄、ブロック境界の改行化、エンティティデコード順、maxLength切り詰め） |
 
 ### Write専用サーバ

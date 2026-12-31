@@ -4,11 +4,18 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/binary"
 	"errors"
+	"image"
+	"image/png"
 	"io"
+	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -35,9 +42,12 @@ func attachmentRecord() semanticPluginRecord {
 	}
 }
 
-func (s semanticPluginServer) getAttachment(server *httptest.Server, cookies map[string]string, repName string, kyouID string, key string) (*http.Response, []byte) {
+func (s semanticPluginServer) getAttachment(server *httptest.Server, cookies map[string]string, repName string, kyouID string, key string, thumb ...string) (*http.Response, []byte) {
 	s.t.Helper()
 	query := url.Values{"rep_name": {repName}, "kyou_id": {kyouID}, "key": {key}}
+	for i := 0; i+1 < len(thumb); i += 2 {
+		query.Set(thumb[i], thumb[i+1])
+	}
 	request, err := http.NewRequest(http.MethodGet, server.URL+"/plugin_attachments/?"+query.Encode(), nil)
 	if err != nil {
 		s.t.Fatal(err)
@@ -103,25 +113,105 @@ func TestHandlePluginAttachmentServe(t *testing.T) {
 	}
 }
 
-// TestGetPluginContentHTMLAttachments は、本文と一緒に添付の一覧が返り（覚えた本文からでも同じ）、
-// inline_attachments なら写真だけが本文に埋め込まれることを見る。
+// noisePNG は、縮まない模様の写真。大きさを決めて作れる。
+func noisePNG(t *testing.T, width int, height int) []byte {
+	t.Helper()
+	img, random := image.NewNRGBA(image.Rect(0, 0, width, height)), rand.New(rand.NewPCG(1, 2))
+	for i := 0; i+4 <= len(img.Pix); i += 4 {
+		binary.LittleEndian.PutUint32(img.Pix[i:], random.Uint32())
+		img.Pix[i+3] = 255
+	}
+	buffer := bytes.Buffer{}
+	encoder := png.Encoder{CompressionLevel: png.NoCompression}
+	if err := encoder.Encode(&buffer, img); err != nil {
+		t.Fatal(err)
+	}
+	return buffer.Bytes()
+}
+
+// TestHandlePluginAttachmentServeThumb は、thumb を付けると縮小した JPEG が届き、縮小できないときは
+// 写真なら元のまま、動画なら 500 になることと、一時ファイルが残らないことを見る（/files/ と同じ決まり。ADR-0329）。
+func TestHandlePluginAttachmentServeThumb(t *testing.T) {
+	record := attachmentRecord()
+	photo := noisePNG(t, 2000, 1000)
+	if len(photo) <= reps.PluginAttachmentChunkBytes {
+		t.Fatalf("分けて受け取る大きさになっていない: %d バイト", len(photo))
+	}
+	record.Attachments["photo"] = photo
+	broken := record.Attachments["large"] // 先頭だけが PNG
+	if ffmpeg, err := exec.LookPath("ffmpeg"); err == nil {
+		path := filepath.Join(t.TempDir(), "movie.mp4")
+		if out, err := exec.Command(ffmpeg, "-loglevel", "error", "-nostdin", "-f", "lavfi", "-i", "color=red:size=320x160:rate=10:duration=1", "-pix_fmt", "yuv420p", path).CombinedOutput(); err == nil {
+			if record.Attachments["movie"], err = os.ReadFile(path); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			t.Logf("動画を作れない: %s", out)
+		}
+	}
+	s := newSemanticPluginServer(t, record)
+	server := httptest.NewServer(s.gkillAPI.wrapNoAuth(s.gkillAPI.HandlePluginAttachmentServe))
+	t.Cleanup(server.Close)
+	session := map[string]string{"gkill_session_id": s.sessionID}
+	tempDir := t.TempDir()
+	for _, name := range []string{"TMP", "TEMP", "TMPDIR"} {
+		t.Setenv(name, tempDir)
+	}
+
+	for _, tc := range []struct {
+		name, key     string
+		thumb         []string
+		width, height int    // 0 なら縮小されない
+		original      []byte // 元のまま届くもの
+		status        int
+	}{
+		{"収める", "photo", []string{"thumb", "100x100", "thumb_mode", "fit"}, 100, 50, nil, 200},
+		{"切り抜く（デフォルト）", "photo", []string{"thumb", "100x100"}, 100, 100, nil, 200},
+		{"大きすぎる指定", "photo", []string{"thumb", "2000x2000"}, 0, 0, photo, 200},
+		{"未対応の合わせ方", "photo", []string{"thumb", "100x100", "thumb_mode", "stretch"}, 0, 0, photo, 200},
+		{"写真に is_video", "photo", []string{"thumb", "100x100", "is_video", "true"}, 0, 0, photo, 200},
+		{"読めない写真", "large", []string{"thumb", "100x100"}, 0, 0, broken, 200},
+		{"写真でも動画でもない", "html", []string{"thumb", "100x100"}, 0, 0, record.Attachments["html"], 200},
+		{"空", "empty", []string{"thumb", "100x100"}, 0, 0, []byte{}, 200},
+		{"動画に is_video が無い", "video", []string{"thumb", "100x100"}, 0, 0, record.Attachments["video"], 200},
+		{"読めない動画", "video", []string{"thumb", "100x100", "is_video", "true"}, 0, 0, []byte{}, 500},
+		{"動画の1コマ", "movie", []string{"thumb", "100x100", "thumb_mode", "fit", "is_video", "true"}, 100, 50, nil, 200},
+		{"無いキー", "unknown", []string{"thumb", "100x100"}, 0, 0, []byte{}, 404},
+	} {
+		if _, exist := record.Attachments[tc.key]; !exist && tc.status == 200 {
+			t.Logf("%s: ffmpeg が無い環境なので飛ばす", tc.name)
+			continue
+		}
+		response, body := s.getAttachment(server, session, semanticPluginRepName, record.ID, tc.key, tc.thumb...)
+		if response.StatusCode != tc.status {
+			t.Errorf("%s: status = %d, want %d", tc.name, response.StatusCode, tc.status)
+			continue
+		}
+		if tc.width == 0 {
+			if !bytes.Equal(body, tc.original) {
+				t.Errorf("%s: %d バイト, want 元のままの %d バイト", tc.name, len(body), len(tc.original))
+			}
+			continue
+		}
+		config, format, err := image.DecodeConfig(bytes.NewReader(body))
+		if err != nil || format != "jpeg" || response.Header.Get("Content-Type") != "image/jpeg" || config.Width != tc.width || config.Height != tc.height {
+			t.Errorf("%s: %s %dx%d (%v), want jpeg %dx%d", tc.name, format, config.Width, config.Height, err, tc.width, tc.height)
+		}
+	}
+	if left, err := filepath.Glob(filepath.Join(tempDir, "gkill_attachment_*")); err != nil || len(left) != 0 {
+		t.Errorf("一時フォルダが残っている: %v (%v)", left, err)
+	}
+}
+
+// TestGetPluginContentHTMLAttachments は、本文と一緒に添付の一覧が返り（覚えた本文からでも同じ）、本文はプラグインが書いたままなことを見る。
 func TestGetPluginContentHTMLAttachments(t *testing.T) {
 	record := attachmentRecord()
 	s := newSemanticPluginServer(t, record)
-	get := func(isInline bool) req_res.GetPluginContentHTMLResponse {
-		t.Helper()
-		response := req_res.GetPluginContentHTMLResponse{}
-		s.postOK("/api/get_plugin_content_html", map[string]any{"rep_name": semanticPluginRepName, "kyou_id": record.ID, "inline_attachments": isInline}, &response)
-		return response
-	}
-	embedded := `<img src="data:image/png;base64,` + base64.StdEncoding.EncodeToString(record.Attachments["photo"]) + `" alt="a&#34;b">`
-	want := strings.Replace(record.HTML, `<img data-gkill-attachment="photo" alt="a&quot;b">`, embedded, 1)
 	for _, step := range []string{"1回目", "覚えた本文"} {
-		if plain := get(false); plain.HTML != record.HTML || len(plain.Attachments) != len(record.Attachments) {
-			t.Errorf("%s: 本文 = %q 添付 = %d 個", step, plain.HTML, len(plain.Attachments))
-		}
-		if inline := get(true); inline.HTML != want {
-			t.Errorf("%s: 埋め込んだ本文 = %q, want %q", step, inline.HTML, want)
+		response := req_res.GetPluginContentHTMLResponse{}
+		s.postOK("/api/get_plugin_content_html", map[string]any{"rep_name": semanticPluginRepName, "kyou_id": record.ID}, &response)
+		if response.HTML != record.HTML || len(response.Attachments) != len(record.Attachments) {
+			t.Errorf("%s: 本文 = %q 添付 = %d 個", step, response.HTML, len(response.Attachments))
 		}
 	}
 }
@@ -133,8 +223,11 @@ func TestExportPluginHTMLEmbedsImages(t *testing.T) {
 	payload := minimalExportPayload("attachments")
 	payload.Kyous = []reps.Kyou{{ID: record.ID, RepName: semanticPluginRepName, DataType: semanticPluginDataType}}
 	warnings := s.gkillAPI.collectExportPluginHTML(context.Background(), &req_res.ExportKyouHTMLRequest{LocaleName: "ja", IncludePluginContent: true}, "admin", payload)
-	if html := payload.PluginHTML[exportPluginHTMLKey(semanticPluginRepName, record.ID)]; len(warnings) != 0 || strings.Count(html, "data:image/png;base64,") != 1 {
-		t.Errorf("警告 = %v 本文 = %q", warnings, html)
+	// 大きすぎる写真・動画・画像でないもの・一覧に無いものは、元のまま残る
+	embedded := `<img src="data:image/png;base64,` + base64.StdEncoding.EncodeToString(record.Attachments["photo"]) + `" alt="a&#34;b">`
+	want := strings.Replace(record.HTML, `<img data-gkill-attachment="photo" alt="a&quot;b">`, embedded, 1)
+	if html := payload.PluginHTML[exportPluginHTMLKey(semanticPluginRepName, record.ID)]; len(warnings) != 0 || html != want {
+		t.Errorf("警告 = %v 本文 = %q, want %q", warnings, html, want)
 	}
 }
 

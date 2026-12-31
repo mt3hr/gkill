@@ -194,6 +194,9 @@ type walker struct {
 	readBytes int64
 	// skipped は、ZIP の中に調べられなかったもの（大きすぎる・暗号化・破損している）があった
 	skipped error
+	// attachments は、本文の添付の中身を受け取る関数。seenAttachments は、もう受け取ろうとしたキー（どちらも ExtractHTML だけが使う）
+	attachments     AttachmentLoader
+	seenAttachments map[string]struct{}
 	// tempFile は一時ファイルの番号。Image.Load は同時に呼ばれるので、数え上げを1回の操作で行う
 	tempFile atomic.Int64
 }

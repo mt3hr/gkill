@@ -12,14 +12,14 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
-| Go バックエンド | 2316 | 372 | Go `testing` |
+| Go バックエンド | 2322 | 372 | Go `testing` |
 | フロントエンド ユニット | 3134 | 278 | Vitest |
 | フロントエンド E2E | 256 | 64（+auth.setup.ts） | Playwright |
-| MCP サーバ | 1225 | 52 | Go `testing` |
+| MCP サーバ | 1229 | 52 | Go `testing` |
 | ツール | 380 | 14 | Vitest |
 | Android | 74 | 6 | JUnit 4 |
 | Wear OS | 252 | 21 | JUnit 4 + MockK |
-| **合計** | **7,637** | **807** | |
+| **合計** | **7,647** | **807** | |
 
 数え直すコマンド:
 
@@ -445,7 +445,7 @@ MCP テストは全てモック/スタブベース（`mock_client_test.go` と�
 | `help_topics_test.go` | `gkill_get_mcp_help` の topic 本文（全 topic に本文・index の列挙・説明文から移した知識の実在・本文に書いてあるツール名の実在・3サーバ搭載・gkill と通信しない） |
 | `schema_contract_test.go` | tools/list どおりに呼べること（スキーマのキー集合 = 受け付けるキーの集合 − 廃止済み、全プロパティ指定スモーク、3サーバの同名ツール同一、世代の一致） |
 | `tool_schema_budget_test.go` | tools/list のバイト量が上限のファイル `src/server/gkill/mcp/tool_schema_budget.json` 内であること（超過・過小の両方で失敗）。説明文を意図して変えたときは `gkill_server mcp schema-budget --update` で上限を書き直す |
-| `golden_test.go` | コミット済みのゴールデン（`testdata/golden/`。前回コミットした出力。要求の一覧 390 件）との**バイト一致**（tools/list・`schema_revision`・tools/call の応答（stdio / http × 3サーバ）・gkill へ送った要求）。`GKILL_MCP_UPDATE_GOLDEN=1` の更新経路が「書き直したものと比較が通り、コミット済みと同じバイト列」であることの自己検査を含む |
+| `golden_test.go` | コミット済みのゴールデン（`testdata/golden/`。前回コミットした出力。要求の一覧 397 件）との**バイト一致**（tools/list・`schema_revision`・tools/call の応答（stdio / http × 3サーバ）・gkill へ送った要求）。`GKILL_MCP_UPDATE_GOLDEN=1` の更新経路が「書き直したものと比較が通り、コミット済みと同じバイト列」であることの自己検査を含む |
 | `modern_protocol_test.go` | 新しいバージョン（2026-07-28）の受信処理（`modern_protocol.go`。ADR-0640）: バージョンの判定、ツールの結果が旧バージョンと同じであること、リクエストの外枠・ヘッダ・バージョンの誤りの番号と HTTP ステータス、切れたセッションの 401、並行要求で利用者が混ざらないこと |
 | `skill_resources_test.go` | Skills 拡張（`skill_resources.go`。ADR-0640）: 一覧・単体・中身の形、配らないスキルと理由、「無い」と「gkill の障害」の区別、mimeType の表 |
 | `config_test.go` | 設定ファイル `gkill_mcp.json` の生成と、フラグ > 環境変数 > ファイル > デフォルト値の優先順位、数値として読めない環境変数（`GKILL_FETCH_TIMEOUT_MS` / `MCP_PORT`）で起動を止めること |

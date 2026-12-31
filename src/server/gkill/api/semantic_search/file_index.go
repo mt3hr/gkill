@@ -316,4 +316,4 @@ func (r fileRecord) isCurrent(size int64, modTime time.Time, version uint32) boo
 const ExtractorVersion = 1
 
 // PluginExtractorVersion は、プラグインの本文の取り出し方のバージョン。変えたら上げる（全部の本文を受け取り直す）。
-const PluginExtractorVersion = 2
+const PluginExtractorVersion = 3

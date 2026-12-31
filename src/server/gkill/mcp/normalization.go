@@ -599,6 +599,7 @@ var StaleSchemaArgKindsByTool = []StaleSchemaToolKinds{
 	{Tool: "gkill_get_gps_log", Kinds: gpsStaleSchemaArgKinds},
 	{Tool: "gkill_get_application_config", Kinds: appConfigStaleSchemaArgKinds},
 	{Tool: "gkill_get_idf_file", Kinds: idfStaleSchemaArgKinds},
+	{Tool: "gkill_get_plugin_attachment", Kinds: idfStaleSchemaArgKinds},
 	{Tool: "gkill_get_all_rep_names", Kinds: repNamesStaleSchemaArgKinds},
 	{Tool: "gkill_get_all_tag_names", Kinds: tagNamesStaleSchemaArgKinds},
 	{Tool: "gkill_get_rep_infos", Kinds: repInfosStaleSchemaArgKinds},
@@ -1244,13 +1245,69 @@ func NormalizeAppConfigArgs(args any) (*jsonobj.Object, error) {
 	return normalized, nil
 }
 
+// setThumbArgs は、縮小して受け取る指定（thumb / thumb_mode / is_video）を検証して入れる。
+// gkill_get_idf_file と gkill_get_plugin_attachment が使う。
+func setThumbArgs(normalized *jsonobj.Object, source *jsonobj.Object) error {
+	if source.Defined("thumb") {
+		thumb, err := AssertTrimmedString(source.Value("thumb"), "thumb")
+		if err != nil {
+			return err
+		}
+		if !ThumbQueryRegex.MatchString(thumb) {
+			return InvalidArgument("thumb", `must be "<width>x<height>", e.g. "1024x1024"`, source.Value("thumb"))
+		}
+		parts := strings.SplitN(thumb, "x", 2)
+		if atoiDigits(parts[0]) > MaxThumbSize || atoiDigits(parts[1]) > MaxThumbSize {
+			return InvalidArgument("thumb", "must not exceed "+itoa(MaxThumbSize)+" per side (larger values make the server return the original instead)", source.Value("thumb"))
+		}
+		normalized.Set("thumb", thumb)
+	}
+	thumbMode := DefaultThumbMode
+	if source.Defined("thumb_mode") {
+		mode, err := AssertTrimmedString(source.Value("thumb_mode"), "thumb_mode")
+		if err != nil {
+			return err
+		}
+		mode = strings.ToLower(mode)
+		if !ThumbModes.Has(mode) {
+			return InvalidArgument("thumb_mode", "must be one of: "+ThumbModes.Join(", "), source.Value("thumb_mode"))
+		}
+		thumbMode = mode
+	}
+	// thumb_mode は縮めて取るときだけ意味を持つ。thumb なしなら原本が返り、原本は切り抜かれないので、警告せずに捨てる。
+	if normalized.Defined("thumb") {
+		normalized.Set("thumb_mode", thumbMode)
+	}
+	if err := setBooleanIfDefined(normalized, source, "is_video"); err != nil {
+		return err
+	}
+	if normalized.Value("is_video") == true && !normalized.Defined("thumb") {
+		return InvalidArgument("is_video", "requires thumb (a video frame is only extracted when a thumbnail size is given)", source.Value("is_video"))
+	}
+	return nil
+}
+
+// thumbQuery は、setThumbArgs で入れた指定を、/files/ と /plugin_attachments/ のクエリの形にする。
+// thumb_mode は必ず付ける。gkill のデフォルト（付けないとき）は一覧のマス目向けの中央切り抜きだから（ADR-0226）。
+func thumbQuery(normalized *jsonobj.Object) []string {
+	query := []string{}
+	if jsTruthy(normalized.Value("is_video")) {
+		query = append(query, "is_video=true")
+	}
+	if normalized.Defined("thumb") {
+		query = append(query, "thumb="+jsString(normalized.Value("thumb")), "thumb_mode="+jsString(normalized.Value("thumb_mode")))
+	}
+	return query
+}
+
 // NormalizePluginAttachmentArgs は gkill_get_plugin_attachment の引数を検証する。
 func NormalizePluginAttachmentArgs(args any) (*jsonobj.Object, error) {
-	source, err := argsObject(args)
+	base, err := argsObject(args)
 	if err != nil {
 		return nil, err
 	}
-	if err := AssertKnownKeys(source, NewStringSet("rep_name", "id", "key", "locale_name"), "arguments", noHiddenKeys); err != nil {
+	source := reviveStaleSchemaArgs(base, idfStaleSchemaArgKinds)
+	if err := AssertKnownKeys(source, NewStringSet("rep_name", "id", "key", "thumb", "thumb_mode", "is_video", "locale_name"), "arguments", noHiddenKeys); err != nil {
 		return nil, err
 	}
 	normalized := jsonobj.New()
@@ -1260,6 +1317,9 @@ func NormalizePluginAttachmentArgs(args any) (*jsonobj.Object, error) {
 			return nil, err
 		}
 		normalized.Set(name, value)
+	}
+	if err := setThumbArgs(normalized, source); err != nil {
+		return nil, err
 	}
 	if err := setTrimmedIfDefined(normalized, source, "locale_name"); err != nil {
 		return nil, err
@@ -1286,41 +1346,8 @@ func NormalizeIdfFileArgs(args any) (*jsonobj.Object, error) {
 		return nil, err
 	}
 	normalized := jsonobj.Obj("rep_name", repName, "file_name", fileName)
-	if source.Defined("thumb") {
-		thumb, err := AssertTrimmedString(source.Value("thumb"), "thumb")
-		if err != nil {
-			return nil, err
-		}
-		if !ThumbQueryRegex.MatchString(thumb) {
-			return nil, InvalidArgument("thumb", `must be "<width>x<height>", e.g. "1024x1024"`, source.Value("thumb"))
-		}
-		parts := strings.SplitN(thumb, "x", 2)
-		if atoiDigits(parts[0]) > MaxThumbSize || atoiDigits(parts[1]) > MaxThumbSize {
-			return nil, InvalidArgument("thumb", "must not exceed "+itoa(MaxThumbSize)+" per side (larger values make the server return the original instead)", source.Value("thumb"))
-		}
-		normalized.Set("thumb", thumb)
-	}
-	thumbMode := DefaultThumbMode
-	if source.Defined("thumb_mode") {
-		mode, err := AssertTrimmedString(source.Value("thumb_mode"), "thumb_mode")
-		if err != nil {
-			return nil, err
-		}
-		mode = strings.ToLower(mode)
-		if !ThumbModes.Has(mode) {
-			return nil, InvalidArgument("thumb_mode", "must be one of: "+ThumbModes.Join(", "), source.Value("thumb_mode"))
-		}
-		thumbMode = mode
-	}
-	// thumb_mode は縮めて取るときだけ意味を持つ。thumb なしなら原本が返り、原本は切り抜かれないので、警告せずに捨てる。
-	if normalized.Defined("thumb") {
-		normalized.Set("thumb_mode", thumbMode)
-	}
-	if err := setBooleanIfDefined(normalized, source, "is_video"); err != nil {
+	if err := setThumbArgs(normalized, source); err != nil {
 		return nil, err
-	}
-	if normalized.Value("is_video") == true && !normalized.Defined("thumb") {
-		return nil, InvalidArgument("is_video", "requires thumb (a video frame is only extracted when a thumbnail size is given)", source.Value("is_video"))
 	}
 	if err := setTrimmedIfDefined(normalized, source, "locale_name"); err != nil {
 		return nil, err

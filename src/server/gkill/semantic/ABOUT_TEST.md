@@ -30,7 +30,7 @@ Go `testing` パッケージ。本物のモデル（数百 MB）は使わず、`
 | `../api/gkill_server_api/semantic_cache_run_test.go` | 画面からのデータ作成の開始・停止と、作成中のプロセスからの報告（ADR-0137） |
 | `../semantic_engine/semantic_engine_test.go` | 画像検索のモデルと、GPU で計算するときの文用のモデルを動かす子プロセス。テストの exe 自身を llama-server の代わりに起動する |
 | `../content_extractor/content_extractor_test.go` | ファイルの中身の取り出し。形式ごとの場所の形、上限、破損したファイル |
-| `../content_extractor/html_test.go` | プラグインの本文の HTML から、開いたときに見えている文字と、埋め込まれた画像を取り出す（ADR-0133・0135）。太字やリンクで文を分けないこと、閉じた `<details>`・`hidden`・`<script>` などの扱い、長い本文の区切り |
+| `../content_extractor/html_test.go` | プラグインの本文の HTML から、開いたときに見えている文字と、埋め込まれた画像・添付の写真を取り出す（ADR-0133・0135・0329）。太字やリンクで文を分けないこと、閉じた `<details>`・`hidden`・`<script>` などの扱い、長い本文の区切り |
 | `../main/common/generate_semantic_files_test.go` | ファイルの中・プラグインの本文・画像・録音を作る順、中断と再開、失敗の記録。応答しないプラグインだけを飛ばすこと（ADR-0133）。GPU が動かなくなったら同じ画像から CPU で続け、その画像を「開けなかった」にしないこと（ADR-0130） |
 | `../main/common/generate_semantic_prepare_test.go` | 計算している間に次のファイルを準備すること（ADR-0132） |
 | `../main/common/generate_semantic_text_test.go` | 文を CPU と GPU のどちらで計算するかの切り替え（ADR-0136） |

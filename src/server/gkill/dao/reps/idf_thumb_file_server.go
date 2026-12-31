@@ -50,6 +50,13 @@ const (
 	thumbModeFit
 )
 
+const (
+	// thumbMaxSize は、サムネイルの一辺に指定できる最大の大きさ。
+	thumbMaxSize = 1024
+	// thumbJPEGQuality は、サムネイルの JPEG の画質。
+	thumbJPEGQuality = 85
+)
+
 // thumbModeQueryKey はサムネイルの合わせ方を指定するクエリのキー。
 const thumbModeQueryKey = "thumb_mode"
 
@@ -113,8 +120,8 @@ func NewThumbFileServer(userID string, dir string, base http.Handler) http.Handl
 		rootDir:  dir,
 		cacheDir: cacheDir,
 		base:     base,
-		maxSize:  1024,
-		jpegQ:    85,
+		maxSize:  thumbMaxSize,
+		jpegQ:    thumbJPEGQuality,
 	}
 }
 

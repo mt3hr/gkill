@@ -57,7 +57,7 @@ func setContentAttachments(payload *jsonobj.Object, attachments []*jsonobj.Objec
 	payload.Set("content_attachments", list)
 }
 
-// handleGetPluginAttachment は、プラグインの記録1件に付いた添付を1つ返す。
+// handleGetPluginAttachment は、プラグインの記録1件に付いた添付を1つ返す。thumb の決まりは gkill_get_idf_file と同じ。
 //
 // 先に一覧を確かめるのは、キーの間違い・動画・大きすぎるものを、中身を受け取る前に断るため
 // （本体は1つ256MiB まで配信する）。
@@ -94,17 +94,31 @@ func handleGetPluginAttachment(ctx *CallContext, args any) (*jsonobj.Object, err
 			jsonobj.Obj("attachment_count", int64(len(attachments)), "available_keys", keys[:min(len(keys), maxListedPluginAttachments)]),
 		)
 	}
+	isThumb, isVideoFrame := normalized.Defined("thumb"), jsTruthy(normalized.Value("is_video"))
 	mimeType, _ := attachment.String("mime_type")
-	if strings.HasPrefix(mimeType, "video/") {
+	if strings.HasPrefix(mimeType, "video/") && !isVideoFrame {
 		return nil, pluginVideoError(mimeType)
 	}
-	if size, ok := jsonobj.ToFloat(attachment.Value("size_bytes")); ok && int64(size) > MaxIDFFileBytes {
-		return nil, pluginAttachmentTooLargeError(int64(size))
+	listedSize, isSizeListed := jsonobj.ToFloat(attachment.Value("size_bytes"))
+	if isSizeListed && int64(listedSize) > MaxIDFFileBytes && !isThumb {
+		return nil, pluginAttachmentTooLargeError(int64(listedSize), false)
 	}
 
 	filePath := pluginAttachmentsPath + "?rep_name=" + encodeURIComponent(repName) + "&kyou_id=" + encodeURIComponent(id) + "&key=" + encodeURIComponent(key)
+	for _, item := range thumbQuery(normalized) {
+		filePath += "&" + item
+	}
 	file, err := ctx.Client.FetchFile(ctx.context(), filePath, ctx.SID)
 	if err != nil {
+		if apiErr, ok := AsGkillApiError(err); ok && apiErr.Detail != nil && isVideoFrame {
+			if status, ok := jsonobj.ToFloat(apiErr.Detail.Value("status")); ok && status == 500 {
+				return nil, NewGkillApiError(
+					"No still frame could be taken from this video. The usual cause is that ffmpeg is not installed on the gkill server: "+
+						installToolsHint+" Until then, tell the user to play it from the entry in the gkill web UI.",
+					apiErr.Detail,
+				)
+			}
+		}
 		return nil, err
 	}
 	// 一覧の形式と大きさはプラグインの申告なので、受け取った中身でもう一度確かめる
@@ -113,7 +127,7 @@ func handleGetPluginAttachment(ctx *CallContext, args any) (*jsonobj.Object, err
 		return nil, pluginVideoError(mimeType)
 	}
 	if int64(len(file.Buffer)) > MaxIDFFileBytes {
-		return nil, pluginAttachmentTooLargeError(int64(len(file.Buffer)))
+		return nil, pluginAttachmentTooLargeError(int64(len(file.Buffer)), isThumb)
 	}
 	payload := jsonobj.Obj("rep_name", repName, "id", id, "key", key)
 	if name, ok := attachment.String("name"); ok && name != "" {
@@ -122,23 +136,37 @@ func handleGetPluginAttachment(ctx *CallContext, args any) (*jsonobj.Object, err
 	payload.Set("mime_type", mimeType)
 	payload.Set("file_size_bytes", int64(len(file.Buffer)))
 	payload.Set("is_image", strings.HasPrefix(mimeType, "image/"))
+	// 縮小できなければ元の写真が届く。縮小したものと取り違えないように、本当に縮小したときだけ載せる
+	if isThumb && mimeType == "image/jpeg" && int64(len(file.Buffer)) != int64(listedSize) {
+		payload.Set("thumb", normalized.Value("thumb"))
+		payload.Set("thumb_mode", normalized.Value("thumb_mode"))
+	}
 	payload.Set("file_content_base64", base64.StdEncoding.EncodeToString(file.Buffer))
 	return payload, nil
 }
 
+// installToolsHint は、サーバの PC に縮小用のツールを入れる方法の案内。
+const installToolsHint = "the person running gkill can install the tools with `gkill_server install_tools`."
+
 func pluginVideoError(mimeType string) error {
 	return NewGkillApiError(
-		"This attachment is a video ("+mimeType+"), which cannot be shown to the model, and no still frame is available. "+
-			"Tell the user to play it from the entry in the gkill web UI.",
+		"This attachment is a video ("+mimeType+"), which cannot be shown to the model as it is. "+
+			`Retry with thumb and is_video:true (e.g. thumb:"1024x1024") to get one still frame, `+
+			"or tell the user to play it from the entry in the gkill web UI.",
 		jsonobj.Obj("mime_type", mimeType),
 	)
 }
 
 // pluginAttachmentTooLargeError は gkill_get_idf_file と同じ上限を超えたときのエラー。base64 は応答にそのまま載る。
-func pluginAttachmentTooLargeError(sizeBytes int64) error {
+// isThumb は、縮小を頼んだのに元の写真が届いたとき（縮小したものは、上限を超えるほど大きくならない）。
+func pluginAttachmentTooLargeError(sizeBytes int64, isThumb bool) error {
+	advice := `Retry with thumb (e.g. thumb:"1024x1024") to get a downscaled JPEG that fits.`
+	if isThumb {
+		advice = "The server could not downscale it, so the original came back. Some pictures need vips or ffmpeg on the gkill server: " + installToolsHint
+	}
 	return NewGkillApiError(
 		"Attachment is too large to return through MCP: "+jsString(sizeBytes)+" bytes (limit "+jsString(MaxIDFFileBytes)+"). "+
-			"The user can see it in the gkill web UI; the person running the MCP server can raise the limit with GKILL_MCP_MAX_FILE_BYTES.",
+			advice+" The user can see it in the gkill web UI.",
 		jsonobj.Obj("file_size_bytes", sizeBytes, "max_bytes", MaxIDFFileBytes),
 	)
 }

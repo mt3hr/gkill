@@ -274,7 +274,11 @@ const pluginTopic = "Plugin-provided entries (any data_type that is not one of t
 	"(all of them) and content_attachments[] (the first 20: key, name, mime_type, size_bytes, and folded:true when it " +
 	"sits in a collapsed section the user has to open, e.g. a post marked sensitive). To look at a photo, call " +
 	"gkill_get_plugin_attachment with the entry's rep_name and id and that key; it returns one per call as an MCP image " +
-	"content block, capped by GKILL_MCP_MAX_FILE_BYTES (default 8MB). Videos are listed but cannot be returned. " +
+	"content block, capped by GKILL_MCP_MAX_FILE_BYTES (default 8MB). For a larger photo pass thumb:\"1024x1024\" (at " +
+	"most 1024 per side) to get a downscaled JPEG, and for a video pass is_video:true alongside thumb to get one still " +
+	"frame; thumb and thumb_mode work as in gkill_get_idf_file. The response echoes thumb only when the picture was " +
+	"really downscaled: without it you got the original. A still frame needs ffmpeg on the gkill server " +
+	"(install_tools); photos are downscaled without it. " +
 	"An entry whose body was fetched and has no content_attachment_count has no attachments the plugin can hand over; " +
 	"a plugin may instead embed small pictures in its own HTML, which are not listed.\n\n" +
 	"Budget: at most 20 plugin kyous per call are inlined and 200000 characters in total; the per-entry cap is " +

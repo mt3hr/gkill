@@ -240,6 +240,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0326](0326-twitter-likes-have-no-liked-time.md) | Twitter の「いいね」は投稿の日時に置き、デフォルトでは取り込まない | Accepted |
 | [0327](0327-plugin-data-folder-per-user.md) | 同梱プラグインのデフォルトの取り込み元は、利用者ごとのデータのフォルダの下に置き、無ければ作る（データの入れ方はインストーラーの最後に出す） | Accepted |
 | [0328](0328-plugin-attachments-over-stdio.md) | プラグインの写真・動画は、本文に埋め込まずに「添付」として渡す（iframe の外側の画面が取って中へ渡す。AI も見られる） | Accepted |
+| [0329](0329-plugin-attachments-use-idf-thumbnails.md) | プラグインの大きな写真は、IDF と同じ処理で縮小して渡す（外部ツールが無いときの動きもそろえる） | Accepted |
 | [0401](0401-do-not-split-search-window-in-client.md) | クライアント側で検索を期間ごとに分けて複数回 get_kyous を呼び出さない | Accepted |
 | [0402](0402-insert-registered-kyou-locally.md) | 記録の追加は列を再検索せず、その1件をクライアントで判定して差し込む | Accepted |
 | [0403](0403-add-tag-before-registered-kyou.md) | タグ欄付きの追加/編集画面は add_tag が完了してから registered_kyou を emit する | Accepted |

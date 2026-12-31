@@ -380,7 +380,8 @@ var ReadTools = []*jsonobj.Object{
 		"gkill_get_plugin_attachment",
 		"Look at one photo attached to a plugin entry (payload.kind='plugin', e.g. a post), listed in "+
 			"content_attachments[] by gkill_get_kyous with include_plugin_content:true. Returned as an MCP image content "+
-			"block; videos cannot be returned. Details: gkill_get_mcp_help topic:plugin.",
+			"block. Capped by GKILL_MCP_MAX_FILE_BYTES (default 8MB): pass thumb to downscale, plus is_video:true for a still "+
+			"frame of a video. Details: gkill_get_mcp_help topic:plugin.",
 		schema(jsonobj.Obj(
 			"rep_name", jsonobj.Obj(
 				"type", "string",
@@ -393,6 +394,20 @@ var ReadTools = []*jsonobj.Object{
 			"key", jsonobj.Obj(
 				"type", "string",
 				"description", "Which attachment, from content_attachments[].key.",
+			),
+			"thumb", jsonobj.Obj(
+				"type", "string",
+				"description",
+				"Return a downscaled JPEG, sized \"<width>x<height>\" (e.g. \"1024x1024\"). At most 1024 per side.",
+			),
+			"thumb_mode", jsonobj.Obj(
+				"type", "string",
+				"enum", jsonobj.Strings("fit", "crop"),
+				"description", "fit (default) keeps the whole picture, crop cuts the edges off to fill the box.",
+			),
+			"is_video", jsonobj.Obj(
+				"type", "boolean",
+				"description", "Return one frame of a video attachment. Requires thumb.",
 			),
 			"locale_name", jsonobj.Obj(
 				"type", "string",

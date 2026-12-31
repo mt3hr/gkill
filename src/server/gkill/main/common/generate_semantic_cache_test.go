@@ -47,6 +47,10 @@ type fakeSemanticServer struct {
 func (f *fakeSemanticServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if r.URL.Path == "/plugin_attachments/" {
+		f.serveAttachment(w, r)
+		return
+	}
 	var response any
 	switch r.URL.Path {
 	case "/api/get_semantic_pending_texts":

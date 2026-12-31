@@ -595,7 +595,7 @@ MCPサーバは16個のReadツールを提供する。内訳は固有の15（`gk
 | 項目 | 内容 |
 |---|---|
 | リクエスト型 | `GetPluginContentHTMLRequest` |
-| 主要フィールド | `session_id`, `rep_name`, `kyou_id`, `no_cache`（true なら、サーバが10分覚えている本文を使わず、覚えもしない。`generate_semantic_cache` が使う）, `inline_attachments`（true なら、添付の写真を `data:` で埋め込んだ本文を返す。`generate_semantic_cache` が使う） |
+| 主要フィールド | `session_id`, `rep_name`, `kyou_id`, `no_cache`（true なら、サーバが10分覚えている本文を使わず、覚えもしない。`generate_semantic_cache` が使う） |
 | レスポンス型 | `GetPluginContentHTMLResponse` |
 | レスポンスフィールド | `html` — iframe srcdoc に直接セット。`attachments` — 本文に付いた写真・動画の一覧（中身は `/plugin_attachments/`） |
 | PWAキャッシュキー | `/cache/api/plugin_content_html/{kyou_id}` |
@@ -654,7 +654,7 @@ MCPサーバは16個のReadツールを提供する。内訳は固有の15（`gk
 |---|---|---|
 | `/files/*` | GET | アップロードファイル配信。**cookie**（`gkill_session_id`）で認証する |
 | `/zip_cache/*` | GET | ZIP展開済みファイル配信。`/api/browse_zip_contents` で展開されたファイルを配信する。ルータ上は `wrapNoAuth` で、認証はハンドラ内の cookie で行う。**配信の起点はセッションから引いた利用者のディレクトリ `$HOME/gkill/caches/zip_cache/{user_id}/` に固定**され、利用者IDはURLに現れないため他人のディレクトリを指定できない。rep名は利用者間で重複しうるので、rep名の確認ではなくディレクトリの分離で防いでいる |
-| `/plugin_attachments/` | GET | プラグインの記録に付いた写真・動画の配信（`rep_name`・`kyou_id`・`key`）。**cookie**（`gkill_session_id`）だけで認証し、共有 ID では読めない。無ければ 404、256MiB（コードの定数）を超えると 413（[ADR-0328](../adr/0328-plugin-attachments-over-stdio.md)） |
+| `/plugin_attachments/` | GET | プラグインの記録に付いた写真・動画の配信（`rep_name`・`kyou_id`・`key`。`/files/` と同じ `thumb`・`thumb_mode`・`is_video` で縮小した JPEG。[ADR-0329](../adr/0329-plugin-attachments-use-idf-thumbnails.md)）。**cookie**（`gkill_session_id`）だけで認証し、共有 ID では読めない。無ければ 404、256MiB（コードの定数）を超えると 413（[ADR-0328](../adr/0328-plugin-attachments-over-stdio.md)） |
 | `/serviceWorker.js` | GET | PWA Service Worker 配信 |
 | `/resources/manual/*` | GET | HTMLマニュアル配信（7言語）。`filterLocalOnly` によるアクセス制御付き |
 | `/` | GET | Vue SPA（embed された index.html）。`router.Path("/")` として個別登録 |

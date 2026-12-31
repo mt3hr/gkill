@@ -2,7 +2,10 @@ package content_extractor
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
+	"errors"
+	"fmt"
 	"image"
 	"image/png"
 	"slices"
@@ -68,7 +71,7 @@ func TestExtractHTMLSplitsLongContents(t *testing.T) {
 
 func extractHTML(t *testing.T, document string) *Result {
 	t.Helper()
-	result, err := ExtractHTML(document)
+	result, err := ExtractHTML(t.Context(), document, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,5 +138,114 @@ func TestExtractHTMLKeepsTextsAfterTooManyImages(t *testing.T) {
 	result := extractHTML(t, document.String())
 	if len(result.Images) != DefaultLimits().MaxImages || len(result.Texts) != 1 || result.Status != semantic_search.FileStatusPartial {
 		t.Errorf("画像 %d 枚, 文 %d, status = %s", len(result.Images), len(result.Texts), result.Status)
+	}
+}
+
+// 添付の写真は受け取って使う。受け取れない写真だけを外し、後で試せばよい失敗のときは本文ごと残さない。
+func TestExtractHTMLAttachments(t *testing.T) {
+	uri, content := pngDataURI(t, 8)
+	_, other := pngDataURI(t, 16)
+	keyA, keyB := semantic_search.KeyOfContent(content), semantic_search.KeyOfContent(other)
+	contents := map[string][]byte{"a": content, "b": other, "same": content, "empty": {}}
+	failures := map[string]error{"gone": ErrAttachmentUnavailable, "failed": errors.New("status = 500"), "busy": fmt.Errorf("%w: status = 503", ErrTemporary)}
+	const text = "<p>本文の文です</p>"
+	for _, test := range []struct {
+		name, html     string
+		want           []string
+		wantAsked      int
+		wantStatus     semantic_search.FileStatus // 空なら、本文ごと後で試す
+		wantIncomplete bool
+	}{
+		{"写真", text + `<img data-gkill-attachment="a"><img data-gkill-attachment="b">`, []string{keyA, keyB}, 2, semantic_search.FileStatusOK, false},
+		{"折りたたみの中", text + `<details><summary>見出しの文です</summary><img data-gkill-attachment="a"></details>`, []string{keyA}, 1, semantic_search.FileStatusOK, false},
+		{"同じキーは1回だけ頼む", text + `<img data-gkill-attachment="a"><img data-gkill-attachment="a">`, []string{keyA}, 1, semantic_search.FileStatusOK, false},
+		{"中身が同じ写真と埋め込んだ写真は1つ", text + `<img src="` + uri + `"><img data-gkill-attachment="a"><img data-gkill-attachment="same">`, []string{keyA}, 2, semantic_search.FileStatusOK, false},
+		{"動画と、隠したものは頼まない", text + `<video data-gkill-attachment="a"></video><div hidden><img data-gkill-attachment="a"></div>`, nil, 0, semantic_search.FileStatusOK, false},
+		{"無い写真だけを外す", `<img data-gkill-attachment="gone"><img data-gkill-attachment="a">` + text, []string{keyA}, 2, semantic_search.FileStatusPartial, false},
+		{"空の写真だけを外す", `<img data-gkill-attachment="empty">` + text, nil, 1, semantic_search.FileStatusPartial, false},
+		{"失敗した写真を外し、やり直しの対象にする", `<img data-gkill-attachment="failed"><img data-gkill-attachment="a">` + text, []string{keyA}, 2, semantic_search.FileStatusPartial, true},
+		{"混んでいるときは本文ごと後で試す", text + `<img data-gkill-attachment="busy"><img data-gkill-attachment="a">`, nil, 1, "", false},
+	} {
+		asked := 0
+		result, err := ExtractHTML(t.Context(), test.html, func(_ context.Context, key string, _ int64) ([]byte, error) {
+			asked++
+			return contents[key], failures[key]
+		})
+		if asked != test.wantAsked {
+			t.Errorf("%s: 頼んだ回数 = %d, want %d", test.name, asked, test.wantAsked)
+		}
+		if test.wantStatus == "" {
+			if result != nil || !errors.Is(err, ErrTemporary) {
+				t.Errorf("%s: %+v, %v", test.name, result, err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("%s: %v", test.name, err)
+		}
+		var keys []string
+		for _, image := range result.Images {
+			keys = append(keys, image.Key)
+			if jpeg, err := image.Load(t.Context()); err != nil || !bytes.HasPrefix(jpeg, []byte("\xff\xd8")) {
+				t.Errorf("%s: 計算に渡す画像を作れない: %d バイト, %v", test.name, len(jpeg), err)
+			}
+		}
+		if !slices.Equal(keys, test.want) || len(result.Texts) != 1 || result.Status != test.wantStatus || result.IsIncomplete != test.wantIncomplete {
+			t.Errorf("%s: 画像 %d 枚 (want %d), 文 %d, status = %s (want %s), やり直し = %t", test.name, len(keys), len(test.want), len(result.Texts), result.Status, test.wantStatus, result.IsIncomplete)
+		}
+		if err := result.Close(); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+// 添付の数・大きさ・時間の上限に達したら、それより後の写真は頼まない。文は最後まで取り出す。
+func TestExtractHTMLAttachmentLimits(t *testing.T) {
+	document := strings.Builder{}
+	for i := range 5 {
+		fmt.Fprintf(&document, `<img data-gkill-attachment="%d">`, i)
+	}
+	document.WriteString("<p>最後の文です</p>")
+	const size = 10
+	for _, test := range []struct {
+		name                  string
+		change                func(limits *Limits)
+		wantAsked, wantImages int
+		wantLimits            []int64 // 頼むときに伝える上限
+	}{
+		{"数", func(l *Limits) { l.MaxImages = 2 }, 2, 2, []int64{100, 100}},
+		{"合計", func(l *Limits) { l.MaxTotalBytes = 25 }, 3, 2, []int64{25, 15, 5}},
+		{"時間", func(l *Limits) { l.Timeout = 0 }, 0, 0, nil},
+	} {
+		limits := DefaultLimits()
+		limits.MaxEntryBytes = 100
+		test.change(&limits)
+		var asked []int64
+		result, err := extractHTMLWithin(t.Context(), limits, document.String(), func(_ context.Context, key string, maxBytes int64) ([]byte, error) {
+			asked = append(asked, maxBytes)
+			if maxBytes < size {
+				return make([]byte, maxBytes+1), nil // 申告より大きいもの
+			}
+			return []byte(strings.Repeat(key, size)), nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(asked) != test.wantAsked || !slices.Equal(asked, test.wantLimits) || len(result.Images) != test.wantImages || len(result.Texts) != 1 || result.Status != semantic_search.FileStatusPartial {
+			t.Errorf("%s: 頼んだときの上限 = %v, 画像 %d 枚, 文 %d, status = %s", test.name, asked, len(result.Images), len(result.Texts), result.Status)
+		}
+		if err := result.Close(); err != nil {
+			t.Error(err)
+		}
+	}
+
+	// 止められたときは、結果を残さない
+	ctx, cancel := context.WithCancel(t.Context())
+	result, err := ExtractHTML(ctx, document.String(), func(ctx context.Context, _ string, _ int64) ([]byte, error) {
+		cancel()
+		return nil, ctx.Err()
+	})
+	if result != nil || !errors.Is(err, context.Canceled) {
+		t.Errorf("止めたとき: %+v, %v", result, err)
 	}
 }

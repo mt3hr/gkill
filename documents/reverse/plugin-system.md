@@ -857,7 +857,7 @@ APIの `last_error` と `typed_index.last_build_error` は、**MCP では中身�
 
 読み取り専用。設定書き換え（`/api/post_plugin_config`）はMCPに公開していない。
 
-記録に付いた写真は、`include_plugin_content` の応答の `content_attachments[]` で分かり、`gkill_get_plugin_attachment`（read / readwrite だけ）が1枚ずつ返す（[ADR-0328](../adr/0328-plugin-attachments-over-stdio.md)）。動画は一覧にだけ出る。
+記録に付いた写真は、`include_plugin_content` の応答の `content_attachments[]` で分かり、`gkill_get_plugin_attachment`（read / readwrite だけ）が1枚ずつ返す（[ADR-0328](../adr/0328-plugin-attachments-over-stdio.md)）。大きな写真は `thumb` で縮小し、動画は `thumb` と `is_video` で静止画を1枚取れる（[ADR-0329](../adr/0329-plugin-attachments-use-idf-thumbnails.md)）。
 
 本文取得は独立したツールではなく、`gkill_get_kyous` の引数 `include_plugin_content` で行う。1件ずつ取るツールにすると、N件読むのにツール呼び出しがN+1回必要で、そのたびにLLMのターンを消費する（[ADR-0602](../adr/0602-mcp-inline-plugin-content.md)）。
 

@@ -28,7 +28,7 @@
 - 本文には `<img data-gkill-attachment="キー">` か `<video data-gkill-attachment="キー">` と書く
 - 本体は `GET /plugin_attachments/` で配信する。認証はセッションの Cookie だけで、共有 ID では見せない。形式は中身の先頭で決め、画面に出す画像・動画でなければダウンロード扱いにする
 - 画面は、iframe から**キーだけ**を受け取り、今表示している記録の添付を Cookie 付きで取って `postMessage` で中へ渡す。写真は見える位置に来たとき、動画は再生を押したときに読む
-- HTML 出力と意味検索のように、本文だけを受け取る使い方では、サーバが写真を `data:` に置き換える（`inline_attachments`）。ADR-0135 の取り出し方はそのまま使える
+- HTML 出力のように、本文だけを受け取る使い方では、サーバが写真を `data:` に置き換える。意味検索も初めは同じ方法（`inline_attachments`）だったが、大きな写真が抜けるので、1枚ずつ受け取る形に変えた（[ADR-0329](0329-plugin-attachments-use-idf-thumbnails.md)）
 - MCP は `include_plugin_content` に一覧（`content_attachments`）を付け、中身は `gkill_get_plugin_attachment` で1つずつ返す
 - `data:` を埋め込むプラグインも、添付に対応しないプラグインも、そのまま動く。manifest に足す項目は無い
 
@@ -53,7 +53,7 @@
 - **添付を使うプラグインを古い gkill で使うと、写真の代わりに名前が出る。** 同梱の Twitter プラグインは `min_gkill_version` を上げた。本体とプラグインは一緒に更新する
 - 動画は全部を受け取ってから再生するので、大きいものは待つ。1つの上限は 256MiB（コードの定数）
 - 写真は本文と別に読むので、通信できないときに本文だけが出ることがある
-- MCP では動画を返さない（AI が見られる形ではなく、静止画も作っていない）
+- MCP では動画の本体を返さない（AI が見られる形ではない）。静止画は、[ADR-0329](0329-plugin-attachments-use-idf-thumbnails.md) で取れるようにした
 
 ## Evidence
 

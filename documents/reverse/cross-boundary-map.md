@@ -230,7 +230,7 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 |---|---|---|
 | `/files/` | `HandleFileServe`（handle_file_serve.go。認証は Cookie `gkill_session_id` か共有 ID） | URL を組むのは Go の idf_file_url.go。画面の idf-kyou-view.vue の img / video / audio / a、MCP の `gkill_get_idf_file` |
 | `/zip_cache/` | `HandleZipCacheFileServe`（handle_browse_zip_contents.go） | URL は `/api/browse_zip_contents` の応答に入る。browse-zip-contents-dialog.vue が使う |
-| `/plugin_attachments/` | `HandlePluginAttachmentServe`（plugin_attachments.go。認証は Cookie `gkill_session_id` だけ） | GkillAPI の `get_plugin_attachment()`（plugin-html-view.vue が iframe へ渡す）、MCP の `gkill_get_plugin_attachment` |
+| `/plugin_attachments/` | `HandlePluginAttachmentServe`（plugin_attachments.go。認証は Cookie `gkill_session_id` だけ） | GkillAPI の `get_plugin_attachment()`（plugin-html-view.vue が iframe へ渡す）、MCP の `gkill_get_plugin_attachment`、`generate_semantic_cache`（generate_semantic_prepare.go の `getPluginImage`） |
 | `/resources/manual/` | 埋め込んだマニュアル（`embed/manual`） | use-help-dialog.ts / use-tutorial-dialog.ts の iframe |
 | `/serviceWorker.js` | 定数 `serviceWorkerJSPath` | 登録は main.ts の `registerSW`（vite-plugin-pwa） |
 | `/rykv` `/kftl` `/mi` `/kyou` `/dashboard` `/rudbeckia` `/simple_record_view` `/saihate` `/playing` `/mkfl` `/shared_page` `/shared_mi` | 埋め込んだ画面（`embed/html`）。admin のパスワードが未設定（初回起動直後）なら、同じマシンからの画面遷移に限り初回登録（`/register_first_account`）へ回す | vue-router の同名の path |

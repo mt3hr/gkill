@@ -144,13 +144,21 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // servePluginAttachment はプラグインの記録に付いた写真を返す。
+// 縮小を頼まれると、大きな写真と動画（is_video のとき）は JPEG を、ほかの写真は縮小できなかったものとして元のまま返す。
 func (s *Server) servePluginAttachment(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	if _, err := r.Cookie("gkill_session_id"); err != nil {
 		w.WriteHeader(403)
 		return
 	}
-	if query.Get("rep_name") != "PluginRep" || query.Get("kyou_id") != "plug-2" || query.Get("key") != "photo 1.png" {
+	isPluginRecord := query.Get("rep_name") == "PluginRep" && query.Get("kyou_id") == "plug-2"
+	isVideoFrame := query.Get("key") == "clip.mp4" && query.Get("is_video") == "true"
+	if isPluginRecord && query.Get("thumb") != "" && (query.Get("key") == "huge.png" || isVideoFrame) {
+		w.Header().Set("Content-Type", "image/jpeg")
+		_, _ = io.WriteString(w, "\xff\xd8\xffFAKETHUMB")
+		return
+	}
+	if !isPluginRecord || query.Get("key") != "photo 1.png" {
 		w.WriteHeader(404)
 		return
 	}

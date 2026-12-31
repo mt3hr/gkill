@@ -40,7 +40,7 @@ func TestGetPluginAttachment(t *testing.T) {
 
 	t.Run("動画・大きすぎるもの・無いキーは、中身を取りに行く前に断る", func(t *testing.T) {
 		for key, pattern := range map[string]string{
-			"clip.mp4": `is a video`, "huge.png": `GKILL_MCP_MAX_FILE_BYTES`, "nope.png": `This entry has 3 attachment`,
+			"clip.mp4": `is a video`, "huge.png": `too large`, "nope.png": `This entry has 3 attachment`,
 		} {
 			ctx, _, err := run(key, nil)
 			expectErrorMatches(t, err, pattern)
@@ -53,6 +53,59 @@ func TestGetPluginAttachment(t *testing.T) {
 		expectErrorMatches(t, err, `is a video`)
 		_, _, err = run("a b.png", &FileResponse{Buffer: make([]byte, MaxIDFFileBytes+1), ContentType: "image/png"})
 		expectErrorMatches(t, err, `too large`)
+	})
+}
+
+// 縮小の決まりは gkill_get_idf_file と同じ。縮小できなかったときは、元の写真が届いたことと直し方が分かるようにする。
+func TestGetPluginAttachmentThumb(t *testing.T) {
+	run := func(args *jsonobj.Object, file *FileResponse, fetchErr error) (*CallContext, *jsonobj.Object, error) {
+		ctx := makeCtx(resolving(attachmentsResponse))
+		clientOf(ctx).fetchFile = func(string, string) (*FileResponse, error) { return file, fetchErr }
+		args.Set("rep_name", "Rep")
+		args.Set("id", "post-1")
+		payload, err := HandleReadToolCall(ctx, "gkill_get_plugin_attachment", args)
+		return ctx, payload, err
+	}
+	thumb := &FileResponse{Buffer: []byte("small jpeg"), ContentType: "image/jpeg"}
+
+	t.Run("大きな写真と動画の1コマを受け取れる", func(t *testing.T) {
+		ctx, payload, err := run(obj("key", "huge.png", "thumb", "1024x1024"), thumb, nil)
+		expectNoError(t, err)
+		expectFetchCalledWith(t, clientOf(ctx), "/plugin_attachments/?rep_name=Rep&kyou_id=post-1&key=huge.png&thumb=1024x1024&thumb_mode=fit", "sid-1")
+		expectEqual(t, payload.Value("thumb"), "1024x1024")
+		expectEqual(t, payload.Value("thumb_mode"), "fit")
+
+		// 古いツール一覧を持つ相手は、真偽値を文字列で送ってくる
+		ctx, payload, err = run(obj("key", "clip.mp4", "thumb", "400x400", "thumb_mode", "crop", "is_video", "true"), thumb, nil)
+		expectNoError(t, err)
+		expectFetchCalledWith(t, clientOf(ctx), "/plugin_attachments/?rep_name=Rep&kyou_id=post-1&key=clip.mp4&is_video=true&thumb=400x400&thumb_mode=crop", "sid-1")
+		expectEqual(t, payload.Value("is_image"), true)
+	})
+
+	t.Run("縮小できず元の写真が届いたら、縮小したことにしない", func(t *testing.T) {
+		_, payload, err := run(obj("key", "a b.png", "thumb", "1024x1024"), &FileResponse{Buffer: []byte("photo"), ContentType: "image/jpeg"}, nil)
+		expectNoError(t, err)
+		expectTrue(t, !payload.Defined("thumb"), "元の写真なのに thumb が付いている")
+
+		_, _, err = run(obj("key", "huge.png", "thumb", "1024x1024"), &FileResponse{Buffer: make([]byte, MaxIDFFileBytes+1), ContentType: "image/png"}, nil)
+		expectErrorMatches(t, err, `could not downscale it.*install_tools`)
+	})
+
+	t.Run("動画から1コマを取れなければ、理由と直し方を伝える", func(t *testing.T) {
+		failure := func(status int) error { return NewGkillApiError("HTTP", obj("status", status)) }
+		_, _, err := run(obj("key", "clip.mp4", "thumb", "400x400", "is_video", true), nil, failure(500))
+		expectErrorMatches(t, err, `No still frame.*ffmpeg.*install_tools`)
+		_, _, err = run(obj("key", "clip.mp4", "thumb", "400x400", "is_video", true), nil, failure(404))
+		expectErrorMatches(t, err, `^HTTP$`)
+	})
+
+	t.Run("縮小を頼まなければ、頼み方を伝える", func(t *testing.T) {
+		_, _, err := run(obj("key", "huge.png"), nil, nil)
+		expectErrorMatches(t, err, `Retry with thumb`)
+		// is_video を付け忘れると、動画の本体が届いてしまう
+		ctx, _, err := run(obj("key", "clip.mp4", "thumb", "400x400"), nil, nil)
+		expectErrorMatches(t, err, `is_video:true`)
+		expectEqual(t, len(clientOf(ctx).fetchCalls), 0)
 	})
 }
 

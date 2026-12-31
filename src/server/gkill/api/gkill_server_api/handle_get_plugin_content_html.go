@@ -96,8 +96,4 @@ func (g *GkillServerAPI) HandleGetPluginContentHTML(w http.ResponseWriter, r *ht
 
 	response.HTML = content.HTML
 	response.Attachments = append(response.Attachments, content.Attachments...)
-	if request.InlineAttachments {
-		// 本文と同じ理由で、途中で中断しない
-		response.HTML = inlinePluginAttachments(context.WithoutCancel(r.Context()), pluginRepo, request.KyouID, content)
-	}
 }

@@ -12,10 +12,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
+	"net/http"
+	"net/url"
+	"strings"
 	"sync"
 	"sync/atomic"
 
+	"github.com/mt3hr/gkill/src/server/gkill/api/gkill_plugin"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
 	"github.com/mt3hr/gkill/src/server/gkill/cli_lang"
@@ -191,7 +196,7 @@ const semanticMaxPluginFailures = 3
 // errPluginSkipped は、続けて失敗したので、本文を受け取らずに飛ばしたことを表す。
 var errPluginSkipped = errors.New("skipped because the plugin does not respond")
 
-// fetchPluginContent は、プラグインの記録の本文をサーバから受け取り、見えている文と、埋め込まれた画像を取り出す。
+// fetchPluginContent は、プラグインの記録の本文をサーバから受け取り、見えている文と、埋め込まれた画像・添付の写真を取り出す。
 func (g *semanticCacheGenerator) fetchPluginContent(ctx context.Context, file req_res.SemanticPendingFile) (*content_extractor.Result, error) {
 	if g.files.pluginFailures[file.RepName] >= semanticMaxPluginFailures {
 		return nil, errPluginSkipped
@@ -199,14 +204,17 @@ func (g *semanticCacheGenerator) fetchPluginContent(ctx context.Context, file re
 	const path = "/api/get_plugin_content_html"
 	response := &req_res.GetPluginContentHTMLResponse{}
 	err := g.client.post(ctx, path, &req_res.GetPluginContentHTMLRequest{
-		SessionID: g.client.SessionID, LocaleName: addTagLocaleName, RepName: file.RepName, KyouID: file.ID, NoCache: true, InlineAttachments: true,
+		SessionID: g.client.SessionID, LocaleName: addTagLocaleName, RepName: file.RepName, KyouID: file.ID, NoCache: true,
 	}, response)
 	if err == nil {
 		err = addTagResponseError(path, response.Errors)
 	}
 	if err == nil {
-		delete(g.files.pluginFailures, file.RepName)
-		return content_extractor.ExtractHTML(response.HTML)
+		var result *content_extractor.Result
+		if result, err = content_extractor.ExtractHTML(ctx, response.HTML, g.pluginAttachmentLoader(file, response.Attachments)); err == nil {
+			delete(g.files.pluginFailures, file.RepName)
+			return result, nil
+		}
 	}
 	if ctx.Err() != nil {
 		return nil, err
@@ -220,6 +228,56 @@ func (g *semanticCacheGenerator) fetchPluginContent(ctx context.Context, file re
 			g.userID, file.RepName, semanticMaxPluginFailures, err)
 	}
 	return nil, err
+}
+
+// pluginAttachmentLoader は、記録の添付の写真をサーバから受け取る関数を作る。
+//
+// 一覧に無いものと大きすぎるものは、頼む前に断る（受け取り始めてから接続を切ると、プラグインのプロセスが終了させられることがある）。
+func (g *semanticCacheGenerator) pluginAttachmentLoader(file req_res.SemanticPendingFile, attachments []gkill_plugin.PluginAttachment) content_extractor.AttachmentLoader {
+	sizes := map[string]int64{}
+	for _, attachment := range attachments {
+		sizes[attachment.Key] = attachment.SizeBytes
+	}
+	return func(ctx context.Context, key string, maxBytes int64) ([]byte, error) {
+		if size, isListed := sizes[key]; !isListed || size > maxBytes {
+			return nil, content_extractor.ErrAttachmentUnavailable
+		}
+		query := url.Values{"rep_name": {file.RepName}, "kyou_id": {file.ID}, "key": {key}}
+		return g.client.getPluginImage(ctx, "/plugin_attachments/?"+query.Encode(), maxBytes)
+	}
+}
+
+// getPluginImage は、添付の写真を1枚受け取る。エラーの分け方は content_extractor.AttachmentLoader を参照。
+func (c *addTagAPIClient) getPluginImage(ctx context.Context, path string, maxBytes int64) ([]byte, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.Endpoint.BaseURL+path, nil)
+	if err != nil {
+		return nil, fmt.Errorf("error at new request for plugin attachment: %w", err)
+	}
+	// この経路は JSON を受け取らないので、セッションは Cookie で渡す
+	request.AddCookie(&http.Cookie{Name: "gkill_session_id", Value: c.SessionID})
+	response, err := c.Endpoint.Client.Do(request)
+	if err != nil {
+		return nil, fmt.Errorf("%w: error at get plugin attachment: %w", content_extractor.ErrTemporary, err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	switch response.StatusCode {
+	case http.StatusOK:
+	case http.StatusNotFound, http.StatusRequestEntityTooLarge:
+		return nil, fmt.Errorf("%w: status = %d", content_extractor.ErrAttachmentUnavailable, response.StatusCode)
+	case http.StatusUnauthorized, http.StatusForbidden, http.StatusServiceUnavailable:
+		return nil, fmt.Errorf("%w: error at get plugin attachment: status = %d", content_extractor.ErrTemporary, response.StatusCode)
+	default:
+		return nil, fmt.Errorf("error at get plugin attachment: status = %d", response.StatusCode)
+	}
+	// 形式と大きさは、一覧（プラグインの申告）ではなく、サーバが中身から決めたもので確かめる
+	if !strings.HasPrefix(response.Header.Get("Content-Type"), "image/") || response.ContentLength > maxBytes {
+		return nil, content_extractor.ErrAttachmentUnavailable
+	}
+	content, err := io.ReadAll(io.LimitReader(response.Body, maxBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("error at read plugin attachment: %w", err)
+	}
+	return content, nil
 }
 
 // finishPreparation は、始めてあった準備が終わるのを待ち、残っているものと、同時に動かしたせいで失敗したかもしれないものを、1件ずつ準備する。

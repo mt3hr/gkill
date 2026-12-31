@@ -283,7 +283,8 @@ description: "gkill プラグイン（src/plugins/ の独立バイナリ・plugi
 - **`key` は、その記録の添付の一覧から探すだけに使う。** ZIP やファイルのパスとして使うと、同じ ZIP の連絡先などまで読める（守るテスト: `gkill_plugin_twitter/render_test.go` の `TestOpenAttachment`）
 - **iframe に `allow-same-origin` を足さない。親は iframe からキーだけを受け取る。** 記録の ID や URL を受け取ると、プラグインの本文が利用者のほかの記録を読める
 - 中身は 4MiB ずつの別々の呼び出しで取る（コードの定数）。1回で全部取ると、その間、同じプラグインへの検索が待たされる
-- 意味検索と HTML 出力は `inline_attachments`（サーバが写真を `data:` に置き換える）で受け取る。本文を直接使う処理を足すときも、これを付けないと写真が抜ける
+- 本文だけを使う処理を足すときは、写真を別に受け取らないと抜ける。HTML 出力は `inlinePluginAttachments`（サーバが `data:` に置き換える）、意味検索は `/plugin_attachments/` から1枚ずつ受け取る
+- **縮小は IDF と同じ処理（`reps.ThumbRequest` / `WriteFittedJPEG`）を使い、添付専用の縮小を書かない。** 外部ツールが無いときの動き（写真は元のまま、動画は 500）も `/files/` とそろえてある（[ADR-0329](../../../documents/adr/0329-plugin-attachments-use-idf-thumbnails.md)）
 
 **ワード検索の判定をするのはプラグインだけ。SDK の `Query.MatchText` を使い、独自のループを書かない。** gkill 本体はプラグインが返した Kyou の本文を持たないので、`words` / `not_words` を再判定しない（`plugin_repository_impl.go` の `pluginKyouMatchesQuery` は Calendar・IDs・IncludeEndTimeIs だけ）。判定規則は本体の各 rep と同じで、定義元は `api/find_word`（大小無視の部分一致、肯定語は「text に含む OR ID が語で始まる」—— ただし ID の前方一致を見るのは**語が7文字以上のときだけ**で、この文字数は `find_word.MinIDPrefixMatchLength` の1か所、判定は `find_word.IsIDPrefixMatchWord`。短い語は text としか一致しない。前方一致でも気分の `8` で git のコミットが混ざっていた（[ADR-0114](../../../documents/adr/0114-word-filter-id-prefix-needs-seven-chars.md)）。除外語は text だけ、空語は無視）。プラグインは SDK 経由で同じ関数を使うので規則は自動でそろうが、**各プラグインのバイナリを作り直して配り直すまでは旧規則のまま動く**（本体だけ更新しても、プラグイン rep の結果だけ食い違い、エラーは出ない）。2026-09-12 まで SDK に判定が無く、4プラグインが同じループをコピーして使い、fitbit は空文字の語で結果が変わり、ひな形の `gkill_example` はワードを完全に無視していた（ひな形をコピーした第三者プラグインも無視する）。**検索対象にするテキストはプラグインが決める**（chatgpt / claudeai は本文＋会話タイトル、claudecode / codex は `search_text`＋セッション名、fitbit は指標名・キー・単位・数値・デバイス・日付）。一覧をループで判定するときは `q.Matcher()` を1回作って回す。**単語で絞るときは SQL の段階では LIMIT を適用しない**（`matcher.HasWords()` で切り替える。絞る前に切ると後の処理で除外された分だけ結果が足りなくなる。codex / fitbit の `QueryKyous` / `FindKyous`）。**型別アダプタ（`plugin_typed_adapters.go`）は索引の型別データを native と同じ列で判定する**（KC=TITLE+NUM_VALUE、Mi=TITLE+BOARD_NAME、Lantana=MOOD 等）ので、`rep_types` 指定や Mi 画面ではプラグインが独自に検索対象へ足した語（fitbit の "Fitbit"）は一致しない。索引にプラグインの検索用テキストを持たせる案は却下（[ADR-0113](../../../documents/adr/0113-word-filter-columns-and-id-prefix.md)）。守るテストは `plugin/sdk/match_words_test.go`、各プラグインの `find_kyous_test.go`、`dao/reps/plugin_typed_adapters_test.go` の `TestPluginTypedAdapter_FindKyousFiltersByWord`。
 
@@ -347,6 +348,7 @@ description: "gkill プラグイン（src/plugins/ の独立バイナリ・plugi
 - [ADR-0326 Twitter の「いいね」は投稿の日時に置き、デフォルトでは取り込まない](../../../documents/adr/0326-twitter-likes-have-no-liked-time.md)
 - [ADR-0327 同梱プラグインのデフォルトの取り込み元は利用者ごとのデータのフォルダの下](../../../documents/adr/0327-plugin-data-folder-per-user.md)
 - [ADR-0328 プラグインの写真・動画は「添付」として渡す](../../../documents/adr/0328-plugin-attachments-over-stdio.md)
+- [ADR-0329 プラグインの大きな写真は IDF と同じ処理で縮小して渡す](../../../documents/adr/0329-plugin-attachments-use-idf-thumbnails.md)
 - [ADR-0313 プラグインのログは gkill_log の別名ファイルへ出し、stderr には WARN / ERROR のプレフィックス行だけを残す](../../../documents/adr/0313-plugin-logs-through-gkill-log.md)
 - [ADR-0113 ワード検索の型別の対象列と ID の前方一致（プラグインは SDK の判定を使う）](../../../documents/adr/0113-word-filter-columns-and-id-prefix.md)
 - [ADR-0114 ID の前方一致は7文字以上の語だけ（プラグインは配り直すまで旧規則）](../../../documents/adr/0114-word-filter-id-prefix-needs-seven-chars.md)

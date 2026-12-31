@@ -467,15 +467,7 @@ func handleGetIdfFile(ctx *CallContext, args any) (*jsonobj.Object, error) {
 	repName := jsString(normalized.Value("rep_name"))
 	fileName := jsString(normalized.Value("file_name"))
 	// クエリの形は他の実装と揃える: ?is_video=true&thumb=WxH&thumb_mode=fit
-	// thumb_mode は必ず付ける。gkill のデフォルト（付けないとき）は一覧のマス目向けの中央切り抜きだから（ADR-0226）。
-	fileQuery := []string{}
-	if jsTruthy(normalized.Value("is_video")) {
-		fileQuery = append(fileQuery, "is_video=true")
-	}
-	if normalized.Defined("thumb") {
-		fileQuery = append(fileQuery, "thumb="+jsString(normalized.Value("thumb")))
-		fileQuery = append(fileQuery, "thumb_mode="+jsString(normalized.Value("thumb_mode")))
-	}
+	fileQuery := thumbQuery(normalized)
 	segments := strings.Split(fileName, "/")
 	for i, segment := range segments {
 		segments[i] = encodeURIComponent(segment)
