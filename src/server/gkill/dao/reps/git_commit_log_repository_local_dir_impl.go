@@ -114,6 +114,7 @@ func (g *gitCommitLogRepositoryLocalImpl) FindKyous(ctx context.Context, query *
 	defer func() { logs.Close() }()
 
 	timeFilter := buildCommitTimeFilter(query)
+	ids := newQueryIDFilter(query)
 
 loop:
 	for commit, err := logs.Next(); commit != nil; commit, err = logs.Next() {
@@ -127,17 +128,9 @@ loop:
 			// 判定
 			match := true
 
-			// ID検索
-			if query.IDs != nil {
-				// SQL側(GenerateFindSQLCommon)の「IDs非nil かつ IDs空 → 0件」と意味を揃える。
-				// 以前はIDs空だとループが回らずmatch=trueのままで、全コミットが返っていた
-				match = false
-				for _, id := range query.IDs {
-					match = id == commit.Hash.String()
-					if match {
-						break
-					}
-				}
+			// ID検索。IDs が非nilで空なら0件（SQL 側の GenerateFindSQLCommon と同じ意味）
+			if ids != nil && !ids.matches(commit.Hash.String()) {
+				continue
 			}
 
 			// 語も除外語も無ければ必ず一致するので、判定しない（空の一覧も「無い」に含む）
@@ -354,6 +347,7 @@ func (g *gitCommitLogRepositoryLocalImpl) FindGitCommitLog(ctx context.Context, 
 		}
 	}
 	timeFilter := buildCommitTimeFilter(query)
+	ids := newQueryIDFilter(query)
 
 	g.m.RLock()
 	defer g.m.RUnlock()
@@ -389,21 +383,9 @@ loop:
 			// 判定
 			match := true
 
-			// id検索である場合のSQL追記
-			if query.IDs != nil {
-				ids := []string{}
-				if query.IDs != nil {
-					ids = query.IDs
-				}
-				for _, id := range ids {
-					match = id == commit.Hash.String()
-					if match {
-						break
-					}
-				}
-				if !match {
-					continue
-				}
+			// ID検索。IDs が非nilで空なら0件（FindKyous と同じ）
+			if ids != nil && !ids.matches(commit.Hash.String()) {
+				continue
 			}
 
 			// 語も除外語も無ければ必ず一致するので、判定しない（空の一覧も「無い」に含む）

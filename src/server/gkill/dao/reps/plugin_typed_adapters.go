@@ -350,31 +350,6 @@ func pluginTypedFindWordTextForKinds(record *pluginTypedRecord, kinds map[gkill_
 	return strings.Join(texts, "\x00")
 }
 
-// pluginIDFilter は query.IDs による絞り込み。検索1回につき1回だけ集合を作る。
-//
-// **nil は「指定なし」（全部通す）、空の集合は「0件」。** 取り違えると、検索結果が0件の共有ページ
-// （ログイン不要）に、共有していない記録の中身が全部出る。
-type pluginIDFilter map[string]struct{}
-
-func newPluginIDFilter(query *find.FindQuery) pluginIDFilter {
-	if query == nil || query.IDs == nil {
-		return nil
-	}
-	ids := make(pluginIDFilter, len(query.IDs))
-	for _, id := range query.IDs {
-		ids[id] = struct{}{}
-	}
-	return ids
-}
-
-func (f pluginIDFilter) matches(id string) bool {
-	if f == nil {
-		return true
-	}
-	_, exist := f[id]
-	return exist
-}
-
 // pluginMatchCalendar は関連時刻の期間フィルタ。両端を含む。
 func pluginMatchCalendar(relatedTime time.Time, query *find.FindQuery) bool {
 	if query == nil {
@@ -406,7 +381,7 @@ func (p *pluginKmemoRepositoryImpl) GetKyouHistories(ctx context.Context, id str
 }
 func (p *pluginKmemoRepositoryImpl) FindKmemo(ctx context.Context, query *find.FindQuery) ([]Kmemo, error) {
 	snapshot := p.index.Ensure(ctx)
-	ids, words := newPluginIDFilter(query), newPluginWordMatcher(query)
+	ids, words := newQueryIDFilter(query), newPluginWordMatcher(query)
 	kmemos := []Kmemo{}
 	for _, record := range snapshot.records {
 		if record.Kmemo == nil {
@@ -465,7 +440,7 @@ func (p *pluginKCRepositoryImpl) GetKyouHistories(ctx context.Context, id string
 }
 func (p *pluginKCRepositoryImpl) FindKC(ctx context.Context, query *find.FindQuery) ([]KC, error) {
 	snapshot := p.index.Ensure(ctx)
-	ids, words := newPluginIDFilter(query), newPluginWordMatcher(query)
+	ids, words := newQueryIDFilter(query), newPluginWordMatcher(query)
 	kcs := []KC{}
 	for _, record := range snapshot.records {
 		if record.KC == nil {
@@ -525,7 +500,7 @@ func (p *pluginURLogRepositoryImpl) GetKyouHistories(ctx context.Context, id str
 }
 func (p *pluginURLogRepositoryImpl) FindURLog(ctx context.Context, query *find.FindQuery) ([]URLog, error) {
 	snapshot := p.index.Ensure(ctx)
-	ids, words := newPluginIDFilter(query), newPluginWordMatcher(query)
+	ids, words := newQueryIDFilter(query), newPluginWordMatcher(query)
 	urlogs := []URLog{}
 	for _, record := range snapshot.records {
 		if record.URLog == nil {
@@ -589,7 +564,7 @@ func (p *pluginNlogRepositoryImpl) GetKyouHistories(ctx context.Context, id stri
 }
 func (p *pluginNlogRepositoryImpl) FindNlog(ctx context.Context, query *find.FindQuery) ([]Nlog, error) {
 	snapshot := p.index.Ensure(ctx)
-	ids, words := newPluginIDFilter(query), newPluginWordMatcher(query)
+	ids, words := newQueryIDFilter(query), newPluginWordMatcher(query)
 	nlogs := []Nlog{}
 	for _, record := range snapshot.records {
 		if record.Nlog == nil {
@@ -648,7 +623,7 @@ func (p *pluginLantanaRepositoryImpl) GetKyouHistories(ctx context.Context, id s
 }
 func (p *pluginLantanaRepositoryImpl) FindLantana(ctx context.Context, query *find.FindQuery) ([]Lantana, error) {
 	snapshot := p.index.Ensure(ctx)
-	ids, words := newPluginIDFilter(query), newPluginWordMatcher(query)
+	ids, words := newQueryIDFilter(query), newPluginWordMatcher(query)
 	lantanas := []Lantana{}
 	for _, record := range snapshot.records {
 		if record.Lantana == nil {
@@ -708,7 +683,7 @@ func (p *pluginTimeIsRepositoryImpl) GetKyouHistories(ctx context.Context, id st
 }
 func (p *pluginTimeIsRepositoryImpl) FindTimeIs(ctx context.Context, query *find.FindQuery) ([]TimeIs, error) {
 	snapshot := p.index.Ensure(ctx)
-	ids, words := newPluginIDFilter(query), newPluginWordMatcher(query)
+	ids, words := newQueryIDFilter(query), newPluginWordMatcher(query)
 	timeiss := []TimeIs{}
 	for _, record := range snapshot.records {
 		if record.TimeIs == nil {
@@ -777,7 +752,7 @@ func (p *pluginMiRepositoryImpl) GetKyouHistories(ctx context.Context, id string
 }
 func (p *pluginMiRepositoryImpl) FindMi(ctx context.Context, query *find.FindQuery) ([]Mi, error) {
 	snapshot := p.index.Ensure(ctx)
-	ids, words := newPluginIDFilter(query), newPluginWordMatcher(query)
+	ids, words := newQueryIDFilter(query), newPluginWordMatcher(query)
 	mis := []Mi{}
 	for _, record := range snapshot.records {
 		if record.Mi == nil {
@@ -847,7 +822,7 @@ func (p *pluginGitCommitLogRepositoryImpl) GetKyouHistories(ctx context.Context,
 }
 func (p *pluginGitCommitLogRepositoryImpl) FindGitCommitLog(ctx context.Context, query *find.FindQuery) ([]GitCommitLog, error) {
 	snapshot := p.index.Ensure(ctx)
-	ids, words := newPluginIDFilter(query), newPluginWordMatcher(query)
+	ids, words := newQueryIDFilter(query), newPluginWordMatcher(query)
 	gitCommitLogs := []GitCommitLog{}
 	for _, record := range snapshot.records {
 		if record.GitCommitLog == nil {

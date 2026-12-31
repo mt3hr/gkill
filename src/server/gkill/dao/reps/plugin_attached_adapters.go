@@ -27,7 +27,7 @@ var _ TagRepository = (*pluginTagRepositoryImpl)(nil)
 
 func (p *pluginTagRepositoryImpl) FindTags(ctx context.Context, query *find.FindQuery) ([]Tag, error) {
 	snapshot := p.index.Ensure(ctx)
-	ids, words := newPluginIDFilter(query), newPluginWordMatcher(query)
+	ids, words := newQueryIDFilter(query), newPluginWordMatcher(query)
 	tags := []Tag{}
 	for _, tag := range snapshot.tagsByID {
 		if !ids.matches(tag.ID) {
@@ -140,7 +140,7 @@ var _ TextRepository = (*pluginTextRepositoryImpl)(nil)
 
 func (p *pluginTextRepositoryImpl) FindTexts(ctx context.Context, query *find.FindQuery) ([]Text, error) {
 	snapshot := p.index.Ensure(ctx)
-	ids, words := newPluginIDFilter(query), newPluginWordMatcher(query)
+	ids, words := newQueryIDFilter(query), newPluginWordMatcher(query)
 	texts := []Text{}
 	for _, text := range snapshot.textsByID {
 		if !ids.matches(text.ID) {
@@ -215,7 +215,7 @@ var _ NotificationRepository = (*pluginNotificationRepositoryImpl)(nil)
 
 func (p *pluginNotificationRepositoryImpl) FindNotifications(ctx context.Context, query *find.FindQuery) ([]Notification, error) {
 	snapshot := p.index.Ensure(ctx)
-	ids, words := newPluginIDFilter(query), newPluginWordMatcher(query)
+	ids, words := newQueryIDFilter(query), newPluginWordMatcher(query)
 	notifications := []Notification{}
 	for _, notification := range snapshot.notificationsByID {
 		if !ids.matches(notification.ID) {

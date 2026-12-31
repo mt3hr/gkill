@@ -1085,7 +1085,7 @@ func newPluginKyouMatcher(q *find.FindQuery) func(Kyou) bool {
 	// IDs は FindQuery ごとプラグインへ渡す（ADR-0318）が、従わないプラグインもある
 	// （古い SDK で作ったもの・全件を返す作りのもの）。gkill側でも必ず絞り、
 	// textMatchFindByIDQueryでプラグイン全件が混入するのを防ぐ。
-	ids := newPluginIDFilter(q)
+	ids := newQueryIDFilter(q)
 	return func(kyou Kyou) bool {
 		if q.CalendarStartTime != nil && kyou.RelatedTime.Before(*q.CalendarStartTime) {
 			return false

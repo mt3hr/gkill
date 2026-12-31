@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -117,6 +118,56 @@ func TestGitCommitLogLocalDirFindKyousIDsSemantics(t *testing.T) {
 	}
 	if len(oneIDKyous[firstHash]) != 1 {
 		t.Errorf("指定したハッシュのKyouが返っていない: got %v", oneIDKyous)
+	}
+}
+
+// FindGitCommitLog も、IDs の意味は FindKyous と同じ。
+//
+// 非nil空のとき全コミットを返していたので、結果が0件の共有ページ（ログイン不要）を、git のキャッシュを
+// 作っている間（この rep を直接読む）に開くと、共有していないコミットの中身が全部出ていた。
+func TestGitCommitLogLocalDirFindGitCommitLogIDsSemantics(t *testing.T) {
+	rep, firstHash, secondHash := newTempGitCommitLogRepo(t)
+	const missingHash = "0123456789abcdef0123456789abcdef01234567"
+
+	for _, tt := range []struct {
+		name string
+		ids  []string
+		want []string
+	}{
+		{"nil は指定なし", nil, []string{firstHash, secondHash}},
+		{"空の一覧は0件", []string{}, []string{}},
+		{"1件", []string{firstHash}, []string{firstHash}},
+		{"1件で、このリポジトリに無い", []string{missingHash}, []string{}},
+		{"複数で、順番が違い、重なりと無いものを含む", []string{secondHash, missingHash, firstHash, secondHash}, []string{firstHash, secondHash}},
+		{"複数で、当たるのは1件", []string{missingHash, "", secondHash}, []string{secondHash}},
+		{"前方一致では当たらない", []string{firstHash[:7], secondHash[:39]}, []string{}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := context.Background()
+			query := &find.FindQuery{IDs: tt.ids}
+			slices.Sort(tt.want)
+
+			commitLogs, err := rep.FindGitCommitLog(ctx, query)
+			if err != nil {
+				t.Fatalf("FindGitCommitLog failed: %v", err)
+			}
+			got := []string{}
+			for _, commitLog := range commitLogs {
+				got = append(got, commitLog.ID)
+			}
+			slices.Sort(got)
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("FindGitCommitLog(IDs=%q) = %q, want %q", tt.ids, got, tt.want)
+			}
+
+			kyous, err := rep.FindKyous(ctx, query)
+			if err != nil {
+				t.Fatalf("FindKyous failed: %v", err)
+			}
+			if gotKyous := slices.Sorted(maps.Keys(kyous)); !slices.Equal(gotKyous, tt.want) {
+				t.Errorf("FindKyous(IDs=%q) = %q, want %q", tt.ids, gotKyous, tt.want)
+			}
+		})
 	}
 }
 
