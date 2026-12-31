@@ -580,29 +580,32 @@ func TestPluginTimeIsAdapter_FindKyousIncludesEndOnlyWhenAsked(t *testing.T) {
 // Lantana は native と同じく気分値（MOOD）を文字列として比べる。
 // 以前は「ワード条件が有効なら0件」で、除外語だけの検索でも消えていた（native は残る）。
 func TestPluginTypedFindWordText_Lantana(t *testing.T) {
+	matchesWords := func(record *pluginTypedRecord, kind gkill_plugin.PluginProvidedKind, query *find.FindQuery) bool {
+		return newPluginWordMatcher(query).matches(record.ID, func() string { return pluginTypedFindWordText(record, kind) })
+	}
 	record := &pluginTypedRecord{ID: "lantana-1", Lantana: &Lantana{ID: "lantana-1", Mood: 7}}
 	if got := pluginTypedFindWordText(record, gkill_plugin.PluginProvidesLantana); got != "7" {
 		t.Fatalf("Lantana の検索対象テキストは気分値のはず: got %q", got)
 	}
-	if !pluginMatchWords(pluginTypedFindWordText(record, gkill_plugin.PluginProvidesLantana), record.ID, &find.FindQuery{Words: []string{"7"}}) {
+	if !matchesWords(record, gkill_plugin.PluginProvidesLantana, &find.FindQuery{Words: []string{"7"}}) {
 		t.Errorf("気分7は `7` で当たるべき")
 	}
-	if pluginMatchWords(pluginTypedFindWordText(record, gkill_plugin.PluginProvidesLantana), record.ID, &find.FindQuery{Words: []string{"8"}}) {
+	if matchesWords(record, gkill_plugin.PluginProvidesLantana, &find.FindQuery{Words: []string{"8"}}) {
 		t.Errorf("気分7は `8` で当たってはいけない")
 	}
-	if pluginMatchWords(pluginTypedFindWordText(record, gkill_plugin.PluginProvidesLantana), record.ID, &find.FindQuery{Words: []string{}, NotWords: []string{"7"}}) {
+	if matchesWords(record, gkill_plugin.PluginProvidesLantana, &find.FindQuery{Words: []string{}, NotWords: []string{"7"}}) {
 		t.Errorf("気分7は `-7` で消えるべき")
 	}
-	if !pluginMatchWords(pluginTypedFindWordText(record, gkill_plugin.PluginProvidesLantana), record.ID, &find.FindQuery{Words: []string{}, NotWords: []string{"8"}}) {
+	if !matchesWords(record, gkill_plugin.PluginProvidesLantana, &find.FindQuery{Words: []string{}, NotWords: []string{"8"}}) {
 		t.Errorf("気分7は `-8` で残るべき")
 	}
 	// 他の型の列も native と同じ
 	mi := &pluginTypedRecord{ID: "mi-1", Mi: &Mi{Title: "買い物", BoardName: "家事"}}
-	if !pluginMatchWords(pluginTypedFindWordText(mi, gkill_plugin.PluginProvidesMi), mi.ID, &find.FindQuery{Words: []string{"家事"}}) {
+	if !matchesWords(mi, gkill_plugin.PluginProvidesMi, &find.FindQuery{Words: []string{"家事"}}) {
 		t.Errorf("Mi は BOARD_NAME でも当たるべき")
 	}
 	nlog := &pluginTypedRecord{ID: "nlog-1", Nlog: &Nlog{Title: "昼食", Shop: "食堂", Amount: json.Number("1500")}}
-	if !pluginMatchWords(pluginTypedFindWordText(nlog, gkill_plugin.PluginProvidesNlog), nlog.ID, &find.FindQuery{Words: []string{"1500"}}) {
+	if !matchesWords(nlog, gkill_plugin.PluginProvidesNlog, &find.FindQuery{Words: []string{"1500"}}) {
 		t.Errorf("Nlog は AMOUNT でも当たるべき")
 	}
 	// 実データを持たない種別は空文字

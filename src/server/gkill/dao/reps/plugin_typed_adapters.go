@@ -118,13 +118,11 @@ func (b *pluginAdapterBase) findKyous(ctx context.Context, query *find.FindQuery
 	snapshot := b.index.Ensure(ctx)
 	kinds := b.findKinds(query)
 	matchesQuery := newPluginKyouMatcher(query)
+	words := newPluginWordMatcher(query)
 
 	kyous := []Kyou{}
 	for _, record := range snapshot.records {
 		if !recordHasAnyKind(record, kinds) {
-			continue
-		}
-		if !pluginMatchWords(pluginTypedFindWordTextForKinds(record, kinds), record.ID, query) {
 			continue
 		}
 		// 「その時刻に実行中の TimeIs」の検索（playing_time）は、native では SQL の
@@ -134,10 +132,17 @@ func (b *pluginAdapterBase) findKyous(ctx context.Context, query *find.FindQuery
 		if query != nil && query.PlayingTime != nil && !pluginTimeIsPlayingAt(record.TimeIs, *query.PlayingTime) {
 			continue
 		}
+		wordsMatched := false
 		for _, kyou := range record.Kyous {
-			if matchesQuery(kyou) {
-				kyous = append(kyous, kyou)
+			if !matchesQuery(kyou) {
+				continue
 			}
+			// 語は記録に1つなので、ほかの条件を満たす Kyou が見つかったときに1回だけ判定する
+			if !wordsMatched && !words.matches(record.ID, func() string { return pluginTypedFindWordTextForKinds(record, kinds) }) {
+				break
+			}
+			wordsMatched = true
+			kyous = append(kyous, kyou)
 		}
 	}
 	return map[string][]Kyou{b.repName(): kyous}, nil
@@ -248,16 +253,39 @@ func sameSecond(a time.Time, b time.Time) bool {
 	return a.Unix() == b.Unix()
 }
 
-// pluginMatchWords はワード検索の共通判定。規則は api/find_word（native の Go 判定・SDK と同じ）。
+// pluginWordMatcher はワード検索の共通判定。規則は api/find_word（native の Go 判定・SDK と同じ）。
 // 対象列は大小無視の部分一致、ID は前方一致（除外語は ID を見ない）。
 // 空文字の語は入口（FindQuery.WithNormalizedWords）で除かれている前提で、ここでは特別扱いしない。
-func pluginMatchWords(target string, id string, query *find.FindQuery) bool {
-	if query == nil || !query.HasWordFilter() {
+//
+// 検索語の小文字化は検索1回につき1回で済ませる。記録ごとの判定は、検索対象テキストを作って
+// 小文字にするので、条件の中で最も時間がかかる。**ID・期間などほかの条件の後に呼ぶこと。**
+// 以前は語を先に見ていて、リポストの参照先を ID で数件に絞った検索でも、全部の記録の本文を読んでいた。
+type pluginWordMatcher struct {
+	// query は語も除外語も無ければ nil（判定も、検索対象テキストを作ることも要らない）
+	query           *find.FindQuery
+	loweredWords    []string
+	loweredNotWords []string
+}
+
+func newPluginWordMatcher(query *find.FindQuery) *pluginWordMatcher {
+	if query == nil || !isWordFilterEnabled(query) {
+		return &pluginWordMatcher{}
+	}
+	return &pluginWordMatcher{
+		query:           query,
+		loweredWords:    find_word.LowerWords(query.Words),
+		loweredNotWords: find_word.LowerWords(query.NotWords),
+	}
+}
+
+// matches は記録が語の条件を満たすかを返す。targetText は、判定が要るときだけ呼ぶ。
+func (m *pluginWordMatcher) matches(id string, targetText func() string) bool {
+	if m.query == nil {
 		return true
 	}
 	return find_word.MatchLoweredWords(
-		strings.ToLower(target), findWordIDOf(query, id),
-		find_word.LowerWords(query.Words), find_word.LowerWords(query.NotWords), query.WordsAnd)
+		strings.ToLower(targetText()), findWordIDOf(m.query, id),
+		m.loweredWords, m.loweredNotWords, m.query.WordsAnd)
 }
 
 // pluginTypedFindWordText は種別ごとのワード検索対象テキストを返す。
@@ -322,17 +350,29 @@ func pluginTypedFindWordTextForKinds(record *pluginTypedRecord, kinds map[gkill_
 	return strings.Join(texts, "\x00")
 }
 
-// pluginMatchIDs は query.IDs による絞り込み。nilならそのまま通す。
-func pluginMatchIDs(id string, query *find.FindQuery) bool {
+// pluginIDFilter は query.IDs による絞り込み。検索1回につき1回だけ集合を作る。
+//
+// **nil は「指定なし」（全部通す）、空の集合は「0件」。** 取り違えると、検索結果が0件の共有ページ
+// （ログイン不要）に、共有していない記録の中身が全部出る。
+type pluginIDFilter map[string]struct{}
+
+func newPluginIDFilter(query *find.FindQuery) pluginIDFilter {
 	if query == nil || query.IDs == nil {
+		return nil
+	}
+	ids := make(pluginIDFilter, len(query.IDs))
+	for _, id := range query.IDs {
+		ids[id] = struct{}{}
+	}
+	return ids
+}
+
+func (f pluginIDFilter) matches(id string) bool {
+	if f == nil {
 		return true
 	}
-	for _, queryID := range query.IDs {
-		if queryID == id {
-			return true
-		}
-	}
-	return false
+	_, exist := f[id]
+	return exist
 }
 
 // pluginMatchCalendar は関連時刻の期間フィルタ。両端を含む。
@@ -366,15 +406,16 @@ func (p *pluginKmemoRepositoryImpl) GetKyouHistories(ctx context.Context, id str
 }
 func (p *pluginKmemoRepositoryImpl) FindKmemo(ctx context.Context, query *find.FindQuery) ([]Kmemo, error) {
 	snapshot := p.index.Ensure(ctx)
+	ids, words := newPluginIDFilter(query), newPluginWordMatcher(query)
 	kmemos := []Kmemo{}
 	for _, record := range snapshot.records {
 		if record.Kmemo == nil {
 			continue
 		}
-		if !pluginMatchIDs(record.ID, query) || !pluginMatchCalendar(record.Kmemo.RelatedTime, query) {
+		if !ids.matches(record.ID) || !pluginMatchCalendar(record.Kmemo.RelatedTime, query) {
 			continue
 		}
-		if !pluginMatchWords(pluginTypedFindWordText(record, gkill_plugin.PluginProvidesKmemo), record.ID, query) {
+		if !words.matches(record.ID, func() string { return pluginTypedFindWordText(record, gkill_plugin.PluginProvidesKmemo) }) {
 			continue
 		}
 		kmemos = append(kmemos, *record.Kmemo)
@@ -424,16 +465,17 @@ func (p *pluginKCRepositoryImpl) GetKyouHistories(ctx context.Context, id string
 }
 func (p *pluginKCRepositoryImpl) FindKC(ctx context.Context, query *find.FindQuery) ([]KC, error) {
 	snapshot := p.index.Ensure(ctx)
+	ids, words := newPluginIDFilter(query), newPluginWordMatcher(query)
 	kcs := []KC{}
 	for _, record := range snapshot.records {
 		if record.KC == nil {
 			continue
 		}
-		if !pluginMatchIDs(record.ID, query) || !pluginMatchCalendar(record.KC.RelatedTime, query) {
+		if !ids.matches(record.ID) || !pluginMatchCalendar(record.KC.RelatedTime, query) {
 			continue
 		}
-		// キーワードの対象列はTITLE。数値は検索対象にしない（ネイティブと同じ）。
-		if !pluginMatchWords(pluginTypedFindWordText(record, gkill_plugin.PluginProvidesKC), record.ID, query) {
+		// キーワードの対象列は TITLE と NUM_VALUE（native と同じ）。
+		if !words.matches(record.ID, func() string { return pluginTypedFindWordText(record, gkill_plugin.PluginProvidesKC) }) {
 			continue
 		}
 		kcs = append(kcs, *record.KC)
@@ -483,15 +525,16 @@ func (p *pluginURLogRepositoryImpl) GetKyouHistories(ctx context.Context, id str
 }
 func (p *pluginURLogRepositoryImpl) FindURLog(ctx context.Context, query *find.FindQuery) ([]URLog, error) {
 	snapshot := p.index.Ensure(ctx)
+	ids, words := newPluginIDFilter(query), newPluginWordMatcher(query)
 	urlogs := []URLog{}
 	for _, record := range snapshot.records {
 		if record.URLog == nil {
 			continue
 		}
-		if !pluginMatchIDs(record.ID, query) || !pluginMatchCalendar(record.URLog.RelatedTime, query) {
+		if !ids.matches(record.ID) || !pluginMatchCalendar(record.URLog.RelatedTime, query) {
 			continue
 		}
-		if !pluginMatchWords(pluginTypedFindWordText(record, gkill_plugin.PluginProvidesURLog), record.ID, query) {
+		if !words.matches(record.ID, func() string { return pluginTypedFindWordText(record, gkill_plugin.PluginProvidesURLog) }) {
 			continue
 		}
 		urlog := *record.URLog
@@ -546,15 +589,16 @@ func (p *pluginNlogRepositoryImpl) GetKyouHistories(ctx context.Context, id stri
 }
 func (p *pluginNlogRepositoryImpl) FindNlog(ctx context.Context, query *find.FindQuery) ([]Nlog, error) {
 	snapshot := p.index.Ensure(ctx)
+	ids, words := newPluginIDFilter(query), newPluginWordMatcher(query)
 	nlogs := []Nlog{}
 	for _, record := range snapshot.records {
 		if record.Nlog == nil {
 			continue
 		}
-		if !pluginMatchIDs(record.ID, query) || !pluginMatchCalendar(record.Nlog.RelatedTime, query) {
+		if !ids.matches(record.ID) || !pluginMatchCalendar(record.Nlog.RelatedTime, query) {
 			continue
 		}
-		if !pluginMatchWords(pluginTypedFindWordText(record, gkill_plugin.PluginProvidesNlog), record.ID, query) {
+		if !words.matches(record.ID, func() string { return pluginTypedFindWordText(record, gkill_plugin.PluginProvidesNlog) }) {
 			continue
 		}
 		nlogs = append(nlogs, *record.Nlog)
@@ -604,16 +648,17 @@ func (p *pluginLantanaRepositoryImpl) GetKyouHistories(ctx context.Context, id s
 }
 func (p *pluginLantanaRepositoryImpl) FindLantana(ctx context.Context, query *find.FindQuery) ([]Lantana, error) {
 	snapshot := p.index.Ensure(ctx)
+	ids, words := newPluginIDFilter(query), newPluginWordMatcher(query)
 	lantanas := []Lantana{}
 	for _, record := range snapshot.records {
 		if record.Lantana == nil {
 			continue
 		}
-		if !pluginMatchIDs(record.ID, query) || !pluginMatchCalendar(record.Lantana.RelatedTime, query) {
+		if !ids.matches(record.ID) || !pluginMatchCalendar(record.Lantana.RelatedTime, query) {
 			continue
 		}
 		// Lantana は native と同じく気分値（MOOD）を文字列として比べる
-		if !pluginMatchWords(pluginTypedFindWordText(record, gkill_plugin.PluginProvidesLantana), record.ID, query) {
+		if !words.matches(record.ID, func() string { return pluginTypedFindWordText(record, gkill_plugin.PluginProvidesLantana) }) {
 			continue
 		}
 		lantanas = append(lantanas, *record.Lantana)
@@ -663,15 +708,13 @@ func (p *pluginTimeIsRepositoryImpl) GetKyouHistories(ctx context.Context, id st
 }
 func (p *pluginTimeIsRepositoryImpl) FindTimeIs(ctx context.Context, query *find.FindQuery) ([]TimeIs, error) {
 	snapshot := p.index.Ensure(ctx)
+	ids, words := newPluginIDFilter(query), newPluginWordMatcher(query)
 	timeiss := []TimeIs{}
 	for _, record := range snapshot.records {
 		if record.TimeIs == nil {
 			continue
 		}
-		if !pluginMatchIDs(record.ID, query) {
-			continue
-		}
-		if !pluginMatchWords(pluginTypedFindWordText(record, gkill_plugin.PluginProvidesTimeIs), record.ID, query) {
+		if !ids.matches(record.ID) {
 			continue
 		}
 		// 期間は開始時刻で判定する。終了時刻が無い（計測中）ものも含める。
@@ -682,6 +725,9 @@ func (p *pluginTimeIsRepositoryImpl) FindTimeIs(ctx context.Context, query *find
 		// （kftl_timeis.go の findPlayingTimeIsEntries）・共有・HTML 出力が終了済みの
 		// プラグインの打刻を「実行中」として扱い、終了ではプラグインの ID へ native のバージョンを書いてしまう。
 		if query != nil && query.PlayingTime != nil && !pluginTimeIsPlayingAt(record.TimeIs, *query.PlayingTime) {
+			continue
+		}
+		if !words.matches(record.ID, func() string { return pluginTypedFindWordText(record, gkill_plugin.PluginProvidesTimeIs) }) {
 			continue
 		}
 		timeiss = append(timeiss, *record.TimeIs)
@@ -731,19 +777,20 @@ func (p *pluginMiRepositoryImpl) GetKyouHistories(ctx context.Context, id string
 }
 func (p *pluginMiRepositoryImpl) FindMi(ctx context.Context, query *find.FindQuery) ([]Mi, error) {
 	snapshot := p.index.Ensure(ctx)
+	ids, words := newPluginIDFilter(query), newPluginWordMatcher(query)
 	mis := []Mi{}
 	for _, record := range snapshot.records {
 		if record.Mi == nil {
 			continue
 		}
-		if !pluginMatchIDs(record.ID, query) {
-			continue
-		}
-		if !pluginMatchWords(pluginTypedFindWordText(record, gkill_plugin.PluginProvidesMi), record.ID, query) {
+		if !ids.matches(record.ID) {
 			continue
 		}
 		// ボード名はnilが「すべて」。
 		if query != nil && query.MiBoardName != nil && *query.MiBoardName != record.Mi.BoardName {
+			continue
+		}
+		if !words.matches(record.ID, func() string { return pluginTypedFindWordText(record, gkill_plugin.PluginProvidesMi) }) {
 			continue
 		}
 		mis = append(mis, *record.Mi)
@@ -800,16 +847,17 @@ func (p *pluginGitCommitLogRepositoryImpl) GetKyouHistories(ctx context.Context,
 }
 func (p *pluginGitCommitLogRepositoryImpl) FindGitCommitLog(ctx context.Context, query *find.FindQuery) ([]GitCommitLog, error) {
 	snapshot := p.index.Ensure(ctx)
+	ids, words := newPluginIDFilter(query), newPluginWordMatcher(query)
 	gitCommitLogs := []GitCommitLog{}
 	for _, record := range snapshot.records {
 		if record.GitCommitLog == nil {
 			continue
 		}
-		if !pluginMatchIDs(record.ID, query) || !pluginMatchCalendar(record.GitCommitLog.RelatedTime, query) {
+		if !ids.matches(record.ID) || !pluginMatchCalendar(record.GitCommitLog.RelatedTime, query) {
 			continue
 		}
 		// キーワードの対象列はコミットメッセージだけ（native と同じ）。
-		if !pluginMatchWords(pluginTypedFindWordText(record, gkill_plugin.PluginProvidesGitCommitLog), record.ID, query) {
+		if !words.matches(record.ID, func() string { return pluginTypedFindWordText(record, gkill_plugin.PluginProvidesGitCommitLog) }) {
 			continue
 		}
 		gitCommitLogs = append(gitCommitLogs, *record.GitCommitLog)

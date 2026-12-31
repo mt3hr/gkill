@@ -1086,14 +1086,7 @@ func newPluginKyouMatcher(q *find.FindQuery) func(Kyou) bool {
 	// IDs は FindQuery ごとプラグインへ渡す（ADR-0318）が、従わないプラグインもある
 	// （古い SDK で作ったもの・全件を返す作りのもの）。gkill側でも必ず絞り、
 	// textMatchFindByIDQueryでプラグイン全件が混入するのを防ぐ。
-	// nil は「指定なし」、非 nil の空は「0件」。make は空でも非 nil を返すので、[] は全件除外される。
-	var idSet map[string]struct{}
-	if q.IDs != nil {
-		idSet = make(map[string]struct{}, len(q.IDs))
-		for _, id := range q.IDs {
-			idSet[id] = struct{}{}
-		}
-	}
+	ids := newPluginIDFilter(q)
 	return func(kyou Kyou) bool {
 		if q.CalendarStartTime != nil && kyou.RelatedTime.Before(*q.CalendarStartTime) {
 			return false
@@ -1107,11 +1100,6 @@ func newPluginKyouMatcher(q *find.FindQuery) func(Kyou) bool {
 		if !q.IncludeEndTimeIs && kyou.DataType == pluginDataTypeTimeIsEnd {
 			return false
 		}
-		if idSet != nil {
-			if _, inSet := idSet[kyou.ID]; !inSet {
-				return false
-			}
-		}
-		return true
+		return ids.matches(kyou.ID)
 	}
 }
