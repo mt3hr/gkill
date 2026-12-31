@@ -49,11 +49,11 @@ func (q *FindQuery) EffectiveSortType() KyouSortType {
 var SemanticTargetNames = []string{"text", "file", "image"}
 
 // ValidateResultOptions は、並び順と意味検索の絞り方（SortType / SemanticXxx）と、条件の組み合わせ（And / Or）に
-// 使えない値があればエラーを返す。
+// 使えない値があればエラーを返す。組み合わせの間違いは InvalidCombinationError になる。
 // 使えない値をデフォルトの動きに読み替えると、頼んだのと違う結果だと気付けない。
 func (q *FindQuery) ValidateResultOptions() error {
 	if err := q.validateCombination(); err != nil {
-		return err
+		return &InvalidCombinationError{err: err}
 	}
 	var invalid error
 	q.Walk(func(path string, query *FindQuery) {

@@ -72,7 +72,7 @@ type UsecaseContext struct {
 |---------|------|--------|
 | `usecase.go` | `UsecaseContext` 構造体定義、`NewUsecaseContext()` コンストラクタ | 1 |
 | `write_rep_missing.go` | `writeRepMissingError()` — その種別の書き込み先 rep が nil のときの GkillError（`WriteRepMissingError` ERR000422、kind `config` / reason `write_rep_missing`）。tx を使わない Add*/Update* が nil ポインタ参照で panic する前に返す | 1 |
-| `kyou.go` | Kyou 一覧検索（FindFilter 経由）、履歴取得。類似検索の起点が使えないときの警告も作る（`similarKyouWarning()`） | 3 |
+| `kyou.go` | Kyou 一覧検索（FindFilter 経由）、履歴取得。類似検索の起点が使えないときの警告も作る（`similarKyouWarning()`）。並び順・意味検索の絞り方・条件の組み合わせが正しくないときのエラーは `NewInvalidResultOptionsError()`（MCP 用のハンドラも使う） | 4 |
 | `kmemo.go` | Kmemo（テキストメモ）の追加・更新・履歴取得 | 3 |
 | `timeis.go` | TimeIs（タイムスタンプ）の追加・更新・履歴取得 | 3 |
 | `lantana.go` | Lantana（気分値 0-10）の追加・更新・履歴取得 | 3 |
@@ -90,7 +90,7 @@ type UsecaseContext struct {
 | `cascade_delete.go` | 記録1件を、付いているタグ・テキスト・通知と、参照しているリポスト・リポストタスクごと削除する。画面と MCP が同じこの処理を使う（ADR-0636） | 14 |
 | `rep_names.go` | 全タグ名一覧・全リポジトリ名一覧の取得 | 2 |
 
-**合計: 69 関数**（コンストラクタ 1 + Add 系 12 + Update 系 13 + Get 系 24 + 連鎖削除 3 + 非公開ヘルパ 16）
+**合計: 70 関数**（コンストラクタ 1 + エラーの組み立て 1 + Add 系 12 + Update 系 13 + Get 系 24 + 連鎖削除 3 + 非公開ヘルパ 16）
 
 ## エクスポート関数一覧
 

@@ -52,13 +52,13 @@ function make_fake_application_config(): Record<string, unknown> {
   return config
 }
 
-function create_view() {
+function create_view(emits = vi.fn()) {
   const props = reactive({
     gkill_api: { generate_uuid: vi.fn(() => 'generated-uuid') },
     application_config: make_fake_application_config(),
     find_kyou_query: new FindKyouQuery(),
   })
-  const view = useFindQueryEditorView({ props: props as never, emits: vi.fn() as never })
+  const view = useFindQueryEditorView({ props: props as never, emits: emits as never })
 
   const timeis_update_check = vi.fn()
   const tag_update_check = vi.fn()
@@ -103,5 +103,47 @@ describe('useFindQueryEditorView: TimeIsタグツリーへ渡すチェック集�
 
     expect(tag_update_check.mock.calls[0][0], '通常タグツリーには初期チェックタグが入る').toEqual(['inited-tag'])
     expect(timeis_update_check.mock.calls[0][0], 'TimeIsタグツリーは timeis_tags 由来（デフォルトはnull=空集合）').toEqual([])
+  })
+})
+
+describe('useFindQueryEditorView: 「条件N: …」の見出し', () => {
+  function make_keyword_view(keywords: () => string) {
+    return {
+      get_use_words: () => true,
+      get_use_word_and_search: () => true,
+      get_keywords: keywords,
+      get_semantic_text: () => null,
+      get_similar_kyou_id: () => null,
+    } as never
+  }
+
+  test('キーワードやタグを変えると、見出し用の条件がすぐ変わる。保存する条件は変えず、変更も知らせない', async () => {
+    const emits = vi.fn()
+    const { view } = create_view(emits)
+    let keywords = '変える前'
+    view.keyword_query.value = make_keyword_view(() => keywords)
+    await nextTick()
+    const whole_before = view.whole_query.value
+
+    keywords = '変えた後'
+    view.emits_current_query()
+
+    expect(view.displayed_whole_query.value.keywords, '見出しが前の言葉のまま残る').toBe('変えた後')
+    expect(view.displayed_whole_query.value.tags).toEqual(['regular-tag'])
+    expect(view.whole_query.value, '書き戻すと、各節の同期と変更の通知が繰り返される').toBe(whole_before)
+    expect(emits).not.toHaveBeenCalledWith('updated_query', expect.anything())
+  })
+
+  test('条件の全体が差し替わったら、見出しもそれに合わせる', async () => {
+    const { props, view } = create_view()
+    view.emits_current_query()
+
+    const replaced = new FindKyouQuery()
+    replaced.query_id = 'replaced'
+    replaced.keywords = '差し替えた条件'
+    props.find_kyou_query = replaced
+    await nextTick()
+
+    expect(view.displayed_whole_query.value.keywords).toBe('差し替えた条件')
   })
 })

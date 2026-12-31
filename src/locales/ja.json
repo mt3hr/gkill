@@ -1212,6 +1212,7 @@
     "SUCCESS_GET_SEMANTIC_INFO_MESSAGE": "意味検索の情報を取得しました",
     "FAILED_GET_SEMANTIC_INFO_MESSAGE": "意味検索の情報を取得できませんでした",
     "INVALID_KYOU_RESULT_OPTIONS_MESSAGE": "並び順か意味検索の指定が正しくありません",
+    "INVALID_KYOU_COMBINATION_MESSAGE": "複数検索条件の指定が正しくありません（条件は{conditions}個、入れ子は{levels}段階まで）",
     "KYOUS_CURSOR_MISMATCH_MESSAGE": "続きを取得する位置（cursor）が、この検索の条件と合いません。cursor を外して最初から検索し直してください",
     "SEMANTIC_MIN_SCORE_TITLE": "意味検索で表示する近さの下限（-1〜1。空欄なら標準の値）",
     "INVALID_SEMANTIC_MIN_SCORE_MESSAGE": "意味検索の近さの下限は、-1 から 1 までの数で入力してください",

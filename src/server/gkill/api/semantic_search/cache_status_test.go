@@ -67,15 +67,24 @@ func TestWorkSpeed(t *testing.T) {
 		before float64
 		gap    time.Duration
 		done   int
-		want   float64
+		// counted は、数え直してからの時間（0 なら数え直していない）
+		counted time.Duration
+		want    float64
 	}{
 		"初めて":          {before: 0, gap: 60 * time.Second, done: 6, want: 10},
 		"前の速さからならす":    {before: 20, gap: 60 * time.Second, done: 6, want: 19},
 		"止まっていた分は数えない": {before: 20, gap: maxWorkGap + time.Minute, done: 1, want: 20},
+		// 始めるときに必ず数え直すので、数え直す前は動いていなかった時間
+		"2分止めて再開した":     {before: 2, gap: 2 * time.Minute, counted: 2 * time.Second, done: 1, want: 2},
+		"長く止めて再開した":     {before: 20, gap: 24 * time.Hour, counted: 10 * time.Second, done: 1, want: 19},
+		"数え直した後に1件終わった": {before: 20, gap: 10 * time.Second, counted: time.Minute, done: 1, want: 19},
 	} {
 		t.Run(name, func(t *testing.T) {
 			state := &userState{dir: t.TempDir()}
 			*state.work(WorkImage) = Work{Pending: 100, SecondsPerItem: tc.before, LastDoneAt: time.Now().Add(-tc.gap)}
+			if tc.counted != 0 {
+				state.work(WorkImage).CountedAt = time.Now().Add(-tc.counted)
+			}
 			state.addWork(WorkImage, tc.done)
 			if got := state.work(WorkImage).SecondsPerItem; math.Abs(got-tc.want) > 0.5 {
 				t.Errorf("1件あたり = %v 秒, want およそ %v 秒", got, tc.want)

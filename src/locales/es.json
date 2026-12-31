@@ -1212,6 +1212,7 @@
     "SUCCESS_GET_SEMANTIC_INFO_MESSAGE": "Se obtuvo la información de la búsqueda por significado",
     "FAILED_GET_SEMANTIC_INFO_MESSAGE": "No se pudo obtener la información de la búsqueda por significado",
     "INVALID_KYOU_RESULT_OPTIONS_MESSAGE": "El orden o los ajustes de la búsqueda por significado no son válidos",
+    "INVALID_KYOU_COMBINATION_MESSAGE": "La combinación de condiciones de búsqueda no es válida (hasta {conditions} condiciones y {levels} niveles de anidamiento)",
     "KYOUS_CURSOR_MISMATCH_MESSAGE": "El cursor no corresponde a esta búsqueda. Quita el cursor y vuelve a buscar desde el principio",
     "SEMANTIC_MIN_SCORE_TITLE": "Cercanía mínima que se muestra al buscar por significado (de -1 a 1; vacío para el valor estándar)",
     "INVALID_SEMANTIC_MIN_SCORE_MESSAGE": "Escribe un número de -1 a 1 para la cercanía mínima de la búsqueda por significado",

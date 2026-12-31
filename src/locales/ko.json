@@ -1212,6 +1212,7 @@
     "SUCCESS_GET_SEMANTIC_INFO_MESSAGE": "의미 검색 정보를 가져왔습니다",
     "FAILED_GET_SEMANTIC_INFO_MESSAGE": "의미 검색 정보를 가져오지 못했습니다",
     "INVALID_KYOU_RESULT_OPTIONS_MESSAGE": "정렬 순서 또는 의미 검색 설정이 올바르지 않습니다",
+    "INVALID_KYOU_COMBINATION_MESSAGE": "여러 검색 조건의 설정이 올바르지 않습니다(조건은 최대 {conditions}개, 중첩은 최대 {levels}단계)",
     "KYOUS_CURSOR_MISMATCH_MESSAGE": "cursor가 이 검색 조건과 맞지 않습니다. cursor를 빼고 처음부터 다시 검색하세요",
     "SEMANTIC_MIN_SCORE_TITLE": "의미 검색에서 표시할 가까움의 하한(-1~1, 비워 두면 표준값)",
     "INVALID_SEMANTIC_MIN_SCORE_MESSAGE": "의미 검색의 가까움 하한은 -1에서 1 사이의 숫자로 입력하세요",

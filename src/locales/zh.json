@@ -1212,6 +1212,7 @@
     "SUCCESS_GET_SEMANTIC_INFO_MESSAGE": "已获取语义搜索信息",
     "FAILED_GET_SEMANTIC_INFO_MESSAGE": "无法获取语义搜索信息",
     "INVALID_KYOU_RESULT_OPTIONS_MESSAGE": "排序方式或语义搜索的设置不正确",
+    "INVALID_KYOU_COMBINATION_MESSAGE": "多个搜索条件的设置不正确（最多{conditions}个条件，最多嵌套{levels}层）",
     "KYOUS_CURSOR_MISMATCH_MESSAGE": "cursor 与本次搜索的条件不一致。请去掉 cursor，从头重新搜索",
     "SEMANTIC_MIN_SCORE_TITLE": "语义搜索显示的最低接近度（-1～1，留空则使用标准值）",
     "INVALID_SEMANTIC_MIN_SCORE_MESSAGE": "语义搜索的最低接近度请输入 -1 到 1 之间的数",

@@ -1212,6 +1212,7 @@
     "SUCCESS_GET_SEMANTIC_INFO_MESSAGE": "Retrieved the meaning search information",
     "FAILED_GET_SEMANTIC_INFO_MESSAGE": "Failed to retrieve the meaning search information",
     "INVALID_KYOU_RESULT_OPTIONS_MESSAGE": "The sort order or the search-by-meaning settings are not valid",
+    "INVALID_KYOU_COMBINATION_MESSAGE": "The combination of search conditions is not valid (up to {conditions} conditions, nested up to {levels} levels)",
     "KYOUS_CURSOR_MISMATCH_MESSAGE": "The cursor does not match this search. Remove the cursor and search again from the beginning",
     "SEMANTIC_MIN_SCORE_TITLE": "Lowest closeness shown when searching by meaning (-1 to 1; leave empty for the standard value)",
     "INVALID_SEMANTIC_MIN_SCORE_MESSAGE": "Enter a number from -1 to 1 for the lowest closeness when searching by meaning",

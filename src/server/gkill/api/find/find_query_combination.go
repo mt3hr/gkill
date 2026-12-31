@@ -17,6 +17,14 @@ const (
 	MaxCombinationConditions = 16
 )
 
+// InvalidCombinationError は、条件の組み合わせ方（and / or / not の形・数・深さ）が正しくないことを表す。
+// 並び順や意味検索の指定の間違いと、利用者に見せる文を分けるために使う（usecase.NewInvalidResultOptionsError）。
+type InvalidCombinationError struct{ err error }
+
+func (e *InvalidCombinationError) Error() string { return e.err.Error() }
+
+func (e *InvalidCombinationError) Unwrap() error { return e.err }
+
 // HasCombination は、and / or で条件を組み合わせているかを返す。
 func (q *FindQuery) HasCombination() bool {
 	return q.And != nil || q.Or != nil

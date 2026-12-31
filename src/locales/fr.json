@@ -1212,6 +1212,7 @@
     "SUCCESS_GET_SEMANTIC_INFO_MESSAGE": "Informations de la recherche par le sens récupérées",
     "FAILED_GET_SEMANTIC_INFO_MESSAGE": "Impossible de récupérer les informations de la recherche par le sens",
     "INVALID_KYOU_RESULT_OPTIONS_MESSAGE": "L'ordre de tri ou les réglages de la recherche par le sens ne sont pas valides",
+    "INVALID_KYOU_COMBINATION_MESSAGE": "La combinaison des conditions de recherche n'est pas valide (jusqu'à {conditions} conditions et {levels} niveaux d'imbrication)",
     "KYOUS_CURSOR_MISMATCH_MESSAGE": "Le cursor ne correspond pas à cette recherche. Retirez le cursor et relancez la recherche depuis le début",
     "SEMANTIC_MIN_SCORE_TITLE": "Proximité minimale affichée pour la recherche par le sens (de -1 à 1 ; vide pour la valeur standard)",
     "INVALID_SEMANTIC_MIN_SCORE_MESSAGE": "Saisissez un nombre de -1 à 1 pour la proximité minimale de la recherche par le sens",

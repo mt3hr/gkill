@@ -2,7 +2,7 @@
 
 ## 概要
 
-ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、63 specファイル254テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
+ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、64 specファイル256テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
 
 ## E2E の書き方の規約
 
@@ -74,7 +74,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 
 ## テストファイル一覧
 
-### E2E テスト（63 specファイル, 254テスト宣言）
+### E2E テスト（64 specファイル, 256テスト宣言）
 
 #### ページ表示・ナビゲーション系（17ファイル）
 
@@ -106,6 +106,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/kftl-timeis-end.spec.ts` | TimeIs終了の全4バリエーション（タイトル/タグ × 指定/存在すれば）。実行中の一覧を最後まで送って、始めた打刻があり、終了した打刻が無いことを確かめる |
 | `src/client/__tests__/e2e/add-dialog-crud.spec.ts` | FAB→追加ダイアログ (Mi/Lantana/Nlog/TimeIs/URLog/KC) + コンテキストメニューからのTag/Text追加 |
 | `src/client/__tests__/e2e/edit-dialog-crud.spec.ts` | 右クリック→編集 (Kmemo/Mi/TimeIs/Nlog/URLog/Tag/Text) + Playing画面でのTimeIs終了、リポスト |
+| `src/client/__tests__/e2e/restore-history.spec.ts` | 履歴の古い行を開いて何も変えずに保存すると、内容も日時もそのバージョンに戻ること（Kmemo/URLog/TimeIs/Mi と、付けたタグ・テキスト・通知。ADR-0435） |
 | `src/client/__tests__/e2e/delete-crud.spec.ts` | 右クリック→削除 (Kmemo/Mi/Nlog/URLog/TimeIs/Tag/Text/ReKyou)。作成→一覧に出る→削除→一覧から消える、を通しで確認 |
 | `src/client/__tests__/e2e/view-browse.spec.ts` | コンテキストメニューからの履歴、いろいろな種類の記録が混ざった一覧、実行中の一覧に打刻が出ること |
 | `src/client/__tests__/e2e/view-history.spec.ts` | Lantana/Mi/Nlog/URLog/ReKyou/Tag/Text の履歴+リポスト+NoImage確認 |
@@ -154,7 +155,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/plugin-attachment.spec.ts` | プラグインの本文に付いた写真・動画（ADR-0328）: sandbox の iframe の中で、一覧とダイアログの両方に写真が出ること、折りたたみの中と動画は開くまで読まないこと、取れなかった・描けなかったときの代わりの文。プラグインの応答は差し替える |
 | `src/client/__tests__/e2e/user-content-sandbox.spec.ts` | 取り込んだ HTML ファイルを `/files/` で開くと、中のスクリプトは動くが `document.cookie` と `localStorage` は例外になること（ADR-0711。CSP は `sandbox allow-scripts allow-downloads allow-modals` で `allow-same-origin` 無し）。合成の HTML を `/api/upload_files` で `Files` rep へ上げて開く。拡張子ごとのヘッダの値は Go の `handle_file_serve_test.go` / `handle_zip_cache_file_serve_test.go` が固定する |
 
-### Composable ユニットテスト（107ファイル）
+### Composable ユニットテスト（108ファイル）
 
 | ファイル | テスト内容 |
 |---------|-----------|
@@ -165,7 +166,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/shared-rykv-view.test.ts` | 共有された rykv 画面の Composable（通常の rykv とは別実装）。取得は1回だけで検索条件を足さないこと、取得中はスピナーを出し、失敗しても消すこと（無視せず console へ出す）、地図の時間の範囲を幅0にしないこと、件数カレンダーは一覧と地図の両方を動かし地図の軌跡クリックは範囲を変えないこと |
 | `src/client/__tests__/unit/composables/context-menus.test.ts` | 10エンティティ型のコンテキストメニュー Composable（ZIPブラウズ項目含む）と、付随データ（テキスト・通知）のメニューの内容コピー・IDコピー |
 | `src/client/__tests__/unit/composables/page-composables.test.ts` | ページレベル Composable |
-| `src/client/__tests__/unit/composables/query-composables.test.ts` | クエリ操作 Composable パターン。「時間帯」の時刻欄は × が `""` を入れることで未指定（`null`）へ戻る（`null` を入れると `=== ""` 判定に当たらない。ADR-0419） |
+| `src/client/__tests__/unit/composables/query-composables.test.ts` | クエリ操作 Composable パターン。「時間帯」の時刻欄は × が `""` を入れることで未指定（`null`）へ戻る（`null` を入れると `=== ""` 判定に当たらない。ADR-0419）。「場所」はチェックしただけでは絞らず、地図を押すと絞ること。別の列へ移ると未選択に戻ること |
 | `src/client/__tests__/unit/composables/save-clipboard-to-file-dialog.test.ts` | クリップボード保存ダイアログ Composable（初期状態、MIME判定、ファイルサイズ表示、load_clipboard エラーパス、save_or_confirm、useScopedCtrlVForClipboard キー処理） |
 | `src/client/__tests__/unit/composables/lantana-reset.test.ts` | 気分の追加・編集画面の「リセット」が、押した花を元に戻すこと |
 | `src/client/__tests__/unit/composables/struct-element-description.test.ts` | 設定ツリー6種類（タグ / 記録保管場所 / 記録種別 / プロファイル / ボード / メモ帳テンプレート）の要素追加・編集 Composable。同じテストを表の各行で実行し、`apply()` が「説明」を設定し直すこと、ボードの要素編集が説明以外の欄（key / name / children / is_dir / check_when_inited）を保つこと、ボードの編集ダイアログはルート行では開かないこと |
@@ -218,7 +219,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/edit-mi-board-struct-view.test.ts` | Mi のボード構造の編集（削除のためにツリーをたどる処理が「子で true が返ったら親が splice」の形になっていること） |
 | `src/client/__tests__/unit/composables/edit-saved-find-query-dialog.test.ts` | 設定の「検索条件」ダイアログ（実行中の「カスタマイズする」チェックの3状態の扱い、適用で変更したセクションだけを渡すこと） |
 | `src/client/__tests__/unit/composables/edit-saved-find-query-list-dialog.test.ts` | 保存済み検索条件の一覧編集。受け取ったリストのクローンを編集し、適用まで元を書き換えないこと |
-| `src/client/__tests__/unit/composables/find-query-editor-view.test.ts` | 検索条件エディタ（Dnote/Ryuu が使う）。TimeIsのタグツリーへ渡すのは `timeis_tags` であって `tags` ではないこと |
+| `src/client/__tests__/unit/composables/find-query-editor-view.test.ts` | 検索条件エディタ（Dnote/Ryuu が使う）。TimeIsのタグツリーへ渡すのは `timeis_tags` であって `tags` ではないこと。条件の見出し（「条件2: …」）が編集に合わせて変わり、検索の通知は出さないこと |
 | `src/client/__tests__/unit/composables/find-query-editor-dialog-default-signal.test.ts` | 検索条件エディタダイアログの初期値規則（`query_id` が空＝未セットであることが分からなくならないこと） |
 | `src/client/__tests__/unit/composables/find-time-is-query-editor.test.ts` | 実行中検索のカスタム条件エディタが書き込むフィールドの対応 |
 | `src/client/__tests__/unit/composables/foldable-struct-drop-position.test.ts` | ツリーのドロップ位置。挿入位置の線と drop の判定が同じ（見出しの行の矩形で測り、offsetY には頼らない）。ルート行・ドラッグ中の行には線を出さない |
@@ -233,7 +234,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/context-menu-target.test.ts` | 右クリック（長押し）のメニューが開いている記録の印（`useContextMenuTarget`）。次にどこかを押すか Escape で外れること。記録全体を包む要素が、伝わる前の段階（capture）で右クリックを受けること（本文の部品が自分でメニューを開くため）。枠を本文より手前に描き、本文まで囲むこと（CSS を読んで確かめる） |
 | `src/client/__tests__/unit/composables/kftl-tab-store.test.ts` | メモ帳のタブを持つ共有ストア（モジュールシングルトン。独立した `effectScope` の中で作らないと最初のコンポーネントの unmount で保存まで止まる） |
 | `src/client/__tests__/unit/composables/kyou-change-propagation.test.ts` | ポートで並べた画面のあいだの変更の通知（自分が出した通知は受けない・`reload_list` は、たまった通知の1回の処理につき1回にまとめる） |
-| `src/client/__tests__/unit/composables/kyou-histories-view.test.ts` | 履歴一覧（`related_time` の付け替えが読み直した値を見ること） |
+| `src/client/__tests__/unit/composables/kyou-histories-view.test.ts` | 履歴一覧（日時をそのバージョンのまま出すこと、先頭以外の行だけを過去のバージョンとして扱うこと。ADR-0435） |
 | `src/client/__tests__/unit/composables/kyou-list-view-scroll-to.test.ts` | `scroll_to` の永久リトライ打ち切り（世代カウンタと2秒上限。0件の列で50ms周期の強制レイアウトが増殖していた）。`scroll_to_kyou` に該当なし（null）を渡しても例外にならないこと |
 | `src/client/__tests__/unit/composables/mi-kyou-count-calendar.test.ts` | mi用の件数カレンダー（`is_active` による切り替え・「件数 / カレンダー」の切替・日付キー。rykv用と対称） |
 | `src/client/__tests__/unit/composables/mi-sidebar-inited.test.ts` | mi サイドバーの節ごとの `inited` フラグ（子が「初回同期か再同期か」を判定する。消すと props 同期のたびにチェックが列をまたいで累積する） |
@@ -253,6 +254,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/similar-kyous-dialog.test.ts` | 「類似検索」のダイアログ（ADR-0126）。たどる・戻る・見ていた位置、途中で替えたときの中断、変わった記録を含む一覧の探し直し、持っておく一覧の数、「似た記録が無い」と「探せなかった」の区別、件数で絞らず近い順に探すこと、一覧のダイアログへの渡し方 |
 | `src/client/__tests__/unit/composables/similar-kyous-open-route.test.ts` | 「類似検索」を、ライフログビューの中の一覧・記録のダイアログ・打刻メモ帳では上へ渡して列で開き、ほかの画面ではその場のダイアログで開くこと（ADR-0126） |
 | `src/client/__tests__/unit/composables/tutorial-on-startup.test.ts` | 起動時チュートリアルは起動時に1回だけ（`application_config` の ref 差し替えで再発火しないこと） |
+| `src/client/__tests__/unit/composables/tutorial-dialog.test.ts` | 「次回起動時から表示しない」を保存できたら画面の設定も変えること（変えないと、次に設定を適用したときに元へ戻る）。保存に失敗したら変えないこと |
 | `src/client/__tests__/unit/composables/manage-skill-list-dialog.test.ts` | スキル管理ダイアログ（`use-manage-skill-list-dialog` / `use-browse-skill-files-dialog`。ADR-0634）。アップロードは1回目の要求が `dry_run` だけを送って計画を確認ダイアログへ出し、2回目の「適用」は**同じ zip** を `dry_run=false` で送って一覧を読み直す（二度目は何もしない）。サーバが拒否した zip は確認に進まない、削除はスキル丸ごと（path を空）、ダウンロードは base64 の zip を Blob にして保存、ファイル閲覧は SKILL.md から始めバイナリは読みに行かず、応答の順序が入れ替わっても最後に選んだファイルを出す |
 | `src/client/__tests__/unit/composables/dashboard-view-date-navigation.test.ts` | useDashboardView の表示日の移動。地図の日付ピッカー（`requested_change_map_date`）で選んだ日を `go_date` が表示日ごとその日の 0 時へ移し、Dnote・Mi リスト・地図が従う両端と日付表示がそろうこと、`go_today` で今日へ戻れること、`dashboard-view.vue` のイベントの接続（ソーススキャン）。`go_date` の中身を消しても型検査は通り「ピッカーで日を選んでも何も起きない」不具合にエラーが出ない |
 | `src/client/__tests__/unit/composables/rykv-view-map-date-picker.test.ts` | useRykvColumns の地図の日付ピッカーのイベント処理（`onGpsLogMapRequestedChangeDate`）。地図に映す日（開始・終了・マーカー）だけを切り替え、`focused_time` も検索条件も一覧も動かさないこと。比較として `requested_focus_time` のイベント処理はフォーカス列をスクロールし地図の日を動かさないこと、`rykv-columns-view.vue` で2つのイベント処理を取り違えていないこと（ソーススキャン） |

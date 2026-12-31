@@ -113,7 +113,7 @@ grep -oE 'ERR[0-9]{6}' src/server/gkill/api/message/error_codes.go | sort -u | w
 | `ERR000466`〜`ERR000471` | InvalidGetSemanticPendingTextsRequestDataError 〜 AddSemanticVectorsError | 意味検索用のデータを作る API（`get_semantic_pending_texts` / `add_semantic_vectors`）のリクエスト不正（400）・応答のエンコード失敗（500）・処理の失敗（500）。それぞれ3件ずつ |
 | `ERR000472` | SemanticModelMismatchError | 計算に使ったモデルが、サーバに置いてあるモデルと違う・サーバに置いていない（409）。違うモデルのベクトルは比べられないので受け取らない |
 | `ERR000473` | ShareSemanticQueryNotSupportedError | 意味検索の入った検索条件を共有しようとした（400）。何が出るかが記録の増減で変わるので断る（[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)） |
-| `ERR000474`〜`ERR000475` | InvalidKyouResultOptionsError / KyousCursorMismatchError | 並び順（`sort_type`）や意味検索の絞り方に使えない値が入っている / MCP の `cursor` が、今の検索と違う条件で作られたものだった（どちらも 400） |
+| `ERR000474`〜`ERR000475` | InvalidKyouResultOptionsError / KyousCursorMismatchError | 並び順（`sort_type`）・意味検索の絞り方・条件の組み合わせ（`combination`。条件の数と入れ子の深さに上限がある）に使えない値が入っている / MCP の `cursor` が、今の検索と違う条件で作られたものだった（どちらも 400） |
 | `ERR000476` | SemanticSearchDisabledError | 意味検索を使わない設定のサーバに、意味検索用のデータを作る API を呼んだ（409。[ADR-0122](../adr/0122-semantic-search-can-be-turned-off.md)） |
 | `ERR000477`〜`ERR000479` | InvalidSemanticRequestDataError / InvalidSemanticResponseDataError / SemanticOperationError | 意味検索の様子・関連する記録・ファイルの中身の API のリクエスト不正（400）・応答のエンコード失敗（500）・処理の失敗（500） |
 | `ERR000480` | RelatedKyouTargetNotFoundError | 関連する記録を探す元の記録が見つからない（404） |

@@ -7,7 +7,7 @@
         </div>
         <div v-show="inited" class="find_query_editor_view">
             <template v-if="is_combination_available">
-                <QueryCombination :gkill_api="gkill_api" :find_kyou_query="whole_query"
+                <QueryCombination :gkill_api="gkill_api" :find_kyou_query="displayed_whole_query"
                     :selected_condition_id="selected_condition_id" :default_query="default_query"
                     @requested_select_condition="select_condition" @requested_edit_tree="edit_tree"
                     @request_update_use_combination="update_use_combination" @request_clear_combination="clear_combination()" />
@@ -96,7 +96,7 @@ const {
 
     // State
     default_query,
-    whole_query,
+    displayed_whole_query,
     selected_condition_id,
     query,
     loading,

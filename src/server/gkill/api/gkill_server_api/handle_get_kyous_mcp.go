@@ -25,6 +25,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
+	"github.com/mt3hr/gkill/src/server/gkill/usecase"
 	"github.com/nicksnyder/go-i18n/v2/i18n"
 )
 
@@ -138,11 +139,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 
 	if err := request.Query.ValidateResultOptions(); err != nil {
 		slog.Log(r.Context(), gkill_log.Debug, "error at validate get kyous mcp query", "error", fmt.Sprintf("%q", err))
-		response.Errors = append(response.Errors, &message.GkillError{
-			ErrorCode:    message.InvalidKyouResultOptionsError,
-			ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "INVALID_KYOU_RESULT_OPTIONS_MESSAGE"}) + " (" + err.Error() + ")",
-			Cause:        err,
-		})
+		response.Errors = append(response.Errors, usecase.NewInvalidResultOptionsError(request.LocaleName, err))
 		return
 	}
 	sortType := request.Query.EffectiveSortType()

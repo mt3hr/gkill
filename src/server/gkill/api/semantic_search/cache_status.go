@@ -236,7 +236,13 @@ func (s *userState) addWork(kind WorkKind, done int) {
 	}
 	now := time.Now()
 	work := s.work(kind)
-	if gap := now.Sub(work.LastDoneAt); gap < maxWorkGap {
+	// 作り始めるときは必ず数え直すので、前に終わったのが数え直すより前なら、その間は止まっていた。
+	// 止まっていた時間を入れると、再開した直後の残り時間が長く出すぎる
+	startedAt := work.LastDoneAt
+	if work.CountedAt.After(startedAt) {
+		startedAt = work.CountedAt
+	}
+	if gap := now.Sub(startedAt); gap < maxWorkGap {
 		perItem := gap.Seconds() / float64(done)
 		if work.SecondsPerItem == 0 {
 			work.SecondsPerItem = perItem

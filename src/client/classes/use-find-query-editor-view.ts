@@ -35,6 +35,9 @@ export function useFindQueryEditorView(options: {
     const {
         whole_query, selected_condition_id, query, set_whole_query, build_whole_query, set_use_combination, forget_combination,
     } = useCombinedQuery()
+    // 「条件N: …」の見出しに出す条件の全体。入力はそのつど whole_query へ書き戻さないので、見出し用に分けて持つ
+    // （書き戻すと、各節の同期と変更の通知が繰り返される）
+    const displayed_whole_query: Ref<FindKyouQuery> = ref(whole_query.value)
     const is_mounted = ref(false)
     nextTick(() => is_mounted.value = true)
 
@@ -62,6 +65,10 @@ export function useFindQueryEditorView(options: {
     })
 
     // ── Watchers ──
+    watch(whole_query, (new_value) => {
+        displayed_whole_query.value = new_value
+    }, { flush: 'sync' })
+
     watch(() => inited.value, (new_value: boolean, old_value: boolean) => {
         if (old_value !== new_value && new_value) {
             // 初期値の規則: 値がセットされていれば(query_idが空でなければ)それを優先し、
@@ -209,7 +216,8 @@ export function useFindQueryEditorView(options: {
     }
 
     function emits_current_query(): void {
-        // クエリ変更はSave時のみ反映
+        // 保存する条件への反映は「保存」を押したときだけ。見出しだけを、今の入力に合わせる
+        displayed_whole_query.value = generate_query(whole_query.value.query_id)
     }
 
     function emits_cleard_keyword_query(): void {
@@ -334,6 +342,7 @@ export function useFindQueryEditorView(options: {
         // State
         default_query,
         whole_query,
+        displayed_whole_query,
         selected_condition_id,
         query,
         is_mounted,

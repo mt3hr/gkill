@@ -200,6 +200,8 @@ func TestCombinedQueryInvalidShape(t *testing.T) {
 	for range find.MaxCombinationConditions + 1 {
 		tooMany = append(tooMany, map[string]any{})
 	}
+	// 初めの文で、組み合わせの間違いか、並び順や意味検索の間違いかが分かること
+	const combination, resultOptions = "The combination of search conditions is not valid (up to 16 conditions, nested up to 4 levels)", "The sort order or the search-by-meaning settings are not valid"
 	for want, query := range map[string]map[string]any{
 		"(or: must":        {"or": []any{}},
 		"(or[1].and: must": {"or": []any{map[string]any{}, map[string]any{"and": []any{}}}},
@@ -219,6 +221,14 @@ func TestCombinedQueryInvalidShape(t *testing.T) {
 			}
 			if resp.StatusCode != http.StatusBadRequest || len(body.Errors) != 1 || !strings.Contains(body.Errors[0].ErrorMessage, strings.TrimSuffix(want, " ")) {
 				t.Errorf("%s %q: status = %d errors = %+v", path, want, resp.StatusCode, body.Errors)
+				continue
+			}
+			wantFirst := combination
+			if strings.HasPrefix(want, "(and[0]: ") {
+				wantFirst = resultOptions
+			}
+			if got := body.Errors[0]; got.ErrorCode != message.InvalidKyouResultOptionsError || !strings.HasPrefix(got.ErrorMessage, wantFirst+" (") {
+				t.Errorf("%s %q: %s %q, want %s で、初めの文が %q", path, want, got.ErrorCode, got.ErrorMessage, message.InvalidKyouResultOptionsError, wantFirst)
 			}
 		}
 	}

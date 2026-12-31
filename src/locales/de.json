@@ -1212,6 +1212,7 @@
     "SUCCESS_GET_SEMANTIC_INFO_MESSAGE": "Informationen zur Bedeutungssuche abgerufen",
     "FAILED_GET_SEMANTIC_INFO_MESSAGE": "Informationen zur Bedeutungssuche konnten nicht abgerufen werden",
     "INVALID_KYOU_RESULT_OPTIONS_MESSAGE": "Die Sortierung oder die Einstellungen der Suche nach Bedeutung sind ungültig",
+    "INVALID_KYOU_COMBINATION_MESSAGE": "Die Kombination der Suchbedingungen ist ungültig (bis zu {conditions} Bedingungen, bis zu {levels} Ebenen verschachtelt)",
     "KYOUS_CURSOR_MISMATCH_MESSAGE": "Der Cursor passt nicht zu dieser Suche. Entferne den Cursor und suche noch einmal von vorn",
     "SEMANTIC_MIN_SCORE_TITLE": "Kleinste angezeigte Nähe bei der Suche nach Bedeutung (-1 bis 1; leer lassen für den Standardwert)",
     "INVALID_SEMANTIC_MIN_SCORE_MESSAGE": "Gib für die kleinste Nähe bei der Suche nach Bedeutung eine Zahl von -1 bis 1 ein",

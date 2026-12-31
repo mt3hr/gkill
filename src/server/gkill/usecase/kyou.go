@@ -2,10 +2,12 @@ package usecase
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api"
@@ -51,16 +53,32 @@ func (uc *UsecaseContext) GetKyouHistories(ctx context.Context, repositories *re
 	return kyouHistories, nil, nil
 }
 
+// NewInvalidResultOptionsError は、FindQuery.ValidateResultOptions が返した err を、利用者へ返すエラーにする。
+// 初めの文で、条件の組み合わせ方の間違いか、並び順や意味検索の指定の間違いかを分ける。
+func NewInvalidResultOptionsError(localeName string, err error) *message.GkillError {
+	localizer := api.GetLocalizer(localeName)
+	var text string
+	if _, isCombination := errors.AsType[*find.InvalidCombinationError](err); isCombination {
+		text = strings.NewReplacer(
+			"{conditions}", strconv.Itoa(find.MaxCombinationConditions),
+			"{levels}", strconv.Itoa(find.MaxCombinationDepth),
+		).Replace(localizer.MustLocalizeMessage(&i18n.Message{ID: "INVALID_KYOU_COMBINATION_MESSAGE"}))
+	} else {
+		text = localizer.MustLocalizeMessage(&i18n.Message{ID: "INVALID_KYOU_RESULT_OPTIONS_MESSAGE"})
+	}
+	return &message.GkillError{
+		ErrorCode:    message.InvalidKyouResultOptionsError,
+		ErrorMessage: text + " (" + err.Error() + ")",
+		Cause:        err,
+	}
+}
+
 // GetKyous はKyou一覧を取得するユースケース。
 // 第2戻り値は致命的ではない警告メッセージ(プラグイン検索の失敗など)で、
 // 検索自体は成功として結果と一緒に返す。
 func (uc *UsecaseContext) GetKyous(ctx context.Context, userID, device, localeName string, query *find.FindQuery) ([]reps.Kyou, []*message.GkillMessage, []*message.GkillError, error) {
 	if err := query.ValidateResultOptions(); err != nil {
-		return nil, nil, []*message.GkillError{{
-			ErrorCode:    message.InvalidKyouResultOptionsError,
-			ErrorMessage: api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "INVALID_KYOU_RESULT_OPTIONS_MESSAGE"}) + " (" + err.Error() + ")",
-			Cause:        err,
-		}}, nil
+		return nil, nil, []*message.GkillError{NewInvalidResultOptionsError(localeName, err)}, nil
 	}
 	query.OnlyLatestData = true
 
