@@ -401,6 +401,7 @@ type inlineEntry struct {
 type inlineResult struct {
 	html        string
 	htmlClipped bool
+	attachments []*jsonobj.Object
 	err         string
 	failed      bool
 }
@@ -524,7 +525,7 @@ func InlinePluginContents(call PluginCallFunc, kyous []any, options InlineOption
 			html = jsSlice(rawHTML, 0, maxHTMLLength)
 		}
 		mu.Lock()
-		results[entry] = inlineResult{html: html, htmlClipped: jsLength(html) != jsLength(rawHTML)}
+		results[entry] = inlineResult{html: html, htmlClipped: jsLength(html) != jsLength(rawHTML), attachments: pluginAttachmentList(response)}
 		mu.Unlock()
 		return true, nil
 	})
@@ -581,6 +582,8 @@ func InlinePluginContents(call PluginCallFunc, kyous []any, options InlineOption
 			} else {
 				payload.Set("content_status", "ok")
 			}
+			// テキストにすると写真は消えるので、あることを伝える（中身は gkill_get_plugin_attachment）
+			setContentAttachments(payload, result.attachments)
 		}
 		stats.Inlined += len(entry.payloads)
 		if truncated {

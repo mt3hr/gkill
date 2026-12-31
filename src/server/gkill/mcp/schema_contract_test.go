@@ -179,6 +179,8 @@ func sampleObject(t *testing.T, schema *jsonobj.Object) *jsonobj.Object {
 // deleted: 履歴の最新版を削除済みにする（gkill_restore_kyou は未削除だと already active で断る）。
 func smokeApiResponse(deleted bool) *jsonobj.Object {
 	response := obj("errors", nil, "messages", nil, "kyous", arr(), "boards", strs("Inbox"), "tag_names", arr(), "rep_names", arr(), "gps_logs", arr(),
+		// gkill_get_plugin_attachment が、key のある添付を先に探す
+		"html", "", "attachments", arr(obj("key", "sample", "mime_type", "image/jpeg", "size_bytes", 1)),
 		"rep_infos", arr(), "canonical_rep_types", arr(), "plugins", arr(), "attached_data_reps", arr(),
 		"application_config", obj("user_id", "testuser", "device", "testdevice"), "created", arr(),
 		// スキル（ADR-0634）: get_skill_list / get_skill（path の有無で skill / file）/ write_skill_file

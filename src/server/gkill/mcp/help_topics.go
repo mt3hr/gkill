@@ -270,6 +270,13 @@ const pluginTopic = "Plugin-provided entries (any data_type that is not one of t
 	"plugin_content_format includes html), content_skipped_reason ('max_kyous' | 'budget' | 'deadline' | " +
 	"'rep_error') when it was skipped, and content_error when the fetch failed. Only content_status='ok' means the " +
 	"body is complete.\n\n" +
+	"Attachments: content_text cannot carry photos or videos, so an entry that has them also gains content_attachment_count " +
+	"(all of them) and content_attachments[] (the first 20: key, name, mime_type, size_bytes, and folded:true when it " +
+	"sits in a collapsed section the user has to open, e.g. a post marked sensitive). To look at a photo, call " +
+	"gkill_get_plugin_attachment with the entry's rep_name and id and that key; it returns one per call as an MCP image " +
+	"content block, capped by GKILL_MCP_MAX_FILE_BYTES (default 8MB). Videos are listed but cannot be returned. " +
+	"An entry whose body was fetched and has no content_attachment_count has no attachments the plugin can hand over; " +
+	"a plugin may instead embed small pictures in its own HTML, which are not listed.\n\n" +
 	"Budget: at most 20 plugin kyous per call are inlined and 200000 characters in total; the per-entry cap is " +
 	"plugin_content_max_text_length (default 4000, max 200000 — raising it reduces how many entries fit the shared " +
 	"total, so raise it only when fetching a small number of long records; to read one long body in full, narrow " +
@@ -303,7 +310,7 @@ const idfTopic = "IDF entries (data_type 'idf') are files: images, videos, audio
 	"2. gkill_get_idf_file(rep_name, file_name): the file body as base64 (structuredContent.file_content_base64). " +
 	"For images the bytes are delivered ONLY as an MCP image content block, and structuredContent carries " +
 	"image_content_attached:true instead of the base64 — that block is what puts the picture in front of the model " +
-	"and lets it be used as a reference image for image generation, and this tool is its only producer. The tool is " +
+	"and lets it be used as a reference image for image generation (photos attached to plugin entries: gkill_get_plugin_attachment, see topic plugin). The tool is " +
 	"capped by GKILL_MCP_MAX_FILE_BYTES (default 8MB); pass thumb:\"<width>x<height>\" (at most 1024 per side, e.g. " +
 	"\"1024x1024\") to get a downscaled JPEG instead of the original, and is_video:true alongside thumb to grab a " +
 	"frame out of a video (a video fetched whole normally blows the cap). The downscale keeps the aspect ratio and " +

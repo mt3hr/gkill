@@ -85,10 +85,12 @@ $GKILL_HOME/plugins/{userID}/gkill_plugin_twitter/
 
 ### 写真と動画
 
-- 写真は ZIP から読んで本文に埋め込む。**外部（twimg.com）へは取りに行かない**
+- 写真と動画は、gkill が見せるときに ZIP から読む（[ADR-0328](../../../documents/adr/0328-plugin-attachments-over-stdio.md)）。**外部（twimg.com）へは取りに行かない**。動画は再生を押したときに読む
 - **センシティブの印が付いた投稿と、Grok・DM の写真は折りたたむ**（Grok と DM には印の項目が無いので、いつも折りたたむ）
-- 1枚 4MiB・1件で合わせて 8MiB を超える写真は、名前だけを出す。動画は本数だけを出す
-- 埋め込んだ写真は、折りたたんだものも含めて、gkill の意味検索（画像）で探せる（[ADR-0135](../../../documents/adr/0135-search-images-embedded-in-plugin-contents.md)）
+- 1つ 256MiB を超えるものは、名前だけを出す
+- 写真は AI（MCP の `gkill_get_plugin_attachment`）からも見られる。動画は、あることだけが分かる
+- HTML で出力したファイルには、1枚 4MiB・1件で合わせて 8MiB までの写真が入る。それを超える写真と動画は、名前だけになる
+- 写真（1枚 4MiB・1件で合わせて 8MiB まで）は、折りたたんだものも含めて、gkill の意味検索（画像）で探せる（[ADR-0135](../../../documents/adr/0135-search-images-embedded-in-plugin-contents.md)）
 
 ### 取り込めないもの
 

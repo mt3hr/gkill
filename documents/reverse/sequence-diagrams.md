@@ -875,7 +875,7 @@ sequenceDiagram
         SW-->>UI: キャッシュ済み HTML
     else キャッシュミス
         SW->>API: POST /api/get_plugin_content_html
-        API->>PluginRepo: GetContentHTML(ctx, kyouID)
+        API->>PluginRepo: GetContent(ctx, kyouID)
         PluginRepo->>PluginRepo: callCommand() — acquireCallSlot()
         PluginRepo->>Plugin: {"command":"get_content_html","kyou_id":"..."} (stdin)
         Plugin->>Plugin: globalCache.GetMsgByID(pluginDir, src, kyouID)<br>（Claude Code は GetMessage(pluginDir, src, messageID)）
@@ -933,7 +933,7 @@ sequenceDiagram
     IN->>IN: kind="plugin" のペイロードを集め<br>rep_name でグループ化（rep内は直列 / rep間は並列4）
     loop 同一repのKyouを1件ずつ（最大20件・全体30秒）
         IN->>API: POST /api/get_plugin_content_html<br>{rep_name, kyou_id}
-        API->>PluginRepo: GetContentHTML(ctx, kyouID)
+        API->>PluginRepo: GetContent(ctx, kyouID)
         PluginRepo-->>API: html string
         API-->>IN: {html, messages, errors}
         alt 成功

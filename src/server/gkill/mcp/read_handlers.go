@@ -129,6 +129,9 @@ func dispatchReadToolCall(ctx *CallContext, name string, args any) (*jsonobj.Obj
 	case "gkill_get_idf_file":
 		return handleGetIdfFile(ctx, args)
 
+	case "gkill_get_plugin_attachment":
+		return handleGetPluginAttachment(ctx, args)
+
 	case "gkill_get_kyou_history":
 		return handleGetKyouHistory(ctx, args)
 
@@ -887,6 +890,8 @@ func summarizeReadToolPayloadBody(name string, payload *jsonobj.Object) (string,
 		return "Fetched " + strings.Join(parts, ", ") + ".", true
 	case "gkill_get_idf_file":
 		return "Retrieved file: " + jsString(payload.Value("file_name")) + " (" + jsString(payload.Value("file_size_bytes")) + " bytes, " + jsString(payload.Value("mime_type")) + ")", true
+	case "gkill_get_plugin_attachment":
+		return "Retrieved attachment: " + jsString(payload.Value("key")) + " (" + jsString(payload.Value("file_size_bytes")) + " bytes, " + jsString(payload.Value("mime_type")) + ")", true
 	}
 	return "", false
 }

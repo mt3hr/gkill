@@ -21,11 +21,11 @@ const (
 
 // pluginContentHTMLEntry はキャッシュ1件ぶん。
 type pluginContentHTMLEntry struct {
-	html     string
+	content  reps.PluginContent
 	storedAt time.Time
 }
 
-// pluginContentHTMLCache はプラグインKyouの本文HTMLをサーバ側でキャッシュする。
+// pluginContentHTMLCache はプラグインKyouの本文HTMLと添付の一覧をサーバ側でキャッシュする（添付の中身は持たない）。
 //
 // プラグインの本文はgkillに保存されておらず、要求のたびにプラグインプロセスへ
 // 問い合わせる。プラグインのstdioは1本しかなく呼び出しは1件ずつ処理されるので、
@@ -58,9 +58,9 @@ func pluginContentHTMLCacheKey(userID string, repName string, kyouID string) str
 
 // GetOrFetch はキャッシュを引き、無ければ fetch を呼んで結果を覚える。
 // 同じキーへの同時呼び出しでは fetch は1回しか走らない。
-func (c *pluginContentHTMLCache) GetOrFetch(ctx context.Context, key string, fetch func(ctx context.Context) (string, error)) (string, error) {
-	if html, ok := c.lookup(key); ok {
-		return html, nil
+func (c *pluginContentHTMLCache) GetOrFetch(ctx context.Context, key string, fetch func(ctx context.Context) (reps.PluginContent, error)) (reps.PluginContent, error) {
+	if content, ok := c.lookup(key); ok {
+		return content, nil
 	}
 
 	// singleflightの共有結果を受け取る側も、自分のctxで打ち切られたら抜けられるようにする。
@@ -68,51 +68,51 @@ func (c *pluginContentHTMLCache) GetOrFetch(ctx context.Context, key string, fet
 	ch := c.sf.DoChan(key, func() (any, error) {
 		// 呼び出し元の1つが終了しても、fetchは続ける。
 		// 縛ると、代表になったリクエストが切れただけで待っている全員が失敗する。
-		html, err := fetch(context.WithoutCancel(ctx))
+		content, err := fetch(context.WithoutCancel(ctx))
 		if err != nil {
-			return "", err
+			return reps.PluginContent{}, err
 		}
-		c.store(key, html)
-		return html, nil
+		c.store(key, content)
+		return content, nil
 	})
 
 	select {
 	case r := <-ch:
 		if r.Err != nil {
-			return "", r.Err
+			return reps.PluginContent{}, r.Err
 		}
-		html, _ := r.Val.(string)
-		return html, nil
+		content, _ := r.Val.(reps.PluginContent)
+		return content, nil
 	case <-ctx.Done():
-		return "", ctx.Err()
+		return reps.PluginContent{}, ctx.Err()
 	}
 }
 
 // lookup は有効期限内のキャッシュを返す。
-func (c *pluginContentHTMLCache) lookup(key string) (string, bool) {
+func (c *pluginContentHTMLCache) lookup(key string) (reps.PluginContent, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	entry, exist := c.entries[key]
 	if !exist {
-		return "", false
+		return reps.PluginContent{}, false
 	}
 	if time.Since(entry.storedAt) > pluginContentHTMLCacheTTL {
 		delete(c.entries, key)
-		return "", false
+		return reps.PluginContent{}, false
 	}
-	return entry.html, true
+	return entry.content, true
 }
 
 // store はキャッシュへ書き込む。上限を超えたぶんは古いものから捨てる。
-func (c *pluginContentHTMLCache) store(key string, html string) {
+func (c *pluginContentHTMLCache) store(key string, content reps.PluginContent) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	if _, exist := c.entries[key]; !exist {
 		c.order = append(c.order, key)
 	}
-	c.entries[key] = pluginContentHTMLEntry{html: html, storedAt: time.Now()}
+	c.entries[key] = pluginContentHTMLEntry{content: content, storedAt: time.Now()}
 
 	for len(c.order) > pluginContentHTMLCacheMaxEntries {
 		oldest := c.order[0]
@@ -139,9 +139,9 @@ func (c *pluginContentHTMLCache) InvalidateUser(userID string) {
 	c.order = remain
 }
 
-// fetchPluginContentHTML はプラグインへ本文HTMLを問い合わせる関数を返す。
-func fetchPluginContentHTML(pluginRepo reps.PluginRepository, kyouID string) func(ctx context.Context) (string, error) {
-	return func(ctx context.Context) (string, error) {
-		return pluginRepo.GetContentHTML(ctx, kyouID)
+// fetchPluginContentHTML はプラグインへ本文HTMLと添付の一覧を問い合わせる関数を返す。
+func fetchPluginContentHTML(pluginRepo reps.PluginRepository, kyouID string) func(ctx context.Context) (reps.PluginContent, error) {
+	return func(ctx context.Context) (reps.PluginContent, error) {
+		return pluginRepo.GetContent(ctx, kyouID)
 	}
 }

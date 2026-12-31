@@ -332,7 +332,8 @@ var ReadTools = []*jsonobj.Object{
 		"Retrieve the content of an IDF (file/image/video/audio) entry found by gkill_get_kyous, given the rep_name and "+
 			"file_name from its payload, as base64. For images the bytes come back ONLY as an MCP image content block "+
 			"(structuredContent carries image_content_attached:true instead of the base64) — that block is what puts the "+
-			"picture in front of the model and lets it serve as a reference image, and this tool is its only producer. "+
+			"picture in front of the model and lets it serve as a reference image. Photos attached to plugin entries: "+
+			"gkill_get_plugin_attachment. "+
 			"Capped by GKILL_MCP_MAX_FILE_BYTES (default 8MB): pass thumb to downscale (and is_video:true to grab a frame "+
 			"from a video). On stdio clients prefer the payload's file_path (no base64, no cap); file_url is a link to hand "+
 			"a human, never fetched for you. Response fields: file_name, mime_type, file_size_bytes, is_image, thumb and "+
@@ -374,6 +375,30 @@ var ReadTools = []*jsonobj.Object{
 				"description", "Locale, e.g. ja/en.",
 			),
 		), []string{"rep_name", "file_name"}),
+	),
+	tool(
+		"gkill_get_plugin_attachment",
+		"Look at one photo attached to a plugin entry (payload.kind='plugin', e.g. a post), listed in "+
+			"content_attachments[] by gkill_get_kyous with include_plugin_content:true. Returned as an MCP image content "+
+			"block; videos cannot be returned. Details: gkill_get_mcp_help topic:plugin.",
+		schema(jsonobj.Obj(
+			"rep_name", jsonobj.Obj(
+				"type", "string",
+				"description", "The entry's rep_name from gkill_get_kyous.",
+			),
+			"id", jsonobj.Obj(
+				"type", "string",
+				"description", "The entry's id from gkill_get_kyous.",
+			),
+			"key", jsonobj.Obj(
+				"type", "string",
+				"description", "Which attachment, from content_attachments[].key.",
+			),
+			"locale_name", jsonobj.Obj(
+				"type", "string",
+				"description", "Locale, e.g. ja/en.",
+			),
+		), []string{"rep_name", "id", "key"}),
 	),
 	tool(
 		"gkill_get_kyou_history",

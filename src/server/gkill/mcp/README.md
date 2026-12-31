@@ -8,9 +8,9 @@ gkill の API を MCP サーバとして公開します。MCP サーバは **`gk
 
 | サーバー | 起動コマンド | ツール数 | デフォルトのポート | 用途 |
 |---|---|---|---|---|
-| **Read専用** | `gkill_server mcp --kind read` | 15 (14 read + 1 plugin) | 8808 | 読み取りのみ |
+| **Read専用** | `gkill_server mcp --kind read` | 16 (15 read + 1 plugin) | 8808 | 読み取りのみ |
 | **Write専用** | `gkill_server mcp --kind write` | 41 (31 write + 9 read convenience + 1 plugin) | 8809 | 書き込み中心 |
-| **Read/Write統合** | `gkill_server mcp --kind readwrite` | 46 (14 read + 31 write + 1 plugin) | 8810 | 全機能 |
+| **Read/Write統合** | `gkill_server mcp --kind readwrite` | 47 (15 read + 31 write + 1 plugin) | 8810 | 全機能 |
 
 プラグインツール `gkill_get_plugin_list` は3サーバ共通で提供します（読み取り専用）。プラグインKyouの本文は `gkill_get_kyous` の `include_plugin_content` でレスポンスに埋め込みます。
 
@@ -63,7 +63,7 @@ package `mcp`（`src/server/gkill/mcp/`）は旧実装の `lib/*.mjs` と 1:1 �
 | `internal/fakegkill/` | — | ゴールデンの記録・再生に使うモックの gkill（固定応答と受信要求の記録）。`fakegkillcmd/` は単独プロセスで起動するコマンド |
 | `testdata/golden/` | — | ゴールデン（要求の一覧・tools/list・応答・gkill へ送った要求）。`golden_test.go` がバイト単位で比較する |
 
-> ツール数（上の表の 15 / 41 / 46）は `verify_docs` が `*_tools.go` の定義をたどって
+> ツール数（上の表の 16 / 41 / 47）は `verify_docs` が `*_tools.go` の定義をたどって
 > 実際の数と比べます。サーバ本体だけを見ても数えられないので、ツールを増やすときは
 > 必ず `read_tools.go` / `write_tools.go` / `plugin_tools.go` の配列へ足してください。
 
@@ -228,7 +228,7 @@ gkill_log を使い、`$GKILL_HOME/logs/` に `gkill_mcp_<kind>.log`（全レベ
 
 ### 提供ツール
 
-#### Readツール（14 — Read専用/ReadWrite統合サーバで使用可能）
+#### Readツール（15 — Read専用/ReadWrite統合サーバで使用可能）
 | ツール名 | 説明 |
 |---|---|
 | `gkill_status` | このサーバの情報を返す（引数なし。3サーバ共通）: `server_kind`（read / write / readwrite）、接続先の `account.user_id` / `account.device`、gkill のビルド（`gkill.version` / `commit_hash` / `build_time`）、`transport`、`started_at` / `uptime_seconds`、`tool_count`、`schema_revision`。**`schema_revision` はツール一覧の世代**で、同じ値が `gkill_status` の説明文末尾にも埋め込まれている。応答と説明文の値が違えば、クライアントが持っている一覧が古い（一覧は接続時に1回しか取られない。サーバを再起動しても直らず、接続し直しが要る）。gkill へ届かないときも失敗にせず `gkill_reachable:false` + `gkill_error`（HTTP ステータスのみ）で返す。利用者が AI 向けに書いたスキルの `skills[]`（`name` / `description` だけ）も載せ、一覧が取れなかったときは status を失敗にせず `skills[]` の代わりに `skills_error` を載せる。`gkill_reachable:false` のときは一覧を取りに行かないので `skills[]` も `skills_error` も無い（スキルが無いのではなく不明。ADR-0634） |
@@ -242,6 +242,7 @@ gkill_log を使い、`$GKILL_HOME/logs/` に `gkill_mcp_<kind>.log`（全レベ
 | `gkill_get_application_config` | アプリケーション設定を取得（タグ階層・ボード構造・テンプレート等）。`fields` で列を、`contains` で末端のノードを絞り込み、`compact`（デフォルト true）がデフォルト値の欄（`children` の null / 空・`is_dir:false`・`ignore_check_rep_rykv:false`・識別欄と同じ `name`）を省く。`max_size_mb`（デフォルト 0.25）を超える struct は `{omitted_bytes}` に置き換えて必ず収める（ADR-0629） |
 | `gkill_get_rep_infos` | リポジトリ一覧を構造化メタデータ付きで取得。`query.rep_types` が受け付ける正式な値 `canonical_rep_types[]`（表示ラベルと1:1でない）、索引付きrepの最終更新 `indexed_at`（古いと「追加したはずのファイルが検索に出ない」の原因）、タグ・テキスト・通知・GPSログの保存先 `attached_data_reps[]`（`query.reps` には渡せない。`use_to_write` 付き）を返す。列は `fields`、行は `writable_only` / `rep_types` / `rep_names` / `contains` / `data_kinds` で絞る（「`gkill_add_tag` はどこへ書くか」は `writable_only:true, data_kinds:["tag"]` で1行） |
 | `gkill_get_idf_file` | IDFファイルの実データを取得（画像はMCP image blockで返却）。`thumb=WxH`（一辺最大1024、動画は `is_video: true` 併用）で縮小取得できる。縮小はデフォルトで縦横比を保つ（`thumb_mode: "crop"` で中央切り抜き）。上限は `GKILL_MCP_MAX_FILE_BYTES`（デフォルト8MB） |
+| `gkill_get_plugin_attachment` | プラグインの記録に付いた写真を1枚取得（MCP image blockで返却。ADR-0328）。`gkill_get_kyous` の `include_plugin_content:true` が返す `content_attachments[]` の `key` と、記録の `rep_name`・`id` を渡す。上限は `GKILL_MCP_MAX_FILE_BYTES`。動画は返さない |
 | `gkill_get_kyou_history` | 1件の全バージョンを取得（削除済みのバージョンも含む）。`gkill_get_kyous` から見えなくなった記録を読み返す唯一の経路。`limit`（デフォルト20・上限200）と `offset` でページを送り、`has_more` のとき `next_offset` が続きの位置（ADR-0626）。バージョンの `data_type` はエンティティ名 |
 | `gkill_get_skill_list` | 利用者が AI 向けに書いたスキル（手順書）の一覧（`name` / `description` / `file_count` / `updated_time` / `invalid_reason`）。`invalid_reason` が非空なら SKILL.md が無いかヘッダが正しくない |
 | `gkill_get_skill` | スキル1件。`path` を省くと SKILL.md の中身と `revision`、スキル内の全ファイル（SKILL.md を含む）の一覧（`files[]`。各ファイルの `revision` 付き）。`path` を渡すとそのファイル（テキストは `content`、バイナリは `gkill_get_idf_file` と同じ `file_content_base64` / `mime_type` / `is_image` で、画像は image ブロックでも届く）。`GKILL_MCP_MAX_FILE_BYTES` を超えるファイルは `content_omitted:true` で中身を返さない。詳細は `gkill_get_mcp_help` の `skills` |

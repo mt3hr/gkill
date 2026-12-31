@@ -241,6 +241,7 @@ describe('GkillAPIForExportedKyou', () => {
             req.kyou_id = 'unknown'
             const res = await api.get_plugin_content_html(req)
             expect(res.html).toBe('')
+            expect(await api.get_plugin_attachment('Rep', 'kyou', 'a.png'), '埋め込まなかった写真を取りに行っている').toBeNull()
             expect(fetch_spy, '出力 HTML が通信している').not.toHaveBeenCalled()
             fetch_spy.mockRestore()
         })

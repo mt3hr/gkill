@@ -112,7 +112,7 @@ Page（ルートページ）
 
 | コンポーネント | 説明 |
 |---|---|
-| `plugin-html-view.vue` | `GetPluginContentHTMLResponse.html` を iframe srcdoc に展開して表示。postMessage でダークテーマ通知・高さ動的調整を行う |
+| `plugin-html-view.vue` | `GetPluginContentHTMLResponse.html` を iframe srcdoc に展開して表示。postMessage でダークテーマ通知・高さ動的調整と、写真・動画の受け渡し（`plugin-attachment.ts`。ADR-0328）を行う |
 | `plugin-html-context-menu.vue` | プラグインKyou用コンテキストメニュー（タグ追加・テキスト追加・リポスト等） |
 | `manage-plugin-list-view.vue` / `manage-plugin-list-dialog.vue` | 対象アカウントのプラグイン一覧と稼働状態・設定ボタン（管理者専用の「アカウント管理」→「プラグイン設定」から開く。ADR-0714） |
 | `plugin-config-dialog.vue` | `GetPluginConfigHTMLResponse.html` を iframe srcdoc に展開してプラグイン設定フォームを表示。`manage-plugin-list-dialog.vue` から `show(target_user_id, rep_name)` で開く（管理者専用）。保存は iframe からの postMessage を受けて親が `post_plugin_config` を呼ぶ |

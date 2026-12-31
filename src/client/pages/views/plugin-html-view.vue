@@ -60,6 +60,7 @@ import type { KyouViewEmits } from './kyou-view-emits'
 import { usePluginHtmlView } from '@/classes/use-plugin-html-view'
 import { GkillAPI } from '../../classes/api/gkill-api'
 import { GetPluginContentHTMLRequest } from '../../classes/api/req_res/get-plugin-content-html-request'
+import { PLUGIN_IFRAME_ATTACHMENT_LOADER, plugin_attachment_key_of_request, type PluginAttachmentMessage } from '../../classes/plugin-attachment'
 
 const props = defineProps<PluginHtmlViewProps>()
 const emits = defineEmits<KyouViewEmits>()
@@ -176,6 +177,23 @@ function onIframeLoad(): void {
     send_theme_to_iframe()
 }
 
+// 本文に付いた写真・動画を1つ取り、頼んできたiframeへ渡す。
+// 渡すのは**今表示している記録の添付だけ**。iframeの中で動くのはプラグインのスクリプトなので、
+// キー以外（記録のID・記録先・URL）は受け取らない。
+async function send_attachment_to_iframe(key: string): Promise<void> {
+    const rep_name = props.kyou.typed_plugin?.rep_name
+    const target_window = iframe_ref.value?.contentWindow
+    if (!rep_name || !target_window) return
+    const target_id = props.kyou.id
+    const blob = await GkillAPI.get_gkill_api().get_plugin_attachment(rep_name, target_id, key)
+    // 取っている間に別の記録へ変わっていたら捨てる
+    if (props.kyou.id !== target_id || iframe_ref.value?.contentWindow !== target_window) return
+    const attachment: PluginAttachmentMessage = blob
+        ? { key: key, blob: blob }
+        : { key: key, error_message: i18n.global.t('PLUGIN_CONTENT_FETCH_FAILED_MESSAGE') }
+    target_window.postMessage({ gkill_attachment: attachment }, '*')
+}
+
 // iframeからのpostMessageを受信してコンテンツサイズなどを反映
 function onWindowMessage(e: MessageEvent): void {
     // 自分のiframe以外からのメッセージは無視
@@ -196,6 +214,12 @@ function onWindowMessage(e: MessageEvent): void {
     // 新しいemit経路を作らずに済み、KyouView/RyuuItemViewの既存の@dblclickがそのまま受け取る
     if (e.data.gkill_iframe_dblclick) {
         iframe_ref.value.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+        return
+    }
+
+    const attachment_key = plugin_attachment_key_of_request(e.data)
+    if (attachment_key !== null) {
+        void send_attachment_to_iframe(attachment_key)
         return
     }
 
@@ -266,7 +290,7 @@ async function load_html(): Promise<void> {
             return
         }
         // 空のときは足さない。足すと中身が無いのに v-show が true になり、空のiframeが出る
-        html.value = res.html ? res.html + PLUGIN_IFRAME_DBLCLICK_FORWARDER : ''
+        html.value = res.html ? res.html + PLUGIN_IFRAME_DBLCLICK_FORWARDER + PLUGIN_IFRAME_ATTACHMENT_LOADER : ''
     } catch (e: unknown) {
         // kyouが変わっていたら別のload_html()に委ねる
         if (props.kyou.id !== target_id) {

@@ -36,6 +36,9 @@ const (
 	envPluginStateFile = "GKILL_TEST_PLUGIN_STATE_FILE"
 	envPluginStartLog  = "GKILL_TEST_PLUGIN_START_LOG"
 
+	// fakeAttachmentKey は、テスト用プラグインのどの記録にもある添付のキー。
+	fakeAttachmentKey = "photo-1"
+
 	behaviorNormal    = "normal"
 	behaviorCrashOnce = "crash_once"
 	behaviorHang      = "hang"
@@ -257,6 +260,14 @@ func runFakePlugin() {
 			resp.RepName = "fake_plugin_rep"
 		case "get_content_html":
 			resp.HTML = "<p>" + req.KyouID + "</p>"
+			resp.Attachments = []gkill_plugin.PluginAttachment{{Key: fakeAttachmentKey, Name: "a.jpg", MimeType: "image/jpeg", SizeBytes: int64(len(req.KyouID))}}
+		case "get_attachment":
+			// 中身は Kyou の ID。範囲と、gkill が大きさの上限を付けて頼んでいることを確かめる
+			if query := req.AttachmentQuery; query == nil || query.Limit != PluginAttachmentChunkBytes {
+				resp.Errors = []string{"invalid attachment query"}
+			} else if query.Key == fakeAttachmentKey {
+				resp.Attachment = &gkill_plugin.PluginAttachmentChunk{Data: []byte(req.KyouID[query.Offset:]), SizeBytes: int64(len(req.KyouID))}
+			}
 		case "get_config_html":
 			resp.HTML = "<form>fake config</form>"
 		case "post_config":
@@ -610,13 +621,29 @@ func TestPluginRepository_ContentAndConfigCommands(t *testing.T) {
 	fp := newFakePluginRepository(t, behaviorNormal)
 	ctx := context.Background()
 
-	t.Run("GetContentHTML", func(t *testing.T) {
-		html, err := fp.rep.GetContentHTML(ctx, "kyou-777")
+	t.Run("GetContent", func(t *testing.T) {
+		content, err := fp.rep.GetContent(ctx, "kyou-777")
 		if err != nil {
-			t.Fatalf("GetContentHTML failed: %v", err)
+			t.Fatalf("GetContent failed: %v", err)
 		}
-		if !strings.Contains(html, "kyou-777") {
-			t.Errorf("HTML = %q, want kyou-777 を含む", html)
+		if !strings.Contains(content.HTML, "kyou-777") {
+			t.Errorf("HTML = %q, want kyou-777 を含む", content.HTML)
+		}
+		if len(content.Attachments) != 1 || content.Attachments[0].Key != fakeAttachmentKey {
+			t.Errorf("Attachments = %+v, want %s の1件", content.Attachments, fakeAttachmentKey)
+		}
+	})
+
+	t.Run("GetAttachmentChunk", func(t *testing.T) {
+		chunk, err := fp.rep.GetAttachmentChunk(ctx, "kyou-777", fakeAttachmentKey, 4)
+		if err != nil {
+			t.Fatalf("GetAttachmentChunk failed: %v", err)
+		}
+		if got := string(chunk.Data); got != "-777" || chunk.SizeBytes != 8 {
+			t.Errorf("chunk = %q (%d), want 4バイト目からの -777 (8)", got, chunk.SizeBytes)
+		}
+		if _, err := fp.rep.GetAttachmentChunk(ctx, "kyou-777", "unknown", 0); !errors.Is(err, ErrPluginAttachmentNotFound) {
+			t.Errorf("一覧に無いキーの err = %v, want ErrPluginAttachmentNotFound", err)
 		}
 	})
 

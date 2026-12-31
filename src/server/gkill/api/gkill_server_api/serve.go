@@ -50,10 +50,11 @@ func (g *GkillServerAPI) Serve(ctx context.Context) error {
 	router.Use(gzipMiddleware())
 	router.Use(g.recoverMiddleware)
 	// --- PathPrefix routes (wrapNoAuth) ---
-	// 利用者のファイルをそのまま返す2経路には、下流(サムネイル・動画・ZIP展開物)まで
+	// 利用者のファイルをそのまま返す3経路には、下流(サムネイル・動画・ZIP展開物)まで
 	// まとめて付くようルート側でセキュリティヘッダを付ける。
 	router.PathPrefix("/files/").HandlerFunc(withUserContentSecurityHeaders(g.wrapNoAuth(g.HandleFileServe)))
 	router.PathPrefix("/zip_cache/").HandlerFunc(withUserContentSecurityHeaders(g.wrapNoAuth(g.HandleZipCacheFileServe)))
+	router.PathPrefix("/plugin_attachments/").HandlerFunc(withUserContentSecurityHeaders(g.wrapNoAuth(g.HandlePluginAttachmentServe)))
 
 	// --- /api/* ---
 	// ルートの定義元は gkill_server_api_address.go の apiRoutes() の表1つ。

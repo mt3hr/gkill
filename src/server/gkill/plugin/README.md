@@ -6,7 +6,7 @@ gkill プラグインシステムのサーバー側実装。プラグインプ�
 
 ```
 plugin/
-└── sdk/                # プラグイン作者向け Go SDK（31ファイルが直下、サブパッケージ含め48ファイル。うちテスト22）
+└── sdk/                # プラグイン作者向け Go SDK（33ファイルが直下、サブパッケージ含め48ファイル。うちテスト22）
     ├── types.go        # 公開型定義（Query, Kyou, Config）。Query は gkill の検索条件の全体（FindQuery）と、よく使う項目のコピー（IDs / Reps / IncludeEndTimeIs）も持つ。MatchID / IDMatcher / MatchRep
     ├── match_words.go  # Query.MatchText / Matcher — ワード判定（gkill 本体と同じ規則。本体は再判定しないので FindKyous で必ず通す）
     ├── handler.go      # Handler struct（プラグイン作者が実装するインターフェース）
@@ -40,11 +40,13 @@ plugin/
     ├── i18n_testmain_test.go # テストのあいだ OS の言語を日本語に固定する（chatview/ と configview/ にも同じ名前のファイルがある）
     ├── ABOUT_TEST.md   # テスト仕様
     ├── sdktest/drive.go # プラグインのテスト用（抜き差しできるドライブの代わり）。本体からは import しない
+    ├── attachment.go   # 写真・動画の添付（Content / Attachment / AttachmentBody と、頼まれた範囲の切り出し。ADR-0328）
+    ├── attachment_test.go
     ├── chatview/       # 会話形式の Kyou 本文 HTML（AI チャット系6本と Twitter が使う。ADR-0315）
     │   ├── chatview.go # Message / Block の共通モデルと Render / RenderNotFound / FormatDuration / SummaryLine
     │   ├── head.go     # head（CSS 変数・テーマ追従・gkill_iframe_size のサイズ通知）の唯一の実装
     │   ├── text.go     # RenderText — コードフェンスとインラインコードだけを描き、他はエスケープ
-    │   ├── images.go   # 本文に埋め込む画像（data: だけ。折りたたみも。ADR-0326）
+    │   ├── images.go   # 画像と動画（添付か data:。折りたたみも。ADR-0326・ADR-0328）
     │   ├── chatview_test.go
     │   ├── images_test.go
     │   ├── i18n_testmain_test.go
@@ -77,6 +79,7 @@ func main() {
 
         GetContentHTML: func(ctx context.Context, kyouID string, cfg sdk.Config) (string, error) {
             // Kyou 詳細ビューの HTML を返す（省略可、デフォルト実装あり）
+            // 写真・動画を付けるときは、代わりに GetContent と OpenAttachment を書く（src/plugins/README.md）
         },
 
         GetConfigHTML: func(ctx context.Context, cfg sdk.Config) (string, error) {
@@ -107,6 +110,7 @@ gkill サーバーとプラグインプロセスは **stdin/stdout 改行区切�
 | `find_kyous` | gkill → plugin | Kyou 検索（クエリ付き） |
 | `get_kyou` | gkill → plugin | 特定 Kyou 取得（ID 指定） |
 | `get_content_html` | gkill → plugin | 詳細 HTML 取得（kyou_id 指定） |
+| `get_attachment` | gkill → plugin | 本文に付いた写真・動画の中身を一部分ずつ取得（kyou_id・key・位置・大きさ指定。ADR-0328） |
 | `get_config_html` | gkill → plugin | 設定フォーム HTML 取得 |
 | `post_config` | gkill → plugin | 設定フォームデータ保存 |
 | `get_gps_logs` | gkill → plugin | 期間内の GPS ログ取得（`provides` に `gpslog` があるプラグインのみ。ページングあり） |

@@ -15,6 +15,19 @@ type Handler struct {
 	// nilの場合はデフォルトのシンプルなHTMLが使われる。
 	GetContentHTML func(ctx context.Context, kyouID string, cfg Config) (string, error)
 
+	// GetContent は、本文が写真・動画などの添付を使うプラグインが、GetContentHTML の代わりに実装する。
+	// 両方あればこちらを使う。添付の一覧は本文と一緒に返す（中身は OpenAttachment で1つずつ読まれる）。
+	GetContent func(ctx context.Context, kyouID string, cfg Config) (Content, error)
+
+	// OpenAttachment は GetContent の Attachments にあるキーの中身を開く。Body は SDK が閉じる。
+	//
+	// **key をファイルや ZIP の中のパスとして使わず、その記録の添付の一覧から探すこと。**
+	// 一覧に無いキーには ErrAttachmentNotFound を返す。
+	//
+	// 大きな添付は分けて送るので、同じ添付に何度も呼ばれる。Body が io.Seeker なら途中から読み、
+	// そうでなければ（ZIP のエントリなど）SDK が頭から読み飛ばす。
+	OpenAttachment func(ctx context.Context, kyouID string, key string, cfg Config) (AttachmentBody, error)
+
 	// GetConfigHTML はプラグイン設定画面のHTMLを返す。
 	// nilの場合はデフォルトのHTMLが使われる。
 	GetConfigHTML func(ctx context.Context, cfg Config) (string, error)

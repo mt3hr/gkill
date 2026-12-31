@@ -13,13 +13,13 @@ type PluginRequest struct {
 	ID string `json:"id"`
 
 	// Command は実行するコマンド名。
-	// find_kyous / get_kyou / get_rep_name / get_content_html / get_config_html / post_config / get_gps_logs / ping / close
+	// find_kyous / get_kyou / get_rep_name / get_content_html / get_config_html / post_config / get_gps_logs / get_attachment / ping / close
 	Command string `json:"command"`
 
 	// Query は find_kyous コマンドで使用する検索条件。
 	Query *PluginQuery `json:"query,omitempty"`
 
-	// KyouID は get_kyou / get_content_html コマンドで使用するKyouのID。
+	// KyouID は get_kyou / get_content_html / get_attachment コマンドで使用するKyouのID。
 	KyouID string `json:"kyou_id,omitempty"`
 
 	// UpdateTime は get_kyou コマンドで特定バージョンを取得する場合に使用。
@@ -30,6 +30,51 @@ type PluginRequest struct {
 
 	// GPSLogQuery は get_gps_logs コマンドで使用する取得条件。
 	GPSLogQuery *PluginGPSLogQuery `json:"gps_log_query,omitempty"`
+
+	// AttachmentQuery は get_attachment コマンドで使用する取得条件。
+	AttachmentQuery *PluginAttachmentQuery `json:"attachment_query,omitempty"`
+}
+
+// PluginAttachmentQuery は添付1つのうち、受け取る範囲。
+type PluginAttachmentQuery struct {
+	// Key は get_content_html の attachments にあったキー。
+	Key string `json:"key"`
+
+	// Offset は受け取り始める位置（バイト、0起点）。
+	Offset int64 `json:"offset"`
+
+	// Limit は1回の応答で受け取る最大のバイト数。1応答（1行）は32MiB までなので、gkill は必ず分けて頼む。
+	Limit int64 `json:"limit"`
+}
+
+// PluginAttachment は記録の本文に付いた写真・動画など1つの説明。中身は get_attachment で受け取る。
+//
+// 本文の HTML では `<img data-gkill-attachment="キー" alt="…">` か `<video data-gkill-attachment="キー" title="…">` と書く。
+// src に URL は書けない（本文は sandbox の iframe で表示し、ログインの Cookie が届かない。ADR-0328）。
+type PluginAttachment struct {
+	// Key はその記録の中で添付を見分ける文字列。同じ中身には、いつも同じキーを付けること。
+	Key string `json:"key"`
+
+	// Name は利用者に見せる名前（ファイル名など）。
+	Name string `json:"name"`
+
+	// MimeType は中身の形式（"image/jpeg" など）。gkill が配信するときは、これではなく中身を見て決める。
+	MimeType string `json:"mime_type"`
+
+	// SizeBytes は全体の大きさ。
+	SizeBytes int64 `json:"size_bytes"`
+
+	// Folded は、本文の中で、利用者が開くまで見えない所にあるか。
+	Folded bool `json:"folded,omitempty"`
+}
+
+// PluginAttachmentChunk は get_attachment コマンドの応答。Offset から Limit バイトまでの中身。
+type PluginAttachmentChunk struct {
+	// Data は中身（JSON では base64）。
+	Data []byte `json:"data"`
+
+	// SizeBytes は添付全体の大きさ。
+	SizeBytes int64 `json:"size_bytes"`
 }
 
 // PluginGPSLogQuery はプラグインへのGPSログ取得条件。
@@ -142,6 +187,12 @@ type PluginResponse struct {
 
 	// HTML は get_content_html / get_config_html コマンドのレスポンス。
 	HTML string `json:"html,omitempty"`
+
+	// Attachments は get_content_html コマンドで、本文が使う添付の一覧。無ければ空（古いプラグインも空になる）。
+	Attachments []PluginAttachment `json:"attachments,omitempty"`
+
+	// Attachment は get_attachment コマンドのレスポンス。nil なら、その記録にそのキーの添付は無い。
+	Attachment *PluginAttachmentChunk `json:"attachment,omitempty"`
 
 	// Pong は ping コマンドのレスポンス。
 	Pong bool `json:"pong,omitempty"`

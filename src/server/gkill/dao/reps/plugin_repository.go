@@ -7,8 +7,17 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/gkill_plugin"
 )
 
+// PluginContent はプラグインの記録1件の本文。
+type PluginContent struct {
+	// HTML は詳細ビューの HTML。
+	HTML string
+
+	// Attachments は HTML が使う添付の一覧。無ければ空。
+	Attachments []gkill_plugin.PluginAttachment
+}
+
 // PluginRepository はプラグインプロセスとstdio JSONで通信するRepositoryインターフェース。
-// Repository インターフェースを満たすほか、GetContentHTML / GetConfigHTML / PostConfig も提供する。
+// Repository インターフェースを満たすほか、GetContent / GetAttachmentChunk / GetConfigHTML / PostConfig も提供する。
 type PluginRepository interface {
 	Repository
 
@@ -27,8 +36,14 @@ type PluginRepository interface {
 	// （名前の列挙で検索全体を失敗させないため）。
 	GetRepNames(ctx context.Context) ([]string, error)
 
-	// GetContentHTML は指定KyouIDの詳細ビューHTMLをプラグインから取得する。
-	GetContentHTML(ctx context.Context, kyouID string) (string, error)
+	// GetContent は指定KyouIDの詳細ビューHTMLと、その本文が使う添付の一覧をプラグインから取得する。
+	GetContent(ctx context.Context, kyouID string) (PluginContent, error)
+
+	// GetAttachmentChunk は、記録の添付の中身を offset から最大 PluginAttachmentChunkBytes だけ取得する。
+	// 1回ごとにほかの呼び出しへ順番を譲るので、大きな添付を読んでいる間も検索は待たされ続けない。
+	// 終わりまで読むには、返った Data の長さだけ offset を進めて呼び直す。
+	// その記録にキーの添付が無ければ ErrPluginAttachmentNotFound。
+	GetAttachmentChunk(ctx context.Context, kyouID string, key string, offset int64) (*gkill_plugin.PluginAttachmentChunk, error)
 
 	// GetConfigHTML はプラグイン設定画面のHTMLをプラグインから取得する。
 	GetConfigHTML(ctx context.Context) (string, error)

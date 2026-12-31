@@ -2,7 +2,7 @@
 
 ## 概要
 
-MCP (Model Context Protocol) サーバのテスト。1222テスト（51ファイル）で3種のMCPサーバ（Read専用・Write専用・Read/Write統合）の入力バリデーション、データ正規化、定数定義、ツールハンドラ（Read サーバ 14 + プラグイン1 = 15ツール、Write サーバ 40（書き込み31 + Read便利9）+ プラグイン1 = 41ツール、統合サーバ 45 + プラグイン1 = 46ツール。プラグインツールは3サーバ共通）、APIクライアント、サーバライフサイクル、OAuth 2.1認証（RFC 9728/8707/7591対応）、ファイルリンク配信、プラグイン本文の get_kyous へのインライン埋め込みとHTML→テキスト変換、ログ、設定ファイル、ゴールデンとの一致をカバーする（テスト数は `t.Run` のサブテスト宣言の静的計数）。
+MCP (Model Context Protocol) サーバのテスト。1225テスト（52ファイル）で3種のMCPサーバ（Read専用・Write専用・Read/Write統合）の入力バリデーション、データ正規化、定数定義、ツールハンドラ（Read サーバ 15 + プラグイン1 = 16ツール、Write サーバ 40（書き込み31 + Read便利9）+ プラグイン1 = 41ツール、統合サーバ 46 + プラグイン1 = 47ツール。プラグインツールは3サーバ共通）、APIクライアント、サーバライフサイクル、OAuth 2.1認証（RFC 9728/8707/7591対応）、ファイルリンク配信、プラグイン本文の get_kyous へのインライン埋め込みとHTML→テキスト変換、ログ、設定ファイル、ゴールデンとの一致をカバーする（テスト数は `t.Run` のサブテスト宣言の静的計数）。
 
 
 ## テストフレームワーク
@@ -18,7 +18,7 @@ Go `testing` パッケージ（gkill 本体との通信は `mockClient`（`mock_
 | `validation_test.go` | MCP ツール入力のバリデーション |
 | `normalization_test.go` | クエリデータの正規化処理。`count_only` / `group_by` と `cursor` の併用、および `count_only` と `group_by` の併用をMCP層で弾くこと（GPS と同じ文言であることも含む）、`gkill_get_rep_infos` の `data_kinds` 絞り込みと行絞り込み（`writable_only` / `rep_types` / `rep_names` / `contains`。古スキーマ経由の文字列復元も）、古スキーマ救済表 `StaleSchemaArgKindsByTool` の全エントリを表駆動で回す検出網羅 |
 | `constants_test.go` | 定数定義の検証 |
-| `tool_handlers_test.go` | Read 14ツール分のハンドラ実行ロジック（`read_tools.go` のツール名一覧・エンドポイント対応表・summarize）。`gkill_get_kyous` の Description が `partial=false` と独立に `warnings` を確認し、読み込めない保管場所を `query.reps` へ指定し直さないようAIへ伝えることも固定する |
+| `tool_handlers_test.go` | Read 15ツール分のハンドラ実行ロジック（`read_tools.go` のツール名一覧・エンドポイント対応表・summarize）。`gkill_get_kyous` の Description が `partial=false` と独立に `warnings` を確認し、読み込めない保管場所を `query.reps` へ指定し直さないようAIへ伝えることも固定する |
 | `read_handlers_test.go` | 読み取りツールの振り分け処理の本体 `read_handlers.go`（get_kyous v2 パラメータの転送と応答をそのまま返すこと、トップレベル `plugins[]` の条件付きコピー、application_config の fields による項目の絞り込み + UI状態キー strip、GPS の MCP 側ページング（複合カーソル・count_only・日別バケット・count_only×group_by の拒否）、rep_infos の行絞り込み、idf_file の `/files/` クエリ組み立て・thumb エコー・サイズ上限超過の案内） |
 | `client_test.go` | GkillClient（httptest のスタブ、ログイン・認証リトライ等） |
 | `server_test.go` | Server のセットアップとトランスポート管理、セッションオーバーライド、プラグインツール振り分け、IDF base64 の text/structuredContent 分離と `image_content_attached`、`warnings` / `partial` の1行要約への昇格 |
@@ -52,13 +52,14 @@ Go `testing` パッケージ（gkill 本体との通信は `mockClient`（`mock_
 | `jsonobj/jsonobj_test.go` | 順序つき JSON（`JSON.stringify` 互換のシリアライズ・undefined の判定用の特別な値・キー順・`\b` `\f` の短い表記）。`func Test` 10本で `t.Run` を使わないので、上の件数には入らない |
 | `stdio_transport_test.go` | stdio のメッセージの区切り方の判定を、データの届き方を固定して確かめる。NDJSON の行のうしろに Content-Length 枠が続き**同じチャンクで届いた**ときに両方処理されること（先に `\r\n\r\n` を探す実装だと行ごと1つのヘッダと見なして両方とも失われる）、区切り方の混在、JSON でもヘッダでもない行を捨てて警告すること、不正な Content-Length の警告 |
 | `stdio_e2e_test.go` | stdio の全体を通したテスト。テストバイナリ自身を子プロセスにして NDJSON と Content-Length の両方の区切り方で initialize → tools/call → ping を通し、stdout に JSON-RPC 以外の行が無いこと・不正な行が stderr に警告されることを固定する |
-| `golden_test.go` | コミット済みのゴールデン（`testdata/golden/`。要求の一覧 383 件）との**バイト一致**: tools/list（3サーバ）と `schema_revision`、tools/call の応答（stdio / http × 3サーバ）、gkill へ送った要求（パス・クエリ・Cookie・本文）。時刻・UUID・トークンは記録したときと同じ固定値の並び。ゴールデン自身が `jsonobj` で読んで書き直してもバイト単位で変わらないことも固定。ツールを意図して変えたときは `GKILL_MCP_UPDATE_GOLDEN=1 go test ./gkill/mcp/ -run Golden` で Go の出力へ書き直し、`git diff testdata/golden` を読んでからコミットする |
+| `golden_test.go` | コミット済みのゴールデン（`testdata/golden/`。要求の一覧 390 件）との**バイト一致**: tools/list（3サーバ）と `schema_revision`、tools/call の応答（stdio / http × 3サーバ）、gkill へ送った要求（パス・クエリ・Cookie・本文）。時刻・UUID・トークンは記録したときと同じ固定値の並び。ゴールデン自身が `jsonobj` で読んで書き直してもバイト単位で変わらないことも固定。ツールを意図して変えたときは `GKILL_MCP_UPDATE_GOLDEN=1 go test ./gkill/mcp/ -run Golden` で Go の出力へ書き直し、`git diff testdata/golden` を読んでからコミットする |
 
 ### プラグインツール（3サーバ共通）
 
 | ファイル | テスト内容 |
 |---------|-----------|
 | `plugin_tools_test.go` | プラグインツール（`gkill_get_plugin_list`）の定義とエンドポイント振り分け、`CollectPluginPayloads` / `RunGroupedWithConcurrency`（同じキーの中は1件ずつ順に・キー間並列・例外がほかへ影響しないこと）、`InlinePluginContents`（format別レスポンス・truncated・重複取得の集約・rep単位の失敗打ち切り・max_kyous・文字数の上限・時間切れでのskip・統計の整合）・summarize関数、`provides` を宣言しないプラグインを warnings に名前を出すこと |
+| `plugin_attachments_test.go` | プラグインの写真（`plugin_attachments.go`。ADR-0328）: `content_attachments` は添付があるときだけ・20件まで、写真は image ブロックで1回だけ届くこと、要求ごとのセッションで取ること、動画・大きすぎるもの・無いキーは中身を取る前に断ること |
 | `html_text_test.go` | `HtmlToText` / `DecodeHtmlEntities`（script/style/コメント破棄、ブロック境界の改行化、エンティティデコード順、maxLength切り詰め） |
 
 ### Write専用サーバ
@@ -75,7 +76,7 @@ Go `testing` パッケージ（gkill 本体との通信は `mockClient`（`mock_
 | ファイル | テスト内容 |
 |---------|-----------|
 | `readwrite_client_test.go` | GkillClient（callApi統合メソッド、fetchFile、認証リトライ） |
-| `readwrite_server_test.go` | 統合サーバ（46ツール全ディスパッチ、プラグインツール振り分け、IDF画像ブロック、エンティティデフォルト値） |
+| `readwrite_server_test.go` | 統合サーバ（47ツール全ディスパッチ、プラグインツール振り分け、IDF画像ブロック、エンティティデフォルト値） |
 | `upload_files_test.go` | ファイルのアップロード（`upload_files.go`。ADR-0635。Write 系だけ）: `target_rep_name` を省くと `/api/get_rep_infos_mcp` の書き込み先 file rep（`use_to_write`）を選び、読み取りだけの file rep は選ばないこと、書き込み先が無いときは upload_files を呼ばずに断ること、ERR000151 を指定できる名前を添えたエラーに作り直すこと、`create_app` に MCP のアプリ名を送ること、base64 の改行を取り除き Strict で末尾の余分なビットを拒否すること、`file_name` の区切り文字を断ること、stdio の `file_path` は中身・基底名・更新日時（関連時刻のデフォルト）を送り、HTTP では gkill へ何も送らずに断ること（`Server.HandleMessage` を通して、書き込み側の文脈にもサーバのトランスポートが渡ること）、存在しない・ディレクトリ・相対パスを断ること、合計の上限は読む前に見積もって断ること、エラー文の rep 名の列挙を 20 件で打ち切ること |
 | `write_handlers_test.go` | 書き込みツールの振り分け処理の本体（add/update/delete/restore のエンドポイント、update の patch セマンティクス、create_app がサーバ種別で埋まること、既削除の delete / 未削除の restore を拒否すること（二重に適用しない）、update_time が同一秒でも必ず進むこと、応答がサーバに保存された内容を返すこと、`end_time` を「変えない・null で消す・値を入れる」の3通りで扱うこと、`allow_create_board:false` のときのボード名の確認） |
 
@@ -91,7 +92,7 @@ Go `testing` パッケージ（gkill 本体との通信は `mockClient`（`mock_
 ## テスト内容
 
 - **Validation / Normalization / Write Normalization / Constants**: 各ツールの入力パラメータ検証、日付フォーマット、デフォルト値補完、data_type 列挙値、unknown keys 拒否
-- **Tool Handlers**: Read 14ツール + Write 31ツール（add系12 + update系13 + submit_kftl + delete_kyou + restore_kyou + upload_files + スキル 2）+ Read便利9ツール + プラグイン1ツール（3サーバ共通）
+- **Tool Handlers**: Read 15ツール + Write 31ツール（add系12 + update系13 + submit_kftl + delete_kyou + restore_kyou + upload_files + スキル 2）+ Read便利9ツール + プラグイン1ツール（3サーバ共通）
 - **Plugin Tools**: `gkill_get_plugin_list` と `include_plugin_content` によるプラグイン本文のインライン埋め込み（並列度・文字数の上限・制限時間・1件の失敗がほかへ影響しないこと）、コンテンツHTMLのテキスト変換
 - **Client / Server / Transport**: gkill との通信（認証、エラーハンドリング、レスポンスパース）、3サーバのディスパッチ、JSON-RPC、stdio のメッセージの区切り方、HTTP の OAuth 2.1 と file-link 配信
 - **Config / Log**: 設定ファイルの生成と優先順位、gkill_log 上のロガーのレベル
@@ -108,7 +109,7 @@ Go `testing` パッケージ（gkill 本体との通信は `mockClient`（`mock_
 - gkill 本体との通信: `gkill_client.go`
 - サブコマンドの登録と設定の受け渡し: `src/server/gkill/main/common/mcp.go`（テストは `main/common/mcp_test.go`）
 
-ツール数（Read 15 / Write 41 / ReadWrite 46）は `verify_docs` が `composeTools(...)` の連結をたどって実際の数と比べる。
+ツール数（Read 16 / Write 41 / ReadWrite 47）は `verify_docs` が `composeTools(...)` の連結をたどって実際の数と比べる。
 
 ## 実行方法
 

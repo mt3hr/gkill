@@ -35,6 +35,7 @@ import type { PluginHtmlViewProps } from '@/pages/views/plugin-html-view-props'
 const PLUGIN_HTML = '<html><body>プラグイン本文</body></html>'
 
 const get_plugin_content_html = vi.fn()
+const get_plugin_attachment = vi.fn()
 
 function make_kyou(id = 'plugin-kyou-1'): Kyou {
     return {
@@ -118,10 +119,12 @@ async function mount_view(props: Partial<PluginHtmlViewProps> = {}) {
 
 beforeEach(() => {
     get_plugin_content_html.mockReset()
+    get_plugin_attachment.mockReset()
     get_plugin_content_html.mockResolvedValue({ html: PLUGIN_HTML, errors: null, messages: null })
     GkillAPI.set_gkill_api({
         get_session_id: () => 'session',
         get_plugin_content_html: get_plugin_content_html,
+        get_plugin_attachment: get_plugin_attachment,
     } as never)
 })
 
@@ -277,5 +280,70 @@ describe('一覧（height が数値）は srcdoc 直書きのまま', () => {
 
         expect(injected_count(post_message), '一覧で postMessage での送信に切り替わっている').toBe(0)
         expect(iframe.getAttribute('srcdoc'), 'srcdoc に本文が入っていない').toContain('プラグイン本文')
+    })
+})
+
+describe('本文に付いた写真・動画は、外側が取って iframe へ渡す', () => {
+    const photo = new Blob(['photo'], { type: 'image/png' })
+
+    /** iframe へ送られた添付 */
+    function attachments_of(post_message: ReturnType<typeof vi.fn>): Array<Record<string, unknown>> {
+        return post_message.mock.calls
+            .map((call) => (call[0] as Record<string, Record<string, unknown>>)?.gkill_attachment)
+            .filter((attachment) => attachment !== undefined)
+    }
+
+    test.each([
+        ['一覧', 120],
+        ['ダイアログ', 'unset'],
+    ])('%s: 今表示している記録の添付を取って渡す', async (_name, height) => {
+        get_plugin_attachment.mockResolvedValue(photo)
+        const { wrapper, iframe, post_message } = await mount_view({ height: height as never })
+
+        // iframe の中はプラグインのスクリプト。別の記録や URL を書いてきても使わない
+        post_from_iframe(iframe, { gkill_attachment_request: { key: 'a.png', kyou_id: 'other', rep_name: 'other', url: '/files/x' } })
+        await flush(wrapper)
+
+        const kyou = make_props().kyou
+        expect(get_plugin_attachment.mock.calls).toEqual([[kyou.typed_plugin?.rep_name, kyou.id, 'a.png']])
+        expect(attachments_of(post_message)).toEqual([{ key: 'a.png', blob: photo }])
+    })
+
+    test('取れなかったら、代わりに出す文を渡す', async () => {
+        get_plugin_attachment.mockResolvedValue(null)
+        const { wrapper, iframe, post_message } = await mount_view()
+
+        post_from_iframe(iframe, { gkill_attachment_request: { key: 'a.png' } })
+        await flush(wrapper)
+
+        const [attachment] = attachments_of(post_message)
+        expect(attachment.blob).toBeUndefined()
+        expect(attachment.error_message, '何も出ないと、写真があったことに気づけない').toBeTruthy()
+    })
+
+    test('ほかのウィンドウからの要求と、形の違う要求には応えない', async () => {
+        const { wrapper, iframe } = await mount_view()
+
+        window.dispatchEvent(new MessageEvent('message', { data: { gkill_attachment_request: { key: 'a.png' } }, source: window }))
+        for (const request of [{}, { key: '' }, { key: 1 }, null]) {
+            post_from_iframe(iframe, { gkill_attachment_request: request })
+        }
+        await flush(wrapper)
+
+        expect(get_plugin_attachment).not.toHaveBeenCalled()
+    })
+
+    test('取っている間に別の記録へ変わったら渡さない', async () => {
+        let resolve_photo: (blob: Blob) => void = () => { }
+        get_plugin_attachment.mockReturnValue(new Promise<Blob>((resolve) => { resolve_photo = resolve }))
+        const { wrapper, iframe, post_message } = await mount_view({ height: 120 })
+
+        post_from_iframe(iframe, { gkill_attachment_request: { key: 'a.png' } })
+        const next = make_props()
+        await wrapper.setProps({ kyou: { ...next.kyou, id: 'next-kyou' } } as never)
+        resolve_photo(photo)
+        await flush(wrapper)
+
+        expect(attachments_of(post_message), '前の記録の写真が、次の記録の本文に入る').toEqual([])
     })
 })

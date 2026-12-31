@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -191,16 +192,26 @@ func main() {
 			return kyous, nil
 		},
 
-		GetContentHTML: func(_ context.Context, kyouID string, cfg sdk.Config) (string, error) {
+		GetContent: func(_ context.Context, kyouID string, cfg sdk.Config) (sdk.Content, error) {
 			rememberConfig(cfg)
 			startBuilder(pluginDir, provider)
 
 			lang := languageOrOS(configOf(pluginDir, cfg).Language)
 			r, err := globalCache.GetRecord(pluginDir, kyouID)
 			if err != nil {
-				return chatview.RenderNotFound(lang), nil
+				return sdk.Content{HTML: chatview.RenderNotFound(lang)}, nil
 			}
-			return renderRecordHTML(lang, r), nil
+			return renderRecord(lang, r), nil
+		},
+
+		OpenAttachment: func(_ context.Context, kyouID string, key string, cfg sdk.Config) (sdk.AttachmentBody, error) {
+			rememberConfig(cfg)
+
+			r, err := globalCache.GetRecord(pluginDir, kyouID)
+			if err != nil {
+				return sdk.AttachmentBody{}, fmt.Errorf("error at get record: %w", err)
+			}
+			return openAttachment(r, key)
 		},
 
 		// ここでファイルをスキャンしてはいけない。IsAlive(5秒)と同じスロットに並ぶ。

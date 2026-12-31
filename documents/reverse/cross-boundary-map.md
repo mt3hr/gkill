@@ -230,6 +230,7 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 |---|---|---|
 | `/files/` | `HandleFileServe`（handle_file_serve.go。認証は Cookie `gkill_session_id` か共有 ID） | URL を組むのは Go の idf_file_url.go。画面の idf-kyou-view.vue の img / video / audio / a、MCP の `gkill_get_idf_file` |
 | `/zip_cache/` | `HandleZipCacheFileServe`（handle_browse_zip_contents.go） | URL は `/api/browse_zip_contents` の応答に入る。browse-zip-contents-dialog.vue が使う |
+| `/plugin_attachments/` | `HandlePluginAttachmentServe`（plugin_attachments.go。認証は Cookie `gkill_session_id` だけ） | GkillAPI の `get_plugin_attachment()`（plugin-html-view.vue が iframe へ渡す）、MCP の `gkill_get_plugin_attachment` |
 | `/resources/manual/` | 埋め込んだマニュアル（`embed/manual`） | use-help-dialog.ts / use-tutorial-dialog.ts の iframe |
 | `/serviceWorker.js` | 定数 `serviceWorkerJSPath` | 登録は main.ts の `registerSW`（vite-plugin-pwa） |
 | `/rykv` `/kftl` `/mi` `/kyou` `/dashboard` `/rudbeckia` `/simple_record_view` `/saihate` `/playing` `/mkfl` `/shared_page` `/shared_mi` | 埋め込んだ画面（`embed/html`）。admin のパスワードが未設定（初回起動直後）なら、同じマシンからの画面遷移に限り初回登録（`/register_first_account`）へ回す | vue-router の同名の path |
@@ -255,7 +256,7 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 
 ### 4.1 ツール
 
-公開ツール46本。「載るサーバ」は `server_read.go` / `server_write.go` / `server_readwrite.go` の `composeTools(...)` から決まる。
+公開ツール47本。「載るサーバ」は `server_read.go` / `server_write.go` / `server_readwrite.go` の `composeTools(...)` から決まる。
 
 <!-- BOUNDARY-TABLE:mcp-tools:BEGIN -->
 | ツール | 載るサーバ | 呼び出す /api | 入口 |
@@ -271,6 +272,7 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 | `gkill_get_application_config` | read write readwrite | `/api/get_application_config` | read_handlers.go |
 | `gkill_get_rep_infos` | read readwrite | `/api/get_rep_infos_mcp` | read_handlers.go |
 | `gkill_get_idf_file` | read readwrite | —（GET で gkill の `/files/` を読む。§4.4） | read_handlers.go |
+| `gkill_get_plugin_attachment` | read readwrite | `/api/get_plugin_content_html`（一覧の確認。中身は GET で gkill の `/plugin_attachments/` を読む） | plugin_attachments.go |
 | `gkill_get_kyou_history` | read write readwrite | §4.2 の取得 | read_handlers.go |
 | `gkill_get_skill_list` | read write readwrite | `/api/get_skill_list` | skill_handlers.go |
 | `gkill_get_skill` | read write readwrite | `/api/get_skill` | skill_handlers.go |
@@ -500,7 +502,8 @@ KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UU
 | `get_kyou` | `GetKyou` | `GetKyou`（無ければ `FindKyous`） |
 | `get_rep_name` | `fetchRepNames` | `RepName` / `RepNames` |
 | `get_gps_logs` | `GetPluginGPSLogs`（ページ分け） | `GetGPSLogs` |
-| `get_content_html` | `GetContentHTML` | `GetContentHTML` |
+| `get_content_html` | `GetContent`（本文と添付の一覧） | `GetContent`（無ければ `GetContentHTML`） |
+| `get_attachment` | `GetAttachmentChunk`（4MiB ずつ。ADR-0328） | `OpenAttachment`（SDK の attachment.go が範囲を切り出す） |
 | `get_config_html` | `GetConfigHTML` | `GetConfigHTML` |
 | `post_config` | `PostConfig` | `PostConfig`（そのあと config.json へ保存） |
 | `ping` | `IsAlive` | 即答 |
@@ -540,6 +543,8 @@ KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UU
 | `gkill_iframe_dblclick` | iframe → 親 | 挿入したスクリプト → plugin-html-view.vue |
 | `gkill_iframe_size` | iframe → 親 | プラグインの HTML → plugin-html-view.vue（高さの調整） |
 | `gkill_theme` | 親 → iframe | plugin-html-view.vue / use-plugin-config-dialog.ts → プラグインの HTML |
+| `gkill_attachment_request` | iframe → 親 | 挿入したスクリプト（plugin-attachment.ts）→ plugin-html-view.vue（添付のキーだけを渡す） |
+| `gkill_attachment` | 親 → iframe | plugin-html-view.vue → 挿入したスクリプト（写真・動画の Blob か、取れなかったときの文） |
 | `gkill_plugin_config` | iframe → 親 | 設定画面の HTML → use-plugin-config-dialog.ts（親が `/api/post_plugin_config` を呼び出す） |
 | `gkill_plugin_config_result` | 親 → iframe | use-plugin-config-dialog.ts → 設定画面の HTML |
 <!-- BOUNDARY-TABLE:post-message:END -->

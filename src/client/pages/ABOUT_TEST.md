@@ -2,7 +2,7 @@
 
 ## 概要
 
-ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、62 specファイル253テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
+ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、63 specファイル254テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
 
 ## E2E の書き方の規約
 
@@ -74,7 +74,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 
 ## テストファイル一覧
 
-### E2E テスト（62 specファイル, 253テスト宣言）
+### E2E テスト（63 specファイル, 254テスト宣言）
 
 #### ページ表示・ナビゲーション系（17ファイル）
 
@@ -151,6 +151,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/stored-query-keywords.spec.ts` | 保存した検索条件のワードで絞り込まれること（ADR-0119）。ダッシュボードのタスクと集計の両方に入ること、ワードで絞った一覧を共有すると、ログインしていない相手にも同じ範囲だけが出ること |
 | `src/client/__tests__/e2e/skills.spec.ts` | スキル（ADR-0634）の画面の一巡: 設定 → スキル → zip をアップロード（確認 → 適用）→ 一覧 → 表示 → ダウンロード → 同じ名前で上げ直すと「変わる・消える」が確認に出る → md 単体を上げると `SKILL.md` だけ差し替わり付属ファイルが残る → 削除。zip はテストの中で組み立てる（バイナリのフィクスチャをコミットしない） |
 | `src/client/__tests__/e2e/plugin-config.spec.ts` | プラグイン設定の導線（ADR-0714）: 管理者は設定 → サーバ設定 → アカウント管理 → 行の「プラグイン設定」で5枚目のダイアログまで開いて「プラグインはまだありません」が出ること、一般利用者には設定画面に「サーバ設定」ボタンが出ないこと |
+| `src/client/__tests__/e2e/plugin-attachment.spec.ts` | プラグインの本文に付いた写真・動画（ADR-0328）: sandbox の iframe の中で、一覧とダイアログの両方に写真が出ること、折りたたみの中と動画は開くまで読まないこと、取れなかった・描けなかったときの代わりの文。プラグインの応答は差し替える |
 | `src/client/__tests__/e2e/user-content-sandbox.spec.ts` | 取り込んだ HTML ファイルを `/files/` で開くと、中のスクリプトは動くが `document.cookie` と `localStorage` は例外になること（ADR-0711。CSP は `sandbox allow-scripts allow-downloads allow-modals` で `allow-same-origin` 無し）。合成の HTML を `/api/upload_files` で `Files` rep へ上げて開く。拡張子ごとのヘッダの値は Go の `handle_file_serve_test.go` / `handle_zip_cache_file_serve_test.go` が固定する |
 
 ### Composable ユニットテスト（107ファイル）

@@ -405,5 +405,12 @@
   {"name": "kyous: combined conditions", "message": {"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "gkill_get_kyous", "arguments": {"query": {"sort_type": "semantic_score", "calendar_start_time": "2026-01-01", "and": [{"or": [{"words": ["trip"]}, {"tags": ["photo"], "only_latest_data": false}]}], "or": [{"semantic_text": "sea"}, {"timeis_tags": ["walk"], "not": true}]}}}}},
   {"name": "kyous: unknown key in a condition", "message": {"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "gkill_get_kyous", "arguments": {"query": {"or": [{"words": ["trip"]}, {"word": "trip"}]}}}}},
   {"name": "kyous: outer-only key in a condition", "message": {"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "gkill_get_kyous", "arguments": {"query": {"or": [{"sort_type": "create_time_desc"}]}}}}},
-  {"name": "kyous: empty or", "message": {"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "gkill_get_kyous", "arguments": {"query": {"and": [{"or": []}]}}}}}
+  {"name": "kyous: empty or", "message": {"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "gkill_get_kyous", "arguments": {"query": {"and": [{"or": []}]}}}}},
+  {"name": "plugin attachment: photo", "message": {"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "gkill_get_plugin_attachment", "arguments": {"rep_name": "PluginRep", "id": "plug-2", "key": "photo 1.png"}}}},
+  {"name": "plugin attachment: video", "message": {"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "gkill_get_plugin_attachment", "arguments": {"rep_name": "PluginRep", "id": "plug-2", "key": "clip.mp4"}}}},
+  {"name": "plugin attachment: too large", "message": {"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "gkill_get_plugin_attachment", "arguments": {"rep_name": "PluginRep", "id": "plug-2", "key": "huge.png"}}}},
+  {"name": "plugin attachment: unknown key", "message": {"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "gkill_get_plugin_attachment", "arguments": {"rep_name": "PluginRep", "id": "plug-2", "key": "nope.png"}}}},
+  {"name": "plugin attachment: entry without attachments", "message": {"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "gkill_get_plugin_attachment", "arguments": {"rep_name": "PluginRep", "id": "plug-1", "key": "photo 1.png"}}}},
+  {"name": "plugin attachment: missing key", "message": {"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "gkill_get_plugin_attachment", "arguments": {"rep_name": "PluginRep", "id": "plug-2"}}}},
+  {"name": "plugin attachment: unknown argument", "message": {"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "gkill_get_plugin_attachment", "arguments": {"rep_name": "PluginRep", "id": "plug-2", "key": "photo 1.png", "index": 1}}}}
 ]

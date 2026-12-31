@@ -91,7 +91,7 @@ registerRoute(
   new CacheFirst({ cacheName: 'gkill-lazy-chunk-cache' }),
 )
 
-// SPA の app-shell (index.html) フォールバック。ただし / と /api/ /files/ /zip_cache/ /resources/manual/ は除外
+// SPA の app-shell (index.html) フォールバック。ただし / と /api/ /files/ /zip_cache/ /plugin_attachments/ /resources/manual/ は除外
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL('index.html'), {
     denylist: [
@@ -99,6 +99,7 @@ registerRoute(
       /^\/api\/.*/,  // "/api/..." は除外
       /^\/files\/.*/,  // "/files/..." は除外
       /^\/zip_cache\/.*/,  // "/zip_cache/..." は除外（ZIP展開キャッシュ）
+      /^\/plugin_attachments\/.*/,  // "/plugin_attachments/..." は除外（プラグインの写真・動画）
       /^\/resources\/manual\/.*/,  // "/resources/manual/..." は除外（ヘルプHTML）
       /^\/share-target$/,  // "/share-target" は除外（下の専用ハンドラが respondWith する）
     ],

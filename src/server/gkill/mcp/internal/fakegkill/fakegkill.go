@@ -123,6 +123,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.serveFile(w, r)
 		return
 	}
+	if r.URL.Path == "/plugin_attachments/" {
+		s.servePluginAttachment(w, r)
+		return
+	}
 	if !strings.HasPrefix(r.URL.Path, "/api/") {
 		writeJSON(w, 404, jsonobj.Obj("error", "not found"))
 		return
@@ -137,6 +141,21 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.serveAPI(w, r.URL.Path, body)
+}
+
+// servePluginAttachment はプラグインの記録に付いた写真を返す。
+func (s *Server) servePluginAttachment(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	if _, err := r.Cookie("gkill_session_id"); err != nil {
+		w.WriteHeader(403)
+		return
+	}
+	if query.Get("rep_name") != "PluginRep" || query.Get("kyou_id") != "plug-2" || query.Get("key") != "photo 1.png" {
+		w.WriteHeader(404)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	_, _ = io.WriteString(w, "\x89PNG\r\n\x1a\nFAKEPNG")
 }
 
 func (s *Server) serveControl(w http.ResponseWriter, r *http.Request) {
@@ -289,7 +308,11 @@ func (s *Server) serveAPI(w http.ResponseWriter, path string, body *jsonobj.Obje
 			writeJSON(w, 400, errorEnvelope("ERR000999", "プラグインの本文取得に失敗しました: "+kyouID, "internal", "plugin_busy"))
 			return
 		}
-		writeJSON(w, 200, envelope("html", html))
+		response := envelope("html", html)
+		if attachments, exist := pluginAttachments[kyouID]; exist {
+			response.Set("attachments", mustArr(attachments))
+		}
+		writeJSON(w, 200, response)
 	case "/api/get_plugin_list":
 		writeJSON(w, 200, envelope("plugins", mustArr(pluginList)))
 	case "/api/get_mi_board_list":

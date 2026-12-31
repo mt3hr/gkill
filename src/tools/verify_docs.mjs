@@ -1020,7 +1020,7 @@ function buildCountAssertions(m) {
   //   続き（同じ点検の2周目で見つかった、件数ずれが実際に起きていた箇所）:
   //     - usecase/ のファイル数（17→18 が資料ごとにばらばらに直っていた。確認していたのは usecase/README.md だけだった）
   //     - api/README.md の gkill_server_api/ の見出し（ツリー行の「HTTP ハンドラ（N」だけ確認していた）
-  //     - gkill_server_api/README.md の HandleXxx の本数（ルート表 + PathPrefix 配信の2本）
+  //     - gkill_server_api/README.md の HandleXxx の本数（ルート表 + PathPrefix 配信の3本）
   //     - glossary.md のルート表の内訳、class-diagrams.md の「残り N エンドポイント省略」
   //     - folder-structure.md の help topic の列挙と件数
   add('documents/reverse/api-endpoints.md', `（HTTP非依存のユースケース関数、${m.usecaseGo}ファイル）`)
@@ -2539,7 +2539,7 @@ export function checkBoundaryDoc(doc, facts) {
   }
   if (blocks['post-message']) {
     out.push(...compareKeySets('post-message', col0('post-message'), facts.postMessageKeys,
-      'plugin-html-view.vue / plugin-config-dialog.vue / use-plugin-config-dialog.ts'))
+      'plugin-html-view.vue / plugin-attachment.ts / plugin-config-dialog.vue / use-plugin-config-dialog.ts'))
   }
   if (blocks.contracts) out.push(...checkContractRows(blocks.contracts.rows, facts.resolveSuffix, facts.readFile))
   if (blocks['req-res-files']) {
@@ -2637,9 +2637,10 @@ export function gatherBoundaryFacts() {
 
   const postMessageKeys = setOf([
     'src/client/pages/views/plugin-html-view.vue',
+    'src/client/classes/plugin-attachment.ts',
     'src/client/pages/dialogs/plugin-config-dialog.vue',
     'src/client/classes/use-plugin-config-dialog.ts',
-  ].map(readText), /\b(gkill_(?:plugin|iframe)_[a-z_]+|gkill_theme)\b/g)
+  ].map(readText), /\b(gkill_(?:plugin|iframe)_[a-z_]+|gkill_theme|gkill_attachment(?:_request)?)\b/g)
   atLeast('postMessage のキー', postMessageKeys.size, 5, 'plugin-html-view.vue ほか')
 
   const goReqRes = listFiles('src/server/gkill/api/req_res', (f) => f.endsWith('.go') && !f.endsWith('_test.go'))

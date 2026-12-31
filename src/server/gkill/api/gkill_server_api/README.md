@@ -42,6 +42,7 @@ gkill_server_api/
 ├── upload_photo_taken_time.go       # アップロードした写真の撮影日時（EXIF）の読み取り
 ├── urlog_page_not_fetched.go        # ブックマークのページを取得できなかったことを伝える警告
 ├── plugin_content_html_cache.go     # プラグイン本文HTMLのキャッシュ（TTL・件数上限・singleflight）
+├── plugin_attachments.go            # プラグインの写真・動画の配信と、本文への埋め込み（ADR-0328）
 ├── plugin_target_user.go            # プラグイン設定・一覧の対象利用者の決定（他人の指定と設定画面は管理者だけ。実在確認）
 ├── kyou_bundle_collector.go         # 共有ページと「HTML で出力」の共通の収集（記録・型別データ・付随データ。リポストは列の記録の ID で絞る）
 ├── export_bundle_merge.go           # 出力: 列ごとの収集を種別ごとに和集合へまとめる（同じ記録を1回だけ持つ）
@@ -52,11 +53,11 @@ gkill_server_api/
 ├── export_sidecar.go                # 出力: 同名フォルダの中身（名前は内容ハッシュ）と ZIP
 ├── export_html_render.go            # 出力: 埋め込みの JSON の型とひな形への差し込み
 ├── handle_*.go                      # 各エンドポイントのハンドラ（実装112ファイル + テスト31ファイル）
-└── *_test.go                        # テスト全93ファイル（handle_*_test.go 31本を含む。一覧は ABOUT_TEST.md）
+└── *_test.go                        # テスト全94ファイル（handle_*_test.go 31本を含む。一覧は ABOUT_TEST.md）
 ```
 
-**合計: 250ファイル**（基盤43 + ハンドラ実装112 + テスト93 + README.md 1 + ABOUT_TEST.md 1）
-`.go` だけなら248ファイル。`handle_*.go` という名前のファイルは143あるが、うち31はテスト。
+**合計: 252ファイル**（基盤44 + ハンドラ実装112 + テスト94 + README.md 1 + ABOUT_TEST.md 1）
+`.go` だけなら250ファイル。`handle_*.go` という名前のファイルは143あるが、うち31はテスト。
 
 ## GkillServerAPI 構造体
 
@@ -147,7 +148,7 @@ IP アドレス単位で 15 分間に 10 回までのログイン試行を許可
 
 ## ハンドラパターン
 
-`HandleXxx` は113本（ルート表の111 + PathPrefix 配信の `HandleFileServe` / `HandleZipCacheFileServe`）。JSON を返すハンドラは共通のパターンに従う。`handle_add_kmemo.go` を例に:
+`HandleXxx` は114本（ルート表の111 + PathPrefix 配信の `HandleFileServe` / `HandleZipCacheFileServe` / `HandlePluginAttachmentServe`）。JSON を返すハンドラは共通のパターンに従う。`handle_add_kmemo.go` を例に:
 
 ```
 1. Content-Type: application/json 設定
@@ -199,7 +200,7 @@ IP アドレス単位で 15 分間に 10 回までのログイン試行を許可
 
 ### doc コメントの方針
 
-`HandleXxx` は **113/113 で doc コメント 100% を維持**する（`verify_docs` が網羅率を自動でチェックする）。
+`HandleXxx` は **114/114 で doc コメント 100% を維持**する（`verify_docs` が網羅率を自動でチェックする）。
 書式は「1行説明 / 空行 / パス・HTTPメソッド・認証区分 / req_res 型」。
 ハンドラを追加したら doc コメントも必ず書くこと（書かないと `npm test` が失敗する）。
 

@@ -81,7 +81,7 @@ func (f *fakeSemanticServer) serveFiles(r *http.Request) any {
 		decode(request)
 		f.contentAsked = append(f.contentAsked, request.KyouID)
 		content, exist := f.contents[request.KyouID]
-		if !exist || !request.NoCache || request.RepName == "" {
+		if !exist || !request.NoCache || !request.InlineAttachments || request.RepName == "" {
 			response.Errors = append(response.Errors, &message.GkillError{ErrorCode: message.GetPluginContentHTMLError, ErrorMessage: "failed"})
 		}
 		response.HTML = content

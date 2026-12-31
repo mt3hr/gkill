@@ -99,8 +99,10 @@ const (
 	KindAgent Kind = "agent"
 	// KindFold は汎用の折りたたみ。見出し（Summary）はプラグインが絵文字込みで決める。本文（Text）と箇条書き（Items）を持てる。
 	KindFold Kind = "fold"
-	// KindImages は画像の並び。Summary があれば折りたたみ、無ければそのまま出す。中身は本文に埋め込んだ data URI だけを描く。
+	// KindImages は画像の並び。Summary があれば折りたたみ、無ければそのまま出す。中身は添付か、本文に埋め込んだ data URI だけを描く。
 	KindImages Kind = "images"
+	// KindVideos は動画の並び。添付（Image.AttachmentKey）だけを描く。中身は、利用者が再生を押したときに読まれる。
+	KindVideos Kind = "videos"
 )
 
 // Block は本文・前置き・作業の経過を組み立てる1要素。Kind に応じた欄だけを見る。
@@ -120,12 +122,15 @@ type Block struct {
 	Summary string
 	// Items は fold の箇条書き。
 	Items []string
-	// Images は images の各画像。
+	// Images は images の各画像と、videos の各動画。
 	Images []Image
 }
 
-// Image は本文に埋め込む画像1枚。
+// Image は本文に出す画像1枚か、動画1本。
 type Image struct {
+	// AttachmentKey は sdk.Attachment の Key。空でなければ DataURI より優先する。
+	// 中身は gkill が見えたときに読むので、本文が軽くなり、大きな写真も出せる。sdk.Handler の GetContent と OpenAttachment が要る。
+	AttachmentKey string
 	// DataURI は "data:image/png;base64,..." の形。png / jpeg / gif / webp の base64 以外は描かない（isImageDataURI）。
 	// 外部の URL を渡しても描かない（記録を見ただけで外へ通信しないため）。
 	DataURI string
@@ -406,7 +411,7 @@ func (r *renderer) block(b Block, inProcess bool) {
 	case KindFold:
 		r.fold(b)
 
-	case KindImages:
+	case KindImages, KindVideos:
 		r.images(b)
 	}
 }

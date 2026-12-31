@@ -269,7 +269,7 @@ func (s *Server) BuildToolResult(name string, payload *jsonobj.Object, isError b
 		summary = summarizeToolPayload(name, payload)
 	}
 
-	hasBase64 := (name == "gkill_get_idf_file" || name == "gkill_get_skill") && !isError && payload != nil && jsTruthy(payload.Value("file_content_base64"))
+	hasBase64 := (name == "gkill_get_idf_file" || name == "gkill_get_plugin_attachment" || name == "gkill_get_skill") && !isError && payload != nil && jsTruthy(payload.Value("file_content_base64"))
 	// 画像は image ブロックでバイト列を届ける
 	hasImageBlock := hasBase64 && jsTruthy(payload.Value("is_image"))
 

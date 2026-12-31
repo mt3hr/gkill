@@ -11,7 +11,7 @@
 | 実行モデル | 外部バイナリをサブプロセスとして起動し stdin/stdout で通信 |
 | 通信プロトコル | 改行区切り JSON（newline-delimited JSON） |
 | データ粒度 | プラグインが決める。ChatGPT / Claude.ai は 1 メッセージ = 1 Kyou、Claude Code も 1 発言（人間の発言1つ、またはそれに対する一連の応答）= 1 Kyou で、1 ターンから人間側と応答側の 2 件が出る（`data_type` は歴史的に `claude_code_turn` のまま） |
-| コンテンツ表示 | `GetContentHTML` が返す HTML を iframe (srcdoc) で描画 |
+| コンテンツ表示 | `GetContentHTML`（写真・動画を付けるなら `GetContent`）が返す HTML を iframe (srcdoc) で描画 |
 | ダークテーマ | postMessage 経由で親ページからテーマを通知、CSS変数で切り替え |
 
 ---
@@ -184,7 +184,8 @@ SDK 側はリクエストの上限で、`find_query` の `ids`（本体が4000�
 | `find_kyous` | 検索クエリに合致する Kyou 一覧を返す。`query` には個別の欄（words〜limit）に加えて、gkill が受けた検索条件の全体 `find_query` と `words_skip_id_match` が入る（1.1.12 から。[ADR-0318](../adr/0318-pass-find-query-to-plugins.md)）。型別索引を作る問い合わせ（`indexFetchAll`）だけは `include_end_timeis` だけを true にした絞り込みなしの `find_query` を送る。**ワード条件（`words` / `not_words` / `words_and`）の判定はプラグインの責任** — gkill 側は本文を持たないので再判定しない（`plugin_repository_impl.go` の `pluginKyouMatchesQuery` は Calendar・IDs・IncludeEndTimeIs だけ。`timeis_end` の Kyou は IncludeEndTimeIs のときだけ残す）。判定は SDK の `sdk.Query.MatchText`（本体と同じ規則: 大小無視の部分一致、ID は前方一致、しかも 7 文字以上の語だけ、除外語は ID を見ない）を使う。型別リポジトリ経由（`rep_types` 指定・Mi 画面）では索引の型別データを本体と同じ列で判定するので、プラグインが独自に検索対象へ足した語はそこでは一致しない |
 | `get_kyou` | 指定 ID の Kyou 1 件を返す |
 | `get_rep_name` | gkill 上のリポジトリ表示名を返す。応答の `rep_name` は manifest と同じ代表名。**`rep_names[]` を載せると、1本のプラグインが複数の rep 名（zip にまとめた Git リポジトリごとの名前など）を持てる**（SDK は `Handler.RepNames`）。gkill はその名前を `get_all_rep_names`・`query.reps` の絞り込み・本文取得の対象探し・MCP の `get_rep_infos.plugins[]` / `get_plugin_list.rep_names` に使い、**TTL 60 秒**でキャッシュする（rep 名の列挙のたびに送る）。null（欄なし）は「未対応 → manifest の1つ」、`[]` は「いまは0個」で意味が違う。失敗しても前回値か manifest 名にフォールバックしてエラーにしない（[ADR-0308](../adr/0308-plugin-multiple-rep-names.md)） |
-| `get_content_html` | 指定 ID の Kyou のコンテンツ HTML を返す |
+| `get_content_html` | 指定 ID の Kyou のコンテンツ HTML を返す。写真・動画を付けるプラグインは `attachments[]`（key / name / mime_type / size_bytes / folded）も返す |
+| `get_attachment` | 本文に付いた写真・動画の中身を返す。`attachment_query` の `key`・`offset`・`limit` で一部分ずつ頼み、応答の `attachment` に `data`（base64）と全体の `size_bytes` が入る。`attachment` が無ければ、そのキーの添付は無い（[ADR-0328](../adr/0328-plugin-attachments-over-stdio.md)） |
 | `get_config_html` | プラグイン設定画面の HTML を返す |
 | `post_config` | 設定フォームの送信データを受け取る |
 | `get_gps_logs` | 期間内の GPS ログを返す（`provides` に `gpslog` があるプラグインのみ）。1レスポンス32MBの上限があるためページングする |
@@ -598,6 +599,21 @@ ready を受けたら `sent_html` を空に戻して送り直す。`document.ope
 **`@load` では `sent_html` を空に戻してはいけない。** 挿入後の `document.close()` でも
 iframe の `load` は発火しうるので、挿入 → load → 挿入…の無限ループになる。
 
+### 写真・動画（添付）を iframe へ渡す
+
+本文は `<img data-gkill-attachment="キー">` とだけ書き、中身は親が取って渡す。iframe には `allow-same-origin` が無く、
+中からの要求にはログインの Cookie が付かないため（[ADR-0328](../adr/0328-plugin-attachments-over-stdio.md)）。
+スクリプトは `src/client/classes/plugin-attachment.ts` にあり、ダブルクリックの転送と同じく、クライアントが本文の末尾に足す。
+
+```
+iframe → 親:  { gkill_attachment_request: { key } }          // 写真は見える位置に来たとき、動画は再生を押したとき
+親:           GET /plugin_attachments/?rep_name=…&kyou_id=…&key=…   // 今表示している記録のものだけ
+親 → iframe:  { gkill_attachment: { key, blob } }            // 取れなければ { key, error_message }
+```
+
+**親は、キー以外（記録の ID・記録先・URL）を iframe から受け取らない。** iframe の中で動くのはプラグインのスクリプトなので、
+受け取ると、プラグインがほかの記録やファイルを読めてしまう。
+
 ### iframe 内のダブルクリックを親へ返す
 
 プラグイン本文は iframe の中なので、中で起きたダブルクリックは親のDOMへ伝播しない。
@@ -840,6 +856,8 @@ AIクライアント（MCP）からもプラグインの記録を読める。プ
 APIの `last_error` と `typed_index.last_build_error` は、**MCP では中身を返さない**。どちらもプラグインが動いている端末のディレクトリ構成を含み、AIの文脈へ入れば資料やコミットメッセージへ書き写される経路ができるため、`plugin_tools.go` の `handlePluginToolCall` が取り除いて `has_last_error` / `has_last_build_error` だけを返す（取り除いたときだけ `warnings` に1行）。Go 側も出口で端末固有の情報を伏せる（[ADR-0707](../adr/0707-redact-environment-specific-strings.md)）。
 
 読み取り専用。設定書き換え（`/api/post_plugin_config`）はMCPに公開していない。
+
+記録に付いた写真は、`include_plugin_content` の応答の `content_attachments[]` で分かり、`gkill_get_plugin_attachment`（read / readwrite だけ）が1枚ずつ返す（[ADR-0328](../adr/0328-plugin-attachments-over-stdio.md)）。動画は一覧にだけ出る。
 
 本文取得は独立したツールではなく、`gkill_get_kyous` の引数 `include_plugin_content` で行う。1件ずつ取るツールにすると、N件読むのにツール呼び出しがN+1回必要で、そのたびにLLMのターンを消費する（[ADR-0602](../adr/0602-mcp-inline-plugin-content.md)）。
 

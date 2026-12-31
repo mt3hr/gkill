@@ -1244,6 +1244,29 @@ func NormalizeAppConfigArgs(args any) (*jsonobj.Object, error) {
 	return normalized, nil
 }
 
+// NormalizePluginAttachmentArgs は gkill_get_plugin_attachment の引数を検証する。
+func NormalizePluginAttachmentArgs(args any) (*jsonobj.Object, error) {
+	source, err := argsObject(args)
+	if err != nil {
+		return nil, err
+	}
+	if err := AssertKnownKeys(source, NewStringSet("rep_name", "id", "key", "locale_name"), "arguments", noHiddenKeys); err != nil {
+		return nil, err
+	}
+	normalized := jsonobj.New()
+	for _, name := range []string{"rep_name", "id", "key"} {
+		value, err := AssertTrimmedString(source.Value(name), name)
+		if err != nil {
+			return nil, err
+		}
+		normalized.Set(name, value)
+	}
+	if err := setTrimmedIfDefined(normalized, source, "locale_name"); err != nil {
+		return nil, err
+	}
+	return normalized, nil
+}
+
 // NormalizeIdfFileArgs は gkill_get_idf_file の引数を検証する。
 func NormalizeIdfFileArgs(args any) (*jsonobj.Object, error) {
 	base, err := argsObject(args)

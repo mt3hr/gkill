@@ -1,11 +1,13 @@
 package gkill_server_api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -46,6 +48,8 @@ type semanticPluginRecord struct {
 	DataType   string    `json:"data_type"`
 	HTML       string    `json:"html"`
 	UpdateTime time.Time `json:"update_time"`
+	// Attachments は、添付のキーと中身
+	Attachments map[string][]byte `json:"attachments"`
 }
 
 func TestMain(m *testing.M) {
@@ -81,14 +85,27 @@ func runSemanticTestPlugin(path string) {
 			}
 			return kyous, err
 		},
-		GetContentHTML: func(_ context.Context, id string, _ sdk.Config) (string, error) {
+		GetContent: func(_ context.Context, id string, _ sdk.Config) (sdk.Content, error) {
 			data, err := read()
 			for _, record := range data.Records {
 				if record.ID == id {
-					return record.HTML, err
+					content := sdk.Content{HTML: record.HTML}
+					for _, key := range slices.Sorted(maps.Keys(record.Attachments)) {
+						content.Attachments = append(content.Attachments, sdk.Attachment{Key: key, Name: key, SizeBytes: int64(len(record.Attachments[key]))})
+					}
+					return content, err
 				}
 			}
-			return "", errors.Join(err, errors.New("no record"))
+			return sdk.Content{}, errors.Join(err, errors.New("no record"))
+		},
+		OpenAttachment: func(_ context.Context, id string, key string, _ sdk.Config) (sdk.AttachmentBody, error) {
+			data, err := read()
+			for _, record := range data.Records {
+				if body, exist := record.Attachments[key]; exist && record.ID == id {
+					return sdk.AttachmentBody{Body: io.NopCloser(bytes.NewReader(body)), SizeBytes: int64(len(body))}, err
+				}
+			}
+			return sdk.AttachmentBody{}, errors.Join(err, sdk.ErrAttachmentNotFound)
 		},
 	})
 }

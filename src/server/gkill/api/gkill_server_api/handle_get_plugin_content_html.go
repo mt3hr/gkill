@@ -8,8 +8,10 @@ import (
 	"net/http"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api"
+	"github.com/mt3hr/gkill/src/server/gkill/api/gkill_plugin"
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 	"github.com/nicksnyder/go-i18n/v2/i18n"
 )
@@ -25,7 +27,7 @@ import (
 func (g *GkillServerAPI) HandleGetPluginContentHTML(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	request := &req_res.GetPluginContentHTMLRequest{}
-	response := &req_res.GetPluginContentHTMLResponse{}
+	response := &req_res.GetPluginContentHTMLResponse{Attachments: []gkill_plugin.PluginAttachment{}}
 
 	defer func() {
 		err := r.Body.Close()
@@ -71,15 +73,15 @@ func (g *GkillServerAPI) HandleGetPluginContentHTML(w http.ResponseWriter, r *ht
 	// プラグインごとに1件ずつ処理される。一覧の行数ぶんの要求が同時に来ると
 	// 待ち行列ができるので、サーバ側でキャッシュして受け止める。
 	fetch := fetchPluginContentHTML(pluginRepo, request.KyouID)
-	html := ""
+	content := reps.PluginContent{}
 	if request.NoCache {
 		// 意味検索用のデータは、今の更新時刻の本文から作る（前の本文から作ると、次に更新されるまで古いまま残る）。
 		// 全部の記録を順に読むので、覚えると、画面で見ている記録の分が捨てられる。
 		// 途中で中断するとプラグインのプロセスが終了させられることがあるので、最後まで待つ
-		html, err = fetch(context.WithoutCancel(r.Context()))
+		content, err = fetch(context.WithoutCancel(r.Context()))
 	} else {
 		cacheKey := pluginContentHTMLCacheKey(userID, request.RepName, request.KyouID)
-		html, err = g.pluginContentHTMLCacheOf().GetOrFetch(r.Context(), cacheKey, fetch)
+		content, err = g.pluginContentHTMLCacheOf().GetOrFetch(r.Context(), cacheKey, fetch)
 	}
 	if err != nil {
 		err = fmt.Errorf("error at get plugin content html %s %s: %w", request.RepName, request.KyouID, err)
@@ -92,5 +94,10 @@ func (g *GkillServerAPI) HandleGetPluginContentHTML(w http.ResponseWriter, r *ht
 		return
 	}
 
-	response.HTML = html
+	response.HTML = content.HTML
+	response.Attachments = append(response.Attachments, content.Attachments...)
+	if request.InlineAttachments {
+		// 本文と同じ理由で、途中で中断しない
+		response.HTML = inlinePluginAttachments(context.WithoutCancel(r.Context()), pluginRepo, request.KyouID, content)
+	}
 }

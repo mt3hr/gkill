@@ -1,8 +1,12 @@
 package main
 
 import (
+	"archive/zip"
 	"encoding/json"
+	"errors"
+	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -13,8 +17,8 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/plugin/sdk/configview"
 )
 
-// 写真は ZIP から読んで埋め込み、センシティブの印が付いた投稿と Grok では折りたたむこと。外の画像を指さないこと。
-func TestRenderEmbedsAndFoldsImages(t *testing.T) {
+// 写真と動画は添付にして、センシティブの印が付いた投稿と Grok では折りたたむこと。外の画像を指さないこと。
+func TestRenderAttachesAndFoldsImages(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	dir := t.TempDir()
 	writeZip(t, filepath.Join(dir, "twitter-test.zip"), headerFiles(t, testDay2), map[string]string{
@@ -28,16 +32,24 @@ func TestRenderEmbedsAndFoldsImages(t *testing.T) {
 			object{"mediaId": "5001", "fileName": "a.jpg"}, object{"mediaId": "5002", "fileName": "missing.pdf"})),
 		"data/grok_chat_media/5001-x.jpg": pngBytes(t),
 	})
-	const image = `src="data:image/png;base64,`
 	foldLabel := tr("ja", "RECORD_IMAGES_FOLD", "count", 1)
 	for _, r := range mustBuild(t, c, pluginDir, allKinds(dir)) {
-		html := renderRecordHTML("ja", r)
-		if strings.Contains(html, "twimg.com") || strings.Contains(html, "<b>見せたくない") {
-			t.Errorf("%s: 外の画像か、エスケープされていない本文がある", r.Text)
+		content := renderRecord("ja", r)
+		html := content.HTML
+		if strings.Contains(html, "twimg.com") || strings.Contains(html, "<b>見せたくない") || strings.Contains(html, "data:image/") {
+			t.Errorf("%s: 外の画像・埋め込んだ画像・エスケープされていない本文のどれかがある", r.Text)
 		}
 		wantImage, wantFold := r.Text != "動画", r.Kind == kindGrok || r.Details.Sensitive
-		if strings.Contains(html, image) != wantImage {
-			t.Errorf("%s: 画像の埋め込み = %t, want %t", r.Text, !wantImage, wantImage)
+		if strings.Contains(html, "<img ") != wantImage {
+			t.Errorf("%s: 画像 = %t, want %t", r.Text, !wantImage, wantImage)
+		}
+		want := sdk.Attachment{Key: "1003-a.mp4", Name: "1003-a.mp4", MimeType: "video/mp4", SizeBytes: int64(len("video"))}
+		if wantImage {
+			name := path.Base(r.Details.Media[0].Entry)
+			want = sdk.Attachment{Key: name, Name: name, MimeType: "image/png", SizeBytes: int64(len(pngBytes(t))), Folded: wantFold}
+		}
+		if !slices.Equal(content.Attachments, []sdk.Attachment{want}) || !strings.Contains(html, `data-gkill-attachment="`+want.Key+`"`) {
+			t.Errorf("%s: 添付 = %+v, want %+v", r.Text, content.Attachments, want)
 		}
 		if strings.Contains(html, foldLabel) != wantFold {
 			t.Errorf("%s: 折りたたみ = %t, want %t", r.Text, !wantFold, wantFold)
@@ -53,11 +65,61 @@ func TestRenderEmbedsAndFoldsImages(t *testing.T) {
 
 // ZIP が無くなっても、本文はそのまま出ること。
 func TestRenderWithoutArchive(t *testing.T) {
-	html := renderRecordHTML("ja", record{Kind: kindTweet, Text: "本文", URL: statusURL("1001"), Details: recordDetails{
+	html := renderRecord("ja", record{Kind: kindTweet, Text: "本文", URL: statusURL("1001"), Details: recordDetails{
 		Media: []mediaFile{{Archive: filepath.Join(t.TempDir(), "gone.zip"), Entry: "data/tweets_media/1001-a.jpg", Size: 10}},
-	}})
+	}}).HTML
 	if !strings.Contains(html, "本文") || !strings.Contains(html, tr("ja", "RECORD_IMAGE_UNREADABLE", "name", "1001-a.jpg")) {
 		t.Error("本文か、読めなかった画像の名前が出ていない")
+	}
+}
+
+// 圧縮の有無に関わらず中身が読めて、閉じると ZIP を差し替えられること。
+// 一覧に無いキーでは、同じ ZIP の中のファイル（連絡先など）を読めないこと。
+func TestOpenAttachment(t *testing.T) {
+	archive := filepath.Join(t.TempDir(), "twitter-test.zip")
+	file, err := os.Create(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writer := zip.NewWriter(file)
+	for name, method := range map[string]uint16{"data/tweets_media/1-stored.jpg": zip.Store, "data/tweets_media/1-packed.jpg": zip.Deflate, "data/contact.js": zip.Store} {
+		entry, err := writer.CreateHeader(&zip.FileHeader{Name: name, Method: method})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := entry.Write([]byte("中身 " + name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := errors.Join(writer.Close(), file.Close()); err != nil {
+		t.Fatal(err)
+	}
+	r := record{Details: recordDetails{Media: []mediaFile{
+		{Archive: archive, Entry: "data/tweets_media/1-stored.jpg"}, {Archive: archive, Entry: "data/tweets_media/1-packed.jpg"},
+	}}}
+	for key, wantSeekable := range map[string]bool{"1-stored.jpg": true, "1-packed.jpg": false} {
+		attachment, err := openAttachment(r, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(attachment.Body)
+		if want := "中身 data/tweets_media/" + key; err != nil || string(body) != want || attachment.SizeBytes != int64(len(want)) {
+			t.Errorf("%s: %q（%d）err = %v", key, body, attachment.SizeBytes, err)
+		}
+		if _, isSeekable := attachment.Body.(io.Seeker); isSeekable != wantSeekable {
+			t.Errorf("%s: 途中から読める = %t, want %t", key, isSeekable, wantSeekable)
+		}
+		if err := attachment.Body.Close(); err != nil {
+			t.Error(err)
+		}
+	}
+	for _, key := range []string{"2-other.jpg", "data/contact.js", "../contact.js", "contact.js", ""} {
+		if _, err := openAttachment(r, key); !errors.Is(err, sdk.ErrAttachmentNotFound) {
+			t.Errorf("%q: err = %v", key, err)
+		}
+	}
+	if err := os.Remove(archive); err != nil {
+		t.Errorf("ZIP が開いたまま: %v", err)
 	}
 }
 
@@ -82,7 +144,7 @@ func TestOtherLanguagesHaveNoJapanese(t *testing.T) {
 			"データの入れ方":  dataGuide(lang),
 		}
 		for _, kind := range []string{kindTweet, kindGrok, kindDM} {
-			outputs[kind] = renderRecordHTML(lang, record{Kind: kind, Text: "text", Details: details})
+			outputs[kind] = renderRecord(lang, record{Kind: kind, Text: "text", Details: details}).HTML
 		}
 		kyou := kyouOf(lang, record{Kind: kindLike})
 		outputs["いいね"] = kyou.Typed.URLog.Title + kyou.Typed.URLog.Description

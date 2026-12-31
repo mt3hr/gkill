@@ -1,8 +1,8 @@
 package main
 
 import (
-	"encoding/base64"
 	"fmt"
+	"io"
 	"net/http"
 	"path"
 	"slices"
@@ -13,19 +13,13 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/plugin/sdk/chatview"
 )
 
-// 1件の本文に埋め込む写真の大きさの上限。超えたものは名前だけを出す。
-// 応答の上限（32MiB）と、一覧の行数ぶんの本文が続けて読まれることから決めた。
-const (
-	maxImageBytes      = 4 << 20
-	maxTotalImageBytes = 8 << 20
-)
-
-// renderRecordHTML は1件の本文の HTML を作る。描画は SDK の chatview に任せる（ADR-0315）。
-func renderRecordHTML(lang string, r record) string {
-	return chatview.Render(toChatView(lang, r))
+// renderRecord は1件の本文の HTML と、付いている写真・動画の一覧を作る。描画は SDK の chatview に任せる（ADR-0315）。
+func renderRecord(lang string, r record) sdk.Content {
+	message, attachments := toChatView(lang, r)
+	return sdk.Content{HTML: chatview.Render(message), Attachments: attachments}
 }
 
-func toChatView(lang string, r record) chatview.Message {
+func toChatView(lang string, r record) (chatview.Message, []sdk.Attachment) {
 	lang = languageOrOS(lang)
 	d := r.Details
 	out := chatview.Message{Lang: lang, Role: chatview.RoleHuman, Text: r.Text, RelatedTime: time.Unix(r.RelatedUnix, 0)}
@@ -55,8 +49,9 @@ func toChatView(lang string, r record) chatview.Message {
 			out.Role, out.Sender = chatview.RoleAssistant, "ID "+d.Sender
 		}
 	}
-	out.Body = append(out.Body, mediaBlocks(lang, d, foldImages)...)
-	return out
+	blocks, attachments := mediaBlocks(lang, d, foldImages)
+	out.Body = append(out.Body, blocks...)
+	return out, attachments
 }
 
 func notice(text string) chatview.Block {
@@ -81,51 +76,62 @@ func tweetChips(lang string, d recordDetails) []string {
 	return chips
 }
 
-// mediaBlocks は写真・動画のブロックを作る。写真は ZIP から読んで埋め込み、外（twimg.com）へは取りに行かない。
-func mediaBlocks(lang string, d recordDetails, fold bool) []chatview.Block {
-	var blocks []chatview.Block
-	var images []chatview.Image
+// videoTypes は動画の拡張子と形式。書き出しに入っている動画は、拡張子で見分ける。
+var videoTypes = map[string]string{".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm"}
+
+// mediaBlocks は写真・動画のブロックと、その一覧を作る。中身は本文に入れず、gkill が見せるときに openAttachment で読む。
+// 外（twimg.com）へは取りに行かない。
+func mediaBlocks(lang string, d recordDetails, fold bool) ([]chatview.Block, []sdk.Attachment) {
+	var attachments []sdk.Attachment
+	var images, videos []chatview.Image
 	var others []string
-	videos, remain := 0, int64(maxTotalImageBytes)
+	videoCount := 0
+	archives := mediaArchives{}
+	defer archives.close()
 	for _, media := range d.Media {
 		name := path.Base(media.Entry)
-		switch strings.ToLower(path.Ext(name)) {
-		case ".mp4", ".mov", ".m4v", ".webm":
-			videos++
-			continue
+		mime, isVideo := videoTypes[strings.ToLower(path.Ext(name))]
+		if isVideo {
+			videoCount++
 		}
-		limit := min(maxImageBytes, remain)
-		if media.Size > limit {
-			others = append(others, tr(lang, "RECORD_IMAGE_TOO_LARGE", "name", name))
-			continue
-		}
-		data, err := readMedia(media, limit)
+		head, size, err := readMediaHead(archives, media)
 		if err != nil {
 			sdk.LogWarn("%s: read media: %v", appName, err)
 			others = append(others, tr(lang, "RECORD_IMAGE_UNREADABLE", "name", name))
 			continue
 		}
-		// 拡張子と中身が違うことがあるので、中身で判定する
-		mime := http.DetectContentType(data)
-		if !slices.Contains([]string{"image/png", "image/jpeg", "image/gif", "image/webp"}, mime) {
-			others = append(others, name)
+		if size > sdk.MaxAttachmentBytes {
+			others = append(others, tr(lang, "RECORD_IMAGE_TOO_LARGE", "name", name))
 			continue
 		}
-		remain -= int64(len(data))
-		images = append(images, chatview.Image{
-			DataURI: "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(data),
-			Alt:     name,
-		})
+		view := chatview.Image{AttachmentKey: name, Alt: name}
+		if isVideo {
+			videos = append(videos, view)
+		} else {
+			// 拡張子と中身が違うことがあるので、中身で判定する
+			mime = http.DetectContentType(head)
+			if !slices.Contains([]string{"image/png", "image/jpeg", "image/gif", "image/webp"}, mime) {
+				others = append(others, name)
+				continue
+			}
+			images = append(images, view)
+		}
+		attachments = append(attachments, sdk.Attachment{Key: name, Name: name, MimeType: mime, SizeBytes: size, Folded: fold && !isVideo})
 	}
-	if videos > 0 {
-		blocks = append(blocks, notice(tr(lang, "RECORD_VIDEOS", "count", videos)))
+
+	var blocks []chatview.Block
+	if videoCount > 0 {
+		blocks = append(blocks, notice(tr(lang, "RECORD_VIDEOS", "count", videoCount)))
+	}
+	if len(videos) > 0 {
+		// 再生を押すまで中身は出ないので、折りたたまない
+		blocks = append(blocks, chatview.Block{Kind: chatview.KindVideos, Images: videos})
 	}
 	if others = append(others, d.Files...); len(others) > 0 {
 		blocks = append(blocks, chatview.Block{
 			Kind: chatview.KindFold, Summary: tr(lang, "RECORD_ATTACHMENTS_FOLD", "count", len(others)), Items: others,
 		})
 	}
-	// 写真は最後に置く。大きいので、先に置くと後ろのブロックが chatview の上限で省かれる
 	if len(images) > 0 {
 		block := chatview.Block{Kind: chatview.KindImages, Images: images}
 		if fold {
@@ -133,5 +139,16 @@ func mediaBlocks(lang string, d recordDetails, fold bool) []chatview.Block {
 		}
 		blocks = append(blocks, block)
 	}
-	return blocks
+	return blocks, attachments
+}
+
+// readMediaHead は、形式を見分けるのに要る先頭だけを読む。
+func readMediaHead(archives mediaArchives, media mediaFile) ([]byte, int64, error) {
+	body, size, err := archives.open(media)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer func() { _ = body.Close() }()
+	head, err := io.ReadAll(io.LimitReader(body, 512))
+	return head, size, err
 }

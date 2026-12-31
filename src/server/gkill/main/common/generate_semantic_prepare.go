@@ -199,7 +199,7 @@ func (g *semanticCacheGenerator) fetchPluginContent(ctx context.Context, file re
 	const path = "/api/get_plugin_content_html"
 	response := &req_res.GetPluginContentHTMLResponse{}
 	err := g.client.post(ctx, path, &req_res.GetPluginContentHTMLRequest{
-		SessionID: g.client.SessionID, LocaleName: addTagLocaleName, RepName: file.RepName, KyouID: file.ID, NoCache: true,
+		SessionID: g.client.SessionID, LocaleName: addTagLocaleName, RepName: file.RepName, KyouID: file.ID, NoCache: true, InlineAttachments: true,
 	}, response)
 	if err == nil {
 		err = addTagResponseError(path, response.Errors)

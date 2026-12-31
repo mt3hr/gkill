@@ -544,14 +544,14 @@ Append-Only DAO なので「削除」も INSERT で、`is_deleted` を立てた�
 | `/api/report_semantic_cache_run` | `generate_semantic_cache` が約5秒ごとに、動いていることを知らせる（`run_id`・`is_exclusive`・`is_finished`）。応答の `is_stop_requested` が true なら止まり、`is_another_run_active` が true ならその利用者を飛ばす |
 | `/api/get_related_kyous` | 1つの記録の周辺。意味の近い記録・前後の時間・同じタグ・近い場所・参照を、根拠ごとに分けて返す（[ADR-0127](../adr/0127-drop-concept-clusters.md)） |
 
-## MCP連携（2件 + MCPツール15個）
+## MCP連携（2件 + MCPツール16個）
 
 | パス | 説明 |
 |---|---|
 | `/api/get_kyous_mcp` | MCP経由でのKyouデータ取得（IDFペイロードに`rep_name`/`is_image`等含む）。リクエストの `create_apps` / `update_apps` は「どのアプリが書いたか / 最後に更新したか」の許可リスト（`gkill_kftl` / `gkill_wear` / `gkill_mcp_readwrite` / `urlog_bookmarklet` など。null=フィルタ未使用、非nullの空配列=0件）。応答の各 `kyous[]` には `create_app` / `update_app` が常時載り、絞り込みの結果を応答から検証できる。並び順は `query.sort_type`。省略時以外の並びの `cursor` は、条件が違う検索に渡すと `ERR000475`（400）。`query.semantic_text` があるときは、ほかの絞り込みを済ませた後に意味検索を行い、記録ごとに `semantic_score` / `semantic_rank` / `semantic_matched_field` / `semantic_matched_text`、応答全体に `semantic_search`（状態・モデル・比べた数・未作成の数・実際に使った条件）を付ける（[ADR-0120](../adr/0120-semantic-search-threshold-and-visibility.md)） |
 | `/api/get_rep_infos_mcp` | rep名・rep種別・canonical_rep_types・プラグイン一覧の取得。`rep_infos[].indexed_at` はその rep の索引の最終更新時刻（RFC3339。索引を持つ rep のみ＝現状は IDF）で、**索引が止まっていることを検知できる**（rep に置いただけのファイルは update_cache を通すまで検索に出ず、警告も出ないため）。`attached_data_reps[]`（`{rep_name, data_kind}`。data_kind は tag / text / notification / gpslog）はタグ・テキスト・通知・GPSログの書き込み先 rep の一覧で、「add_tag / add_text がどこへ書かれるか」を書く前に知るためのもの。**`rep_infos` と混ぜてはいけない別リスト** —— `query.reps` へ渡すと Kyou の `rep_name` と一致せず、エラーも出ずに0件になる |
 
-MCPサーバは15個のReadツールを提供する。内訳は固有の14（`gkill_status`, `gkill_get_mcp_help`, `gkill_get_kyous`, `gkill_get_mi_board_list`, `gkill_get_all_tag_names`, `gkill_get_all_rep_names`, `gkill_get_gps_log`, `gkill_get_application_config`, `gkill_get_rep_infos`, `gkill_get_idf_file`, `gkill_get_kyou_history`, `gkill_get_related_kyous`, `gkill_get_skill_list`, `gkill_get_skill`）と、3サーバ共通のプラグインツール1つ（`gkill_get_plugin_list`。`src/server/gkill/mcp/plugin_tools.go` の `PLUGIN_TOOLS` を各サーバの `TOOLS` 配列に展開している）。`gkill_get_idf_file` はバックエンドの `/files/{repName}/{filePath}` エンドポイントをプロキシしてIDFファイルの実データを返す。`gkill_get_kyou_history` は型別の `/api/get_*`（`/api/get_kmemo` 等）が返す histories をそのまま返す ―― 削除済みのバージョンも含むので、`gkill_get_kyous` からは見えなくなった記録を読み返す唯一の経路になる。`gkill_status` はバックエンドを呼び出さずに答えられる部分（サーバ種別・ツール一覧の世代 `schema_revision`・起動時刻）と、`/api/get_application_config` から取る接続先アカウントとビルド情報を返す（届かないときは `gkill_reachable:false`）。スキルの2本（と write / readwrite の `gkill_add_skill` / `gkill_update_skill`）は `/api/get_skill_list`・`/api/get_skill`・`/api/write_skill_file` を呼ぶ（ADR-0634。削除ツールは実装だけで公開していない）。
+MCPサーバは16個のReadツールを提供する。内訳は固有の15（`gkill_status`, `gkill_get_mcp_help`, `gkill_get_kyous`, `gkill_get_mi_board_list`, `gkill_get_all_tag_names`, `gkill_get_all_rep_names`, `gkill_get_gps_log`, `gkill_get_application_config`, `gkill_get_rep_infos`, `gkill_get_idf_file`, `gkill_get_plugin_attachment`, `gkill_get_kyou_history`, `gkill_get_related_kyous`, `gkill_get_skill_list`, `gkill_get_skill`）と、3サーバ共通のプラグインツール1つ（`gkill_get_plugin_list`。`src/server/gkill/mcp/plugin_tools.go` の `PLUGIN_TOOLS` を各サーバの `TOOLS` 配列に展開している）。`gkill_get_idf_file` はバックエンドの `/files/{repName}/{filePath}` エンドポイントをプロキシしてIDFファイルの実データを返す。`gkill_get_kyou_history` は型別の `/api/get_*`（`/api/get_kmemo` 等）が返す histories をそのまま返す ―― 削除済みのバージョンも含むので、`gkill_get_kyous` からは見えなくなった記録を読み返す唯一の経路になる。`gkill_status` はバックエンドを呼び出さずに答えられる部分（サーバ種別・ツール一覧の世代 `schema_revision`・起動時刻）と、`/api/get_application_config` から取る接続先アカウントとビルド情報を返す（届かないときは `gkill_reachable:false`）。スキルの2本（と write / readwrite の `gkill_add_skill` / `gkill_update_skill`）は `/api/get_skill_list`・`/api/get_skill`・`/api/write_skill_file` を呼ぶ（ADR-0634。削除ツールは実装だけで公開していない）。
 
 ## TLS・セキュリティ（1件）
 
@@ -595,9 +595,9 @@ MCPサーバは15個のReadツールを提供する。内訳は固有の14（`gk
 | 項目 | 内容 |
 |---|---|
 | リクエスト型 | `GetPluginContentHTMLRequest` |
-| 主要フィールド | `session_id`, `rep_name`, `kyou_id`, `no_cache`（true なら、サーバが10分覚えている本文を使わず、覚えもしない。`generate_semantic_cache` が使う） |
+| 主要フィールド | `session_id`, `rep_name`, `kyou_id`, `no_cache`（true なら、サーバが10分覚えている本文を使わず、覚えもしない。`generate_semantic_cache` が使う）, `inline_attachments`（true なら、添付の写真を `data:` で埋め込んだ本文を返す。`generate_semantic_cache` が使う） |
 | レスポンス型 | `GetPluginContentHTMLResponse` |
-| レスポンスフィールド | `html` — iframe srcdoc に直接セット |
+| レスポンスフィールド | `html` — iframe srcdoc に直接セット。`attachments` — 本文に付いた写真・動画の一覧（中身は `/plugin_attachments/`） |
 | PWAキャッシュキー | `/cache/api/plugin_content_html/{kyou_id}` |
 | 備考 | キャッシュ識別子に `kyou_id` を使用（他エンドポイントの `id` / `target_id` とは命名が異なる）。MCPも `gkill_get_kyous` に `include_plugin_content:true` が渡されたときにこのエンドポイントを呼び出し、デフォルトでHTMLをプレーンテキストに変換して各プラグインペイロードの `content_text` に埋め込む |
 
@@ -654,6 +654,7 @@ MCPサーバは15個のReadツールを提供する。内訳は固有の14（`gk
 |---|---|---|
 | `/files/*` | GET | アップロードファイル配信。**cookie**（`gkill_session_id`）で認証する |
 | `/zip_cache/*` | GET | ZIP展開済みファイル配信。`/api/browse_zip_contents` で展開されたファイルを配信する。ルータ上は `wrapNoAuth` で、認証はハンドラ内の cookie で行う。**配信の起点はセッションから引いた利用者のディレクトリ `$HOME/gkill/caches/zip_cache/{user_id}/` に固定**され、利用者IDはURLに現れないため他人のディレクトリを指定できない。rep名は利用者間で重複しうるので、rep名の確認ではなくディレクトリの分離で防いでいる |
+| `/plugin_attachments/` | GET | プラグインの記録に付いた写真・動画の配信（`rep_name`・`kyou_id`・`key`）。**cookie**（`gkill_session_id`）だけで認証し、共有 ID では読めない。無ければ 404、256MiB（コードの定数）を超えると 413（[ADR-0328](../adr/0328-plugin-attachments-over-stdio.md)） |
 | `/serviceWorker.js` | GET | PWA Service Worker 配信 |
 | `/resources/manual/*` | GET | HTMLマニュアル配信（7言語）。`filterLocalOnly` によるアクセス制御付き |
 | `/` | GET | Vue SPA（embed された index.html）。`router.Path("/")` として個別登録 |

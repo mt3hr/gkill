@@ -8,6 +8,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 )
 
 // 2回目以降はプラグインへ問い合わせずキャッシュから返す。
@@ -16,18 +18,18 @@ func TestPluginContentHTMLCacheServesFromCache(t *testing.T) {
 	key := pluginContentHTMLCacheKey("user", "rep", "kyou")
 
 	var calls atomic.Int64
-	fetch := func(ctx context.Context) (string, error) {
+	fetch := func(ctx context.Context) (reps.PluginContent, error) {
 		calls.Add(1)
-		return "<p>html</p>", nil
+		return reps.PluginContent{HTML: "<p>html</p>"}, nil
 	}
 
 	for range 5 {
-		html, err := cache.GetOrFetch(context.Background(), key, fetch)
+		content, err := cache.GetOrFetch(context.Background(), key, fetch)
 		if err != nil {
 			t.Fatalf("GetOrFetch() error: %v", err)
 		}
-		if html != "<p>html</p>" {
-			t.Fatalf("html = %q, want %q", html, "<p>html</p>")
+		if content.HTML != "<p>html</p>" {
+			t.Fatalf("html = %q, want %q", content.HTML, "<p>html</p>")
 		}
 	}
 
@@ -49,14 +51,14 @@ func TestPluginContentHTMLCacheCollapsesConcurrentRequests(t *testing.T) {
 	// 全員が揃うまで問い合わせを終わらせないことで、
 	// 「先行の1本が終わってから後続が来た」せいで2回走るのを防ぐ。
 	var arrived atomic.Int64
-	fetch := func(ctx context.Context) (string, error) {
+	fetch := func(ctx context.Context) (reps.PluginContent, error) {
 		calls.Add(1)
 		for arrived.Load() < n {
 			time.Sleep(time.Millisecond)
 		}
 		// 全員が揃ってから、待ち手として登録されるまでの猶予を置く
 		time.Sleep(50 * time.Millisecond)
-		return "<p>html</p>", nil
+		return reps.PluginContent{HTML: "<p>html</p>"}, nil
 	}
 
 	var wg sync.WaitGroup
@@ -64,13 +66,13 @@ func TestPluginContentHTMLCacheCollapsesConcurrentRequests(t *testing.T) {
 	for range n {
 		wg.Go(func() {
 			arrived.Add(1)
-			html, err := cache.GetOrFetch(context.Background(), key, fetch)
+			content, err := cache.GetOrFetch(context.Background(), key, fetch)
 			if err != nil {
 				errs <- err
 				return
 			}
-			if html != "<p>html</p>" {
-				errs <- fmt.Errorf("html = %q", html)
+			if content.HTML != "<p>html</p>" {
+				errs <- fmt.Errorf("html = %q", content.HTML)
 			}
 		})
 	}
@@ -94,9 +96,9 @@ func TestPluginContentHTMLCacheRespectsCallerCancel(t *testing.T) {
 
 	release := make(chan struct{})
 	t.Cleanup(func() { close(release) })
-	fetch := func(ctx context.Context) (string, error) {
+	fetch := func(ctx context.Context) (reps.PluginContent, error) {
 		<-release
-		return "<p>html</p>", nil
+		return reps.PluginContent{HTML: "<p>html</p>"}, nil
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
@@ -124,9 +126,9 @@ func TestPluginContentHTMLCacheDoesNotCacheErrors(t *testing.T) {
 	key := pluginContentHTMLCacheKey("user", "rep", "kyou")
 
 	var calls atomic.Int64
-	fetch := func(ctx context.Context) (string, error) {
+	fetch := func(ctx context.Context) (reps.PluginContent, error) {
 		calls.Add(1)
-		return "", errors.New("plugin error")
+		return reps.PluginContent{HTML: ""}, errors.New("plugin error")
 	}
 
 	for range 3 {
@@ -147,9 +149,9 @@ func TestPluginContentHTMLCacheInvalidateUser(t *testing.T) {
 	otherKey := pluginContentHTMLCacheKey("other_user", "rep", "kyou")
 
 	var calls atomic.Int64
-	fetch := func(ctx context.Context) (string, error) {
+	fetch := func(ctx context.Context) (reps.PluginContent, error) {
 		calls.Add(1)
-		return "<p>html</p>", nil
+		return reps.PluginContent{HTML: "<p>html</p>"}, nil
 	}
 
 	if _, err := cache.GetOrFetch(context.Background(), targetKey, fetch); err != nil {
@@ -180,7 +182,9 @@ func TestPluginContentHTMLCacheInvalidateUser(t *testing.T) {
 func TestPluginContentHTMLCacheEvictsOldestOverLimit(t *testing.T) {
 	cache := newPluginContentHTMLCache()
 
-	fetch := func(ctx context.Context) (string, error) { return "<p>html</p>", nil }
+	fetch := func(ctx context.Context) (reps.PluginContent, error) {
+		return reps.PluginContent{HTML: "<p>html</p>"}, nil
+	}
 
 	for i := range pluginContentHTMLCacheMaxEntries + 10 {
 		key := pluginContentHTMLCacheKey("user", "rep", fmt.Sprintf("kyou-%d", i))

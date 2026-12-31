@@ -88,13 +88,14 @@ func TestAPIRoutes_Validate(t *testing.T) {
 //
 // **失敗したら、ハンドラを書いたのに表へ足していない（実行時 404）か、
 // 表の行を消したのにハンドラが残っている。** 表に載せないハンドラは
-// PathPrefix 配信の2本だけ（免除リスト）。
+// PathPrefix 配信の3本だけ（免除リスト）。
 func TestAPIRoutes_EveryHandlerIsRouted(t *testing.T) {
-	// serve.go が PathPrefix("/files/") / PathPrefix("/zip_cache/") で直接登録する配信系。
+	// serve.go が PathPrefix("/files/") / PathPrefix("/zip_cache/") / PathPrefix("/plugin_attachments/") で直接登録する配信系。
 	// 完全一致のパスを持たないので表には載らない。
 	notInTable := map[string]bool{
-		"HandleFileServe":         true,
-		"HandleZipCacheFileServe": true,
+		"HandleFileServe":             true,
+		"HandleZipCacheFileServe":     true,
+		"HandlePluginAttachmentServe": true,
 	}
 
 	g := &GkillServerAPI{}

@@ -381,3 +381,10 @@
 {"name":"kyous: unknown key in a condition","requests":[]}
 {"name":"kyous: outer-only key in a condition","requests":[]}
 {"name":"kyous: empty or","requests":[]}
+{"name":"plugin attachment: photo","requests":[]}
+{"name":"plugin attachment: video","requests":[]}
+{"name":"plugin attachment: too large","requests":[]}
+{"name":"plugin attachment: unknown key","requests":[]}
+{"name":"plugin attachment: entry without attachments","requests":[]}
+{"name":"plugin attachment: missing key","requests":[]}
+{"name":"plugin attachment: unknown argument","requests":[]}

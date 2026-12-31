@@ -44,6 +44,7 @@ Go `testing` パッケージ
 | `account_flag_preserved_test.go` | 製品コードで `account.Account{...}` を項目ごとに組み直している箇所がすべて `AllowPasswordlessLocalLogin` を書いていることのソーススキャン（1テスト）。書き忘れると、パスワードの再発行・設定や有効・無効の切り替えのたびに、エラーも出ずにフラグが消える |
 | `get_device_cache_test.go` | デバイス名キャッシュ（`sync.Once` による `GetAllServerConfigs` 呼び出し削減）の検証 |
 | `plugin_content_html_cache_test.go` | プラグイン本文HTMLキャッシュ（TTL・件数上限・singleflight による同時要求の集約）の検証 |
+| `plugin_attachments_test.go` | プラグインの写真・動画（ADR-0328）。実際に起動したプラグインから分けて受け取った中身が元どおりになること、認証（403 / 401）と無いもの（404）、形式の判定とダウンロード扱い、途中で失敗・変化した中身をつなぎ合わせないこと、本文への埋め込み、HTML 出力 |
 | `utils_ssrf_test.go` | `httpGetBase64Data` の SSRF 対策（スキーム制限、内部アドレス拒否、サイズ上限、タイムアウト） |
 | `get_kyous_tag_filter_test.go` | タグ絞り込み（AND / 「タグ無し」仮想タグ、強制非表示タグを2経路のどちらで取っても同じ結果になること） |
 | `get_kyous_rep_filter_test.go` | rep名での絞り込みを**キャッシュ有無の両方**で。`UpdateCache` の**前後で2回**見るのが要点で、追加直後はキャッシュ表の `REP_NAME` が空のため「空の行は残す」分岐で全部残り、そこだけでは許可リスト側の分岐を一度も検証できない |

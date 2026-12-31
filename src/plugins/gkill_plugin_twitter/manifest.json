@@ -6,6 +6,6 @@
   "data_type": "urlog",
   "rep_name": "Twitter",
   "executable": "gkill_plugin_twitter",
-  "min_gkill_version": "1.1.15",
+  "min_gkill_version": "1.1.16",
   "provides": ["urlog", "tag"]
 }

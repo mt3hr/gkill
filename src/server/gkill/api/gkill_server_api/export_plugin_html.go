@@ -73,17 +73,18 @@ func (g *GkillServerAPI) collectExportPluginHTML(ctx context.Context, request *r
 		// 本文の取得はハンドラと同じ経路を通る（キャッシュも共有する）。
 		// ここで独自に問い合わせると、同じプラグインへ2系統から投げることになる
 		cacheKey := pluginContentHTMLCacheKey(userID, kyou.RepName, kyou.ID)
-		html, err := g.pluginContentHTMLCacheOf().GetOrFetch(ctx, cacheKey, fetchPluginContentHTML(pluginRepo, kyou.ID))
+		content, err := g.pluginContentHTMLCacheOf().GetOrFetch(ctx, cacheKey, fetchPluginContentHTML(pluginRepo, kyou.ID))
 		if err != nil {
 			// プラグインが止まっていることもある。画面は出るので警告を出す
 			slog.Log(ctx, gkill_log.Warn, "error at get plugin content html for export", "rep_name", kyou.RepName, "id", kyou.ID, "error", fmt.Sprintf("%q", err))
 			failed++
 			continue
 		}
-		if html == "" {
+		if content.HTML == "" {
 			continue
 		}
-		payload.PluginHTML[key] = html
+		// 出力したファイルからは gkill へ取りに行けないので、写真を本文へ埋め込む。動画は名前だけになる
+		payload.PluginHTML[key] = inlinePluginAttachments(ctx, pluginRepo, kyou.ID, content)
 	}
 
 	if dropped != 0 {

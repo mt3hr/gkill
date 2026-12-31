@@ -44,3 +44,16 @@ func TestImagesRejectAnythingButEmbeddedImages(t *testing.T) {
 		}
 	}
 }
+
+// 添付は、src を書かずにキーだけを書く。キーと名前は属性を閉じられないこと。動画に data: は使えない。
+func TestAttachmentsAreWrittenAsKeys(t *testing.T) {
+	attachment := []Image{{AttachmentKey: `a"b.jpg`, Alt: `c"d`, DataURI: testPNG}}
+	html := renderImages(Block{Images: attachment})
+	if !strings.Contains(html, `<img `) || !strings.Contains(html, `data-gkill-attachment="a&#34;b.jpg" alt="c&#34;d"`) || strings.Contains(html, "src=") {
+		t.Errorf("画像の添付:\n%s", html)
+	}
+	html = Render(Message{Lang: "ja", Role: RoleHuman, Body: []Block{{Kind: KindVideos, Images: append(attachment, Image{DataURI: testPNG, Alt: "sample.png"})}}})
+	if strings.Count(html, "<video ") != 1 || !strings.Contains(html, `data-gkill-attachment="a&#34;b.jpg" title="c&#34;d"`) || strings.Contains(html, "<img") {
+		t.Errorf("動画の添付:\n%s", html[strings.Index(html, "<body>"):])
+	}
+}

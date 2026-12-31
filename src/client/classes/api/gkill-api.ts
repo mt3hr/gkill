@@ -2652,6 +2652,26 @@ export class GkillAPI {
                 return response
         }
 
+        /**
+         * プラグインの記録に付いた写真・動画の中身を取る。取れなければ null（理由はコンソールに出す）。
+         *
+         * /files/ と同じくファイルをそのまま返す経路なので、errors の配列は無い。認証は Cookie で行われる。
+         */
+        async get_plugin_attachment(rep_name: string, kyou_id: string, key: string): Promise<Blob | null> {
+                const query = new URLSearchParams({ rep_name: rep_name, kyou_id: kyou_id, key: key })
+                try {
+                        const res = await fetch('/plugin_attachments/?' + query.toString())
+                        if (res.ok) {
+                                // 途中で切れた応答は、ここで例外になる（Content-Length と合わない）
+                                return await res.blob()
+                        }
+                        console.warn('[GkillAPI] plugin attachment:', res.status)
+                } catch (e: unknown) {
+                        console.warn('[GkillAPI] plugin attachment:', e)
+                }
+                return null
+        }
+
         async get_plugin_config_html(req: GetPluginConfigHTMLRequest): Promise<GetPluginConfigHTMLResponse> {
                 const res = await this.gkill_fetch(this.get_plugin_config_html_address, {
                         'method': this.get_plugin_config_html_method,
@@ -4379,6 +4399,14 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
                 const res = new GetPluginContentHTMLResponse()
                 res.html = this.plugin_html.get(GkillAPIForExportedKyou.plugin_html_key(req.rep_name, req.kyou_id)) ?? ''
                 return res
+        }
+
+        /**
+         * 出力 HTML は通信をしない。写真は出力するときに本文へ埋め込んであるので、
+         * ここへ来るのは埋め込まなかったもの（動画・大きな写真）だけ。
+         */
+        async get_plugin_attachment(_rep_name: string, _kyou_id: string, _key: string): Promise<Blob | null> {
+                return null
         }
 
         /**

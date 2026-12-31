@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -129,25 +130,87 @@ func sourceSignature(config pluginConfig, entries []sdk.SourceEntry) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// readMedia は ZIP の中の写真を1枚読む。limit を超えるものはエラーにする。
+// mediaArchives は、写真・動画の入った ZIP を開いておく場所。1件の本文を作る間だけ使い、必ず close する。
 //
 // ZIP は開いたままにしない（Windows では、開いている間は利用者が ZIP を差し替えられない）。
-func readMedia(media mediaFile, limit int64) ([]byte, error) {
-	reader, err := zip.OpenReader(media.Archive)
-	if err != nil {
-		return nil, fmt.Errorf("error at open zip: %w", err)
+type mediaArchives map[string]*zip.ReadCloser
+
+func (m mediaArchives) close() {
+	for _, reader := range m {
+		_ = reader.Close()
 	}
-	defer func() { _ = reader.Close() }()
+}
+
+// open は ZIP の中の写真・動画を開き、全体の大きさも返す。
+func (m mediaArchives) open(media mediaFile) (io.ReadCloser, int64, error) {
+	reader, isOpen := m[media.Archive]
+	if !isOpen {
+		opened, err := zip.OpenReader(media.Archive)
+		if err != nil {
+			return nil, 0, fmt.Errorf("error at open zip: %w", err)
+		}
+		reader = opened
+		m[media.Archive] = reader
+	}
 	for _, file := range reader.File {
 		if sdk.DecodeZipEntryName(file) != media.Entry {
 			continue
 		}
+		size := int64(file.UncompressedSize64)
+		if file.Method == zip.Store {
+			// 圧縮されていなければ途中から読める。大きな動画を分けて渡すとき、毎回先頭から読み直さずに済む
+			if raw, err := file.OpenRaw(); err == nil {
+				if seeker, ok := raw.(io.ReadSeeker); ok {
+					return struct {
+						io.ReadSeeker
+						io.Closer
+					}{seeker, io.NopCloser(nil)}, size, nil
+				}
+			}
+		}
 		body, err := file.Open()
 		if err != nil {
-			return nil, fmt.Errorf("error at open zip entry: %w", err)
+			return nil, 0, fmt.Errorf("error at open zip entry: %w", err)
 		}
-		defer func() { _ = body.Close() }()
-		return sdk.ReadAllLimited(body, limit)
+		return body, size, nil
 	}
-	return nil, fmt.Errorf("zip entry is not found")
+	return nil, 0, fmt.Errorf("zip entry is not found")
 }
+
+// openAttachment は記録に付いた写真・動画を1つ開く。閉じると ZIP も閉じる。
+//
+// key は記録が持つ一覧から探すだけで、ZIP の中のパスとしては使わない。
+// そのまま使うと、同じ ZIP にあるメールアドレスや電話番号のファイルまで読めてしまう。
+func openAttachment(r record, key string) (sdk.AttachmentBody, error) {
+	for _, media := range r.Details.Media {
+		if path.Base(media.Entry) != key {
+			continue
+		}
+		archives := mediaArchives{}
+		body, size, err := archives.open(media)
+		if err != nil {
+			archives.close()
+			return sdk.AttachmentBody{}, err
+		}
+		closer := closerFunc(func() error {
+			err := body.Close()
+			archives.close()
+			return err
+		})
+		if seeker, ok := body.(io.ReadSeeker); ok {
+			return sdk.AttachmentBody{Body: struct {
+				io.ReadSeeker
+				io.Closer
+			}{seeker, closer}, SizeBytes: size}, nil
+		}
+		return sdk.AttachmentBody{Body: struct {
+			io.Reader
+			io.Closer
+		}{body, closer}, SizeBytes: size}, nil
+	}
+	return sdk.AttachmentBody{}, sdk.ErrAttachmentNotFound
+}
+
+type closerFunc func() error
+
+func (f closerFunc) Close() error { return f() }

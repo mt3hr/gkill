@@ -71,6 +71,10 @@ const (
 	// ロケーション履歴の全件書き出しは数百万点になることがあり、
 	// 際限なく受け取るとgkillのヒープを使い切る。
 	maxPluginGPSLogPoints = 2000000
+
+	// PluginAttachmentChunkBytes は get_attachment 1回で受け取る大きさの上限。
+	// base64 にすると 4/3 倍になる。1応答の上限（32MiB）より十分小さくし、1回の呼び出しが順番待ちを長くしないようにする。
+	PluginAttachmentChunkBytes = 4 << 20
 )
 
 // ErrPluginBusy はプラグインの実行スロットが空かずに待ちきれなかったことを表す。
@@ -81,6 +85,9 @@ var ErrPluginBusy error = &message.ReasonError{Msg: "plugin is busy", Reason: me
 // ErrPluginReturnedErrors は、プラグインが応答の Errors 欄（アプリケーションエラー）を
 // 返したことを表す判定用の特別な値。プロセス自体は健全なので、この場合はプロセスを終了させず・再送しない。
 var ErrPluginReturnedErrors error = &message.ReasonError{Msg: "plugin returned application errors", Reason: message.ReasonPluginError}
+
+// ErrPluginAttachmentNotFound は、記録に、頼んだキーの添付が無いことを表す。
+var ErrPluginAttachmentNotFound = errors.New("plugin attachment is not found")
 
 // pluginRepositoryImpl は PluginRepository インターフェースの実装。
 // プラグインバイナリをサブプロセスとして起動し、stdio 改行区切りJSONで通信する。
@@ -878,7 +885,7 @@ func (p *pluginRepositoryImpl) GetPluginDir() string {
 	return p.pluginDir
 }
 
-func (p *pluginRepositoryImpl) GetContentHTML(ctx context.Context, kyouID string) (string, error) {
+func (p *pluginRepositoryImpl) GetContent(ctx context.Context, kyouID string) (PluginContent, error) {
 	req := gkill_plugin.PluginRequest{
 		ID:      uuid.New().String(),
 		Command: "get_content_html",
@@ -886,9 +893,26 @@ func (p *pluginRepositoryImpl) GetContentHTML(ctx context.Context, kyouID string
 	}
 	resp, err := p.callCommand(ctx, req)
 	if err != nil {
-		return "", err
+		return PluginContent{}, err
 	}
-	return resp.HTML, nil
+	return PluginContent{HTML: resp.HTML, Attachments: resp.Attachments}, nil
+}
+
+// GetAttachmentChunk の仕様は PluginRepository.GetAttachmentChunk を参照。
+func (p *pluginRepositoryImpl) GetAttachmentChunk(ctx context.Context, kyouID string, key string, offset int64) (*gkill_plugin.PluginAttachmentChunk, error) {
+	resp, err := p.callCommand(ctx, gkill_plugin.PluginRequest{
+		ID:              uuid.New().String(),
+		Command:         "get_attachment",
+		KyouID:          kyouID,
+		AttachmentQuery: &gkill_plugin.PluginAttachmentQuery{Key: key, Offset: offset, Limit: PluginAttachmentChunkBytes},
+	})
+	if err != nil {
+		return nil, err
+	}
+	if resp.Attachment == nil {
+		return nil, fmt.Errorf("plugin %s: %w", p.manifest.Name, ErrPluginAttachmentNotFound)
+	}
+	return resp.Attachment, nil
 }
 
 func (p *pluginRepositoryImpl) GetConfigHTML(ctx context.Context) (string, error) {

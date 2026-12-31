@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"html"
@@ -23,6 +24,15 @@ type pluginRequest struct {
 	KyouID      string             `json:"kyou_id,omitempty"`
 	FormData    map[string]string  `json:"form_data,omitempty"`
 	GPSLogQuery *pluginGPSLogQuery `json:"gps_log_query,omitempty"`
+
+	AttachmentQuery *pluginAttachmentQuery `json:"attachment_query,omitempty"`
+}
+
+// pluginAttachmentQuery はget_attachmentコマンドの取得条件。
+type pluginAttachmentQuery struct {
+	Key    string `json:"key"`
+	Offset int64  `json:"offset"`
+	Limit  int64  `json:"limit"`
 }
 
 // pluginGPSLogQuery はget_gps_logsコマンドの取得条件。
@@ -70,6 +80,10 @@ type pluginResponse struct {
 	GPSLogs        []GPSLog  `json:"gps_logs,omitempty"`
 	HasMoreGPSLogs bool      `json:"has_more_gps_logs,omitempty"`
 	Errors         []string  `json:"errors,omitempty"`
+
+	Attachments []Attachment `json:"attachments,omitempty"`
+	// Attachment が無い応答は「その記録にそのキーの添付は無い」と読まれる。
+	Attachment *pluginAttachmentChunk `json:"attachment,omitempty"`
 }
 
 // pluginGPSLogQueryToQuery はプロトコル上の取得条件を公開型に変換する。
@@ -364,6 +378,14 @@ func dispatch(h Handler, cfg *Config, pluginDir, userID string, req pluginReques
 		return fail("get_kyou not implemented")
 
 	case "get_content_html":
+		if h.GetContent != nil {
+			content, err := h.GetContent(newCtx(userID), req.KyouID, *cfg)
+			if err != nil {
+				return fail(err.Error())
+			}
+			_ = encoder.Encode(pluginResponse{ID: req.ID, HTML: content.HTML, Attachments: content.Attachments})
+			return dispatchResult{count: len(content.Attachments)}
+		}
 		if h.GetContentHTML != nil {
 			html, err := h.GetContentHTML(newCtx(userID), req.KyouID, *cfg)
 			if err != nil {
@@ -378,6 +400,21 @@ func dispatch(h Handler, cfg *Config, pluginDir, userID string, req pluginReques
 		resp := pluginResponse{ID: req.ID, HTML: html}
 		_ = encoder.Encode(resp)
 		return dispatchResult{}
+
+	case "get_attachment":
+		if h.OpenAttachment == nil || req.AttachmentQuery == nil {
+			return fail("get_attachment not implemented")
+		}
+		chunk, err := readAttachmentChunk(newCtx(userID), h, req.KyouID, *req.AttachmentQuery, *cfg)
+		if errors.Is(err, ErrAttachmentNotFound) {
+			_ = encoder.Encode(pluginResponse{ID: req.ID})
+			return dispatchResult{}
+		}
+		if err != nil {
+			return fail(err.Error())
+		}
+		_ = encoder.Encode(pluginResponse{ID: req.ID, Attachment: chunk})
+		return dispatchResult{count: 1}
 
 	case "get_gps_logs":
 		if h.GetGPSLogs == nil {

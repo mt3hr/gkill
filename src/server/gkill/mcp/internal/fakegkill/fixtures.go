@@ -30,6 +30,16 @@ var pluginContentHTML = map[string]string{
 	"plug-2": `<html><body><p>` + longParagraph + `</p></body></html>`,
 }
 
+// pluginAttachments は get_plugin_content_html の attachments（kyou_id ごと。無い記録には欄ごと付けない）。
+var pluginAttachments = map[string]string{
+	"plug-2": `[
+{"key":"photo 1.png","name":"写真.png","mime_type":"image/png","size_bytes":15},
+{"key":"hidden.png","name":"hidden.png","mime_type":"image/png","size_bytes":15,"folded":true},
+{"key":"clip.mp4","name":"clip.mp4","mime_type":"video/mp4","size_bytes":1000000},
+{"key":"huge.png","name":"huge.png","mime_type":"image/png","size_bytes":100000000}
+]`,
+}
+
 // longParagraph は 6,000 字超の本文（切り詰めの検査用）。
 const longParagraph = "長い本文です。" + "あいうえおかきくけこさしすせそたちつてとなにぬねの" + "あいうえおかきくけこさしすせそたちつてとなにぬねの" + "あいうえおかきくけこさしすせそたちつてとなにぬねの" + "あいうえおかきくけこさしすせそたちつてとなにぬねの" + "あいうえおかきくけこさしすせそたちつてとなにぬねの" + "あいうえおかきくけこさしすせそたちつてとなにぬねの" + "あいうえおかきくけこさしすせそたちつてとなにぬねの" + "あいうえおかきくけこさしすせそたちつてとなにぬねの" + "あいうえおかきくけこさしすせそたちつてとなにぬねの" + "あいうえおかきくけこさしすせそたちつてとなにぬねの" + "あいうえおかきくけこさしすせそたちつてとなにぬねの" + "あいうえおかきくけこさしすせそたちつてとなにぬねの" + "あいうえおかきくけこさしすせそたちつてとなにぬねの" + "あいうえおかきくけこさしすせそたちつてとなにぬねの" + "あいうえおかきくけこさしすせそたちつてとなにぬねの" + "あいうえおかきくけこさしすせそたちつてとなにぬねの" + "あいうえおかきくけこさしすせそたちつてとなにぬねの" + "あいうえおかきくけこさしすせそたちつてとなにぬねの" + "あいうえおかきくけこさしすせそたちつてとなにぬねの" + "あいうえおかきくけこさしすせそたちつてとなにぬねの"
 

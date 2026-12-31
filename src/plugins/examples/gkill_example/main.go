@@ -12,13 +12,30 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
+	"io"
 	"strings"
 	"time"
 
 	sdk "github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
+
+// samplePNG は添付の見本の画像（青い四角）。
+var samplePNG = func() []byte {
+	picture := image.NewRGBA(image.Rect(0, 0, 64, 64))
+	draw.Draw(picture, picture.Bounds(), image.NewUniform(color.RGBA{R: 0x33, G: 0x77, B: 0xcc, A: 0xff}), image.Point{}, draw.Src)
+	buffer := bytes.Buffer{}
+	if err := png.Encode(&buffer, picture); err != nil {
+		panic(err)
+	}
+	return buffer.Bytes()
+}()
 
 func main() {
 	sdk.Run(sdk.Handler{
@@ -92,7 +109,11 @@ func main() {
 			return filtered, nil
 		},
 
-		GetContentHTML: func(ctx context.Context, kyouID string, cfg sdk.Config) (string, error) {
+		// 本文と、本文が使う写真・動画（添付）の一覧を返す。添付が無ければ、HTML だけを返す GetContentHTML でもよい。
+		//
+		// 本文に <img src="URL"> と書いても、本文は権限を絞った iframe で表示されるので gkill の中の URL は読めない。
+		// data-gkill-attachment="キー" と書くと、見える位置に来たときに gkill が OpenAttachment から読んで表示する。
+		GetContent: func(ctx context.Context, kyouID string, cfg sdk.Config) (sdk.Content, error) {
 			msg := cfg.Get("message", "Hello from gkill_example plugin!")
 			html := fmt.Sprintf(`<!DOCTYPE html>
 <html>
@@ -111,11 +132,23 @@ func main() {
   <div class="card">
     <div class="id">ID: %s</div>
     <div class="content">%s</div>
+    <img data-gkill-attachment="sample.png" alt="sample.png" width="64" height="64">
     <div class="tag">サンプル</div>
   </div>
 </body>
 </html>`, kyouID, msg)
-			return html, nil
+			return sdk.Content{HTML: html, Attachments: []sdk.Attachment{
+				{Key: "sample.png", Name: "sample.png", MimeType: "image/png", SizeBytes: int64(len(samplePNG))},
+			}}, nil
+		},
+
+		// 添付を開く。大きなファイルでも全部をメモリに読まず、読み込み元を返せばよい（分けて送るのも閉じるのも SDK がする）。
+		// key は必ずその記録の添付の一覧から探す。ファイルのパスとして使うと、見せるつもりの無いファイルまで読めてしまう。
+		OpenAttachment: func(ctx context.Context, kyouID string, key string, cfg sdk.Config) (sdk.AttachmentBody, error) {
+			if key != "sample.png" {
+				return sdk.AttachmentBody{}, sdk.ErrAttachmentNotFound
+			}
+			return sdk.AttachmentBody{Body: io.NopCloser(bytes.NewReader(samplePNG)), SizeBytes: int64(len(samplePNG))}, nil
 		},
 
 		GetConfigHTML: func(ctx context.Context, cfg sdk.Config) (string, error) {

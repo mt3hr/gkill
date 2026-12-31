@@ -151,7 +151,7 @@ src/server/
     │   ├── gkill_plugin/           # プラグインプロトコル型
     │   │   ├── plugin_manifest.go  # PluginManifest（10フィールド）
     │   │   └── plugin_protocol.go  # PluginRequest / PluginResponse / PluginKyou
-    │   └── gkill_server_api/       # HTTPハンドラ層（248ファイル）
+    │   └── gkill_server_api/       # HTTPハンドラ層（250ファイル）
     │       ├── serve.go            # HTTPサーバー起動・停止
     │       ├── close.go            # サーバー終了処理
     │       ├── gkill_server_api_address.go  # ルート表（111エンドポイント: 110 POST + 1 GET。パス・メソッド・認証区分・ハンドラの定義元）
@@ -294,9 +294,9 @@ AI連携用のMCP（Model Context Protocol）サーバーです。`gkill_server 
 
 ```
 src/server/gkill/mcp/
-├── server_read.go             # Read専用MCPサーバー（15ツール = 固有14 + プラグイン1、port 8808）
+├── server_read.go             # Read専用MCPサーバー（16ツール = 固有15 + プラグイン1、port 8808）
 ├── server_write.go            # Write専用MCPサーバー（41ツール = 固有40 + プラグイン1、port 8809）
-├── server_readwrite.go        # Read/Write統合MCPサーバー（46ツール = 固有45 + プラグイン1、port 8810）
+├── server_readwrite.go        # Read/Write統合MCPサーバー（47ツール = 固有46 + プラグイン1、port 8810）
 ├── bootstrap.go               # 起動ブロック（Start。stdio / http の選択、server_start ログ）
 ├── config.go                  # 設定ファイル gkill_mcp.json の生成・読み込み・優先順位
 ├── jsonobj/                   # 順序つき JSON（JSON.stringify 互換のシリアライズ。応答のバイト一致のため）

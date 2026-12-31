@@ -568,6 +568,7 @@ SDK 自身は `plugin start` / `plugin stop` / `build cache` を Info で、1コ
 | `find_kyous` | gkill → plugin | 検索条件付きで Kyou 一覧を返す |
 | `get_kyou` | gkill → plugin | ID 指定で 1 件返す |
 | `get_content_html` | gkill → plugin | Kyou 詳細表示用 HTML を返す |
+| `get_attachment` | gkill → plugin | 本文に付いた写真・動画の中身を、位置と大きさの指定で一部分ずつ返す（SDK は `Handler.OpenAttachment`。[ADR-0328](../../documents/adr/0328-plugin-attachments-over-stdio.md)） |
 | `get_gps_logs` | gkill → plugin | 指定期間の位置情報（GPSLog）を返す（`provides` に `gpslog` を持つプラグイン向け） |
 | `get_config_html` | gkill → plugin | 設定フォーム HTML を返す |
 | `post_config` | gkill → plugin | フォームデータを受けて設定を保存する |
@@ -744,8 +745,38 @@ GetContentHTML: func(ctx context.Context, kyouID string, cfg sdk.Config) (string
 },
 ```
 
-postMessage のキーは `gkill_iframe_size` / `gkill_theme` の2つだけ（足すならクライアントと cross-boundary-map §9 も）。
-dblclick の転送はクライアントが本文の末尾に足すので書かない。
+`chatview` が使う postMessage のキーは `gkill_iframe_size` / `gkill_theme` の2つだけ（足すならクライアントと cross-boundary-map §9 も）。
+dblclick の転送と添付の読み込みは、クライアントが本文の末尾に足すので書かない。
+
+### 写真・動画を見せる（添付）
+
+本文に写真や動画を出すときは、`GetContentHTML` の代わりに `GetContent` で本文と添付の一覧を返し、`OpenAttachment` で中身を開く。
+gkill 1.1.16 から使える（manifest の `min_gkill_version` を合わせる）。動く見本は `examples/gkill_example`。
+
+```go
+GetContent: func(ctx context.Context, kyouID string, cfg sdk.Config) (sdk.Content, error) {
+    return sdk.Content{
+        HTML: `<p>旅行の写真</p><img data-gkill-attachment="a.jpg" alt="a.jpg">`,
+        Attachments: []sdk.Attachment{{Key: "a.jpg", Name: "a.jpg", MimeType: "image/jpeg", SizeBytes: size}},
+    }, nil
+},
+OpenAttachment: func(ctx context.Context, kyouID string, key string, cfg sdk.Config) (sdk.AttachmentBody, error) {
+    path, ok := attachmentsOf(kyouID)[key] // key は、必ずその記録の一覧から探す
+    if !ok {
+        return sdk.AttachmentBody{}, sdk.ErrAttachmentNotFound
+    }
+    file, err := os.Open(path)
+    return sdk.AttachmentBody{Body: file, SizeBytes: size}, err
+},
+```
+
+- 写真は `<img data-gkill-attachment="キー" alt="名前">`、動画は `<video data-gkill-attachment="キー" title="名前" controls>`。`chatview` なら `chatview.Image{AttachmentKey: キー, Alt: 名前}` を `KindImages` / `KindVideos` のブロックに入れる
+- **`<img src="/files/…">` のように gkill の URL を書いても表示できない。** 本文は権限を絞った iframe の中にあり、ログインの情報が付かない
+- **渡された `key` をファイルのパスとして使わない。** 見せるつもりの無いファイルまで読めてしまう
+- 写真は見える位置に来たとき、動画は再生を押したときに読まれる。表示できるのは png / jpeg / gif / webp と mp4 / webm / quicktime、1つ 256MiB まで（コードの定数）
+- `Body` が `io.Seeker` なら、大きなファイルを途中から読める。そうでなければ、SDK が毎回先頭から読み飛ばす
+- 利用者が開くまで見えない所に置いた添付は、`Folded` を true にする（AI に、隠してある写真だと伝わる）
+- 添付の写真は、意味検索・HTML 出力でも使われる（1枚 4MiB・1件で合わせて 8MiB まで。コードの定数）
 
 ### 意味検索の対象になる文字と画像
 
@@ -754,7 +785,7 @@ dblclick の転送はクライアントが本文の末尾に足すので書か�
 
 - 探せるのは、**開いたときに見えている文字だけ**。閉じた `<details>` は `<summary>` だけが対象になる（`<details open>` なら中身も入る）。`hidden` 属性の中・`<script>`・`<style>` は入らない
 - JavaScript で後から出す文字は探せない。探せるようにしたい文は、HTML に書いておく
-- `<img src="data:image/…;base64,…">` で埋め込んだ画像も探せる（閉じた `<details>` の中でもよい）。`https://` などの画像は、取りに行かないので探せない（[ADR-0135](../../documents/adr/0135-search-images-embedded-in-plugin-contents.md)）
+- `<img src="data:image/…;base64,…">` で埋め込んだ画像と、添付の写真も探せる（閉じた `<details>` の中でもよい）。`https://` などの画像は、取りに行かないので探せない（[ADR-0135](../../documents/adr/0135-search-images-embedded-in-plugin-contents.md)）
 - **本文を変えたら `UpdateTime` も変える。** 作り直すのは、更新時刻が変わった記録だけ
 - 組み込みの種類（`kc`・`timeis` など）で返す記録は、画面が HTML を使わないので、この対象にならない。タイトルなどが「記録の文」として探せる
 

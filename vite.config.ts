@@ -318,6 +318,7 @@ export default defineConfig(({ command }) => {
         '/api': api_proxy,
         '/files': api_proxy, // IDFファイル・サムネイル
         '/zip_cache': api_proxy, // ZIP展開キャッシュ
+        '/plugin_attachments': api_proxy, // プラグインの写真・動画
         '/resources/manual': api_proxy, // ヘルプHTML
       },
     },

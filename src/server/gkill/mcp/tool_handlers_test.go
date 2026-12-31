@@ -17,8 +17,8 @@ import (
 // Tool definition presence
 // ---------------------------------------------------------------------------
 func TestReadToolDefinitions(t *testing.T) {
-	t.Run("read server exposes 15 tools (14 read + 1 plugin)", func(t *testing.T) {
-		expectEqual(t, len(ReadTools), 14)
+	t.Run("read server exposes 16 tools (15 read + 1 plugin)", func(t *testing.T) {
+		expectEqual(t, len(ReadTools), 15)
 		expectEqual(t, len(PluginTools), 1)
 	})
 
@@ -36,6 +36,8 @@ func TestReadToolDefinitions(t *testing.T) {
 			"gkill_get_application_config",
 			"gkill_get_rep_infos",
 			"gkill_get_idf_file",
+			// プラグインの写真（ADR-0328）
+			"gkill_get_plugin_attachment",
 			"gkill_get_kyou_history",
 			// 関わりのある記録（ADR-0127）
 			"gkill_get_related_kyous",
