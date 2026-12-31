@@ -24,11 +24,16 @@ import (
 // 管理者でなければ弾きます。
 // この端末でTLSを有効にする設定のときは、証明書ファイルと鍵ファイルが実在しなければエラーにします。
 // 通知用のVAPID鍵が空の設定には、この時点で鍵を生成して埋めます。
-// 応答を書き終えたあと、成功・失敗にかかわらず必ずHTTPサーバをシャットダウンします。
+// 設定を書き込めたときだけ、応答を書き終えたあとにHTTPサーバをシャットダウンします。
 // 待ち受けは common.LaunchGkillServerAPI のループが開き直すので、新しい設定で起動し直されます。
+// 書き込む前に断った要求（管理者でない・JSONの形が違う・証明書が無い）では止めません。
+// 止めると、管理者でない利用者が失敗する要求を送るだけで、全員の接続が切れます。
 func (g *GkillServerAPI) HandleUpdateServerConfigs(w http.ResponseWriter, r *http.Request) {
+	isServerConfigWritten := false
 	defer func() {
-		go g.ShutdownHTTPServer()
+		if isServerConfigWritten {
+			go g.ShutdownHTTPServer()
+		}
 	}()
 	func() {
 		w.Header().Set("Content-Type", "application/json")
@@ -153,6 +158,8 @@ func (g *GkillServerAPI) HandleUpdateServerConfigs(w http.ResponseWriter, r *htt
 			response.Errors = append(response.Errors, gkillError)
 			return
 		}
+		// この先で失敗しても、書き込んだ設定で起動し直す必要がある（DAO も閉じ始めている）
+		isServerConfigWritten = true
 
 		err = g.GkillDAOManager.Close()
 		if err != nil {
