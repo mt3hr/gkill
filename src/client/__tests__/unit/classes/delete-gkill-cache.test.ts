@@ -29,6 +29,7 @@ const mockCachesOpen = vi.fn().mockResolvedValue(mockCache)
 const mockCachesDelete = vi.fn().mockResolvedValue(true)
 
 Object.defineProperty(globalThis, 'caches', {
+  configurable: true,
   value: {
     open: mockCachesOpen,
     delete: mockCachesDelete,
@@ -39,7 +40,12 @@ Object.defineProperty(globalThis, 'caches', {
   writable: true,
 })
 
-import delete_gkill_kyou_cache, { delete_gkill_config_cache } from '@/classes/delete-gkill-cache'
+import delete_gkill_kyou_cache, {
+  delete_gkill_all_tag_names_cache,
+  delete_gkill_attached_datas_cache,
+  delete_gkill_config_cache,
+  delete_gkill_kyou_caches,
+} from '@/classes/delete-gkill-cache'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -98,5 +104,31 @@ describe('delete_gkill_config_cache', () => {
     const firstCallArg = mockCacheDelete.mock.calls[0][0]
     expect(firstCallArg).toBeInstanceOf(Request)
     expect(firstCallArg.url).toContain('/cache/api/application_config')
+  })
+})
+
+// HTTPS でも localhost でもない URL で開いたブラウザには Cache API が無い（変数 caches が定義されない）。
+// 例外にすると、設定のキャッシュを消すログイン画面を開いただけで、エラーが画面に出る
+describe('Cache API が無いブラウザ', () => {
+  const original_caches = Object.getOwnPropertyDescriptor(globalThis, 'caches')!
+
+  beforeEach(() => {
+    Object.defineProperty(globalThis, 'caches', { value: undefined, configurable: true, writable: true })
+  })
+  afterEach(() => {
+    Object.defineProperty(globalThis, 'caches', original_caches)
+  })
+
+  test.each<[string, () => Promise<void>]>([
+    ['1件の Kyou', () => delete_gkill_kyou_cache('test-id')],
+    ['全部の Kyou', () => delete_gkill_kyou_cache(null)],
+    ['複数の Kyou', () => delete_gkill_kyou_caches(['id-a', 'id-b'])],
+    ['設定', () => delete_gkill_config_cache()],
+    ['タグ名一覧', () => delete_gkill_all_tag_names_cache()],
+    ['付随データ', () => delete_gkill_attached_datas_cache('target-id')],
+  ])('%s のキャッシュの削除は何もせずに終わる', async (_name, delete_cache) => {
+    await expect(delete_cache()).resolves.toBeUndefined()
+    expect(mockCachesOpen).not.toHaveBeenCalled()
+    expect(mockCachesDelete).not.toHaveBeenCalled()
   })
 })

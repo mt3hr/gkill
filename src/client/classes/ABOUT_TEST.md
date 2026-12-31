@@ -148,7 +148,7 @@ Vitest
 - **linkify-text**: 本文テキストの URL / 非 URL セグメント分割（末尾約物のトリム、括弧対応、和文区切り）
 - **long-press**: Vue カスタムディレクティブの登録・発火タイミング
 - **save-as**: Blob ダウンロードの処理フロー
-- **delete-gkill-cache**: Service Worker キャッシュのクリア処理
+- **delete-gkill-cache**: Service Worker キャッシュのクリア処理。Cache API の無いブラウザ（HTTPS でも localhost でもない URL で開いたとき）では、例外を出さず何もせずに終わること
 - **markdown-to-html**: Markdown ファイル（.md/.markdown）のリッチ HTML 変換とサニタイズ
 - **mermaid-render**: ```mermaid コードブロックの SVG 描画
 - **use-dialog-history-stack**: ブラウザバックでダイアログ閉じ、フォワードでダイアログ維持、複数ダイアログの順次閉じ、プログラマティック閉じ、Escape閉じ、Branch C/D ロジック

@@ -21,6 +21,13 @@ const kyou_cache_data_types = [
     'plugin_content_html',
 ]
 
+// HTTPS でも localhost でもない URL（LAN 内の別の端末から HTTP で開いたとき）では、ブラウザに Cache API が無い。
+// ServiceWorker も動かないので消す物は無く、何もせずに戻ってよい。
+// 例外にすると、ログイン画面を開いただけで「caches is not defined」というエラーが画面に出る（use-login-page.ts が呼ぶ）
+function has_cache_api(): boolean {
+    return typeof caches !== 'undefined'
+}
+
 /**
  * 複数のIDのKyouキャッシュをまとめて消す。
  *
@@ -30,7 +37,7 @@ const kyou_cache_data_types = [
  * キャッシュは1回だけ開き、削除は全部まとめて待つ。
  */
 export async function delete_gkill_kyou_caches(ids: Array<string>): Promise<void> {
-    if (ids.length === 0) {
+    if (ids.length === 0 || !has_cache_api()) {
         return
     }
     const cache = await caches.open(KYOU_CACHE_NAME)
@@ -44,6 +51,9 @@ export async function delete_gkill_kyou_caches(ids: Array<string>): Promise<void
 }
 
 export default async function delete_gkill_kyou_cache(id: string | null): Promise<void> {
+    if (!has_cache_api()) {
+        return
+    }
     if (!id) {
         // 全消しは削除の完了まで待つ。待たずに返すと、呼び出し元が始めた再取得が
         // 消し終わる前にキャッシュへ書き戻し、その新しい応答ごと消えてしまう
@@ -65,6 +75,9 @@ export default async function delete_gkill_kyou_cache(id: string | null): Promis
 
 
 export async function delete_gkill_config_cache(target_data_types: Array<string> | null = null): Promise<void> {
+    if (!has_cache_api()) {
+        return
+    }
     const data_types = target_data_types ?? [
         'application_config',
         'all_rep_names',
