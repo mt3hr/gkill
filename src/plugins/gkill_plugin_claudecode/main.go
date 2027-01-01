@@ -274,9 +274,10 @@ func main() {
 			rememberConfig(cfg)
 			// 対象から外れたフォルダのターンは、次回のスキャンで
 			// 「消えたファイル」として自動的にキャッシュから削除される。
-			globalBuilder.Kick()
 			return cfg, nil
 		},
+
+		ConfigSaved: globalBuilder.RunNow,
 	})
 }
 

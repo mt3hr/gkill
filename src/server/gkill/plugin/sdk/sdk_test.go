@@ -306,6 +306,39 @@ func TestRunLoop_PostConfigDefaultSavesForm(t *testing.T) {
 	}
 }
 
+// TestRunLoop_ConfigSavedRunsAfterWrite は、ConfigSaved が config.json を書き終えた後に呼ばれることを固定する。
+// 裏の取り込みは config.json を読み直して始まるので、書く前に始めると、保存する前の設定で1周する。
+func TestRunLoop_ConfigSavedRunsAfterWrite(t *testing.T) {
+	request := pluginRequest{ID: "req-1", Command: "post_config", FormData: map[string]string{"source_dirs": "/tmp/logs"}}
+	postConfig := func(_ context.Context, form map[string]string, cfg Config) (Config, error) {
+		return Config{"source_dirs": form["source_dirs"]}, nil
+	}
+	for name, h := range map[string]Handler{"PostConfig あり": {PostConfig: postConfig}, "PostConfig なし": {}} {
+		pluginDir := t.TempDir()
+		seen := []any{}
+		h.ConfigSaved = func() {
+			saved, err := LoadConfig(pluginDir)
+			if err != nil {
+				t.Errorf("%s: config.json を読めない: %v", name, err)
+			}
+			seen = append(seen, saved["source_dirs"])
+		}
+		runLoopWith(t, h, Config{}, pluginDir, request)
+		if !slices.Equal(seen, []any{"/tmp/logs"}) {
+			t.Errorf("%s: ConfigSaved のときの source_dirs = %v, want 書いた後の値が1回", name, seen)
+		}
+	}
+
+	// 保存しなかったときは呼ばない
+	h := Handler{
+		PostConfig:  func(context.Context, map[string]string, Config) (Config, error) { return nil, errors.New("boom") },
+		ConfigSaved: func() { t.Error("保存していないのに呼ばれた") },
+	}
+	if response := runLoopWith(t, h, Config{}, t.TempDir(), request); len(response[0].Errors) == 0 {
+		t.Error("PostConfig のエラーが返っていない")
+	}
+}
+
 // TestRunLoop_UnknownCommand は、未対応のコマンドで異常終了せずに
 // エラーを返して次のリクエストを処理できることを確認する。
 // プロトコル拡張時に古いプラグインがすぐに終了してしまわないための性質。

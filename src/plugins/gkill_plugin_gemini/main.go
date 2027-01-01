@@ -215,9 +215,10 @@ func main() {
 				cfg = sdk.ApplyLanguage(cfg, lang)
 			}
 			rememberConfig(cfg)
-			globalBuilder.Kick()
 			return cfg, nil
 		},
+
+		ConfigSaved: globalBuilder.RunNow,
 	})
 }
 

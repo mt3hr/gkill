@@ -226,9 +226,10 @@ func main() {
 		PostConfig: func(_ context.Context, form map[string]string, cfg sdk.Config) (sdk.Config, error) {
 			cfg = applyForm(cfg, form)
 			rememberConfig(cfg)
-			globalBuilder.Kick()
 			return cfg, nil
 		},
+
+		ConfigSaved: globalBuilder.RunNow,
 	})
 }
 

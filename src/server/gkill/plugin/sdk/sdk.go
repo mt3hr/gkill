@@ -462,6 +462,9 @@ func dispatch(h Handler, cfg *Config, pluginDir, userID string, req pluginReques
 				return fail(err.Error())
 			}
 		}
+		if h.ConfigSaved != nil {
+			h.ConfigSaved()
+		}
 		resp := pluginResponse{ID: req.ID}
 		_ = encoder.Encode(resp)
 		return dispatchResult{}

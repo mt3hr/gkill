@@ -384,7 +384,7 @@ func removedPaths(known map[string]scannedFile, current map[string]struct{}) []s
 // タイトルとプロジェクト名は search_text に埋め込んでいないので、取り込み直しは要らない。
 // 読めなくても取り込みは続ける(Codex の session_index.jsonl と同じ任意扱い)。
 // prepareSources は取り込み元のログを保管先へコピーし、元が消えたファイルはコピーを読ませる（ADR-0324）。
-// コピーできなかったことは警告に出すが、同じ理由を周回ごとに繰り返し出さない（構築は検索のたびに走る）。
+// コピーできなかったことは警告に出すが、同じ理由を周回ごとに繰り返し出さない（構築は何度も繰り返し走る）。
 func (c *cache) prepareSources(pluginDir string, source sdk.ExpandedSource, enabled bool) sdk.ExpandedSource {
 	prepared, report := sdk.PrepareSources(pluginDir, source, enabled, archiveRuleOf)
 	previousError := c.getMeta(sdk.ArchiveMetaError)

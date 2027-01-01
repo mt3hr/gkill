@@ -16,14 +16,14 @@ func TestRunOnceLogsBuildFailureAndSkipsDoneOnError(t *testing.T) {
 	setPluginLogWriterForTest(t, &logs)
 
 	buildCacheFn = func(string, pluginConfig) error { return errors.New("boom") }
-	globalBuilder.runOnce(t.TempDir(), pluginConfig{})
+	runOnce(t.TempDir(), pluginConfig{})
 	if !strings.Contains(logs.String(), "ERROR: gkill_plugin_fitbit: build error: boom") {
 		t.Errorf("失敗の ERROR 行が無い: %q", logs.String())
 	}
 
 	logs.Reset()
 	buildCacheFn = func(string, pluginConfig) error { return nil }
-	globalBuilder.runOnce(t.TempDir(), pluginConfig{})
+	runOnce(t.TempDir(), pluginConfig{})
 	if strings.Contains(logs.String(), "ERROR:") {
 		t.Errorf("成功なのに ERROR 行が出ている: %q", logs.String())
 	}

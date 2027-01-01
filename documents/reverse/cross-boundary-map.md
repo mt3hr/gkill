@@ -505,7 +505,7 @@ KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UU
 | `get_content_html` | `GetContent`（本文と添付の一覧） | `GetContent`（無ければ `GetContentHTML`） |
 | `get_attachment` | `GetAttachmentChunk`（4MiB ずつ。ADR-0328） | `OpenAttachment`（SDK の attachment.go が範囲を切り出す） |
 | `get_config_html` | `GetConfigHTML` | `GetConfigHTML` |
-| `post_config` | `PostConfig` | `PostConfig`（そのあと config.json へ保存） |
+| `post_config` | `PostConfig` | `PostConfig`（そのあと config.json へ保存し、`ConfigSaved` を呼ぶ） |
 | `ping` | `IsAlive` | 即答 |
 | `close` | `Close` | 終了 |
 <!-- BOUNDARY-TABLE:plugin-commands:END -->

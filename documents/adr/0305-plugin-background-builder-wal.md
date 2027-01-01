@@ -19,7 +19,8 @@
 
 ## Decision
 
-重い構築は**常駐ビルダー**へ移す。`builder.go` の `EnsureStarted` / `Kick` / `loop` の形で、
+重い構築は**常駐ビルダー**へ移す。`EnsureStarted` / `Kick` / `loop` の形で（2027-01-01 からは SDK の `BackgroundBuilder` が1か所で持つ。
+`Kick` しても、前の1周から間隔を空けて動く。[ADR-0330](0330-plugins-rescan-sources-at-intervals.md)）、
 
 - **構築ロックと読み取りロックを分ける**（`mu` はDB初期化、`buildMu` は構築）。読み取りは無待機
 - **WAL を自前DSNで有効化**し、**バッチcommit** で進める

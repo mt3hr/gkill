@@ -403,6 +403,7 @@ flowchart TD
     Which -->|管理者画面| Api["POST /api/post_plugin_config (管理者専用)"]
     Api --> Sdk[プラグイン SDK の PostConfig ハンドラ]
     Sdk --> Save["SaveConfig が config.json (0600) に書き込み"]
+    Save --> Saved[ConfigSaved で取り込みをすぐに始める]
 ```
 
 Web UI からの保存は管理者が「サーバ設定」→「アカウント管理」→「プラグイン設定」→ プラグイン一覧ダイアログ → `plugin-config-dialog.vue` から行う（[ADR-0714](../adr/0714-plugin-config-is-admin-only.md)）。

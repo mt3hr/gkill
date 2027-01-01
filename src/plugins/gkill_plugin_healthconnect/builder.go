@@ -4,70 +4,21 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
-	"sync"
 	"sync/atomic"
 	"time"
 
 	sdk "github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
-// ビルダはプロセス内に1本だけ常駐する goroutine（fitbit と同じ作り）。
-// ハンドラは kick を投げて、即座に「今キャッシュにあるもの」を返す。
-//
-// gkill のハンドラ期限は「数十ミリ秒で返れ」を意味する（IsAlive の期限は5秒で、超えるとプロセスが強制終了される）。
-// 書き出し1つは数百 MB あり、展開と読み取りに環境によって数十秒〜数分かかる。同期でやると必ず強制終了される。
+// foldBatchKeys は1回の再集計で処理する (系列, 日) の数。
+const foldBatchKeys = 2000
 
-const (
-	// foldBatchKeys は1回の再集計で処理する (系列, 日) の数。
-	foldBatchKeys = 2000
-
-	// builderIdleInterval は何も無くても様子を見に行く間隔。
-	builderIdleInterval = 5 * time.Minute
-)
-
-// builder はバックグラウンドでキャッシュを作り続ける常駐 goroutine。
-type builder struct {
-	// kick はバッファ1。ノンブロッキング送信で「作り直して」と伝える。
-	kick chan struct{}
-
-	startOnce sync.Once
-}
-
-var globalBuilder = &builder{kick: make(chan struct{}, 1)}
+// globalBuilder は取り込みを裏で1本だけ動かす。ハンドラは待たずに、今キャッシュにあるものを返す（理由は sdk.BackgroundBuilder）。
+// 書き出し1つは数百 MB あり、展開と読み取りに環境によって数十秒〜数分かかる。
+var globalBuilder = sdk.NewBackgroundBuilder()
 
 // retryErrorsRequested が true なら、次の構築で読めなかった書き出しをもう一度読む。設定の保存で立てる。
 var retryErrorsRequested atomic.Bool
-
-// EnsureStarted はビルダを起動する。何度呼んでも1本しか起きない。
-func (b *builder) EnsureStarted(pluginDir string, configOf func() pluginConfig) {
-	b.startOnce.Do(func() {
-		go b.loop(pluginDir, configOf)
-	})
-}
-
-// Kick は作り直しを促す。待たない。
-func (b *builder) Kick() {
-	select {
-	case b.kick <- struct{}{}:
-	default:
-	}
-}
-
-func (b *builder) loop(pluginDir string, configOf func() pluginConfig) {
-	ticker := time.NewTicker(builderIdleInterval)
-	defer ticker.Stop()
-
-	// 起動直後に1回走らせる
-	b.runOnce(pluginDir, configOf())
-
-	for {
-		select {
-		case <-b.kick:
-		case <-ticker.C:
-		}
-		b.runOnce(pluginDir, configOf())
-	}
-}
 
 // ingestSnapshotFn は書き出し1つを読む本体。テストが差し替えて、読んだ回数（2回目の構築で展開し直さないこと）を見る。
 var ingestSnapshotFn = ingestSnapshot
@@ -81,7 +32,7 @@ var buildCacheFn = func(pluginDir string, config pluginConfig) error {
 //
 // os.Stdout には絶対に書かない。あれはプロトコルのチャネルで、1行でも混ざると JSON ストリームが正しく読めなくなる。
 // ログは sdk.LogXxx（stderr + $GKILL_HOME/logs の gkill_log）に出す。
-func (b *builder) runOnce(pluginDir string, config pluginConfig) {
+func runOnce(pluginDir string, config pluginConfig) {
 	started := time.Now()
 	if err := buildCacheFn(pluginDir, config); err != nil {
 		sdk.LogError("gkill_plugin_healthconnect: build error: %v", err)

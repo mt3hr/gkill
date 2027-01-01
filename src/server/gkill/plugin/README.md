@@ -6,13 +6,14 @@ gkill プラグインシステムのサーバー側実装。プラグインプ�
 
 ```
 plugin/
-└── sdk/                # プラグイン作者向け Go SDK（34ファイルが直下、サブパッケージ含め51ファイル。うちテスト24）
+└── sdk/                # プラグイン作者向け Go SDK（36ファイルが直下、サブパッケージ含め53ファイル。うちテスト25）
     ├── types.go        # 公開型定義（Query, Kyou, Config）。Query は gkill の検索条件の全体（FindQuery）と、よく使う項目のコピー（IDs / Reps / IncludeEndTimeIs）も持つ。MatchID / IDMatcher / MatchRep
     ├── match_words.go  # Query.MatchText / Matcher — ワード判定（gkill 本体と同じ規則。本体は再判定しないので FindKyous で必ず通す）
     ├── handler.go      # Handler struct（プラグイン作者が実装するインターフェース）
     ├── sdk.go          # Run() — メインループ（stdin/stdout 改行区切りJSONループ）と --gkill-build-cache の単独モード
     ├── config.go       # LoadConfig / SaveConfig / EnsureConfig（config.json 読み書き）
     ├── source.go       # ParseSourceDirs / ExpandSourceDirs（source_dirs のグロブ・`~`・環境変数展開の共通実装）
+    ├── background_builder.go # BackgroundBuilder（取り込みを裏で1本だけ動かし、検索が続いても間隔を空ける。ADR-0330）
     ├── source_archive.go # PrepareSources（取り込み元のログを source_archive/ へコピーし、元が消えたらコピーを読ませる。ADR-0324）
     ├── source_presence.go # SplitMissing / MarkUnreadable（見つからない取り込み元が、消えたのか今は確かめられないのかを分ける。ADR-0325）
     ├── cache_path.go   # CacheDBPath（$GKILL_HOME/caches/plugin_cache/<user>/<plugin>/cache.db の解決）
@@ -22,7 +23,7 @@ plugin/
     ├── locales/        # SDK 自身の文言（設定画面・会話表示・スキャンの警告）の7言語の JSON
     ├── log.go          # LogWarn / LogError（stderr のプレフィックス行 + gkill_log）と LogInfo / LogDebug（gkill_log だけ）
     ├── plugin_log.go   # Run() が開く $GKILL_HOME/logs/gkill_plugin_<name>*.log（レベル・回転は本体から環境変数で継ぐ。ADR-0313）
-    ├── sdk_test.go     # Run() ループのテスト（TestRunLoop_* 21本 + 型別データの受け渡し）
+    ├── sdk_test.go     # Run() ループのテスト（TestRunLoop_* 22本 + 型別データの受け渡し）
     ├── build_cache_test.go # 単独モード（runBuildCache）と同梱プラグインが BuildCache を設定しているかのスキャン
     ├── match_words_test.go # Query.MatchText のテスト
     ├── find_query_test.go # find_query・words_skip_id_match の受け取りと MatchID / IDMatcher / MatchRep（ADR-0318）
@@ -30,6 +31,7 @@ plugin/
     ├── user_data.go    # 取り込み元のデフォルトの場所（$GKILL_USER_DATA の下）と、そのフォルダの作成（ADR-0327）
     ├── user_data_test.go # その展開・作成と、同梱プラグインがそろっていること
     ├── source_glob_test.go # ワイルドカードの展開が go-zglob と同じ結果になり、必要なフォルダだけを読むこと
+    ├── background_builder_test.go # 取り込みの間隔と、設定を保存した後の取り込み
     ├── source_archive_test.go # PrepareSources のテスト
     ├── source_presence_test.go # SplitMissing のテスト
     ├── cache_path_test.go # CacheDBPath のテスト
@@ -89,6 +91,11 @@ func main() {
 
         PostConfig: func(ctx context.Context, form map[string]string, cfg sdk.Config) (sdk.Config, error) {
             // フォームデータを受けて設定を更新する（省略可、デフォルトで JSON 保存）
+            // この時点では config.json はまだ書かれていない。保存した設定での取り込みは ConfigSaved で始める
+        },
+
+        ConfigSaved: func() {
+            // config.json を書き終えた後に呼ばれる（省略可）。BackgroundBuilder なら RunNow を渡す
         },
 
         GetGPSLogs: func(ctx context.Context, q sdk.GPSLogQuery, cfg sdk.Config) (sdk.GPSLogPage, error) {

@@ -2,7 +2,7 @@
 
 ## 概要
 
-プラグイン作者向け Go SDK のテスト。**165テスト（24ファイル）**（サブパッケージ `chatview/` の4ファイルと `configview/` の4ファイルを含む。`i18n_testmain_test.go` の3ファイルは `TestMain` だけでテスト数に入らない）。
+プラグイン作者向け Go SDK のテスト。**170テスト（25ファイル）**（サブパッケージ `chatview/` の4ファイルと `configview/` の4ファイルを含む。`i18n_testmain_test.go` の3ファイルは `TestMain` だけでテスト数に入らない）。
 
 `sdk.Run()` の stdin/stdout ループ、`--gkill-build-cache` の単独モード、`sdk.EnsureConfig()` の `config.json` 自動生成、
 `sdk.OpenSources()` の ZIP スキャン、`sdk.CacheDBPath()` のキャッシュDBの保存先、`sdk.Query.MatchText()` のワード判定、
@@ -14,13 +14,14 @@ SDK は gkill 本体と別プロセスで動くプラグイン側のライブラ
 
 | ファイル | テスト数 | 対象 |
 |---------|---------|------|
-| `sdk_test.go` | 22 | `Run()` のメッセージループ（`TestRunLoop_*`）と型別データの受け渡し |
+| `sdk_test.go` | 23 | `Run()` のメッセージループ（`TestRunLoop_*`）と型別データの受け渡し |
 | `build_cache_test.go` | 8 | `--gkill-build-cache` / `--gkill-init-config` の単独モード（`TestRunBuildCache_*` / `TestRunInitConfig_*` / `TestSetTemplateLanguage_*`）と、同梱プラグインが `Handler.BuildCache` を設定していることのソーススキャン（`TestBundledPluginsWireBuildCache`） |
 | `i18n_test.go` | 7 | 多言語（ADR-0323）。SDK の訳7言語のキー・空値・差し込む値の名前が揃うこと、言語コードの正規化（`ja-JP` / `ja_JP.UTF-8` / `zh-Hans-CN`）、OS の言語の判定（Windows の API → Android の getprop → 環境変数。`C` / `POSIX` は飛ばし、7言語以外は英語）、config の `language` が OS より優先されること、設定画面の入力の読み取りと `ApplyLanguage`、`lang → en → ja → キー` の順に探すこと、`CheckCatalog` が欠け・空値・差し込む値の名前の食い違いを見つけること |
 | `sdk/i18n_testmain_test.go`・`chatview/i18n_testmain_test.go`・`configview/i18n_testmain_test.go` | 0 | `TestMain` で OS の言語を日本語に固定する（CI の `LANG=C.UTF-8` でデフォルトの出力が英語に変わり、日本語の文言を見るテストが失敗しないように） |
 | `config_test.go` | 4 | `EnsureConfig()`（`TestEnsureConfig_*`） |
 | `source_test.go` | 20 | `OpenSources()` の ZIP スキャン（`TestOpenSources_*` ほか） |
 | `source_glob_test.go` | 4 | 取り込み元のワイルドカードの展開 `expandGlob`（ADR-0211）。多数の指定で go-zglob と結果が同じこと、`*` が最後の区切りだけにあれば親フォルダ1つしか読まないこと、ドライブ直下の指定で全部をたどらないこと、親フォルダが読めないときは0件ではなく「見つからない指定」になること |
+| `background_builder_test.go` | 4 | 裏の取り込み `BackgroundBuilder`（ADR-0330。下の「background_builder_test.go」節） |
 | `source_archive_test.go` | 9 | 取り込み元のログの保管 `PrepareSources()`（ADR-0324。下の「source_archive_test.go」節） |
 | `source_presence_test.go` | 10 | 見つからない取り込み元が「消えた」か「今は確かめられない」かの判定 `SplitMissing()`（ADR-0325。下の「source_presence_test.go」節） |
 | `user_data_test.go` | 6 | 取り込み元のデフォルトの場所（ADR-0327）。`$GKILL_USER_DATA` の展開（分からなければ書いたままにし、ドライブの直下を読まない）、フォルダを作るのはデフォルトの場所を使うときだけであること、`〈名前〉_*` が無いだけでは警告しないこと、`--gkill-prepare-data-folder` の出力と説明の言語、同梱プラグインが全部 `data_folder.go` を持ち `main.go` がつないでいること |
@@ -56,6 +57,7 @@ SDK は gkill 本体と別プロセスで動くプラグイン側のライブラ
 | `TestRunLoop_GetKyouFallsBackToFindKyous` | `GetKyou` 未実装なら `FindKyous` で代替する |
 | `TestRunLoop_GetContentHTMLDefault` | `GetContentHTML` 未実装時のデフォルト HTML |
 | `TestRunLoop_PostConfigDefaultSavesForm` | `PostConfig` 未実装時、送られたフォームをデフォルト処理で保存する |
+| `TestRunLoop_ConfigSavedRunsAfterWrite` | `ConfigSaved` は `config.json` を書き終えた後に1回呼ばれる（`PostConfig` の有無によらず）。保存に失敗したら呼ばれない。先に呼ぶと、裏の取り込みが保存前の設定で1周する |
 | `TestRunLoop_UnknownCommand` | 未知のコマンドでエラー応答を返す |
 | `TestRunLoop_InvalidJSONContinues` | 不正な JSON を受け取ってもループを止めない |
 | `TestRunLoop_CloseStopsLoop` | `close` でループを終了する |
@@ -83,6 +85,17 @@ gkill 側（`gkill_server generate_plugin_cache`）は stdout の結果行だけ
 | `TestSetTemplateLanguage_OnlyForInitConfig` | `--gkill-language` は `--gkill-init-config` のときだけ雛形の言語（`TemplateLanguage`）にし、対応外・空なら OS の言語、ふだんの起動では使わない（設定画面は config.json をそのまま見せるので、日本語の OS に英語で入れたとき英語の画面に日本語の説明が混ざらないように。ADR-0323） |
 | `TestBundledPluginsBuildDefaultConfigAfterFlags` | `src/plugins/gkill_plugin_*/main.go` をスキャンし、全部が雛形を `NewDefaultConfig`（フラグを読んだ後に作る）で渡し、`DefaultConfig`（値）で渡していないこと。値だと `Run` が `--gkill-language` を読む前に OS の言語で説明が書かれ、日本語の Windows に英語で入れたとき英語の設定画面に日本語の説明が混ざる（VM で入れて見つけた）。設定画面の記入例（`configview.SampleJSON`）も `defaultConfigIn(lang)`（画面の言語）から出し、OS の言語の `defaultConfig()` から出さないこと |
 | `TestBundledPluginsWireBuildCache` | `src/plugins/gkill_plugin_*/main.go` をスキャンし、全部 `BuildCache:` を設定していること。欠けると `generate_plugin_cache all` でそのプラグインだけ `no_cache` になりエラーも出ない |
+
+## background_builder_test.go — 裏の取り込み
+
+検索のたびに元データを見に行かないための間隔（ADR-0330）。時刻は `testing/synctest` で進めるので、実際には待たない。
+
+| テスト | 検証内容 |
+|-------|---------|
+| `TestBackgroundBuilder_KicksAreSpacedFromTheEndOfTheLastRun` | 起動直後の1周は待たない。続けて100回頼んでも、前の1周の終わりから `builderRescanInterval` がたってから1回だけ動く。1周の途中で頼まれた分も失われない。しばらく頼まれていなければすぐに動く。2回目の `EnsureStarted` は何もしない |
+| `TestBackgroundBuilder_RunsWithoutKick` | 頼まれなくても `builderIdleInterval` ごとに1周する |
+| `TestBackgroundBuilder_RunNowDoesNotWait` | 設定の保存は間隔を待たない。1周の途中なら、終わってすぐにもう1周する |
+| `TestBundledPluginsRescanAfterConfigSaved` | `src/plugins/gkill_plugin_*/` をスキャンし、`builder.go` のある全部のプラグインが `sdk.NewBackgroundBuilder()` を使い、`ConfigSaved` に `RunNow` を渡し、ほかでは `RunNow` を呼ばず、`PostConfig` の中では取り込みを始めていないこと。検索で `Kick` しないのは fitbit とヘルスコネクトだけであること |
 
 ## plugin_log_test.go — gkill_log へのログ
 

@@ -344,7 +344,7 @@ func (c *pluginCache) GetStats(pluginDir string) cacheStats {
 var buildBatchSessions = 16
 
 // prepareSources は取り込み元のログを保管先へコピーし、元が消えたファイルはコピーを読ませる（ADR-0324）。
-// コピーできなかったことは警告に出すが、同じ理由を周回ごとに繰り返し出さない（構築は検索のたびに走る）。
+// コピーできなかったことは警告に出すが、同じ理由を周回ごとに繰り返し出さない（構築は何度も繰り返し走る）。
 // キャッシュ DB を開けなければコピーするだけコピーして結果は残さない（構築のほうが同じエラーを返す）。
 func (c *pluginCache) prepareSources(pluginDir string, src expandedSource, enabled bool) expandedSource {
 	prepared, report := sdk.PrepareSources(pluginDir, src, enabled, archiveRuleOf)

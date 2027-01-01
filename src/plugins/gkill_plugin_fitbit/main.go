@@ -165,20 +165,20 @@ func newHandler(pluginDir string) sdk.Handler {
 				}
 			}
 			// 言語は記録の値（表示名・単位）を読み出し時に訳すので、変えても取り込み直しは要らない。
-			// スキャンの警告（cache_meta に残る文）は保存で Kick した次の構築で新しい言語に書き直される
+			// スキャンの警告（cache_meta に残る文）は保存した後の構築（ConfigSaved）で新しい言語に書き直される
 			if langInForm {
 				cfg = sdk.ApplyLanguage(cfg, formLang)
 			}
-			globalBuilder.Kick()
 			return cfg, nil
 		},
+
+		ConfigSaved: globalBuilder.RunNow,
 	}
 }
 
-// startBuilder はバックグラウンドのビルダを起動し、作り直しを促す。
-// ハンドラは待たない。
+// startBuilder は裏の取り込みを起動する。ハンドラは待たない。起動済みなら何もしない（元データは5分ごとに見に行く）。
 func startBuilder(pluginDir string, cfg sdk.Config) {
-	globalBuilder.EnsureStarted(pluginDir, func() pluginConfig { return configOf(pluginDir, cfg) })
+	globalBuilder.EnsureStarted(func() { runOnce(pluginDir, configOf(pluginDir, cfg)) })
 }
 
 // kyouOf は集計結果を Kyou に変換する。

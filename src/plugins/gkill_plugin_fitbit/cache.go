@@ -412,7 +412,7 @@ INSERT OR IGNORE INTO dirty_day(metric_key, date_local)
 // バックグラウンドでスキャンしたときの結果をここに置いておく。
 //
 // 文（Message）は構築したときの言語（OpenSources に渡した言語）。毎回の構築で丸ごと書き直すので、
-// 設定画面で言語を変えると次の構築（保存で Kick される）で新しい言語になる。取り込み直しは要らない。
+// 設定画面で言語を変えると次の構築（保存した後すぐに始まる）で新しい言語になる。取り込み直しは要らない。
 func (c *cache) storeSourceProblems(problems []sdk.SourceProblem) {
 	rows := make([]sourceProblemRow, 0, len(problems))
 	for _, problem := range problems {

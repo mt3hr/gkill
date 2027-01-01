@@ -39,7 +39,7 @@ gkill で使われる独自用語・略称・概念の定義集。
 | **PluginManifest** | プラグインのメタデータ（`protocol_version`, `name`, `version`, `description`, `data_type`, `rep_name`, `executable`, `min_gkill_version`, `provides`, `emits_kyou` の10フィールド）。`name` はディレクトリ名と一致させる。同梱プラグイン12本（antigravity / archived_git_commit_log / chatgpt / claudeai / claudecode / codex / fitbit / gemini / google_locationhistory / healthconnect / twitter / vrchat）はバイナリに `//go:embed` しており `--gkill-print-manifest` で出力できる（`--gkill-print-config` でデフォルトの `config.json` も出せる）。`gkill_example` は埋め込みもフラグも持たない |
 | **プラグインディレクトリ** | `$GKILL_HOME/plugins/{userID}/{pluginName}/` — manifest.json・実行ファイル・`config.json` を格納するディレクトリ |
 | **plugin_cache** | プラグインの SQLite3 キャッシュの保存先。`$GKILL_HOME/caches/plugin_cache/{userID}/{pluginName}/cache.db`。プラグインディレクトリではなく gkill のキャッシュディレクトリ配下にあるため `clear_cache plugin` で削除でき、`generate_plugin_cache` で稼働中サーバ無しに同期構築できる（プラグインを `--gkill-build-cache` で単独起動）。外したプラグインの分は30日後に自動で消える（ADR-0232） |
-| **source_dirs** | プラグインの `config.json` で取り込み元フォルダを指定するキー。グロブ・`~`・環境変数を展開し、検索のたびに読み直される |
+| **source_dirs** | プラグインの `config.json` で取り込み元フォルダを指定するキー。グロブ・`~`・環境変数を展開し、取り込みの1周ごとに読み直される |
 
 ### メタデータ型
 

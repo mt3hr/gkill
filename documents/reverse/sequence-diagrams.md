@@ -843,7 +843,7 @@ sequenceDiagram
     API->>PluginRepo: target_user_id の PluginManager から rep_name でプラグインを検索
     PluginRepo->>PluginRepo: callCommand() — acquireCallSlot()（容量1チャネル）
     PluginRepo->>Plugin: {"command":"post_config","form_data":{...}} (stdin)
-    Plugin->>Plugin: PostConfig ハンドラ呼び出し<br>SaveConfig() が config.json (0600) に書き込む
+    Plugin->>Plugin: PostConfig ハンドラ呼び出し<br>SaveConfig() が config.json (0600) に書き込む<br>ConfigSaved で取り込みを始める（待たない）
     Plugin-->>PluginRepo: {"id":"uuid"} (stdout)
     PluginRepo->>PluginRepo: release()
     PluginRepo->>PluginRepo: 関連キャッシュ・索引を無効化

@@ -109,21 +109,22 @@ func newHandler(pluginDir string) sdk.Handler {
 				cfg[configKeySourceDirs] = splitSourceDirsForm(value)
 			}
 			// 言語は記録の名前にも影響するが、キャッシュには日本語の名前が入っていて読み出し時に訳すので、作り直さない。
-			// スキャンの警告だけは下の Kick の構築で新しい言語になる
+			// スキャンの警告だけは保存した後の構築（ConfigSaved）で新しい言語になる
 			if lang, ok := sdk.LanguageFromForm(form); ok {
 				cfg = sdk.ApplyLanguage(cfg, lang)
 			}
 			// 設定を保存したら、読めなかった書き出しももう一度読む（置き直した ZIP を取り込めるように）
 			retryErrorsRequested.Store(true)
-			globalBuilder.Kick()
 			return cfg, nil
 		},
+
+		ConfigSaved: globalBuilder.RunNow,
 	}
 }
 
-// startBuilder はバックグラウンドのビルダを起動する。ハンドラは待たない。
+// startBuilder は裏の取り込みを起動する。ハンドラは待たない。起動済みなら何もしない（元データは5分ごとに見に行く）。
 func startBuilder(pluginDir string, cfg sdk.Config) {
-	globalBuilder.EnsureStarted(pluginDir, func() pluginConfig { return configOf(pluginDir, cfg) })
+	globalBuilder.EnsureStarted(func() { runOnce(pluginDir, configOf(pluginDir, cfg)) })
 }
 
 // kyousOfRows は行を語と期間で絞って Kyou にする。lang は記録の名前の言語。

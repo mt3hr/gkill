@@ -12,17 +12,6 @@ import (
 	sdk "github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
-// ビルダはプロセス内に1本だけ常駐する goroutine。
-// ハンドラは kick を投げて、即座に「今キャッシュにあるもの」を返す。
-//
-// gkillのハンドラ期限は「30秒以内なら良い」ではなく「数十ミリ秒で返れ」を意味する。
-//   - IsAlive の期限は5秒で、超えるとプロセスが強制終了される
-//   - 一覧は find_kyous 1回のあとに行数ぶんの get_content_html が
-//     1本のスロットに並ぶので、3秒かかるハンドラでも4件目から順番待ちが破綻する
-//
-// 実データ（GB級・数千ファイル・数千万行）の初回構築は
-// 環境によって10秒〜2分かかる。同期でやると必ず強制終了される。
-
 const (
 	// buildBatchFiles は1トランザクションで取り込むファイル数。
 	// 途中で強制終了されても、このぶんだけやり直せばよい。
@@ -30,51 +19,11 @@ const (
 
 	// foldBatchDays は1回の再集計で処理する日数。
 	foldBatchDays = 2000
-
-	// builderIdleInterval は何も無くても様子を見に行く間隔。
-	builderIdleInterval = 5 * time.Minute
 )
 
-// builder はバックグラウンドでキャッシュを作り続ける常駐 goroutine。
-type builder struct {
-	// kick はバッファ1。ノンブロッキング送信で「作り直して」と伝える。
-	kick chan struct{}
-
-	startOnce sync.Once
-}
-
-var globalBuilder = &builder{kick: make(chan struct{}, 1)}
-
-// EnsureStarted はビルダを起動する。何度呼んでも1本しか起きない。
-func (b *builder) EnsureStarted(pluginDir string, configOf func() pluginConfig) {
-	b.startOnce.Do(func() {
-		go b.loop(pluginDir, configOf)
-	})
-}
-
-// Kick は作り直しを促す。待たない。
-func (b *builder) Kick() {
-	select {
-	case b.kick <- struct{}{}:
-	default:
-	}
-}
-
-func (b *builder) loop(pluginDir string, configOf func() pluginConfig) {
-	ticker := time.NewTicker(builderIdleInterval)
-	defer ticker.Stop()
-
-	// 起動直後に1回走らせる
-	b.runOnce(pluginDir, configOf())
-
-	for {
-		select {
-		case <-b.kick:
-		case <-ticker.C:
-		}
-		b.runOnce(pluginDir, configOf())
-	}
-}
+// globalBuilder は取り込みを裏で1本だけ動かす。ハンドラは待たずに、今キャッシュにあるものを返す（理由は sdk.BackgroundBuilder）。
+// GB級の書き出しの初回の取り込みは、環境によって10秒〜2分かかる。
+var globalBuilder = sdk.NewBackgroundBuilder()
 
 // runOnce はスキャン→取り込み→再集計を1周する。
 //
@@ -83,7 +32,7 @@ func (b *builder) loop(pluginDir string, configOf func() pluginConfig) {
 // buildCacheFn は runOnce が呼ぶ本体。テストが差し替えて失敗経路（ERROR 行・完了の Info を出さない）を見る。
 var buildCacheFn = func(pluginDir string, config pluginConfig) error { return globalCache.build(pluginDir, config) }
 
-func (b *builder) runOnce(pluginDir string, config pluginConfig) {
+func runOnce(pluginDir string, config pluginConfig) {
 	started := time.Now()
 	if err := buildCacheFn(pluginDir, config); err != nil {
 		sdk.LogError("gkill_plugin_fitbit: build error: %v", err)

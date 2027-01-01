@@ -166,9 +166,10 @@ func main() {
 			rememberConfig(cfg)
 			// 対象から外れた zip のコミットは、次のスキャンで「消えたリポジトリ」として
 			// 自動的にキャッシュから削除される（他の zip にも入っていれば残る）
-			globalBuilder.Kick()
 			return cfg, nil
 		},
+
+		ConfigSaved: globalBuilder.RunNow,
 	})
 }
 

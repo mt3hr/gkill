@@ -36,6 +36,11 @@ type Handler struct {
 	// nilの場合はデフォルトの保存処理（Config をJSON保存）が使われる。
 	PostConfig func(ctx context.Context, form map[string]string, cfg Config) (Config, error)
 
+	// ConfigSaved は post_config で config.json を書き終えた後に呼ばれる。待たずに返ること。
+	// 保存した設定での取り込みはここで頼む（BackgroundBuilder.RunNow）。PostConfig の中で頼むと、
+	// まだ書いていない config.json（古い設定）で1周することがある。
+	ConfigSaved func()
+
 	// GetGPSLogs は期間に含まれるGPSログを返す。
 	// manifest.jsonのprovidesに"gpslog"を書いたプラグインでは必須。
 	// nilのままだと get_gps_logs は「未実装」エラーを返す。
