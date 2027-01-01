@@ -429,6 +429,10 @@ func (m *miReKyouRepositorySQLite3Impl) CommitCacheRebuild() {
 	m.cacheChange.commit()
 }
 
+func (m *miReKyouRepositorySQLite3Impl) isFileChangedSinceCacheRebuild() bool {
+	return m.cacheChange.isFileChangedSinceCommit(m.filename)
+}
+
 func (m *miReKyouRepositorySQLite3Impl) GetRepName(ctx context.Context) (string, error) {
 	m.m.RLock()
 	defer m.m.RUnlock()

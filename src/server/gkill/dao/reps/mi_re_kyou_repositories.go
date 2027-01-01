@@ -383,6 +383,15 @@ func (m *MiReKyouRepositories) LastUpdateCacheChanged() bool {
 	return false
 }
 
+func (m *MiReKyouRepositories) isFileChangedSinceCacheRebuild() bool {
+	for _, rep := range m.MiReKyouRepositories {
+		if checker, ok := rep.(cacheSourceFileChecker); !ok || checker.isFileChangedSinceCacheRebuild() {
+			return true
+		}
+	}
+	return false
+}
+
 // GetRepName は集約の**表示名**を返します。実在するリポジトリの名前ではありません。
 // **Kyou.RepName / REP_NAME 列に入れてはいけません。** 入れると find_filter.go の
 // filterKyousByRepName が「非空で、指定repに無い名前」として結果から除外します。

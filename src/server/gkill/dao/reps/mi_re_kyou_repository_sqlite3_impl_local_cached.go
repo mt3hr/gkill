@@ -230,6 +230,10 @@ func (m *miReKyouRepositorySQLite3ImplLocalCached) CommitCacheRebuild() {
 	m.cacheChange.commit()
 }
 
+func (m *miReKyouRepositorySQLite3ImplLocalCached) isFileChangedSinceCacheRebuild() bool {
+	return m.cacheChange.isFileChangedSinceCommit(m.originalDBFileName)
+}
+
 func (m *miReKyouRepositorySQLite3ImplLocalCached) GetRepName(ctx context.Context) (string, error) {
 	return m.originalRep.GetRepName(ctx)
 }

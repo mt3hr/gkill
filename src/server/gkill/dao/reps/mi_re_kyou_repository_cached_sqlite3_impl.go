@@ -56,6 +56,9 @@ type miReKyouRepositoryCachedSQLite3Impl struct {
 	gkillRepositories *GkillRepositories
 	// duringRebuild は作り直しているあいだに足された行を覚える（write_through_during_rebuild.go）
 	duringRebuild writeThroughDuringRebuild[MiReKyou]
+	// ingestedIDs は、元の DB から取り込んだ記録と、その後に保存した記録の全部の ID です（isKnownToBeAbsent）。m を持って読み書きします。
+	// 一度も取り込んでいなければ nil です。
+	ingestedIDs map[string]struct{}
 }
 
 func NewMiReKyouRepositoryCachedSQLite3Impl(ctx context.Context, mirekyouRep MiReKyouRepository, gkillRepositories *GkillRepositories, cacheDB *sqllib.DB, m *sync.RWMutex, dbName string) (MiReKyouRepository, error) {
@@ -303,9 +306,40 @@ func (m *miReKyouRepositoryCachedSQLite3Impl) GetKyou(ctx context.Context, id st
 	return m.mirekyouRep.GetKyou(ctx, id, updateTime)
 }
 
+// isKnownToBeAbsent は、id のリポストタスクが無いと、元の DB を開かずに言い切れるかどうかを返します。
+//
+// 記録の詳細を開くたびに、全種類の rep へ履歴を聞きます。ほとんどはリポストタスクではない ID なので、
+// 下層へ聞くと、無いことを確かめるためだけに元の DB を開くことになります。
+//
+// 言い切れるのは、元の DB ファイルが、最後に取り込んだときのままのときだけです。まだ一度も取り込んでいない・
+// 取り込んだ後に保存した・同期でファイルが置き換わったときは false を返すので、呼び出し元は下層へ聞いてください。
+//
+// キャッシュ表を見て答えてはいけません。表は利用者ごとに1つで、端末名を変える前に作った共有リンクを開いたときなどは、
+// 別の端末名で開いた rep が、自分の行に入れ替えます（元の DB のファイルは変わらないので、気付けません）。
+func (m *miReKyouRepositoryCachedSQLite3Impl) isKnownToBeAbsent(id string) bool {
+	// ファイルを見るあいだはロックを持たない。見た後に取り込みが進んだときは、新しいほうの ID で答える
+	source, ok := m.mirekyouRep.(cacheSourceFileChecker)
+	if !ok || source.isFileChangedSinceCacheRebuild() {
+		return false
+	}
+
+	m.m.RLock()
+	defer m.m.RUnlock()
+
+	if m.ingestedIDs == nil {
+		return false
+	}
+	_, exist := m.ingestedIDs[id]
+	return !exist
+}
+
 // GetKyouHistories は履歴を取得します。キャッシュは最新版のみ持つため下層へ委譲します。
+// 無いと分かっている ID は、下層へ聞かずに0件を返します。
 // 委譲が逐次処理である理由はGetKyouと同じです。
 func (m *miReKyouRepositoryCachedSQLite3Impl) GetKyouHistories(ctx context.Context, id string) ([]Kyou, error) {
+	if m.isKnownToBeAbsent(id) {
+		return []Kyou{}, nil
+	}
 	if m.sequentialRep != nil {
 		return m.sequentialRep.GetKyouHistoriesSequential(ctx, id)
 	}
@@ -425,6 +459,10 @@ func (m *miReKyouRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) e
 		return err
 	}
 	isCommitted = true
+	m.ingestedIDs = map[string]struct{}{}
+	for _, mirekyou := range allMiReKyous {
+		m.ingestedIDs[mirekyou.ID] = struct{}{}
+	}
 	m.countCacheRebuild()
 	// 基準を進めるのは再構築が最後まで成功したときだけ。
 	// 途中で失敗した場合は次回も「変更あり」のままになり、作り直しが再試行される。
@@ -546,8 +584,12 @@ func (m *miReKyouRepositoryCachedSQLite3Impl) GetMiReKyou(ctx context.Context, i
 }
 
 // GetMiReKyouHistories は履歴を取得します。キャッシュは最新版のみ持つため下層へ委譲します。
+// 無いと分かっている ID は、下層へ聞かずに0件を返します。
 // 委譲が逐次処理である理由はGetKyouと同じです。
 func (m *miReKyouRepositoryCachedSQLite3Impl) GetMiReKyouHistories(ctx context.Context, id string) ([]MiReKyou, error) {
+	if m.isKnownToBeAbsent(id) {
+		return []MiReKyou{}, nil
+	}
 	if m.sequentialRep != nil {
 		return m.sequentialRep.GetMiReKyouHistoriesSequential(ctx, id)
 	}
@@ -623,6 +665,10 @@ func (m *miReKyouRepositoryCachedSQLite3Impl) AddMiReKyouInfo(ctx context.Contex
 	}
 	isCommitted = true
 	m.duringRebuild.add(mirekyou)
+	if m.ingestedIDs != nil {
+		// 更新時刻の刻みが粗いファイルシステムでは、保存しても元の DB ファイルが変わっていないように見えることがある
+		m.ingestedIDs[mirekyou.ID] = struct{}{}
+	}
 	return nil
 }
 

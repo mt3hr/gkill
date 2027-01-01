@@ -113,6 +113,28 @@ func (d *dbFileChangeDetector) lastChanged() bool {
 	return d.changed
 }
 
+// isFileChangedSinceCommit は、いまのファイルが、最後に commit した時点から変わっているかを返します。
+// refresh と違い、記録している状態を変えません（refresh を呼ぶと、次の commit が、取り込んでいない変更まで取り込み済みにします）。
+// 一度も commit していない・stat できないときは「変わった」と答えます。
+func (d *dbFileChangeDetector) isFileChangedSinceCommit(filename string) bool {
+	if d == nil {
+		return true
+	}
+	stat, err := os.Stat(filename)
+	if err != nil {
+		return true
+	}
+	d.m.Lock()
+	defer d.m.Unlock()
+	return !d.hasBaseline || !stat.ModTime().Equal(d.baseModTime) || stat.Size() != d.baseSize
+}
+
+// cacheSourceFileChecker は、元のDBファイルが、最後にキャッシュへ取り込んだときから変わっているかを、
+// キャッシュの更新とは別に答えられるrepが実装する任意インタフェースです。分からないときは true を返します。
+type cacheSourceFileChecker interface {
+	isFileChangedSinceCacheRebuild() bool
+}
+
 // cacheRebuildCommitter は、キャッシュ再構築の成功を下層repへ伝えられるrepが
 // 実装する任意インタフェースです。
 //
