@@ -1818,6 +1818,10 @@ func (i *idfKyouRepositorySQLite3Impl) IDF(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		// ファイルが多いと一覧だけで長くかかるので、途中でも中止できるようにする
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if d.IsDir() {
 			return nil
 		}

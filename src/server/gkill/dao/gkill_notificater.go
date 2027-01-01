@@ -17,20 +17,24 @@ import (
 )
 
 type notificator struct {
-	gkillDAOManager *GkillDAOManager
-	gkillReps       *reps.GkillRepositories
-	ctx             context.Context
-	notification    *reps.Notification
+	// 設定 DAO は、作るときに取り出しておく。GkillDAOManager.Close は配信を始めた通知を待たずに ConfigDAOs を nil にするので、
+	// 配信の途中で GkillDAOManager から取り出すと、nil ポインタ参照でサーバごと異常終了する（goroutine の中なので recover できない）
+	serverConfigDAO       server_config.ServerConfigDAO
+	notificationTargetDAO gkill_notification.GkillNotificateTargetDAO
+	gkillReps             *reps.GkillRepositories
+	ctx                   context.Context
+	notification          *reps.Notification
 }
 
 // 作って通知にそなえて構えます。
 // キャンセルはctxからやってください
 func newNotificator(ctx context.Context, gkillDAOManager *GkillDAOManager, gkillReps *reps.GkillRepositories, notification *reps.Notification) *notificator {
 	newNotificator := &notificator{
-		ctx:             ctx,
-		gkillDAOManager: gkillDAOManager,
-		gkillReps:       gkillReps,
-		notification:    notification,
+		ctx:                   ctx,
+		serverConfigDAO:       gkillDAOManager.ConfigDAOs.ServerConfigDAO,
+		notificationTargetDAO: gkillDAOManager.ConfigDAOs.GkillNotificationTargetDAO,
+		gkillReps:             gkillReps,
+		notification:          notification,
 	}
 	go newNotificator.waitAndNotify()
 	return newNotificator
@@ -50,7 +54,7 @@ func notifiedVersion(notification reps.Notification, now time.Time, userID strin
 
 // getCurrentServerConfig は有効なサーバ設定（EnableThisDevice）を返す。無ければエラー。
 func (n *notificator) getCurrentServerConfig(ctx context.Context) (*server_config.ServerConfig, error) {
-	serverConfigs, err := n.gkillDAOManager.ConfigDAOs.ServerConfigDAO.GetAllServerConfigs(ctx)
+	serverConfigs, err := n.serverConfigDAO.GetAllServerConfigs(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("error at get all server configs: %w", err)
 	}
@@ -156,7 +160,7 @@ func (n *notificator) waitAndNotify() {
 		slog.Log(n.ctx, gkill_log.Error, "error at get user id from gkill reps in gkill notificator", "error", fmt.Sprintf("%q", err))
 		return
 	}
-	notificationTargets, err := n.gkillDAOManager.ConfigDAOs.GkillNotificationTargetDAO.GetGkillNotificationTargets(notificationCtx, userID, currentServerConfig.GkillNotificationPublicKey)
+	notificationTargets, err := n.notificationTargetDAO.GetGkillNotificationTargets(notificationCtx, userID, currentServerConfig.GkillNotificationPublicKey)
 	if err != nil {
 		err = fmt.Errorf("get notification target. in gkill notificator.: %w", err)
 		slog.Log(n.ctx, gkill_log.Error, "get notification target. in gkill notificator", "error", fmt.Sprintf("%q", err))
@@ -214,7 +218,7 @@ func (n *notificator) waitAndNotify() {
 		}
 		// 登録解除されていたらDBから消す
 		if resp.Status == "410 Gone" {
-			_, err := n.gkillDAOManager.ConfigDAOs.GkillNotificationTargetDAO.DeleteGkillNotificationTarget(notificationCtx, notificationTarget.ID)
+			_, err := n.notificationTargetDAO.DeleteGkillNotificationTarget(notificationCtx, notificationTarget.ID)
 			if err != nil {
 				err = fmt.Errorf("error at delete gkill notification target after got 410 Gone: %w", err)
 				slog.Log(n.ctx, gkill_log.Warn, "error at delete gkill notification target after got 410 Gone", "error", fmt.Sprintf("%q", err))

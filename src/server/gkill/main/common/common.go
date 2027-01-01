@@ -572,6 +572,10 @@ func PreLoadRepositories(ctx context.Context, gkillServerAPI *gkill_server_api.G
 			}
 			startTime := time.Now()
 			if _, err := gkillServerAPI.GkillDAOManager.GetRepositories(userID, device); err != nil {
+				if errors.Is(err, dao.ErrGkillDAOManagerClosed) {
+					// サーバ設定の「適用」で閉じた。起動し直したサーバが、最初から読み込む
+					return
+				}
 				err = fmt.Errorf("error at pre load repositories. user id = %s device = %s: %w", userID, device, err)
 				slog.Log(ctx, gkill_log.Error, "error at pre load repositories. user id", "error", fmt.Sprintf("%q", err))
 				continue

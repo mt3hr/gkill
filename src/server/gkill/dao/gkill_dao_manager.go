@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/gorilla/mux"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/account"
@@ -30,8 +31,15 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 )
 
+// ErrGkillDAOManagerClosed は、閉じ始めた GkillDAOManager に、利用者の DB を開くように頼んだことを表す。
+var ErrGkillDAOManagerClosed = errors.New("gkill dao manager is closed")
+
+// maxBuildWaitOnClose は、Close が、組み立ての途中の DB の後始末を待つ時間の上限。
+// ふつうは中止を伝えるとすぐに終わる。上限は、応答しないドライブなどで、サーバを起動し直せなくなるのを防ぐためのもの。
+const maxBuildWaitOnClose = 30 * time.Second
+
 type GkillDAOManager struct {
-	// stateMutex は下記4マップ自体へのアクセスを保護する。
+	// stateMutex は下記4マップ自体と isClosed へのアクセスを保護する。
 	// 同時リクエストでマップの読み書きが競合すると
 	// concurrent map read and map write でプロセスがすぐに異常終了するため必須。
 	// 時間のかかるリポジトリ構築中は保持しない。構築の排他は initializingMutex が担う。
@@ -40,6 +48,19 @@ type GkillDAOManager struct {
 	gkillRepositories        map[string]map[string]*reps.GkillRepositories
 	gkillNotificators        map[string]map[string]*GkillNotificator
 	fileRepWatchCacheUpdater rep_cache_updater.FileRepCacheUpdater
+
+	// isClosed は Close を始めたら true になる。true なら、利用者の DB を開かない（beginBuild）。
+	// サーバ設定の「適用」は、Close が終わってから要求を止めるので、閉じている途中にも要求が届く。
+	// そこで開いた DB は誰にも閉じられず、一緒に始まる通知の定期更新は、nil になった設定 DAO を参照して
+	// サーバごと異常終了する。
+	isClosed bool
+
+	// building は、利用者の DB と通知の、組み立て中のものと、利用者ごとに閉じている途中のものの数。
+	// Close は、buildCtx で組み立ての中止を伝え、0 になるまで待つ。待たずに閉じると、後から終わった後始末が、起動し直したサーバの使っているキャッシュの表を消す
+	// （メモリ上のキャッシュ DB は、利用者の ID で名前が決まり、プロセスの中で共有される）。
+	building    sync.WaitGroup
+	buildCtx    context.Context
+	cancelBuild context.CancelCauseFunc
 
 	// watchedRepFiles は GkillRepositories ごとに、構築中にファイル監視へ登録したパスを記録する。
 	// 監視を外すとき（CloseUserRepositories・構築に失敗したときの後始末）はこの記録だけを見る。
@@ -78,7 +99,10 @@ func NewGkillDAOManager() (*GkillDAOManager, error) {
 	}
 
 	ctx := context.Background()
+	buildCtx, cancelBuild := context.WithCancelCause(context.Background())
 	gkillDAOManager := &GkillDAOManager{
+		buildCtx:                 buildCtx,
+		cancelBuild:              cancelBuild,
 		router:                   &mux.Router{},
 		IDFIgnore:                gkill_options.IDFIgnore,
 		fileRepWatchCacheUpdater: fileRepWatchCacheUpdater,
@@ -192,11 +216,46 @@ func (g *GkillDAOManager) lookupRepositories(userID string, device string) (*syn
 	return g.initializingMutex[userID][device], repositories, exist
 }
 
+// beginBuild は、利用者の DB や通知を組み立て始めることを記録する。Close を始めていれば ErrGkillDAOManagerClosed を返す。
+// 呼び出し元は、登録か後始末が終わってから、返ってきた関数を必ず呼ぶ（Close がそれを待つ）。
+func (g *GkillDAOManager) beginBuild() (func(), error) {
+	g.stateMutex.Lock()
+	defer g.stateMutex.Unlock()
+	if g.isClosed {
+		return nil, ErrGkillDAOManagerClosed
+	}
+	g.building.Add(1)
+	return g.building.Done, nil
+}
+
+// stopBuilding は、新しい組み立てを断り、途中の組み立てに中止を伝えて、後始末が終わるのを待つ。
+func (g *GkillDAOManager) stopBuilding(ctx context.Context) {
+	g.stateMutex.Lock()
+	g.isClosed = true
+	g.stateMutex.Unlock()
+	g.cancelBuild(ErrGkillDAOManagerClosed)
+
+	isFinished := make(chan struct{})
+	go func() {
+		g.building.Wait()
+		close(isFinished)
+	}()
+	select {
+	case <-isFinished:
+	case <-time.After(maxBuildWaitOnClose):
+		slog.Log(ctx, gkill_log.Warn, "close gkill dao manager without waiting for repositories being built", "waited", maxBuildWaitOnClose.String())
+	}
+}
+
 // storeRepositories は構築済みリポジトリをマップに登録する。
-func (g *GkillDAOManager) storeRepositories(userID string, device string, repositories *reps.GkillRepositories) {
+// Close が始まっていたら、登録せずに ErrGkillDAOManagerClosed を返す（呼び出し元が閉じる）。
+func (g *GkillDAOManager) storeRepositories(userID string, device string, repositories *reps.GkillRepositories) error {
 	g.stateMutex.Lock()
 	defer g.stateMutex.Unlock()
 
+	if g.isClosed {
+		return ErrGkillDAOManagerClosed
+	}
 	if g.gkillRepositories == nil {
 		g.gkillRepositories = map[string]map[string]*reps.GkillRepositories{}
 	}
@@ -204,6 +263,7 @@ func (g *GkillDAOManager) storeRepositories(userID string, device string, reposi
 		g.gkillRepositories[userID] = map[string]*reps.GkillRepositories{}
 	}
 	g.gkillRepositories[userID][device] = repositories
+	return nil
 }
 
 func (g *GkillDAOManager) GetRepositories(userID string, device string) (*reps.GkillRepositories, error) {
@@ -213,7 +273,6 @@ func (g *GkillDAOManager) GetRepositories(userID string, device string) (*reps.G
 	}
 
 	ctx := context.Background()
-	var err error
 
 	// マップの初期化と参照。マップ自体の操作中だけ stateMutex を保持する
 	initializingMutex, repositories, existRepsInDevice := g.lookupRepositories(userID, device)
@@ -227,6 +286,13 @@ func (g *GkillDAOManager) GetRepositories(userID string, device string) (*reps.G
 		if _, repositories, exist := g.lookupRepositories(userID, device); exist {
 			return repositories, nil
 		}
+
+		// 下の後始末より先に defer する（defer は逆の順に動くので、後始末が終わってから finishBuild が呼ばれる）
+		finishBuild, err := g.beginBuild()
+		if err != nil {
+			return nil, fmt.Errorf("error at get repositories user=%s device=%s: %w", userID, device, err)
+		}
+		defer finishBuild()
 
 		// なかったら作っていれる
 		repositories, err = reps.NewGkillRepositories(userID)
@@ -324,6 +390,10 @@ func (g *GkillDAOManager) GetRepositories(userID string, device string) (*reps.G
 				}
 				loadedRepKeys[loadedRepKey] = struct{}{}
 
+				// rep を開く処理には buildCtx を渡さない。中止のエラーが「読めない rep」として切り離されるため
+				if g.buildCtx.Err() != nil {
+					return nil, fmt.Errorf("error at get repositories user=%s device=%s: %w", userID, device, context.Cause(g.buildCtx))
+				}
 				loadErr := g.loadRepIntoRepositories(ctx, repositories, userID, device, rep, filename)
 				if loadErr != nil {
 					// git_commit_logのrep設定は `$HOME/Git/*` のようなglobで書かれ、
@@ -671,9 +741,9 @@ func (g *GkillDAOManager) GetRepositories(userID string, device string) (*reps.G
 		//
 		// 引き換えに、まだ索引に入っていないファイルは、次の update_cache の後まで一括生成の対象にならない。
 		if !gkill_options.LoadIDFRepOnly {
-			err = repositories.UpdateCache(ctx)
+			err = repositories.UpdateCache(g.buildCtx)
 			if err != nil {
-				err = fmt.Errorf("error at update cache in get repositories: %w", err)
+				err = fmt.Errorf("error at update cache in get repositories: %w", errors.Join(context.Cause(g.buildCtx), err))
 				return nil, err
 			}
 		}
@@ -694,7 +764,9 @@ func (g *GkillDAOManager) GetRepositories(userID string, device string) (*reps.G
 				"error", fmt.Sprintf("%q", repositories.LoadFailureError()))
 		}
 
-		g.storeRepositories(userID, device, repositories)
+		if err := g.storeRepositories(userID, device, repositories); err != nil {
+			return nil, fmt.Errorf("error at store repositories user=%s device=%s: %w", userID, device, err)
+		}
 		// ここまで来たら構築は成功。上の defer による Close を抑止する
 		buildSucceeded = true
 
@@ -1413,6 +1485,13 @@ func (g *GkillDAOManager) GetNotificator(userID string, device string) (*GkillNo
 		return nil, err
 	}
 
+	// Close は、ここから登録までを待ってから、登録した通知を閉じる
+	finishBuild, err := g.beginBuild()
+	if err != nil {
+		return nil, fmt.Errorf("error at get notificator: %w", err)
+	}
+	defer finishBuild()
+
 	gkillNotificator, err := NewGkillNotificator(context.Background(), g, gkillRepositories)
 	if err != nil {
 		err = fmt.Errorf("error at new gkill notificator: %w", err)
@@ -1461,6 +1540,8 @@ func (g *GkillDAOManager) Close() error {
 	// 全Closeのエラーを漏れなく集約する。以前は集約条件が逆で、既存エラーがあるときに
 	// 新しいエラーで上書きして古い方を捨て、最終 return も末尾の err しか返していなかった。
 	var errs []error
+
+	g.stopBuilding(ctx)
 
 	if e := g.fileRepWatchCacheUpdater.Close(); e != nil {
 		errs = append(errs, fmt.Errorf("error at close file rep watch cache updater: %w", e))
@@ -1530,7 +1611,6 @@ func (g *GkillDAOManager) Close() error {
 
 	g.ConfigDAOs = nil
 	g.router = nil
-	g.IDFIgnore = []string{}
 
 	return errors.Join(errs...)
 }
@@ -1572,7 +1652,12 @@ func (g *GkillDAOManager) CloseUserRepositories(userID string, device string) (b
 	if exist {
 		repositories, exist = repsInDevices[device]
 	}
+	// Close が始まっていたら、マップから外さずに任せる
+	exist = exist && !g.isClosed
 	if exist {
+		// Close は、マップから外した DB を知らないので、閉じ終えるのを待ってもらう
+		g.building.Add(1)
+		defer g.building.Done()
 		// 以降のクローズ処理中に他のリクエストが同じRepを使い始めないよう、先にマップから外す
 		delete(g.gkillRepositories[userID], device)
 		if len(g.gkillRepositories[userID]) == 0 {
