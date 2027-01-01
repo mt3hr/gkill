@@ -12,14 +12,14 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
-| Go バックエンド | 2422 | 389 | Go `testing` |
+| Go バックエンド | 2431 | 390 | Go `testing` |
 | フロントエンド ユニット | 3142 | 279 | Vitest |
 | フロントエンド E2E | 256 | 64（+auth.setup.ts） | Playwright |
 | MCP サーバ | 1229 | 52 | Go `testing` |
 | ツール | 380 | 14 | Vitest |
 | Android | 74 | 6 | JUnit 4 |
 | Wear OS | 252 | 21 | JUnit 4 + MockK |
-| **合計** | **7,755** | **825** | |
+| **合計** | **7,764** | **826** | |
 
 数え直すコマンド:
 
@@ -271,7 +271,7 @@ src/server/gkill/
 │   ├── hide_files/                    ← ファイル非表示
 │   ├── skills/                        ← スキルのファイルストア（store_test.go。スキル名・パスの規則、SKILL.md の frontmatter、revision の衝突、利用者間の分離、zip の展開・置き換えと失敗時の巻き戻し、浅い zip と md 単体の取り込み。ADR-0634 / ADR-0640）
 │   ├── sqlite3impl/                   ← SQLite3 ユーティリティ
-│   └── reps/                          ← リポジトリ実装（99ファイル。idf_media_frames_test.go, idf_external_tools_test.go, idf_ffmpeg_input_formats_test.go, audit_fields_all_layers_test.go, sql_column_order_scan_test.go, table_name_quote_test.go, idf_thumb_vips_test.go, repositories_get_kyou_histories_cache_test.go, git_commit_log_cached_miss_test.go, plugin_repository_impl_test.go, plugin_git_commit_log_adapter_test.go, git_commit_log_cached_unique_test.go, ur_log_fill_skip_test.go 等）
+│   └── reps/                          ← リポジトリ実装（100ファイル。idf_media_frames_test.go, idf_external_tools_test.go, idf_ffmpeg_input_formats_test.go, audit_fields_all_layers_test.go, sql_column_order_scan_test.go, table_name_quote_test.go, idf_thumb_vips_test.go, repositories_get_kyou_histories_cache_test.go, git_commit_log_cached_miss_test.go, plugin_repository_impl_test.go, plugin_git_commit_log_adapter_test.go, git_commit_log_cached_unique_test.go, ur_log_fill_skip_test.go 等）
 │       ├── *_repository_sqlite3_impl_test.go  ← 13データ型
 │       ├── cached_and_temp_test.go    ← キャッシュ層・一時層
 │       └── cache/                     ← キャッシュ更新

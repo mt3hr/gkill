@@ -3,24 +3,22 @@ package reps
 // 全部のタグを読む処理のうち、名前と付け先しか使わないもののための読み方と、
 // 全部を読まずに「その名前のタグがある」ことを確かめる処理（HasLiveTagNamed）。
 //
-// 「タグなし」を含む検索・33個以上の名前での検索・タグ名の一覧は、毎回すべてのタグを読む。
+// 「タグなし」を含む検索と33個以上の名前での検索は、すべてのタグを読むことがある
+// （タグ名の一覧がすべてを読むのは、キャッシュを使わない rep があるときだけ。live_tag_names.go）。
 // 使うのは5列だけなのに reps.Tag（15列）を行数ぶん作っていて、その時間とメモリがほとんどを占めていた。
 // 理由と数値は documents/adr/0131-read-only-needed-tag-columns-and-timeis-range.md。
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/find"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/sqlite3impl"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
-	"github.com/mt3hr/gkill/src/server/gkill/main/common/threads"
 )
 
 // TagRef は、タグの名前・付け先・新旧を決めるのに要る項目だけを持つ。作成者などは持たない。
@@ -66,50 +64,23 @@ func tagRefsOf(tags []Tag) []TagRef {
 }
 
 // latestTagRefs は、全 rep を通して ID ごとに最新のタグを、削除済みを除いて返します。
-// 新旧の決め方と削除済みの扱いは GetAllTags と同じです。
+// 新旧の決め方と削除済みの扱いは GetAllTags と同じです。2つの rep に同じ更新時刻のバージョンがあれば、先に並んでいる rep のものを残します。
 func (t TagRepositories) latestTagRefs(ctx context.Context) ([]TagRef, error) {
-	wg := &sync.WaitGroup{}
-	ch := make(chan []TagRef, len(t))
-	// 1つの rep につき、起動の失敗か読み取りの失敗のどちらか1つしか送らない
-	errch := make(chan error, len(t))
-	for _, rep := range t {
-		err := threads.Go(ctx, wg, func() {
-			if finder, ok := rep.(latestTagRefsFinder); ok {
-				refs, err := finder.findLatestTagRefs(ctx)
-				if err != nil {
-					errch <- err
-					return
-				}
-				ch <- refs
-				return
-			}
-			// ここは FindTags ではなく GetAllTags で読む。キャッシュを使わない rep では2つの並びが違い、
-			// 同じ秒に2つのバージョンがあるタグで選ばれる名前が変わってしまう
-			tags, err := rep.GetAllTags(ctx)
-			if err != nil {
-				errch <- err
-				return
-			}
-			ch <- tagRefsOf(tags)
-		})
-		if err != nil {
-			errch <- err
+	refsInReps, err := collectFromReps(ctx, t, true, func(rep TagRepository) ([]TagRef, error) {
+		if finder, ok := rep.(latestTagRefsFinder); ok {
+			return finder.findLatestTagRefs(ctx)
 		}
-	}
-	wg.Wait()
-	close(ch)
-	close(errch)
-
-	var err error
-	for e := range errch {
-		err = errors.Join(err, fmt.Errorf("error at find latest tag refs: %w", e))
-	}
+		// ここは FindTags ではなく GetAllTags で読む。キャッシュを使わない rep では2つの並びが違い、
+		// 同じ秒に2つのバージョンがあるタグで選ばれる名前が変わってしまう
+		tags, err := rep.GetAllTags(ctx)
+		return tagRefsOf(tags), err
+	})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("error at find latest tag refs: %w", err)
 	}
 
 	latest := map[string]TagRef{}
-	for refs := range ch {
+	for _, refs := range refsInReps {
 		for _, ref := range refs {
 			if exist, ok := latest[ref.ID]; ok && !ref.UpdateTime.After(exist.UpdateTime) {
 				continue

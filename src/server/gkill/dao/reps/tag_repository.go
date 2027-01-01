@@ -73,8 +73,8 @@ type TagRepository interface {
 
 	// GetAllTagNames はタグ名を重複なしで返します。削除済みのタグ名は含みません。
 	//
-	// 集約は各repの GetAllTagNames をまとめず、GetAllTags 経由で全repを通してIDごとの
-	// 最新版を決めてから名前を集めます。各repは自分の中の最新版しか見えないため、
+	// 集約は各repの GetAllTagNames をまとめず、全repを通してIDごとの最新版を確かめながら
+	// 名前を集めます（liveTagNames）。各repは自分の中の最新版しか見えないため、
 	// そのまままとめると別repに新バージョンがあるタグの編集前の名前が混ざります。
 	GetAllTagNames(ctx context.Context) ([]string, error)
 

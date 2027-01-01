@@ -1646,36 +1646,24 @@ loop:
 //
 // 生存判定には最新版アドレス表を使います。タグ行は対象KyouのIDを TargetID に持ち、
 // Kyou 行はそのIDをキーに IsDeleted を持っているので、**追加の問い合わせは要りません**
-// （latestTagRefs が TargetID も読んでいる）。
+// （liveTagNames が TargetID も読んでいる）。
 // アドレス表に載っていない対象（プラグインの記録など）は除外しません
 // ―― 除外すると、候補の語がエラーも出ずに欠けます。
 //
 // 「そのタグ名が存在するか」の検証には対象の生死を問わない一覧が要るので、
 // そちらは GetAllTagNamesIncludingDeletedTargets を使ってください。
 func (g *GkillRepositories) GetAllTagNames(ctx context.Context) ([]string, error) {
-	tags, err := g.TagReps.latestTagRefs(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("error at get all tags: %w", err)
-	}
 	if err := g.EnsureLatestDataRepositoryAddresses(ctx); err != nil {
 		return nil, fmt.Errorf("error at ensure latest data repository addresses: %w", err)
 	}
-	reader, release := g.BeginLatestDataRepositoryAddressRead()
-	defer release()
-
-	tagNamesMap := make(map[string]struct{}, len(tags))
-	for _, tag := range tags {
-		if addr, exist := reader.Get(tag.TargetID); exist && addr.IsDeleted {
-			continue
-		}
-		tagNamesMap[tag.Tag] = struct{}{}
+	// ロックは1件ずつ取る。まとめて取ると、タグの表を読むあいだ、記録の保存がアドレスを書くのを待つ
+	tagNames, err := g.TagReps.liveTagNames(ctx, func(targetID string) bool {
+		addr, exist := g.GetLatestDataRepositoryAddress(targetID)
+		return !exist || !addr.IsDeleted
+	})
+	if err != nil {
+		return nil, fmt.Errorf("error at get all tags: %w", err)
 	}
-	tagNames := make([]string, 0, len(tagNamesMap))
-	for tagName := range tagNamesMap {
-		tagNames = append(tagNames, tagName)
-	}
-	// map の反復順は不定なので並べる（呼び出し側が候補一覧として出す）
-	slices.Sort(tagNames)
 	return tagNames, nil
 }
 

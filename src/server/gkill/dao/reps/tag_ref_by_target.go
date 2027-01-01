@@ -139,7 +139,14 @@ SELECT
   TAG,
   UPDATE_TIME_UNIX
 FROM ` + tableName + ` AS TAG1
-WHERE ` + columnName + ` IN (?` + strings.Repeat(", ?", valueCount-1) + `)
+WHERE ` + columnName + ` IN (?` + strings.Repeat(", ?", valueCount-1) + `)` + isLatestTagVersionSQL(dbName) + `
+`
+}
+
+// isLatestTagVersionSQL は、キャッシュのタグ表（別名 TAG1）の行が、その ID の最新であるという条件。1つの ID につき1行だけが当てはまる。
+func isLatestTagVersionSQL(dbName string) string {
+	tableName := sqlite3impl.QuoteIdent(dbName)
+	return `
   AND NOT EXISTS (
     SELECT 1
     FROM ` + tableName + ` AS TAG2
@@ -156,8 +163,7 @@ WHERE ` + columnName + ` IN (?` + strings.Repeat(", ?", valueCount-1) + `)
         TAG3.RELATED_TIME_UNIX > TAG1.RELATED_TIME_UNIX
         OR (TAG3.RELATED_TIME_UNIX = TAG1.RELATED_TIME_UNIX AND TAG3.rowid < TAG1.rowid)
       )
-  )
-`
+  )`
 }
 
 func (t *tagRepositoryCachedSQLite3Impl) latestTagRefsByTargetIDs(ctx context.Context, targetIDs []string) ([]TagRef, error) {

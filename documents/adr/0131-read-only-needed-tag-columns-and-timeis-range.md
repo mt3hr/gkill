@@ -93,7 +93,9 @@ ADR-0117 と同じ方針で、**返す結果を1件も変えずに、読む量�
 ## 追記（2027-01-01）
 
 検索では、残った記録が少なければ全部のタグを読まず、その記録に付いたタグだけを付け先の索引で読む
-（[ADR-0138](0138-narrow-tags-and-main-search-by-each-other.md)）。多いときと、打刻の条件があるとき、タグ名の一覧は、今までどおり全部を読む。
+（[ADR-0138](0138-narrow-tags-and-main-search-by-each-other.md)）。多いときと、打刻の条件があるときは、今までどおり全部を読む。
+
+タグ名の一覧も、全部は読まず、名前ごとに1つ見つかるまでだけ読む（[ADR-0112](0112-tag-vocabulary-drops-dead-targets.md) の追記）。
 
 ## Related tests
 

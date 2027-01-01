@@ -1150,7 +1150,7 @@ func collectMCPUnknownValueWarnings(ctx context.Context, repositories *reps.Gkil
 // mcpKnownNames は、綴り違いを見分けるための名前の一覧。
 type mcpKnownNames struct {
 	// areAllTagNamesKnown は、検索全体に書かれたタグ名が全部実在すると、tagNames を読まずに分かったか。
-	// tagNames は全部のタグを読むので、先にこちらを見る。
+	// tagNames は全部の名前を1つずつ調べるので、先にこちらを見る。
 	areAllTagNamesKnown func() bool
 	tagNames            func() ([]string, error)
 	repNames            func() ([]string, error)
