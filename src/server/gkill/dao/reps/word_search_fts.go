@@ -11,7 +11,9 @@ package reps
 //     書き換えない。足した行の rowid は必ず今の最大より大きい）
 //   - キャッシュ表の行を消す処理（UpdateCache の全件の入れ直し）は rowid が使い回されるので、
 //     invalidate で索引を捨てる。作り直しが終わるまでは今の検索のまま。git のキャッシュは対象外（ADR-0231）
-//   - 候補が多すぎる語（よく出てくる語）・3文字未満の語・ID の前方一致を見る7文字以上の語・失敗したときは使わない
+//   - 7文字以上の語は ID の前方一致でも見つかり、ID は索引に入れていない。なので、索引に入れた行の ID に出てくる
+//     文字の集まりを持ち、語にその外の文字が1つでもあるとき（ID では一致しないと分かるとき）だけ索引で絞る
+//   - 候補が多すぎる語（よく出てくる語）・3文字未満の語・NUL 文字を含む語・ID で一致しうる7文字以上の語・失敗したときは使わない
 //
 // 索引の DB はキャッシュの DB とは別に持つ（メモリかディスクかはサーバ設定 is_fts_cache_in_memory）。
 // 候補の rowid は JSON の配列1つで SQL に渡すので、件数でプレースホルダの上限に当たらない（ADR-0105 の問題が起きない）。
@@ -46,6 +48,12 @@ const (
 	wordSearchFTSCandidateDivisor = 4
 	// trigram の長さ（文字数）。これより短い語は索引で引けない
 	wordSearchFTSMinWordRunes = 3
+	// wordSearchFTSMaxTrigramsPerWord は、1語から取り出す3文字の並びの数の上限。索引を引く時間は並びの数に比例するので、
+	// 長い文章を語にすると、上限が無ければ今の検索より遅くなる（ベンチで決めた値）
+	wordSearchFTSMaxTrigramsPerWord = 16
+	// wordSearchFTSMaxTrigramsOfAnd は、AND の検索で全部の語を合わせて使う並びの数の上限。語が多いとき
+	// （空白の多い文章を貼り付けたとき）は、1語から使う数を減らす。それでも超えるときは、先のほうの語だけで絞る
+	wordSearchFTSMaxTrigramsOfAnd = 64
 	// wordSearchFTSQueryTimeout は索引を引くのを待つ上限。超えたら今の検索にする
 	wordSearchFTSQueryTimeout = 200 * time.Millisecond
 )
@@ -56,8 +64,57 @@ type wordSearchFTSState struct {
 	generation uint64
 	// indexedUpTo は「この rowid 以下のキャッシュの行は全部索引にある」。0 なら索引を使わない
 	indexedUpTo int64
+	// idChars は、索引にある行（rowid が indexedUpTo 以下の行）の ID に出てくる文字の集まり。
+	// indexedUpTo と必ず同じ state から読む（別々に読むと、あとから索引に入った行の ID を見ずに絞ることがある）
+	idChars wordSearchFTSIDChars
 	// cleared は、この世代になってから索引の表を作り直したか（古い世代の文書が残っていないか）
 	cleared bool
+}
+
+// wordSearchFTSIDChars は、索引に入れた行の ID に出てくる文字の集まり。書き換えず、足すときは新しい値を作る。
+//
+// `ID LIKE '語%'` で一致する ID には、語の文字が全部出てくる。語にこの集まりの外の文字があれば、どの行も ID では一致しない。
+// ID はふつう UUID なので、日本語の語や16進数でない英字の入った語は、ほとんどこれで ID を見なくてよいと分かる。
+//
+// 比べ方は LIKE に合わせる: 大小は ASCII だけを同一視する。ASCII 以外は、どれか1文字でも ID にあれば全部あることにする
+// （1バイトずつ見るので、UTF-8 として正しくない ID でも一致する行を落とさない）。
+type wordSearchFTSIDChars struct {
+	ascii    [2]uint64
+	nonASCII bool
+}
+
+// with は、ID を1つ足した集まりを返す。
+func (c wordSearchFTSIDChars) with(id string) wordSearchFTSIDChars {
+	for i := range len(id) {
+		if b := lowerASCII(id[i]); b >= utf8.RuneSelf {
+			c.nonASCII = true
+		} else {
+			c.ascii[b/64] |= 1 << (b % 64)
+		}
+	}
+	return c
+}
+
+// mayPrefixMatch は、語で始まる ID がありうるかを返す。false なら1つも無い。語は NUL 文字を含まないこと。
+func (c wordSearchFTSIDChars) mayPrefixMatch(word string) bool {
+	for i := range len(word) {
+		b := lowerASCII(word[i])
+		if b >= utf8.RuneSelf {
+			if !c.nonASCII {
+				return false
+			}
+		} else if c.ascii[b/64]&(1<<(b%64)) == 0 {
+			return false
+		}
+	}
+	return true
+}
+
+func lowerASCII(b byte) byte {
+	if 'A' <= b && b <= 'Z' {
+		return b + ('a' - 'A')
+	}
+	return b
 }
 
 // wordSearchFTS はキャッシュ表1つに対する全文検索の索引。
@@ -70,6 +127,8 @@ type wordSearchFTS struct {
 	cacheMutex *sync.RWMutex
 	// columns はワード検索の対象列（キャッシュ表の列名）。数値の列も LIKE と同じ文字列にして入れる
 	columns []string
+	// queryTimeout は索引を引くのを待つ上限（wordSearchFTSQueryTimeout。テストでだけ変える）
+	queryTimeout time.Duration
 
 	state atomic.Pointer[wordSearchFTSState]
 	// appliedCount は候補の条件を足した回数（テストで、索引が実際に使われたことを確かめる）
@@ -83,12 +142,13 @@ type wordSearchFTS struct {
 // 前回の起動の索引（ディスクに置いたとき）は使えない。
 func newWordSearchFTS(ctx context.Context, ftsDB *sql.DB, ftsTable string, cacheDB *sql.DB, cacheTable string, cacheMutex *sync.RWMutex, columns []string) (*wordSearchFTS, error) {
 	f := &wordSearchFTS{
-		ftsDB:      ftsDB,
-		ftsTable:   ftsTable,
-		cacheDB:    cacheDB,
-		cacheTable: cacheTable,
-		cacheMutex: cacheMutex,
-		columns:    columns,
+		ftsDB:        ftsDB,
+		ftsTable:     ftsTable,
+		cacheDB:      cacheDB,
+		cacheTable:   cacheTable,
+		cacheMutex:   cacheMutex,
+		columns:      columns,
+		queryTimeout: wordSearchFTSQueryTimeout,
 	}
 	if err := f.recreateTable(ctx); err != nil {
 		return nil, err
@@ -154,6 +214,7 @@ func (f *wordSearchFTS) startCatchUp() {
 
 type wordSearchFTSRow struct {
 	rowid  int64
+	id     sql.NullString
 	values []sql.NullString
 }
 
@@ -191,9 +252,13 @@ func (f *wordSearchFTS) catchUp(ctx context.Context) error {
 			f.state.CompareAndSwap(state, &wordSearchFTSState{generation: state.generation + 1, indexedUpTo: 0, cleared: false})
 			return err
 		}
+		idChars := state.idChars
+		for _, row := range rows {
+			idChars = idChars.with(row.id.String)
+		}
 		// 読んだあとにキャッシュ表が作り直されていれば（世代が変わっていれば）上限を進めない。
 		// 次の周回で表ごと作り直す
-		f.state.CompareAndSwap(state, &wordSearchFTSState{generation: state.generation, indexedUpTo: rows[len(rows)-1].rowid, cleared: true})
+		f.state.CompareAndSwap(state, &wordSearchFTSState{generation: state.generation, indexedUpTo: rows[len(rows)-1].rowid, idChars: idChars, cleared: true})
 	}
 	return nil
 }
@@ -205,7 +270,7 @@ func (f *wordSearchFTS) readCacheRows(ctx context.Context, afterRowid int64) ([]
 	for i, column := range f.columns {
 		selectColumns[i] = `CAST(` + sqlite3impl.QuoteIdent(column) + ` AS TEXT)`
 	}
-	query := `SELECT rowid, ` + strings.Join(selectColumns, ", ") + ` FROM ` + sqlite3impl.QuoteIdent(f.cacheTable) +
+	query := `SELECT rowid, CAST(ID AS TEXT), ` + strings.Join(selectColumns, ", ") + ` FROM ` + sqlite3impl.QuoteIdent(f.cacheTable) +
 		` WHERE rowid > ? ORDER BY rowid LIMIT ?`
 
 	f.cacheMutex.RLock()
@@ -218,8 +283,8 @@ func (f *wordSearchFTS) readCacheRows(ctx context.Context, afterRowid int64) ([]
 	result := []wordSearchFTSRow{}
 	for rows.Next() {
 		row := wordSearchFTSRow{values: make([]sql.NullString, len(f.columns))}
-		scanArgs := make([]any, 0, len(f.columns)+1)
-		scanArgs = append(scanArgs, &row.rowid)
+		scanArgs := make([]any, 0, len(f.columns)+2)
+		scanArgs = append(scanArgs, &row.rowid, &row.id)
 		for i := range row.values {
 			scanArgs = append(scanArgs, &row.values[i])
 		}
@@ -278,14 +343,18 @@ func (f *wordSearchFTS) close() {
 }
 
 // wordSearchFTSMatchOfWord は語の3文字ずつの並びをすべて含む、という MATCH の式を返す。
+// 並びが maxTrigrams 個より多い語では、語の全体から等間隔に選んだ並びだけを使う（条件が減るので、候補は多めになるだけ）。
 // 利用者の入力を FTS5 の検索式として解釈させないよう、3文字ずつを "" で囲む（中の " は2つ重ねる）。
 // detail=none では語の並び（フレーズ）を検査できないので、並びは元の LIKE に任せる。
-func wordSearchFTSMatchOfWord(word string) string {
+func wordSearchFTSMatchOfWord(word string, maxTrigrams int) string {
 	runes := []rune(word)
+	count := len(runes) - wordSearchFTSMinWordRunes + 1
+	used := min(count, maxTrigrams)
 	seen := map[string]struct{}{}
-	parts := make([]string, 0, len(runes))
-	for i := 0; i+wordSearchFTSMinWordRunes <= len(runes); i++ {
-		trigram := string(runes[i : i+wordSearchFTSMinWordRunes])
+	parts := make([]string, 0, used)
+	for i := range used {
+		start := i * count / used
+		trigram := string(runes[start : start+wordSearchFTSMinWordRunes])
 		if _, exist := seen[trigram]; exist {
 			continue
 		}
@@ -296,21 +365,31 @@ func wordSearchFTSMatchOfWord(word string) string {
 }
 
 // wordSearchFTSMatchOfQuery は検索条件から MATCH の式を作る。索引で絞れないときは ok=false。
-//   - AND: 3文字以上で、ID の前方一致を見ない語だけで絞る（ほかの語は元の SQL が確かめる）。1語も無ければ使わない
+//   - AND: 3文字以上で、ID では一致しない語だけで絞る（ほかの語は元の SQL が確かめる）。1語も無ければ使わない
 //   - OR: 全部の語が索引で引けるときだけ使う（引けない語に一致する行を落とさないため）
-func wordSearchFTSMatchOfQuery(query *find.FindQuery) (string, bool) {
+//
+// idChars は索引に入れた行の ID に出てくる文字の集まり（索引済みの上限と同じ state のもの）。
+func wordSearchFTSMatchOfQuery(query *find.FindQuery, idChars wordSearchFTSIDChars) (string, bool) {
 	if len(query.Words) == 0 {
 		return "", false
 	}
 	usable := func(word string) bool {
+		// SQLite の LIKE は NUL 文字で語を打ち切る。その後ろの並びまで求めると、一致する行が候補から外れる
+		if strings.ContainsRune(word, 0) {
+			return false
+		}
 		if utf8.RuneCountInString(word) < wordSearchFTSMinWordRunes {
 			return false
 		}
-		// ID の前方一致も見る語は、本文に無くても ID で一致する。その行は索引に無いので絞れない
-		if !query.WordsSkipIDMatch && find_word.IsIDPrefixMatchWord(word) {
+		// ID の前方一致も見る語は、本文に無くても ID で一致することがある。その行は索引に無いので絞れない
+		if !query.WordsSkipIDMatch && find_word.IsIDPrefixMatchWord(word) && idChars.mayPrefixMatch(word) {
 			return false
 		}
 		return true
+	}
+	maxTrigrams := wordSearchFTSMaxTrigramsPerWord
+	if query.WordsAnd {
+		maxTrigrams = max(1, min(maxTrigrams, wordSearchFTSMaxTrigramsOfAnd/len(query.Words)))
 	}
 	matches := []string{}
 	for _, word := range query.Words {
@@ -320,7 +399,10 @@ func wordSearchFTSMatchOfQuery(query *find.FindQuery) (string, bool) {
 			}
 			continue
 		}
-		matches = append(matches, wordSearchFTSMatchOfWord(word))
+		matches = append(matches, wordSearchFTSMatchOfWord(word, maxTrigrams))
+		if query.WordsAnd && len(matches) == wordSearchFTSMaxTrigramsOfAnd {
+			break
+		}
 	}
 	if len(matches) == 0 {
 		return "", false
@@ -342,11 +424,11 @@ func (f *wordSearchFTS) whereWithCandidates(ctx context.Context, query *find.Fin
 	if f == nil || f.closed.Load() || query == nil || !findWordUseLike || ignoreFindWord || !sameColumns(targetColumns, f.columns) {
 		return whereSQL
 	}
-	match, ok := wordSearchFTSMatchOfQuery(query)
+	state := f.state.Load()
+	match, ok := wordSearchFTSMatchOfQuery(query, state.idChars)
 	if !ok {
 		return whereSQL
 	}
-	state := f.state.Load()
 	// 新しく足された行を、次の検索に間に合うよう裏で索引へ足す（動いていれば何もしない）
 	defer f.startCatchUp()
 	if !state.cleared || state.indexedUpTo == 0 {
@@ -363,7 +445,7 @@ func (f *wordSearchFTS) whereWithCandidates(ctx context.Context, query *find.Fin
 
 	// メモリの索引は接続が1本なので、裏の作り直しが書き込んでいるあいだは待たされる。
 	// 長く待つくらいなら今の検索にする
-	ftsCtx, cancel := context.WithTimeout(ctx, wordSearchFTSQueryTimeout)
+	ftsCtx, cancel := context.WithTimeout(ctx, f.queryTimeout)
 	defer cancel()
 	candidateCap := max(wordSearchFTSMinCandidateCap, int(state.indexedUpTo/wordSearchFTSCandidateDivisor))
 	rows, err := f.ftsDB.QueryContext(ftsCtx, `SELECT rowid FROM `+sqlite3impl.QuoteIdent(f.ftsTable)+` WHERE `+sqlite3impl.QuoteIdent(f.ftsTable)+` MATCH ? LIMIT ?`, match, candidateCap+1)

@@ -40,6 +40,9 @@ var wordSearchFTSBenchWords = []struct {
 	{"rare", "稀な合言葉"},    // 1万件に1件だけある
 	{"frequent", "いつもの"}, // 2割の行にある
 	{"nohit", "存在しない語"},  // どの行にもない
+	// 7文字以上の語（ID の前方一致も見る長さ。ID に無い文字を含むので索引で絞れる）
+	{"long-rare", "稀な合言葉と長い目印"},
+	{"long-nohit", "どこにも存在しない長い語"},
 }
 
 func wordSearchFTSBenchSizes() []int {
@@ -96,7 +99,7 @@ func seedWordSearchFTSBench(b *testing.B, rep KmemoRepository, count int, words 
 			builder.WriteString(" いつもの")
 		}
 		if i%10_000 == 1234 {
-			builder.WriteString(" 稀な合言葉")
+			builder.WriteString(" 稀な合言葉と長い目印")
 		}
 		kmemo := makeKmemo(fmt.Sprintf("bench-%08d", i), builder.String())
 		kmemo.RepName = "bench_rep"
@@ -138,6 +141,7 @@ func BenchmarkWordSearchFTS(b *testing.B) {
 					}
 					started := time.Now()
 					fts := attachTestWordSearchFTS(b, rep, db, "KMEMO")
+					fts.queryTimeout = wordSearchFTSQueryTimeout // 本番と同じ待ち時間で測る
 					buildTime := time.Since(started)
 					indexBytes := wordSearchFTSIndexBytes(b, db)
 					for _, word := range wordSearchFTSBenchWords {
