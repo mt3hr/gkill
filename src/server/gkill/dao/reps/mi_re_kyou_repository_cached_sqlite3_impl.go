@@ -426,6 +426,9 @@ func (m *miReKyouRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) e
 	}
 	isCommitted = true
 	m.countCacheRebuild()
+	// 基準を進めるのは再構築が最後まで成功したときだけ。
+	// 途中で失敗した場合は次回も「変更あり」のままになり、作り直しが再試行される。
+	commitCacheRebuildIfSupported(m.mirekyouRep)
 	return nil
 }
 

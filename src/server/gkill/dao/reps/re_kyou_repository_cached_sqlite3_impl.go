@@ -684,6 +684,9 @@ INSERT INTO ` + sqlite3impl.QuoteIdent(r.dbName) + ` (
 	}
 	isCommitted = true
 	r.countCacheRebuild()
+	// 基準を進めるのは再構築が最後まで成功したときだけ。
+	// 途中で失敗した場合は次回も「変更あり」のままになり、作り直しが再試行される。
+	commitCacheRebuildIfSupported(r.rekyouRep)
 	return nil
 }
 

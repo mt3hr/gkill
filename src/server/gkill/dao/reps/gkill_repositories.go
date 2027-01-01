@@ -983,102 +983,6 @@ func (g *GkillRepositories) UpdateCache(ctx context.Context) error {
 
 	var err error
 
-	// 最新版アドレス表(LATEST_DATA_REPOSITORY_ADDRESS)を読んだ時点の内容。
-	//
-	// 保存の要るアドレスだけを選ぶために、1回だけ読んで、自分の書き込みを反映しながら使い回す。
-	// UpdateCache 同士は updateCacheMutex で重ならないが、読んだ後に API の保存(usecase・commit_tx・
-	// ファイルのアップロード・通知)が同じ表へ1件ずつ書くことはある。その記録を集めた古いアドレスで上書きしないのは、
-	// 保存が先に更新するメモリのアドレス(g.latestDataRepositoryAddresses)と、下で比べてから書いているため。
-	//
-	// メモリのアドレスを、この内容の代わりに使ってはいけない。メモリは表への書き込みより先に更新されるので、
-	// 書き込みに失敗したアドレスも入っている。比較に使うと「更新不要」と判断して、表に無いままになる。
-	var existingLatestDataRepositoryAddresses map[string]gkill_cache.LatestDataRepositoryAddress
-	existingLatestDataRepositoryAddressesLoaded := false
-	persistLatestDataRepositoryAddresses := func(addrs []gkill_cache.LatestDataRepositoryAddress, now time.Time) error {
-		allLatestDataRepositoryAddresses := map[string]gkill_cache.LatestDataRepositoryAddress{}
-		for _, addr := range addrs {
-			if existing, exist := allLatestDataRepositoryAddresses[addr.TargetID]; !exist || existing.DataUpdateTime.Before(addr.DataUpdateTime) {
-				addr.LatestDataRepositoryAddressUpdatedTime = now
-				allLatestDataRepositoryAddresses[addr.TargetID] = addr
-			}
-		}
-
-		latestDataRepositoryAddresses := make([]gkill_cache.LatestDataRepositoryAddress, 0, len(allLatestDataRepositoryAddresses))
-		for _, addr := range allLatestDataRepositoryAddresses {
-			latestDataRepositoryAddresses = append(latestDataRepositoryAddresses, addr)
-		}
-
-		// Phase2、ReKyou、MiReKyouのたびに最新版アドレス表を全件読み直さない。
-		// 同じUpdateCache内ではこのスナップショットを更新しながら使い回せる。
-		if !existingLatestDataRepositoryAddressesLoaded {
-			loadedLatestDataRepositoryAddresses, loadErr := g.LatestDataRepositoryAddressDAO.GetAllLatestDataRepositoryAddresses(ctx)
-			if loadErr != nil {
-				return fmt.Errorf("error at update latest data repository address cache data: %w", loadErr)
-			}
-			existingLatestDataRepositoryAddresses = loadedLatestDataRepositoryAddresses
-			if existingLatestDataRepositoryAddresses == nil {
-				existingLatestDataRepositoryAddresses = map[string]gkill_cache.LatestDataRepositoryAddress{}
-			}
-			existingLatestDataRepositoryAddressesLoaded = true
-		}
-
-		// 更新すべきものだけを抜き出す。「表に無い」か「表のものより新しい」なら更新対象。
-		// 変わっていないものまで書くと、1件ずつ書き込む AddOrUpdate のトランザクションが
-		// その件数ぶん長くなり、共有の書き込みロックを持ち続ける。
-		updatedLatestDataRepositoryAddresses := make([]gkill_cache.LatestDataRepositoryAddress, 0, len(latestDataRepositoryAddresses))
-		for _, addr := range latestDataRepositoryAddresses {
-			existing, exist := existingLatestDataRepositoryAddresses[addr.TargetID]
-			if !exist || existing.DataUpdateTime.Before(addr.DataUpdateTime) {
-				updatedLatestDataRepositoryAddresses = append(updatedLatestDataRepositoryAddresses, addr)
-			}
-		}
-
-		// メモリ側を先に更新する。読み取り(GetLatestDataRepositoryAddress)が見るのは
-		// こちらなので、この後のDB書き込みが失敗しても検索は最新のアドレスを見られる。
-		// 書けなかったぶんは次回のUpdateCacheがrepから計算し直して保存する。
-		func() {
-			sync := g.syncState()
-			sync.latestDataAddressesMutex.Lock()
-			defer sync.latestDataAddressesMutex.Unlock()
-
-			if g.latestDataRepositoryAddresses == nil {
-				g.latestDataRepositoryAddresses = map[string]gkill_cache.LatestDataRepositoryAddress{}
-			}
-			notOvertaken := updatedLatestDataRepositoryAddresses[:0]
-			for _, updatedLatestDataRepositoryAddress := range updatedLatestDataRepositoryAddresses {
-				// 集めているあいだに新しいバージョンが保存されていたら、集めた古いほうで上書きしない（表にも書かない）。
-				// 保存した側が自分でアドレスを書き、次回の UpdateCache でも rep から計算し直される。
-				// 比べるのは表の精度に合わせて秒単位。同じ秒なら今までどおり書く
-				// （API が書いたアドレスは秒より細かい時刻を持つので、細かく比べると同じ記録を新しいと見なしてしまう）。
-				current, exist := g.latestDataRepositoryAddresses[updatedLatestDataRepositoryAddress.TargetID]
-				if exist && current.DataUpdateTime.Unix() > updatedLatestDataRepositoryAddress.DataUpdateTime.Unix() {
-					continue
-				}
-				g.latestDataRepositoryAddresses[updatedLatestDataRepositoryAddress.TargetID] = updatedLatestDataRepositoryAddress
-				notOvertaken = append(notOvertaken, updatedLatestDataRepositoryAddress)
-			}
-			updatedLatestDataRepositoryAddresses = notOvertaken
-		}()
-
-		if len(updatedLatestDataRepositoryAddresses) > 0 {
-			if _, updateErr := g.LatestDataRepositoryAddressDAO.AddOrUpdateLatestDataRepositoryAddresses(ctx, updatedLatestDataRepositoryAddresses); updateErr != nil {
-				return fmt.Errorf("error at update latest data repository address cache data: %w", updateErr)
-			}
-			// 書けたぶんだけスナップショットへ反映する（失敗時は反映しない）
-			for _, addr := range updatedLatestDataRepositoryAddresses {
-				existingLatestDataRepositoryAddresses[addr.TargetID] = addr
-			}
-		}
-
-		func() {
-			sync := g.syncState()
-			sync.latestDataAddressesMutex.Lock()
-			defer sync.latestDataAddressesMutex.Unlock()
-			g.lastUpdatedLatestDataRepositoryAddressCacheFindTime = time.Now()
-		}()
-		return nil
-	}
-
 	// フェーズ別の所要時間を測る。実データでしか再現しない性能問題を
 	// 本番のログだけで切り分けられるようにするため。
 	timer := newUpdateCachePhaseTimer()
@@ -1126,45 +1030,11 @@ func (g *GkillRepositories) UpdateCache(ctx context.Context) error {
 	}
 	latestDataRepositoryAddresses = append(latestDataRepositoryAddresses, untrackedLatestDataRepositoryAddresses...)
 
-	// 1件も無ければ、比べるために表の全件を読むこともしない
-	if len(latestDataRepositoryAddresses) != 0 {
-		if err := persistLatestDataRepositoryAddresses(latestDataRepositoryAddresses, time.Now()); err != nil {
-			return err
-		}
+	if err := g.saveLatestDataAddresses(ctx, latestDataRepositoryAddresses); err != nil {
+		return err
 	}
 	collection.finish(plan.versions)
 	timer.mark("phase2")
-
-	if gkill_options.CacheReKyouReps != nil && *gkill_options.CacheReKyouReps && len(g.ReKyouReps.ReKyouRepositories) > 0 {
-		if err := g.ReKyouReps.UpdateCache(ctx); err != nil {
-			return err
-		}
-
-		reKyouAddrs, err := g.ReKyouReps.GetLatestDataRepositoryAddress(ctx, false)
-		if err != nil {
-			return err
-		}
-		if err := persistLatestDataRepositoryAddresses(reKyouAddrs, time.Now()); err != nil {
-			return err
-		}
-	}
-	timer.mark("rekyou")
-
-	// MiReKyouもReKyouと同じくターゲット解決のため他repのアドレス確定後に更新する
-	if gkill_options.CacheMiReKyouReps != nil && *gkill_options.CacheMiReKyouReps && len(g.MiReKyouReps.MiReKyouRepositories) > 0 {
-		if err := g.MiReKyouReps.UpdateCache(ctx); err != nil {
-			return err
-		}
-
-		miReKyouAddrs, err := g.MiReKyouReps.GetLatestDataRepositoryAddress(ctx, false)
-		if err != nil {
-			return err
-		}
-		if err := persistLatestDataRepositoryAddresses(miReKyouAddrs, time.Now()); err != nil {
-			return err
-		}
-	}
-	timer.mark("mirekyou")
 
 	// オプションなしのANALYZEは、変更のないUpdateCacheでもキャッシュ全体をスキャンするので重い。
 	// analysis_limitを付けると1インデックスあたりのスキャン行数が打ち切られ、
@@ -1201,6 +1071,86 @@ func (g *GkillRepositories) UpdateCache(ctx context.Context) error {
 		return err
 	}
 	timer.mark("analyze")
+	return nil
+}
+
+// saveLatestDataAddresses は、rep から集めた最新版アドレスのうち、最新版アドレス表より新しいものだけを、メモリと表へ書きます。
+// UpdateCache の排他（updateCacheMutex）の中から呼びます。
+//
+// 表を読んだ後に、API の保存（usecase・commit_tx・ファイルのアップロード・通知）が同じ表へ1件ずつ書くことはあります。
+// その記録を集めた古いアドレスで上書きしないのは、保存が先に更新するメモリのアドレスと比べてから書いているためです。
+//
+// 保存の要るアドレスを選ぶときに、表の代わりにメモリのアドレスと比べてはいけません。メモリは表への書き込みより先に
+// 更新されるので、書き込みに失敗したアドレスも入っています。「更新不要」と判断すると、表に無いままになります。
+func (g *GkillRepositories) saveLatestDataAddresses(ctx context.Context, addrs []gkill_cache.LatestDataRepositoryAddress) error {
+	// 1件も無ければ、比べるために表の全件を読むこともしない
+	if len(addrs) == 0 {
+		return nil
+	}
+
+	now := time.Now()
+	latestDataRepositoryAddresses := map[string]gkill_cache.LatestDataRepositoryAddress{}
+	for _, addr := range addrs {
+		if existing, exist := latestDataRepositoryAddresses[addr.TargetID]; !exist || existing.DataUpdateTime.Before(addr.DataUpdateTime) {
+			addr.LatestDataRepositoryAddressUpdatedTime = now
+			latestDataRepositoryAddresses[addr.TargetID] = addr
+		}
+	}
+	savedLatestDataRepositoryAddresses, err := g.LatestDataRepositoryAddressDAO.GetAllLatestDataRepositoryAddresses(ctx)
+	if err != nil {
+		return fmt.Errorf("error at get all latest data repository addresses: %w", err)
+	}
+
+	// 更新すべきものだけを抜き出す。「表に無い」か「表のものより新しい」なら更新対象。
+	// 変わっていないものまで書くと、1件ずつ書き込む AddOrUpdate のトランザクションが
+	// その件数ぶん長くなり、共有の書き込みロックを持ち続ける。
+	updatedLatestDataRepositoryAddresses := make([]gkill_cache.LatestDataRepositoryAddress, 0, len(latestDataRepositoryAddresses))
+	for _, addr := range latestDataRepositoryAddresses {
+		saved, exist := savedLatestDataRepositoryAddresses[addr.TargetID]
+		if !exist || saved.DataUpdateTime.Before(addr.DataUpdateTime) {
+			updatedLatestDataRepositoryAddresses = append(updatedLatestDataRepositoryAddresses, addr)
+		}
+	}
+
+	// メモリ側を先に更新する。読み取り(GetLatestDataRepositoryAddress)が見るのは
+	// こちらなので、この後のDB書き込みが失敗しても検索は最新のアドレスを見られる。
+	// 書けなかったぶんは次回のUpdateCacheがrepから計算し直して保存する。
+	func() {
+		sync := g.syncState()
+		sync.latestDataAddressesMutex.Lock()
+		defer sync.latestDataAddressesMutex.Unlock()
+
+		if g.latestDataRepositoryAddresses == nil {
+			g.latestDataRepositoryAddresses = map[string]gkill_cache.LatestDataRepositoryAddress{}
+		}
+		notOvertaken := updatedLatestDataRepositoryAddresses[:0]
+		for _, updatedLatestDataRepositoryAddress := range updatedLatestDataRepositoryAddresses {
+			// 集めているあいだに新しいバージョンが保存されていたら、集めた古いほうで上書きしない（表にも書かない）。
+			// 保存した側が自分でアドレスを書き、次回の UpdateCache でも rep から計算し直される。
+			// 比べるのは表の精度に合わせて秒単位。同じ秒なら今までどおり書く
+			// （API が書いたアドレスは秒より細かい時刻を持つので、細かく比べると同じ記録を新しいと見なしてしまう）。
+			current, exist := g.latestDataRepositoryAddresses[updatedLatestDataRepositoryAddress.TargetID]
+			if exist && current.DataUpdateTime.Unix() > updatedLatestDataRepositoryAddress.DataUpdateTime.Unix() {
+				continue
+			}
+			g.latestDataRepositoryAddresses[updatedLatestDataRepositoryAddress.TargetID] = updatedLatestDataRepositoryAddress
+			notOvertaken = append(notOvertaken, updatedLatestDataRepositoryAddress)
+		}
+		updatedLatestDataRepositoryAddresses = notOvertaken
+	}()
+
+	if len(updatedLatestDataRepositoryAddresses) > 0 {
+		if _, err := g.LatestDataRepositoryAddressDAO.AddOrUpdateLatestDataRepositoryAddresses(ctx, updatedLatestDataRepositoryAddresses); err != nil {
+			return fmt.Errorf("error at update latest data repository address cache data: %w", err)
+		}
+	}
+
+	func() {
+		sync := g.syncState()
+		sync.latestDataAddressesMutex.Lock()
+		defer sync.latestDataAddressesMutex.Unlock()
+		g.lastUpdatedLatestDataRepositoryAddressCacheFindTime = time.Now()
+	}()
 	return nil
 }
 

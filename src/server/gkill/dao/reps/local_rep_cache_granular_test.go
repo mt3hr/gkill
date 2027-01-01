@@ -16,7 +16,9 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
+	"time"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/find"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
@@ -134,6 +136,34 @@ func TestLocalCachedReps_SkipRebuildWhenSourceUnchanged(t *testing.T) {
 			rep, err := NewNotificationRepositorySQLite3ImplLocalCached(ctx, userID, filename, false)
 			if err != nil {
 				t.Fatalf("failed to create local cached notification rep: %v", err)
+			}
+			return rep
+		}},
+		{"rekyou", func(t *testing.T) trackable {
+			filename := newLocalCachedTestDBFile(t, "ReKyou.db", func(ctx context.Context, filename string) error {
+				rep, err := NewReKyouRepositorySQLite3Impl(ctx, filename, true, nil)
+				if err != nil {
+					return err
+				}
+				return rep.Close(ctx)
+			})
+			rep, err := NewReKyouRepositorySQLite3ImplLocalCached(ctx, userID, filename, false, nil)
+			if err != nil {
+				t.Fatalf("failed to create local cached rekyou rep: %v", err)
+			}
+			return rep
+		}},
+		{"mirekyou", func(t *testing.T) trackable {
+			filename := newLocalCachedTestDBFile(t, "MiReKyou.db", func(ctx context.Context, filename string) error {
+				rep, err := NewMiReKyouRepositorySQLite3Impl(ctx, filename, true, nil)
+				if err != nil {
+					return err
+				}
+				return rep.Close(ctx)
+			})
+			rep, err := NewMiReKyouRepositorySQLite3ImplLocalCached(ctx, userID, filename, false, nil)
+			if err != nil {
+				t.Fatalf("failed to create local cached mirekyou rep: %v", err)
 			}
 			return rep
 		}},
@@ -255,69 +285,146 @@ func TestLocalCachedRep_DetectsSourceChange(t *testing.T) {
 	}
 }
 
-// TestReKyouLocalCachedReps_AlwaysReportChanged は、ReKyou/MiReKyou のローカルキャッシュrepが
-// 変更検知を持ち込んでいないことを確認する。
-//
-// この2つのキャッシュ内容は自分のDBファイルだけでなく他repのターゲット解決結果にも依存し、
-// GkillRepositories.UpdateCache がアドレス確定後にもう一度更新する。
-// mtimeで判定するとその2回目が飛ばされ、ターゲット未解決の中身が残る。
-func TestReKyouLocalCachedReps_AlwaysReportChanged(t *testing.T) {
-	ctx := context.Background()
-	useTempLocalRepCacheDir(t)
-
-	repositories, err := NewGkillRepositories(sanitizeTestUserID(t.Name()))
-	if err != nil {
-		t.Fatalf("failed to create repositories: %v", err)
-	}
-	t.Cleanup(func() { _ = repositories.Close(context.Background()) })
-	repositories.ReKyouReps.GkillRepositories = repositories
-
-	reKyouFile := newLocalCachedTestDBFile(t, "ReKyou.db", func(ctx context.Context, filename string) error {
-		rep, err := NewReKyouRepositorySQLite3Impl(ctx, filename, true, repositories)
-		if err != nil {
-			return err
-		}
-		return rep.Close(ctx)
-	})
-	miReKyouFile := newLocalCachedTestDBFile(t, "MiReKyou.db", func(ctx context.Context, filename string) error {
-		rep, err := NewMiReKyouRepositorySQLite3Impl(ctx, filename, true, repositories)
-		if err != nil {
-			return err
-		}
-		return rep.Close(ctx)
-	})
-
-	reKyouRep, err := NewReKyouRepositorySQLite3ImplLocalCached(ctx, "localcacheuser", reKyouFile, false, repositories)
-	if err != nil {
-		t.Fatalf("failed to create local cached rekyou rep: %v", err)
-	}
-	miReKyouRep, err := NewMiReKyouRepositorySQLite3ImplLocalCached(ctx, "localcacheuser", miReKyouFile, false, repositories)
-	if err != nil {
-		t.Fatalf("failed to create local cached mirekyou rep: %v", err)
-	}
-
-	for _, c := range []struct {
-		name string
-		repo interface {
-			UpdateCache(ctx context.Context) error
-			LastUpdateCacheChanged() bool
-		}
+// TestRepostLocalCachedReps_KeepChangedUntilCopied は、ローカルコピーを更新できなかった回に、ほかの rep が変わったために
+// 上位のキャッシュが作り直されても、「取り込み済み」にならないことを確かめる。
+// なってしまうと、次の回にコピーできても、リポストの rep のどれかが次に変わるまで一覧に出ない。
+func TestRepostLocalCachedReps_KeepChangedUntilCopied(t *testing.T) {
+	for name, rep := range map[string]interface {
+		LastUpdateCacheChanged() bool
+		CommitCacheRebuild()
 	}{
-		{"rekyou", reKyouRep},
-		{"mirekyou", miReKyouRep},
+		"rekyou":   &reKyouRepositorySQLite3ImplLocalCached{cacheChange: &dbFileChangeDetector{}, skipRebuild: true},
+		"mirekyou": &miReKyouRepositorySQLite3ImplLocalCached{cacheChange: &dbFileChangeDetector{}, skipRebuild: true},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			for i := range 3 {
-				if err := c.repo.UpdateCache(ctx); err != nil {
-					t.Fatalf("UpdateCache #%d failed: %v", i+1, err)
+		var cacheChange *dbFileChangeDetector
+		var skipRebuild *bool
+		switch rep := rep.(type) {
+		case *reKyouRepositorySQLite3ImplLocalCached:
+			cacheChange, skipRebuild = rep.cacheChange, &rep.skipRebuild
+		case *miReKyouRepositorySQLite3ImplLocalCached:
+			cacheChange, skipRebuild = rep.cacheChange, &rep.skipRebuild
+		}
+		filename := newLocalCachedTestDBFile(t, "Repost.db", func(_ context.Context, filename string) error {
+			return os.WriteFile(filename, []byte("元DBの代わり"), 0o600)
+		})
+		cacheChange.refresh(filename)
+		if rep.LastUpdateCacheChanged() {
+			t.Errorf("%s: コピーを更新できなかった回は、古いコピーから作り直させない", name)
+		}
+		rep.CommitCacheRebuild()
+
+		*skipRebuild = false
+		cacheChange.refresh(filename)
+		if !rep.LastUpdateCacheChanged() {
+			t.Errorf("%s: コピーを更新できなかった回に、取り込み済みになっている", name)
+		}
+		rep.CommitCacheRebuild()
+		cacheChange.refresh(filename)
+		if rep.LastUpdateCacheChanged() {
+			t.Errorf("%s: 取り込んだ後も「変更あり」のまま", name)
+		}
+	}
+}
+
+// TestRepostLocalCachedReps_UpdateCacheFollowsSource は、リポストとリポストタスクのローカルコピーの rep が、
+// 元 DB の変更に気づくことと、コピーできなかった回の変更を次の回に取り込むことを、実際の UpdateCache で確かめる。
+// ローカルコピーのほうの変化を見ると、元 DB が変わった回に「変更なし」と答え、同期されたリポストの反映が1回遅れる。
+func TestRepostLocalCachedReps_UpdateCacheFollowsSource(t *testing.T) {
+	type localCachedRep interface {
+		UpdateCache(ctx context.Context) error
+		LastUpdateCacheChanged() bool
+		CommitCacheRebuild()
+	}
+	ctx := context.Background()
+	tests := []struct {
+		name string
+		// open は、ローカルコピーの rep と、元 DB へバージョンを1つ足す関数と、コピーのファイル名を返す関数を作る。
+		open func(t *testing.T, filename string) (localCachedRep, func(version int) error, func() string)
+	}{
+		{"rekyou", func(t *testing.T, filename string) (localCachedRep, func(version int) error, func() string) {
+			source, err := NewReKyouRepositorySQLite3Impl(ctx, filename, true, nil)
+			if err != nil {
+				t.Fatalf("failed to create source rep: %v", err)
+			}
+			t.Cleanup(func() { _ = source.Close(ctx) })
+			rep, err := NewReKyouRepositorySQLite3ImplLocalCached(ctx, "testuser", filename, false, nil)
+			if err != nil {
+				t.Fatalf("failed to create local cached rep: %v", err)
+			}
+			t.Cleanup(func() { _ = rep.Close(ctx) })
+			localCached := rep.(*reKyouRepositorySQLite3ImplLocalCached)
+			return localCached, func(version int) error {
+				rekyou := makeReKyou("rekyou-1", "target")
+				rekyou.UpdateTime = rekyou.UpdateTime.Add(time.Duration(version) * time.Hour)
+				return source.AddReKyouInfo(ctx, rekyou)
+			}, func() string { return localCached.localCacheDBFileName }
+		}},
+		{"mirekyou", func(t *testing.T, filename string) (localCachedRep, func(version int) error, func() string) {
+			source, err := NewMiReKyouRepositorySQLite3Impl(ctx, filename, true, nil)
+			if err != nil {
+				t.Fatalf("failed to create source rep: %v", err)
+			}
+			t.Cleanup(func() { _ = source.Close(ctx) })
+			rep, err := NewMiReKyouRepositorySQLite3ImplLocalCached(ctx, "testuser", filename, false, nil)
+			if err != nil {
+				t.Fatalf("failed to create local cached rep: %v", err)
+			}
+			t.Cleanup(func() { _ = rep.Close(ctx) })
+			localCached := rep.(*miReKyouRepositorySQLite3ImplLocalCached)
+			return localCached, func(version int) error {
+				mirekyou := makeMiReKyou("mirekyou-1", "target")
+				mirekyou.UpdateTime = mirekyou.UpdateTime.Add(time.Duration(version) * time.Hour)
+				return source.AddMiReKyouInfo(ctx, mirekyou)
+			}, func() string { return localCached.localCacheDBFileName }
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			useTempLocalRepCacheDir(t)
+			filename := filepath.Join(t.TempDir(), "Repost.db")
+			rep, addVersion, copyFileName := tt.open(t, filename)
+			changeSource := func(version int) {
+				t.Helper()
+				if err := addVersion(version); err != nil {
+					t.Fatalf("failed to add version %d: %v", version, err)
 				}
-				if !c.repo.LastUpdateCacheChanged() {
-					t.Fatalf("%s は常に「変更あり」であるべき（アドレス確定後の2回目の再構築が飛び、ターゲット未解決のまま残る）", c.name)
+				// ファイルの更新時刻の細かさに結果が左右されないように、はっきり新しくする
+				modTime := time.Now().Add(time.Duration(version) * time.Hour)
+				if err := os.Chtimes(filename, modTime, modTime); err != nil {
+					t.Fatalf("os.Chtimes failed: %v", err)
 				}
 			}
-			if _, ok := c.repo.(cacheRebuildCommitter); ok {
-				t.Errorf("%s は CommitCacheRebuild を実装してはいけない（変更検知に載せてはいけないrep）", c.name)
+			update := func(when string, want bool) {
+				t.Helper()
+				if err := rep.UpdateCache(ctx); err != nil {
+					t.Fatalf("%s: UpdateCache failed: %v", when, err)
+				}
+				if got := rep.LastUpdateCacheChanged(); got != want {
+					t.Errorf("%s: 変わったか = %v, want %v", when, got, want)
+				}
 			}
+
+			update("最初の回", true)
+			rep.CommitCacheRebuild()
+			changeSource(1)
+			update("元 DB が変わった回", true)
+			rep.CommitCacheRebuild()
+			update("取り込んだ後の回", false)
+
+			if runtime.GOOS != "windows" {
+				t.Skip("開いているファイルを消せるので、コピーできなかった回を作れない")
+			}
+			changeSource(2)
+			held, err := os.Open(copyFileName())
+			if err != nil {
+				t.Fatalf("os.Open failed: %v", err)
+			}
+			update("コピーできなかった回", false)
+			rep.CommitCacheRebuild()
+			if err := held.Close(); err != nil {
+				t.Fatalf("Close failed: %v", err)
+			}
+			update("コピーできた次の回", true)
 		})
 	}
 }

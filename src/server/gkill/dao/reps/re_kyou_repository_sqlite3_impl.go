@@ -27,6 +27,10 @@ type reKyouRepositorySQLite3Impl struct {
 	m                 *sync.RWMutex
 	gkillRepositories *GkillRepositories
 	fullConnect       bool
+
+	// cacheChange は DB ファイルが前回のキャッシュ再構築から変わったかを見ます。
+	// temp rep では nil のままで、常に「変更あり」になります。
+	cacheChange *dbFileChangeDetector
 }
 
 func NewReKyouRepositorySQLite3Impl(ctx context.Context, filename string, fullConnect bool, reps *GkillRepositories) (ReKyouRepository, error) {
@@ -140,6 +144,7 @@ CREATE TABLE IF NOT EXISTS "REKYOU" (
 		m:                 &sync.RWMutex{},
 		gkillRepositories: reps,
 		fullConnect:       fullConnect,
+		cacheChange:       &dbFileChangeDetector{},
 	}, nil
 }
 func (r *reKyouRepositorySQLite3Impl) FindKyous(ctx context.Context, query *find.FindQuery) (map[string][]Kyou, error) {
@@ -573,11 +578,20 @@ func (r *reKyouRepositorySQLite3Impl) GetPath(ctx context.Context, id string) (s
 }
 
 func (r *reKyouRepositorySQLite3Impl) UpdateCache(ctx context.Context) error {
+	// 自身は常に実DBを直接見るのでキャッシュは持たないが、
+	// 上位のキャッシュrepが「作り直す必要があるか」を判断できるよう、
+	// ここでファイルの更新有無だけ観測しておく。
+	r.cacheChange.refresh(r.filename)
 	return nil
 }
 
 func (r *reKyouRepositorySQLite3Impl) LastUpdateCacheChanged() bool {
-	return true
+	return r.cacheChange.lastChanged()
+}
+
+// CommitCacheRebuild は上位のキャッシュrepが再構築に成功したときに呼ばれます。
+func (r *reKyouRepositorySQLite3Impl) CommitCacheRebuild() {
+	r.cacheChange.commit()
 }
 
 func (r *reKyouRepositorySQLite3Impl) GetRepName(ctx context.Context) (string, error) {

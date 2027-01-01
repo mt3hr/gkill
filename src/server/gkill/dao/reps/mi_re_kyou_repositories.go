@@ -366,6 +366,14 @@ errloop:
 	return nil
 }
 
+// CommitCacheRebuild は上位のキャッシュrepが再構築に成功したときに呼ばれ、
+// 配下の各repの「取り込み済み」基準を進めます。
+func (m *MiReKyouRepositories) CommitCacheRebuild() {
+	for _, rep := range m.MiReKyouRepositories {
+		commitCacheRebuildIfSupported(rep)
+	}
+}
+
 func (m *MiReKyouRepositories) LastUpdateCacheChanged() bool {
 	for _, rep := range m.MiReKyouRepositories {
 		if rep.LastUpdateCacheChanged() {

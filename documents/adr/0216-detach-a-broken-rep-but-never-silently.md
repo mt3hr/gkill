@@ -89,7 +89,7 @@ SQLITE_CORRUPT になり、実際にそうなった。`/api/get_kyous` も `/api
 **エラーも警告も無いまま0件**になる。`GetAllRepNames` からも消えるので UI の候補にすら出ない。
 **この決定で警告を必須にしているのは、ここに気付けるようにするため。**
 
-最新版アドレス表（`persistLatestDataRepositoryAddresses`）は AddOrUpdate のみで DELETE しないので、
+最新版アドレス表（`saveLatestDataAddresses`）は AddOrUpdate のみで DELETE しないので、
 欠けた rep を指す行が残る。`GetKyou` の「1 rep も選ばなかったら絞り込みを捨てて全 rep へ問い合わせ直す」
 救済（[ADR-0210](0210-latest-data-address-uses-row-rep-name.md)）が受けるので誤動作にはならないが、
 その warn が常態化する。

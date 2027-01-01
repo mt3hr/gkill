@@ -2,6 +2,7 @@ package reps
 
 import (
 	"context"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -127,7 +128,7 @@ func TestGkillRepositories_UpdateCacheBuildsReKyouOnFirstPass(t *testing.T) {
 	if err := repositories.UpdateCache(ctx); err != nil {
 		t.Fatalf("UpdateCache() error: %v", err)
 	}
-	// 保存用スナップショットで1回だけ。Phase2後とReKyou後に保存処理が走っても1回であること。
+	// 保存の要るアドレスを選ぶときの1回だけであること。
 	// （キャッシュ実装のReKyouの再構築はターゲット解決前のデータを入れるので、ここでは表を読まない。
 	// 以前は再構築のターゲット解決がリポジトリ群の複製へ全件を読み込み、もう1回数えていた）
 	if countingDAO.getAllCount != 1 {
@@ -379,10 +380,10 @@ func TestGkillRepositories_UpdateCacheKeepsDeletedReKyouVersions(t *testing.T) {
 
 // UpdateCacheを続けて2回回したとき、2回目は最新版アドレスを1件も書き直さないこと。
 //
-// 最新版アドレス表への書き込みは UpdateCache のクロージャ1箇所だけで、
+// UpdateCache が最新版アドレス表へ書くのは saveLatestDataAddresses だけで、
 // そこが「表に無い」か「表のものより新しい」ものだけを選ぶ取り決めになっている。
-// この選別を外すと、データが1件も変わっていない UpdateCache でも
-// 全件ぶんの書き込みが走り、共有の書き込みロックを保持し続けてしまう。
+// 2回目は、変わった rep が無いので、そもそも集めない（ADR-0235）。変わった rep の中の、変わっていない記録を
+// 書き直さないことは、TestUpdateCacheSkipsAddressCollectionWhenNothingChanged が確かめている。
 //
 // 全件読み込みが1回で済むことは TestGkillRepositories_UpdateCacheBuildsReKyouOnFirstPass 側で見ている。
 func TestGkillRepositories_UpdateCacheSkipsUnchangedLatestDataAddresses(t *testing.T) {
@@ -415,5 +416,102 @@ func TestGkillRepositories_UpdateCacheSkipsUnchangedLatestDataAddresses(t *testi
 	}
 	if countingDAO.addOrUpdateCount != 0 {
 		t.Fatalf("空の更新でも AddOrUpdate を %d 回呼んでいる", countingDAO.addOrUpdateCount)
+	}
+}
+
+// TestGkillRepositories_UpdateCacheRebuildsRepostsOnlyWhenChanged は、リポストとリポストタスクのキャッシュを、
+// 自分の DB が変わった回に1度だけ作り直すことを確かめる。
+//
+// キャッシュに入れるのは参照先を解決する前の行なので、参照先だけが変わった回は作り直さなくてよい。
+// 参照先を解決した後の行を入れる形へ戻すと、参照先を消した・戻したことが一覧に出なくなり、ここで失敗する。
+func TestGkillRepositories_UpdateCacheRebuildsRepostsOnlyWhenChanged(t *testing.T) {
+	ctx := context.Background()
+	repositories, _, _, sharedID := newGranularReKyouFixture(t)
+	const targetID = "shared-target" // newGranularReKyouFixture が作るKmemoのID
+
+	miReKyouRep, err := NewMiReKyouRepositorySQLite3Impl(ctx, filepath.Join(t.TempDir(), "MiReKyou.db"), true, repositories)
+	if err != nil {
+		t.Fatalf("failed to create mirekyou repo: %v", err)
+	}
+	t.Cleanup(func() { _ = miReKyouRep.Close(context.Background()) })
+	if err := miReKyouRep.AddMiReKyouInfo(ctx, makeMiReKyou("mirekyou-1", targetID)); err != nil {
+		t.Fatalf("AddMiReKyouInfo: %v", err)
+	}
+	cachedMiReKyouRep, err := NewMiReKyouRepositoryCachedSQLite3Impl(ctx, &MiReKyouRepositories{MiReKyouRepositories: []MiReKyouRepository{miReKyouRep}, GkillRepositories: repositories},
+		repositories, repositories.CacheMemoryDB, repositories.CacheMemoryDBMutex, sanitizeTestUserID(t.Name())+"_MIREKYOU_CACHE")
+	if err != nil {
+		t.Fatalf("failed to create cached mirekyou repo: %v", err)
+	}
+	repositories.MiReKyouReps = MiReKyouRepositories{MiReKyouRepositories: []MiReKyouRepository{cachedMiReKyouRep}, GkillRepositories: repositories}
+	repositories.Reps = append(repositories.Reps, cachedMiReKyouRep)
+	cachedReKyouRep := repositories.ReKyouReps.ReKyouRepositories[0]
+	countingDAO := &countingLatestDataRepositoryAddressDAO{LatestDataRepositoryAddressDAO: repositories.LatestDataRepositoryAddressDAO}
+	repositories.LatestDataRepositoryAddressDAO = countingDAO
+
+	target := makeKmemo(targetID, "target content")
+	addTargetVersion := func(isDeleted bool) {
+		t.Helper()
+		target.IsDeleted = isDeleted
+		target.UpdateTime = target.UpdateTime.Add(time.Hour)
+		if err := repositories.WriteKmemoRep.AddKmemoInfo(ctx, target); err != nil {
+			t.Fatalf("AddKmemoInfo: %v", err)
+		}
+	}
+	reKyou := makeReKyou(sharedID, targetID)
+	reKyou.UpdateTime = reKyou.UpdateTime.Add(2 * time.Hour)
+	addedReKyou, addedMiReKyou := makeReKyou("rekyou-added", targetID), makeMiReKyou("mirekyou-added", targetID)
+
+	for _, step := range []struct {
+		name                       string
+		change                     func() error
+		wantReKyous, wantMiReKyous []string
+		reKyouRebuilds, miRebuilds uint64
+		readsAllAddresses          bool
+	}{
+		{name: "最初の1回", wantReKyous: []string{sharedID}, wantMiReKyous: []string{"mirekyou-1"}, reKyouRebuilds: 1, miRebuilds: 1, readsAllAddresses: true},
+		{name: "変更なし", wantReKyous: []string{sharedID}, wantMiReKyous: []string{"mirekyou-1"}, reKyouRebuilds: 1, miRebuilds: 1},
+		{name: "参照先を消した", change: func() error { addTargetVersion(true); return nil },
+			wantReKyous: []string{}, wantMiReKyous: []string{}, reKyouRebuilds: 1, miRebuilds: 1, readsAllAddresses: true},
+		{name: "参照先を戻した", change: func() error { addTargetVersion(false); return nil },
+			wantReKyous: []string{sharedID}, wantMiReKyous: []string{"mirekyou-1"}, reKyouRebuilds: 1, miRebuilds: 1, readsAllAddresses: true},
+		{name: "リポストを足した", change: func() error { return repositories.WriteReKyouRep.AddReKyouInfo(ctx, addedReKyou) },
+			wantReKyous: []string{"rekyou-added", sharedID}, wantMiReKyous: []string{"mirekyou-1"}, reKyouRebuilds: 2, miRebuilds: 1, readsAllAddresses: true},
+		{name: "リポストタスクを足した", change: func() error { return miReKyouRep.AddMiReKyouInfo(ctx, addedMiReKyou) },
+			wantReKyous: []string{"rekyou-added", sharedID}, wantMiReKyous: []string{"mirekyou-1", "mirekyou-added"}, reKyouRebuilds: 2, miRebuilds: 2, readsAllAddresses: true},
+		{name: "リポストを消した", change: func() error { reKyou.IsDeleted = true; return repositories.WriteReKyouRep.AddReKyouInfo(ctx, reKyou) },
+			wantReKyous: []string{"rekyou-added"}, wantMiReKyous: []string{"mirekyou-1", "mirekyou-added"}, reKyouRebuilds: 3, miRebuilds: 2, readsAllAddresses: true},
+	} {
+		if step.change != nil {
+			if err := step.change(); err != nil {
+				t.Fatalf("%s: %v", step.name, err)
+			}
+		}
+		countingDAO.getAllCount, countingDAO.addOrUpdateCount = 0, 0
+		if err := repositories.UpdateCache(ctx); err != nil {
+			t.Fatalf("%s: UpdateCache: %v", step.name, err)
+		}
+		t.Log(step.name)
+		assertLatestDataAddressVersion(t, cachedReKyouRep, step.reKyouRebuilds)
+		assertLatestDataAddressVersion(t, cachedMiReKyouRep, step.miRebuilds)
+		if want := map[bool]int{true: 1}[step.readsAllAddresses]; countingDAO.getAllCount != want || countingDAO.addOrUpdateCount != want {
+			t.Errorf("%s: 最新版アドレス表の全件読み %d 回・書き込み %d 回, want どちらも %d 回", step.name, countingDAO.getAllCount, countingDAO.addOrUpdateCount, want)
+		}
+
+		query := makeDefaultFindQuery()
+		query.OnlyLatestData = true
+		reKyous, err := repositories.ReKyouReps.FindKyous(ctx, query)
+		if err != nil {
+			t.Fatalf("%s: リポストの FindKyous: %v", step.name, err)
+		}
+		if got := slices.Sorted(maps.Keys(reKyous)); !slices.Equal(got, step.wantReKyous) {
+			t.Errorf("%s: リポスト = %v, want %v", step.name, got, step.wantReKyous)
+		}
+		miReKyous, err := repositories.MiReKyouReps.FindKyous(ctx, query)
+		if err != nil {
+			t.Fatalf("%s: リポストタスクの FindKyous: %v", step.name, err)
+		}
+		if got := slices.Sorted(maps.Keys(miReKyous)); !slices.Equal(got, step.wantMiReKyous) {
+			t.Errorf("%s: リポストタスク = %v, want %v", step.name, got, step.wantMiReKyous)
+		}
 	}
 }

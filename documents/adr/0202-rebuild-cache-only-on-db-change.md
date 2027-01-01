@@ -54,6 +54,11 @@ cached rep の `UpdateCache` は `DELETE FROM` ＋ 全行再INSERT である。�
 決定は変わらない。手動の更新でも、変わっていない rep まで作り直せば、その間は全種類の検索が止まる。
 Rejected alternatives の「毎周期ハッシュを取ると」は「更新のたびにハッシュを取ると」と読む。
 
+## 追記（2027-01-01）
+
+Rejected alternatives の「ReKyou / MiReKyou も変更検知に載せる」は、[ADR-0236](0236-reposts-use-the-same-change-detection.md) で採用に変えた。
+却下した理由は、キャッシュに参照先を解決した後の行を入れていたことだった。今は解決する前の行を入れているので、当てはまらない。
+
 ## Related tests
 
 - `src/server/gkill/dao/reps/db_file_change_detector_test.go`

@@ -48,10 +48,9 @@ type MiReKyouRepository interface {
 
 	// UpdateCache の仕様は Repository.UpdateCache を参照。
 	UpdateCache(ctx context.Context) error
-	// LastUpdateCacheChanged は直近のUpdateCacheで下層に変更があったかを返します。
-	// キャッシュ実装はこれがfalseならフルリビルドをスキップします。
-	// 変更を実際に追跡するのはローカルキャッシュ実装だけで、
-	// キャッシュしないsqlite3実装とキャッシュ実装は常にtrueを返します。
+	// LastUpdateCacheChanged は直近の UpdateCache の時点で実DBファイルに変更があったかを返します。
+	// キャッシュ実装はこれが false のときフルリビルドをスキップします。
+	// キャッシュ実装自身は常に true を返し、集約は配下のいずれかが true なら true を返します。
 	LastUpdateCacheChanged() bool
 
 	// GetLatestDataRepositoryAddress の仕様は Repository.GetLatestDataRepositoryAddress を参照。

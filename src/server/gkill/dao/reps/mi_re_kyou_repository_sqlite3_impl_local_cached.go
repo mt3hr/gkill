@@ -25,6 +25,15 @@ type miReKyouRepositorySQLite3ImplLocalCached struct {
 
 	fullConnect bool
 	reps        *GkillRepositories
+
+	// cacheChange は元DBファイルが前回のキャッシュ再構築から変わったかを見ます。
+	// 上位のキャッシュrepはこれが false のときフルリビルドを飛ばします。
+	cacheChange *dbFileChangeDetector
+
+	// skipRebuild はローカルキャッシュを更新できなかった回だけ true にします。
+	// 古いコピーから作り直しても中身は変わらないので、LastUpdateCacheChanged は「変更なし」と答えます。
+	// ほかの rep が変わって作り直された回も、CommitCacheRebuild で基準を進めず、次の回に取り込みます。
+	skipRebuild bool
 }
 
 func NewMiReKyouRepositorySQLite3ImplLocalCached(ctx context.Context, userID string, filename string, fullConnect bool, reps *GkillRepositories) (MiReKyouRepository, error) {
@@ -96,6 +105,8 @@ func NewMiReKyouRepositorySQLite3ImplLocalCached(ctx context.Context, userID str
 		fullConnect: fullConnect,
 		reps:        reps,
 
+		cacheChange: &dbFileChangeDetector{},
+
 		m: sync.RWMutex{},
 	}
 	return cachedRep, nil
@@ -134,6 +145,12 @@ func (m *miReKyouRepositorySQLite3ImplLocalCached) UpdateCache(ctx context.Conte
 	m.m.Lock()
 	defer m.m.Unlock()
 
+	// 上位のキャッシュrepへ「元DBが変わったか」を伝えるための観測。
+	// 基準が進むのは再構築が成功したときのCommitCacheRebuildだけなので、
+	// 途中で失敗した回のぶんは次回も再構築される。
+	m.cacheChange.refresh(m.originalDBFileName)
+	m.skipRebuild = false
+
 	// 元DBがローカルキャッシュと同じなら、閉じる・消す・コピーし直す・開き直すを全部飛ばす。
 	// 判定は os.Remove の前に置くこと。消したあとでは必ず「要コピー」になる。
 	if !localRepCacheNeedsCopy(m.originalDBFileName, m.localCacheDBFileName) {
@@ -161,6 +178,7 @@ func (m *miReKyouRepositorySQLite3ImplLocalCached) UpdateCache(ctx context.Conte
 	// この回の再取得だけ諦めて、閉じたハンドルを開き直して継続する。
 	if err = os.Remove(m.localCacheDBFileName); err != nil && !os.IsNotExist(err) {
 		slog.Log(ctx, gkill_log.Warn, "skip local rep cache refresh", "file", fmt.Sprintf("%q", m.localCacheDBFileName), "error", fmt.Sprintf("%q", err))
+		m.skipRebuild = true
 		reopenedRep, reopenErr := NewMiReKyouRepositorySQLite3Impl(ctx, m.localCacheDBFileName, m.fullConnect, m.reps)
 		if reopenErr != nil {
 			return fmt.Errorf("error at reopen local cached rep %s: %w", m.localCacheDBFileName, reopenErr)
@@ -195,15 +213,21 @@ func (m *miReKyouRepositorySQLite3ImplLocalCached) UpdateCache(ctx context.Conte
 	return nil
 }
 
-// LastUpdateCacheChanged は常にtrueを返します。
-//
-// MiReKyouのキャッシュ内容は自分のDBファイルだけでなく、
-// 他repのLatestDataRepositoryAddress（ターゲット解決結果）にも依存します。
-// GkillRepositories.UpdateCache はアドレス確定後にもう一度ここを更新するので、
-// ファイルのmtimeで判定するとその2回目が丸ごと飛び、ターゲット未解決の中身が残ります。
-// だから下層のsqlite3実装と同じく、常に「変更あり」を返します。
 func (m *miReKyouRepositorySQLite3ImplLocalCached) LastUpdateCacheChanged() bool {
-	return true
+	// ローカルキャッシュを更新できなかった回は、古いコピーから作り直させない。
+	if m.skipRebuild {
+		return false
+	}
+	return m.cacheChange.lastChanged()
+}
+
+// CommitCacheRebuild は上位のキャッシュrepが再構築に成功したときに呼ばれます。
+func (m *miReKyouRepositorySQLite3ImplLocalCached) CommitCacheRebuild() {
+	// ほかのrepが変わって再構築された回でも、ローカルキャッシュを更新できていなければ基準を進めない。
+	if m.skipRebuild {
+		return
+	}
+	m.cacheChange.commit()
 }
 
 func (m *miReKyouRepositorySQLite3ImplLocalCached) GetRepName(ctx context.Context) (string, error) {

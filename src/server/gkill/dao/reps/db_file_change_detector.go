@@ -22,21 +22,10 @@ import (
 //
 // mtime + サイズでの判定は *_local_cached.go が既に採用している方式です。
 //
-// ReKyou / MiReKyou には使えません。
-// この2つのキャッシュ内容は自分のDBファイルだけでなく、
-// 他repのLatestDataRepositoryAddress（ターゲット解決結果）にも依存します。
-// GkillRepositories.UpdateCache は
-//
-//	Phase1: g.Reps (ReKyouのcached repを含む) を更新
-//	  ↓
-//	アドレス確定
-//	  ↓
-//	g.ReKyouReps を「もう一度」更新   ← ターゲット解決後のこちらが本番
-//
-// という順で、意図的に2回更新しています。
-// ファイルのmtimeは2回のあいだで変わらないため、
-// この判定を入れると2回目が丸ごと飛ばされ、ターゲット未解決の中身が残ります。
-// （re_kyou_granular_cache_test.go が検出します）
+// ReKyou / MiReKyou にも使えます。キャッシュに入れるのは参照先を解決する前の行で、中身は自分のDBファイルだけで決まり、
+// 参照先が消えたかどうかは読み出しのたびに確かめるためです。参照先を解決した後の行を入れる形へ戻すと、参照先だけが
+// 変わった回にキャッシュが古いまま残ります（documents/adr/0236-reposts-use-the-same-change-detection.md、
+// re_kyou_granular_cache_test.go が検出します）。
 //
 // 各メソッドは nil レシーバでも安全に呼べます（nil のときは常に「変更あり」）。
 // temp rep が `type xTempRepositorySQLite3Impl xRepositorySQLite3Impl` と

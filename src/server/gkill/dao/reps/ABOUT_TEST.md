@@ -45,7 +45,7 @@ SQLite3 を持たず、ローカルの git リポジトリや GPX ファイル�
 | `commit_tx_test.go` | `CommitTx` / `DiscardTx`（ADR-0219）。書き込み rep のファイルを ATTACH した1接続のトランザクションで確定し、1行でも失敗したら前に書いた種別も含めて何も残らないこと・temp が失敗時は残り成功時は消えること・既存 ID の新しいバージョンは `Updated=true`・書き込み rep 未設定は書く前に返すこと・13 型の leaf テーブル名が重複しないこと（非修飾名の解決の前提。ソーススキャン） |
 | `audit_fields_all_layers_test.go` | 作成・更新の欄8つ（アプリ・端末・利用者・時刻 × 作成/更新）を全部違う値で書き、11型（Kmemo・KC・Lantana・Mi・MiReKyou・Nlog・TimeIs・URLog・IDF・Tag・Text）の実 rep・キャッシュ実装（ライトスルー直後と UpdateCache の再構築後）・temp rep（GetXxxByTXID と CommitTx 後の実 rep）の読み取りの関数すべてで、入れ替わらずに同じ値が返ること。**SELECT と Scan、INSERT の列と引数の順がずれても SQLite はエラーを出さない**ので、ファイルの記録の temp rep が作成者と作成端末を入れ替えて確定していたのをここで確かめる（通知・リポストは各 `*_repository_sqlite3_impl_test.go`） |
 | `cached_and_temp_test.go` | キャッシュ層 / 一時リポジトリ層の動作検証（MiReKyou のキャッシュ再構築・TX分離を含む）。各 `TestCached*_AddAndGet` は **Add した直後に Get で取り直せること**を確認する（後述） |
-| `re_kyou_granular_cache_test.go` | ReKyou のグラニュラーキャッシュ動作検証 |
+| `re_kyou_granular_cache_test.go` | ReKyou のグラニュラーキャッシュ動作検証。リポストとリポストタスクのキャッシュを、自分の DB が変わった回に1度だけ作り直すことと、参照先だけを消した・戻した回も一覧に正しく出ること（ADR-0236） |
 | `idf_granular_cache_test.go` | IDFKyou のグラニュラーキャッシュ動作検証（`re_kyou_granular_cache_test.go` の IDFKyou 版） |
 | `re_kyou_cached_deadlock_test.go` | 共有RWMutexの再帰RLockによる検索恒久ハングの回帰テスト |
 | `git_commit_log_cached_nested_pool_test.go` | gitキャッシュビルド中フォールバックのネスト並列プール枯渇と isCacheBuilding データ競合の回帰テスト |
@@ -80,7 +80,7 @@ SQLite3 を持たず、ローカルの git リポジトリや GPX ファイル�
 | `cached_find_only_latest_test.go` | 「最新版のみ」指定がキャッシュ実装でも非キャッシュ実装と同じように働くこと（Nlog / KC / TimeIs） |
 | `get_kyou_latest_version_test.go` | 単体取得が最新版を返すこと |
 | `repositories_id_chunk_test.go` | IDリストの分割（`findChunkedByIDs`）。SQLite のバインド変数上限を超えると**エラーが立たないまま0件**になるので、上限またぎを実データ寸法で確かめる |
-| `local_rep_cache_granular_test.go` | ローカルキャッシュのコピー省略判定。**「コピーが要るか」の判定を `os.Remove` より後に置くと常に「要コピー」になり**、毎回 GB 級の DB をコピーし直したうえで変更検知が丸ごと無効化される |
+| `local_rep_cache_granular_test.go` | ローカルキャッシュのコピー省略判定。**「コピーが要るか」の判定を `os.Remove` より後に置くと常に「要コピー」になり**、毎回 GB 級の DB をコピーし直したうえで変更検知が丸ごと無効化される。リポストの rep は、元 DB の変更に気づくことと、コピーを更新できなかった回に取り込み済みにならず、次の回に取り込むこと（ADR-0236） |
 | `missing_rep_db_test.go` | **消えた rep のDBファイルを空のDBとして作り直さない**こと。12種のコンストラクタは読むだけ（`fullConnect=false`）では無いファイルを作らずに `os.ErrNotExist` を包んだエラーを返し、書き込み rep は初めて置くときに作れる。読むだけのディレクトリ rep は `.gkill/gkill_id.db` を作らない。読み込んだあとに消えたファイルの検索はエラーになり、ファイルは作り直されない。ローカルキャッシュ実装は元が消えていれば `UpdateCache` をエラーにして、使えていたキャッシュを残す。作り直すと、その空のDBが同期で全保存側の中身のあるファイルを上書きする（[ADR-0223](../../../../../documents/adr/0223-never-recreate-a-missing-rep-db.md)） |
 | `plugin_typed_adapters_test.go` | プラグインの型別/付随データのアダプタ。読み取りが索引から即答し、**プラグインへ問い合わせない**こと（1件ずつ聞きに行くと一覧の行数ぶんのstdio 呼び出しが1件ずつ順に走ることになる）。1本のプラグインが TimeIs・URLog・Kmemo を混ぜて返しても Kyou ごとの `data_type` で各アダプタへ振り分けられること（`TestPluginTypedAdapters_MixedKindsAreRoutedPerKyou`）、プラグインの TimeIs も `playing_time` で「その時刻に実行中」だけに絞ること（`TestPluginTimeIsAdapter_FindKyousFiltersByPlayingTime`。絞らないと全件が実行中に見え、どの Kyou にもその時刻の TimeIs として付く。[ADR-0317](../../../../../documents/adr/0317-plugin-mixed-typed-kinds-and-playing-time.md)）、終了の Kyou（`timeis_end`）は索引に持ちつつ IncludeEndTimeIs のときだけ返すこと（`TestPluginTimeIsAdapter_FindKyousIncludesEndOnlyWhenAsked`。[ADR-0318](../../../../../documents/adr/0318-pass-find-query-to-plugins.md)） |
 | `plugin_adapter_matching_test.go` | プラグインの型別8種・付随データ3種・`FindKyous` の絞り込みが、語・除外語・IDs（nil と `[]`）・期間・実行中・ボード名のどの組み合わせでも、1件ずつ順に比べる前の書き方と同じ結果になること。`FindMi` が期間を見ないこと。ID で絞った検索で、ほかの記録の本文を読まないこと |
