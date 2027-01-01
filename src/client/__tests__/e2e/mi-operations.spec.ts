@@ -92,6 +92,8 @@ test.describe('Mi (Task) Operations', () => {
 
     await navigateToMi(page)
     await expectPageToContainText(page, newBoard)
+    // 一覧は8行ほどしか描画しない。ほかのテストのタスクがたまると押し出されるので、語で絞ってから確かめる
+    await searchByKeyword(page, label)
     await expectPageToContainText(page, label)
   })
 
