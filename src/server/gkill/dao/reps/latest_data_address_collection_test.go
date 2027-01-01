@@ -17,6 +17,7 @@ import (
 	"github.com/go-git/go-git/v5/plumbing/object"
 	"github.com/go-git/go-git/v5/storage"
 	gkill_cache "github.com/mt3hr/gkill/src/server/gkill/dao/reps/cache"
+	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 )
 
 // addressCollectionFixture は、2つの GkillRepositories から読む元データです。
@@ -382,6 +383,69 @@ func TestUpdateCacheCollectsTextsAndNotifications(t *testing.T) {
 		if _, exist := got[id]; !exist {
 			t.Errorf("%s のアドレスが表に無い", id)
 		}
+	}
+}
+
+// TestUpdateCacheKeepsAddressesSavedBeforeRestart は、最新版アドレスの表が先に埋まっている状態で GkillRepositories を開き、
+// 最初の更新で新しいアドレスが見つかっても、前からある記録のアドレスを読めることを確かめる。
+// 読めないと、どちらの設定でもリポストの参照先が「無い」ことになり、--cache_in_memory=false ではタグやテキストも検索に当たらない。
+func TestUpdateCacheKeepsAddressesSavedBeforeRestart(t *testing.T) {
+	for _, tt := range []struct {
+		name            string
+		isCacheInMemory bool
+	}{
+		{"表をファイルに置く設定で、止まっているあいだに記録が増えてから起動した", false},
+		{"デフォルトの設定で、同じ利用者の GkillRepositories をもう1つ開いた", true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := context.Background()
+			origIsCacheInMemory, origCacheDir := gkill_options.IsCacheInMemory, gkill_options.CacheDir
+			gkill_options.IsCacheInMemory, gkill_options.CacheDir = tt.isCacheInMemory, t.TempDir()
+			t.Cleanup(func() { gkill_options.IsCacheInMemory, gkill_options.CacheDir = origIsCacheInMemory, origCacheDir })
+
+			filename := filepath.Join(t.TempDir(), "Kmemo.db")
+			for _, addedID := range []string{"前からある記録", "後から増えた記録"} {
+				kmemoRep, err := NewKmemoRepositorySQLite3Impl(ctx, filename, true)
+				if err != nil {
+					t.Fatalf("failed to create kmemo rep: %v", err)
+				}
+				if err := kmemoRep.AddKmemoInfo(ctx, makeKmemo(addedID, "本文")); err != nil {
+					t.Fatalf("AddKmemoInfo: %v", err)
+				}
+				repositories, err := NewGkillRepositories("testuser_restart")
+				if err != nil {
+					t.Fatalf("failed to create repositories: %v", err)
+				}
+				t.Cleanup(func() { _ = repositories.Close(context.Background()) })
+				repositories.KmemoReps = KmemoRepositories{kmemoRep}
+				repositories.Reps = Repositories{kmemoRep}
+				if err := repositories.UpdateCache(ctx); err != nil {
+					t.Fatalf("UpdateCache: %v", err)
+				}
+				if err := repositories.RefreshLatestDataRepositoryAddresses(ctx); err != nil {
+					t.Fatalf("RefreshLatestDataRepositoryAddresses: %v", err)
+				}
+				if got, want := comparableLatestDataAddresses(repositories.latestDataRepositoryAddresses), latestDataAddressesInTable(t, repositories); !maps.Equal(got, want) {
+					t.Errorf("「%s」を足して開いた後のメモリのアドレス = %d件, 表は %d件\n got = %+v\nwant = %+v", addedID, len(got), len(want), got, want)
+				}
+				// 次に開くまでに時間がたったことにする。アドレスを書いた時刻が直前だと、差分の読み直しに入ってしまう
+				savedAddrs, err := repositories.LatestDataRepositoryAddressDAO.GetAllLatestDataRepositoryAddresses(ctx)
+				if err != nil {
+					t.Fatalf("GetAllLatestDataRepositoryAddresses: %v", err)
+				}
+				for _, addr := range savedAddrs {
+					addr.LatestDataRepositoryAddressUpdatedTime = time.Now().Add(-time.Hour)
+					if _, err := repositories.LatestDataRepositoryAddressDAO.AddOrUpdateLatestDataRepositoryAddress(ctx, addr); err != nil {
+						t.Fatalf("AddOrUpdateLatestDataRepositoryAddress: %v", err)
+					}
+				}
+				if !tt.isCacheInMemory {
+					if err := repositories.Close(ctx); err != nil {
+						t.Fatalf("Close: %v", err)
+					}
+				}
+			}
+		})
 	}
 }
 

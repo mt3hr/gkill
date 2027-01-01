@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -1120,6 +1121,14 @@ func (g *GkillRepositories) saveLatestDataAddresses(ctx context.Context, addrs [
 		sync.latestDataAddressesMutex.Lock()
 		defer sync.latestDataAddressesMutex.Unlock()
 
+		if len(g.latestDataRepositoryAddresses) == 0 {
+			// 開いた後の最初の1回は、表に残っているアドレスを全部入れてから足す。
+			// 足すアドレスだけを入れると、RefreshLatestDataRepositoryAddresses が「読み込み済み」とみなして差分しか読まず、
+			// 前からある記録のアドレスがメモリに入らない。表が先に埋まっているとき、つまり、表をファイルに置く設定
+			// （--cache_in_memory=false）で起動した後や、ログアウトで DB を閉じて開き直した後と、
+			// 同じ利用者の GkillRepositories をもう1つ開いたときに起きる（「再読込」は先に表を空にするので、ふつうは起きない）。
+			g.latestDataRepositoryAddresses = maps.Clone(savedLatestDataRepositoryAddresses)
+		}
 		if g.latestDataRepositoryAddresses == nil {
 			g.latestDataRepositoryAddresses = map[string]gkill_cache.LatestDataRepositoryAddress{}
 		}
