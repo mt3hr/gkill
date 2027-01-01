@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -479,71 +478,6 @@ func (g *GkillServerAPI) findEnabledDevice() (string, error) {
 		return "", err
 	}
 	return *device, nil
-}
-
-func privateIPv4s() ([]net.IP, error) {
-	ifaces, err := net.Interfaces()
-	if err != nil {
-		return nil, err
-	}
-
-	var ips []net.IP
-	for _, iface := range ifaces {
-		// down / loopback は除外
-		if iface.Flags&net.FlagUp == 0 {
-			continue
-		}
-		if iface.Flags&net.FlagLoopback != 0 {
-			continue
-		}
-
-		addrs, err := iface.Addrs()
-		if err != nil {
-			continue
-		}
-
-		for _, a := range addrs {
-			var ip net.IP
-			switch v := a.(type) {
-			case *net.IPNet:
-				ip = v.IP
-			case *net.IPAddr:
-				ip = v.IP
-			default:
-				continue
-			}
-
-			ip4 := ip.To4()
-			if ip4 == nil {
-				continue // IPv4のみ
-			}
-
-			// 169.254.x.x (link-local) などは除外
-			if ip4.IsLinkLocalUnicast() {
-				continue
-			}
-
-			if isPrivateIPv4(ip4) {
-				ips = append(ips, ip4)
-			}
-		}
-	}
-	return ips, nil
-}
-
-func isPrivateIPv4(ip net.IP) bool {
-	// ip must be 4 bytes (To4済み想定)
-	// RFC1918: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16
-	switch {
-	case ip[0] == 10:
-		return true
-	case ip[0] == 172 && ip[1] >= 16 && ip[1] <= 31:
-		return true
-	case ip[0] == 192 && ip[1] == 168:
-		return true
-	default:
-		return false
-	}
 }
 
 // withUserContentSecurityHeaders は、利用者のファイルをそのまま返す経路

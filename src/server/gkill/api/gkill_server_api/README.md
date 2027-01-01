@@ -32,6 +32,9 @@ gkill_server_api/
 ├── kftl_idempotency.go              # KFTL 送信の再送の重複を防ぐキーの処理済み一覧（TTL 付きインメモリ）
 ├── get_kyous_mcp_helpers.go         # get_kyous_mcp v2 の補助（複合カーソル・フィルタ・group_by）
 ├── utils.go                         # ユーティリティ関数（約600行）
+├── private_ipv4.go                  # 共有のリンクに使う、この PC の LAN のアドレス
+├── private_ipv4_windows.go          # 同上（Windows。全部のアダプタを1回の問い合わせで調べる）
+├── private_ipv4_other.go            # 同上（Windows 以外。標準ライブラリで調べる）
 ├── web_push.go                      # Web Push 通知送信
 ├── gkill_server_api_access_log.go   # アクセスログ
 ├── gkill_server_api_rate_limit.go   # ログインなどの試行回数の制限
@@ -54,11 +57,11 @@ gkill_server_api/
 ├── export_sidecar.go                # 出力: 同名フォルダの中身（名前は内容ハッシュ）と ZIP
 ├── export_html_render.go            # 出力: 埋め込みの JSON の型とひな形への差し込み
 ├── handle_*.go                      # 各エンドポイントのハンドラ（実装112ファイル + テスト32ファイル）
-└── *_test.go                        # テスト全98ファイル（handle_*_test.go 32本を含む。一覧は ABOUT_TEST.md）
+└── *_test.go                        # テスト全100ファイル（handle_*_test.go 32本を含む。一覧は ABOUT_TEST.md）
 ```
 
-**合計: 257ファイル**（基盤45 + ハンドラ実装112 + テスト98 + README.md 1 + ABOUT_TEST.md 1）
-`.go` だけなら255ファイル。`handle_*.go` という名前のファイルは144あるが、うち32はテスト。
+**合計: 262ファイル**（基盤48 + ハンドラ実装112 + テスト100 + README.md 1 + ABOUT_TEST.md 1）
+`.go` だけなら260ファイル。`handle_*.go` という名前のファイルは144あるが、うち32はテスト。
 
 ## GkillServerAPI 構造体
 
@@ -185,7 +188,7 @@ IP アドレス単位で 15 分間に 10 回までのログイン試行を許可
 - アップロードするファイルの名前の決め方（使えない文字・同じ名前があるとき）
 - GPS ログから GPX の中身の組み立て
 - 新しい利用者のリポジトリの初期設定
-- TLS ファイルの場所、端末名、この PC の LAN 内の IP アドレスの取得
+- TLS ファイルの場所、端末名の取得
 - 利用者のファイルを配信するときのセキュリティヘッダ
 - ハンドラの中で認証する経路（アップロードなど）の共通の処理
 
