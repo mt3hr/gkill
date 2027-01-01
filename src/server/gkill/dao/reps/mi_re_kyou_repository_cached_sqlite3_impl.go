@@ -42,6 +42,9 @@ var _ miReKyouSequentialRepository = (*MiReKyouRepositories)(nil)
 // 検索SQLはテーブル名を差し替えるだけで実体と共有できます。
 // キャッシュにはID毎の最新版のみを持つため、履歴取得は下層リポジトリへ委譲します。
 type miReKyouRepositoryCachedSQLite3Impl struct {
+	// cacheRebuildCounter は中身を入れ直した回数を数える（latest_data_address_collection.go）
+	cacheRebuildCounter
+
 	dbName      string
 	mirekyouRep MiReKyouRepository
 	// sequentialRep は mirekyouRep が集約だった場合の逐次処理のインタフェースです。
@@ -422,6 +425,7 @@ func (m *miReKyouRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) e
 		return err
 	}
 	isCommitted = true
+	m.countCacheRebuild()
 	return nil
 }
 

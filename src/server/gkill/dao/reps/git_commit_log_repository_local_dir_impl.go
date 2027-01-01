@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-git/go-git/v5"
@@ -34,6 +35,15 @@ type gitCommitLogRepositoryLocalImpl struct {
 	m                      sync.RWMutex
 	lastHeadHashes         map[string]string
 	lastUpdateCacheChanged bool
+
+	// refsVersion は、最新版アドレスを集め直すべきときに増える（latest_data_address_collection.go）。
+	// ref が動いたときと、前に集めたときに読めなかったもの（unreadableHashes）が読めるようになったとき
+	refsVersion atomic.Uint64
+
+	// unreadableHashes は、最新版アドレスを前に集めたとき、ref かコミットの親が指しているのに読めなかったもの。
+	// UpdateCache が、読めるようになったかを毎回確かめる
+	unreadableHashesMutex sync.Mutex
+	unreadableHashes      map[plumbing.Hash]struct{}
 }
 
 // NewGitRep は、reppathのgitリポジトリを読むGitCommitLogRepositoryを生成します。
@@ -323,8 +333,19 @@ func (g *gitCommitLogRepositoryLocalImpl) UpdateCache(ctx context.Context) error
 	if changed {
 		g.lastHeadHashes = currentHeadHashes
 	}
+	if changed || g.isUnreadableHashArrived() {
+		g.refsVersion.Add(1)
+	}
 
 	return nil
+}
+
+// latestDataAddressVersion は latestDataAddressVersioner の実装です。
+// この rep の最新版アドレスは全コミットから作るので、ref が動いたときだけ変わります。
+// 例外は、ref が先に届き、コミットのオブジェクトが後から届いたとき（.git をファイル同期で受け取っている途中など）です。
+// 読めなかったコミットを GetLatestDataRepositoryAddress が覚えておき、読めるようになった回に UpdateCache が数を増やします。
+func (g *gitCommitLogRepositoryLocalImpl) latestDataAddressVersion() uint64 {
+	return g.refsVersion.Load()
 }
 
 func (g *gitCommitLogRepositoryLocalImpl) LastUpdateCacheChanged() bool {
@@ -629,6 +650,14 @@ loop:
 	return matchGitCommitLog, nil
 }
 
+// GetLatestDataRepositoryAddress は、ref からたどれる全部のコミットのアドレスを返します。
+//
+// go-git の Log(All) は使いません。先に集めたコミットに当たるとその ref をたどるのをやめるので、返すコミットが、
+// HEAD の指すブランチや ref を読む順番でも変わるからです。ref のハッシュが同じまま、ブランチを切り替えただけでも変わるので、
+// 「ref が動いた回だけ集め直す」と取りこぼします。自分でたどれば、集まるものは「ref のハッシュ」と「読めるかどうか」だけで決まります。
+//
+// 読めないものは unreadableHashes に覚えます。ref だけが先に届き、コミットのオブジェクトが後から届くことがあるからです。
+// ずっと読めないもの（指す先の無い ref や、浅いクローンの境目の親など）もあるので、読めないあいだは集め直しません。
 func (g *gitCommitLogRepositoryLocalImpl) GetLatestDataRepositoryAddress(ctx context.Context, updateCache bool) ([]gkill_cache.LatestDataRepositoryAddress, error) {
 	g.m.RLock()
 	defer g.m.RUnlock()
@@ -638,33 +667,79 @@ func (g *gitCommitLogRepositoryLocalImpl) GetLatestDataRepositoryAddress(ctx con
 		return nil, err
 	}
 
-	latestDataRepositoryAddresses := []gkill_cache.LatestDataRepositoryAddress{}
-
-	logs, err := g.gitrep.Log(&git.LogOptions{All: true})
+	refs, err := g.gitrep.References()
 	if err != nil {
-		// 全件スキャンが失敗する場合はgitリポジトリ自体の障害
-		return nil, fmt.Errorf("error at git log %s: %w", repName, err)
+		return nil, fmt.Errorf("error at get references %s: %w", repName, err)
 	}
-	defer logs.Close()
+	defer refs.Close()
+	hashes := []plumbing.Hash{}
+	err = refs.ForEach(func(ref *plumbing.Reference) error {
+		if ref.Type() == plumbing.HashReference {
+			hashes = append(hashes, ref.Hash())
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("error at iterate references %s: %w", repName, err)
+	}
 
-	for commit, err := logs.Next(); commit != nil; commit, err = logs.Next() {
-		if err != nil {
+	latestDataRepositoryAddresses := []gkill_cache.LatestDataRepositoryAddress{}
+	visited, unreadableHashes := map[plumbing.Hash]struct{}{}, map[plumbing.Hash]struct{}{}
+	for len(hashes) != 0 {
+		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		default:
-			addr := gkill_cache.LatestDataRepositoryAddress{
-				IsDeleted:                false,
-				TargetID:                 commit.Hash.String(),
-				LatestDataRepositoryName: repName,
-				DataUpdateTime:           commit.Committer.When,
-			}
-			latestDataRepositoryAddresses = append(latestDataRepositoryAddresses, addr)
+		hash := hashes[len(hashes)-1]
+		hashes = hashes[:len(hashes)-1]
+		if _, exist := visited[hash]; exist {
+			continue
+		}
+		visited[hash] = struct{}{}
+
+		encodedObject, err := g.gitrep.Storer.EncodedObject(plumbing.AnyObject, hash)
+		if err != nil {
+			unreadableHashes[hash] = struct{}{}
+			continue
+		}
+		if encodedObject.Type() != plumbing.CommitObject {
+			// 注釈付きタグの ref など。検索（Log）と同じく、その先はたどらない
+			continue
+		}
+		commit, err := object.DecodeCommit(g.gitrep.Storer, encodedObject)
+		if errors.Is(err, object.ErrMalformedCommit) {
+			// 中身の形が正しくないコミット。何度読んでも同じなので、読めなかったものには入れない
+			continue
+		}
+		if err != nil {
+			unreadableHashes[hash] = struct{}{}
+			continue
+		}
+		hashes = append(hashes, commit.ParentHashes...)
+		latestDataRepositoryAddresses = append(latestDataRepositoryAddresses, gkill_cache.LatestDataRepositoryAddress{
+			IsDeleted:                false,
+			TargetID:                 hash.String(),
+			LatestDataRepositoryName: repName,
+			DataUpdateTime:           commit.Committer.When,
+		})
+	}
+
+	g.unreadableHashesMutex.Lock()
+	defer g.unreadableHashesMutex.Unlock()
+	g.unreadableHashes = unreadableHashes
+	return latestDataRepositoryAddresses, nil
+}
+
+// isUnreadableHashArrived は、前に最新版アドレスを集めたときに読めなかったもののどれかが、読めるようになったかを返します。
+func (g *gitCommitLogRepositoryLocalImpl) isUnreadableHashArrived() bool {
+	g.unreadableHashesMutex.Lock()
+	defer g.unreadableHashesMutex.Unlock()
+	for hash := range g.unreadableHashes {
+		// ファイルがあるかではなく、読めるかで判断する（書きかけのファイルを読めたことにしない）
+		if _, err := g.gitrep.Storer.EncodedObject(plumbing.AnyObject, hash); err == nil {
+			return true
 		}
 	}
-	return latestDataRepositoryAddresses, nil
+	return false
 }
 
 func (g *gitCommitLogRepositoryLocalImpl) UnWrapTyped() ([]GitCommitLogRepository, error) {

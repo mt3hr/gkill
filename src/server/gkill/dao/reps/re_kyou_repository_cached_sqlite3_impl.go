@@ -19,6 +19,9 @@ import (
 )
 
 type reKyouRepositoryCachedSQLite3Impl struct {
+	// cacheRebuildCounter は中身を入れ直した回数を数える（latest_data_address_collection.go）
+	cacheRebuildCounter
+
 	dbName            string
 	rekyouRep         ReKyouRepository
 	cachedDB          *sqllib.DB
@@ -680,6 +683,7 @@ INSERT INTO ` + sqlite3impl.QuoteIdent(r.dbName) + ` (
 		return err
 	}
 	isCommitted = true
+	r.countCacheRebuild()
 	return nil
 }
 

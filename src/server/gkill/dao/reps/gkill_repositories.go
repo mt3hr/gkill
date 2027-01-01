@@ -373,6 +373,13 @@ func (g *GkillRepositories) WriteThroughURLogCache(ctx context.Context, urlog UR
 type gkillRepositoriesSync struct {
 	updateCacheMutex sync.RWMutex
 
+	// latestDataAddressCollection は updateCacheMutex の中だけで触る。latest_data_address_collection.go を参照。
+	latestDataAddressCollection latestDataAddressCollection
+
+	// isLatestDataAddressSavedByAPI は、前の UpdateCache より後に、記録の保存がメモリの最新版アドレスを更新したかどうか。
+	// 保存はメモリを先に更新するので、表への書き込みだけが失敗すると、メモリにあって表に無いアドレスが残る。
+	isLatestDataAddressSavedByAPI atomic.Bool
+
 	// latestDataAddressesMutexはlatestDataRepositoryAddressesと
 	// lastUpdatedLatestDataRepositoryAddressCacheFindTimeを保護する。
 	latestDataAddressesMutex sync.RWMutex
@@ -462,6 +469,8 @@ func (g *GkillRepositories) BeginLatestDataRepositoryAddressRead() (LatestDataRe
 // SetLatestDataRepositoryAddress はIDに対応する最新版アドレスを1件書き込む。
 func (g *GkillRepositories) SetLatestDataRepositoryAddress(id string, addr gkill_cache.LatestDataRepositoryAddress) {
 	sync := g.syncState()
+	// メモリより先に立てる。後に立てると、そのあいだに UpdateCache が終わったとき、表に無いことに気づけない
+	sync.isLatestDataAddressSavedByAPI.Store(true)
 	sync.latestDataAddressesMutex.Lock()
 	defer sync.latestDataAddressesMutex.Unlock()
 
@@ -907,12 +916,17 @@ func (g *GkillRepositories) GetKyou(ctx context.Context, id string, updateTime *
 // GetKyouHistoriesByRepName はIDが一致するKyouの全バージョンを UpdateTime 降順で返します。
 // `/api/get_kyou`（update_time 指定なし）の実体で、`Repositories.GetKyouHistoriesByRepName` の前に呼ばれる。
 //
-// 最新版アドレス表にそのIDが載っていれば、プラグインrepを問い合わせ先から外す。
-// プラグインKyouのIDは表に載らない（GetKyou のコメント参照）ので、載っている＝ネイティブの記録で、
-// プラグインへ聞いても必ず空で返る。プラグインへの問い合わせは1プラグインずつ順に呼び出すIPCで、
+// 最新版アドレス表にそのIDが載っていれば、プラグイン以外のrepへ先に聞き、見つかればプラグインへは聞かない。
+// プラグインKyouのIDは表に載らない（GetKyou のコメント参照）ので、載っていればほとんどはネイティブの記録で、
+// プラグインへ聞いても空で返る。プラグインへの問い合わせは1プラグインずつ順に呼び出すIPCで、
 // 実データでは取り直しのたびにプラグイン数本ぶんのサブプロセスとのやり取りが積み上がり、キュー待ちの上限（10秒）を
 // 超えると `/api/get_kyou` 全体が ERR000101 で失敗していた（数秒に数十件のバーストとして
 // `gkill_error.log` に残っていた）。表に無いID（プラグインKyou・追加直後の記録）は従来どおり全repへ聞く。
+//
+// 例外は git のコミット。アドレスは ref からたどれる全部のコミットに入るが、一覧用の git のキャッシュに無いことがある（ADR-0235）。
+// 同じコミットをプラグイン（保管した git リポジトリを読むものなど）も持っていれば、そちらの記録を開けるように、
+// プラグイン以外で1件も見つからなかったときはプラグインにも聞く。
+//
 // rep名の指定があるときは絞り込まない（一致する leaf だけを回る経路なので元から1本）。
 func (g *GkillRepositories) GetKyouHistoriesByRepName(ctx context.Context, id string, repName *string) ([]Kyou, error) {
 	targetReps := g.Reps
@@ -924,14 +938,19 @@ func (g *GkillRepositories) GetKyouHistoriesByRepName(ctx context.Context, id st
 			return nil, err
 		}
 		if latestDataRepositoryAddress != nil {
-			withoutPlugins := make(Repositories, 0, len(g.Reps))
+			plugins, withoutPlugins := Repositories{}, make(Repositories, 0, len(g.Reps))
 			for _, rep := range g.Reps {
 				if _, isPlugin := rep.(PluginRepository); isPlugin {
+					plugins = append(plugins, rep)
 					continue
 				}
 				withoutPlugins = append(withoutPlugins, rep)
 			}
-			targetReps = withoutPlugins
+			kyouHistories, err := withoutPlugins.GetKyouHistoriesByRepName(ctx, id, nil)
+			if err != nil || len(kyouHistories) != 0 {
+				return kyouHistories, err
+			}
+			targetReps = plugins
 		}
 	}
 	return targetReps.GetKyouHistoriesByRepName(ctx, id, repName)
@@ -964,21 +983,15 @@ func (g *GkillRepositories) UpdateCache(ctx context.Context) error {
 
 	var err error
 
-	// 最新版アドレス表(LATEST_DATA_REPOSITORY_ADDRESS)のスナップショット。
+	// 最新版アドレス表(LATEST_DATA_REPOSITORY_ADDRESS)を読んだ時点の内容。
 	//
-	// 1回だけ読んで、自分の書き込みで更新しながら使い回す。これが成立するのは
-	// 次の3つが揃っているため。どれかを崩すと古いアドレスで上書きしうるので注意すること。
-	//   1. この表へ実際に書くのは下の persistLatestDataRepositoryAddresses だけ
-	//      (LatestDataRepositoryAddressDAO の書き込みメソッドの呼び出し元はここ1箇所)
-	//   2. UpdateCache は先頭で updateCacheMutex を排他ロックしており、
-	//      UpdateCache 同士が重ならない
-	//   3. APIの書き込み経路(usecase/*.go や handle_commit_tx.go の約40箇所)が呼ぶのは
-	//      SetLatestDataRepositoryAddress で、これはメモリ上の
-	//      g.latestDataRepositoryAddresses を触るだけでこの表には書かない
+	// 保存の要るアドレスだけを選ぶために、1回だけ読んで、自分の書き込みを反映しながら使い回す。
+	// UpdateCache 同士は updateCacheMutex で重ならないが、読んだ後に API の保存(usecase・commit_tx・
+	// ファイルのアップロード・通知)が同じ表へ1件ずつ書くことはある。その記録を集めた古いアドレスで上書きしないのは、
+	// 保存が先に更新するメモリのアドレス(g.latestDataRepositoryAddresses)と、下で比べてから書いているため。
 	//
-	// そのため g.latestDataRepositoryAddresses でこのスナップショットを代用してはいけない。
-	// あちらには「まだこの表に無いAPI書き込み由来のエントリ」が入っているので、
-	// 比較に使うとその保存を「更新不要」と判断して飛ばしてしまう。
+	// メモリのアドレスを、この内容の代わりに使ってはいけない。メモリは表への書き込みより先に更新されるので、
+	// 書き込みに失敗したアドレスも入っている。比較に使うと「更新不要」と判断して、表に無いままになる。
 	var existingLatestDataRepositoryAddresses map[string]gkill_cache.LatestDataRepositoryAddress
 	existingLatestDataRepositoryAddressesLoaded := false
 	persistLatestDataRepositoryAddresses := func(addrs []gkill_cache.LatestDataRepositoryAddress, now time.Time) error {
@@ -1087,38 +1100,39 @@ func (g *GkillRepositories) UpdateCache(ctx context.Context) error {
 	}
 	timer.mark("phase1")
 
-	// Phase 2: GetLatestDataRepositoryAddressで最新データアドレスを収集
-	allLatestDataRepositoryAddresses := map[string]gkill_cache.LatestDataRepositoryAddress{}
-	now := time.Now()
-
-	getAddrTargets := []interface {
-		GetLatestDataRepositoryAddress(ctx context.Context, updateCache bool) ([]gkill_cache.LatestDataRepositoryAddress, error)
-	}{}
-	getAddrTargets = append(getAddrTargets, g.Reps)
-	getAddrTargets = append(getAddrTargets, g.TagReps)
-	getAddrTargets = append(getAddrTargets, g.TextReps)
-	getAddrTargets = append(getAddrTargets, g.NotificationReps)
-
-	for _, target := range getAddrTargets {
-		addrs, err := target.GetLatestDataRepositoryAddress(ctx, false)
-		if err != nil {
-			return err
-		}
-		for _, addr := range addrs {
-			if existing, exist := allLatestDataRepositoryAddresses[addr.TargetID]; !exist || existing.DataUpdateTime.Before(addr.DataUpdateTime) {
-				addr.LatestDataRepositoryAddressUpdatedTime = now
-				allLatestDataRepositoryAddresses[addr.TargetID] = addr
-			}
-		}
+	// Phase 2: 前に集め終えてから中身が変わった rep だけから、最新版アドレスを集めて表へ保存する。
+	// 集め終えたことを記録するのは、保存に成功した後だけ。途中で失敗した回のぶんは、次の回に集め直す。
+	collection := &g.syncState().latestDataAddressCollection
+	isLastSaved := collection.begin()
+	if g.syncState().isLatestDataAddressSavedByAPI.Swap(false) {
+		// 記録の保存があった。表への書き込みだけが失敗していることがあるので、集めたものを全部、表と比べる
+		isLastSaved = false
+	}
+	plan := g.planLatestDataAddressCollection(collection.collected)
+	if len(plan.changed) != 0 {
+		collection.needsAnalyze = true
 	}
 
-	latestDataRepositoryAddresses := make([]gkill_cache.LatestDataRepositoryAddress, 0, len(allLatestDataRepositoryAddresses))
-	for _, addr := range allLatestDataRepositoryAddresses {
-		latestDataRepositoryAddresses = append(latestDataRepositoryAddresses, addr)
-	}
-	if err := persistLatestDataRepositoryAddresses(latestDataRepositoryAddresses, now); err != nil {
+	latestDataRepositoryAddresses, err := collectLatestDataAddresses(ctx, plan.changed)
+	if err != nil {
 		return err
 	}
+	untrackedLatestDataRepositoryAddresses, err := collectLatestDataAddresses(ctx, plan.untracked)
+	if err != nil {
+		return err
+	}
+	if isLastSaved {
+		untrackedLatestDataRepositoryAddresses = g.withoutKnownLatestDataAddresses(untrackedLatestDataRepositoryAddresses)
+	}
+	latestDataRepositoryAddresses = append(latestDataRepositoryAddresses, untrackedLatestDataRepositoryAddresses...)
+
+	// 1件も無ければ、比べるために表の全件を読むこともしない
+	if len(latestDataRepositoryAddresses) != 0 {
+		if err := persistLatestDataRepositoryAddresses(latestDataRepositoryAddresses, time.Now()); err != nil {
+			return err
+		}
+	}
+	collection.finish(plan.versions)
 	timer.mark("phase2")
 
 	if gkill_options.CacheReKyouReps != nil && *gkill_options.CacheReKyouReps && len(g.ReKyouReps.ReKyouRepositories) > 0 {
@@ -1164,7 +1178,12 @@ func (g *GkillRepositories) UpdateCache(ctx context.Context) error {
 	//
 	// analysis_limit も optimize も接続ごとの設定なので、
 	// プールから3回取り直すと効果がない。1本の接続に固定して続けて実行する。
+	//
+	// キャッシュを1つも入れ直していない回は、統計も変わらないので飛ばす。
 	if err := func() error {
+		if !collection.needsAnalyze {
+			return nil
+		}
 		conn, err := g.CacheMemoryDB.Conn(ctx)
 		if err != nil {
 			return fmt.Errorf("get connection for ANALYZE: %w", err)
@@ -1176,6 +1195,7 @@ func (g *GkillRepositories) UpdateCache(ctx context.Context) error {
 				return fmt.Errorf("%s: %w", statement, err)
 			}
 		}
+		collection.needsAnalyze = false
 		return nil
 	}(); err != nil {
 		return err
@@ -1668,7 +1688,7 @@ loop:
 // 生存判定には最新版アドレス表を使います。タグ行は対象KyouのIDを TargetID に持ち、
 // Kyou 行はそのIDをキーに IsDeleted を持っているので、**追加の問い合わせは要りません**
 // （latestTagRefs が TargetID も読んでいる）。
-// アドレス表に載っていない対象（プラグイン・git など）は除外しません
+// アドレス表に載っていない対象（プラグインの記録など）は除外しません
 // ―― 除外すると、候補の語がエラーも出ずに欠けます。
 //
 // 「そのタグ名が存在するか」の検証には対象の生死を問わない一覧が要るので、

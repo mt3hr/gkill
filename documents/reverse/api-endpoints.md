@@ -447,7 +447,7 @@ Append-Only DAO なので「削除」も INSERT で、`is_deleted` を立てた�
 
 | パス | 説明 |
 |---|---|
-| `/api/get_all_tag_names` | 全タグ名一覧取得。**対象の記録が削除済みのタグは一覧から除外する**（記録を削除してもタグ自体は追記型のため残る。そのまま列挙すると0件しか返さない候補が溜まるので、カスケード削除ではなく列挙する側で除外する。判定は最新版アドレス表で行い、表に載らない対象＝プラグイン・git などのタグは除外しない。「タグ名が実在するか」の検証には対象が削除済みかどうかを問わない `GetAllTagNamesIncludingDeletedTargets` が別にある。実装は `gkill_repositories.go`、経緯は `documents/adr/0112-tag-vocabulary-drops-dead-targets.md`） |
+| `/api/get_all_tag_names` | 全タグ名一覧取得。**対象の記録が削除済みのタグは一覧から除外する**（記録を削除してもタグ自体は追記型のため残る。そのまま列挙すると0件しか返さない候補が溜まるので、カスケード削除ではなく列挙する側で除外する。判定は最新版アドレス表で行い、表に載らない対象＝プラグインの記録などのタグは除外しない。「タグ名が実在するか」の検証には対象が削除済みかどうかを問わない `GetAllTagNamesIncludingDeletedTargets` が別にある。実装は `gkill_repositories.go`、経緯は `documents/adr/0112-tag-vocabulary-drops-dead-targets.md`） |
 | `/api/get_all_rep_names` | 全リポジトリ名一覧取得 |
 | `/api/get_tags_by_id` | 対象KyouのIDに紐づくタグ一覧取得 |
 | `/api/get_tag_histories_by_tag_id` | タグIDの履歴取得（Append-Only全バージョン） |

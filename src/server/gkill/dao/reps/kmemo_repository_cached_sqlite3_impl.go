@@ -18,6 +18,9 @@ import (
 )
 
 type kmemoRepositoryCachedSQLite3Impl struct {
+	// cacheRebuildCounter は中身を入れ直した回数を数える（latest_data_address_collection.go）
+	cacheRebuildCounter
+
 	dbName           string
 	kmemoRep         KmemoRepository
 	cachedDB         *sqllib.DB
@@ -679,6 +682,7 @@ INSERT INTO ` + sqlite3impl.QuoteIdent(k.dbName) + ` (
 	k.wordFTS.invalidate()
 	// ここまで来て初めて「取り込み済み」とみなす。
 	// 途中で失敗した場合は基準を進めないので、次回も再構築される。
+	k.countCacheRebuild()
 	commitCacheRebuildIfSupported(k.kmemoRep)
 	return nil
 }

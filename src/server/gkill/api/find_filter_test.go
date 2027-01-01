@@ -89,7 +89,7 @@ func TestReplaceLatestKyouInfos_ExcludeStaleKeepLatest(t *testing.T) {
 		}
 	}
 
-	// 最新バージョンのアドレス表に載っていないID(plugin/git/gps由来) は hasLatestData=false でそのまま残す。
+	// 最新バージョンのアドレス表に載っていないID(plugin/gps由来) は hasLatestData=false でそのまま残す。
 	// 以前はここで無条件に除外され、プラグイン由来のKyouが検索結果から全滅していた。
 	// 残した上で、1件が1行でしか出ない型なので最新バージョンの1件に絞られる。
 	const pluginID = "plugin-kyou-1"

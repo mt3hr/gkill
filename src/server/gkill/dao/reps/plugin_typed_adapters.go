@@ -8,7 +8,8 @@ package reps
 //   - Close は何もしない（プロセスの生存期間は pluginRepositoryImpl と PluginManager が管理している）
 //   - GetLatestDataRepositoryAddress は空
 //
-// 最後の1つは意図的な選択。型別repは UpdateCache の getAddrTargets に含まれないので
+// 最後の1つは意図的な選択。型別repは UpdateCache が最新版アドレスを集める rep
+// （planLatestDataAddressCollection）に含まれないので
 // そもそも呼ばれないが、仮に実データを返すと replaceLatestKyouInfos の対象になり、
 // プラグインが UpdateTime をわずかに揺らしただけでレコードごと検索結果から消える
 // （find_filter.go の「アドレス表に載らない rep 種はそのまま通す」を意図的に使っている）。

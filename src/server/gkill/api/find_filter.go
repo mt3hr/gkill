@@ -2343,7 +2343,7 @@ func (f *FindFilter) replaceLatestKyouInfos(ctx context.Context, findCtx *FindKy
 		// マッチした中の最新がグローバル最新(LatestDataRepositoryAddress)でなければ、
 		// 最新バージョンは別rep(非表示/未同期rep)にあり検索には古いバージョンしか載っていない。
 		// 検索条件に合う最新版が存在しないのでレコードごと除外する。
-		// アドレス表に載らないrep種(plugin/git/gpsなど)は hasLatestData=false のままそのまま残す
+		// アドレス表に載らないrep種(plugin/gpsなど)は hasLatestData=false のままそのまま残す
 		// (以前はキャッシュ無効時に無条件で除外され、プラグイン由来のKyouが全滅していた)。
 		// 判定粒度はアドレス表の格納精度(Unix秒)に合わせる。
 		latestData, hasLatestData := latestDataAddressReader.Get(id)

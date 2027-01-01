@@ -1015,10 +1015,10 @@ GPSが一度も要求されていなければキーごと省略される —— 
 | `Close` | **no-op**。プロセスを閉じるのは `pluginRepositoryImpl.Close` と `PluginManager.CloseAll` だけ |
 | `GetLatestDataRepositoryAddress` | **型別は空・付随は実データ**（下記） |
 
-型別アダプタがアドレス表を返さないのは意図的。`KCReps` 等は `UpdateCache` の `getAddrTargets` に
+型別アダプタがアドレス表を返さないのは意図的。`KCReps` 等は `UpdateCache` がアドレスを集める rep（`planLatestDataAddressCollection`）に
 含まれないのでそもそも呼ばれないが、仮に返すと `replaceLatestKyouInfos` の対象になり、
 プラグインが `UpdateTime` をわずかに揺らしただけでレコードごと検索結果から消える。
-逆に付随データ（Tag/Text/Notification）は `getAddrTargets` に含まれ、
+逆に付随データ（Tag/Text/Notification）はアドレスを集める rep に含まれ、
 `find_filter` が `isLatestData` で絞り込むので、返さないと `--cache_in_memory=false` で全部除外される。
 
 `FindKyous` も索引から答える。`KCRepositories.FindKyous` は `threads.Go` でファンアウトするので

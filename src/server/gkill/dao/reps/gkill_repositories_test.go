@@ -282,7 +282,7 @@ func TestGkillRepositoriesGetAllTagNames_KeepsTagsWhoseTargetIsNotInTheAddressTa
 	ctx := context.Background()
 	repositories := newIDsSemanticsRepositories(t)
 
-	// プラグインや git の記録は最新版アドレス表に載らない。
+	// プラグインの記録は最新版アドレス表に載らない。
 	// 載っていないことを「削除済み」と読むと候補の語がエラーも出ずに欠ける
 	orphanTag := makeTag("tag-orphan-001", "target-not-in-address-table", "表に載らない対象のタグ")
 	if err := repositories.TagReps[0].AddTagInfo(ctx, orphanTag); err != nil {

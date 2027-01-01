@@ -42,7 +42,7 @@ Go `testing` パッケージ
 
 - **最新版への差し替え** (`TestReplaceLatestKyouInfos_ExcludeStaleKeepLatest`):
   全 rep を通して最新でないバージョンを除外し、最新バージョンのentryだけ残すこと。
-  最新バージョンのアドレス表に載らない種別（プラグイン・git・GPS 由来）は除外せずそのまま残すこと。
+  最新バージョンのアドレス表に載らない種別（プラグイン・GPS 由来）は除外せずそのまま残すこと。
   `DisableLatestDataRepositoryCache` では分岐しないので、キャッシュ設定は1通りだけ実行する
 - **リネーム済みタグの除外** (`TestFindTags_ExcludeRenamedAwayVersion`):
   TAGテーブルはappend-onlyなので旧名のバージョンが残る。旧名で検索してもヒットしないこと

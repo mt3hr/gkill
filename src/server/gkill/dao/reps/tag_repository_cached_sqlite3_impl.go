@@ -18,6 +18,9 @@ import (
 )
 
 type tagRepositoryCachedSQLite3Impl struct {
+	// cacheRebuildCounter は中身を入れ直した回数を数える（latest_data_address_collection.go）
+	cacheRebuildCounter
+
 	tagRep                TagRepository
 	cachedDB              *sqllib.DB
 	dbName                string
@@ -931,6 +934,7 @@ INSERT INTO ` + sqlite3impl.QuoteIdent(t.dbName) + ` (
 	isCommitted = true
 	// ここまで来て初めて「取り込み済み」とみなす。
 	// 途中で失敗した場合は基準を進めないので、次回も再構築される。
+	t.countCacheRebuild()
 	commitCacheRebuildIfSupported(t.tagRep)
 	return nil
 }

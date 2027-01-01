@@ -5,8 +5,8 @@ package reps
 // 型別アダプタ（plugin_typed_adapters.go）との唯一の違いは
 // GetLatestDataRepositoryAddress を実装することにある。
 //
-// TagReps / TextReps / NotificationReps は UpdateCache の
-// getAddrTargets に含まれ、find_filter が isLatestData(tag.ID, tag.UpdateTime) で
+// TagReps / TextReps / NotificationReps は UpdateCache が最新版アドレスを集める rep
+// （planLatestDataAddressCollection）に含まれ、find_filter が isLatestData(tag.ID, tag.UpdateTime) で
 // 各件をふるいにかける。アドレスを返さないと、--cache_in_memory=false で
 // プラグインのタグ・テキストが全部失われる。
 // GkillRepositories.FindTags の rep 名別ID絞り込みにも要る。

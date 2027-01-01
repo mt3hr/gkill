@@ -236,9 +236,11 @@ func runRebuildCase[E any, R interface{ UpdateCache(context.Context) error }](t 
 	if err != nil {
 		t.Fatalf("failed to create cached rep: %v", err)
 	}
+	assertLatestDataAddressVersion(t, cached, 0)
 	if err := cached.UpdateCache(ctx); err != nil {
 		t.Fatalf("UpdateCache failed: %v", err)
 	}
+	assertLatestDataAddressVersion(t, cached, 1)
 	if interrupted != 1 {
 		t.Fatalf("元の DB の全件読みに割り込んだ回数 = %d, want 1", interrupted)
 	}
@@ -436,6 +438,8 @@ func TestUpdateCacheForgetsAddedRowsWhenRebuildFails(t *testing.T) {
 			if during.rebuilding != 0 || len(during.added) != 0 {
 				t.Errorf("失敗の後も作り直し中のまま: rebuilding=%d added=%d", during.rebuilding, len(during.added))
 			}
+			// 失敗した回を数えると、変わる前の中身から集めた最新版アドレスを、集め終えたことにしてしまう
+			assertLatestDataAddressVersion(t, cached, 0)
 		})
 	}
 }

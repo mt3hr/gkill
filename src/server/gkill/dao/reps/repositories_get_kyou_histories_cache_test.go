@@ -61,6 +61,7 @@ type historiesStubPluginRep struct {
 	PluginRepository
 	repName        string
 	historiesCalls *int
+	histories      []Kyou
 }
 
 func (s *historiesStubPluginRep) GetRepName(_ context.Context) (string, error) {
@@ -71,9 +72,15 @@ func (s *historiesStubPluginRep) UnWrap() ([]Repository, error) {
 	return []Repository{s}, nil
 }
 
-func (s *historiesStubPluginRep) GetKyouHistories(_ context.Context, _ string) ([]Kyou, error) {
+func (s *historiesStubPluginRep) GetKyouHistories(_ context.Context, id string) ([]Kyou, error) {
 	*s.historiesCalls++
-	return []Kyou{}, nil
+	matched := []Kyou{}
+	for _, kyou := range s.histories {
+		if kyou.ID == id {
+			matched = append(matched, kyou)
+		}
+	}
+	return matched, nil
 }
 
 func newHistoriesKyou(id string, repName string, updateTime time.Time) Kyou {
@@ -232,7 +239,7 @@ func TestGkillRepositoriesGetKyouHistoriesByRepName_SkipsPluginsForAddressedID(t
 		t.Fatalf("histories len = %d, want 1", len(got))
 	}
 	if pluginHistoriesCalls != 0 {
-		t.Errorf("アドレス表に載っているIDでプラグインの GetKyouHistories が %d 回呼ばれた。プラグインは必ず空で返すので聞かなくてよい", pluginHistoriesCalls)
+		t.Errorf("アドレス表に載っているIDでプラグインの GetKyouHistories が %d 回呼ばれた。ほかのrepで見つかったので聞かなくてよい", pluginHistoriesCalls)
 	}
 	if cachedHistoriesCalls != 1 {
 		t.Errorf("キャッシュrepの GetKyouHistories が %d 回呼ばれた, want 1", cachedHistoriesCalls)
@@ -250,6 +257,44 @@ func TestGkillRepositoriesGetKyouHistoriesByRepName_SkipsPluginsForAddressedID(t
 	}
 	if cachedHistoriesCalls != 2 {
 		t.Errorf("キャッシュrepの GetKyouHistories が %d 回呼ばれた, want 2", cachedHistoriesCalls)
+	}
+}
+
+// 最新版アドレス表に載っていても、プラグイン以外のrepに1件も無ければ、プラグインへ聞く。
+// 一覧用の git のキャッシュに無いコミットにもアドレスは入る（ADR-0235）。同じコミットをプラグインも持っているとき、
+// 外したままだと、一覧に出ているプラグインの記録が開けなくなる。
+func TestGkillRepositoriesGetKyouHistoriesByRepName_AsksPluginsWhenNotFound(t *testing.T) {
+	ctx := context.Background()
+	base := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+
+	cachedUnwrapCalls, cachedHistoriesCalls, pluginHistoriesCalls := 0, 0, 0
+	cached := &historiesStubRep{repName: "CachedGitCommitLogReps", unwrapCalls: &cachedUnwrapCalls, historiesCalls: &cachedHistoriesCalls}
+	plugin := &historiesStubPluginRep{
+		repName:        "gkill_plugin_stub",
+		historiesCalls: &pluginHistoriesCalls,
+		histories:      []Kyou{newHistoriesKyou("commit-1", "gkill_plugin_stub", base)},
+	}
+	repositories := &GkillRepositories{
+		Reps:                           Repositories{cached, plugin},
+		LatestDataRepositoryAddressDAO: newHistoriesAddressDAO(t),
+	}
+	if _, err := repositories.LatestDataRepositoryAddressDAO.AddOrUpdateLatestDataRepositoryAddress(ctx, gkill_cache.LatestDataRepositoryAddress{
+		TargetID:                 "commit-1",
+		LatestDataRepositoryName: "repo-alpha",
+		DataUpdateTime:           base,
+	}); err != nil {
+		t.Fatalf("AddOrUpdateLatestDataRepositoryAddress: %v", err)
+	}
+
+	got, err := repositories.GetKyouHistoriesByRepName(ctx, "commit-1", nil)
+	if err != nil {
+		t.Fatalf("GetKyouHistoriesByRepName failed: %v", err)
+	}
+	if len(got) != 1 || got[0].RepName != "gkill_plugin_stub" {
+		t.Errorf("histories = %+v, want プラグインの1件", got)
+	}
+	if cachedHistoriesCalls != 1 || pluginHistoriesCalls != 1 {
+		t.Errorf("cached=%d plugin=%d, want 1/1", cachedHistoriesCalls, pluginHistoriesCalls)
 	}
 }
 

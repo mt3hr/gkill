@@ -318,6 +318,7 @@ SQLite3 をバックエンドとし、4層のアーキテクチャで構成さ�
 | `find_word_match.go` | キーワード検索の対象テキストの組み立て（IDF の本文・git のコミットメッセージ。判定本体は `api/find_word`）。IDF は、本文を読まなくても答えが決まるときはファイルを開かない（`idfKyouMatchesWords`） |
 | `find_kyous_stat.go` | 検索の rep 単位の所要時間の集計と、遅い rep のログ出し |
 | `latest_data_address_generation.go` | 最新版アドレス表への書き込みの回数（世代）を数える |
+| `latest_data_address_collection.go` | `UpdateCache` で最新版アドレスを集め直す rep を、中身が変わったものだけに絞る（ADR-0235） |
 | `row_string_interner.go` | 1回の検索で読む行の、同じ値の文字列を1つにまとめる（メモリの節約） |
 | `tag_ref.go` | 全部のタグを、名前と付け先だけで読む。その名前のタグがあることを、全部を読まずに索引で確かめる |
 | `tag_ref_by_target.go` | 決まった記録に付いたタグだけを、付け先の索引で読む（ADR-0138） |

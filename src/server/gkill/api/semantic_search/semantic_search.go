@@ -1283,7 +1283,7 @@ func (s *userState) resolveTexts(ctx context.Context, repositories *reps.GkillRe
 			continue
 		}
 		// 元の記録が直されてもリポストの更新時刻は変わらないので、元の記録の更新時刻で見る。
-		// 最新版の表に載らない種類（git のコミット）は、書き換わらないので 0 でよい
+		// 最新版の表に無いとき（プラグインの記録や、まだアドレスを集めていないとき）は 0 として扱う
 		updatedAt := int64(0)
 		if address, exist := repositories.GetLatestDataRepositoryAddress(targetID); exist {
 			updatedAt = address.DataUpdateTime.Unix()

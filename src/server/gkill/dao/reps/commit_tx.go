@@ -23,7 +23,7 @@ type CommittedRecord struct {
 	DataType string
 	ID       string
 	// Updated は確定前から最新版アドレス表に載っていた ID（＝既存記録の新しいバージョン）であることを表す。
-	// 表に載らない記録（プラグイン・git）は tx で書けないので、tx 経由ではこれで十分に判別できる。
+	// 表に載らない記録（プラグイン）は tx で書けないので、tx 経由ではこれで十分に判別できる。
 	Updated bool
 }
 

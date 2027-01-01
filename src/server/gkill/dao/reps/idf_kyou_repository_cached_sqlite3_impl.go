@@ -22,6 +22,9 @@ import (
 )
 
 type idfKyouRepositoryCachedSQLite3Impl struct {
+	// cacheRebuildCounter は中身を入れ直した回数を数える（latest_data_address_collection.go）
+	cacheRebuildCounter
+
 	dbName             string
 	idfRep             IDFKyouRepository
 	cachedDB           *sqllib.DB
@@ -820,6 +823,7 @@ INSERT INTO ` + sqlite3impl.QuoteIdent(i.dbName) + ` (
 
 	// 取り込みに成功したので下層の基準を進める。
 	// これを呼ばないと次回も「変更あり」のままで、フルリビルドが走り続ける。
+	i.countCacheRebuild()
 	commitCacheRebuildIfSupported(i.idfRep)
 	return nil
 }
