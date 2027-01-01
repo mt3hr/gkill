@@ -357,69 +357,26 @@ func (k KmemoRepositories) FindKmemo(ctx context.Context, query *find.FindQuery)
 
 func (k KmemoRepositories) findKmemo(ctx context.Context, query *find.FindQuery) ([]Kmemo, error) {
 	matchKmemos := map[string]Kmemo{}
-	existErr := false
-	var err error
-	wg := &sync.WaitGroup{}
-	ch := make(chan []Kmemo, len(k))
-	errch := make(chan error, len(k))
-	defer close(ch)
-	defer close(errch)
-
-	// 並列処理
-	for _, rep := range k {
-		err := threads.Go(ctx, wg, func() {
-			matchKmemosInRep, err := rep.FindKmemo(ctx, query)
-			if err != nil {
-				errch <- err
-				return
-			}
-			ch <- matchKmemosInRep
-		})
-		if err != nil {
-			errch <- err
-		}
-	}
-	wg.Wait()
-
-	// エラー集約
-errloop:
-	for {
-		select {
-		case e := <-errch:
-			err = errors.Join(err, fmt.Errorf("error at find kmemo: %w", e))
-			existErr = true
-		default:
-			break errloop
-		}
-	}
-	if existErr {
-		return nil, err
+	matchKmemosInReps, err := collectFromReps(ctx, k, true, func(rep KmemoRepository) ([]Kmemo, error) { return rep.FindKmemo(ctx, query) })
+	if err != nil {
+		return nil, fmt.Errorf("error at find kmemo: %w", err)
 	}
 
 	// Kmemo集約。UpdateTimeが最新のものを収める
-loop:
-	for {
-		select {
-		case matchKmemosInRep := <-ch:
-			if matchKmemosInRep == nil {
-				continue loop
+	for _, matchKmemosInRep := range matchKmemosInReps {
+		for _, kyou := range matchKmemosInRep {
+			key := kyou.ID
+			if !query.OnlyLatestData {
+				key += fmt.Sprintf("%d", kyou.UpdateTime.Unix())
 			}
-			for _, kyou := range matchKmemosInRep {
-				key := kyou.ID
-				if !query.OnlyLatestData {
-					key += fmt.Sprintf("%d", kyou.UpdateTime.Unix())
-				}
 
-				if existKmemo, exist := matchKmemos[key]; exist {
-					if kyou.UpdateTime.After(existKmemo.UpdateTime) {
-						matchKmemos[key] = kyou
-					}
-				} else {
+			if existKmemo, exist := matchKmemos[key]; exist {
+				if kyou.UpdateTime.After(existKmemo.UpdateTime) {
 					matchKmemos[key] = kyou
 				}
+			} else {
+				matchKmemos[key] = kyou
 			}
-		default:
-			break loop
 		}
 	}
 

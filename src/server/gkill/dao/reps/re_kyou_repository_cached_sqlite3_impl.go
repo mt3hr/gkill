@@ -559,98 +559,27 @@ func (r *reKyouRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) err
 		return err
 	}
 
-	r.m.Lock()
-	defer r.m.Unlock()
-
-	allReKyous = r.duringRebuild.merge(allReKyous, func(rekyou ReKyou) (string, time.Time) { return rekyou.ID, rekyou.UpdateTime })
-
-	tx, err := r.cachedDB.BeginTx(ctx, nil)
-	if err != nil {
-		err = fmt.Errorf("error at begin transaction for add rekyou: %w", err)
-		return err
-	}
-
-	isCommitted := false
-	defer func() {
-		if !isCommitted {
-			err := tx.Rollback()
-			if err != nil {
-				slog.Log(context.Background(), gkill_log.Error, "error at rollback at update cache", "error", fmt.Sprintf("%q", err))
-			}
-		}
-	}()
-
-	sql := `DELETE FROM ` + sqlite3impl.QuoteIdent(r.dbName)
-	stmt, err := tx.PrepareContext(ctx, sql)
-	if err != nil {
-		err = fmt.Errorf("error at create REKYOU table statement %s: %w", "memory", err)
-		return err
-	}
-	defer func() {
-		err := stmt.Close()
-		if err != nil {
-			slog.Log(context.Background(), gkill_log.Debug, "error at defer close statement", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-	_, err = stmt.ExecContext(ctx)
-	if err != nil {
-		err = fmt.Errorf("error at delete REKYOU table: %w", err)
-		return err
-	}
-
-	sql = `
-INSERT INTO ` + sqlite3impl.QuoteIdent(r.dbName) + ` (
-  IS_DELETED,
-  ID,
-  TARGET_ID,
-  CREATE_APP,
-  CREATE_DEVICE,
-  CREATE_USER,
-  UPDATE_APP,
-  UPDATE_DEVICE,
-  UPDATE_USER,
-  REP_NAME,
-  RELATED_TIME_UNIX,
-  CREATE_TIME_UNIX,
-  UPDATE_TIME_UNIX
-) VALUES (
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?
-)`
-
-	gkill_log.LogSQL(ctx, sql)
-	insertStmt, err := tx.PrepareContext(ctx, sql)
-	if err != nil {
-		err = fmt.Errorf("error at add rekyou sql: %w", err)
-		return err
-	}
-	defer func() {
-		err := insertStmt.Close()
-		if err != nil {
-			slog.Log(context.Background(), gkill_log.Debug, "error at defer close statement", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-
-	for _, rekyou := range allReKyous {
-		select {
-		case <-ctx.Done():
-			err = ctx.Err()
-			return err
-		default:
-		}
-		err = func() error {
-			queryArgs := []any{
+	return cacheTable[ReKyou]{
+		db:   r.cachedDB,
+		m:    r.m,
+		name: sqlite3impl.QuoteIdent(r.dbName),
+		columns: []string{
+			"IS_DELETED",
+			"ID",
+			"TARGET_ID",
+			"CREATE_APP",
+			"CREATE_DEVICE",
+			"CREATE_USER",
+			"UPDATE_APP",
+			"UPDATE_DEVICE",
+			"UPDATE_USER",
+			"REP_NAME",
+			"RELATED_TIME_UNIX",
+			"CREATE_TIME_UNIX",
+			"UPDATE_TIME_UNIX",
+		},
+		argsOf: func(rekyou ReKyou) []any {
+			return []any{
 				rekyou.IsDeleted,
 				rekyou.ID,
 				rekyou.TargetID,
@@ -665,29 +594,15 @@ INSERT INTO ` + sqlite3impl.QuoteIdent(r.dbName) + ` (
 				rekyou.CreateTime.Unix(),
 				rekyou.UpdateTime.Unix(),
 			}
-			gkill_log.LogSQLParams(ctx, sql, queryArgs)
-			_, err = insertStmt.ExecContext(ctx, queryArgs...)
-			if err != nil {
-				err = fmt.Errorf("error at insert in to REKYOU %s: %w", rekyou.ID, err)
-				return err
-			}
-			return nil
-		}()
-		if err != nil {
-			return err
-		}
-	}
-	err = tx.Commit()
-	if err != nil {
-		err = fmt.Errorf("error at commit transaction for add rekyou: %w", err)
-		return err
-	}
-	isCommitted = true
-	r.countCacheRebuild()
-	// 基準を進めるのは再構築が最後まで成功したときだけ。
-	// 途中で失敗した場合は次回も「変更あり」のままになり、作り直しが再試行される。
-	commitCacheRebuildIfSupported(r.rekyouRep)
-	return nil
+		},
+		duringRebuild: &r.duringRebuild,
+		afterCommit: func(bool) {
+			// ここまで来て初めて「取り込み済み」とみなす。
+			// 途中で失敗した場合は基準を進めないので、次回も取り込み直される。
+			r.countCacheRebuild()
+			commitCacheRebuildIfSupported(r.rekyouRep)
+		},
+	}.update(ctx, r.duringRebuild.withAdded(allReKyous, func(rekyou ReKyou) (string, time.Time) { return rekyou.ID, rekyou.UpdateTime }))
 }
 
 func hasRecursiveReKyouRepReference(rep ReKyouRepository, self *reKyouRepositoryCachedSQLite3Impl, visited map[*ReKyouRepositories]struct{}) bool {

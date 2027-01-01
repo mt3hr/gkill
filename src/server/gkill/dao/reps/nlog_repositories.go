@@ -357,68 +357,25 @@ func (n NlogRepositories) FindNlog(ctx context.Context, query *find.FindQuery) (
 
 func (n NlogRepositories) findNlog(ctx context.Context, query *find.FindQuery) ([]Nlog, error) {
 	matchNlogs := map[string]Nlog{}
-	existErr := false
-	var err error
-	wg := &sync.WaitGroup{}
-	ch := make(chan []Nlog, len(n))
-	errch := make(chan error, len(n))
-	defer close(ch)
-	defer close(errch)
-
-	// 並列処理
-	for _, rep := range n {
-		err := threads.Go(ctx, wg, func() {
-			matchNlogsInRep, err := rep.FindNlog(ctx, query)
-			if err != nil {
-				errch <- err
-				return
-			}
-			ch <- matchNlogsInRep
-		})
-		if err != nil {
-			errch <- err
-		}
-	}
-	wg.Wait()
-
-	// エラー集約
-errloop:
-	for {
-		select {
-		case e := <-errch:
-			err = errors.Join(err, fmt.Errorf("error at find nlog: %w", e))
-			existErr = true
-		default:
-			break errloop
-		}
-	}
-	if existErr {
-		return nil, err
+	matchNlogsInReps, err := collectFromReps(ctx, n, true, func(rep NlogRepository) ([]Nlog, error) { return rep.FindNlog(ctx, query) })
+	if err != nil {
+		return nil, fmt.Errorf("error at find nlog: %w", err)
 	}
 
 	// Nlog集約。UpdateTimeが最新のものを収める
-loop:
-	for {
-		select {
-		case matchNlogsInRep := <-ch:
-			if matchNlogsInRep == nil {
-				continue loop
+	for _, matchNlogsInRep := range matchNlogsInReps {
+		for _, kyou := range matchNlogsInRep {
+			key := kyou.ID
+			if !query.OnlyLatestData {
+				key += fmt.Sprintf("%d", kyou.UpdateTime.Unix())
 			}
-			for _, kyou := range matchNlogsInRep {
-				key := kyou.ID
-				if !query.OnlyLatestData {
-					key += fmt.Sprintf("%d", kyou.UpdateTime.Unix())
-				}
-				if existNlog, exist := matchNlogs[key]; exist {
-					if kyou.UpdateTime.After(existNlog.UpdateTime) {
-						matchNlogs[key] = kyou
-					}
-				} else {
+			if existNlog, exist := matchNlogs[key]; exist {
+				if kyou.UpdateTime.After(existNlog.UpdateTime) {
 					matchNlogs[key] = kyou
 				}
+			} else {
+				matchNlogs[key] = kyou
 			}
-		default:
-			break loop
 		}
 	}
 

@@ -498,6 +498,51 @@ func TestWordSearchFTS_UpdateCacheRebuildsIndex(t *testing.T) {
 	}
 }
 
+// UpdateCache が行を足しただけなら、索引を作り直さずに使い続け、足した行も見つかること。
+func TestWordSearchFTS_UpdateCacheKeepsIndexWhenOnlyAddingRows(t *testing.T) {
+	ctx := context.Background()
+	baseRepo := newTempKmemoRepo(t)
+	addToBase := func(id string) {
+		t.Helper()
+		if err := baseRepo.AddKmemoInfo(ctx, makeKmemo(id, "珈琲豆を買う")); err != nil {
+			t.Fatalf("add base: %v", err)
+		}
+	}
+	for i := range 20 {
+		addToBase(fmt.Sprintf("before-%04d", i))
+	}
+	repo, err := NewKmemoRepositoryCachedSQLite3Impl(ctx, baseRepo, openWordSearchFTSTestCacheDB(t), &sync.RWMutex{}, "KMEMO_CACHE")
+	if err != nil {
+		t.Fatalf("new cached: %v", err)
+	}
+	t.Cleanup(func() { repo.Close(ctx) })
+	if err := repo.UpdateCache(ctx); err != nil {
+		t.Fatalf("1回目の UpdateCache: %v", err)
+	}
+	fts := attachTestWordSearchFTS(t, repo, openTestWordSearchFTSMemoryDB(t, "KMEMO"), "KMEMO")
+	generation := fts.state.Load().generation
+
+	addToBase("after-0000")
+	if err := repo.UpdateCache(ctx); err != nil {
+		t.Fatalf("2回目の UpdateCache: %v", err)
+	}
+	if got := fts.state.Load().generation; got != generation {
+		t.Errorf("行を足しただけなのに索引を作り直した（世代 %d → %d）", generation, got)
+	}
+	query := makeDefaultFindQuery()
+	query.Words, query.WordsAnd = []string{"珈琲豆"}, true
+	for _, step := range []string{"足した行が索引に入る前", "足した行が索引に入った後"} {
+		applied := fts.appliedCount.Load()
+		if got := wordSearchFTSResultKeys(t, repo, query); len(got) != 21 {
+			t.Errorf("%s: %d 件, want 21 件", step, len(got))
+		}
+		if fts.appliedCount.Load() == applied {
+			t.Errorf("%s: 索引が使われていない", step)
+		}
+		waitWordSearchFTSBuilt(t, fts)
+	}
+}
+
 // 索引の DB が使えなくなっても、今の検索に戻って結果が変わらないこと。
 func TestWordSearchFTS_FallsBackWhenIndexFails(t *testing.T) {
 	fixture := wordSearchFTSFixtures()[0]
@@ -1120,7 +1165,7 @@ func TestSetWordSearchFTSInMemory_FirstValueWins(t *testing.T) {
 
 // 8種類のキャッシュ rep の作りの検査（ソースを読む）:
 //   - 検索関数の GenerateFindSQLCommon の直後に、候補の条件を足す行がある（抜けると索引が働かない）
-//   - キャッシュ表の行を消す関数は、索引を無効にする（しないと rowid が使い回されて行を取りこぼす）
+//   - キャッシュ表の行を消す関数と、行を消しうる UpdateCache（cacheTable）は、索引を無効にする（しないと rowid が使い回されて行を取りこぼす）
 //   - VACUUM しない（rowid が変わる）
 func TestWordSearchFTS_SourceScan(t *testing.T) {
 	files := []string{
@@ -1149,7 +1194,7 @@ func TestWordSearchFTS_SourceScan(t *testing.T) {
 			if generated := strings.Count(body, "sqlite3impl.GenerateFindSQLCommon("); generated != strings.Count(body, ".wordFTS.whereWithCandidates(") {
 				t.Errorf("%s: %s: GenerateFindSQLCommon %d 回に対して whereWithCandidates が %d 回", name, header, generated, strings.Count(body, ".wordFTS.whereWithCandidates("))
 			}
-			if strings.Contains(body, "DELETE FROM") && !strings.Contains(body, ".wordFTS.invalidate()") {
+			if (strings.Contains(body, "DELETE FROM") || strings.Contains(body, "cacheTable[")) && !strings.Contains(body, ".wordFTS.invalidate()") {
 				t.Errorf("%s: %s: キャッシュ表の行を消すのに、ワード検索の索引を無効にしていない", name, header)
 			}
 		}

@@ -357,68 +357,25 @@ func (u URLogRepositories) FindURLog(ctx context.Context, query *find.FindQuery)
 
 func (u URLogRepositories) findURLog(ctx context.Context, query *find.FindQuery) ([]URLog, error) {
 	matchURLogs := map[string]URLog{}
-	existErr := false
-	var err error
-	wg := &sync.WaitGroup{}
-	ch := make(chan []URLog, len(u))
-	errch := make(chan error, len(u))
-	defer close(ch)
-	defer close(errch)
-
-	// 並列処理
-	for _, rep := range u {
-		err := threads.Go(ctx, wg, func() {
-			matchURLogsInRep, err := rep.FindURLog(ctx, query)
-			if err != nil {
-				errch <- err
-				return
-			}
-			ch <- matchURLogsInRep
-		})
-		if err != nil {
-			errch <- err
-		}
-	}
-	wg.Wait()
-
-	// エラー集約
-errloop:
-	for {
-		select {
-		case e := <-errch:
-			err = errors.Join(err, fmt.Errorf("error at find urlog: %w", e))
-			existErr = true
-		default:
-			break errloop
-		}
-	}
-	if existErr {
-		return nil, err
+	matchURLogsInReps, err := collectFromReps(ctx, u, true, func(rep URLogRepository) ([]URLog, error) { return rep.FindURLog(ctx, query) })
+	if err != nil {
+		return nil, fmt.Errorf("error at find urlog: %w", err)
 	}
 
 	// URLog集約。UpdateTimeが最新のものを収める
-loop:
-	for {
-		select {
-		case matchURLogsInRep := <-ch:
-			if matchURLogsInRep == nil {
-				continue loop
+	for _, matchURLogsInRep := range matchURLogsInReps {
+		for _, kyou := range matchURLogsInRep {
+			key := kyou.ID
+			if !query.OnlyLatestData {
+				key += fmt.Sprintf("%d", kyou.UpdateTime.Unix())
 			}
-			for _, kyou := range matchURLogsInRep {
-				key := kyou.ID
-				if !query.OnlyLatestData {
-					key += fmt.Sprintf("%d", kyou.UpdateTime.Unix())
-				}
-				if existURLog, exist := matchURLogs[key]; exist {
-					if kyou.UpdateTime.After(existURLog.UpdateTime) {
-						matchURLogs[key] = kyou
-					}
-				} else {
+			if existURLog, exist := matchURLogs[key]; exist {
+				if kyou.UpdateTime.After(existURLog.UpdateTime) {
 					matchURLogs[key] = kyou
 				}
+			} else {
+				matchURLogs[key] = kyou
 			}
-		default:
-			break loop
 		}
 	}
 

@@ -23,69 +23,26 @@ func (t TextRepositories) FindTexts(ctx context.Context, query *find.FindQuery) 
 
 func (t TextRepositories) findTexts(ctx context.Context, query *find.FindQuery) ([]Text, error) {
 	matchTexts := map[string]Text{}
-	existErr := false
-	var err error
-	wg := &sync.WaitGroup{}
-	ch := make(chan []Text, len(t))
-	errch := make(chan error, len(t))
-	defer close(ch)
-	defer close(errch)
-
-	// 並列処理
-	for _, rep := range t {
-		err := threads.Go(ctx, wg, func() {
-			matchTextsInRep, err := rep.FindTexts(ctx, query)
-			if err != nil {
-				errch <- err
-				return
-			}
-			ch <- matchTextsInRep
-		})
-		if err != nil {
-			errch <- err
-		}
-	}
-	wg.Wait()
-
-	// エラー集約
-errloop:
-	for {
-		select {
-		case e := <-errch:
-			err = errors.Join(err, fmt.Errorf("error at find text: %w", e))
-			existErr = true
-		default:
-			break errloop
-		}
-	}
-	if existErr {
-		return nil, err
+	matchTextsInReps, err := collectFromReps(ctx, t, true, func(rep TextRepository) ([]Text, error) { return rep.FindTexts(ctx, query) })
+	if err != nil {
+		return nil, fmt.Errorf("error at find text: %w", err)
 	}
 
 	// Text集約。UpdateTimeが最新のものを収める
-loop:
-	for {
-		select {
-		case matchTextsInRep := <-ch:
-			if matchTextsInRep == nil {
-				continue loop
+	for _, matchTextsInRep := range matchTextsInReps {
+		for _, text := range matchTextsInRep {
+			key := text.ID
+			if !query.OnlyLatestData {
+				key += fmt.Sprintf("%d", text.UpdateTime.Unix())
 			}
-			for _, text := range matchTextsInRep {
-				key := text.ID
-				if !query.OnlyLatestData {
-					key += fmt.Sprintf("%d", text.UpdateTime.Unix())
-				}
 
-				if existText, exist := matchTexts[key]; exist {
-					if text.UpdateTime.After(existText.UpdateTime) {
-						matchTexts[key] = text
-					}
-				} else {
+			if existText, exist := matchTexts[key]; exist {
+				if text.UpdateTime.After(existText.UpdateTime) {
 					matchTexts[key] = text
 				}
+			} else {
+				matchTexts[key] = text
 			}
-		default:
-			break loop
 		}
 	}
 

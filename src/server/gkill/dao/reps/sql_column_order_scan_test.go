@@ -228,6 +228,8 @@ type sqlScanFunc struct {
 	scans    [][]string          // rows.Scan の引数名
 	argLists [][]string          // []any{...} と Exec / Query の引数名
 	argVars  map[string][]string // 変数名 → []any{...} の中身
+	// cacheTableColumns は cacheTable[T]{columns: []string{...}} の列。値は同じ関数の argsOf の []any{...}（argLists に入る）
+	cacheTableColumns [][]string
 	// stmtCalls は x.<欄>.ExecContext / QueryContext / QueryRowContext(ctx, v...) の (欄, v)
 	stmtCalls [][2]string
 }
@@ -244,6 +246,35 @@ func isSQLScanAnySliceType(expr ast.Expr) bool {
 		return true
 	}
 	return false
+}
+
+// sqlScanCacheTableColumns は、lit が cacheTable[T]{columns: []string{...}} なら、その列を返す。
+func sqlScanCacheTableColumns(lit *ast.CompositeLit) []string {
+	index, ok := lit.Type.(*ast.IndexExpr)
+	if !ok {
+		return nil
+	}
+	if id, ok := index.X.(*ast.Ident); !ok || id.Name != "cacheTable" {
+		return nil
+	}
+	for _, elt := range lit.Elts {
+		field, ok := elt.(*ast.KeyValueExpr)
+		if !ok {
+			continue
+		}
+		key, ok := field.Key.(*ast.Ident)
+		list, isList := field.Value.(*ast.CompositeLit)
+		if !ok || key.Name != "columns" || !isList {
+			continue
+		}
+		columns := []string{}
+		for _, column := range list.Elts {
+			name, _ := foldSQLString(column)
+			columns = append(columns, name)
+		}
+		return columns
+	}
+	return nil
 }
 
 var sqlScanExecNames = map[string]bool{"ExecContext": true, "QueryContext": true, "QueryRowContext": true, "Exec": true, "Query": true, "QueryRow": true}
@@ -319,6 +350,9 @@ func collectSQLScanFunc(fn *ast.FuncDecl, stmtVarSQL map[string]string, stmtFiel
 		case *ast.CompositeLit:
 			if isSQLScanAnySliceType(x.Type) {
 				f.argLists = append(f.argLists, valueNames(x.Elts))
+			}
+			if columns := sqlScanCacheTableColumns(x); columns != nil {
+				f.cacheTableColumns = append(f.cacheTableColumns, columns)
 			}
 		case *ast.CallExpr:
 			sel, ok := x.Fun.(*ast.SelectorExpr)
@@ -450,6 +484,14 @@ func scanSQLColumnOrder(t *testing.T, dir string) ([]string, sqlScanStats, int) 
 					}
 				}
 			}
+			for _, columns := range f.cacheTableColumns {
+				if checked, mismatches := checkSQLScanAgainst(columns, f.argLists); checked {
+					stats.inserts++
+					if len(mismatches) != 0 {
+						report(f, "cacheTable の columns と argsOf", columns, mismatches)
+					}
+				}
+			}
 			// 構築関数でプリペアし、構造体の欄に持って別の関数で実行する文
 			for _, call := range f.stmtCalls {
 				sql, ok := stmtFieldSQL[call[0]]
@@ -530,6 +572,12 @@ func TestSQLColumnOrderScanDetectsSwaps(t *testing.T) {
 		"\tqueryArgs := []any{k.ID, k.UpdateUser, k.UpdateDevice, k.CreateTime.Unix()}\n" +
 		"\t_, _ = r.addInfoStmt.ExecContext(ctx, queryArgs...)\n" +
 		"}\n\n" +
+		"func (r *rep) update() error {\n" +
+		"\treturn cacheTable[K]{\n" +
+		"\t\tcolumns: []string{\"ID\", \"CREATE_USER\", \"CREATE_DEVICE\"},\n" +
+		"\t\targsOf: func(k K) []any { return []any{k.ID, k.CreateDevice, k.CreateUser} },\n" +
+		"\t}.update(ctx, rows)\n" +
+		"}\n\n" +
 		"func correct(x X) {\n" +
 		"\tsql := `SELECT ID, CREATE_DEVICE, CREATE_USER, ? AS REP_NAME FROM KMEMO`\n" +
 		"\t_ = rows.Scan(&x.ID, &x.CreateDevice, &x.CreateUser, &x.RepName)\n" +
@@ -541,7 +589,7 @@ func TestSQLColumnOrderScanDetectsSwaps(t *testing.T) {
 		t.Fatalf("failed to write fixture: %v", err)
 	}
 	violations, stats, _ := scanSQLColumnOrder(t, dir)
-	want := []string{"swappedInsert", "swappedSelect", "add"}
+	want := []string{"swappedInsert", "swappedSelect", "add", "update"}
 	if len(violations) != len(want) {
 		t.Fatalf("違反の数 = %d, want %d:\n  %s", len(violations), len(want), strings.Join(violations, "\n  "))
 	}
@@ -550,7 +598,7 @@ func TestSQLColumnOrderScanDetectsSwaps(t *testing.T) {
 			t.Errorf("violations[%d] = %q, want 関数 %s の違反", i, violations[i], fn)
 		}
 	}
-	if stats.selects != 2 || stats.inserts != 3 {
-		t.Errorf("比較した文 = SELECT %d / INSERT %d, want 2 / 3", stats.selects, stats.inserts)
+	if stats.selects != 2 || stats.inserts != 4 {
+		t.Errorf("比較した文 = SELECT %d / INSERT %d, want 2 / 4", stats.selects, stats.inserts)
 	}
 }

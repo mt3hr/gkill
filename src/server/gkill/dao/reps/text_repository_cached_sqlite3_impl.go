@@ -629,100 +629,28 @@ func (t *textRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) error
 		return err
 	}
 
-	t.m.Lock()
-	defer t.m.Unlock()
-
-	allTexts = t.duringRebuild.merge(allTexts, func(text Text) (string, time.Time) { return text.ID, text.UpdateTime })
-
-	tx, err := t.cachedDB.BeginTx(ctx, nil)
-	if err != nil {
-		err = fmt.Errorf("error at begin transaction for add texts: %w", err)
-		return err
-	}
-
-	isCommitted := false
-	defer func() {
-		if !isCommitted {
-			err := tx.Rollback()
-			if err != nil {
-				slog.Log(context.Background(), gkill_log.Error, "error at rollback at update cache", "error", fmt.Sprintf("%q", err))
-			}
-		}
-	}()
-
-	sql := `DELETE FROM ` + sqlite3impl.QuoteIdent(t.dbName)
-	stmt, err := tx.PrepareContext(ctx, sql)
-	if err != nil {
-		err = fmt.Errorf("error at create TEXT table statement %s: %w", "memory", err)
-		return err
-	}
-	defer func() {
-		err := stmt.Close()
-		if err != nil {
-			slog.Log(context.Background(), gkill_log.Debug, "error at defer close statement", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-	_, err = stmt.ExecContext(ctx)
-	if err != nil {
-		err = fmt.Errorf("error at delete TEXT table: %w", err)
-		return err
-	}
-
-	sql = `
-INSERT INTO ` + sqlite3impl.QuoteIdent(t.dbName) + ` (
-  IS_DELETED,
-  ID,
-  TEXT,
-  TARGET_ID,
-  CREATE_APP,
-  CREATE_DEVICE,
-  CREATE_USER,
-  UPDATE_APP,
-  UPDATE_DEVICE,
-  UPDATE_USER,
-  REP_NAME,
-  RELATED_TIME_UNIX,
-  CREATE_TIME_UNIX,
-  UPDATE_TIME_UNIX
-) VALUES (
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?
-)`
-
-	gkill_log.LogSQL(ctx, sql)
-	insertStmt, err := tx.PrepareContext(ctx, sql)
-	if err != nil {
-		err = fmt.Errorf("error at add text sql: %w", err)
-		return err
-	}
-	defer func() {
-		err := insertStmt.Close()
-		if err != nil {
-			slog.Log(context.Background(), gkill_log.Debug, "error at defer close statement", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-
-	for _, text := range allTexts {
-		select {
-		case <-ctx.Done():
-			err = ctx.Err()
-			return err
-		default:
-		}
-		err = func() error {
-			queryArgs := []any{
+	return cacheTable[Text]{
+		db:   t.cachedDB,
+		m:    t.m,
+		name: sqlite3impl.QuoteIdent(t.dbName),
+		columns: []string{
+			"IS_DELETED",
+			"ID",
+			"TEXT",
+			"TARGET_ID",
+			"CREATE_APP",
+			"CREATE_DEVICE",
+			"CREATE_USER",
+			"UPDATE_APP",
+			"UPDATE_DEVICE",
+			"UPDATE_USER",
+			"REP_NAME",
+			"RELATED_TIME_UNIX",
+			"CREATE_TIME_UNIX",
+			"UPDATE_TIME_UNIX",
+		},
+		argsOf: func(text Text) []any {
+			return []any{
 				text.IsDeleted,
 				text.ID,
 				text.Text,
@@ -738,32 +666,19 @@ INSERT INTO ` + sqlite3impl.QuoteIdent(t.dbName) + ` (
 				text.CreateTime.Unix(),
 				text.UpdateTime.Unix(),
 			}
-			gkill_log.LogSQLParams(ctx, sql, queryArgs)
-			_, err = insertStmt.ExecContext(ctx, queryArgs...)
-			if err != nil {
-				err = fmt.Errorf("error at insert in to TEXT %s: %w", text.ID, err)
-				return err
+		},
+		duringRebuild: &t.duringRebuild,
+		afterCommit: func(isRowsRemoved bool) {
+			// 行を消すと rowid が使い回されるので、ワード検索の索引を作り直す。足しただけなら、足した行は索引の後ろとして探せる
+			if isRowsRemoved {
+				t.wordFTS.invalidate()
 			}
-			return nil
-		}()
-		if err != nil {
-			return err
-		}
-	}
-
-	err = tx.Commit()
-	if err != nil {
-		err = fmt.Errorf("error at commit transaction for add texts: %w", err)
-		return err
-	}
-	isCommitted = true
-	// 表を入れ直したので rowid が変わった。ワード検索の索引を作り直す（書き込みロックを持ったまま呼ぶ）
-	t.wordFTS.invalidate()
-	// ここまで来て初めて「取り込み済み」とみなす。
-	// 途中で失敗した場合は基準を進めないので、次回も再構築される。
-	t.countCacheRebuild()
-	commitCacheRebuildIfSupported(t.textRep)
-	return nil
+			// ここまで来て初めて「取り込み済み」とみなす。
+			// 途中で失敗した場合は基準を進めないので、次回も取り込み直される。
+			t.countCacheRebuild()
+			commitCacheRebuildIfSupported(t.textRep)
+		},
+	}.update(ctx, t.duringRebuild.withAdded(allTexts, func(text Text) (string, time.Time) { return text.ID, text.UpdateTime }))
 }
 
 func (t *textRepositoryCachedSQLite3Impl) GetPath(ctx context.Context, id string) (string, error) {

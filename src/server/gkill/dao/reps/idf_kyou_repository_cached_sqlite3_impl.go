@@ -31,6 +31,13 @@ type idfKyouRepositoryCachedSQLite3Impl struct {
 	m                  *sync.RWMutex
 	addIDFKyouInfoSQL  string
 	addIDFKyouInfoStmt *sqllib.Stmt
+	// duringRebuild は作り直しているあいだに足された行を覚える（write_through_during_rebuild.go）
+	duringRebuild writeThroughDuringRebuild[IDFKyou]
+	// isRowOrderUnknown は、ID も更新時刻（秒）も同じ行の並びが、全行を入れ直したときと違うかもしれないかどうか。m を持って読み書きする。
+	// 消した記録かどうかは、同じ秒の行のうち先に並ぶほうで決まる。元の DB からは関連時刻の新しい順に読むので、
+	// AddIDFKyouInfo が足した順のままだと、全行を入れ直したときと違うほうが選ばれることがある。次の更新で全行を入れ直す。
+	// 一度も入れ直していないあいだも true にする（表は利用者ごとに1つなので、前に開いていた rep が足した行が残っていることがある）。
+	isRowOrderUnknown bool
 }
 
 func NewIDFCachedRep(ctx context.Context, idfRep IDFKyouRepository, cacheDB *sqllib.DB, m *sync.RWMutex, dbName string) (IDFKyouRepository, error) {
@@ -152,6 +159,7 @@ INSERT INTO ` + sqlite3impl.QuoteIdent(dbName) + ` (
 		m:                  m,
 		addIDFKyouInfoSQL:  addIDFKyouInfoSQL,
 		addIDFKyouInfoStmt: addIDFKyouInfoStmt,
+		isRowOrderUnknown:  true,
 	}
 	return rep, nil
 }
@@ -660,6 +668,11 @@ func (i *idfKyouRepositoryCachedSQLite3Impl) GetPath(ctx context.Context, id str
 }
 
 func (i *idfKyouRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) error {
+	// ここから書き終わるまでに保存された記録は、下で読む行に入らないことがあるので覚えておく。
+	// ファイルは書き込み先ではない rep にも保存できる。その rep が元の DB のローカルコピーを読む設定だと、
+	// 下層の更新でコピーした後に保存された記録は、読み直しても入っていない
+	defer i.duringRebuild.begin()()
+
 	err := i.idfRep.UpdateCache(ctx)
 	if err != nil {
 		return fmt.Errorf("error at update underlying idf kyou rep cache: %w", err)
@@ -684,148 +697,72 @@ func (i *idfKyouRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) er
 		idfRepsForFetch = idfReps
 	}
 
-	i.m.Lock()
-	defer i.m.Unlock()
-
-	tx, err := i.cachedDB.BeginTx(ctx, nil)
-	if err != nil {
-		err = fmt.Errorf("error at begin transaction for add idf kyou: %w", err)
-		return err
-	}
-
-	isCommitted := false
-	defer func() {
-		if !isCommitted {
-			err := tx.Rollback()
+	rows := func(yield func(IDFKyou, error) bool) {
+		for _, idfRep := range idfRepsForFetch {
+			idfKyous, err := idfRep.FindIDFKyou(ctx, query)
 			if err != nil {
-				slog.Log(context.Background(), gkill_log.Error, "error at rollback at update cache", "error", fmt.Sprintf("%q", err))
+				yield(IDFKyou{}, fmt.Errorf("error at get all idf kyou at update cache: %w", err))
+				return
 			}
-		}
-	}()
-
-	sql := `DELETE FROM ` + sqlite3impl.QuoteIdent(i.dbName)
-	stmt, err := tx.PrepareContext(ctx, sql)
-	if err != nil {
-		err = fmt.Errorf("error at create idf kyou table statement %s: %w", "memory", err)
-		return err
-	}
-	defer func() {
-		err := stmt.Close()
-		if err != nil {
-			slog.Log(context.Background(), gkill_log.Debug, "error at defer close statement", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-	_, err = stmt.ExecContext(ctx)
-	if err != nil {
-		err = fmt.Errorf("error at delete idf kyou table: %w", err)
-		return err
-	}
-
-	sql = `
-INSERT INTO ` + sqlite3impl.QuoteIdent(i.dbName) + ` (
-  IS_DELETED,
-  ID,
-  TARGET_REP_NAME,
-  TARGET_FILE,
-  CREATE_APP,
-  CREATE_USER,
-  CREATE_DEVICE,
-  UPDATE_APP,
-  UPDATE_DEVICE,
-  UPDATE_USER,
-  CONTENT_PATH,
-  REP_NAME,
-  RELATED_TIME_UNIX,
-  CREATE_TIME_UNIX,
-  UPDATE_TIME_UNIX
-) VALUES (
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?
-);`
-	gkill_log.LogSQL(ctx, sql)
-	insertStmt, err := tx.PrepareContext(ctx, sql)
-	if err != nil {
-		err = fmt.Errorf("error at add idf sql: %w", err)
-		return err
-	}
-	defer func() {
-		err := insertStmt.Close()
-		if err != nil {
-			slog.Log(context.Background(), gkill_log.Debug, "error at defer close statement", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-
-	for _, idfRep := range idfRepsForFetch {
-		idfKyous, err := idfRep.FindIDFKyou(ctx, query)
-		if err != nil {
-			return fmt.Errorf("error at get all idf kyou at update cache: %w", err)
-		}
-
-		for _, idfKyou := range idfKyous {
-			select {
-			case <-ctx.Done():
-				err = ctx.Err()
-				return err
-			default:
-			}
-			err = func() error {
-				queryArgs := []any{
-					idfKyou.IsDeleted,
-					idfKyou.ID,
-					idfKyou.RepName,
-					idfKyou.TargetFile,
-					idfKyou.CreateApp,
-					// 列は CREATE_APP, CREATE_USER, CREATE_DEVICE の順（AddIDFKyouInfo と同じ）
-					idfKyou.CreateUser,
-					idfKyou.CreateDevice,
-					idfKyou.UpdateApp,
-					idfKyou.UpdateDevice,
-					idfKyou.UpdateUser,
-					idfKyou.ContentPath,
-					idfKyou.RepName,
-					idfKyou.RelatedTime.Unix(),
-					idfKyou.CreateTime.Unix(),
-					idfKyou.UpdateTime.Unix(),
+			for _, idfKyou := range idfKyous {
+				if !yield(idfKyou, nil) {
+					return
 				}
-
-				gkill_log.LogSQLQuery(ctx, sql, queryArgs)
-				_, err = insertStmt.ExecContext(ctx, queryArgs...)
-				if err != nil {
-					err = fmt.Errorf("error at insert in to idf %s: %w", idfKyou.ID, err)
-					return err
-				}
-				return nil
-			}()
-			if err != nil {
-				return err
 			}
 		}
 	}
-	err = tx.Commit()
-	if err != nil {
-		err = fmt.Errorf("error at commit transaction for add idf kyous: %w", err)
-		return err
-	}
-	isCommitted = true
 
-	// 取り込みに成功したので下層の基準を進める。
-	// これを呼ばないと次回も「変更あり」のままで、フルリビルドが走り続ける。
-	i.countCacheRebuild()
-	commitCacheRebuildIfSupported(i.idfRep)
-	return nil
+	return cacheTable[IDFKyou]{
+		db:   i.cachedDB,
+		m:    i.m,
+		name: sqlite3impl.QuoteIdent(i.dbName),
+		columns: []string{
+			"IS_DELETED",
+			"ID",
+			"TARGET_REP_NAME",
+			"TARGET_FILE",
+			"CREATE_APP",
+			"CREATE_USER",
+			"CREATE_DEVICE",
+			"UPDATE_APP",
+			"UPDATE_DEVICE",
+			"UPDATE_USER",
+			"CONTENT_PATH",
+			"REP_NAME",
+			"RELATED_TIME_UNIX",
+			"CREATE_TIME_UNIX",
+			"UPDATE_TIME_UNIX",
+		},
+		argsOf: func(idfKyou IDFKyou) []any {
+			return []any{
+				idfKyou.IsDeleted,
+				idfKyou.ID,
+				idfKyou.RepName,
+				idfKyou.TargetFile,
+				idfKyou.CreateApp,
+				// 列は CREATE_APP, CREATE_USER, CREATE_DEVICE の順（AddIDFKyouInfo と同じ）
+				idfKyou.CreateUser,
+				idfKyou.CreateDevice,
+				idfKyou.UpdateApp,
+				idfKyou.UpdateDevice,
+				idfKyou.UpdateUser,
+				idfKyou.ContentPath,
+				idfKyou.RepName,
+				idfKyou.RelatedTime.Unix(),
+				idfKyou.CreateTime.Unix(),
+				idfKyou.UpdateTime.Unix(),
+			}
+		},
+		duringRebuild:  &i.duringRebuild,
+		isOrderChanged: func() bool { return i.isRowOrderUnknown },
+		afterCommit: func(bool) {
+			i.isRowOrderUnknown = false
+			// 取り込みに成功したので下層の基準を進める。
+			// これを呼ばないと次回も「変更あり」のままで、元の DB の全件読みが走り続ける。
+			i.countCacheRebuild()
+			commitCacheRebuildIfSupported(i.idfRep)
+		},
+	}.update(ctx, i.duringRebuild.withUnreadAdded(rows, func(idfKyou IDFKyou) (string, time.Time) { return idfKyou.ID, idfKyou.UpdateTime }))
 }
 
 func (i *idfKyouRepositoryCachedSQLite3Impl) LastUpdateCacheChanged() bool {
@@ -1474,6 +1411,15 @@ func (i *idfKyouRepositoryCachedSQLite3Impl) AddIDFKyouInfo(ctx context.Context,
 	if err != nil {
 		err = fmt.Errorf("error at insert in to idf %s: %w", idfKyou.ID, err)
 		return err
+	}
+	i.duringRebuild.add(idfKyou)
+
+	sameVersionCount := 0
+	sameVersionSQL := `SELECT COUNT(*) FROM ` + sqlite3impl.QuoteIdent(i.dbName) + ` WHERE ID = ? AND UPDATE_TIME_UNIX = ?`
+	err = i.cachedDB.QueryRowContext(ctx, sameVersionSQL, idfKyou.ID, idfKyou.UpdateTime.Unix()).Scan(&sameVersionCount)
+	if err != nil || sameVersionCount > 1 {
+		// 数えられなかったときも、全行を入れ直せば正しい並びになる
+		i.isRowOrderUnknown = true
 	}
 	return nil
 }

@@ -393,69 +393,26 @@ func (t TimeIsRepositories) FindTimeIs(ctx context.Context, query *find.FindQuer
 
 func (t TimeIsRepositories) findTimeIs(ctx context.Context, query *find.FindQuery) ([]TimeIs, error) {
 	matchTimeIss := map[string]TimeIs{}
-	existErr := false
-	var err error
-	wg := &sync.WaitGroup{}
-	ch := make(chan []TimeIs, len(t))
-	errch := make(chan error, len(t))
-	defer close(ch)
-	defer close(errch)
-
-	// 並列処理
-	for _, rep := range t {
-		err := threads.Go(ctx, wg, func() {
-			matchTimeIssInRep, err := rep.FindTimeIs(ctx, query)
-			if err != nil {
-				errch <- err
-				return
-			}
-			ch <- matchTimeIssInRep
-		})
-		if err != nil {
-			errch <- err
-		}
-	}
-	wg.Wait()
-
-	// エラー集約
-errloop:
-	for {
-		select {
-		case e := <-errch:
-			err = errors.Join(err, fmt.Errorf("error at find timeis: %w", e))
-			existErr = true
-		default:
-			break errloop
-		}
-	}
-	if existErr {
-		return nil, err
+	matchTimeIssInReps, err := collectFromReps(ctx, t, true, func(rep TimeIsRepository) ([]TimeIs, error) { return rep.FindTimeIs(ctx, query) })
+	if err != nil {
+		return nil, fmt.Errorf("error at find timeis: %w", err)
 	}
 
 	// TimeIs集約。UpdateTimeが最新のものを収める
-loop:
-	for {
-		select {
-		case matchTimeIssInRep := <-ch:
-			if matchTimeIssInRep == nil {
-				continue loop
+	for _, matchTimeIssInRep := range matchTimeIssInReps {
+		for _, kyou := range matchTimeIssInRep {
+			key := kyou.ID
+			if !query.OnlyLatestData {
+				key += fmt.Sprintf("%d", kyou.UpdateTime.Unix())
 			}
-			for _, kyou := range matchTimeIssInRep {
-				key := kyou.ID
-				if !query.OnlyLatestData {
-					key += fmt.Sprintf("%d", kyou.UpdateTime.Unix())
-				}
 
-				if existTimeIs, exist := matchTimeIss[key]; exist {
-					if kyou.UpdateTime.After(existTimeIs.UpdateTime) {
-						matchTimeIss[key] = kyou
-					}
-				} else {
+			if existTimeIs, exist := matchTimeIss[key]; exist {
+				if kyou.UpdateTime.After(existTimeIs.UpdateTime) {
 					matchTimeIss[key] = kyou
 				}
+			} else {
+				matchTimeIss[key] = kyou
 			}
-		default:
-			break loop
 		}
 	}
 

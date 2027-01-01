@@ -223,7 +223,8 @@ func (t *tagRepositoryCachedSQLite3Impl) appendTagRefs(ctx context.Context, refs
 	return refs, nil
 }
 
-// approximateTagRowCount は rowid の最大値を返します。表は全部消してから入れ直すので、行数とほぼ同じです。
+// approximateTagRowCount は rowid の最大値を返します。更新で消すのは、元の DB から無くなった行などだけで、
+// タグを直しても消しても行は増えるだけなので、行数とほぼ同じです（消した行の分だけ大きくなりえます）。
 // COUNT(*) は全部の行を数えるので使いません。
 func (t *tagRepositoryCachedSQLite3Impl) approximateTagRowCount(ctx context.Context) (int, error) {
 	t.m.RLock()

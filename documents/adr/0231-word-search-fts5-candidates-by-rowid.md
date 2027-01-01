@@ -120,6 +120,12 @@ AND の上限は、3〜12文字の英単語を2〜300語並べて確かめた（
 - `src/server/gkill/dao/server_config/server_config_dao_sqlite3_impl_test.go`（`TestServerConfigIsFTSCacheInMemoryRoundTrip`）
 - `src/client/__tests__/unit/composables/server-config-view.test.ts`（索引の置き場所が複製と適用の要求に引き継がれる）
 
+## 追記（2027-01-01）: 索引を無効にするのは、行を消した更新だけ
+
+`UpdateCache` が違う行だけを書くようになった（[ADR-0237](0237-write-only-different-rows-to-cache.md)）ので、上の Decision の
+「`UpdateCache` はコミットの直後」に索引を無効にするのは、行を消した回と全行を入れ直した回だけになった。
+足しただけの回は、前からある行の rowid が変わらず、足した行は索引済みの上限より後ろに入る。利用者が記録を足したときと同じ状態なので、索引をそのまま使える。
+
 ## Evidence
 
 EXPLAIN QUERY PLAN（`TestWordSearchFTS_QueryPlanLooksUpByRowid`。kmemo の検索と同じ SQL）: 候補の条件を足すと、キャッシュ表は

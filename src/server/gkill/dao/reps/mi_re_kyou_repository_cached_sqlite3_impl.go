@@ -397,77 +397,25 @@ func (m *miReKyouRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) e
 		return err
 	}
 
-	m.m.Lock()
-	defer m.m.Unlock()
-
-	allMiReKyous = m.duringRebuild.merge(allMiReKyous, func(mirekyou MiReKyou) (string, time.Time) { return mirekyou.ID, mirekyou.UpdateTime })
-
-	tx, err := m.cachedDB.BeginTx(ctx, nil)
-	if err != nil {
-		err = fmt.Errorf("error at begin transaction for add mirekyou: %w", err)
-		return err
-	}
-
-	isCommitted := false
-	defer func() {
-		if !isCommitted {
-			err := tx.Rollback()
-			if err != nil {
-				slog.Log(context.Background(), gkill_log.Error, "error at rollback at update cache", "error", fmt.Sprintf("%q", err))
+	rows := m.duringRebuild.withAdded(allMiReKyous, func(mirekyou MiReKyou) (string, time.Time) { return mirekyou.ID, mirekyou.UpdateTime })
+	return cacheTable[MiReKyou]{
+		db:            m.cachedDB,
+		m:             m.m,
+		name:          m.tableName(),
+		columns:       append(miReKyouInsertColumns(), "REP_NAME"),
+		argsOf:        func(mirekyou MiReKyou) []any { return append(miReKyouInsertArgs(mirekyou), mirekyou.RepName) },
+		duringRebuild: &m.duringRebuild,
+		afterCommit: func(bool) {
+			m.ingestedIDs = map[string]struct{}{}
+			for mirekyou := range rows {
+				m.ingestedIDs[mirekyou.ID] = struct{}{}
 			}
-		}
-	}()
-
-	deleteSQL := `DELETE FROM ` + m.tableName()
-	_, err = tx.ExecContext(ctx, deleteSQL)
-	if err != nil {
-		err = fmt.Errorf("error at delete mirekyou cache table: %w", err)
-		return err
-	}
-
-	insertSQL := `INSERT INTO ` + m.tableName() + ` (` + miReKyouInsertColumnNames + `, REP_NAME) VALUES (` + miReKyouInsertPlaceHolders + `, ?)`
-	gkill_log.LogSQL(ctx, insertSQL)
-	insertStmt, err := tx.PrepareContext(ctx, insertSQL)
-	if err != nil {
-		err = fmt.Errorf("error at add mirekyou sql: %w", err)
-		return err
-	}
-	defer func() {
-		err := insertStmt.Close()
-		if err != nil {
-			slog.Log(context.Background(), gkill_log.Debug, "error at defer close statement", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-
-	for _, mirekyou := range allMiReKyous {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		default:
-		}
-		queryArgs := append(miReKyouInsertArgs(mirekyou), mirekyou.RepName)
-		_, err = insertStmt.ExecContext(ctx, queryArgs...)
-		if err != nil {
-			err = fmt.Errorf("error at insert in to mirekyou cache %s: %w", mirekyou.ID, err)
-			return err
-		}
-	}
-
-	err = tx.Commit()
-	if err != nil {
-		err = fmt.Errorf("error at commit transaction for add mirekyou: %w", err)
-		return err
-	}
-	isCommitted = true
-	m.ingestedIDs = map[string]struct{}{}
-	for _, mirekyou := range allMiReKyous {
-		m.ingestedIDs[mirekyou.ID] = struct{}{}
-	}
-	m.countCacheRebuild()
-	// 基準を進めるのは再構築が最後まで成功したときだけ。
-	// 途中で失敗した場合は次回も「変更あり」のままになり、作り直しが再試行される。
-	commitCacheRebuildIfSupported(m.mirekyouRep)
-	return nil
+			m.countCacheRebuild()
+			// 基準を進めるのは取り込みが最後まで成功したときだけ。
+			// 途中で失敗した場合は次回も「変更あり」のままになり、取り込みが再試行される。
+			commitCacheRebuildIfSupported(m.mirekyouRep)
+		},
+	}.update(ctx, rows)
 }
 
 // hasRecursiveMiReKyouRepReference は自己参照によるキャッシュ更新の無限再帰を検出します。

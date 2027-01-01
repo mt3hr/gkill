@@ -555,98 +555,27 @@ func (l *lantanaRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) er
 		return err
 	}
 
-	l.m.Lock()
-	defer l.m.Unlock()
-
-	allLantanas = l.duringRebuild.merge(allLantanas, func(lantana Lantana) (string, time.Time) { return lantana.ID, lantana.UpdateTime })
-
-	tx, err := l.cachedDB.BeginTx(ctx, nil)
-	if err != nil {
-		err = fmt.Errorf("error at begin transaction for add lantana: %w", err)
-		return err
-	}
-
-	isCommitted := false
-	defer func() {
-		if !isCommitted {
-			err := tx.Rollback()
-			if err != nil {
-				slog.Log(context.Background(), gkill_log.Error, "error at rollback at update cache", "error", fmt.Sprintf("%q", err))
-			}
-		}
-	}()
-
-	sql := `DELETE FROM ` + sqlite3impl.QuoteIdent(l.dbName)
-	stmt, err := tx.PrepareContext(ctx, sql)
-	if err != nil {
-		err = fmt.Errorf("error at create LANTANA table statement %s: %w", "memory", err)
-		return err
-	}
-	defer func() {
-		err := stmt.Close()
-		if err != nil {
-			slog.Log(context.Background(), gkill_log.Debug, "error at defer close statement", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-	_, err = stmt.ExecContext(ctx)
-	if err != nil {
-		err = fmt.Errorf("error at delete LANTANA table: %w", err)
-		return err
-	}
-
-	sql = `
-INSERT INTO ` + sqlite3impl.QuoteIdent(l.dbName) + ` (
-  IS_DELETED,
-  ID,
-  MOOD,
-  CREATE_APP,
-  CREATE_DEVICE,
-  CREATE_USER,
-  UPDATE_APP,
-  UPDATE_DEVICE,
-  UPDATE_USER,
-  REP_NAME,
-  RELATED_TIME_UNIX,
-  CREATE_TIME_UNIX,
-  UPDATE_TIME_UNIX
-) VALUES (
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?
-)`
-
-	gkill_log.LogSQL(ctx, sql)
-	insertStmt, err := tx.PrepareContext(ctx, sql)
-	if err != nil {
-		err = fmt.Errorf("error at add lantana sql: %w", err)
-		return err
-	}
-	defer func() {
-		err := insertStmt.Close()
-		if err != nil {
-			slog.Log(context.Background(), gkill_log.Debug, "error at defer close statement", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-
-	for _, lantana := range allLantanas {
-		select {
-		case <-ctx.Done():
-			err = ctx.Err()
-			return err
-		default:
-		}
-		err = func() error {
-			queryArgs := []any{
+	return cacheTable[Lantana]{
+		db:   l.cachedDB,
+		m:    l.m,
+		name: sqlite3impl.QuoteIdent(l.dbName),
+		columns: []string{
+			"IS_DELETED",
+			"ID",
+			"MOOD",
+			"CREATE_APP",
+			"CREATE_DEVICE",
+			"CREATE_USER",
+			"UPDATE_APP",
+			"UPDATE_DEVICE",
+			"UPDATE_USER",
+			"REP_NAME",
+			"RELATED_TIME_UNIX",
+			"CREATE_TIME_UNIX",
+			"UPDATE_TIME_UNIX",
+		},
+		argsOf: func(lantana Lantana) []any {
+			return []any{
 				lantana.IsDeleted,
 				lantana.ID,
 				lantana.Mood,
@@ -661,29 +590,15 @@ INSERT INTO ` + sqlite3impl.QuoteIdent(l.dbName) + ` (
 				lantana.CreateTime.Unix(),
 				lantana.UpdateTime.Unix(),
 			}
-			gkill_log.LogSQLParams(ctx, sql, queryArgs)
-			_, err = insertStmt.ExecContext(ctx, queryArgs...)
-			if err != nil {
-				err = fmt.Errorf("error at insert in to LANTANA %s: %w", lantana.ID, err)
-				return err
-			}
-			return nil
-		}()
-		if err != nil {
-			return err
-		}
-	}
-	err = tx.Commit()
-	if err != nil {
-		err = fmt.Errorf("error at commit transaction for add lantanas: %w", err)
-		return err
-	}
-	isCommitted = true
-	// ここまで来て初めて「取り込み済み」とみなす。
-	// 途中で失敗した場合は基準を進めないので、次回も再構築される。
-	l.countCacheRebuild()
-	commitCacheRebuildIfSupported(l.lantanaRep)
-	return nil
+		},
+		duringRebuild: &l.duringRebuild,
+		afterCommit: func(bool) {
+			// ここまで来て初めて「取り込み済み」とみなす。
+			// 途中で失敗した場合は基準を進めないので、次回も取り込み直される。
+			l.countCacheRebuild()
+			commitCacheRebuildIfSupported(l.lantanaRep)
+		},
+	}.update(ctx, l.duringRebuild.withAdded(allLantanas, func(lantana Lantana) (string, time.Time) { return lantana.ID, lantana.UpdateTime }))
 }
 
 func (l *lantanaRepositoryCachedSQLite3Impl) LastUpdateCacheChanged() bool {

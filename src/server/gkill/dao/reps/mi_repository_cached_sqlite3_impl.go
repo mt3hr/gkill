@@ -1188,105 +1188,30 @@ func (m *miRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) error {
 		return err
 	}
 
-	m.m.Lock()
-	defer m.m.Unlock()
-
-	allMis = m.duringRebuild.merge(allMis, func(mi Mi) (string, time.Time) { return mi.ID, mi.UpdateTime })
-
-	tx, err := m.cachedDB.BeginTx(ctx, nil)
-	if err != nil {
-		err = fmt.Errorf("error at begin transaction for add mi: %w", err)
-		return err
-	}
-
-	isCommitted := false
-	defer func() {
-		if !isCommitted {
-			err := tx.Rollback()
-			if err != nil {
-				slog.Log(context.Background(), gkill_log.Error, "error at rollback at update cache", "error", fmt.Sprintf("%q", err))
-			}
-		}
-	}()
-
-	sql := `DELETE FROM ` + sqlite3impl.QuoteIdent(m.dbName)
-	stmt, err := tx.PrepareContext(ctx, sql)
-	if err != nil {
-		err = fmt.Errorf("error at create MI table statement %s: %w", "memory", err)
-		return err
-	}
-	defer func() {
-		err := stmt.Close()
-		if err != nil {
-			slog.Log(context.Background(), gkill_log.Debug, "error at defer close statement", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-	_, err = stmt.ExecContext(ctx)
-	if err != nil {
-		err = fmt.Errorf("error at delete MI table: %w", err)
-		return err
-	}
-
-	sql = `
-INSERT INTO ` + sqlite3impl.QuoteIdent(m.dbName) + ` (
-  IS_DELETED,
-  ID,
-  TITLE,
-  IS_CHECKED,
-  BOARD_NAME,
-  CREATE_APP,
-  CREATE_USER,
-  CREATE_DEVICE,
-  UPDATE_APP,
-  UPDATE_DEVICE,
-  UPDATE_USER,
-  REP_NAME,
-  LIMIT_TIME_UNIX,
-  ESTIMATE_START_TIME_UNIX,
-  ESTIMATE_END_TIME_UNIX,
-  CREATE_TIME_UNIX,
-  UPDATE_TIME_UNIX
-) VALUES (
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?
-)`
-
-	gkill_log.LogSQL(ctx, sql)
-	insertStmt, err := tx.PrepareContext(ctx, sql)
-	if err != nil {
-		err = fmt.Errorf("error at add mi sql: %w", err)
-		return err
-	}
-	defer func() {
-		err := insertStmt.Close()
-		if err != nil {
-			slog.Log(context.Background(), gkill_log.Debug, "error at defer close statement", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-
-	for _, mi := range allMis {
-		select {
-		case <-ctx.Done():
-			err = ctx.Err()
-			return err
-		default:
-		}
-		err = func() error {
+	return cacheTable[Mi]{
+		db:   m.cachedDB,
+		m:    m.m,
+		name: sqlite3impl.QuoteIdent(m.dbName),
+		columns: []string{
+			"IS_DELETED",
+			"ID",
+			"TITLE",
+			"IS_CHECKED",
+			"BOARD_NAME",
+			"CREATE_APP",
+			"CREATE_USER",
+			"CREATE_DEVICE",
+			"UPDATE_APP",
+			"UPDATE_DEVICE",
+			"UPDATE_USER",
+			"REP_NAME",
+			"LIMIT_TIME_UNIX",
+			"ESTIMATE_START_TIME_UNIX",
+			"ESTIMATE_END_TIME_UNIX",
+			"CREATE_TIME_UNIX",
+			"UPDATE_TIME_UNIX",
+		},
+		argsOf: func(mi Mi) []any {
 			var limitTimeUnix any
 			if mi.LimitTime == nil {
 				limitTimeUnix = nil
@@ -1305,8 +1230,7 @@ INSERT INTO ` + sqlite3impl.QuoteIdent(m.dbName) + ` (
 			} else {
 				endTimeUnix = mi.EstimateEndTime.Unix()
 			}
-
-			queryArgs := []any{
+			return []any{
 				mi.IsDeleted,
 				mi.ID,
 				mi.Title,
@@ -1325,31 +1249,19 @@ INSERT INTO ` + sqlite3impl.QuoteIdent(m.dbName) + ` (
 				mi.CreateTime.Unix(),
 				mi.UpdateTime.Unix(),
 			}
-			gkill_log.LogSQLParams(ctx, sql, queryArgs)
-			_, err = insertStmt.ExecContext(ctx, queryArgs...)
-			if err != nil {
-				err = fmt.Errorf("error at insert in to mi %s: %w", mi.ID, err)
-				return err
+		},
+		duringRebuild: &m.duringRebuild,
+		afterCommit: func(isRowsRemoved bool) {
+			// 行を消すと rowid が使い回されるので、ワード検索の索引を作り直す。足しただけなら、足した行は索引の後ろとして探せる
+			if isRowsRemoved {
+				m.wordFTS.invalidate()
 			}
-			return nil
-		}()
-		if err != nil {
-			return err
-		}
-	}
-	err = tx.Commit()
-	if err != nil {
-		err = fmt.Errorf("error at commit transaction for add mis: %w", err)
-		return err
-	}
-	isCommitted = true
-	// 表を入れ直したので rowid が変わった。ワード検索の索引を作り直す（書き込みロックを持ったまま呼ぶ）
-	m.wordFTS.invalidate()
-	// ここまで来て初めて「取り込み済み」とみなす。
-	// 途中で失敗した場合は基準を進めないので、次回も再構築される。
-	m.countCacheRebuild()
-	commitCacheRebuildIfSupported(m.miRep)
-	return nil
+			// ここまで来て初めて「取り込み済み」とみなす。
+			// 途中で失敗した場合は基準を進めないので、次回も取り込み直される。
+			m.countCacheRebuild()
+			commitCacheRebuildIfSupported(m.miRep)
+		},
+	}.update(ctx, m.duringRebuild.withAdded(allMis, func(mi Mi) (string, time.Time) { return mi.ID, mi.UpdateTime }))
 }
 
 func (m *miRepositoryCachedSQLite3Impl) LastUpdateCacheChanged() bool {

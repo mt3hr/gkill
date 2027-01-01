@@ -761,101 +761,29 @@ func (n *notificationRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Contex
 		return err
 	}
 
-	n.m.Lock()
-	defer n.m.Unlock()
-
-	allNotifications = n.duringRebuild.merge(allNotifications, func(notification Notification) (string, time.Time) { return notification.ID, notification.UpdateTime })
-
-	tx, err := n.cachedDB.BeginTx(ctx, nil)
-	if err != nil {
-		err = fmt.Errorf("error at begin transaction for add notifications: %w", err)
-		return err
-	}
-
-	isCommitted := false
-	defer func() {
-		if !isCommitted {
-			err := tx.Rollback()
-			if err != nil {
-				slog.Log(context.Background(), gkill_log.Error, "error at rollback at update cache", "error", fmt.Sprintf("%q", err))
-			}
-		}
-	}()
-
-	sql := `DELETE FROM ` + sqlite3impl.QuoteIdent(n.dbName)
-	stmt, err := tx.PrepareContext(ctx, sql)
-	if err != nil {
-		err = fmt.Errorf("error at create NOTIFICATION table statement %s: %w", "memory", err)
-		return err
-	}
-	defer func() {
-		err := stmt.Close()
-		if err != nil {
-			slog.Log(context.Background(), gkill_log.Debug, "error at defer close statement", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-	_, err = stmt.ExecContext(ctx)
-	if err != nil {
-		err = fmt.Errorf("error at delete NOTIFICATION table: %w", err)
-		return err
-	}
-
-	sql = `
-INSERT INTO ` + sqlite3impl.QuoteIdent(n.dbName) + ` (
-  IS_DELETED,
-  ID,
-  CONTENT,
-  TARGET_ID,
-  IS_NOTIFICATED,
-  CREATE_APP,
-  CREATE_DEVICE,
-  CREATE_USER,
-  UPDATE_APP,
-  UPDATE_DEVICE,
-  UPDATE_USER,
-  REP_NAME,
-  NOTIFICATION_TIME_UNIX,
-  CREATE_TIME_UNIX,
-  UPDATE_TIME_UNIX
-) VALUES (
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?
-)`
-
-	gkill_log.LogSQL(ctx, sql)
-	insertStmt, err := tx.PrepareContext(ctx, sql)
-	if err != nil {
-		err = fmt.Errorf("error at add NOTIFICATION sql: %w", err)
-		return err
-	}
-	defer func() {
-		err := insertStmt.Close()
-		if err != nil {
-			slog.Log(context.Background(), gkill_log.Debug, "error at defer close statement", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-	for _, notification := range allNotifications {
-		select {
-		case <-ctx.Done():
-			err = ctx.Err()
-			return err
-		default:
-		}
-		err = func() error {
-			queryArgs := []any{
+	return cacheTable[Notification]{
+		db:   n.cachedDB,
+		m:    n.m,
+		name: sqlite3impl.QuoteIdent(n.dbName),
+		columns: []string{
+			"IS_DELETED",
+			"ID",
+			"CONTENT",
+			"TARGET_ID",
+			"IS_NOTIFICATED",
+			"CREATE_APP",
+			"CREATE_DEVICE",
+			"CREATE_USER",
+			"UPDATE_APP",
+			"UPDATE_DEVICE",
+			"UPDATE_USER",
+			"REP_NAME",
+			"NOTIFICATION_TIME_UNIX",
+			"CREATE_TIME_UNIX",
+			"UPDATE_TIME_UNIX",
+		},
+		argsOf: func(notification Notification) []any {
+			return []any{
 				notification.IsDeleted,
 				notification.ID,
 				notification.Content,
@@ -872,31 +800,19 @@ INSERT INTO ` + sqlite3impl.QuoteIdent(n.dbName) + ` (
 				notification.CreateTime.Unix(),
 				notification.UpdateTime.Unix(),
 			}
-			gkill_log.LogSQLParams(ctx, sql, queryArgs)
-			_, err = insertStmt.ExecContext(ctx, queryArgs...)
-			if err != nil {
-				err = fmt.Errorf("error at insert in to NOTIFICATION %s: %w", notification.ID, err)
-				return err
+		},
+		duringRebuild: &n.duringRebuild,
+		afterCommit: func(isRowsRemoved bool) {
+			// 行を消すと rowid が使い回されるので、ワード検索の索引を作り直す。足しただけなら、足した行は索引の後ろとして探せる
+			if isRowsRemoved {
+				n.wordFTS.invalidate()
 			}
-			return nil
-		}()
-		if err != nil {
-			return err
-		}
-	}
-	err = tx.Commit()
-	if err != nil {
-		err = fmt.Errorf("error at commit transaction for add notifications: %w", err)
-		return err
-	}
-	isCommitted = true
-	// 表を入れ直したので rowid が変わった。ワード検索の索引を作り直す（書き込みロックを持ったまま呼ぶ）
-	n.wordFTS.invalidate()
-	// ここまで来て初めて「取り込み済み」とみなす。
-	// 途中で失敗した場合は基準を進めないので、次回も再構築される。
-	n.countCacheRebuild()
-	commitCacheRebuildIfSupported(n.notificationRep)
-	return nil
+			// ここまで来て初めて「取り込み済み」とみなす。
+			// 途中で失敗した場合は基準を進めないので、次回も取り込み直される。
+			n.countCacheRebuild()
+			commitCacheRebuildIfSupported(n.notificationRep)
+		},
+	}.update(ctx, n.duringRebuild.withAdded(allNotifications, func(notification Notification) (string, time.Time) { return notification.ID, notification.UpdateTime }))
 }
 
 func (n *notificationRepositoryCachedSQLite3Impl) GetPath(ctx context.Context, id string) (string, error) {

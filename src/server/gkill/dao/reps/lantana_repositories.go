@@ -357,68 +357,25 @@ func (l LantanaRepositories) FindLantana(ctx context.Context, query *find.FindQu
 
 func (l LantanaRepositories) findLantana(ctx context.Context, query *find.FindQuery) ([]Lantana, error) {
 	matchLantanas := map[string]Lantana{}
-	existErr := false
-	var err error
-	wg := &sync.WaitGroup{}
-	ch := make(chan []Lantana, len(l))
-	errch := make(chan error, len(l))
-	defer close(ch)
-	defer close(errch)
-
-	// 並列処理
-	for _, rep := range l {
-		err := threads.Go(ctx, wg, func() {
-			matchLantanasInRep, err := rep.FindLantana(ctx, query)
-			if err != nil {
-				errch <- err
-				return
-			}
-			ch <- matchLantanasInRep
-		})
-		if err != nil {
-			errch <- err
-		}
-	}
-	wg.Wait()
-
-	// エラー集約
-errloop:
-	for {
-		select {
-		case e := <-errch:
-			err = errors.Join(err, fmt.Errorf("error at find lantana: %w", e))
-			existErr = true
-		default:
-			break errloop
-		}
-	}
-	if existErr {
-		return nil, err
+	matchLantanasInReps, err := collectFromReps(ctx, l, true, func(rep LantanaRepository) ([]Lantana, error) { return rep.FindLantana(ctx, query) })
+	if err != nil {
+		return nil, fmt.Errorf("error at find lantana: %w", err)
 	}
 
 	// Lantana集約。UpdateTimeが最新のものを収める
-loop:
-	for {
-		select {
-		case matchLantanasInRep := <-ch:
-			if matchLantanasInRep == nil {
-				continue loop
+	for _, matchLantanasInRep := range matchLantanasInReps {
+		for _, kyou := range matchLantanasInRep {
+			key := kyou.ID
+			if !query.OnlyLatestData {
+				key += fmt.Sprintf("%d", kyou.UpdateTime.Unix())
 			}
-			for _, kyou := range matchLantanasInRep {
-				key := kyou.ID
-				if !query.OnlyLatestData {
-					key += fmt.Sprintf("%d", kyou.UpdateTime.Unix())
-				}
-				if existLantana, exist := matchLantanas[key]; exist {
-					if kyou.UpdateTime.After(existLantana.UpdateTime) {
-						matchLantanas[key] = kyou
-					}
-				} else {
+			if existLantana, exist := matchLantanas[key]; exist {
+				if kyou.UpdateTime.After(existLantana.UpdateTime) {
 					matchLantanas[key] = kyou
 				}
+			} else {
+				matchLantanas[key] = kyou
 			}
-		default:
-			break loop
 		}
 	}
 

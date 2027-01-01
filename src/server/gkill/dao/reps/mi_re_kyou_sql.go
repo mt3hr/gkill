@@ -55,6 +55,15 @@ const miReKyouInsertColumnNames = `
   UPDATE_USER
 `
 
+// miReKyouInsertColumns は miReKyouInsertColumnNames を1列ずつに分けたものです。
+func miReKyouInsertColumns() []string {
+	columns := strings.Split(miReKyouInsertColumnNames, ",")
+	for i, column := range columns {
+		columns[i] = strings.TrimSpace(column)
+	}
+	return columns
+}
+
 // miReKyouInsertPlaceHolders はINSERTのプレースホルダです。
 const miReKyouInsertPlaceHolders = `?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?`
 

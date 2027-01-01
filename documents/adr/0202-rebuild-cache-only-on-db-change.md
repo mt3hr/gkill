@@ -59,9 +59,13 @@ Rejected alternatives の「毎周期ハッシュを取ると」は「更新の�
 Rejected alternatives の「ReKyou / MiReKyou も変更検知に載せる」は、[ADR-0236](0236-reposts-use-the-same-change-detection.md) で採用に変えた。
 却下した理由は、キャッシュに参照先を解決した後の行を入れていたことだった。今は解決する前の行を入れているので、当てはまらない。
 
+DB が変わった回に行う「全行の入れ直し」は、[ADR-0237](0237-write-only-different-rows-to-cache.md) で、違う行だけを書く形に変えた。
+「変わっていない rep は更新しない」という決定は、そのまま要る。違う行が1つも無くても、元の DB を全部読んで比べる時間がかかるためである。
+
 ## Related tests
 
 - `src/server/gkill/dao/reps/db_file_change_detector_test.go`
 - `src/server/gkill/dao/reps/local_rep_cache_granular_test.go`
 - `src/server/gkill/dao/reps/idf_granular_cache_test.go`
 - `src/server/gkill/dao/reps/re_kyou_granular_cache_test.go`
+- `src/server/gkill/dao/reps/cache_table_test.go`

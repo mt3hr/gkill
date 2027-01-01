@@ -23,69 +23,26 @@ func (t NotificationRepositories) FindNotifications(ctx context.Context, query *
 
 func (t NotificationRepositories) findNotifications(ctx context.Context, query *find.FindQuery) ([]Notification, error) {
 	matchNotifications := map[string]Notification{}
-	existErr := false
-	var err error
-	wg := &sync.WaitGroup{}
-	ch := make(chan []Notification, len(t))
-	errch := make(chan error, len(t))
-	defer close(ch)
-	defer close(errch)
-
-	// 並列処理
-	for _, rep := range t {
-		err := threads.Go(ctx, wg, func() {
-			matchNotificationsInRep, err := rep.FindNotifications(ctx, query)
-			if err != nil {
-				errch <- err
-				return
-			}
-			ch <- matchNotificationsInRep
-		})
-		if err != nil {
-			errch <- err
-		}
-	}
-	wg.Wait()
-
-	// エラー集約
-errloop:
-	for {
-		select {
-		case e := <-errch:
-			err = errors.Join(err, fmt.Errorf("error at find notification: %w", e))
-			existErr = true
-		default:
-			break errloop
-		}
-	}
-	if existErr {
-		return nil, err
+	matchNotificationsInReps, err := collectFromReps(ctx, t, true, func(rep NotificationRepository) ([]Notification, error) { return rep.FindNotifications(ctx, query) })
+	if err != nil {
+		return nil, fmt.Errorf("error at find notification: %w", err)
 	}
 
 	// Notification集約。UpdateTimeが最新のものを収める
-loop:
-	for {
-		select {
-		case matchNotificationsInRep := <-ch:
-			if matchNotificationsInRep == nil {
-				continue loop
+	for _, matchNotificationsInRep := range matchNotificationsInReps {
+		for _, notification := range matchNotificationsInRep {
+			key := notification.ID
+			if !query.OnlyLatestData {
+				key += fmt.Sprintf("%d", notification.UpdateTime.Unix())
 			}
-			for _, notification := range matchNotificationsInRep {
-				key := notification.ID
-				if !query.OnlyLatestData {
-					key += fmt.Sprintf("%d", notification.UpdateTime.Unix())
-				}
 
-				if existNotification, exist := matchNotifications[key]; exist {
-					if notification.UpdateTime.After(existNotification.UpdateTime) {
-						matchNotifications[key] = notification
-					}
-				} else {
+			if existNotification, exist := matchNotifications[key]; exist {
+				if notification.UpdateTime.After(existNotification.UpdateTime) {
 					matchNotifications[key] = notification
 				}
+			} else {
+				matchNotifications[key] = notification
 			}
-		default:
-			break loop
 		}
 	}
 

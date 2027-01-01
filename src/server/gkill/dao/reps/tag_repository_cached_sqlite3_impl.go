@@ -805,99 +805,28 @@ func (t *tagRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) error 
 		return err
 	}
 
-	t.m.Lock()
-	defer t.m.Unlock()
-
-	allTags = t.duringRebuild.merge(allTags, func(tag Tag) (string, time.Time) { return tag.ID, tag.UpdateTime })
-
-	tx, err := t.cachedDB.BeginTx(ctx, nil)
-	if err != nil {
-		err = fmt.Errorf("error at begin transaction for add tags: %w", err)
-		return err
-	}
-
-	isCommitted := false
-	defer func() {
-		if !isCommitted {
-			err := tx.Rollback()
-			if err != nil {
-				slog.Log(context.Background(), gkill_log.Error, "error at rollback at update cache", "error", fmt.Sprintf("%q", err))
-			}
-		}
-	}()
-
-	sql := `DELETE FROM ` + sqlite3impl.QuoteIdent(t.dbName)
-	stmt, err := tx.PrepareContext(ctx, sql)
-	if err != nil {
-		err = fmt.Errorf("error at create TAG table statement %s: %w", "memory", err)
-		return err
-	}
-	defer func() {
-		err := stmt.Close()
-		if err != nil {
-			slog.Log(context.Background(), gkill_log.Debug, "error at defer close statement", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-	_, err = stmt.ExecContext(ctx)
-	if err != nil {
-		err = fmt.Errorf("error at delete TAG table: %w", err)
-		return err
-	}
-
-	sql = `
-INSERT INTO ` + sqlite3impl.QuoteIdent(t.dbName) + ` (
-  IS_DELETED,
-  ID,
-  TAG,
-  TARGET_ID,
-  CREATE_APP,
-  CREATE_DEVICE,
-  CREATE_USER,
-  UPDATE_APP,
-  UPDATE_DEVICE,
-  UPDATE_USER,
-  REP_NAME,
-  RELATED_TIME_UNIX,
-  CREATE_TIME_UNIX,
-  UPDATE_TIME_UNIX
-) VALUES (
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?
-)`
-	gkill_log.LogSQL(ctx, sql)
-	insertStmt, err := tx.PrepareContext(ctx, sql)
-	if err != nil {
-		err = fmt.Errorf("error at add tag sql %s: %w", sql, err)
-		return err
-	}
-	defer func() {
-		err := insertStmt.Close()
-		if err != nil {
-			slog.Log(context.Background(), gkill_log.Debug, "error at defer close statement", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-
-	for _, tag := range allTags {
-		select {
-		case <-ctx.Done():
-			err = ctx.Err()
-			return err
-		default:
-		}
-		func() error {
-			queryArgs := []any{
+	return cacheTable[Tag]{
+		db:   t.cachedDB,
+		m:    t.m,
+		name: sqlite3impl.QuoteIdent(t.dbName),
+		columns: []string{
+			"IS_DELETED",
+			"ID",
+			"TAG",
+			"TARGET_ID",
+			"CREATE_APP",
+			"CREATE_DEVICE",
+			"CREATE_USER",
+			"UPDATE_APP",
+			"UPDATE_DEVICE",
+			"UPDATE_USER",
+			"REP_NAME",
+			"RELATED_TIME_UNIX",
+			"CREATE_TIME_UNIX",
+			"UPDATE_TIME_UNIX",
+		},
+		argsOf: func(tag Tag) []any {
+			return []any{
 				tag.IsDeleted,
 				tag.ID,
 				tag.Tag,
@@ -913,30 +842,15 @@ INSERT INTO ` + sqlite3impl.QuoteIdent(t.dbName) + ` (
 				tag.CreateTime.Unix(),
 				tag.UpdateTime.Unix(),
 			}
-			gkill_log.LogSQLParams(ctx, sql, queryArgs)
-			_, err = insertStmt.ExecContext(ctx, queryArgs...)
-			if err != nil {
-				err = fmt.Errorf("error at insert in to TAG %s: %w", tag.ID, err)
-				return err
-			}
-			return nil
-		}()
-		if err != nil {
-			return err
-		}
-	}
-
-	err = tx.Commit()
-	if err != nil {
-		err = fmt.Errorf("error at commit transaction for add tags: %w", err)
-		return err
-	}
-	isCommitted = true
-	// ここまで来て初めて「取り込み済み」とみなす。
-	// 途中で失敗した場合は基準を進めないので、次回も再構築される。
-	t.countCacheRebuild()
-	commitCacheRebuildIfSupported(t.tagRep)
-	return nil
+		},
+		duringRebuild: &t.duringRebuild,
+		afterCommit: func(bool) {
+			// ここまで来て初めて「取り込み済み」とみなす。
+			// 途中で失敗した場合は基準を進めないので、次回も取り込み直される。
+			t.countCacheRebuild()
+			commitCacheRebuildIfSupported(t.tagRep)
+		},
+	}.update(ctx, t.duringRebuild.withAdded(allTags, func(tag Tag) (string, time.Time) { return tag.ID, tag.UpdateTime }))
 }
 
 func (t *tagRepositoryCachedSQLite3Impl) GetPath(ctx context.Context, id string) (string, error) {

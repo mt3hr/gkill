@@ -649,105 +649,30 @@ func (u *urlogRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) erro
 		return err
 	}
 
-	u.m.Lock()
-	defer u.m.Unlock()
-
-	allURLogs = u.duringRebuild.merge(allURLogs, func(urlog URLog) (string, time.Time) { return urlog.ID, urlog.UpdateTime })
-
-	tx, err := u.cachedDB.BeginTx(ctx, nil)
-	if err != nil {
-		err = fmt.Errorf("error at begin transaction for add urlogs: %w", err)
-		return err
-	}
-
-	isCommitted := false
-	defer func() {
-		if !isCommitted {
-			err := tx.Rollback()
-			if err != nil {
-				slog.Log(context.Background(), gkill_log.Error, "error at rollback at update cache", "error", fmt.Sprintf("%q", err))
-			}
-		}
-	}()
-
-	sql := `DELETE FROM ` + sqlite3impl.QuoteIdent(u.dbName)
-	stmt, err := tx.PrepareContext(ctx, sql)
-	if err != nil {
-		err = fmt.Errorf("error at create URLOG table statement %s: %w", "memory", err)
-		return err
-	}
-	defer func() {
-		err := stmt.Close()
-		if err != nil {
-			slog.Log(context.Background(), gkill_log.Debug, "error at defer close statement", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-	_, err = stmt.ExecContext(ctx)
-	if err != nil {
-		err = fmt.Errorf("error at delete URLOG table: %w", err)
-		return err
-	}
-
-	// THUMBNAIL_IMAGE はキャッシュ表に持たない（メモリに載せないため）
-	sql = `
-INSERT INTO ` + sqlite3impl.QuoteIdent(u.dbName) + ` (
-  IS_DELETED,
-  ID,
-  URL,
-  TITLE,
-  DESCRIPTION,
-  FAVICON_IMAGE,
-  CREATE_APP,
-  CREATE_DEVICE,
-  CREATE_USER,
-  UPDATE_APP,
-  UPDATE_DEVICE,
-  UPDATE_USER,
-  REP_NAME,
-  RELATED_TIME_UNIX,
-  CREATE_TIME_UNIX,
-  UPDATE_TIME_UNIX
-) VALUES (
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?
-)`
-
-	gkill_log.LogSQL(ctx, sql)
-	insertStmt, err := tx.PrepareContext(ctx, sql)
-	if err != nil {
-		err = fmt.Errorf("error at add urlog sql: %w", err)
-		return err
-	}
-	defer func() {
-		err := insertStmt.Close()
-		if err != nil {
-			slog.Log(context.Background(), gkill_log.Debug, "error at defer close statement", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-
-	for _, urlog := range allURLogs {
-		select {
-		case <-ctx.Done():
-			err = ctx.Err()
-			return err
-		default:
-		}
-		err = func() error {
-			queryArgs := []any{
+	return cacheTable[URLog]{
+		db:   u.cachedDB,
+		m:    u.m,
+		name: sqlite3impl.QuoteIdent(u.dbName),
+		columns: []string{
+			"IS_DELETED",
+			"ID",
+			"URL",
+			"TITLE",
+			"DESCRIPTION",
+			"FAVICON_IMAGE",
+			"CREATE_APP",
+			"CREATE_DEVICE",
+			"CREATE_USER",
+			"UPDATE_APP",
+			"UPDATE_DEVICE",
+			"UPDATE_USER",
+			"REP_NAME",
+			"RELATED_TIME_UNIX",
+			"CREATE_TIME_UNIX",
+			"UPDATE_TIME_UNIX",
+		},
+		argsOf: func(urlog URLog) []any {
+			return []any{
 				urlog.IsDeleted,
 				urlog.ID,
 				urlog.URL,
@@ -766,31 +691,19 @@ INSERT INTO ` + sqlite3impl.QuoteIdent(u.dbName) + ` (
 				urlog.CreateTime.Unix(),
 				urlog.UpdateTime.Unix(),
 			}
-			gkill_log.LogSQLParams(ctx, sql, queryArgs)
-			_, err = insertStmt.ExecContext(ctx, queryArgs...)
-			if err != nil {
-				err = fmt.Errorf("error at insert in to URLog %s: %w", urlog.ID, err)
-				return err
+		},
+		duringRebuild: &u.duringRebuild,
+		afterCommit: func(isRowsRemoved bool) {
+			// 行を消すと rowid が使い回されるので、ワード検索の索引を作り直す。足しただけなら、足した行は索引の後ろとして探せる
+			if isRowsRemoved {
+				u.wordFTS.invalidate()
 			}
-			return nil
-		}()
-		if err != nil {
-			return err
-		}
-	}
-	err = tx.Commit()
-	if err != nil {
-		err = fmt.Errorf("error at commit transaction for add urlogs: %w", err)
-		return err
-	}
-	isCommitted = true
-	// 表を入れ直したので rowid が変わった。ワード検索の索引を作り直す（書き込みロックを持ったまま呼ぶ）
-	u.wordFTS.invalidate()
-	// ここまで来て初めて「取り込み済み」とみなす。
-	// 途中で失敗した場合は基準を進めないので、次回も再構築される。
-	u.countCacheRebuild()
-	commitCacheRebuildIfSupported(u.urlogRep)
-	return nil
+			// ここまで来て初めて「取り込み済み」とみなす。
+			// 途中で失敗した場合は基準を進めないので、次回も取り込み直される。
+			u.countCacheRebuild()
+			commitCacheRebuildIfSupported(u.urlogRep)
+		},
+	}.update(ctx, u.duringRebuild.withAdded(allURLogs, func(urlog URLog) (string, time.Time) { return urlog.ID, urlog.UpdateTime }))
 }
 
 func (u *urlogRepositoryCachedSQLite3Impl) LastUpdateCacheChanged() bool {

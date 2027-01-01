@@ -9,7 +9,7 @@ package reps
 //   - 索引に入れたのは rowid が「索引済みの上限」以下の行だけ。それより新しい行は `rowid > 上限` で
 //     候補に必ず入れるので、書き込みのたびに索引を足さなくても取りこぼさない（キャッシュ表は行を足すだけで、
 //     書き換えない。足した行の rowid は必ず今の最大より大きい）
-//   - キャッシュ表の行を消す処理（UpdateCache の全件の入れ直し）は rowid が使い回されるので、
+//   - キャッシュ表の行を消す処理（UpdateCache。違う行だけを書く回も、行を消したら含む）は rowid が使い回されるので、
 //     invalidate で索引を捨てる。作り直しが終わるまでは今の検索のまま。git のキャッシュは対象外（ADR-0231）
 //   - 7文字以上の語は ID の前方一致でも見つかり、ID は索引に入れていない。なので、索引に入れた行の ID に出てくる
 //     文字の集まりを持ち、語にその外の文字が1つでもあるとき（ID では一致しないと分かるとき）だけ索引で絞る
@@ -60,7 +60,7 @@ const (
 
 // wordSearchFTSState は索引の状態。読むときは1回だけ Load して、同じ値を使い続ける。
 type wordSearchFTSState struct {
-	// generation はキャッシュ表を作り直すたびに進む。古い世代の索引を使わない・作り直しを途中でやめるのに使う
+	// generation はキャッシュ表の行を消すたびに進む。古い世代の索引を使わない・作り直しを途中でやめるのに使う
 	generation uint64
 	// indexedUpTo は「この rowid 以下のキャッシュの行は全部索引にある」。0 なら索引を使わない
 	indexedUpTo int64
@@ -186,7 +186,7 @@ func (f *wordSearchFTS) recreateTable(ctx context.Context) error {
 	return nil
 }
 
-// invalidate はキャッシュ表を作り直した（rowid が変わった）ときに、キャッシュの書き込みロックを持ったまま呼ぶ。
+// invalidate はキャッシュ表の行を消した（rowid が使い回されうる）ときに、キャッシュの書き込みロックを持ったまま呼ぶ。行を足しただけなら呼ばない。
 // 索引を使わない状態にして、裏で作り直しを始める。
 func (f *wordSearchFTS) invalidate() {
 	if f == nil {

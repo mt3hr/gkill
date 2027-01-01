@@ -215,6 +215,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0234](0234-new-account-starts-with-dnote-items.md) | 新しく作ったアカウントの集計ビューには、支出・収入・気分の定義を最初から入れる。デフォルト値は変えない | Accepted |
 | [0235](0235-collect-latest-data-addresses-only-from-changed-reps.md) | UpdateCache が最新版アドレスを集めるのは、中身が変わった rep だけ | Accepted |
 | [0236](0236-reposts-use-the-same-change-detection.md) | リポストとリポストタスクのキャッシュも、DB が変わった回に1度だけ作り直す | Accepted |
+| [0237](0237-write-only-different-rows-to-cache.md) | キャッシュ表の更新では、元の DB と違う行だけを書く | Accepted |
 | [0301](0301-plugin-cancel-vs-kill.md) | プラグインの打ち切りは「待つのをやめる」と「プロセスを強制終了する」を分け、期限はスロットを取ってから計り始める | Accepted |
 | [0302](0302-plugin-provides-typed-index.md) | プラグインは provides で型別/付随データを提供でき、アダプタの読み取りは索引から即答する | Accepted |
 | [0303](0303-plugin-cache-use-crc32-and-size.md) | Google Takeout は ZIP のまま読み、差分判定は (CRC32, Size)、世代は「フォルダ + 書き出し時刻」 | Accepted |

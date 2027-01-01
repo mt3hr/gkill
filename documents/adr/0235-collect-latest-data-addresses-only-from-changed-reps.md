@@ -85,4 +85,4 @@ git は、アドレスをキャッシュ表ではなく全コミットを読ん�
 ## Related tests
 
 - `src/server/gkill/dao/reps/latest_data_address_collection_test.go`（毎回全部を集めたときと、表もメモリも同じになることを、保存・同期・削除・書き込みの失敗を乱数で混ぜて比べる。保存のときに表への書き込みだけが失敗した場合と、git のオブジェクトが後から届いた場合も確かめる）
-- `src/server/gkill/dao/reps/write_through_during_rebuild_test.go`（12種類のキャッシュ rep が、入れ直した回数を数えること）
+- `src/server/gkill/dao/reps/write_through_during_rebuild_test.go`（13種類のキャッシュ rep が、中身を更新した回数を数えること）

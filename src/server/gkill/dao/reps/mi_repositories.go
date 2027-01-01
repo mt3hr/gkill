@@ -359,68 +359,25 @@ func (m MiRepositories) FindMi(ctx context.Context, query *find.FindQuery) ([]Mi
 
 func (m MiRepositories) findMi(ctx context.Context, query *find.FindQuery) ([]Mi, error) {
 	matchMis := map[string]Mi{}
-	existErr := false
-	var err error
-	wg := &sync.WaitGroup{}
-	ch := make(chan []Mi, len(m))
-	errch := make(chan error, len(m))
-	defer close(ch)
-	defer close(errch)
-
-	// 並列処理
-	for _, rep := range m {
-		err := threads.Go(ctx, wg, func() {
-			matchMisInRep, err := rep.FindMi(ctx, query)
-			if err != nil {
-				errch <- err
-				return
-			}
-			ch <- matchMisInRep
-		})
-		if err != nil {
-			errch <- err
-		}
-	}
-	wg.Wait()
-
-	// エラー集約
-errloop:
-	for {
-		select {
-		case e := <-errch:
-			err = errors.Join(err, fmt.Errorf("error at find mi: %w", e))
-			existErr = true
-		default:
-			break errloop
-		}
-	}
-	if existErr {
-		return nil, err
+	matchMisInReps, err := collectFromReps(ctx, m, true, func(rep MiRepository) ([]Mi, error) { return rep.FindMi(ctx, query) })
+	if err != nil {
+		return nil, fmt.Errorf("error at find mi: %w", err)
 	}
 
 	// Mi集約。UpdateTimeが最新のものを収める
-loop:
-	for {
-		select {
-		case matchMisInRep := <-ch:
-			if matchMisInRep == nil {
-				continue loop
+	for _, matchMisInRep := range matchMisInReps {
+		for _, kyou := range matchMisInRep {
+			key := kyou.ID
+			if !query.OnlyLatestData {
+				key += fmt.Sprintf("%d", kyou.UpdateTime.Unix())
 			}
-			for _, kyou := range matchMisInRep {
-				key := kyou.ID
-				if !query.OnlyLatestData {
-					key += fmt.Sprintf("%d", kyou.UpdateTime.Unix())
-				}
-				if existMi, exist := matchMis[key]; exist {
-					if kyou.UpdateTime.After(existMi.UpdateTime) {
-						matchMis[key] = kyou
-					}
-				} else {
+			if existMi, exist := matchMis[key]; exist {
+				if kyou.UpdateTime.After(existMi.UpdateTime) {
 					matchMis[key] = kyou
 				}
+			} else {
+				matchMis[key] = kyou
 			}
-		default:
-			break loop
 		}
 	}
 

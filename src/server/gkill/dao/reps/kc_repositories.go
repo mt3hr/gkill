@@ -356,68 +356,25 @@ func (k KCRepositories) FindKC(ctx context.Context, query *find.FindQuery) ([]KC
 
 func (k KCRepositories) findKC(ctx context.Context, query *find.FindQuery) ([]KC, error) {
 	matchKCs := map[string]KC{}
-	existErr := false
-	var err error
-	wg := &sync.WaitGroup{}
-	ch := make(chan []KC, len(k))
-	errch := make(chan error, len(k))
-	defer close(ch)
-	defer close(errch)
-
-	// 並列処理
-	for _, rep := range k {
-		err := threads.Go(ctx, wg, func() {
-			matchKCsInRep, err := rep.FindKC(ctx, query)
-			if err != nil {
-				errch <- err
-				return
-			}
-			ch <- matchKCsInRep
-		})
-		if err != nil {
-			errch <- err
-		}
-	}
-	wg.Wait()
-
-	// エラー集約
-errloop:
-	for {
-		select {
-		case e := <-errch:
-			err = errors.Join(err, fmt.Errorf("error at find kc: %w", e))
-			existErr = true
-		default:
-			break errloop
-		}
-	}
-	if existErr {
-		return nil, err
+	matchKCsInReps, err := collectFromReps(ctx, k, true, func(rep KCRepository) ([]KC, error) { return rep.FindKC(ctx, query) })
+	if err != nil {
+		return nil, fmt.Errorf("error at find kc: %w", err)
 	}
 
 	// KC集約。UpdateTimeが最新のものを収める
-loop:
-	for {
-		select {
-		case matchKCsInRep := <-ch:
-			if matchKCsInRep == nil {
-				continue loop
+	for _, matchKCsInRep := range matchKCsInReps {
+		for _, kyou := range matchKCsInRep {
+			key := kyou.ID
+			if !query.OnlyLatestData {
+				key += fmt.Sprintf("%d", kyou.UpdateTime.Unix())
 			}
-			for _, kyou := range matchKCsInRep {
-				key := kyou.ID
-				if !query.OnlyLatestData {
-					key += fmt.Sprintf("%d", kyou.UpdateTime.Unix())
-				}
-				if existKC, exist := matchKCs[key]; exist {
-					if kyou.UpdateTime.After(existKC.UpdateTime) {
-						matchKCs[key] = kyou
-					}
-				} else {
+			if existKC, exist := matchKCs[key]; exist {
+				if kyou.UpdateTime.After(existKC.UpdateTime) {
 					matchKCs[key] = kyou
 				}
+			} else {
+				matchKCs[key] = kyou
 			}
-		default:
-			break loop
 		}
 	}
 

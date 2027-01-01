@@ -61,6 +61,33 @@ func (r Repositories) FindKyous(ctx context.Context, query *find.FindQuery) (map
 // documents/adr/0105-chunk-find-query-ids.md
 const maxIDsPerFindQuery = 4000
 
+// collectFromReps は、reps の全部から read で読み、結果を reps の並び順で返す。
+// isParallel が false なら1つずつ順に読む（threads.Go のスロットを持ったまま呼ぶとき）。
+//
+// 読み終わった順に集めると、同じバージョンの行が2つ以上の rep にあるとき（同じ DB のコピーを2か所に置いたときなど）、
+// どの rep の行が残るかが読むたびに変わる。キャッシュの更新は今の中身と違う行だけを書くので（cache_table.go）、
+// 変わっていない記録まで毎回「違う行」になる。
+func collectFromReps[R any, T any](ctx context.Context, reps []R, isParallel bool, read func(rep R) ([]T, error)) ([][]T, error) {
+	found := make([][]T, len(reps))
+	errs := make([]error, len(reps))
+	wg := &sync.WaitGroup{}
+	for i, rep := range reps {
+		readInRep := func() { found[i], errs[i] = read(rep) }
+		if !isParallel {
+			readInRep()
+			continue
+		}
+		if err := threads.Go(ctx, wg, readInRep); err != nil {
+			errs[i] = err
+		}
+	}
+	wg.Wait()
+	if err := errors.Join(errs...); err != nil {
+		return nil, err
+	}
+	return found, nil
+}
+
 // findChunkedByIDs はIDリストをmaxIDsPerFindQueryずつに割って検索し、結果を連結します。
 //
 // IDリストはORの羅列なので、分割しても結果は変わりません

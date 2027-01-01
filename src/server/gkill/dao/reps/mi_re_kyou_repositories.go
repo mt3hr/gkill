@@ -727,69 +727,21 @@ func (m *MiReKyouRepositories) GetMiReKyousAllLatestSequential(ctx context.Conte
 
 func (m *MiReKyouRepositories) getMiReKyousAllLatest(ctx context.Context, parallel bool) ([]MiReKyou, error) {
 	matchMiReKyous := map[string]MiReKyou{}
-	existErr := false
-	var err error
-	wg := &sync.WaitGroup{}
-	ch := make(chan []MiReKyou, len(m.MiReKyouRepositories))
-	errch := make(chan error, len(m.MiReKyouRepositories))
-	defer close(ch)
-	defer close(errch)
-
-	// 並列処理（入れ子から呼ばれたときは逐次）
-	for _, rep := range m.MiReKyouRepositories {
-		getInRep := func() {
-			matchMiReKyousInRep, err := rep.GetMiReKyousAllLatest(ctx)
-			if err != nil {
-				errch <- err
-				return
-			}
-			ch <- matchMiReKyousInRep
-		}
-		if !parallel {
-			getInRep()
-			continue
-		}
-		err := threads.Go(ctx, wg, getInRep)
-		if err != nil {
-			errch <- err
-		}
-	}
-	wg.Wait()
-
-	// エラー集約
-errloop:
-	for {
-		select {
-		case e := <-errch:
-			err = errors.Join(err, fmt.Errorf("error at find mirekyou: %w", e))
-			existErr = true
-		default:
-			break errloop
-		}
-	}
-	if existErr {
-		return nil, err
+	matchMiReKyousInReps, err := collectFromReps(ctx, m.MiReKyouRepositories, parallel, func(rep MiReKyouRepository) ([]MiReKyou, error) { return rep.GetMiReKyousAllLatest(ctx) })
+	if err != nil {
+		return nil, fmt.Errorf("error at find mirekyou: %w", err)
 	}
 
 	// MiReKyou集約。UpdateTimeが最新のものを収める
-loop:
-	for {
-		select {
-		case matchMiReKyousInRep := <-ch:
-			if matchMiReKyousInRep == nil {
-				continue loop
-			}
-			for _, mirekyou := range matchMiReKyousInRep {
-				if existMiReKyou, exist := matchMiReKyous[mirekyou.ID]; exist {
-					if mirekyou.UpdateTime.After(existMiReKyou.UpdateTime) {
-						matchMiReKyous[mirekyou.ID] = mirekyou
-					}
-				} else {
+	for _, matchMiReKyousInRep := range matchMiReKyousInReps {
+		for _, mirekyou := range matchMiReKyousInRep {
+			if existMiReKyou, exist := matchMiReKyous[mirekyou.ID]; exist {
+				if mirekyou.UpdateTime.After(existMiReKyou.UpdateTime) {
 					matchMiReKyous[mirekyou.ID] = mirekyou
 				}
+			} else {
+				matchMiReKyous[mirekyou.ID] = mirekyou
 			}
-		default:
-			break loop
 		}
 	}
 

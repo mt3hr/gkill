@@ -694,64 +694,21 @@ func (r *ReKyouRepositories) AddReKyouInfo(ctx context.Context, rekyou ReKyou) e
 
 func (r *ReKyouRepositories) GetReKyousAllLatest(ctx context.Context) ([]ReKyou, error) {
 	matchReKyous := map[string]ReKyou{}
-	existErr := false
-	var err error
-	wg := &sync.WaitGroup{}
-	ch := make(chan []ReKyou, len(r.ReKyouRepositories))
-	errch := make(chan error, len(r.ReKyouRepositories))
-	defer close(ch)
-	defer close(errch)
-
-	// 並列処理
-	for _, rep := range r.ReKyouRepositories {
-		err := threads.Go(ctx, wg, func() {
-			matchReKyousInRep, err := rep.GetReKyousAllLatest(ctx)
-			if err != nil {
-				errch <- err
-				return
-			}
-			ch <- matchReKyousInRep
-		})
-		if err != nil {
-			errch <- err
-		}
-	}
-	wg.Wait()
-
-	// エラー集約
-errloop:
-	for {
-		select {
-		case e := <-errch:
-			err = errors.Join(err, fmt.Errorf("error at find rekyou: %w", e))
-			existErr = true
-		default:
-			break errloop
-		}
-	}
-	if existErr {
-		return nil, err
+	matchReKyousInReps, err := collectFromReps(ctx, r.ReKyouRepositories, true, func(rep ReKyouRepository) ([]ReKyou, error) { return rep.GetReKyousAllLatest(ctx) })
+	if err != nil {
+		return nil, fmt.Errorf("error at find rekyou: %w", err)
 	}
 
 	// ReKyou集約。UpdateTimeが最新のものを収める
-loop:
-	for {
-		select {
-		case matchReKyousInRep := <-ch:
-			if matchReKyousInRep == nil {
-				continue loop
-			}
-			for _, kyou := range matchReKyousInRep {
-				if existReKyou, exist := matchReKyous[kyou.ID]; exist {
-					if kyou.UpdateTime.After(existReKyou.UpdateTime) {
-						matchReKyous[kyou.ID] = kyou
-					}
-				} else {
+	for _, matchReKyousInRep := range matchReKyousInReps {
+		for _, kyou := range matchReKyousInRep {
+			if existReKyou, exist := matchReKyous[kyou.ID]; exist {
+				if kyou.UpdateTime.After(existReKyou.UpdateTime) {
 					matchReKyous[kyou.ID] = kyou
 				}
+			} else {
+				matchReKyous[kyou.ID] = kyou
 			}
-		default:
-			break loop
 		}
 	}
 

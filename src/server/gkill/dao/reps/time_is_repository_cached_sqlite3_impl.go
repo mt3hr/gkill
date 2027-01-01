@@ -661,107 +661,34 @@ func (t *timeIsRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) err
 		return err
 	}
 
-	t.m.Lock()
-	defer t.m.Unlock()
-
-	allTimeiss = t.duringRebuild.merge(allTimeiss, func(timeis TimeIs) (string, time.Time) { return timeis.ID, timeis.UpdateTime })
-
-	tx, err := t.cachedDB.BeginTx(ctx, nil)
-	if err != nil {
-		err = fmt.Errorf("error at begin transaction for add timeis: %w", err)
-		return err
-	}
-
-	isCommitted := false
-	defer func() {
-		if !isCommitted {
-			err := tx.Rollback()
-			if err != nil {
-				slog.Log(context.Background(), gkill_log.Error, "error at rollback at update cache", "error", fmt.Sprintf("%q", err))
-			}
-		}
-	}()
-
-	sql := `DELETE FROM ` + sqlite3impl.QuoteIdent(t.dbName)
-	stmt, err := tx.PrepareContext(ctx, sql)
-	if err != nil {
-		err = fmt.Errorf("error at create TIMEIS table statement %s: %w", "memory", err)
-		return err
-	}
-	defer func() {
-		err := stmt.Close()
-		if err != nil {
-			slog.Log(context.Background(), gkill_log.Debug, "error at defer close statement", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-	_, err = stmt.ExecContext(ctx)
-	if err != nil {
-		err = fmt.Errorf("error at delete TIMEIS table: %w", err)
-		return err
-	}
-
-	sql = `
-INSERT INTO ` + sqlite3impl.QuoteIdent(t.dbName) + `(
-  IS_DELETED,
-  ID,
-  TITLE,
-  CREATE_APP,
-  CREATE_DEVICE,
-  CREATE_USER,
-  UPDATE_APP,
-  UPDATE_DEVICE,
-  UPDATE_USER,
-  REP_NAME,
-  START_TIME_UNIX,
-  END_TIME_UNIX,
-  CREATE_TIME_UNIX,
-  UPDATE_TIME_UNIX
-) VALUES (
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?,
-  ?
-)`
-
-	gkill_log.LogSQL(ctx, sql)
-	insertStmt, err := tx.PrepareContext(ctx, sql)
-	if err != nil {
-		err = fmt.Errorf("error at add timeis sql: %w", err)
-		return err
-	}
-	defer func() {
-		err := insertStmt.Close()
-		if err != nil {
-			slog.Log(context.Background(), gkill_log.Debug, "error at defer close statement", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-
-	for _, timeis := range allTimeiss {
-		select {
-		case <-ctx.Done():
-			err = ctx.Err()
-			return err
-		default:
-		}
-		err = func() error {
+	return cacheTable[TimeIs]{
+		db:   t.cachedDB,
+		m:    t.m,
+		name: sqlite3impl.QuoteIdent(t.dbName),
+		columns: []string{
+			"IS_DELETED",
+			"ID",
+			"TITLE",
+			"CREATE_APP",
+			"CREATE_DEVICE",
+			"CREATE_USER",
+			"UPDATE_APP",
+			"UPDATE_DEVICE",
+			"UPDATE_USER",
+			"REP_NAME",
+			"START_TIME_UNIX",
+			"END_TIME_UNIX",
+			"CREATE_TIME_UNIX",
+			"UPDATE_TIME_UNIX",
+		},
+		argsOf: func(timeis TimeIs) []any {
 			var endTimeUnix any
 			if timeis.EndTime == nil {
 				endTimeUnix = nil
 			} else {
 				endTimeUnix = timeis.EndTime.Unix()
 			}
-
-			queryArgs := []any{
+			return []any{
 				timeis.IsDeleted,
 				timeis.ID,
 				timeis.Title,
@@ -777,31 +704,19 @@ INSERT INTO ` + sqlite3impl.QuoteIdent(t.dbName) + `(
 				timeis.CreateTime.Unix(),
 				timeis.UpdateTime.Unix(),
 			}
-			gkill_log.LogSQLParams(ctx, sql, queryArgs)
-			_, err = insertStmt.ExecContext(ctx, queryArgs...)
-			if err != nil {
-				err = fmt.Errorf("error at insert in to timeis %s: %w", timeis.ID, err)
-				return err
+		},
+		duringRebuild: &t.duringRebuild,
+		afterCommit: func(isRowsRemoved bool) {
+			// 行を消すと rowid が使い回されるので、ワード検索の索引を作り直す。足しただけなら、足した行は索引の後ろとして探せる
+			if isRowsRemoved {
+				t.wordFTS.invalidate()
 			}
-			return nil
-		}()
-		if err != nil {
-			return err
-		}
-	}
-	err = tx.Commit()
-	if err != nil {
-		err = fmt.Errorf("error at commit transaction for add timeiss: %w", err)
-		return err
-	}
-	isCommitted = true
-	// 表を入れ直したので rowid が変わった。ワード検索の索引を作り直す（書き込みロックを持ったまま呼ぶ）
-	t.wordFTS.invalidate()
-	// ここまで来て初めて「取り込み済み」とみなす。
-	// 途中で失敗した場合は基準を進めないので、次回も再構築される。
-	t.countCacheRebuild()
-	commitCacheRebuildIfSupported(t.timeisRep)
-	return nil
+			// ここまで来て初めて「取り込み済み」とみなす。
+			// 途中で失敗した場合は基準を進めないので、次回も取り込み直される。
+			t.countCacheRebuild()
+			commitCacheRebuildIfSupported(t.timeisRep)
+		},
+	}.update(ctx, t.duringRebuild.withAdded(allTimeiss, func(timeis TimeIs) (string, time.Time) { return timeis.ID, timeis.UpdateTime }))
 }
 
 func (t *timeIsRepositoryCachedSQLite3Impl) LastUpdateCacheChanged() bool {

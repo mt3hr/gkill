@@ -23,69 +23,26 @@ func (t TagRepositories) FindTags(ctx context.Context, query *find.FindQuery) ([
 
 func (t TagRepositories) findTags(ctx context.Context, query *find.FindQuery) ([]Tag, error) {
 	matchTags := map[string]Tag{}
-	existErr := false
-	var err error
-	wg := &sync.WaitGroup{}
-	ch := make(chan []Tag, len(t))
-	errch := make(chan error, len(t))
-	defer close(ch)
-	defer close(errch)
-
-	// 並列処理
-	for _, rep := range t {
-		err := threads.Go(ctx, wg, func() {
-			matchTagsInRep, err := rep.FindTags(ctx, query)
-			if err != nil {
-				errch <- err
-				return
-			}
-			ch <- matchTagsInRep
-		})
-		if err != nil {
-			errch <- err
-		}
-	}
-	wg.Wait()
-
-	// エラー集約
-errloop:
-	for {
-		select {
-		case e := <-errch:
-			err = errors.Join(err, fmt.Errorf("error at find tag: %w", e))
-			existErr = true
-		default:
-			break errloop
-		}
-	}
-	if existErr {
-		return nil, err
+	matchTagsInReps, err := collectFromReps(ctx, t, true, func(rep TagRepository) ([]Tag, error) { return rep.FindTags(ctx, query) })
+	if err != nil {
+		return nil, fmt.Errorf("error at find tag: %w", err)
 	}
 
 	// Tag集約。UpdateTimeが最新のものを収める
-loop:
-	for {
-		select {
-		case matchTagsInRep := <-ch:
-			if matchTagsInRep == nil {
-				continue loop
+	for _, matchTagsInRep := range matchTagsInReps {
+		for _, tag := range matchTagsInRep {
+			key := tag.ID
+			if !query.OnlyLatestData {
+				key += fmt.Sprintf("%d", tag.UpdateTime.Unix())
 			}
-			for _, tag := range matchTagsInRep {
-				key := tag.ID
-				if !query.OnlyLatestData {
-					key += fmt.Sprintf("%d", tag.UpdateTime.Unix())
-				}
 
-				if existTag, exist := matchTags[key]; exist {
-					if tag.UpdateTime.After(existTag.UpdateTime) {
-						matchTags[key] = tag
-					}
-				} else {
+			if existTag, exist := matchTags[key]; exist {
+				if tag.UpdateTime.After(existTag.UpdateTime) {
 					matchTags[key] = tag
 				}
+			} else {
+				matchTags[key] = tag
 			}
-		default:
-			break loop
 		}
 	}
 
