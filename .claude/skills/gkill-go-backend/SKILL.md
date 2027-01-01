@@ -19,7 +19,7 @@ Key packages:
 - `gkill/api/` — Shared infrastructure: `embed.go` (`//go:embed` serves Vue SPA at `/`), `version.go`, `gkill_version_data.go`, `find_filter.go`, `find_filter_helpers.go`, `tag_name_matcher.go`, `tag_collection_plan.go`, `find_kyou_context.go`
 - `gkill/api/gkill_server_api/` — HTTP API handlers (144 files incl. tests, 1 handler per file). `GkillServerAPI` struct with `serve.go`, `close.go`, route definitions in `gkill_server_api_address.go`. Auth middleware (`auth.go`, `auth_context.go`, `auth_middleware.go`) extracts session→account→device→repositories via `AuthContext`, `authMiddleware`, `authWithReposMiddleware`. Handler registration uses wrapper functions: `wrapNoAuth` (no session), `wrapAuth` (session + account), `wrapAuthRepos` (session + account + device + repositories). Utility files: `filter_local_only.go`, `utils.go`, `web_push.go`. ZIP browsing: `handle_browse_zip_contents.go` (path traversal prevention, Shift_JIS→UTF-8, singleflight dedup).
 - `gkill/api/req_res/` — Request/response structs for every endpoint (230 files)
-- `gkill/usecase/` — HTTP-independent business logic (19 files). Extracted from handlers to enable reuse without HTTP context. Functions operate on DAO/repository types directly.
+- `gkill/usecase/` — HTTP-independent business logic (20 files). Extracted from handlers to enable reuse without HTTP context. Functions operate on DAO/repository types directly.
 - `gkill/dao/` — Data access layer with `GkillDAOManager` managing SQLite3 databases
 - `gkill/dao/reps/` — Repository interfaces and implementations for each data type.
 
@@ -72,6 +72,14 @@ Key packages:
 - **共有に付ける打刻は組み合わせを残したまま探し、位置情報は `CoversTime` で絞る。** 外側の期間だけを見ると「全期間」になり、共有した相手に条件の外のものまで渡る。HTML 出力に残す名前も、中の条件から集める（`exportNamesInCombination`）
 - rep とプラグインへ渡す条件には `And` / `Or` を残さない
 - 守るテスト: `get_kyous_combination_test.go`・`semantic_search/combine_test.go`・`export_config_struct_test.go`
+
+**重い検索の順番待ちは `GetKyous` の外側だけに置く:** 画面から同時に届いた重い検索は、利用者ごとに、届いた順に1本ずつ実行する（`usecase/kyou_search_queue.go`、`findKyousInTurn`）。守ること:
+- **`FindFilter.FindKyous` の中で待たない・検索の処理から `GetKyous` を呼ばない。** MCP・共有・HTML 出力・メモ帳の打刻の終了まで待たせる。検索の途中で重い検索をもう一度呼ぶと、順番を持ったまま自分の順番を待つ
+- 1本がほかを待たせるのは `maxKyouSearchTurn`（1秒）まで、1本が待つのは合計で `maxKyouSearchWait`（2秒）まで。**外さない・長くしない** —— 全部の期間の検索や、応答しないプラグインを待つ検索が先に届くと、ほかの列が進まない
+- `--cache_in_memory=false` では待たせない（元の DB のファイルは、同時に読んでも待ち合わない）
+- 次へ渡すのは1回だけ（`sync.OnceFunc`）。上限が過ぎたときと終わったときの2回渡すと、次の検索の順番まで空く。終わった後に呼ぶ関数は `defer` で呼ぶ（panic しても次へ渡す）
+- 軽い検索の見分け方（`needsKyouSearchTurn`）は速さにしか関わらない。結果を変える判定に使わない
+- 守るテスト: `usecase/kyou_search_queue_test.go`・`gkill_server_api/get_kyous_in_turn_test.go`。理由・効果・却下案は [ADR-0139](../../../documents/adr/0139-run-heavy-searches-in-turn.md)
 
 **タグ絞り込みの取得は2経路。切り替えは「タグ名の個数」で決める:** `find_filter.go` の `collectTagsForFilter` が `MatchTags`（クエリのタグ名に一致するタグ）・`RelatedTagIDs`（タグが1つでも付いているIDの集合）・`AllHideTagsWhenUnchecked`（強制非表示タグ）の3つを作る。切り替えの境目の数は `maxTagNamesForSQLFilter`（32。**クエリのタグ名と非表示タグ名の合計**で見る）。**「タグ無し」仮想タグ（`NoTags`）を使う検索では、名前の個数によらずGo側で比べる**（`RelatedTagIDs` のために結局は全タグを取るので、そこから名前を取り出す手間は増えない）。比較は**完全一致・大小無視**で、`filterTagsKyous` のAND分岐と同じ判定（SQLは TAG 列だけでなく ID 列とも比べていたので、そこもコピーしてある）。Go 側の比較は `tagNameMatcher`（`tag_name_matcher.go`）の map 引きで、結果は `strings.EqualFold` と同じ。キーを `strings.ToLower` に替えない（食い違う文字があり、当たるタグがエラーも出ずに変わる。`tag_name_matcher_test.go` が全部の文字で確かめる）。**2経路が同じ結果を出すことをテストで確かめている**（`find_filter_test.go`）—— ずれるとタグの個数によって検索結果が変わり、しかもエラーが出ない。`RelatedTagIDs` を読むのは `NoTags` 分岐しか無いので、`NoTags` を使わない検索では作らない（実行し忘れると**全件が「タグなし」扱い**になりタグの付いた記録まで返る。回帰は `get_kyous_tag_filter_test.go` と `get_kyous_regressions_test.go` の `TestHandleGetKyous_TimeIsTagsFilterWorksWithoutKyouTagFilter`）。強制非表示タグも2つの経路の一致を `TestHandleGetKyous_HideTagsBothPaths` が確かめる。実測表（2万タグでの交差点）と却下案は [ADR-0103](../../../documents/adr/0103-tag-filter-threshold-32.md)、実測表そのものは `dao/reps/tag_find_bench_test.go`。キャッシュのタグ表には SQL と同じ式の索引 `LOWER(TAG)`・`LOWER(ID)` があり（`tag_lower_index_test.go` が実行計画を確かめる）、**SQL の式を変えるときは索引の式も同じにする**（ずれるとエラーも出ずに全行の走査に戻る）。SQL 側（ASCII だけの小文字化）と Go 側（`strings.EqualFold`）は全角の英字などの大小違いで結果が違うので、**境目の 32 を動かす前に2経路の比べ方をそろえる**（ADR-0103 の追記）。
 
@@ -364,6 +372,7 @@ Web クライアント側は生成せず、`gkill-api.test.ts`「endpoint addres
 - [ADR-0133 プラグインの本文は、開いたときに見えている文字を意味検索の対象にする](../../../documents/adr/0133-search-plugin-contents-as-displayed.md)
 - [ADR-0135 プラグインの本文に埋め込まれた画像も意味検索の対象にする](../../../documents/adr/0135-search-images-embedded-in-plugin-contents.md)
 - [ADR-0138 タグの読み取りと本検索は、先に範囲が決まるほうの結果でもう一方を絞る](../../../documents/adr/0138-narrow-tags-and-main-search-by-each-other.md)
+- [ADR-0139 画面から同時に届いた重い検索は、届いた順に1本ずつ実行する](../../../documents/adr/0139-run-heavy-searches-in-turn.md)
 - [ADR-0801 性能判定は allocs で（ns/op ではなく）](../../../documents/adr/0801-perf-judge-by-allocs-not-ns-op.md)
 - [ADR-1001 ログレベルは事象の重さで決める](../../../documents/adr/1001-log-level-by-severity.md)
 - [ADR-0201 追記専用 DAO](../../../documents/adr/0201-append-only-dao.md)

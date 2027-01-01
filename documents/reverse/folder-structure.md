@@ -153,7 +153,7 @@ src/server/
     │   ├── gkill_plugin/           # プラグインプロトコル型
     │   │   ├── plugin_manifest.go  # PluginManifest（10フィールド）
     │   │   └── plugin_protocol.go  # PluginRequest / PluginResponse / PluginKyou
-    │   └── gkill_server_api/       # HTTPハンドラ層（260ファイル）
+    │   └── gkill_server_api/       # HTTPハンドラ層（261ファイル）
     │       ├── serve.go            # HTTPサーバー起動・停止
     │       ├── close.go            # サーバー終了処理
     │       ├── gkill_server_api_address.go  # ルート表（111エンドポイント: 110 POST + 1 GET。パス・メソッド・認証区分・ハンドラの定義元）
@@ -203,7 +203,7 @@ src/server/
     │   ├── share_kyou_info/        # 共有設定DAO
     │   ├── gkill_notification/     # 通知ターゲットDAO
     │   └── hide_files/             # ファイル隠蔽ユーティリティ
-    ├── usecase/                    # ビジネスロジック層（19ファイル）
+    ├── usecase/                    # ビジネスロジック層（20ファイル）
     │   └── *.go                    # HTTP非依存のユースケース関数群
     ├── dvnf/                       # DVNF（DeVice Name Folder Naming Framework）
     │   ├── dvnf.go                 # DVNFコア（タイムスタンプベース命名）

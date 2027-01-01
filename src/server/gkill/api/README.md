@@ -22,7 +22,7 @@ api/
 ├── gkill_version_data.go        # バージョンデータ構造体
 ├── version.go                   # バージョン情報
 ├── *_test.go                    # 検索フィルタ・rep名絞り込みなどのテスト（23ファイル）
-├── gkill_server_api/            # HTTP ハンドラ（260ファイル）
+├── gkill_server_api/            # HTTP ハンドラ（261ファイル）
 │   ├── gkill_server_api.go      # GkillServerAPI 構造体定義
 │   ├── gkill_server_api_address.go # エンドポイントアドレス定義
 │   ├── serve.go                 # gorilla/mux ルーター設定・ルート表 apiRoutes() の全108ルートを登録
@@ -68,7 +68,7 @@ api/
 
 ## サブディレクトリ
 
-### `gkill_server_api/`（260ファイル）— HTTP ハンドラ
+### `gkill_server_api/`（261ファイル）— HTTP ハンドラ
 
 詳細は [gkill_server_api/README.md](gkill_server_api/README.md) を参照。
 

@@ -73,6 +73,16 @@ func NewInvalidResultOptionsError(localeName string, err error) *message.GkillEr
 	}
 }
 
+// findKyousInTurn は、重い検索なら順番を待ってから検索する（kyou_search_queue.go）。
+func (uc *UsecaseContext) findKyousInTurn(ctx context.Context, userID, device string, query *find.FindQuery) ([]reps.Kyou, []*message.GkillError, error) {
+	done, err := uc.kyouSearchQueue.wait(ctx, userID, query)
+	if err != nil {
+		return nil, nil, fmt.Errorf("error at wait for other searches: %w", err)
+	}
+	defer done()
+	return uc.FindFilter.FindKyous(ctx, userID, device, uc.DAOManager, query)
+}
+
 // GetKyous はKyou一覧を取得するユースケース。
 // 第2戻り値は致命的ではない警告メッセージ(プラグイン検索の失敗など)で、
 // 検索自体は成功として結果と一緒に返す。
@@ -87,7 +97,7 @@ func (uc *UsecaseContext) GetKyous(ctx context.Context, userID, device, localeNa
 	// 結果を破棄するため、メッセージ(messages)として返す
 	ctx = reps.WithFindWarnings(ctx)
 
-	kyous, gkillErrors, err := uc.FindFilter.FindKyous(ctx, userID, device, uc.DAOManager, query)
+	kyous, gkillErrors, err := uc.findKyousInTurn(ctx, userID, device, query)
 	if len(gkillErrors) != 0 || err != nil {
 		if err != nil {
 			err = fmt.Errorf("error at find kyous: %w", err)

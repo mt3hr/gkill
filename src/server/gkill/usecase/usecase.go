@@ -10,6 +10,9 @@ import (
 type UsecaseContext struct {
 	DAOManager *dao.GkillDAOManager
 	FindFilter *api.FindFilter
+
+	// kyouSearchQueue は、GetKyous に同時に届いた重い検索を、届いた順に1本ずつ実行するための待ち行列
+	kyouSearchQueue kyouSearchQueue
 }
 
 // NewUsecaseContext は新しいUsecaseContextを作成する
