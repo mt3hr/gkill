@@ -10,8 +10,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	sdk "github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
 // テスト用の書き出し DB。実データの DB や ZIP はコミットしない。テストの中で modernc で組み、archive/zip で包む。
@@ -247,7 +245,7 @@ func newTestCache(t *testing.T, pluginDir string) *cache {
 func buildFrom(t *testing.T, c *cache, pluginDir string, root string, retryErrors bool) error {
 	t.Helper()
 	patterns := []string{filepath.ToSlash(filepath.Join(root, "HealthConnect_*"))}
-	return c.build(pluginDir, pluginConfig{Patterns: patterns, Source: sdk.ExpandSourcePatterns(patterns)}, retryErrors)
+	return c.build(pluginDir, pluginConfig{Patterns: patterns}, retryErrors)
 }
 
 // recordsOf は record を全部読む（kyou_id → 行）。

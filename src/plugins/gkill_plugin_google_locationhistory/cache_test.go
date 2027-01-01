@@ -130,10 +130,8 @@ func readGPSLogs(t *testing.T, c *cache, pluginDir string, config pluginConfig, 
 }
 
 func testConfig(sourceDir string) pluginConfig {
-	patterns := []string{sourceDir}
 	return pluginConfig{
-		Patterns:          patterns,
-		Source:            sdk.ExpandSourcePatterns(patterns),
+		Patterns:          []string{sourceDir},
 		AccuracyMaxMeters: defaultAccuracyMaxMeters,
 		IncludeFitbitGPS:  true,
 		VisitPoints:       false,

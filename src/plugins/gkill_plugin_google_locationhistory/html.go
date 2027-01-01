@@ -32,7 +32,7 @@ func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats) s
 		Notices: []configview.Notice{
 			listNotice(tr(lang, "NOTICE_UNSUPPORTED_FILES"), stats.UnsupportedFiles),
 			listNotice(tr(lang, "NOTICE_SCAN_ERRORS"), stats.ScanErrors),
-			configview.MissingPatterns(lang, config.Source.Missing),
+			configview.MissingPatterns(lang, sdk.ExpandSourcePatterns(config.Patterns).Missing),
 			sourceProblemsNotice(lang, stats.Problems, stats.ProblemsLanguage),
 		},
 		Sections: []configview.Section{

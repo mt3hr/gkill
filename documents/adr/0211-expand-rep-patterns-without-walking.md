@@ -7,7 +7,7 @@
 | Sources | `.claude/skills/gkill-go-backend/SKILL.md`「Repository pattern」 |
 | Supersedes | なし |
 | Superseded-by | なし |
-| Anchors | `src/server/gkill/dao/rep_file_glob.go` |
+| Anchors | `src/server/gkill/dao/rep_file_glob.go` / `src/server/gkill/plugin/sdk/source.go`（`expandGlob`） |
 
 ## Context
 
@@ -24,6 +24,30 @@ go-zglob の `Glob` は、マッチしたディレクトリで `filepath.SkipDir
 REPOSITORY の `FILE` パターンのうち「`**`・`{`・`!(` を含まない」かつ「`*` が最終セグメントにしか無い」ものは、親ディレクトリを1回列挙して展開する。それ以外は従来どおり go-zglob へ渡す。
 
 環境変数が展開されずにパターンがファイルシステムのルート直下になった場合は、スキャンせず0件を返して警告する。
+
+### 2027-01-01 追記: プラグインの取り込み元にも同じ考え方を使う
+
+プラグインの `source_dirs` の展開（SDK の `ExpandSourcePatterns`）も go-zglob をそのまま使っていて、デフォルトの
+`$GKILL_USER_DATA/〈名前〉_*` を展開するたびに、利用者のデータのフォルダを全部たどっていた。取り込みの1周ごとに実行されるので、
+検索のたびに何本ものプラグインが同じ木をたどっていた。
+
+`*` が最後の区切りの中にだけある絶対パスは、親フォルダを1回読んで展開する（`expandGlob`）。結果は go-zglob と同じにする。
+
+- **一致の判定は go-zglob の `Match` に任せる。** 本体の `rep_file_glob.go` の判定は使わない。本体は `[` を含む名前をワイルドカードと見なさず、
+  プラグインは見なす（README に書いた仕様）ので、共通にするとどちらかの結果が変わる
+- `**`・`{`・`[`・`..`・相対パス・ネットワーク共有（`//` 始まり）は、今までどおり go-zglob へ渡す
+- ドライブやルートの直下のワイルドカード（`D:/Takeout_*` など）は、go-zglob では必ず0件になる。この結果は変えず、全部をたどるのだけをやめた
+
+**変わる点**
+
+- 親フォルダの一覧が読めないとき、以前の Windows では「0件・エラーなし」だった。`〈名前〉_*` の指定は、`〈名前〉` のフォルダがあれば
+  0件でも警告を出さないので、読めないことに気づけなかった。いまは「見つからない指定」として警告を出す。
+  取り込み済みの行を残すかどうかは、これまでどおり `SplitMissing` などが決める（[ADR-0325](0325-plugins-keep-rows-of-unreachable-sources.md)）
+- Windows 以外では、関係のない深いフォルダが1つ読めないだけで指定全体が失敗していた。いまは読める
+- 一致したフォルダの並びは名前の順になる
+
+fitbit の検索と位置情報の地図は、要求のたびに展開していた。この2本とヘルスコネクトは、取り込みの1周でも2回展開していた。
+余分なほうの結果を使っていたのは設定画面だけだったので、展開するのを取り込み（`OpenSources`）の1回と設定画面だけにした。
 
 ## Rejected alternatives
 
@@ -60,3 +84,4 @@ REPOSITORY の `FILE` パターンのうち「`**`・`{`・`!(` を含まない�
 - `src/server/gkill/dao/rep_file_glob_test.go`
 - `src/server/gkill/dao/gkill_dao_manager_git_rep_test.go`
 - `src/server/gkill/dao/gkill_dao_manager_load_idf_rep_only_test.go`
+- `src/server/gkill/plugin/sdk/source_glob_test.go` — go-zglob と結果が同じこと、全部をたどる指定と1階層だけ読む指定の分け方、親フォルダが読めないとき

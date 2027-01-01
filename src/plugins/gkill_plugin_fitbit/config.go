@@ -8,9 +8,11 @@ import (
 )
 
 // pluginConfig は設定を解釈した結果。
+//
+// 取り込み元を展開した結果（sdk.ExpandedSource）は持たない。configOf は検索のたびに呼ばれるので、
+// 展開するとハンドラがフォルダを見に行くのを待つ。使うのは設定画面だけ（html.go）。
 type pluginConfig struct {
 	Patterns    []string
-	Source      sdk.ExpandedSource
 	Timezone    string
 	Metrics     []string
 	ScanWorkers int
@@ -96,7 +98,6 @@ func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 		latest = sdk.Config{}
 	}
 
-	patterns := parseSourcePatterns(latest[configKeySourceDirs])
 	timezone := defaultTimezone
 	if value, ok := latest[configKeyTimezone].(string); ok && strings.TrimSpace(value) != "" {
 		timezone = strings.TrimSpace(value)
@@ -110,8 +111,7 @@ func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 	}
 
 	return pluginConfig{
-		Patterns:             patterns,
-		Source:               sdk.ExpandSourcePatterns(patterns),
+		Patterns:             parseSourcePatterns(latest[configKeySourceDirs]),
 		Timezone:             timezone,
 		Metrics:              parseStringList(latest[configKeyMetrics]),
 		ScanWorkers:          parseInt(latest[configKeyScanWorkers]),
@@ -122,9 +122,7 @@ func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 }
 
 // languageOf は表示の言語だけを読む（config.json を読み直す）。
-//
-// configOf は取り込み元のパターンを展開する（フォルダを見に行く）ので、一覧の行数ぶん呼ばれる
-// GetKyou / GetContentHTML ではこちらを使う。
+// 一覧の行数ぶん呼ばれる GetKyou / GetContentHTML ではこちらを使う。
 func languageOf(pluginDir string, cfg sdk.Config) string {
 	if reloaded, err := sdk.LoadConfig(pluginDir); err == nil && len(reloaded) != 0 {
 		return sdk.LanguageOf(reloaded)

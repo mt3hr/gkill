@@ -264,7 +264,7 @@ func stateIn(target string, parent string) folderState {
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return folderUnknown
 	}
-	entries, err := readDirForPresence(parent)
+	entries, err := readDir(parent)
 	if err != nil {
 		return folderUnknown
 	}
@@ -280,8 +280,8 @@ func stateIn(target string, parent string) folderState {
 	return folderGone
 }
 
-// readDirForPresence はフォルダの一覧を読む処理（テストで失敗させるために差し替える）。
-var readDirForPresence = os.ReadDir
+// readDir はフォルダの一覧を読む処理（テストで失敗させるために差し替える）。
+var readDir = os.ReadDir
 
 // isMountParent は、外付けのドライブや NAS をつなぐフォルダが並ぶ場所かを返す（テストで差し替える）。
 var isMountParent = defaultIsMountParent

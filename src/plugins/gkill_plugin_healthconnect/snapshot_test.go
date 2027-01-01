@@ -177,7 +177,7 @@ func TestOneOfTwoSourcesMissingDropsItsRecordsUntilItComesBack(t *testing.T) {
 	patterns := []string{filepath.ToSlash(filepath.Join(root, "inside", "HealthConnect_*")), filepath.ToSlash(filepath.Join(root, "external", "HealthConnect_*"))}
 	build := func() map[string]recordRow {
 		t.Helper()
-		if err := c.build(pluginDir, pluginConfig{Patterns: patterns, Source: sdk.ExpandSourcePatterns(patterns)}, false); err != nil {
+		if err := c.build(pluginDir, pluginConfig{Patterns: patterns}, false); err != nil {
 			t.Fatalf("build: %v", err)
 		}
 		return recordsOf(t, c, pluginDir)

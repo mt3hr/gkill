@@ -36,7 +36,7 @@ func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats) s
 		},
 		Notices: []configview.Notice{
 			configview.ErrorNotice(tr(lang, "NOTICE_BUILD_ERROR"), stats.BuildError),
-			configview.MissingPatterns(lang, config.Source.Missing),
+			configview.MissingPatterns(lang, sdk.ExpandSourcePatterns(config.Patterns).Missing),
 			sourceProblemsNotice(lang, stats.Problems),
 		},
 		Sections: []configview.Section{

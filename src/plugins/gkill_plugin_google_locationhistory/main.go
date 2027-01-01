@@ -16,9 +16,11 @@ import (
 var manifestJSON []byte
 
 // pluginConfig は設定を解釈した結果。
+//
+// 取り込み元を展開した結果（sdk.ExpandedSource）は持たない。configOf は地図を出すたびに呼ばれるので、
+// 展開するとハンドラがフォルダを見に行くのを待つ。使うのは設定画面だけ（html.go）。
 type pluginConfig struct {
 	Patterns          []string
-	Source            sdk.ExpandedSource
 	AccuracyMaxMeters int
 	Sources           []string
 	IncludeFitbitGPS  bool
@@ -168,10 +170,8 @@ func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 		latest = sdk.Config{}
 	}
 
-	patterns := parseSourcePatterns(latest[configKeySourceDirs])
 	return pluginConfig{
-		Patterns:           patterns,
-		Source:             sdk.ExpandSourcePatterns(patterns),
+		Patterns:           parseSourcePatterns(latest[configKeySourceDirs]),
 		AccuracyMaxMeters:  parseIntOr(latest[configKeyAccuracyMaxMeters], defaultAccuracyMaxMeters),
 		Sources:            parseStringList(latest[configKeySources]),
 		IncludeFitbitGPS:   parseBoolOr(latest[configKeyIncludeFitbitGPS], true),

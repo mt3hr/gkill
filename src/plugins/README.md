@@ -435,6 +435,7 @@ X（Twitter）の「データのアーカイブ」の ZIP を読む。**ZIP は�
   いる場合は**実行アカウントのホーム**になるため、絶対パスのほうが確実
 - 空にすると各プラグインのデフォルト（上の「データを置くフォルダ」の表）を使う
 - 編集は**次の検索から反映される**（gkill_server の再起動は不要）
+- `〈名前〉_*` のように `*` が最後の区切りの中にだけある指定は、親フォルダだけを読む。`**` を使うと、その下を全部たどるので遅くなる
 - 取り込み元のドライブを外している間も、取り込み済みの記録は残る（antigravity / archived_git_commit_log / claudecode / codex / fitbit / 位置情報 / vrchat）。
   取り込み元のファイルを消したときと、`source_dirs` から外したときは、次の構築で記録も消える（ADR-0325）
 - **antigravity / claudecode / codex / vrchat 以外の8本（chatgpt / claudeai / fitbit / 位置情報 / gemini / ヘルスコネクト / archived_git_commit_log / twitter）は ZIP しか読まない。** フォルダを指定するとその下の `*.zip` を

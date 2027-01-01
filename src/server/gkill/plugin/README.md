@@ -6,7 +6,7 @@ gkill プラグインシステムのサーバー側実装。プラグインプ�
 
 ```
 plugin/
-└── sdk/                # プラグイン作者向け Go SDK（33ファイルが直下、サブパッケージ含め48ファイル。うちテスト22）
+└── sdk/                # プラグイン作者向け Go SDK（34ファイルが直下、サブパッケージ含め51ファイル。うちテスト24）
     ├── types.go        # 公開型定義（Query, Kyou, Config）。Query は gkill の検索条件の全体（FindQuery）と、よく使う項目のコピー（IDs / Reps / IncludeEndTimeIs）も持つ。MatchID / IDMatcher / MatchRep
     ├── match_words.go  # Query.MatchText / Matcher — ワード判定（gkill 本体と同じ規則。本体は再判定しないので FindKyous で必ず通す）
     ├── handler.go      # Handler struct（プラグイン作者が実装するインターフェース）
@@ -29,6 +29,7 @@ plugin/
     ├── source_test.go  # ParseSourceDirs / ExpandSourceDirs のテスト
     ├── user_data.go    # 取り込み元のデフォルトの場所（$GKILL_USER_DATA の下）と、そのフォルダの作成（ADR-0327）
     ├── user_data_test.go # その展開・作成と、同梱プラグインがそろっていること
+    ├── source_glob_test.go # ワイルドカードの展開が go-zglob と同じ結果になり、必要なフォルダだけを読むこと
     ├── source_archive_test.go # PrepareSources のテスト
     ├── source_presence_test.go # SplitMissing のテスト
     ├── cache_path_test.go # CacheDBPath のテスト

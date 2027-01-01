@@ -2,7 +2,7 @@
 
 ## 概要
 
-プラグイン作者向け Go SDK のテスト。**161テスト（23ファイル）**（サブパッケージ `chatview/` の4ファイルと `configview/` の4ファイルを含む。`i18n_testmain_test.go` の3ファイルは `TestMain` だけでテスト数に入らない）。
+プラグイン作者向け Go SDK のテスト。**165テスト（24ファイル）**（サブパッケージ `chatview/` の4ファイルと `configview/` の4ファイルを含む。`i18n_testmain_test.go` の3ファイルは `TestMain` だけでテスト数に入らない）。
 
 `sdk.Run()` の stdin/stdout ループ、`--gkill-build-cache` の単独モード、`sdk.EnsureConfig()` の `config.json` 自動生成、
 `sdk.OpenSources()` の ZIP スキャン、`sdk.CacheDBPath()` のキャッシュDBの保存先、`sdk.Query.MatchText()` のワード判定、
@@ -20,6 +20,7 @@ SDK は gkill 本体と別プロセスで動くプラグイン側のライブラ
 | `sdk/i18n_testmain_test.go`・`chatview/i18n_testmain_test.go`・`configview/i18n_testmain_test.go` | 0 | `TestMain` で OS の言語を日本語に固定する（CI の `LANG=C.UTF-8` でデフォルトの出力が英語に変わり、日本語の文言を見るテストが失敗しないように） |
 | `config_test.go` | 4 | `EnsureConfig()`（`TestEnsureConfig_*`） |
 | `source_test.go` | 20 | `OpenSources()` の ZIP スキャン（`TestOpenSources_*` ほか） |
+| `source_glob_test.go` | 4 | 取り込み元のワイルドカードの展開 `expandGlob`（ADR-0211）。多数の指定で go-zglob と結果が同じこと、`*` が最後の区切りだけにあれば親フォルダ1つしか読まないこと、ドライブ直下の指定で全部をたどらないこと、親フォルダが読めないときは0件ではなく「見つからない指定」になること |
 | `source_archive_test.go` | 9 | 取り込み元のログの保管 `PrepareSources()`（ADR-0324。下の「source_archive_test.go」節） |
 | `source_presence_test.go` | 10 | 見つからない取り込み元が「消えた」か「今は確かめられない」かの判定 `SplitMissing()`（ADR-0325。下の「source_presence_test.go」節） |
 | `user_data_test.go` | 6 | 取り込み元のデフォルトの場所（ADR-0327）。`$GKILL_USER_DATA` の展開（分からなければ書いたままにし、ドライブの直下を読まない）、フォルダを作るのはデフォルトの場所を使うときだけであること、`〈名前〉_*` が無いだけでは警告しないこと、`--gkill-prepare-data-folder` の出力と説明の言語、同梱プラグインが全部 `data_folder.go` を持ち `main.go` がつないでいること |

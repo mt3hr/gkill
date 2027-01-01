@@ -729,6 +729,63 @@ func HasGlobMeta(pattern string) bool {
 	return strings.ContainsAny(pattern, "*?[")
 }
 
+// globWalk は下のフォルダまで全部たどる展開（テストで、使われたかを見るために差し替える）。
+var globWalk = zglob.Glob
+
+// expandGlob は、ワイルドカードを含む指定に一致するパスを返す。
+//
+// go-zglob は「〈フォルダ〉/Name_*」のような指定でも、〈フォルダ〉の下を全部たどる。
+// * は / をまたがないので、深い所に一致するものは無い。最後の区切りにだけ * がある指定は、
+// 〈フォルダ〉の一覧を1回読むだけにする（本体の rep の展開と同じ。ADR-0211）。
+func expandGlob(pattern string) ([]string, error) {
+	parent, ok := singleLevelGlobParent(pattern)
+	if !ok {
+		return globWalk(pattern)
+	}
+	// 大文字と小文字の扱いなどの規則を変えないように、一致の判定は go-zglob の正規表現を使う
+	matcher, err := zglob.New(pattern)
+	if err != nil {
+		return nil, err
+	}
+	info, err := os.Stat(parent)
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() || filepath.Dir(parent) == parent {
+		// ドライブやルートの直下の指定は、go-zglob では全部たどったうえで必ず0件になる。0件のままにして、たどるのだけをやめる
+		return nil, nil
+	}
+	// 読めないフォルダを「0件」とみなさない（〈名前〉_* の指定では、0件だと警告が出ず、読めないことに気づけない）
+	entries, err := readDir(parent)
+	if err != nil {
+		return nil, err
+	}
+	matches := []string{}
+	for _, entry := range entries {
+		if candidate := filepath.ToSlash(filepath.Join(parent, entry.Name())); matcher.Match(candidate) {
+			matches = append(matches, candidate)
+		}
+	}
+	return matches, nil
+}
+
+// singleLevelGlobParent は、指定がフォルダ1つの一覧を読むだけで展開できるとき、そのフォルダを返す。
+// 展開できるのは、* が最後の区切りにだけある絶対パス。
+// 階層をまたぐ書き方（** と、/ にも一致しうる { } [ ] !( )）と、go-zglob が特別に扱うもの（環境変数・.. ・
+// エスケープの \ ・ネットワークの共有）は対象にしない。迷うものは false を返せば、今までどおり全部たどる。
+func singleLevelGlobParent(pattern string) (string, bool) {
+	slashed := filepath.ToSlash(pattern)
+	if !filepath.IsAbs(pattern) || strings.HasPrefix(slashed, "//") || strings.ContainsAny(slashed, `{}[$\`) ||
+		strings.Contains(slashed, "**") || strings.Contains(slashed, "!(") || strings.Contains(slashed, "..") {
+		return "", false
+	}
+	parent, name := filepath.Split(filepath.Clean(pattern))
+	if strings.Contains(parent, "*") || !strings.Contains(name, "*") {
+		return "", false
+	}
+	return filepath.Clean(parent), true
+}
+
 // ExpandSourcePatterns はパターンを実在するパスへ展開する。
 //
 // ワイルドカード(* ** ? [])を含むパターンはグロブ展開し、
@@ -774,7 +831,7 @@ func ExpandSourcePatterns(patterns []string) ExpandedSource {
 			result.Missing = append(result.Missing, pattern)
 			continue
 		}
-		matches, err := zglob.Glob(pattern)
+		matches, err := expandGlob(pattern)
 		if err == nil && len(matches) == 0 && isOptionalUserDataPattern(pattern) {
 			continue
 		}

@@ -8,8 +8,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	sdk "github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
 // テスト用のZIPはここで組み立てる。testdata には加工前のCSVを置いたままにして、
@@ -108,10 +106,8 @@ func copyTestData(t *testing.T, names ...string) string {
 
 func testConfig(t *testing.T, sourceDir string) pluginConfig {
 	t.Helper()
-	patterns := []string{sourceDir}
 	return pluginConfig{
-		Patterns:             patterns,
-		Source:               sdk.ExpandSourcePatterns(patterns),
+		Patterns:             []string{sourceDir},
 		Timezone:             "Asia/Tokyo",
 		ScanWorkers:          1,
 		SecondaryDataSources: defaultSecondaryDataSources(),

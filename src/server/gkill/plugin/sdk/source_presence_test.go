@@ -120,8 +120,8 @@ func TestSplitMissing_UnreadableFoldersAreKept(t *testing.T) {
 	// 読めなかった場所の下だけを残し、ほかの場所の削除は続ける
 	assertSplit(t, src, []string{inUnreadable, elsewhere}, []string{inUnreadable})
 
-	readDirForPresence = func(string) ([]os.DirEntry, error) { return nil, os.ErrPermission }
-	t.Cleanup(func() { readDirForPresence = os.ReadDir })
+	readDir = func(string) ([]os.DirEntry, error) { return nil, os.ErrPermission }
+	t.Cleanup(func() { readDir = os.ReadDir })
 	assertSplit(t, ExpandSourcePatterns([]string{root}), []string{elsewhere}, []string{elsewhere})
 }
 

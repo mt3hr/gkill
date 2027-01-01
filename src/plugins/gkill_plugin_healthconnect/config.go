@@ -9,7 +9,6 @@ import (
 // pluginConfig は設定を解釈した結果。
 type pluginConfig struct {
 	Patterns []string
-	Source   sdk.ExpandedSource
 	// Language は記録の名前と設定画面の言語（sdk.LanguageOf。config.json の language、無ければ OS の言語）。
 	Language string
 	// ConfiguredLanguage は config.json に書かれた言語（"" は OS に合わせる）。設定画面の選択欄に出す。
@@ -56,16 +55,14 @@ func currentConfig(pluginDir string, cfg sdk.Config) sdk.Config {
 // configOf は設定を読み直して解釈する。
 func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 	latest := currentConfig(pluginDir, cfg)
-	patterns := sdk.ParseSourcePatterns(latest[configKeySourceDirs], defaultSourceDirs()...)
 	return pluginConfig{
-		Patterns:           patterns,
-		Source:             sdk.ExpandSourcePatterns(patterns),
+		Patterns:           sdk.ParseSourcePatterns(latest[configKeySourceDirs], defaultSourceDirs()...),
 		Language:           sdk.LanguageOf(latest),
 		ConfiguredLanguage: sdk.ConfiguredLanguage(latest),
 	}
 }
 
-// languageOf は記録の名前を出す言語。検索のたびに呼ぶので、取り込み元の展開（configOf）はしない。
+// languageOf は記録の名前を出す言語だけを読む（検索のたびに呼ぶ）。
 func languageOf(pluginDir string, cfg sdk.Config) string {
 	return sdk.LanguageOf(currentConfig(pluginDir, cfg))
 }
