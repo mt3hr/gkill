@@ -15,9 +15,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 )
 
 func TestHandleReloadRepositories_CacheOnOff(t *testing.T) {
@@ -116,4 +118,74 @@ func hasMessageCode(messages []*message.GkillMessage, code string) bool {
 		}
 	}
 	return false
+}
+
+// TestNotificationsWorkAfterReload は、再読込の後も通知が働くことを見る。
+// 再読込は利用者の DB を閉じて開き直すので、閉じた DB を使い続ける通知は、配信済みの記録を書けず、送られない。
+// 通知を足す操作も、保存した後でエラーを返す。
+func TestNotificationsWorkAfterReload(t *testing.T) {
+	for _, cacheInMemory := range []bool{false, true} {
+		t.Run(fmt.Sprintf("cacheInMemory=%v", cacheInMemory), func(t *testing.T) {
+			if cacheInMemory {
+				useCacheInMemory(t)
+			}
+			tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
+			defer cleanup()
+			sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", mcpTestPasswordHash)
+			device, err := gkillAPI.GetDevice()
+			if err != nil {
+				t.Fatal(err)
+			}
+			kmemoID := addTestKmemo(t, tsURL, sessionID, "通知を付けるメモ")
+
+			addNotification := func(content string, after time.Duration) string {
+				t.Helper()
+				now := time.Now().Truncate(time.Second)
+				// 作った時刻と配信した時刻が同じ秒だと、どちらのバージョンが新しいか決まらない
+				created := now.Add(-time.Minute)
+				notification := reps.Notification{
+					ID: GenerateNewID(), TargetID: kmemoID, Content: content, NotificationTime: now.Add(after),
+					CreateTime: created, CreateApp: "test", CreateUser: "admin", UpdateTime: created, UpdateApp: "test", UpdateUser: "admin",
+				}
+				resp := postJSON(t, tsURL+"/api/add_gkill_notification", &req_res.AddNotificationRequest{SessionID: sessionID, LocaleName: "en", Notification: notification})
+				defer resp.Body.Close()
+				result := &req_res.AddNotificationResponse{}
+				if err := json.NewDecoder(resp.Body).Decode(result); err != nil {
+					t.Fatalf("decode add notification response: %v", err)
+				}
+				if len(result.Errors) != 0 {
+					t.Errorf("%s: 通知を足せない: %s", content, describeGkillErrors(result.Errors))
+				}
+				return notification.ID
+			}
+			// waitDelivered は、配信済みの記録が書かれるまで待つ
+			waitDelivered := func(name string, id string) {
+				t.Helper()
+				for range 100 {
+					repositories, err := gkillAPI.GkillDAOManager.GetRepositories("admin", device)
+					if err != nil {
+						t.Fatal(err)
+					}
+					notification, err := repositories.NotificationReps.GetNotification(t.Context(), id, nil)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if notification != nil && notification.IsNotificated {
+						return
+					}
+					time.Sleep(100 * time.Millisecond)
+				}
+				t.Errorf("%s: 時刻を過ぎても配信されない", name)
+			}
+
+			waitDelivered("再読込の前", addNotification("再読込の前に足して、前に鳴る", 0))
+			waiting := addNotification("再読込の前に足して、後に鳴る", 5*time.Second)
+			for range 2 {
+				resp := postJSON(t, tsURL+"/api/reload_repositories", &req_res.ReloadRepositoriesRequest{SessionID: sessionID, LocaleName: "en"})
+				resp.Body.Close()
+			}
+			waitDelivered("再読込の前に足した通知", waiting)
+			waitDelivered("再読込の後に足した通知", addNotification("再読込の後に足す", 0))
+		})
+	}
 }

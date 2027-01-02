@@ -1498,25 +1498,40 @@ func (g *GkillDAOManager) GetNotificator(userID string, device string) (*GkillNo
 		return nil, err
 	}
 
+	registered := g.storeNotificator(userID, device, gkillNotificator)
+	if registered == gkillNotificator {
+		return gkillNotificator, nil
+	}
+	// 登録しなかったほうは閉じる。Close は定期更新の goroutine が抜けるまで待つので、stateMutex を放してから閉じる
+	if closeErr := gkillNotificator.Close(context.Background()); closeErr != nil {
+		slog.Log(context.Background(), gkill_log.Warn, "error at close unused notificator", "error", fmt.Sprintf("%q", closeErr))
+	}
+	if registered == nil {
+		return g.GetNotificator(userID, device)
+	}
+	return registered, nil
+}
+
+// storeNotificator は通知を登録し、登録されている通知を返す。並行して先に登録されていたら、そちらを返す。
+// 作っている間に DB が閉じられていたら、閉じた DB を使う通知になるので、登録せずに nil を返す（呼び出し元が作り直す）。
+func (g *GkillDAOManager) storeNotificator(userID string, device string, notificator *GkillNotificator) *GkillNotificator {
 	g.stateMutex.Lock()
+	defer g.stateMutex.Unlock()
+
+	if existing, exist := g.gkillNotificators[userID][device]; exist {
+		return existing
+	}
+	if g.gkillRepositories[userID][device] != notificator.gkillReps {
+		return nil
+	}
 	if g.gkillNotificators == nil {
 		g.gkillNotificators = map[string]map[string]*GkillNotificator{}
 	}
 	if _, exist := g.gkillNotificators[userID]; !exist {
 		g.gkillNotificators[userID] = map[string]*GkillNotificator{}
 	}
-	// 並行して先に作られていたらそちらを使い、自分が作ったほうは閉じる。
-	// Close は定期更新の goroutine が抜けるまで待つので、stateMutex を放してから閉じる
-	if existing, exist := g.gkillNotificators[userID][device]; exist {
-		g.stateMutex.Unlock()
-		if closeErr := gkillNotificator.Close(context.Background()); closeErr != nil {
-			slog.Log(context.Background(), gkill_log.Warn, "error at close duplicated notificator", "error", fmt.Sprintf("%q", closeErr))
-		}
-		return existing, nil
-	}
-	g.gkillNotificators[userID][device] = gkillNotificator
-	g.stateMutex.Unlock()
-	return gkillNotificator, nil
+	g.gkillNotificators[userID][device] = notificator
+	return notificator
 }
 
 // lookupNotificator は構築済みNotificatorがあれば返す。
@@ -1648,6 +1663,9 @@ func (g *GkillDAOManager) SetSkipIDF(skip bool) {
 // **閉じ終えるまで initializingMutex を持ち、同じ利用者の組み立て（GetRepositories）を待たせる。** メモリ上のキャッシュ DB は
 // 利用者の ID で名前が決まり、プロセスの中で共有されるので、閉じている途中に組み立て直すと、閉じる側が、新しく組み立てた側の表を消す。
 // ロックを取る順番は GetRepositories と同じ（initializingMutex → stateMutex）。
+//
+// 通知も一緒に閉じる。残すと、閉じた DB を使い続け、時刻を過ぎても送られず、通知を足す操作もエラーになる。
+// 次の GetRepositories が、開き直した DB で作り直す（30分前までの、まだ送っていない通知も読み直す）。
 func (g *GkillDAOManager) CloseUserRepositories(userID string, device string) (bool, error) {
 	ctx := context.TODO()
 
@@ -1662,6 +1680,7 @@ func (g *GkillDAOManager) CloseUserRepositories(userID string, device string) (b
 	g.stateMutex.Lock()
 	repsInDevices, exist := g.gkillRepositories[userID]
 	var repositories *reps.GkillRepositories
+	var notificator *GkillNotificator
 	if exist {
 		repositories, exist = repsInDevices[device]
 	}
@@ -1676,6 +1695,8 @@ func (g *GkillDAOManager) CloseUserRepositories(userID string, device string) (b
 		if len(g.gkillRepositories[userID]) == 0 {
 			delete(g.gkillRepositories, userID)
 		}
+		notificator = g.gkillNotificators[userID][device]
+		delete(g.gkillNotificators[userID], device)
 	}
 	g.stateMutex.Unlock()
 
@@ -1692,6 +1713,13 @@ func (g *GkillDAOManager) CloseUserRepositories(userID string, device string) (b
 	// その GetPath("") は ID 検索になって必ず失敗した。キャッシュONが本番のデフォルトなので、
 	// reload_repositories と close_database 付きのログアウトが毎回ここで止まっていた。
 	g.unregisterWatchFileReps(ctx, repositories, userID)
+
+	// 通知は DB より先に閉じる。定期更新が抜けるのを待つので、stateMutex を放してから閉じる
+	if notificator != nil {
+		if err := notificator.Close(ctx); err != nil {
+			slog.Log(ctx, gkill_log.Warn, "error at close notificator", "error", fmt.Sprintf("%q", err))
+		}
+	}
 
 	// 全Repを閉じる
 	if err := repositories.Close(ctx); err != nil {

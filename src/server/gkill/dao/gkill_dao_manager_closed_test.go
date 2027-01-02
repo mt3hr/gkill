@@ -198,6 +198,57 @@ func TestGetRepositoriesWaitsForUserRepositoriesBeingClosed(t *testing.T) {
 	}
 }
 
+// DB を閉じたら通知も閉じ、次は、開き直した DB を使う通知を作ること。
+func TestNotificatorUsesReopenedRepositories(t *testing.T) {
+	manager, _, userID, device, _ := setupWatchTargetRepsTest(t, true, false)
+	first, err := manager.GetNotificator(userID, device)
+	if err != nil {
+		t.Fatalf("GetNotificator failed: %v", err)
+	}
+	if _, err := manager.CloseUserRepositories(userID, device); err != nil {
+		t.Fatalf("CloseUserRepositories failed: %v", err)
+	}
+	if first.notificationServiceCtx.Err() == nil {
+		t.Error("DB を閉じた後も、前の通知の定期更新が動いている")
+	}
+	if _, isLoaded := manager.lookupNotificator(userID, device); isLoaded {
+		t.Error("DB を閉じた後も、前の通知が登録されている")
+	}
+
+	repositories, err := manager.GetRepositories(userID, device)
+	if err != nil {
+		t.Fatalf("GetRepositories failed: %v", err)
+	}
+	second, isLoaded := manager.lookupNotificator(userID, device)
+	if !isLoaded || second == first || second.gkillReps != repositories {
+		t.Errorf("開き直した DB を使う通知になっていない: 登録 = %v 前と同じ = %v", isLoaded, second == first)
+	}
+}
+
+// 通知を作っている間に DB が閉じられたら、閉じた DB を使う通知を登録しないこと。
+func TestNotificatorOfClosedRepositoriesIsNotStored(t *testing.T) {
+	manager, _, userID, device, _ := setupWatchTargetRepsTest(t, true, false)
+	repositories, err := manager.GetRepositories(userID, device)
+	if err != nil {
+		t.Fatalf("GetRepositories failed: %v", err)
+	}
+	late, err := NewGkillNotificator(t.Context(), manager, repositories)
+	if err != nil {
+		t.Fatalf("NewGkillNotificator failed: %v", err)
+	}
+	defer func() { _ = late.Close(context.Background()) }()
+
+	if registered := manager.storeNotificator(userID, device, late); registered == nil || registered == late {
+		t.Errorf("先に登録された通知が返らない: %p", registered)
+	}
+	if _, err := manager.CloseUserRepositories(userID, device); err != nil {
+		t.Fatalf("CloseUserRepositories failed: %v", err)
+	}
+	if registered := manager.storeNotificator(userID, device, late); registered != nil {
+		t.Error("閉じた DB を使う通知を登録した")
+	}
+}
+
 // Close は配信を始めた通知を待たない。配信の続きは、閉じた DAO からエラーを受け取って終わる（nil を参照しない）。
 func TestNotificationBeingDeliveredSurvivesClose(t *testing.T) {
 	manager, _, userID, device, _ := setupWatchTargetRepsTest(t, true, false)
