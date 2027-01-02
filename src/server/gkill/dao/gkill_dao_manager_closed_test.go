@@ -18,8 +18,8 @@ import (
 	"time"
 
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
-	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps/rep_cache_updater"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
 )
 
 // closingFileRepWatcher は、DB を組み立てている途中、closeAt 件目の監視の登録で onClose を呼ぶ。
