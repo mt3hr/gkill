@@ -57,7 +57,7 @@ func TestSharedAndExportedTimeIs_OnlyMatched(t *testing.T) {
 		// 画面で足した条件には、今の期間もコピーされる
 		"期間のある Not で除く": `{"tags": null, "reps": null, "and": [{"tags": null, "reps": null, "hide_tags": ["TagHidden"], ` + period + `}, {"not": true, "tags": ["TagB"], "reps": null, ` + period + `}]}`,
 		// 20日の条件だけが選んでいるタグは、2日の記録には効かない
-		"期間ごとに違うタグ": `{"tags": null, "reps": null, "or": [{` + tags + `, ` + period + `}, {"tags": ["TagA", "TagB", "TagHidden"], "reps": null, ` + periodField(positionAt(20, 0, 0), positionAt(20, 23, 59)) + `}]}`,
+		"期間ごとに違うタグ":  `{"tags": null, "reps": null, "or": [{` + tags + `, ` + period + `}, {"tags": ["TagA", "TagB", "TagHidden"], "reps": null, ` + periodField(positionAt(20, 0, 0), positionAt(20, 23, 59)) + `}]}`,
 		"時間帯だけの Not": `{"tags": null, "reps": null, "and": [{` + tags + `, ` + period + `}, {"not": true, "tags": null, "reps": null, "period_of_time_start_time_second": 0, "period_of_time_end_time_second": 3600}]}`,
 	} {
 		check := func(t *testing.T, body string, titles []string) {
