@@ -154,9 +154,10 @@ func findFileRepNameToStore(ctx context.Context, repositories *reps.GkillReposit
 	}
 
 	// 以前のバージョンで編集して、ファイルの場所を失った記録を直す。記録と同じ rep にあることになっているのに
-	// ファイルが無いときだけ、ほかの rep にある同じ名前のファイルを指すバージョンを使う
+	// ファイルが無いときだけ、ほかの rep にある同じ名前のファイルを指すバージョンを使う。
+	// 古いものから探す。取り込んだときのバージョンは必ず正しく、途中のバージョンは同じ理由で違う rep を指していることがある
 	if base.TargetRepName == base.RepName && !isExistingFile(base.ContentPath) {
-		for _, version := range newestFirst {
+		for _, version := range slices.Backward(newestFirst) {
 			if version.TargetFile == base.TargetFile && version.TargetRepName != base.TargetRepName && isExistingFile(version.ContentPath) {
 				return version.TargetRepName, nil
 			}

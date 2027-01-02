@@ -319,36 +319,38 @@ func (g *GkillRepositories) findIDFContentDir(ctx context.Context, repName strin
 	return "", false, nil
 }
 
-// FindUnloadedIDFFileRepNameは、書き込み先のrepに入っているバージョンが、読み込んでいないrepのファイルを指しているときに、
+// FindUnloadedIDFFileRepNameは、バージョンが、読み込んでいないrepのファイルを指しているときに、
 // DBに保存されているそのrepの名前を返します。指していなければ空文字です。
 //
 // 読み取りの結果（TargetRepName）は、読み込んでいないrepを「記録と同じrepにある」と読み替えます。それをそのまま保存すると、
 // 外付けドライブを外している間に編集しただけで、ファイルの場所を失います。一時テーブルの仮の名前は、場所を表さないので返しません。
+//
+// 調べるのは、そのバージョンの入っているrepです。書き込み先とは限りません（書き込み先を変えた後や、ほかの端末で編集して同期した後）。
 func (g *GkillRepositories) FindUnloadedIDFFileRepName(ctx context.Context, version IDFKyou) (string, error) {
-	if g.WriteIDFKyouRep == nil {
+	if version.TargetRepName != version.RepName {
 		return "", nil
 	}
-	writeRepName, err := g.WriteIDFKyouRep.GetRepName(ctx)
+	idfReps, err := g.IDFKyouReps.UnWrapTyped()
 	if err != nil {
-		return "", fmt.Errorf("error at get rep name: %w", err)
+		return "", fmt.Errorf("error at unwrap idf kyou reps: %w", err)
 	}
-	if version.RepName != writeRepName || version.TargetRepName != writeRepName {
-		return "", nil
-	}
-	writeReps, err := g.WriteIDFKyouRep.UnWrapTyped()
-	if err != nil {
-		return "", fmt.Errorf("error at unwrap write idf kyou rep: %w", err)
-	}
-	for _, writeRep := range writeReps {
-		rep, ok := writeRep.(*idfKyouRepositorySQLite3Impl)
+	for _, idfRep := range idfReps {
+		rep, ok := idfRep.(*idfKyouRepositorySQLite3Impl)
 		if !ok {
+			continue
+		}
+		repName, err := rep.GetRepName(ctx)
+		if err != nil {
+			return "", fmt.Errorf("error at get rep name: %w", err)
+		}
+		if repName != version.RepName {
 			continue
 		}
 		name, err := rep.storedTargetRepNameOf(ctx, version.ID, version.UpdateTime)
 		if err != nil {
 			return "", err
 		}
-		if name != "" && name != "." && name != writeRepName && name != idfTempRepName {
+		if name != "" && name != "." && name != repName && name != idfTempRepName {
 			return name, nil
 		}
 	}

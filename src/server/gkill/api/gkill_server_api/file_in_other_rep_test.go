@@ -55,38 +55,71 @@ func newOtherRepFileServer(t *testing.T, cacheInMemory bool, files map[string][]
 	s.device = device
 	s.writeRepName = writableDirectoryRepName(t, s.tsURL, s.sessionID)
 
-	otherDir := filepath.Join(gkill_options.GkillHomeDir, "datas", otherFileRepName)
-	if err := os.MkdirAll(filepath.Join(otherDir, ".gkill"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	// 読み取り専用の rep は索引のファイルを作らないので、空のものを置いておく
-	emptyDB, err := sql.Open("sqlite", filepath.Join(otherDir, ".gkill", "gkill_id.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := emptyDB.Ping(); err != nil {
-		t.Fatal(err)
-	}
-	if err := emptyDB.Close(); err != nil {
-		t.Fatal(err)
-	}
-	for name, body := range files {
-		if err := os.WriteFile(filepath.Join(otherDir, name), body, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	s.otherRep = &user_config.Repository{
-		ID: GenerateNewID(), UserID: "admin", Device: device, Type: "directory", File: filepath.ToSlash(otherDir),
-		UseToWrite: false, IsExecuteIDFWhenReload: true, IsEnable: true,
-	}
-	if _, err := s.gkillAPI.GkillDAOManager.ConfigDAOs.RepositoryDAO.AddRepositories(t.Context(), []*user_config.Repository{s.otherRep}); err != nil {
-		t.Fatal(err)
-	}
-	s.reloadRepositories()
-	s.updateCache()
+	s.otherRep = s.addDirectoryRep(otherFileRepName, files)
 	// 取り込んだ記録の更新時刻より後から数える。同じ秒のバージョンは1つにまとまり、どちらが残るか決まらない
 	s.now = time.Now().Truncate(time.Second)
 	return s
+}
+
+// addDirectoryRep は、書き込み先ではない、ファイルの rep を足して読み込む。
+func (s *otherRepFileServer) addDirectoryRep(repName string, files map[string][]byte) *user_config.Repository {
+	s.t.Helper()
+	dir := filepath.Join(gkill_options.GkillHomeDir, "datas", repName)
+	if err := os.MkdirAll(filepath.Join(dir, ".gkill"), 0o755); err != nil {
+		s.t.Fatal(err)
+	}
+	// 読み取り専用の rep は索引のファイルを作らないので、空のものを置いておく
+	emptyDB, err := sql.Open("sqlite", filepath.Join(dir, ".gkill", "gkill_id.db"))
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	if err := emptyDB.Ping(); err != nil {
+		s.t.Fatal(err)
+	}
+	if err := emptyDB.Close(); err != nil {
+		s.t.Fatal(err)
+	}
+	for name, body := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), body, 0o600); err != nil {
+			s.t.Fatal(err)
+		}
+	}
+	repository := &user_config.Repository{
+		ID: GenerateNewID(), UserID: "admin", Device: s.device, Type: "directory", File: filepath.ToSlash(dir),
+		UseToWrite: false, IsExecuteIDFWhenReload: true, IsEnable: true,
+	}
+	if _, err := s.gkillAPI.GkillDAOManager.ConfigDAOs.RepositoryDAO.AddRepositories(s.t.Context(), []*user_config.Repository{repository}); err != nil {
+		s.t.Fatal(err)
+	}
+	s.reloadRepositories()
+	s.updateCache()
+	return repository
+}
+
+// addVersionTo は、指定した rep に、最新のバージョンをコピーした新しいバージョンを足す。fileRepName はファイルのある rep。
+// 以前の書き込み先の rep や、ほかの端末から同期した rep に、新しいバージョンがある状態を作る。
+func (s *otherRepFileServer) addVersionTo(repName string, fileRepName string, id string) {
+	s.t.Helper()
+	version := s.histories(id)[0]
+	version.RepName, version.TargetRepName, version.UpdateTime = repName, fileRepName, s.nextTime()
+	idfReps, err := s.repositories().IDFKyouReps.UnWrapTyped()
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	for _, idfRep := range idfReps {
+		if name, err := idfRep.GetRepName(s.t.Context()); err != nil {
+			s.t.Fatal(err)
+		} else if name != repName {
+			continue
+		}
+		if err := idfRep.AddIDFKyouInfo(s.t.Context(), version); err != nil {
+			s.t.Fatal(err)
+		}
+		s.reloadRepositories()
+		s.updateCache()
+		return
+	}
+	s.t.Fatalf("rep %s を読み込んでいない", repName)
 }
 
 func (s *otherRepFileServer) updateCache() {
@@ -401,6 +434,47 @@ func TestEditWhileFileRepIsNotLoaded(t *testing.T) {
 			t.Errorf("保存したファイルの rep = %q, want %q", got, want)
 		}
 		s.assertOpensOriginal("rep を読み込み直した後", id)
+	})
+}
+
+// TestEditVersionInAnotherRepWhileFileRepIsNotLoaded は、最新のバージョンが書き込み先ではない rep にあるとき
+// （書き込み先を変えた後や、ほかの端末で編集して同期した後）も、読み込んでいないファイルの rep を失わないことを見る。
+func TestEditVersionInAnotherRepWhileFileRepIsNotLoaded(t *testing.T) {
+	forEachSaveMode(t, func(t *testing.T, cacheInMemory bool, inTx bool) {
+		const syncedRepName = "synced_dir"
+		s := newOtherRepFileServer(t, cacheInMemory, map[string][]byte{"note.txt": []byte(originalFileBody)})
+		id := s.fileID("note.txt")
+		s.addDirectoryRep(syncedRepName, nil)
+		s.addVersionTo(syncedRepName, otherFileRepName, id)
+
+		s.setOtherRepEnabled(false)
+		s.edit(id, inTx)
+		s.setOtherRepEnabled(true)
+
+		if got, want := s.storedFileReps(id), []string{otherFileRepName}; !slices.Equal(got, want) {
+			t.Errorf("保存したファイルの rep = %q, want %q", got, want)
+		}
+		s.assertOpensOriginal("rep を読み込み直した後", id)
+	})
+}
+
+// TestRecoverFileRecordUsesImportedVersion は、場所を失った記録を直すとき、途中のバージョンが指す、同じ名前の別のファイルではなく、
+// 取り込んだときのファイルを選ぶことを見る。途中のバージョンは、以前の gkill の編集で、違う rep を指していることがある。
+func TestRecoverFileRecordUsesImportedVersion(t *testing.T) {
+	forEachSaveMode(t, func(t *testing.T, cacheInMemory bool, inTx bool) {
+		const syncedRepName = "synced_dir"
+		s := newOtherRepFileServer(t, cacheInMemory, map[string][]byte{"note.txt": []byte(originalFileBody)})
+		id := s.fileID("note.txt")
+		s.addDirectoryRep(syncedRepName, nil)
+		s.addVersionTo(syncedRepName, syncedRepName, id)
+		path := filepath.Join(gkill_options.GkillHomeDir, "datas", syncedRepName, "note.txt")
+		if err := os.WriteFile(path, []byte(sameNameOtherBody), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		s.addVersionTo(s.writeRepName, s.writeRepName, id)
+
+		s.edit(id, inTx)
+		s.assertOpensOriginal("もう一度編集した後", id)
 	})
 }
 
