@@ -15,13 +15,13 @@ import (
 // 消えると出力先で列を探せず、2列以上の出力では全列が先頭列に一致する
 // （例外もエラーも出ないので、1列で試しているうちは露見しない）。
 //
-// 収集には型に変換した Query を使い、埋め込みには Raw をそのまま使う。
+// 収集には型に変換した Query を使い、埋め込みには Raw を使う（渡した相手に見せないものは、埋め込む側が JSON のまま除く）。
 // こうすると、収集の途中で Query を触っても埋め込みには影響しない
 // （埋め込んだ条件がサイドバーの生成する条件と食い違うと、その列が空になる）。
 type ExportKyouHTMLColumn struct {
 	// Query は収集に使う検索条件。列の条件は語へ分ける前のものなので、読むときに分ける。
 	Query find.FindQuery
-	// Raw はクライアントが送ってきた JSON そのまま。埋め込むのはこちら。
+	// Raw はクライアントが送ってきた JSON そのまま。埋め込む条件は、これを元に作る。
 	Raw json.RawMessage
 }
 
@@ -44,7 +44,8 @@ func (c ExportKyouHTMLColumn) MarshalJSON() ([]byte, error) {
 	return json.Marshal(&c.Query)
 }
 
-// BakedQueryJSON は出力 HTML へ埋め込む列の条件を返す。
+// BakedQueryJSON は、出力 HTML へ埋め込む列の条件の元になる JSON を返す。
+// 使っていない検索語などが入ったままなので、このまま埋め込まないこと（buildExportPayload が除く）。
 func (c ExportKyouHTMLColumn) BakedQueryJSON() (json.RawMessage, error) {
 	baked, err := c.MarshalJSON()
 	if err != nil {

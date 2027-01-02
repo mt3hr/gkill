@@ -301,14 +301,20 @@ func (g *GkillServerAPI) buildExportPayload(ctx context.Context, request *req_re
 		for _, kyou := range bundle.Kyous {
 			kyouRefs = append(kyouRefs, exportedKyouRef{ID: kyou.ID, DataType: kyou.DataType})
 		}
-		// 埋め込むのは**送られてきた JSON そのまま**。型に変換すると query_id が消える
+		// 埋め込むのは、送られてきた JSON から、渡した相手に見せないものを除いたもの。型に変換すると query_id が消えるので、
+		// JSON のまま書き換える。収集には元の条件を使い終えている
 		bakedQuery, err := column.BakedQueryJSON()
 		if err != nil {
 			return nil, bundleError(ctx, request.LocaleName, message.ExportKyouHTMLRenderError,
 				"FAILED_EXPORT_KYOU_HTML_MESSAGE", "error at bake export column query", err)
 		}
+		// サイドバーを含めないときも行う（画面に出なくても、ファイルの中には残る）
+		bakedQuery, err = removeExportUnusedKeywords(bakedQuery)
+		if err != nil {
+			return nil, bundleError(ctx, request.LocaleName, message.ExportKyouHTMLRenderError,
+				"FAILED_EXPORT_KYOU_HTML_MESSAGE", "error at remove unused keywords from export column query", err)
+		}
 		if !request.IncludeAttachedTags {
-			// 収集には元の条件を使い終えている。外すのは埋め込むほうだけ
 			bakedQuery, err = removeExportTagNames(bakedQuery)
 			if err != nil {
 				return nil, bundleError(ctx, request.LocaleName, message.ExportKyouHTMLRenderError,

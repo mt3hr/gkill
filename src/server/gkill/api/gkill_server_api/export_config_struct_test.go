@@ -427,3 +427,41 @@ func TestRemoveExportTagNames(t *testing.T) {
 		t.Errorf("タグの条件が違う\n got: %#v\nwant: %#v", got, want)
 	}
 }
+
+// 使っていない検索語の文字が、埋め込む条件から消えること。
+// 「ワード」「状況」のチェックを外しても、画面は付け直したときに戻せるように文字を持ち続けるので、
+// そのまま埋め込むと、渡した相手にファイルの中を読まれる。
+func TestRemoveExportUnusedKeywords(t *testing.T) {
+	removed, err := removeExportUnusedKeywords(json.RawMessage(`{
+		"query_id": "q1", "map_latitude": 35.1234, "map_radius": 12345678901234567890,
+		"keywords": "himitsu", "words": null, "not_words": null, "semantic_text": null, "similar_kyou_id": "kyou-1",
+		"timeis_keywords": "himitsu", "timeis_words": null, "timeis_not_words": null, "timeis_tags": ["TagA"],
+		"and": [
+			{"query_id": "words", "keywords": "tsukau1", "words": [], "timeis_keywords": "himitsu"},
+			{"query_id": "not-words", "keywords": "tsukau2", "words": null, "not_words": []},
+			{"query_id": "semantic", "keywords": "tsukau3", "semantic_text": "tsukau3"},
+			{"query_id": "timeis", "keywords": "himitsu", "timeis_keywords": "tsukau4", "timeis_words": []},
+			{"query_id": "group", "keywords": "himitsu", "not": true, "or": [
+				{"query_id": "timeis-not-words", "keywords": "himitsu", "timeis_keywords": "tsukau5", "timeis_not_words": []},
+				{"query_id": "no-keywords"}
+			]}
+		]
+	}`))
+	if err != nil {
+		t.Fatalf("removeExportUnusedKeywords failed: %v", err)
+	}
+	if strings.Contains(string(removed), "himitsu") {
+		t.Errorf("使っていない語が残っている: %s", removed)
+	}
+	for _, used := range []string{"tsukau1", "tsukau2", "tsukau3", "tsukau4", "tsukau5"} {
+		if !strings.Contains(string(removed), used) {
+			t.Errorf("使っている語 %s まで消えた: %s", used, removed)
+		}
+	}
+	// 語のほかは変えない（項目も増やさない）
+	for _, kept := range []string{`"map_latitude":35.1234`, `"map_radius":12345678901234567890`, `"timeis_tags":["TagA"]`, `"words":[]`, `{"query_id":"no-keywords"}`} {
+		if !strings.Contains(string(removed), kept) {
+			t.Errorf("%s が変わっている: %s", kept, removed)
+		}
+	}
+}

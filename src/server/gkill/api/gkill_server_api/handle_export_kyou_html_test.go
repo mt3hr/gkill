@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/user_config"
 )
 
 // 出力 HTML は gkill を持っていない相手へ渡すもの。
@@ -166,11 +168,115 @@ func TestHandleExportKyouHTML_AppliesKeywordsOfColumn(t *testing.T) {
 		t.Error("条件に合わない記録までファイルに入っている")
 	}
 
-	// 埋め込む条件は送られてきたまま（出力先の画面は keywords を入力欄に出す）
+	// 使っている語は送られてきたまま埋め込む（出力先の画面は keywords を入力欄に出す）
 	column := extractExportPayload(t, exportResp.HTML)["columns"].([]any)[0].(map[string]any)
 	baked := column["query"].(map[string]any)
 	if baked["keywords"] != "kyoyusuruwadai -jogai" || len(baked["words"].([]any)) != 0 {
 		t.Errorf("埋め込んだ条件が送ったものと違う: %+v", baked)
+	}
+}
+
+// unusedKeywordsQueryJSON は「ワード」と「状況」のチェックを外した列。画面は、付け直したときに戻せるように、文字を持ち続ける。
+const unusedKeywordsQueryJSON = `{"query_id":"column-1","keywords":"hazushitawaado","words":null,"not_words":null,"semantic_text":null,` +
+	`"timeis_keywords":"hazushitajoukyou","timeis_words":null,"timeis_not_words":null,` +
+	`"and":[{"query_id":"child-1","keywords":"hazushitakonojouken","words":null}]}`
+
+func unusedKeywordsColumn(t *testing.T) req_res.ExportKyouHTMLColumn {
+	t.Helper()
+	column := req_res.ExportKyouHTMLColumn{}
+	if err := json.Unmarshal([]byte(unusedKeywordsQueryJSON), &column); err != nil {
+		t.Fatalf("unmarshal export column: %v", err)
+	}
+	return column
+}
+
+// TestBuildExportPayload_RemovesUnusedKeywords は、チェックを外した語が埋め込みに入らないことを見る。
+// 出力用のひな形が無いビルドでも実行できるように、埋め込みの組み立てを直接呼ぶ。
+func TestBuildExportPayload_RemovesUnusedKeywords(t *testing.T) {
+	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
+	defer cleanup()
+	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", mcpTestPasswordHash)
+	kmemoID := addTestKmemo(t, tsURL, sessionID, "出力する記録")
+	device, err := gkillAPI.GetDevice()
+	if err != nil {
+		t.Fatalf("GetDevice failed: %v", err)
+	}
+
+	for _, includeTags := range []bool{true, false} {
+		for _, includeSidebar := range []bool{true, false} {
+			payload, gkillErr := gkillAPI.buildExportPayload(t.Context(), &req_res.ExportKyouHTMLRequest{
+				LocaleName:          "en",
+				Columns:             []req_res.ExportKyouHTMLColumn{unusedKeywordsColumn(t)},
+				IncludeAttachedTags: includeTags,
+				IncludeSidebar:      includeSidebar,
+				MediaMode:           req_res.ExportMediaModeNone,
+				OutputFormat:        req_res.ExportOutputFormatSingle,
+			}, "admin", device, &user_config.ApplicationConfig{}, nil)
+			if gkillErr != nil {
+				t.Fatalf("タグ=%v サイドバー=%v: 組み立てに失敗した: %+v", includeTags, includeSidebar, gkillErr)
+			}
+			encoded, err := json.Marshal(payload)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(string(encoded), "hazushita") {
+				t.Errorf("タグ=%v サイドバー=%v: チェックを外した語が残っている: %s", includeTags, includeSidebar, payload.Columns[0].Query)
+			}
+			if !strings.Contains(string(encoded), kmemoID) || !strings.Contains(string(payload.Columns[0].Query), `"query_id":"column-1"`) {
+				t.Errorf("タグ=%v サイドバー=%v: 記録か query_id が無い: %s", includeTags, includeSidebar, payload.Columns[0].Query)
+			}
+		}
+	}
+}
+
+// TestHandleExportKyouHTML_RemovesUnusedKeywords は、出来上がった HTML と ZIP の中身の全部に、
+// チェックを外した語が無いことを見る。
+func TestHandleExportKyouHTML_RemovesUnusedKeywords(t *testing.T) {
+	if _, err := readExportTemplate(); err != nil {
+		t.Skip("出力用のひな形が embed に無い（npm run prepare_install を通していないビルド）")
+	}
+	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
+	defer cleanup()
+	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", mcpTestPasswordHash)
+	addTestKmemo(t, tsURL, sessionID, "出力する記録")
+
+	for _, format := range []string{req_res.ExportOutputFormatSingle, req_res.ExportOutputFormatSidecar} {
+		exportResp := exportKyouHTML(t, tsURL, sessionID, func(req *req_res.ExportKyouHTMLRequest) {
+			req.Columns = []req_res.ExportKyouHTMLColumn{unusedKeywordsColumn(t)}
+			req.OutputFormat = format
+		})
+		if len(exportResp.Errors) != 0 {
+			t.Fatalf("%s: 出力に失敗した: %s", format, describeGkillErrors(exportResp.Errors))
+		}
+		contents := exportResp.HTML
+		if format == req_res.ExportOutputFormatSidecar {
+			zipBytes, err := base64.StdEncoding.DecodeString(exportResp.ZipBase64)
+			if err != nil {
+				t.Fatal(err)
+			}
+			reader, err := zip.NewReader(bytes.NewReader(zipBytes), int64(len(zipBytes)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, entry := range reader.File {
+				file, err := entry.Open()
+				if err != nil {
+					t.Fatal(err)
+				}
+				content, err := io.ReadAll(file)
+				_ = file.Close()
+				if err != nil {
+					t.Fatal(err)
+				}
+				contents += string(content)
+			}
+		}
+		if !strings.Contains(contents, "出力する記録") {
+			t.Errorf("%s: 記録が入っていない", format)
+		}
+		if strings.Contains(contents, "hazushita") {
+			t.Errorf("%s: チェックを外した語が残っている", format)
+		}
 	}
 }
 

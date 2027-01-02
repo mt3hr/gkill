@@ -2,7 +2,7 @@
 
 ## 概要
 
-ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、64 specファイル257テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
+ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、64 specファイル258テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
 
 ## E2E の書き方の規約
 
@@ -74,7 +74,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 
 ## テストファイル一覧
 
-### E2E テスト（64 specファイル, 257テスト宣言）
+### E2E テスト（64 specファイル, 258テスト宣言）
 
 #### ページ表示・ナビゲーション系（17ファイル）
 
@@ -89,7 +89,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/settings.spec.ts` | `/saihate` — 最果て。JS エラーが無いこと |
 | `src/client/__tests__/e2e/kyou-list.spec.ts` | `/kyou` — レコード一覧 |
 | `src/client/__tests__/e2e/share-page.spec.ts` | `/shared_page` — 不正な共有IDでエラーが表示され、読み込み中のまま止まらないこと（返る内容をすべて確かめるのはGo側 handle_get_shared_kyous_test.go） |
-| `src/client/__tests__/e2e/kyou-export-html.spec.ts` | 「HTML で出力」。出来上がった HTML そのものを見る（**読み込み時に gkill を取りに行く形が残っていないこと**・通信を全部止めても `file://` で画面が出て読み込み中のまま固まらないこと・読み込めない画像が無いこと）。組み立ての中身と不正オプションの拒否は Go 側 handle_export_kyou_html_test.go / export_html_render_test.go が見る。テスト用の gkill_server が出力の API を持たないビルドでは飛ばす。サイドバーでタグ・期間を変えたときに残る記録と、「タグ」を含めない出力でタグの節が出ないことも見る（テンプレートに架空の記録を差し込む `exported-html-fixture.ts` を使い、共有のホームに記録を作らない） |
+| `src/client/__tests__/e2e/kyou-export-html.spec.ts` | 「HTML で出力」。出来上がった HTML そのものを見る（**読み込み時に gkill を取りに行く形が残っていないこと**・通信を全部止めても `file://` で画面が出て読み込み中のまま固まらないこと・読み込めない画像が無いこと・チェックを外した検索語が残っていないこと）。組み立ての中身と不正オプションの拒否は Go 側 handle_export_kyou_html_test.go / export_html_render_test.go が見る。テスト用の gkill_server が出力の API を持たないビルドでは飛ばす。サイドバーでタグ・期間を変えたときに残る記録と、「タグ」を含めない出力でタグの節が出ないことも見る（テンプレートに架空の記録を差し込む `exported-html-fixture.ts` を使い、共有のホームに記録を作らない） |
 | `src/client/__tests__/e2e/mi-export-html.spec.ts` | タスク画面（mi）の「HTML で出力」。**埋め込みデータのフラグで mi として開けること**（`"screen":"mi"` が入る・`file://` で開いて `.mi_view_wrap` とボードの見出しが出る・読み込み中のまま止まらない・通信を一本もしない）。フラグが抜けると rykv として開き、例外もエラーも出ない。どの画面でも同じ決まりは kyou-export-html.spec.ts が確かめる。サイドバーでタグ・チェック状態・期間を変え、戻したときに残るタスクも見る（開いた直後は判定を通らず、欠けたデータがあっても正しく見えるため） |
 | `src/client/__tests__/e2e/shared-mi.spec.ts` | `/shared_mi` — 旧URL。ルータの redirect で `/shared_page` へ引き継がれること（コンポーネントは無い。setup から `router.replace` すると初回ナビゲーションが完了しなくなる）。共有したタスク画面のカレンダーで予定の無い先の日を押してもエラーを出さないこと、「タスク時間のみ」の共有では「予定あり」と日時だけが見え、題名が応答にも入らないこと |
 | `src/client/__tests__/e2e/register-first-account.spec.ts` | `/register_first_account` — 初回アカウント登録 |

@@ -44,7 +44,8 @@ type exportedKyouRef struct {
 //
 // 記録の本体は kyou_refs の参照で持つ（列をまたいで同じ記録が出るのは普通で、
 // 列ごとに本体を持つと素直に膨らむ）。
-// Query は**クライアントが送ってきた JSON そのまま**（req_res.ExportKyouHTMLColumn.Raw）。
+// Query はクライアントが送ってきた JSON（req_res.ExportKyouHTMLColumn.Raw）から、渡した相手に見せないもの
+// （使っていない検索語と、タグを含めない出力ではタグの条件）だけを除いたもの。
 // find.FindQuery の型に変換して再 marshal すると query_id などが消え、
 // 出力先が列を引けなくなる（2列以上で全列が先頭列に一致する）。
 type exportedColumn struct {

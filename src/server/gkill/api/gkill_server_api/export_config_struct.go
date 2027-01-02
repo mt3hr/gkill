@@ -160,12 +160,55 @@ func exportNamesInCombination(query *find.FindQuery, namesOf func(*find.FindQuer
 // removeExportTagNames は、埋め込む列の条件からタグの条件を外す。タグを含めずに出力するときに使う。
 //
 // 記録側にタグが無いので、残すと出力先でどの記録も条件に合わなくなる。タグ名も渡した相手に読まれる。
-// find.FindQuery には変換しない（query_id など、画面だけの項目が消える）。
 //
 // ふつうの条件は null（絞らない）、Not で裏返る条件は空の配列（どれにも合わない → 裏返すと全部残る）にする。
 // 裏返る条件まで null にすると、「タグAではない」が「どれにも合わない」に変わって0件になる。
 // クライアントの without_tag_conditions（find-query-tree.ts）と同じ決まり。
 func removeExportTagNames(raw json.RawMessage) (json.RawMessage, error) {
+	return rewriteExportQuery(raw, func(condition map[string]any, isNegated bool) {
+		// 項目が無いときは、クライアントが空の配列（0件）として読む
+		tags, hasTags := condition["tags"]
+		if isNegated && (!hasTags || tags != nil) {
+			condition["tags"] = []any{}
+		} else {
+			condition["tags"] = nil
+		}
+		condition["hide_tags"] = []any{}
+		condition["timeis_tags"] = nil
+	})
+}
+
+// removeExportUnusedKeywords は、埋め込む列の条件から、使っていない検索語の文字を消す。
+//
+// 「ワード」「状況」のチェックを外しても、画面は付け直したときに戻せるように keywords / timeis_keywords を持ち続ける。
+// そのまま埋め込むと、渡した相手にファイルの中を読まれる。
+//
+// 使っているかは null かどうかだけで決める（空の配列は「使っている」）。使っている語は残す ——
+// 出力先のサイドバーは、この文字から条件を作り直す。
+func removeExportUnusedKeywords(raw json.RawMessage) (json.RawMessage, error) {
+	return rewriteExportQuery(raw, func(condition map[string]any, _ bool) {
+		for _, group := range []struct {
+			keywords string
+			usedBy   []string
+		}{
+			{"keywords", []string{"words", "not_words", "semantic_text"}},
+			{"timeis_keywords", []string{"timeis_words", "timeis_not_words"}},
+		} {
+			if _, exist := condition[group.keywords]; !exist {
+				continue
+			}
+			if !slices.ContainsFunc(group.usedBy, func(key string) bool { return condition[key] != nil }) {
+				condition[group.keywords] = ""
+			}
+		}
+	})
+}
+
+// rewriteExportQuery は、埋め込む列の条件を JSON のまま書き換える。rewrite は、組み合わせた条件（and / or）の中も含めて、
+// 条件1つにつき1回呼ばれる。isNegated は、外側の Not も数えて、その条件が裏返るか。
+//
+// find.FindQuery には変換しない（query_id など、画面だけの項目が消える）。
+func rewriteExportQuery(raw json.RawMessage, rewrite func(condition map[string]any, isNegated bool)) (json.RawMessage, error) {
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	// 数値を float64 に丸めない
 	decoder.UseNumber()
@@ -173,34 +216,25 @@ func removeExportTagNames(raw json.RawMessage) (json.RawMessage, error) {
 	if err := decoder.Decode(&query); err != nil {
 		return nil, fmt.Errorf("error at parse export column query: %w", err)
 	}
-	isNot, _ := query["not"].(bool)
-	clearExportTagConditions(query, isNot)
-	removed, err := json.Marshal(query)
+	rewriteExportCondition(query, false, rewrite)
+	rewritten, err := json.Marshal(query)
 	if err != nil {
 		return nil, fmt.Errorf("error at marshal export column query: %w", err)
 	}
-	return json.RawMessage(removed), nil
+	return json.RawMessage(rewritten), nil
 }
 
-func clearExportTagConditions(query map[string]any, isNegated bool) {
-	// 項目が無いときは、クライアントが空の配列（0件）として読む
-	tags, hasTags := query["tags"]
-	if isNegated && (!hasTags || tags != nil) {
-		query["tags"] = []any{}
-	} else {
-		query["tags"] = nil
+func rewriteExportCondition(condition map[string]any, isNegated bool, rewrite func(condition map[string]any, isNegated bool)) {
+	if isNot, _ := condition["not"].(bool); isNot {
+		isNegated = !isNegated
 	}
-	query["hide_tags"] = []any{}
-	query["timeis_tags"] = nil
+	rewrite(condition, isNegated)
 	for _, key := range []string{"and", "or"} {
-		children, _ := query[key].([]any)
+		children, _ := condition[key].([]any)
 		for _, child := range children {
-			condition, ok := child.(map[string]any)
-			if !ok {
-				continue
+			if childCondition, ok := child.(map[string]any); ok {
+				rewriteExportCondition(childCondition, isNegated, rewrite)
 			}
-			isNot, _ := condition["not"].(bool)
-			clearExportTagConditions(condition, isNegated != isNot)
 		}
 	}
 }

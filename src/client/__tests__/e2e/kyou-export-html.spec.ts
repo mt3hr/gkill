@@ -80,6 +80,24 @@ test.describe('HTML export', () => {
   // 出力 1 回で数十秒かかることがある（上記 post_export のコメント）
   test.setTimeout(180000)
 
+  test('チェックを外した検索語は、出力した HTML のどこにも残らない', async ({ page }) => {
+    await loginAsAdmin(page)
+    const unused_word = makeUniqueLabel('unusedword')
+    const unused_timeis_word = makeUniqueLabel('unusedtimeis')
+
+    const body = await post_export(page, export_request((request) => {
+      request.columns = [{
+        query_id: 'e2e-export-column',
+        keywords: unused_word, words: null, not_words: null, semantic_text: null,
+        timeis_keywords: unused_timeis_word, timeis_words: null, timeis_not_words: null,
+      }]
+    }))
+    const html = (body.html ?? '') as string
+    expect(html, '列の条件が埋め込まれていること').toContain('e2e-export-column')
+    expect(html.includes(unused_word), '「ワード」の語が残っている').toBe(false)
+    expect(html.includes(unused_timeis_word), '「状況」の語が残っている').toBe(false)
+  })
+
   test('出力した HTML は gkill を参照せず、file:// で通信0本のまま画面が出る', async ({ page }) => {
     await loginAsAdmin(page)
 
