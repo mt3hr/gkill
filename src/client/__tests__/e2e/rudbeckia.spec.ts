@@ -258,16 +258,14 @@ test.describe('ポート', () => {
     const label = makeUniqueLabel('ポート行スクロール')
     await addRecordFromFab(page, label)
 
-    // 行の中身は型ごとのビュー（kmemo-view.vue など）が描く v-card
-    const row_card = dialog.locator('.kyou_view_root .v-card').first()
+    // 行の中身は型ごとのビュー（kmemo-view.vue など）が描く v-card。
+    // 調べるのは、いま足した記録の行。最初に見えた行だと、足した記録が一覧に入るときに作り直されて、
+    // 画面から外れた要素の（空の）値を読むことがある。toHaveCSS は、作り直されても探し直す
+    const row_card = dialog.locator('.kyou_view_root').filter({ hasText: label }).locator('.v-card').first()
     await expect(row_card, '一覧に行が出ない').toBeVisible({ timeout: 60000 })
 
-    const overflow = await row_card.evaluate((el) => {
-      const style = getComputedStyle(el)
-      return { x: style.overflowX, y: style.overflowY }
-    })
-    expect(overflow.y, '行が縦スクロールできてしまっている').toBe('hidden')
-    expect(overflow.x, '行が横スクロールできてしまっている').toBe('hidden')
+    await expect(row_card, '行が縦スクロールできてしまっている').toHaveCSS('overflow-y', 'hidden')
+    await expect(row_card, '行が横スクロールできてしまっている').toHaveCSS('overflow-x', 'hidden')
   })
 
   /**
