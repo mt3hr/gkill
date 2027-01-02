@@ -1838,50 +1838,52 @@ func (f *FindFilter) filterPlayingTimeIsKyous(ctx context.Context, findCtx *Find
 	return nil, nil
 }
 
+// findTimeIs は「状況」の条件に合う打刻を選ぶ。期間の条件があれば、**期間に重なる打刻を全部**選ぶ。
+//
+// 期間は、記録を絞る条件であって、打刻の始まりや終わりを絞る条件ではない。打刻の検索に期間をそのまま渡すと、
+// 期間の中で始まるか終わる打刻だけが返り、期間の前から後まで続く打刻と、まだ終わっていない打刻が抜ける。
+// 抜けると「状況 X」で記録が出ず、「状況 X ではない」で除いたはずの記録と位置が残る（共有と HTML 出力では相手に渡る）。
 func (f *FindFilter) findTimeIs(ctx context.Context, findCtx *FindKyouContext) ([]*message.GkillError, error) {
-	if !findCtx.ParsedFindQuery.HasTimeIsFilter() {
+	query := findCtx.ParsedFindQuery
+	if !query.HasTimeIsFilter() {
 		return nil, nil
 	}
+	from, to := timeIsSearchPeriod(query)
 
-	// 対象TimeIs取得用検索クエリ
-	// （外側ゲートによりTimeIsWords/TimeIsNotWordsの少なくとも一方は非nilなので、
-	// 転記先のワードフィルタも必ず有効になる）
-	timeisFindKyouQuery := &find.FindQuery{
-		Words:             findCtx.ParsedFindQuery.TimeIsWords,
-		NotWords:          findCtx.ParsedFindQuery.TimeIsNotWords,
-		WordsAnd:          findCtx.ParsedFindQuery.TimeIsWordsAnd,
-		CalendarStartTime: findCtx.ParsedFindQuery.CalendarStartTime,
-		CalendarEndTime:   findCtx.ParsedFindQuery.CalendarEndTime,
-		IncludeEndTimeIs:  true,
-		// 編集前のタイトルでヒットしたり、旧バージョンの期間で絞り込んだりしないよう、
-		// IDごとの最新版のみを対象にする(findTags/findTextsGenericと同じ考慮)
-		OnlyLatestData: true,
+	allTimeIss := []reps.TimeIs{}
+	var err error
+	if len(query.TimeIsWords)+len(query.TimeIsNotWords) == 0 && query.HasCalendarFilter() {
+		// 語が無いと全部の打刻が対象になるので、期間に重なるものだけを読む。
+		// 付いたテキストで探す打刻も、語が無ければ無い（findTimeIsTexts）
+		allTimeIss, err = findCtx.Repositories.TimeIsReps.FindLatestTimeIsOverlapping(ctx, from, to)
+	} else {
+		// 期間は渡さず、語だけで探す。
+		// 編集前のタイトルで見つけないよう、IDごとの最新版だけを対象にする(findTags/findTextsGenericと同じ考慮)
+		timeisFindKyouQuery := &find.FindQuery{
+			Words:          query.TimeIsWords,
+			NotWords:       query.TimeIsNotWords,
+			WordsAnd:       query.TimeIsWordsAnd,
+			OnlyLatestData: true,
+		}
+		allTimeIss, err = collectFromRepos([]reps.TimeIsRepository(findCtx.Repositories.TimeIsReps), func(rep reps.TimeIsRepository) ([]reps.TimeIs, error) {
+			return rep.FindTimeIs(ctx, timeisFindKyouQuery)
+		})
 	}
-
-	// text検索用クエリ
-	targetIDs := []string{}
-	for _, text := range findCtx.MatchTimeIsTexts {
-		targetIDs = append(targetIDs, text.TargetID)
-	}
-	matchTextFindByIDQuery := &find.FindQuery{
-		IDs:            targetIDs,
-		OnlyLatestData: true,
-	}
-
-	allTimeIss, err := collectFromRepos([]reps.TimeIsRepository(findCtx.Repositories.TimeIsReps), func(rep reps.TimeIsRepository) ([]reps.TimeIs, error) {
-		return rep.FindTimeIs(ctx, timeisFindKyouQuery)
-	})
 	if err != nil {
 		return nil, fmt.Errorf("error at find timeiss: %w", err)
 	}
 
 	// 本文ヒット由来のID検索は、leaf rep を直接呼び出さず、まとめ役の repositories を通す。
 	// IDリストはヒット数ぶん膨らみ、leaf の FindTimeIs はIDを分割しないので、
-	// TimeIs の2つの data_type（開始・終了）ぶんのバインド変数が上限(SQLITE_MAX_VARIABLE_NUMBER)を超えると
-	// 検索が丸ごとエラーになる。集約の TimeIsReps.FindTimeIs は findChunkedByIDs で分割する。
-	// findTimeIs はリクエスト本流(find_filter.go:195)から呼ばれ threads.Go の入れ子にならない。
+	// バインド変数が上限(SQLITE_MAX_VARIABLE_NUMBER)を超えると検索が丸ごとエラーになる。
+	// 集約の TimeIsReps.FindTimeIs は findChunkedByIDs で分割する。
+	// findTimeIs はリクエストの本流から呼ばれ、threads.Go の入れ子にならない。
+	targetIDs := []string{}
+	for _, text := range findCtx.MatchTimeIsTexts {
+		targetIDs = append(targetIDs, text.TargetID)
+	}
 	if len(targetIDs) != 0 {
-		textMatchTimeiss, err := findCtx.Repositories.TimeIsReps.FindTimeIs(ctx, matchTextFindByIDQuery)
+		textMatchTimeiss, err := findCtx.Repositories.TimeIsReps.FindTimeIs(ctx, &find.FindQuery{IDs: targetIDs, OnlyLatestData: true})
 		if err != nil {
 			return nil, fmt.Errorf("error at find timeiss by text-matched ids: %w", err)
 		}
@@ -1896,17 +1898,24 @@ func (f *FindFilter) findTimeIs(ctx context.Context, findCtx *FindKyouContext) (
 		upsertIfNewer(findCtx.MatchTimeIssAtFindTimeIs, timeis.ID, timeis, func(t reps.TimeIs) time.Time { return t.UpdateTime })
 	}
 
-	deletedIDs := []string{}
-	for _, timeis := range findCtx.MatchTimeIssAtFindTimeIs {
-		if timeis.IsDeleted {
-			deletedIDs = append(deletedIDs, timeis.ID)
-		}
-	}
-	for _, deletedID := range deletedIDs {
-		delete(findCtx.MatchTimeIssAtFindTimeIs, deletedID)
-	}
+	// 期間に重なるかは、最新のバージョンを決めた後で見る。先に外すと、期間の外へ動かした打刻の、編集前のバージョンが残る
+	maps.DeleteFunc(findCtx.MatchTimeIssAtFindTimeIs, func(_ string, timeis reps.TimeIs) bool {
+		return timeis.IsDeleted || !timeis.Overlaps(from, to)
+	})
 
 	return nil, nil
+}
+
+// timeIsSearchPeriod は、打刻を探す期間（両端を含む）を返す。決めていない側は、どの打刻も外れない時刻にする。
+func timeIsSearchPeriod(query *find.FindQuery) (from time.Time, to time.Time) {
+	to = time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)
+	if query.CalendarStartTime != nil {
+		from = *query.CalendarStartTime
+	}
+	if query.CalendarEndTime != nil {
+		to = *query.CalendarEndTime
+	}
+	return from, to
 }
 
 // mapFilterGPSWindow は地図条件の判定で GPS の点を読む期間を決める。isAllDays なら全日を読む。

@@ -2,7 +2,8 @@ package reps
 
 // ある時刻や期間に動いていた打刻だけを読む処理。
 //
-// 記録に「その時刻に動いていた打刻」を付ける処理（MCP の記録取得・関連する記録）は、以前は毎回、
+// 使うのは、記録に「その時刻に動いていた打刻」を付ける処理（MCP の記録取得・関連する記録）と、語の無い「状況」の条件
+// （api/find_filter.go の findTimeIs）です。記録に付ける処理は、以前は毎回、
 // 全期間の打刻を開始と終了の2行ずつ読んでいた。使うのは、返す記録の時刻に重なる打刻だけなので、
 // 重なるものだけを SQL で選ぶ。返る打刻は変わらない。
 // 理由と数値は documents/adr/0131-read-only-needed-tag-columns-and-timeis-range.md。
@@ -29,9 +30,9 @@ type timeIsOverlapFinder interface {
 	findLatestTimeIsOverlapping(ctx context.Context, from time.Time, to time.Time) ([]TimeIs, error)
 }
 
-// timeIsOverlaps は、打刻が from から to まで（両端を含む）のどこかで動いていたかを返します。
-func timeIsOverlaps(timeis TimeIs, from time.Time, to time.Time) bool {
-	return !timeis.StartTime.After(to) && (timeis.EndTime == nil || !timeis.EndTime.Before(from))
+// Overlaps は、打刻が from から to まで（両端を含む）のどこかで動いていたかを返します。まだ終わっていない打刻は、終わりが無いものとして扱います。
+func (t TimeIs) Overlaps(from time.Time, to time.Time) bool {
+	return !t.StartTime.After(to) && (t.EndTime == nil || !t.EndTime.Before(from))
 }
 
 // FindLatestTimeIsOverlapping は、最新のバージョンが from から to まで（両端を含む）に重なる打刻を返します。
@@ -66,7 +67,7 @@ func (t TimeIsRepositories) FindLatestTimeIsOverlapping(ctx context.Context, fro
 			returned[timeis.ID] = struct{}{}
 		}
 		for id, timeis := range latest {
-			if _, exist := returned[id]; !exist && timeIsOverlaps(timeis, from, to) {
+			if _, exist := returned[id]; !exist && timeis.Overlaps(from, to) {
 				missingIDsByRep[i] = append(missingIDsByRep[i], id)
 				hasMissing = true
 			}
@@ -87,7 +88,7 @@ func (t TimeIsRepositories) FindLatestTimeIsOverlapping(ctx context.Context, fro
 
 	overlapping := []TimeIs{}
 	for _, timeis := range latest {
-		if timeIsOverlaps(timeis, from, to) {
+		if timeis.Overlaps(from, to) {
 			overlapping = append(overlapping, timeis)
 		}
 	}

@@ -49,8 +49,8 @@ type PositionFilter struct {
 // NewPositionFilter は、findQuery で位置情報の点を選ぶ PositionFilter を作る。
 //
 // ignoresCalendar が true なら、条件の期間を見ない（期間の外の日を地図で選んだとき。期間まで見ると必ず0点になる）。
-// 読む日や月に合わせて findQuery の期間を書き換えないこと。打刻は、始まりか終わりが条件の期間に入るものだけが見つかるので、
-// 何日も続く打刻の途中の日が0点になる。
+// 読む日や月に合わせて findQuery の期間を書き換えないこと。組み合わせた条件は1つずつ別の期間を持てるので、
+// 書き換えると、ほかの期間の条件まで、その日に合うことになる。
 //
 // 作れなければエラーを返す。絞らずに続けると、条件の外の位置が共有の相手に渡る。
 func (f *FindFilter) NewPositionFilter(ctx context.Context, repositories *reps.GkillRepositories, findQuery *find.FindQuery, ignoresCalendar bool) (*PositionFilter, error) {

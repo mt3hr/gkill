@@ -213,6 +213,8 @@ func TestHandleGetGPSLog_FindQuery(t *testing.T) {
 				{"状況と時間帯", positionQuery(allDays + "," + friendField + "," + noonField), nil, append([]string{"2 12:00", "2 12:20"}, noonOf(4)...)},
 				{"曜日（水曜）と時間帯", positionQuery(noonField + `, "period_of_time_week_of_days": [3]`), nil, noonOf(2)},
 				{"何日も続く打刻の途中の日", positionQuery(allDays + "," + friendField + "," + noonField), onDay(4), noonOf(4)},
+				{"期間の前から後まで続く打刻", positionQuery(periodField(positionAt(4, 12, 0), positionAt(4, 12, 20)) + "," + friendField), nil, []string{"4 12:00", "4 12:20"}},
+				{"期間の前から後まで続く打刻を除く", `{"and": [` + positionQuery(periodField(positionAt(4, 12, 0), positionAt(4, 12, 20))) + "," + positionQuery(`"not": true,`+periodField(positionAt(4, 12, 0), positionAt(4, 12, 20))+","+friendField) + `], "tags": null, "reps": null}`, nil, []string{}},
 				{"期間の外の日は0点", positionQuery(periodField(positionAt(1, 0, 0), positionAt(1, 23, 59)) + "," + noonField), onDay(4), []string{}},
 				{"期間を見ない指定なら、ほかの条件だけで絞る", positionQuery(periodField(positionAt(1, 0, 0), positionAt(1, 23, 59)) + "," + friendField + "," + noonField),
 					func(request *req_res.GetGPSLogRequest) { onDay(4)(request); request.IgnoresCalendar = true }, noonOf(4)},
@@ -347,6 +349,7 @@ func TestSharedAndExportedGPSLogs_OnlyMatched(t *testing.T) {
 		{"状況と時間帯", positionQuery(allDays + "," + friendField + "," + noonField), friendNoon},
 		{"期間なしの状況と時間帯", positionQuery(friendField + "," + noonField), friendNoon},
 		{"開始だけの期間は、渡す記録の日まで", positionQuery(`"calendar_start_time": "` + positionAt(2, 0, 0).Format(time.RFC3339) + `",` + friendField + "," + noonField), friendNoon},
+		{"期間より長い打刻", positionQuery(periodField(positionAt(2, 12, 0), positionAt(2, 12, 20)) + "," + friendField), friendNoon},
 		{"昼を除く", `{"and": [` + positionQuery(allDays+","+friendField) + "," + positionQuery(`"not": true,`+allDays+`, "period_of_time_start_time_second": 0, "period_of_time_end_time_second": 43199`) + `], "tags": null, "reps": null}`, friendNoon},
 	}
 	for _, c := range cases {
@@ -393,6 +396,15 @@ func TestSharedAndExportedGPSLogs_OnlyMatched(t *testing.T) {
 		addTestTagTo(t, s.tsURL, s.sessionID, addTestKmemoWithRelatedTime(t, s.tsURL, s.sessionID, "後から足したメモ", positionAt(3, 12, 10)), "TagAddedLater")
 		if got := timesOf(getSharedKyous(t, s.tsURL, info.ShareID).GPSLogs); !slices.Equal(got, friendNoon) {
 			t.Errorf("タグが増えた後: got %v want %v", got, friendNoon)
+		}
+	})
+	t.Run("期間より長い打刻を除いた共有には、その間の位置も記録も入らない", func(t *testing.T) {
+		noon := periodField(positionAt(2, 12, 0), positionAt(2, 12, 20))
+		query := `{"and": [` + positionQuery(noon) + "," + positionQuery(`"not": true,`+noon+","+friendField) + `], "tags": null, "reps": null}`
+		info := addSharedKyouListWith(t, s.tsURL, s.sessionID, "gkill", query, func(info *req_res.ShareKyouListInfo) { info.IsShareWithLocations = true })
+		shared := getSharedKyous(t, s.tsURL, info.ShareID)
+		if len(shared.Errors)+len(shared.Kyous)+len(shared.GPSLogs)+len(shared.MatchedGPSRanges) != 0 {
+			t.Errorf("errors = %+v 記録 = %d 件 点 = %d 個 範囲 = %v", shared.Errors, len(shared.Kyous), len(shared.GPSLogs), shared.MatchedGPSRanges)
 		}
 	})
 	t.Run("位置情報を含めない共有には、範囲も入らない", func(t *testing.T) {

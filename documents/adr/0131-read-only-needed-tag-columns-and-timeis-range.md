@@ -97,11 +97,29 @@ ADR-0117 と同じ方針で、**返す結果を1件も変えずに、読む量�
 
 タグ名の一覧も、全部は読まず、名前ごとに1つ見つかるまでだけ読む（[ADR-0112](0112-tag-vocabulary-drops-dead-targets.md) の追記）。
 
+## 追記（2027-01-02）
+
+**検索条件の「状況」も、期間に重なる打刻を全部選ぶ。** `find_filter.go` の `findTimeIs` は、記録を絞る期間をそのまま打刻の検索にも渡していた。
+打刻の検索（`FindTimeIs`）の期間は、始まりか終わりが期間に入るものだけを返すので、期間の前から後まで続く打刻と、
+期間の前に始まってまだ終わっていない打刻が抜けた。「状況 X」ではその間の記録が出ず、「状況 X ではない」では、
+除いたはずの記録と位置が残った（共有ページと HTML 出力では、相手に渡る）。
+
+- 語（除外語を含む）があるときは、期間を渡さずに探す。無いときは全部の打刻が対象になるので、`FindLatestTimeIsOverlapping` で読む
+- どちらも、**最新のバージョンを決めて削除済みを除いた後で**、期間に重ならない打刻を外す。先に外すと、期間の外へ動かした打刻の
+  編集前のバージョンが残る
+- `FindTimeIs` の期間の意味は変えない。打刻を記録として一覧に出すときは、始まりか終わりの時刻が期間に入る行だけを出すのが正しい
+- **却下: 語の条件を `FindLatestTimeIsOverlapping` に足す** — 語の判定は SQL の生成（`GenerateFindSQLCommon`）にあり、2か所に書くと食い違う
+- 合成データのベンチ（`BenchmarkCachedTimeIsStatusInPeriod`、2万打刻、過去の1日）では、少しの打刻に当たる語は 4ms → 13ms、
+  語なしは 24ms → 28ms、除外語だけは 18ms → 144ms。除外語だけのときは、合う打刻がほぼ全部になるため。使う場面が少ないので、これ以上は減らしていない
+
 ## Related tests
+
+- `src/server/gkill/api/find_filter_timeis_test.go`（`TestFindTimeIs_SelectsEveryTimeIsOverlappingPeriod`）
+- `src/server/gkill/api/gkill_server_api/get_kyous_regressions_test.go`（`TestHandleGetKyous_TimeIsCoveringWholePeriod`）
 
 - `src/server/gkill/dao/reps/tag_ref_test.go`
 - `src/server/gkill/dao/reps/time_is_overlap_test.go`
 - `src/server/gkill/api/find_filter_tag_ref_test.go`
 - `src/server/gkill/api/gkill_server_api/attached_timeis_overlap_test.go`
 - `src/server/gkill/dao/reps/tag_find_bench_test.go`（`BenchmarkTagReadAll`）
-- `src/server/gkill/dao/reps/cache_find_bench_test.go`（`BenchmarkCachedTimeIsOverlapping`）
+- `src/server/gkill/dao/reps/cache_find_bench_test.go`（`BenchmarkCachedTimeIsOverlapping`・`BenchmarkCachedTimeIsStatusInPeriod`）

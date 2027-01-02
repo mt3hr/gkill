@@ -55,7 +55,7 @@ func allTimeIsThenFilter(t *testing.T, timeIsReps TimeIsRepositories, from, to t
 	if err != nil {
 		t.Fatalf("FindTimeIs: %v", err)
 	}
-	return sortedTimeIs(slices.DeleteFunc(all, func(timeis TimeIs) bool { return !timeIsOverlaps(timeis, from, to) }))
+	return sortedTimeIs(slices.DeleteFunc(all, func(timeis TimeIs) bool { return !timeis.Overlaps(from, to) }))
 }
 
 func assertSameAsReadingAll(t *testing.T, name string, timeIsReps TimeIsRepositories, from, to time.Time) []TimeIs {

@@ -9,8 +9,10 @@ package gkill_server_api
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -333,5 +335,72 @@ func TestHandleGetKyous_TimeIsTagsFilterWorksWithoutKyouTagFilter(t *testing.T) 
 	}
 	if ids[kmemoInTaggedPeriodID] {
 		t.Error("タグ付きTimeIsの期間内のKyouが「タグなし」扱いで返っている（全TimeIsがタグなし判定になっている）")
+	}
+}
+
+// TestHandleGetKyous_TimeIsCoveringWholePeriod は、期間の前から後まで続く打刻の間の記録が「状況」で出て、
+// 「状況 X ではない」では出ないことを見る。
+func TestHandleGetKyous_TimeIsCoveringWholePeriod(t *testing.T) {
+	for _, cacheInMemory := range []bool{false, true} {
+		t.Run(fmt.Sprintf("cacheInMemory=%v", cacheInMemory), func(t *testing.T) {
+			if cacheInMemory {
+				useCacheInMemory(t)
+			}
+			tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
+			defer cleanup()
+			sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", regressionTestPasswordHash)
+
+			at := func(day int, hour int) time.Time { return time.Date(2026, 9, day, hour, 0, 0, 0, time.Local) }
+			tripEnd, workEnd := at(5, 9), at(1, 18)
+			addTestTimeIsWithPeriod(t, tsURL, sessionID, "友人Aと旅行", at(2, 9), &tripEnd)
+			addTestTimeIsWithPeriod(t, tsURL, sessionID, "引っ越しの準備", at(6, 9), nil)
+			addTestTimeIsWithPeriod(t, tsURL, sessionID, "仕事", at(1, 9), &workEnd)
+			names := map[string]string{}
+			for name, relatedTime := range map[string]time.Time{"仕事中": at(1, 12), "旅行の前": at(2, 8), "旅行中": at(3, 12), "どれでもない": at(5, 12), "準備中": at(8, 12)} {
+				names[addTestKmemoWithRelatedTime(t, tsURL, sessionID, name, relatedTime)] = name
+			}
+
+			for _, c := range []struct {
+				name     string
+				status   find.FindQuery
+				day      int
+				want     []string
+				wantNone []string // 「ではない」にしたとき
+			}{
+				{"前から後まで続く打刻", find.FindQuery{TimeIsWords: []string{"友人A"}}, 3, []string{"旅行中"}, nil},
+				{"まだ終わっていない打刻", find.FindQuery{TimeIsWords: []string{"準備"}}, 8, []string{"準備中"}, nil},
+				{"打刻ならどれでも", find.FindQuery{TimeIsWords: []string{}}, 3, []string{"旅行中"}, nil},
+				{"打刻ならどれでも・打刻の無い日", find.FindQuery{TimeIsWords: []string{}}, 5, nil, []string{"どれでもない"}},
+				{"除外語だけ", find.FindQuery{TimeIsNotWords: []string{"仕事"}}, 3, []string{"旅行中"}, nil},
+				{"途中で始まる打刻", find.FindQuery{TimeIsWords: []string{"友人A"}}, 2, nil, []string{"旅行の前"}},
+				{"ほかの日の打刻", find.FindQuery{TimeIsWords: []string{"友人A"}}, 1, nil, []string{"仕事中"}},
+			} {
+				t.Run(c.name, func(t *testing.T) {
+					start, end := at(c.day, 0), at(c.day+1, 0).Add(-time.Second)
+					c.status.CalendarStartTime, c.status.CalendarEndTime = &start, &end
+					check := func(label string, query *find.FindQuery, want []string) {
+						t.Helper()
+						response := getKyousWithQuery(t, tsURL, sessionID, query)
+						if len(response.Errors) != 0 {
+							t.Fatalf("%s: errors = %+v", label, response.Errors)
+						}
+						got := []string{}
+						for id := range kyouIDSet(response.Kyous) {
+							if name, isMemo := names[id]; isMemo {
+								got = append(got, name)
+							}
+						}
+						slices.Sort(got)
+						if !slices.Equal(got, want) {
+							t.Errorf("%s: 出たメモ = %v want %v", label, got, want)
+						}
+					}
+					check("状況", &c.status, c.want)
+					not := c.status
+					not.Not = true
+					check("ではない", &find.FindQuery{CalendarStartTime: &start, CalendarEndTime: &end, And: []find.FindQuery{not}}, c.wantNone)
+				})
+			}
+		})
 	}
 }

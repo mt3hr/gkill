@@ -119,6 +119,40 @@ func TestSharedAndExportedTimeIs_OnlyMatched(t *testing.T) {
 	}
 }
 
+// TestSharedTimeIs_StatusCoveringWholePeriod は、期間の前から後まで続く打刻を「状況」で選んだ共有に、その間の記録と打刻が入り、
+// 「ではない」にした共有には、どちらも入らないことを見る。
+func TestSharedTimeIs_StatusCoveringWholePeriod(t *testing.T) {
+	s := newPositionTestServer(t)
+	tripEnd, otherEnd := positionAt(5, 9, 0), positionAt(3, 13, 0)
+	addTestTimeIsWithPeriod(t, s.tsURL, s.sessionID, "友人Aと旅行", positionAt(2, 9, 0), &tripEnd)
+	addTestTimeIsWithPeriod(t, s.tsURL, s.sessionID, "昼ごはん", positionAt(3, 12, 0), &otherEnd)
+	addTestKmemoWithRelatedTime(t, s.tsURL, s.sessionID, "旅行中のメモ", positionAt(3, 12, 30))
+	period := periodField(positionAt(3, 0, 0), positionAt(3, 23, 59))
+
+	for _, c := range []struct {
+		name      string
+		query     string
+		wantKyous int
+		want      []string
+	}{
+		{"状況", positionQuery(period + "," + friendField + `, "rep_types": ["kmemo"]`), 1, []string{"友人Aと旅行", "昼ごはん"}},
+		{"ではない", `{"and": [` + positionQuery(period) + "," + positionQuery(`"not": true,`+period+","+friendField) + `], "tags": null, "reps": null, "rep_types": ["kmemo"]}`, 0, []string{}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			info := addSharedKyouListWith(t, s.tsURL, s.sessionID, "gkill", c.query, func(info *req_res.ShareKyouListInfo) { info.IsShareWithTimeIss = true })
+			shared := getSharedKyous(t, s.tsURL, info.ShareID)
+			titles := []string{}
+			for _, timeis := range shared.AttachedTimeIss {
+				titles = append(titles, timeis.Title)
+			}
+			slices.Sort(titles)
+			if len(shared.Errors) != 0 || len(shared.Kyous) != c.wantKyous || !slices.Equal(titles, slices.Sorted(slices.Values(c.want))) {
+				t.Errorf("errors = %+v 記録 = %d 件 want %d 件 付いた打刻 = %v want %v", shared.Errors, len(shared.Kyous), c.wantKyous, titles, c.want)
+			}
+		})
+	}
+}
+
 // TestExportedTimeIs_ReKyouTargetIsNotAttached は、リポストが指す打刻を、ほかの記録に「実行中」として付けないことを見る。
 // 参照先の本体はリポストの行のために埋め込む（ADR-0422）が、非表示のタグの付いた打刻は、付ける打刻にはならない。
 func TestExportedTimeIs_ReKyouTargetIsNotAttached(t *testing.T) {

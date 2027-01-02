@@ -13,7 +13,10 @@ package api
 
 import (
 	"context"
+	"fmt"
+	"maps"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -373,5 +376,87 @@ func TestFilterPlayingTimeIsKyous_UsesInclusiveMergedIntervals(t *testing.T) {
 	}
 	if _, exist := findCtx.MatchKyousCurrent["gap"]; exist {
 		t.Error("gap should not match")
+	}
+}
+
+// findTimeIs は、期間に重なる打刻を全部選ぶこと。期間の中で始まるか終わる打刻だけを選ぶと、期間の前から後まで続く打刻と、
+// 期間の前に始まってまだ終わっていない打刻が抜け、「状況 X ではない」で除いたはずの記録と位置が残る。
+func TestFindTimeIs_SelectsEveryTimeIsOverlappingPeriod(t *testing.T) {
+	ctx := context.Background()
+	timeIsRep, err := reps.NewTimeIsRepositorySQLite3Impl(ctx, filepath.Join(t.TempDir(), "timeis.db"), true)
+	if err != nil {
+		t.Fatalf("failed to create timeis repository: %v", err)
+	}
+	t.Cleanup(func() { timeIsRep.Close(ctx) })
+
+	at := func(day int) time.Time { return time.Date(2026, 9, day, 12, 0, 0, 0, time.Local) }
+	end := func(day int) *time.Time { return new(at(day)) }
+	latestDataAddresses := map[string]gkill_cache.LatestDataRepositoryAddress{}
+	add := func(id string, title string, start time.Time, endTime *time.Time, version int, isDeleted bool) {
+		t.Helper()
+		updateTime := at(1).Add(time.Duration(version) * time.Minute)
+		if err := timeIsRep.AddTimeIsInfo(ctx, reps.TimeIs{
+			ID: id, Title: title, StartTime: start, EndTime: endTime, IsDeleted: isDeleted,
+			CreateTime: at(1), UpdateTime: updateTime,
+			CreateApp: "test", CreateDevice: "test", CreateUser: "test",
+			UpdateApp: "test", UpdateDevice: "test", UpdateUser: "test",
+		}); err != nil {
+			t.Fatalf("AddTimeIsInfo failed: %v", err)
+		}
+		latestDataAddresses[id] = gkill_cache.LatestDataRepositoryAddress{TargetID: id, DataUpdateTime: updateTime}
+	}
+	// 期間は 10日から12日まで
+	add("前から後まで", "旅行", at(8), end(14), 0, false)
+	add("前から続いている", "旅行", at(8), nil, 0, false)
+	add("前から中まで", "旅行", at(8), end(11), 0, false)
+	add("中から後まで", "旅行", at(11), end(14), 0, false)
+	add("始まりの時刻に終わる", "旅行", at(8), end(10), 0, false)
+	add("終わりの時刻に始まる", "旅行", at(12), end(14), 0, false)
+	add("前だけ", "旅行", at(8), end(9), 0, false)
+	add("後だけ", "旅行", at(13), nil, 0, false)
+	add("ほかの語", "仕事", at(8), end(14), 0, false)
+	// 編集前は期間に重なっていた打刻。編集前のバージョンで選ばないこと
+	add("期間の外へ動かした", "旅行", at(8), end(14), 0, false)
+	add("期間の外へ動かした", "旅行", at(8), end(9), 1, false)
+	add("削除した", "旅行", at(8), end(14), 0, false)
+	add("削除した", "旅行", at(8), end(14), 1, true)
+	add("期間の中へ動かした", "旅行", at(8), end(9), 0, false)
+	add("期間の中へ動かした", "旅行", at(8), end(14), 1, false)
+
+	trips := []string{"前から後まで", "前から続いている", "前から中まで", "中から後まで", "始まりの時刻に終わる", "終わりの時刻に始まる", "期間の中へ動かした"}
+	for _, c := range []struct {
+		name  string
+		query find.FindQuery
+		want  []string
+	}{
+		{"語", find.FindQuery{TimeIsWords: []string{"旅行"}, CalendarStartTime: end(10), CalendarEndTime: end(12)}, trips},
+		{"語なし", find.FindQuery{TimeIsWords: []string{}, CalendarStartTime: end(10), CalendarEndTime: end(12)}, slices.Concat(trips, []string{"ほかの語"})},
+		{"除外語だけ", find.FindQuery{TimeIsNotWords: []string{"旅行"}, CalendarStartTime: end(10), CalendarEndTime: end(12)}, []string{"ほかの語"}},
+		{"付いたテキストで当たった打刻", find.FindQuery{TimeIsWords: []string{"友人A"}, CalendarStartTime: end(10), CalendarEndTime: end(12)}, []string{"前から後まで"}},
+		{"始まりだけの期間", find.FindQuery{TimeIsWords: []string{}, CalendarStartTime: end(13)}, []string{"前から後まで", "前から続いている", "中から後まで", "終わりの時刻に始まる", "後だけ", "ほかの語", "期間の中へ動かした"}},
+		{"終わりだけの期間", find.FindQuery{TimeIsWords: []string{}, CalendarEndTime: end(8)}, []string{"前から後まで", "前から続いている", "前から中まで", "始まりの時刻に終わる", "前だけ", "ほかの語", "期間の外へ動かした", "期間の中へ動かした"}},
+		{"期間なし", find.FindQuery{TimeIsWords: []string{"仕事"}}, []string{"ほかの語"}},
+	} {
+		for _, disableCache := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s/disableCache=%v", c.name, disableCache), func(t *testing.T) {
+				repositories := &reps.GkillRepositories{TimeIsReps: reps.TimeIsRepositories{timeIsRep}}
+				repositories.SetLatestDataRepositoryAddresses(latestDataAddresses)
+				findCtx := newFindKyouContext(&c.query)
+				findCtx.DisableLatestDataRepositoryCache = disableCache
+				findCtx.Repositories = repositories
+				if slices.Contains(c.query.TimeIsWords, "友人A") {
+					for _, id := range []string{"前から後まで", "前だけ"} {
+						findCtx.MatchTimeIsTexts[id] = reps.Text{ID: id, TargetID: id}
+					}
+				}
+				if _, err := (&FindFilter{}).findTimeIs(ctx, findCtx); err != nil {
+					t.Fatalf("findTimeIs failed: %v", err)
+				}
+				got := slices.Sorted(maps.Keys(findCtx.MatchTimeIssAtFindTimeIs))
+				if want := slices.Sorted(slices.Values(c.want)); !slices.Equal(got, want) {
+					t.Errorf("選んだ打刻 = %v\nwant %v", got, want)
+				}
+			})
+		}
 	}
 }

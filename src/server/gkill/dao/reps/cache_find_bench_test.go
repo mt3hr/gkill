@@ -261,3 +261,44 @@ func BenchmarkCachedTimeIsOverlapping(b *testing.B) {
 		})
 	}
 }
+
+// BenchmarkCachedTimeIsStatusInPeriod は、「状況」と「期間」を一緒に使った検索が打刻を選ぶ時間を、過去の1日で比べる。
+// before は以前の形（期間の中で始まるか終わる打刻だけ。期間の前から後まで続く打刻が抜ける）、after は今の形
+// （語があれば期間を渡さずに探し、語が無ければ期間に重なるものだけを読む。ADR-0131 の追記）。
+func BenchmarkCachedTimeIsStatusInPeriod(b *testing.B) {
+	timeIsReps := TimeIsRepositories{newBenchCachedTimeIsRepo(b, benchRowCount)}
+	ctx := context.Background()
+	from := time.Date(2026, 1, 2, 0, 0, 0, 0, time.Local)
+	to := from.Add(24*time.Hour - time.Second)
+	run := func(name string, search func() error) {
+		b.Run(name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				if err := search(); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+	for _, c := range []struct {
+		name            string
+		words, notWords []string
+	}{
+		{"少しの打刻に当たる語", []string{"title 19"}, nil},
+		{"除外語だけ", nil, []string{"title 19"}},
+		{"語なし", []string{}, nil},
+	} {
+		run(c.name+"/before", func() error {
+			_, err := timeIsReps.FindTimeIs(ctx, &find.FindQuery{Words: c.words, NotWords: c.notWords, CalendarStartTime: &from, CalendarEndTime: &to, IncludeEndTimeIs: true, OnlyLatestData: true})
+			return err
+		})
+		run(c.name+"/after", func() error {
+			if len(c.words)+len(c.notWords) == 0 {
+				_, err := timeIsReps.FindLatestTimeIsOverlapping(ctx, from, to)
+				return err
+			}
+			_, err := timeIsReps.FindTimeIs(ctx, &find.FindQuery{Words: c.words, NotWords: c.notWords, OnlyLatestData: true})
+			return err
+		})
+	}
+}
