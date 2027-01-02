@@ -2,6 +2,8 @@ package reps
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -276,5 +278,58 @@ func TestNotificationGetBetweenNotificationTimeNormalizesTimeZoneOffset(t *testi
 	}
 	if len(results) != 1 {
 		t.Errorf("オフセット表記が違っても同じ時刻として比較されるはず: got %d件", len(results))
+	}
+}
+
+// 通知のバージョンが複数の rep に分かれていても、送る通知は全部の rep の中の最新のバージョンだけで決めること。
+// 配信済み・削除・時刻の変更は、書き込み先の rep に新しいバージョンとして入る。元の rep の古いバージョンも返すと、もう一度送られる。
+func TestNotificationsBetweenNotificationTimeUsesLatestVersionAcrossReps(t *testing.T) {
+	ctx := context.Background()
+	original, written := newTempNotificationRepo(t), newTempNotificationRepo(t)
+	start, end := testTime().Add(-time.Hour), testTime().Add(time.Hour)
+	outside := testTime().Add(24 * time.Hour)
+	add := func(rep NotificationRepository, id string, change func(*Notification)) {
+		t.Helper()
+		notification := makeNotification(id, "target", "通知の本文")
+		change(&notification)
+		if err := rep.AddNotificationInfo(ctx, notification); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for id, change := range map[string]func(*Notification){
+		"notified":  func(n *Notification) { n.IsNotificated = true },
+		"deleted":   func(n *Notification) { n.IsDeleted = true },
+		"moved-out": func(n *Notification) { n.NotificationTime = outside },
+		"edited":    func(n *Notification) { n.Content = "編集後" },
+	} {
+		add(original, id, func(*Notification) {})
+		add(written, id, func(n *Notification) { n.UpdateTime = testTime().Add(time.Minute); change(n) })
+	}
+	add(original, "moved-in", func(n *Notification) { n.NotificationTime = outside })
+	add(written, "moved-in", func(n *Notification) { n.UpdateTime = testTime().Add(time.Minute) })
+	add(original, "only-original", func(*Notification) {})
+
+	for name, notificationReps := range map[string]NotificationRepositories{
+		"元の rep が先": {original, written}, "書き込み先が先": {written, original},
+	} {
+		found, err := notificationReps.GetNotificationsBetweenNotificationTime(ctx, start, end)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := []string{}
+		for _, n := range found {
+			got = append(got, fmt.Sprintf("%s notified=%v deleted=%v %s", n.ID, n.IsNotificated, n.IsDeleted, n.Content))
+		}
+		slices.Sort(got)
+		want := []string{
+			"deleted notified=false deleted=true 通知の本文",
+			"edited notified=false deleted=false 編集後",
+			"moved-in notified=false deleted=false 通知の本文",
+			"notified notified=true deleted=false 通知の本文",
+			"only-original notified=false deleted=false 通知の本文",
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s:\n got = %q\nwant = %q", name, got, want)
+		}
 	}
 }

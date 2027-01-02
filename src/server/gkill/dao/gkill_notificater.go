@@ -3,6 +3,7 @@ package dao
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -227,6 +228,9 @@ func (n *notificator) waitAndNotify() {
 	}
 }
 
+// errNotificatorClosed は、閉じた後の GkillNotificator で通知対象を読み直そうとしたときのエラー。
+var errNotificatorClosed = errors.New("gkill notificator is closed")
+
 type GkillNotificator struct {
 	gkillDAOManager        *GkillDAOManager
 	gkillReps              *reps.GkillRepositories
@@ -276,8 +280,8 @@ func (g *GkillNotificator) UpdateNotificationTargets(ctx context.Context) error 
 	g.targetsMutex.Lock()
 	defer g.targetsMutex.Unlock()
 	// 閉じたあとは設定 DAO を触らない（GkillDAOManager.Close が通知を閉じたあとで nil にする）
-	if err := g.notificationServiceCtx.Err(); err != nil {
-		return fmt.Errorf("gkill notificator is closed: %w", err)
+	if g.notificationServiceCtx.Err() != nil {
+		return errNotificatorClosed
 	}
 
 	// 現在のServerConfigを取得する

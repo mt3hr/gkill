@@ -254,16 +254,32 @@ loop:
 				continue loop
 			}
 			for _, notification := range matchNotificationsInRep {
-				if existNotification, exist := matchNotifications[notification.ID]; exist {
-					if notification.UpdateTime.After(existNotification.UpdateTime) {
-						matchNotifications[notification.ID] = notification
-					}
-				} else {
-					matchNotifications[notification.ID+notification.UpdateTime.Format(sqlite3impl.TimeLayout)] = notification
+				if existNotification, exist := matchNotifications[notification.ID]; !exist || notification.UpdateTime.After(existNotification.UpdateTime) {
+					matchNotifications[notification.ID] = notification
 				}
 			}
 		default:
 			break loop
+		}
+	}
+
+	// 各 rep は期間の中の通知しか返さない。別の rep にある新しいバージョンで時刻を期間の外へ動かした通知は、
+	// 古いバージョンだけが残るので、全部の rep の最新のバージョンで見直す
+	if len(t) > 1 {
+		for id, notification := range matchNotifications {
+			latest, err := t.GetNotification(ctx, id, nil)
+			if err != nil {
+				return nil, fmt.Errorf("error at get latest notification id = %s: %w", id, err)
+			}
+			if latest == nil || !latest.UpdateTime.After(notification.UpdateTime) {
+				continue
+			}
+			// 比べる単位は、rep の SQL と同じ秒
+			if unix := latest.NotificationTime.Unix(); unix < startTime.Unix() || endTime.Unix() < unix {
+				delete(matchNotifications, id)
+				continue
+			}
+			matchNotifications[id] = *latest
 		}
 	}
 

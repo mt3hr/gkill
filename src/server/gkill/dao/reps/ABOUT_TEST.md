@@ -23,7 +23,7 @@ Go `testing` パッケージ（インメモリ SQLite3 使用）
 | `kc_repository_sqlite3_impl_test.go` | KC（数値記録）リポジトリ |
 | `tag_repository_sqlite3_impl_test.go` | Tag（タグ）リポジトリ |
 | `text_repository_sqlite3_impl_test.go` | Text（テキスト注釈）リポジトリ |
-| `notification_repository_sqlite3_impl_test.go` | Notification（通知）リポジトリ |
+| `notification_repository_sqlite3_impl_test.go` | Notification（通知）リポジトリ。送る通知を、rep をまたいだ最新のバージョンだけで決めること（配信済み・削除・時刻の変更） |
 | `re_kyou_repository_sqlite3_impl_test.go` | ReKyou（リポスト）リポジトリ |
 | `mi_re_kyou_repository_sqlite3_impl_test.go` | MiReKyou（リポストタスク）リポジトリ。5種類の行・ボード名フィルタ・履歴・最新データ位置 |
 | `idf_kyou_repository_sqlite3_impl_test.go` | IDFKyou（ファイル）リポジトリ |

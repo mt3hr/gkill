@@ -90,19 +90,7 @@ func (g *GkillServerAPI) HandleAddNotification(w http.ResponseWriter, r *http.Re
 	}
 
 	// 通知情報を更新する
-	notificator, err := g.GkillDAOManager.GetNotificator(userID, device)
-	if err != nil {
-		err = fmt.Errorf("error at get notificator: %w", err)
-		slog.Log(r.Context(), gkill_log.Debug, "error at get notificator", "error", fmt.Sprintf("%q", err))
-		gkillError := &message.GkillError{
-			ErrorCode:    message.GetNotificatorError,
-			ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_UPDATE_NOTIFICATION_MESSAGE"}),
-			Cause:        err,
-		}
-		response.Errors = append(response.Errors, gkillError)
-		return
-	}
-	err = notificator.UpdateNotificationTargets(context.Background())
+	err = g.GkillDAOManager.UpdateNotificationTargets(context.Background(), userID, device)
 	if err != nil {
 		err = fmt.Errorf("error at update notification targetrs: %w", err)
 		slog.Log(r.Context(), gkill_log.Debug, "error at update notification targetrs", "error", fmt.Sprintf("%q", err))

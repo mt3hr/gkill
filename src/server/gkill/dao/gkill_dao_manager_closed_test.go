@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps/rep_cache_updater"
 )
 
@@ -222,6 +223,36 @@ func TestNotificatorUsesReopenedRepositories(t *testing.T) {
 	second, isLoaded := manager.lookupNotificator(userID, device)
 	if !isLoaded || second == first || second.gkillReps != repositories {
 		t.Errorf("開き直した DB を使う通知になっていない: 登録 = %v 前と同じ = %v", isLoaded, second == first)
+	}
+}
+
+// 通知を追加・更新した処理が、再読込で閉じられた後の通知を持っていても、開き直した側の通知で作り直して成功すること。
+// 記録は保存済みなので、ここでエラーを返すと、利用者がもう一度足して二重になる。
+func TestUpdateNotificationTargetsAfterNotificatorIsClosed(t *testing.T) {
+	manager, _, userID, device, _ := setupWatchTargetRepsTest(t, true, false)
+	if _, err := manager.ConfigDAOs.ServerConfigDAO.AddServerConfig(t.Context(), &server_config.ServerConfig{Device: device, EnableThisDevice: true, Address: ":0"}); err != nil {
+		t.Fatalf("AddServerConfig failed: %v", err)
+	}
+	closed, err := manager.GetNotificator(userID, device)
+	if err != nil {
+		t.Fatalf("GetNotificator failed: %v", err)
+	}
+	if _, err := manager.CloseUserRepositories(userID, device); err != nil {
+		t.Fatalf("CloseUserRepositories failed: %v", err)
+	}
+	if err := manager.updateNotificationTargetsWith(t.Context(), closed, userID, device); err != nil {
+		t.Errorf("閉じられた通知を作り直さずにエラーを返した: %v", err)
+	}
+	if reopened, isLoaded := manager.lookupNotificator(userID, device); !isLoaded || reopened == closed {
+		t.Errorf("開き直した側の通知が登録されていない: 登録 = %v", isLoaded)
+	}
+
+	// サーバ全体を閉じた後は、作り直しを繰り返さずにエラーで終わる
+	if err := manager.Close(); err != nil {
+		t.Fatalf("Close failed: %v", err)
+	}
+	if err := manager.UpdateNotificationTargets(t.Context(), userID, device); err == nil {
+		t.Error("全体を閉じた後もエラーにならない")
 	}
 }
 

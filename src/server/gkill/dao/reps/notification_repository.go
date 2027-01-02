@@ -40,8 +40,9 @@ type NotificationRepository interface {
 	// startTime 以上 endTime 以下（両端を含む）のNotificationを返します。
 	// 比較はローカルタイムに揃えて行います。
 	//
-	// UpdateTime ではなく NotificationTime での絞り込みなので、最新版に絞らず
-	// 全バージョンを返し、削除済み・通知済みも除外しません。発火対象の選別
+	// IDごとの最新版だけを見ます（時刻を範囲の外へ動かした通知の、編集前のバージョンは返しません）。
+	// 集約は、全部の rep の中の最新版で決めます。
+	// 削除済み・通知済みは除外しません。発火対象の選別
 	// （IsDeleted / IsNotificated の判定）は呼び出し側の GkillNotificator が行います。
 	GetNotificationsBetweenNotificationTime(ctx context.Context, startTime time.Time, endTime time.Time) ([]Notification, error)
 

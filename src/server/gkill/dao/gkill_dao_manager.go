@@ -1512,6 +1512,35 @@ func (g *GkillDAOManager) GetNotificator(userID string, device string) (*GkillNo
 	return registered, nil
 }
 
+// UpdateNotificationTargets は、通知の追加・更新の後に、これから送る通知を読み直す。
+func (g *GkillDAOManager) UpdateNotificationTargets(ctx context.Context, userID string, device string) error {
+	notificator, err := g.GetNotificator(userID, device)
+	if err != nil {
+		return fmt.Errorf("error at get notificator: %w", err)
+	}
+	return g.updateNotificationTargetsWith(ctx, notificator, userID, device)
+}
+
+// updateNotificationTargetsWith は、受け取った通知が再読込で閉じられていたら、開き直した側の通知で読み直す。
+// 記録は保存済みなので、ここでエラーを返すと、利用者がもう一度足して二重になる。
+func (g *GkillDAOManager) updateNotificationTargetsWith(ctx context.Context, notificator *GkillNotificator, userID string, device string) error {
+	for {
+		err := notificator.UpdateNotificationTargets(ctx)
+		if !errors.Is(err, errNotificatorClosed) {
+			return err
+		}
+		reopened, getErr := g.GetNotificator(userID, device)
+		if getErr != nil {
+			return fmt.Errorf("error at get notificator: %w", getErr)
+		}
+		// 閉じた通知は、再読込では先に登録から外れる。同じものが返るのは、全体を閉じているときだけ
+		if reopened == notificator {
+			return err
+		}
+		notificator = reopened
+	}
+}
+
 // storeNotificator は通知を登録し、登録されている通知を返す。並行して先に登録されていたら、そちらを返す。
 // 作っている間に DB が閉じられていたら、閉じた DB を使う通知になるので、登録せずに nil を返す（呼び出し元が作り直す）。
 func (g *GkillDAOManager) storeNotificator(userID string, device string, notificator *GkillNotificator) *GkillNotificator {

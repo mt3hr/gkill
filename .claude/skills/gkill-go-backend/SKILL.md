@@ -117,7 +117,7 @@ Key packages:
 - **利用者ごとの DB や goroutine を作ってマップに登録する処理を足すときは、作る前に `beginBuild` を呼び、登録か後始末が終わってから、返ってきた関数を呼ぶ。** Close は、途中のものに `buildCtx` で中止を伝え、終わるのを待ってから閉じる（最長 `maxBuildWaitOnClose`）。待たないと、後から終わった組み立ての後始末が、起動し直したサーバの使っているキャッシュの表を消す（メモリ上のキャッシュ DB は、利用者の ID で名前が決まり、プロセスの中で共有される）
 - 組み立ての中に時間のかかる処理を足すときは `buildCtx` を渡す。**ただし rep を1本ずつ開く処理には渡さない**（中止のエラーが「読めない rep」として切り離される）
 - 配信を始めた通知は、Close が待たない。配信の途中で `GkillDAOManager.ConfigDAOs` から DAO を取り出さない（nil になっている。`notificator` を作るときに取り出しておく）
-- **利用者の DB を使い続けるもの（通知の定期更新など）は、`CloseUserRepositories` で一緒に閉じ、次の `GetRepositories` で作り直す。** 残すと、再読込の後も閉じた DB を使い、通知が送られず、通知を足す操作は保存した後でエラー（ERR000290）になる。作っている間に閉じられることもあるので、登録するときに、今の DB を使っているかを見る（`storeNotificator`）
+- **利用者の DB を使い続けるもの（通知の定期更新など）は、`CloseUserRepositories` で一緒に閉じ、次の `GetRepositories` で作り直す。** 残すと、再読込の後も閉じた DB を使い、通知が送られず、通知を足す操作は保存した後でエラー（ERR000290）になる。作っている間に閉じられることもあるので、登録するときに、今の DB を使っているかを見る（`storeNotificator`）記録を保存した後の読み直しは `GkillDAOManager.UpdateNotificationTargets` を通す（閉じられていたら作り直した側で読み直す）。送る通知は、全部の rep の中の最新のバージョンで決める（rep ごとの最新で決めると、配信済み・削除済みの通知を送り直す）。
 - 守るテスト: `dao/gkill_dao_manager_closed_test.go`、`api/gkill_server_api/close_user_repositories_test.go`
 
 **rep を閉じる処理（`Close`）では `threads.Go`・`goForRep` を使わず、集約は `closeAllReps` で順に閉じる。** キャッシュ rep の `Close` は共有のロックを取ったまま下の rep を閉じるので、枠を待つと、枠を持ってそのロックを待つ検索と待ち合い、全部の利用者の検索が30秒ほど止まる（`close_reps_test.go` がソースを調べる）。**ロックを持ったまま、同じロックを取る自分のメソッドも呼ばない**（間に `Close` が待ち始めると永久に止まる。`nested_lock_scan_test.go` が調べる）。`CloseUserRepositories` は閉じ終えるまで `initializingMutex` を持つ（放すと、閉じる側が、組み立て直した側のメモリ上の表を消す）。理由は [ADR-0206](../../../documents/adr/0206-no-nested-threads-go.md) の追記。
