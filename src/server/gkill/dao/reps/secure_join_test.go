@@ -67,4 +67,37 @@ func TestSecureJoin(t *testing.T) {
 			t.Errorf("同じ階層の別ディレクトリが許可された: got=%q", got)
 		}
 	})
+
+	t.Run("ドライブの直下や / でも、真下のパスは許可する", func(t *testing.T) {
+		volumeRoot := filepath.VolumeName(root) + sep
+		for rel, want := range map[string]string{"a.txt": volumeRoot + "a.txt", "sub/a.txt": volumeRoot + "sub" + sep + "a.txt"} {
+			if got, ok := SecureJoin(volumeRoot, rel); !ok || got != want {
+				t.Errorf("rel=%q: got=%q ok=%v, want %q", rel, got, ok, want)
+			}
+		}
+		for _, rel := range []string{"", ".", "..", "sub/.."} {
+			if got, ok := SecureJoin(volumeRoot, rel); ok {
+				t.Errorf("rel=%q: root 自身が許可された: got=%q", rel, got)
+			}
+		}
+	})
+
+	// 設定に D:\ と書いた rep のフォルダは、読み込むときに末尾の区切りが消えて「D:.」（D ドライブの現在のフォルダ）になる
+	t.Run("現在のフォルダを指す root でも、真下のパスは許可する", func(t *testing.T) {
+		currentDir := filepath.VolumeName(root) + "."
+		currentDirAbs, err := filepath.Abs(currentDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, rel := range []string{"a.txt", "sub/a.txt", "sub/../a.txt"} {
+			if got, ok := SecureJoin(currentDir, rel); !ok || got != filepath.Join(currentDirAbs, rel) {
+				t.Errorf("rel=%q: got=%q ok=%v, want %q", rel, got, ok, filepath.Join(currentDirAbs, rel))
+			}
+		}
+		for _, rel := range []string{"", ".", "..", "../a.txt", "sub/../../a.txt"} {
+			if got, ok := SecureJoin(currentDir, rel); ok {
+				t.Errorf("rel=%q: root の真下でないパスが許可された: got=%q", rel, got)
+			}
+		}
+	})
 }

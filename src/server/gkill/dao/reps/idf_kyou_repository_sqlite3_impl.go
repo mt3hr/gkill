@@ -402,7 +402,7 @@ WHERE
 			if err != nil {
 				return nil, err
 			}
-			filename := filepath.Join(fileRep.contentDir, idf.TargetFile)
+			filename := idfContentPath(fileRep.contentDir, idf.TargetFile)
 
 			if idfKyouMatchesWords(ctx, query, idf.TargetFile, filename, idf.ID, words, notWords) {
 				kyou := Kyou{}
@@ -824,6 +824,9 @@ func (i *idfKyouRepositorySQLite3Impl) GetPath(ctx context.Context, id string) (
 		repName, _ := i.GetRepName(ctx)
 		return "", fmt.Errorf("not found %s in %s", id, repName)
 	}
+	if idfKyou.ContentPath == "" {
+		return "", fmt.Errorf("file name of idf kyou points outside of rep id = %s", id)
+	}
 	return idfKyou.ContentPath, nil
 }
 
@@ -1112,7 +1115,7 @@ WHERE
 				return nil, err
 			}
 			idf.TargetRepName = fileRep.repName
-			idf.ContentPath = filepath.Join(fileRep.contentDir, idf.TargetFile)
+			idf.ContentPath = idfContentPath(fileRep.contentDir, idf.TargetFile)
 
 			idf.FileURL = buildIDFFileURL(idf.TargetRepName, idf.TargetFile)
 
@@ -1299,7 +1302,7 @@ WHERE
 				return nil, err
 			}
 			idf.TargetRepName = fileRep.repName
-			idf.ContentPath = filepath.Join(fileRep.contentDir, idf.TargetFile)
+			idf.ContentPath = idfContentPath(fileRep.contentDir, idf.TargetFile)
 
 			idf.FileURL = buildIDFFileURL(idf.TargetRepName, idf.TargetFile)
 
@@ -1473,7 +1476,7 @@ ORDER BY datetime(UPDATE_TIME) DESC
 				return nil, err
 			}
 			idf.TargetRepName = fileRep.repName
-			idf.ContentPath = filepath.Join(fileRep.contentDir, idf.TargetFile)
+			idf.ContentPath = idfContentPath(fileRep.contentDir, idf.TargetFile)
 
 			// 別の rep にあるファイルの記録は、この rep の同じ名前のファイルではない
 			if fileRep.repName != repName {
@@ -1654,7 +1657,7 @@ WHERE
 				return nil, err
 			}
 			idf.TargetRepName = fileRep.repName
-			idf.ContentPath = filepath.Join(fileRep.contentDir, idf.TargetFile)
+			idf.ContentPath = idfContentPath(fileRep.contentDir, idf.TargetFile)
 
 			idf.FileURL = buildIDFFileURL(idf.TargetRepName, idf.TargetFile)
 

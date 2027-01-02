@@ -80,7 +80,7 @@ SQLite3 を持たず、ローカルの git リポジトリや GPX ファイル�
 | `plugin_repository_impl_test.go` | プラグインのサブプロセス管理（後述）と、検索失敗をエラーではなく警告として返す処理。`GetRepNames`（`get_rep_name` の `rep_names`）が null なら manifest の1つ、申告名は空と重複を除いて TTL 内はキャッシュから答え、失敗してもエラーにせず前回値か manifest 名を代わりに使うこと |
 | `find_warnings_test.go` | 検索中の警告コレクタ（収集、コレクタ未設定時の無害さ、並行追加） |
 | `find_word_match_test.go` | キーワード検索の対象テキスト組み立て（判定本体は `api/find_word/match_words_test.go`）。IDF のファイル本文のスキャンと絶対パスを検索対象に含めないこと、git のコミットIDをテキストに連結せず ID 前方一致で引くこと（7文字以上の語だけ。7文字未満の語はコミットIDを見ない。[ADR-0114](../../../../../documents/adr/0114-word-filter-id-prefix-needs-seven-chars.md)）、`WordsSkipIDMatch` で ID の一致判定をしないこと |
-| `find_word_match_skip_body_test.go` | IDF のワード検索で、答えが先に決まるときはファイルの本文（.md / .txt）を読まないこと（`idfKyouMatchesWords`）と、それで結果が変わらないこと。必ず本文まで読む以前の判定をテストに残し、語・除外語・AND/OR・ID を見るか・nil と `[]` の全組み合わせで、元の rep とキャッシュ rep の `FindKyous` / `FindIDFKyou` の4つを比べる（名前だけ・本文だけ・名前と本文の境目をまたぐ語・読めないファイルを含む）。語が空の検索と、除外語だけの検索の本検索では1つも開かず、開くファイルも1回の検索で1度だけ。場所が空の行の扱い（飛ばす／エラー）と、別の rep を指す記録でどちらのフォルダの本文を読むかが前と同じこと。git の作業フォルダを直接読む rep も、以前の判定と全組み合わせで比べる |
+| `find_word_match_skip_body_test.go` | IDF のワード検索で、答えが先に決まるときはファイルの本文（.md / .txt）を読まないこと（`idfKyouMatchesWords`）と、それで結果が変わらないこと。必ず本文まで読む以前の判定をテストに残し、語・除外語・AND/OR・ID を見るか・nil と `[]` の全組み合わせで、元の rep とキャッシュ rep の `FindKyous` / `FindIDFKyou` の4つを比べる（名前だけ・本文だけ・名前と本文の境目をまたぐ語・読めないファイルを含む）。語が空の検索と、除外語だけの検索の本検索では1つも開かず、開くファイルも1回の検索で1度だけ。場所が空の行は本文なしとして名前だけで判定すること。別の rep を指す記録でどちらのフォルダの本文を読むかが前と同じこと。git の作業フォルダを直接読む rep も、以前の判定と全組み合わせで比べる |
 | `cached_find_only_latest_test.go` | 「最新版のみ」指定がキャッシュ実装でも非キャッシュ実装と同じように働くこと（Nlog / KC / TimeIs） |
 | `get_kyou_latest_version_test.go` | 単体取得が最新版を返すこと |
 | `repositories_id_chunk_test.go` | IDリストの分割（`findChunkedByIDs`）。SQLite のバインド変数上限を超えると**エラーが立たないまま0件**になるので、上限またぎを実データ寸法で確かめる |
@@ -123,7 +123,7 @@ SQLite3 を持たず、ローカルの git リポジトリや GPX ファイル�
 | `sql_column_order_scan_test.go` | ソースコードをスキャンする検査。`reps/` と `reps/cache/` の SQL を go/ast でまとめ、SELECT の列と `rows.Scan`、INSERT の列と引数（構築関数でプリペアして別の関数で実行する文も欄名で対応を調べる）の順が作成・更新の欄や ID などの位置で食い違えば失敗させる。比較した件数の下限と、入れ替えた合成ソースを見つけることも確かめる |
 | `table_name_quote_test.go` | 引用が要る利用者 ID（`-`・空白・`.`・日本語・`"`）を含む表名で全キャッシュ rep（14型）と最新版アドレス表を作り、`UpdateCache`・`GetLatestDataRepositoryAddress`・型ごとの検索・1件取得・履歴・ボード名一覧がエラー無しで書いた記録を返すこと。あわせてソーススキャンで、`tableName` / `tableNameAlias` へは文字列リテラルか `sqlite3impl.QuoteIdent(...)` しか入れず、`fmt.Sprintf` / `Fprintf` へ `dbName` を引用せずに渡さないことを確かめる（`GenerateFindSQLCommon` は受け取った名前をそのまま相関サブクエリへ埋める） |
 | `rows_err_check_test.go` | ソースコードをスキャンする検査。`rows.Next()` ループの後に `rows.Err()` を確認しない関数がまた現れたら失敗させる（見ないと反復途中のエラーで「部分的な結果」を成功として返す） |
-| `secure_join_test.go` | `SecureJoin` が rootDir の真下だけを許可すること。rootDir 自身を返すと、呼び出し元（アップロード保存先・サムネ/動画配信元・ZIP展開先）がディレクトリをファイルとして扱うことになる |
+| `secure_join_test.go` | `SecureJoin` が rootDir の真下だけを許可すること（rootDir がドライブの直下・`/`・現在のフォルダでも）。rootDir 自身を返すと、呼び出し元（アップロード保存先・サムネ/動画配信元・ZIP展開先）がディレクトリをファイルとして扱うことになる |
 | `testhelper_test.go` | テストヘルパーユーティリティ |
 | `cache/latest_data_repository_address_dao_sqlite3_impl_test.go` | キャッシュアドレス DAO |
 | `cache/latest_data_repository_address_upsert_test.go` | 最新版アドレス表への書き込み（INSERT … ON CONFLICT DO UPDATE の1文）が、以前の DELETE と INSERT の2文と同じ結果になること。1件ずつ書く関数と複数件を書く関数を、メモリ DB とファイル DB の両方で、全列の値と型・行数・索引を使う読み取りの結果まで比べる（付いている先の ID が NULL に戻る、同じ ID が1回に2つあれば後のものが残る、更新時刻が古い行でも上書きする）。書き込みに失敗したら元の行が残ること。ベンチ `BenchmarkAddOrUpdateLatestDataRepositoryAddresses` / `BenchmarkAddOrUpdateLatestDataRepositoryAddress`（同じプロセスで交互に実行した時間の比と確保回数）を含む |

@@ -203,7 +203,7 @@ MCP も画面も HTTP API 経由で使う（[ADR-0634](../../../../documents/adr
 | `repository_dao.go` | `RepositoryDAO` インタフェース |
 | `repository_dao_sqlite3_impl.go` | SQLite3 実装 |
 
-### `reps/`（157ファイル。テストを含めると259）— メインリポジトリ
+### `reps/`（158ファイル。テストを含めると260）— メインリポジトリ
 
 全 Kyou データ型のリポジトリ。詳細は [reps/README.md](reps/README.md) を参照。
 

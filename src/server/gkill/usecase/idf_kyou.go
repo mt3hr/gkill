@@ -43,6 +43,18 @@ func (uc *UsecaseContext) UpdateIDFKyou(ctx context.Context, repositories *reps.
 		return gkillErrors, nil
 	}
 
+	// 外を指す名前へは変えさせない。もう保存されている名前なら通す（断ると、その記録を削除できない。読むときに外のファイルは開かない）
+	isStoredFileName := slices.ContainsFunc(storedVersions, func(version reps.IDFKyou) bool { return version.TargetFile == idfKyou.TargetFile })
+	if !isStoredFileName && !reps.IsIDFFileNameInsideRep(idfKyou.TargetFile) {
+		err = fmt.Errorf("file name of idfKyou points outside of rep user id = %s device = %s id = %s", userID, device, idfKyou.ID)
+		slog.Log(ctx, gkill_log.Debug, "file name of idfKyou points outside of rep", "error", fmt.Sprintf("%q", err))
+		gkillErrors = append(gkillErrors, &message.GkillError{
+			ErrorCode:    message.InvalidUpdateIDFKyouRequestDataError,
+			ErrorMessage: api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_UPDATE_IDFKYOU_MESSAGE"}),
+		})
+		return gkillErrors, nil
+	}
+
 	idfKyou.TargetRepName, err = findFileRepNameToStore(ctx, repositories, idfKyou, storedVersions)
 	if err != nil {
 		err = fmt.Errorf("error at find file rep name user id = %s device = %s id = %s: %w", userID, device, idfKyou.ID, err)

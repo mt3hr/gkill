@@ -122,3 +122,9 @@ readwrite MCP の点検（実測）:
 ほかのバージョンから取ると、記録とファイルの rep が違う記録で、`file_url` とパスが別のファイルを指すことがある。
 `WriteThroughIDFKyouCache` が `RepName` を上書きしないことは変わらない。トランザクションを使わない更新では、`usecase/idf_kyou.go` が書き込み先 rep の名前を入れてから渡す
 （以前は要求の値のままで、編集した記録が rep の絞り込みから次の `UpdateCache` まで漏れていた）。理由は [ADR-0238](0238-separate-record-rep-from-file-rep.md)。
+
+## 追記（2027-01-02、空の `ContentPath`）
+
+`ContentPath` が空の行を、キャッシュ rep の検索が読み飛ばす・エラーにする扱いはやめ、本文の無い記録として名前だけで判定するようにした
+（[ADR-0728](0728-never-read-files-outside-the-rep-folder.md)）。補わないと検索から消えることは無くなったが、本文の検索・意味検索・ZIP の中身が
+次の `UpdateCache` までそのファイルを読めないので、`WriteThroughIDFKyouCache` で補うことは変わらない。

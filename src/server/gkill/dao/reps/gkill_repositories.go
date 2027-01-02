@@ -263,8 +263,8 @@ func (g *GkillRepositories) WriteThroughMiReKyouCache(ctx context.Context, mirek
 // g.WriteIDFKyouRepとは別のrepになりうる。呼び出し側が既に正しい値を入れている。
 //
 // ContentPathが空なら、ファイルのあるrepのフォルダから組み立てる。ContentPathはjson:"-"で、一時テーブルにも列が無いので、
-// 要求から来た記録もcommit_txで確定した記録も空になっている。空の行は検索で読み飛ばされ、FindIDFKyouは1行でもあると
-// 全体をエラーにする（意味検索・共有ページ）。documents/adr/0209-write-through-normalizes-rep-name.md
+// 要求から来た記録もcommit_txで確定した記録も空になっている。空のまま入れると、次のUpdateCacheまで、本文の検索・
+// 意味検索・ZIPの中身がその記録のファイルを読めない。documents/adr/0209-write-through-normalizes-rep-name.md
 func (g *GkillRepositories) WriteThroughIDFKyouCache(ctx context.Context, idfKyou IDFKyou) error {
 	if g.CachedReps.IDFKyou == nil {
 		return nil
@@ -280,7 +280,7 @@ func (g *GkillRepositories) WriteThroughIDFKyouCache(ctx context.Context, idfKyo
 			}
 			if isLoaded {
 				idfKyou.TargetRepName = fileRepName
-				idfKyou.ContentPath = filepath.Join(contentDir, idfKyou.TargetFile)
+				idfKyou.ContentPath = idfContentPath(contentDir, idfKyou.TargetFile)
 				break
 			}
 		}

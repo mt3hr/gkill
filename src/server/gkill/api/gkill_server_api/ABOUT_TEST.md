@@ -89,6 +89,7 @@ Go `testing` パッケージ
 | `handle_parse_kftl_text_test.go` | `/api/parse_kftl_text`。書き間違いが HTTP 200 のまま `invalid_lines`（行番号・行テキスト・文面）に載ること、タグ・ボード名・件数の列挙と記録ごとのタグの組 `tag_groups`（タグの無い記録は入れない）、何も書かれないこと、空が `null` ではなく `[]` で返ること、繰り返しブロックの書き間違いも載ること |
 | `kftl_idempotency_test.go` | 再送の重複を防ぐキーの処理済み一覧（`markDone` 後の処理済み判定、TTL が切れたら再び実行できること、`markDone` 時の GC） |
 | `file_in_other_rep_test.go` | 書き込み先ではない rep にあるファイルの記録を編集しても、元のファイルが開けること。編集・削除・復元・キャッシュの作り直し・再読込、書き込み先に同じ名前の別のファイルがある場合、共有ページの許可、ZIP、相対リンク、MCP、HTML 出力、rep を読み込めない間の編集、場所を失った記録の回復（[ADR-0238](../../../../../documents/adr/0238-separate-record-rep-from-file-rep.md)） |
+| `file_outside_rep_test.go` | ファイルの記録の名前が rep のフォルダの外（`../`・`..\`・絶対パス・展開すると `..` になる環境変数）を指していても、ZIP の中身・本文の検索・意味検索・MCP・配信・HTML 出力・「ファイルを開く」が外のファイルを読まないこと。その記録があってもほかの記録の検索と共有がエラーにならず、その記録を削除できること。外を指す名前への変更は 400 で断ること。サブフォルダのファイルは今までどおり読めること（[ADR-0728](../../../../../documents/adr/0728-never-read-files-outside-the-rep-folder.md)） |
 | `shared_file_authz_test.go` | 共有経路のファイル配信の認可。共有クエリの結果に含まれるファイルだけを許可し、同一 rep 内のほかのファイルは 403 にすること（許可一覧との比較と URL パスの正規化） |
 | `web_push_test.go` | WebPush 送信失敗（`webpush.SendNotification` が nil resp を返す）で panic しないこと |
 | `handle_file_serve_test.go` | `/files/` 配信で `GetRepositories` 失敗が 500 になること。req_res を使わずファイル本体を返す経路で `response_status_guard_test.go` の免除対象のため、ここで直に固定する（403 を返すと、認可の失敗とサーバ障害をステータスから区別できない）。セッションが無効・期限切れなら 401、クッキーが無ければ 403 になること、実際のハンドラに MCP の `FetchFile` をつなぐとセッション切れを見分けられること（ADR-0639）。加えて `/files/` の利用者ファイル配信のセキュリティヘッダ（`TestFileServeSetsSecurityHeaders`、後述） |

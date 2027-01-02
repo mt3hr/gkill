@@ -288,8 +288,8 @@ func (g *GkillServerAPI) HandleUploadFiles(w http.ResponseWriter, r *http.Reques
 				UpdateDevice: recordDevice,
 				TargetFile:   filepath.Base(filename),
 				// 実 rep は書かない（読むときに contentDir と TargetFile から組み立てる）が、キャッシュ rep には
-				// この値のまま入る。キャッシュの検索は CONTENT_PATH が空の行を「繋がっていない rep の ID」として
-				// 読み飛ばすので、空のまま書き戻すと上げたファイルが次の UpdateCache まで検索に出ない。
+				// この値のまま入る。空のまま書き戻すと、次の UpdateCache まで、本文の検索・意味検索・ZIP の中身が
+				// 上げたファイルを読めない。
 				ContentPath: filename,
 				RepName:     request.TargetRepName, // 無視される
 				DataType:    "idf",                 // 無視される

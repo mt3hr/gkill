@@ -94,3 +94,8 @@ MCP の `gkill_upload_files` は "mcp" を送る（[ADR-0637](0637-mcp-writes-al
 rep の一覧が1つのキャッシュ rep にまとまっているせいで名前が一致せず、書き込み先の rep 以外は「見つからない」（`ERR000151`）になっていた。
 `UnWrapTyped()` で元の rep を取り出してから名前で探す（`/files/` の配信と同じ）。守るテストは
 `TestHandleUploadFiles_ToDirectoryRepOtherThanWriteTarget`（キャッシュ ON / OFF の両方）。
+
+## 追記（2027-01-02）
+
+キャッシュの検索は、`CONTENT_PATH` が空の行を読み飛ばさなくなり、本文の無い記録として名前だけで判定する（[ADR-0728](0728-never-read-files-outside-the-rep-folder.md)）。
+空のままだと本文の検索・意味検索・ZIP の中身がそのファイルを読めないので、アップロードで `ContentPath` を入れることは変わらない。

@@ -449,7 +449,7 @@ func cleanRelURLPath(p string) (string, bool) {
 // 結果が rootDir の**真下**でなければ ok=false を返す。
 //
 // rootDir 自身（rel が "." や "" や "foo/.." のとき）も ok=false にする。
-// 呼び出し元は6箇所ともファイル1件のパスを求めており、ディレクトリ自身を指すパスを
+// 呼び出し元はどれもファイル1件のパスを求めており、ディレクトリ自身を指すパスを
 // 受け取っても書き込みにも配信にも使えない（アップロードなら os.Rename が
 // ディレクトリを上書きしようとして失敗し、配信なら中身の無いパスを返す）。
 // ZIP展開のディレクトリエントリだけは以前 ok=true で MkdirAll に渡っていたが、
@@ -461,12 +461,21 @@ func cleanRelURLPath(p string) (string, bool) {
 // 3件のアラートになっていた。
 func SecureJoin(rootDir, rel string) (string, bool) {
 	root := filepath.Clean(rootDir)
+	// 設定に D:\ と書いた rep のフォルダは「D:.」で渡ってくる。このままだと、つなげた「D:a.txt」と先頭を比べられない
+	if root == filepath.VolumeName(root)+"." {
+		if rootAbs, err := filepath.Abs(root); err == nil {
+			root = rootAbs
+		}
+	}
 	full := filepath.Join(root, filepath.FromSlash(rel))
 	full = filepath.Clean(full)
 
-	// root の真下のみ許可する
-	prefix := root + string(os.PathSeparator)
-	if strings.HasPrefix(full, prefix) {
+	// root の真下のみ許可する。ドライブの直下（D:\）や / は、もう区切りで終わっている
+	prefix := root
+	if !os.IsPathSeparator(prefix[len(prefix)-1]) {
+		prefix += string(os.PathSeparator)
+	}
+	if full != root && strings.HasPrefix(full, prefix) {
 		return full, true
 	}
 	return "", false

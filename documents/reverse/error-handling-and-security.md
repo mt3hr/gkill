@@ -530,6 +530,8 @@ JSON API 側がボディで `session_id` を送る設計になっているため
 
 ユーザ入力由来のパス結合は `reps.SecureJoin` に統一されている。結合結果がベースディレクトリ配下に収まることを検証し、`../` 等による脱出を拒否する。ZIP展開（`handle_browse_zip_contents.go`）、サムネイル/動画キャッシュ配信（`idf_thumb_file_server.go`・`idf_video_file_server.go`）、`--cache_reps_local` のローカルコピー（`local_rep_cache_path.go`）等で使用される。また `plugin_manager.go` は userID をパス要素として使用する前に検証する。
 
+ファイルの記録の絶対パス（`IDFKyou.ContentPath`）は、`SecureJoin` を通す `idfContentPath` だけで組み立てる。名前（`file_name`）が rep のフォルダの外を指すなら空になり、ZIP の中身・本文の検索・意味検索・MCP・「ファイルを開く」はそのファイルを読まない。`/api/update_idf_kyou` は、外を指す名前への変更を `ERR000252`（400）で断る（[ADR-0728](../adr/0728-never-read-files-outside-the-rep-folder.md)）。
+
 **例外はスキルの保存層 `dao/skills`**（`$GKILL_HOME/skills/<user_id>/<name>/`。[ADR-0634](../adr/0634-per-user-skills-for-mcp.md)）で、`SecureJoin` を使わず独自の防御を持つ。パスが利用者だけでなく AI（MCP）と zip からも来るので、「脱出しない」だけでなく「どの OS でも同じファイルを指す」まで規則で縛る。
 
 | 層 | 検査 | 実装 |

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -239,7 +238,11 @@ func statFiles(ctx context.Context, repositories *reps.GkillRepositories, kind F
 		if fileKindOf(file) != kind || !isWanted(file.ID, file.RelatedTime) {
 			continue
 		}
-		path := filepath.Clean(os.ExpandEnv(file.ContentPath))
+		// 環境変数を展開しない。組み立て済みのパスを展開すると、「.${無い変数}.」という名前が「..」になり、rep のフォルダの外へ出る
+		if file.ContentPath == "" {
+			continue
+		}
+		path := file.ContentPath
 		info, err := os.Stat(path)
 		if err != nil || !info.Mode().IsRegular() {
 			continue

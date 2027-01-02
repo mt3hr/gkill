@@ -305,13 +305,8 @@ WHERE
 			idf.UpdateTime = time.Unix(updateTimeUnix, 0).Local()
 
 			// 判定OKであれば追加する
-			filename := idf.ContentPath
-			if filename == "" {
-				// 接続されていないRepのIDがあったときは無視する
-				continue
-			}
-
-			if idfKyouMatchesWords(ctx, query, idf.TargetFile, filename, idf.ID, words, notWords) {
+			// ContentPath が空（ファイルの場所が分からない）なら、本文なしとして名前だけで判定する
+			if idfKyouMatchesWords(ctx, query, idf.TargetFile, idf.ContentPath, idf.ID, words, notWords) {
 				kyou := Kyou{}
 				kyou.IsDeleted = idf.IsDeleted
 				kyou.ID = idf.ID
@@ -936,13 +931,8 @@ WHERE
 			idf.CreateTime = time.Unix(createTimeUnix, 0).Local()
 			idf.UpdateTime = time.Unix(updateTimeUnix, 0).Local()
 
-			filename := idf.ContentPath
-			if filename == "" {
-				err = fmt.Errorf("error at get path %s: %w", idf.ID, err)
-				return nil, err
-			}
-
-			if idfKyouMatchesWords(ctx, query, idf.TargetFile, filename, idf.ID, words, notWords) {
+			// ContentPath が空の記録が1件あっても、全体をエラーにしない（FindKyous と同じ扱い）
+			if idfKyouMatchesWords(ctx, query, idf.TargetFile, idf.ContentPath, idf.ID, words, notWords) {
 				idfKyous = append(idfKyous, idf)
 			}
 		}

@@ -80,6 +80,9 @@ func (s *otherRepFileServer) addDirectoryRep(repName string, files map[string][]
 		s.t.Fatal(err)
 	}
 	for name, body := range files {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
+			s.t.Fatal(err)
+		}
 		if err := os.WriteFile(filepath.Join(dir, name), body, 0o600); err != nil {
 			s.t.Fatal(err)
 		}

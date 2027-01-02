@@ -376,9 +376,9 @@ func TestIDFKyouMatchesWordsWithoutPathMatchesReference(t *testing.T) {
 	}
 }
 
-// ファイルの場所が空の行（つながっていない rep の記録）の扱いは、語の条件より先に決まる。
-// キャッシュ rep の FindKyous は飛ばし、FindIDFKyou はエラーにする。語が空の検索でも変わらないこと。
-func TestIDFCachedWordSearchKeepsHandlingOfRowsWithoutPath(t *testing.T) {
+// ファイルの場所が空の行（場所の分からない記録や、rep のフォルダの外を指す記録）は、本文なしとして名前だけで判定する。
+// キャッシュ rep の FindKyous と FindIDFKyou で同じ結果になり、1行あるだけで全体がエラーになることも無い。
+func TestIDFCachedWordSearchTreatsRowsWithoutPathAsNoBody(t *testing.T) {
 	ctx := context.Background()
 	_, _, cachedRep := newIDFWordSearchTestReps(t, []idfWordMatchTestFile{
 		{id: "abcdef12-note", targetFile: "memo_alpha.md", body: "Hello Betaword"},
@@ -389,21 +389,35 @@ func TestIDFCachedWordSearchKeepsHandlingOfRowsWithoutPath(t *testing.T) {
 		t.Fatalf("AddIDFKyouInfo failed: %v", err)
 	}
 
-	for name, query := range map[string]*find.FindQuery{
-		"語の条件なし": {OnlyLatestData: true},
-		"語が空":    {OnlyLatestData: true, Words: []string{}, NotWords: []string{}},
-		"名前に一致":  {OnlyLatestData: true, Words: []string{"alpha"}},
+	both := []string{"abcdef12-note", "ddddddd4-note"}
+	for name, test := range map[string]struct {
+		query *find.FindQuery
+		want  []string
+	}{
+		"語の条件なし":  {&find.FindQuery{OnlyLatestData: true}, both},
+		"語が空":     {&find.FindQuery{OnlyLatestData: true, Words: []string{}, NotWords: []string{}}, both},
+		"名前に一致":   {&find.FindQuery{OnlyLatestData: true, Words: []string{"alpha"}}, both},
+		"本文だけに一致": {&find.FindQuery{OnlyLatestData: true, Words: []string{"betaword"}}, []string{"abcdef12-note"}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			kyous, err := cachedRep.FindKyous(ctx, query)
+			kyous, err := cachedRep.FindKyous(ctx, test.query)
 			if err != nil {
 				t.Fatalf("FindKyous failed: %v", err)
 			}
-			if got := slices.Sorted(maps.Keys(kyous)); !slices.Equal(got, []string{"abcdef12-note"}) {
-				t.Errorf("FindKyous は場所が空の行だけを飛ばすはず: got %v", got)
+			if got := slices.Sorted(maps.Keys(kyous)); !slices.Equal(got, test.want) {
+				t.Errorf("FindKyous = %v, want %v", got, test.want)
 			}
-			if _, err := cachedRep.FindIDFKyou(ctx, query); err == nil {
-				t.Error("FindIDFKyou は場所が空の行があればエラーを返すはず")
+			idfKyous, err := cachedRep.FindIDFKyou(ctx, test.query)
+			if err != nil {
+				t.Fatalf("FindIDFKyou failed: %v", err)
+			}
+			got := []string{}
+			for _, idfKyou := range idfKyous {
+				got = append(got, idfKyou.ID)
+			}
+			slices.Sort(got)
+			if !slices.Equal(got, test.want) {
+				t.Errorf("FindIDFKyou = %v, want %v", got, test.want)
 			}
 		})
 	}

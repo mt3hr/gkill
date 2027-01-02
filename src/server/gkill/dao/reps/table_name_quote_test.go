@@ -223,7 +223,7 @@ func quoteProbes() []quoteProbe {
 			const id = "quote-idf"
 			repo := buildCachedForQuote(t, ctx, cacheDB, m, dbName, newTempIDFKyouRepo(t),
 				func(r IDFKyouRepository) error {
-					// キャッシュ実装は CONTENT_PATH が空の行を読み飛ばすので、保存先の絶対パスに見える値を入れておく。
+					// 実際の記録と同じように、保存先の絶対パスに見える値を入れておく。
 					return r.AddIDFKyouInfo(ctx, IDFKyou{ID: id, TargetFile: "quote.txt", ContentPath: "/quote/quote.txt", DataType: "idf",
 						RelatedTime: testTime(), CreateTime: testTime(), UpdateTime: testTime()})
 				},

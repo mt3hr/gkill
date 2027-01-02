@@ -364,6 +364,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0725](0725-renew-expired-first-registration-token-on-open.md) | 初回登録のリセットトークンが期限切れなら、同じ端末からトップを開いたときに出し直す | Accepted |
 | [0726](0726-remember-local-only-setting-until-server-config-changes.md) | 「ローカルアクセスのみ許可」の値は、このプロセスの書き込みの世代と `server_config.db` の状態が変わるまで覚えて使い回す（最長 30 秒）。覚えるのは真偽値だけ | Accepted |
 | [0727](0727-attached-timeis-only-what-the-page-shows.md) | 共有と HTML 出力に付ける打刻は、条件のタグに合い、一覧の記録と時刻が重なるものだけにする。検索条件のまま打刻を引くと、タグを見ないので、非表示の打刻の題名まで応答に入る | Accepted |
+| [0728](0728-never-read-files-outside-the-rep-folder.md) | ファイルの記録の名前が rep のフォルダの外を指していたら、そのファイルを読まない。絶対パスは `idfContentPath` だけで組み立て、外を指すなら空にする。空の記録は本文なしとして扱い、全体をエラーにしない | Accepted |
 | [0801](0801-perf-judge-by-allocs-not-ns-op.md) | 性能判断は ns/op ではなく allocs/op・B/op・EXPLAIN QUERY PLAN で行う | Accepted |
 | [0802](0802-freeze-plaing-spelling.md) | 綴りは「保存データに含まれるか」で決める — plaing は直さず、agregate はリネームして読み込み互換を残す | Superseded |
 | [0803](0803-verify-docs-checks-filenames.md) | 資料は件数だけでなく「資料に載っているファイル名の実在」も自動チェックする | Accepted |

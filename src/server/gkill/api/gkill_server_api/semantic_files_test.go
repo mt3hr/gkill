@@ -346,7 +346,7 @@ func (s semanticTestServer) updateFileRecord(id string, inTx bool, updateTime ti
 
 // TestFileRecordStaysReadableAfterTransaction は、トランザクションで確定したファイルの記録（編集の画面・連鎖削除）が、
 // キャッシュの作り直しを待たずに、どこからも読めることを見る。一時テーブルはファイルのパスを持たないので、
-// 補わずにキャッシュへ書くと、その記録が検索から消え、全部のファイルを読む処理（意味検索・共有）はエラーになる。
+// 補わずにキャッシュへ書くと、次にキャッシュを作り直すまで、本文の検索・意味検索・ZIP の中身がそのファイルを読めない。
 func TestFileRecordStaysReadableAfterTransaction(t *testing.T) {
 	for _, cacheInMemory := range []bool{false, true} {
 		run := func(name string, test func(t *testing.T, s semanticTestServer, id string, now time.Time)) {
@@ -420,6 +420,7 @@ func TestFileRecordStaysReadableAfterTransaction(t *testing.T) {
 			if err != nil || len(allowed) != 1 {
 				t.Errorf("共有するファイルの許可 = %v (%v), want 1 つの rep", allowed, err)
 			}
+			assertPendingFiles(t, s, 2)
 		})
 	}
 }

@@ -535,7 +535,7 @@ func TestMetaFieldsRoundTripOnAllLayers(t *testing.T) {
 	t.Run("idf", func(t *testing.T) {
 		runMetaCase(t, metaCase[IDFKyou, IDFKyouRepository]{
 			makeEntity: func() IDFKyou {
-				// キャッシュ実装は CONTENT_PATH が空の行を読み飛ばすので、保存先の絶対パスに見える値を入れておく。
+				// 実際の記録と同じように、保存先の絶対パスに見える値を入れておく。
 				return IDFKyou{ID: "meta-idf", TargetFile: "meta.txt", ContentPath: "/meta/meta.txt", DataType: "idf"}
 			},
 			newRepo: newTempIDFKyouRepo,

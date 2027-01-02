@@ -8984,8 +8984,8 @@ func TestHandleUploadFiles_CreateDevice(t *testing.T) {
 }
 
 // TestHandleUploadFiles_UploadedEntryIsSearchableRightAway は、上げたファイルの記録が次の UpdateCache を
-// 待たずに検索（/api/get_kyous）に出ることを固定する。キャッシュ rep の検索は CONTENT_PATH が空の行を
-// 読み飛ばすので、書き戻しで ContentPath を消すとキャッシュ ON のときだけ、エラーも無く検索に出なくなる（OFF では再現しない）。
+// 待たずに、本文の語での検索（/api/get_kyous）に出ることを固定する。キャッシュ rep は CONTENT_PATH のファイルから本文を読むので、
+// 書き戻しで ContentPath を消すとキャッシュ ON のときだけ、エラーも無く検索に出なくなる（OFF では再現しない）。
 func TestHandleUploadFiles_UploadedEntryIsSearchableRightAway(t *testing.T) {
 	for _, cacheInMemory := range []bool{false, true} {
 		t.Run(fmt.Sprintf("cache_in_memory=%v", cacheInMemory), func(t *testing.T) {
@@ -9023,7 +9023,7 @@ func TestHandleUploadFiles_UploadedEntryIsSearchableRightAway(t *testing.T) {
 			findResp := postJSON(t, tsURL+"/api/get_kyous", map[string]any{
 				"session_id":  sessionID,
 				"locale_name": "en",
-				"query":       map[string]any{"ids": []string{id}},
+				"query":       map[string]any{"ids": []string{id}, "words": []string{"hello"}},
 			})
 			defer findResp.Body.Close()
 			var found req_res.GetKyousResponse
@@ -9123,7 +9123,7 @@ func TestHandleUploadFiles_ToDirectoryRepOtherThanWriteTarget(t *testing.T) {
 }
 
 // TestHandleUpdateIDFKyou_StaysSearchableAfterEditAndRestore は、ファイルの記録の関連時刻を直したあとも、
-// 消して戻したあとも、次の UpdateCache を待たずに検索に出ることを固定する。要求の IDFKyou は ContentPath
+// 消して戻したあとも、次の UpdateCache を待たずに、本文の語での検索に出ることを固定する。要求の IDFKyou は ContentPath
 // （json:"-"）が空なので、そのままキャッシュへ書き戻すとキャッシュ ON のときだけ、エラーも無く検索から消える。
 func TestHandleUpdateIDFKyou_StaysSearchableAfterEditAndRestore(t *testing.T) {
 	for _, cacheInMemory := range []bool{false, true} {
@@ -9177,7 +9177,7 @@ func TestHandleUpdateIDFKyou_StaysSearchableAfterEditAndRestore(t *testing.T) {
 			}
 			searchable := func() bool {
 				t.Helper()
-				findResp := postJSON(t, tsURL+"/api/get_kyous", map[string]any{"session_id": sessionID, "locale_name": "en", "query": map[string]any{"ids": []string{id}}})
+				findResp := postJSON(t, tsURL+"/api/get_kyous", map[string]any{"session_id": sessionID, "locale_name": "en", "query": map[string]any{"ids": []string{id}, "words": []string{"hello"}}})
 				defer findResp.Body.Close()
 				var found req_res.GetKyousResponse
 				if err := json.NewDecoder(findResp.Body).Decode(&found); err != nil || len(found.Errors) > 0 {

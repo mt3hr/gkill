@@ -91,7 +91,7 @@ var derivedCacheKinds = map[string]derivedCacheKind{
 			return match[1] + match[2], match[2] == "" || match[3] != "", true
 		},
 		hashOf: func(contentDir string, rel string) string {
-			return zipCacheHash(filepath.Join(contentDir, rel))
+			return zipCacheHash(idfContentPath(contentDir, rel))
 		},
 		keyOf: zipCacheKey,
 	},
