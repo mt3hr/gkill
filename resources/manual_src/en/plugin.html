@@ -137,8 +137,16 @@
   </ol>
   <p>Specifying the source decides which folders gkill can read, so only the administrator can open this screen. You may also open <code>config.json</code> in the plugin's folder with a text editor and write it in <code>source_dirs</code>.</p>
   <div class="tip">
-    <strong>Tip:</strong> If <code>config.json</code> already exists, gkill never overwrites it. Settings you change are not lost.
+    <strong>Tip:</strong> If <code>config.json</code> already exists, updating gkill never overwrites it. Settings you change are not lost.
   </div>
+
+  <h3>If a source has changed to a path you did not write</h3>
+  <p>In earlier versions, saving on a plugin settings screen could turn sources starting with <code>~/</code> or <code>$GKILL_USER_DATA/</code> into paths starting with <code>C:\</code> or <code>/</code>. Sources are now saved as you wrote them, but settings that have already changed are not restored automatically. Rewrite them as follows.</p>
+  <ul>
+    <li>ChatGPT, Claude.ai, ClaudeCode, Codex, Antigravity and VRChat: if you have not added any locations yourself, leave the source field empty and save. The folders above and the standard location where each app saves its logs are read. If you have added locations, replace the home folder part of the path with <code>~</code>.</li>
+    <li>Fitbit, Gemini, GoogleLocation, HealthConnect and ArchivedGit: <strong>do not leave it empty.</strong> Existing records may disappear from the list. Replace the home folder part of the path with <code>~</code> (example: <code>~/Kyou/GoogleTakeout_*</code>).</li>
+    <li>For any plugin, if the path points inside the “user ID” folder above, replace everything up to that folder with <code>$GKILL_USER_DATA</code> (example: <code>$GKILL_USER_DATA/Twitter</code>).</li>
+  </ul>
 
   <h3>Importing ChatGPT and Claude.ai data</h3>
   <p>For ChatGPT and Claude.ai conversation history, <strong>do not extract the ZIP file downloaded from each service; put it in a folder as it is</strong>. JSON files taken out by extracting it are not read.</p>

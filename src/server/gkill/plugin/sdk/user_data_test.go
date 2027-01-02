@@ -202,5 +202,11 @@ func TestBundledPluginsHaveDataFolder(t *testing.T) {
 		if !useDefault.MatchString(source.String()) {
 			t.Errorf("%s: デフォルトの設定が defaultSourceDirs() を使っていない", name)
 		}
+		// 展開した値を欄に入れると、保存しただけで指定が絶対パスに変わる（ADR-0331）
+		for _, needed := range []string{"sdk.ConfiguredSourceDirs(", `strings.Join(config.ConfiguredSourceDirs, "\n")`} {
+			if !strings.Contains(source.String(), needed) {
+				t.Errorf("%s: 設定画面の取り込み元の欄に、書かれたままの指定を出していない（%s が無い）", name, needed)
+			}
+		}
 	}
 }

@@ -24,6 +24,8 @@ type pluginConfig struct {
 	Language string
 	// ConfiguredLanguage は config.json に書かれた言語（"" は OS に合わせる）。設定画面の選択欄に出す。
 	ConfiguredLanguage string
+	// ConfiguredSourceDirs は config.json に書かれたままの取り込み元（展開しない。空ならデフォルトの場所を読む）。設定画面の欄に出す。
+	ConfiguredSourceDirs []string
 	// ArchiveSources は取り込み元のログをプラグインのフォルダへコピーして残すか（sdk.PrepareSources。ADR-0324）。
 	// キーが無い config.json はオフ。
 	ArchiveSources bool
@@ -77,9 +79,10 @@ func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 	}
 
 	config := pluginConfig{
-		Language:           sdk.LanguageOf(current),
-		ConfiguredLanguage: sdk.ConfiguredLanguage(current),
-		ArchiveSources:     sdk.ArchiveSourcesEnabled(current),
+		Language:             sdk.LanguageOf(current),
+		ConfiguredLanguage:   sdk.ConfiguredLanguage(current),
+		ConfiguredSourceDirs: sdk.ConfiguredSourceDirs(current),
+		ArchiveSources:       sdk.ArchiveSourcesEnabled(current),
 	}
 	if current == nil {
 		config.Patterns = sdk.ParseSourcePatterns(nil, defaultSourceDirs()...)

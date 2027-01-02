@@ -259,6 +259,7 @@ $GKILL_USER_DATA/Twitter_*/    ← 日付などを付けて分けたいときに
 | twitter | `Twitter` | `source_dirs` が空のときだけ、プラグインフォルダ自身 |
 
 すでにある `config.json` は書き換えないので、前から使っているプラグインの `source_dirs` は変わらない。
+設定画面の欄には書かれたままの値を出す（`sdk.ConfiguredSourceDirs`。[ADR-0331](../../documents/adr/0331-plugin-config-form-shows-source-dirs-as-written.md)）。
 
 ### gkill_plugin_claudeai
 

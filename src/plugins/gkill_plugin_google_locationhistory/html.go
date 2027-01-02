@@ -43,9 +43,10 @@ func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats) s
 				func(s string) string { return s }),
 			exportsSection(lang, stats.Exports),
 		},
+		Patterns: config.Patterns,
 		Form: &configview.Form{Fields: []configview.Field{
 			{Key: configKeySourceDirs, Label: tr(lang, "FORM_SOURCE_DIRS_LABEL"),
-				Value: strings.Join(config.Patterns, "\n")},
+				Value: strings.Join(config.ConfiguredSourceDirs, "\n")},
 			{Key: configKeyAccuracyMaxMeters, Kind: configview.FieldText, Label: tr(lang, "FORM_ACCURACY_LABEL"),
 				Value: strconv.Itoa(config.AccuracyMaxMeters)},
 			{Key: configKeySources, Kind: configview.FieldText, Label: tr(lang, "FORM_SOURCES_LABEL"),

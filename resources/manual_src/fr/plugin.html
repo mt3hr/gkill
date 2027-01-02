@@ -137,8 +137,16 @@
   </ol>
   <p>Indiquer la source de l'import revient à décider quels dossiers gkill peut lire : seul l'administrateur peut donc ouvrir cet écran. Vous pouvez aussi ouvrir le <code>config.json</code> du dossier de l'extension dans un éditeur de texte et l'écrire dans <code>source_dirs</code>.</p>
   <div class="tip">
-    <strong>Astuce :</strong> si un <code>config.json</code> existe déjà, gkill ne l'écrase jamais. Vos modifications ne seront pas perdues.
+    <strong>Astuce :</strong> si un <code>config.json</code> existe déjà, une mise à jour de gkill ne l'écrase pas. Vos modifications ne seront pas perdues.
   </div>
+
+  <h3>Si une source est devenue un chemin différent de celui que vous aviez écrit</h3>
+  <p>Dans les versions précédentes, enregistrer depuis l'écran de réglages d'une extension pouvait transformer les sources commençant par <code>~/</code> ou <code>$GKILL_USER_DATA/</code> en chemins commençant par <code>C:\</code> ou <code>/</code>. Elles sont maintenant enregistrées telles que vous les écrivez, mais les réglages déjà modifiés ne sont pas rétablis automatiquement. Corrigez-les ainsi.</p>
+  <ul>
+    <li>ChatGPT, Claude.ai, ClaudeCode, Codex, Antigravity et VRChat : si vous n'avez ajouté aucun emplacement, laissez la source vide et enregistrez. Les dossiers indiqués plus haut et l'emplacement standard où chaque application enregistre ses journaux sont lus. Si vous avez ajouté des emplacements, remplacez la partie correspondant au dossier personnel par <code>~</code>.</li>
+    <li>Fitbit, Gemini, GoogleLocation, HealthConnect et ArchivedGit : <strong>ne laissez pas la source vide.</strong> Les enregistrements existants pourraient disparaître de la liste. Remplacez la partie correspondant au dossier personnel par <code>~</code> (exemple : <code>~/Kyou/GoogleTakeout_*</code>).</li>
+    <li>Pour toutes les extensions, si le chemin se trouve dans le dossier « Identifiant utilisateur » indiqué plus haut, remplacez tout ce qui précède, ce dossier compris, par <code>$GKILL_USER_DATA</code> (exemple : <code>$GKILL_USER_DATA/Twitter</code>).</li>
+  </ul>
 
   <h3>Importer les données de ChatGPT ou Claude.ai</h3>
   <p>Pour l'historique des conversations de ChatGPT ou de Claude.ai, <strong>placez dans un dossier le fichier ZIP téléchargé depuis le service, tel quel, sans le décompresser</strong>. Les fichiers JSON extraits ne sont pas lus.</p>

@@ -508,3 +508,23 @@ func TestParseSourcePatterns(t *testing.T) {
 		t.Errorf("デフォルト値が空 = %v, want 0件", got)
 	}
 }
+
+// TestConfiguredSourceDirs は、書かれた取り込み元が展開されずに返ることと、無い・空ならデフォルトを足さずに空を返すことを見る。
+func TestConfiguredSourceDirs(t *testing.T) {
+	t.Setenv(UserDataEnv, t.TempDir())
+	want := []string{"$GKILL_USER_DATA/Example", "~/Kyou/Example_*", "$UNKNOWN_VAR_FOR_TEST/x"}
+	for name, value := range map[string]any{
+		"配列":    []any{want[0], " " + want[1] + " ", "", want[2], 1},
+		"文字列の列": want,
+		"改行区切り": strings.Join(want, "\r\n") + "\n\n",
+	} {
+		if got := ConfiguredSourceDirs(Config{ConfigKeySourceDirs: value}); !slices.Equal(got, want) {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+	for name, cfg := range map[string]Config{"設定なし": nil, "キーなし": {}, "空の配列": {ConfigKeySourceDirs: []any{}}, "空文字": {ConfigKeySourceDirs: ""}} {
+		if got := ConfiguredSourceDirs(cfg); len(got) != 0 {
+			t.Errorf("%s = %q, want 空", name, got)
+		}
+	}
+}

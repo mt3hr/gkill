@@ -26,6 +26,8 @@ type pluginConfig struct {
 	Language string
 	// ConfiguredLanguage は config.json に書かれた言語（"" は OS に合わせる）。設定画面の選択欄に出す。
 	ConfiguredLanguage string
+	// ConfiguredSourceDirs は config.json に書かれたままの取り込み元（展開しない。空ならデフォルトの場所を読む）。設定画面の欄に出す。
+	ConfiguredSourceDirs []string
 }
 
 // defaultSecondaryDataSources はデフォルトの補助データソース。
@@ -118,6 +120,7 @@ func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 		SecondaryDataSources: secondary,
 		Language:             sdk.LanguageOf(latest),
 		ConfiguredLanguage:   sdk.ConfiguredLanguage(latest),
+		ConfiguredSourceDirs: sdk.ConfiguredSourceDirs(latest),
 	}
 }
 

@@ -40,7 +40,7 @@ func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats) s
 			{
 				Key:   configKeySourceDirs,
 				Label: tr(lang, "FORM_SOURCE_DIRS_LABEL"),
-				Value: strings.Join(patterns, "\n"),
+				Value: strings.Join(config.ConfiguredSourceDirs, "\n"),
 				Rows:  6,
 			},
 			configview.LanguageField(lang, config.ConfiguredLanguage),

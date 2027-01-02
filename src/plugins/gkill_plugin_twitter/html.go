@@ -40,7 +40,7 @@ func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats, s
 		Patterns: config.Patterns,
 		Expanded: &configview.Expanded{Dirs: src.Dirs, Files: src.Files},
 		Form: &configview.Form{Fields: []configview.Field{
-			{Key: configKeySourceDirs, Label: tr(lang, "FORM_SOURCE_DIRS_LABEL"), Value: strings.Join(config.Patterns, "\n")},
+			{Key: configKeySourceDirs, Label: tr(lang, "FORM_SOURCE_DIRS_LABEL"), Value: strings.Join(config.ConfiguredSourceDirs, "\n")},
 			checkbox(configKeyIncludeLikes, kindLike, "FORM_INCLUDE_LIKES_LABEL"),
 			checkbox(configKeyIncludeGrok, kindGrok, "FORM_INCLUDE_GROK_LABEL"),
 			checkbox(configKeyIncludeDirectMessages, kindDM, "FORM_INCLUDE_DMS_LABEL"),

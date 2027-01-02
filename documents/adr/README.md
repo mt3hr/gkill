@@ -247,6 +247,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0328](0328-plugin-attachments-over-stdio.md) | プラグインの写真・動画は、本文に埋め込まずに「添付」として渡す（iframe の外側の画面が取って中へ渡す。AI も見られる） | Accepted |
 | [0329](0329-plugin-attachments-use-idf-thumbnails.md) | プラグインの大きな写真は、IDF と同じ処理で縮小して渡す（外部ツールが無いときの動きもそろえる） | Accepted |
 | [0330](0330-plugins-rescan-sources-at-intervals.md) | プラグインは、検索のたびではなく、前の取り込みから10秒空けて元データを見に行く（設定を保存したときは待たない） | Accepted |
+| [0331](0331-plugin-config-form-shows-source-dirs-as-written.md) | プラグインの設定画面には、取り込み元を書かれたまま出す（展開した場所は一覧に出す） | Accepted |
 | [0401](0401-do-not-split-search-window-in-client.md) | クライアント側で検索を期間ごとに分けて複数回 get_kyous を呼び出さない | Accepted |
 | [0402](0402-insert-registered-kyou-locally.md) | 記録の追加は列を再検索せず、その1件をクライアントで判定して差し込む | Accepted |
 | [0403](0403-add-tag-before-registered-kyou.md) | タグ欄付きの追加/編集画面は add_tag が完了してから registered_kyou を emit する | Accepted |

@@ -137,8 +137,16 @@
   </ol>
   <p>Da die Angabe der Quelle festlegt, welche Ordner gkill lesen darf, kann nur der Administrator diesen Bildschirm öffnen. Sie können die Ordner auch in <code>config.json</code> im Ordner des Plugins mit einem Texteditor unter <code>source_dirs</code> eintragen.</p>
   <div class="tip">
-    <strong>Tipp:</strong> Gibt es bereits eine <code>config.json</code>, überschreibt gkill sie nicht. Ihre Änderungen an den Einstellungen gehen also nicht verloren.
+    <strong>Tipp:</strong> Gibt es bereits eine <code>config.json</code>, wird sie auch bei einem Update von gkill nicht überschrieben. Ihre Änderungen an den Einstellungen gehen also nicht verloren.
   </div>
+
+  <h3>Wenn eine Quelle zu einem anderen als dem eingetragenen Pfad geworden ist</h3>
+  <p>In früheren Versionen konnten beim Speichern im Einstellungsbildschirm eines Plugins Quellen, die mit <code>~/</code> oder <code>$GKILL_USER_DATA/</code> beginnen, zu Pfaden werden, die mit <code>C:\</code> oder <code>/</code> beginnen. Jetzt werden sie so gespeichert, wie Sie sie eintragen; bereits geänderte Einstellungen werden aber nicht automatisch wiederhergestellt. Korrigieren Sie sie wie folgt.</p>
+  <ul>
+    <li>ChatGPT, Claude.ai, ClaudeCode, Codex, Antigravity und VRChat: Wenn Sie keine eigenen Orte hinzugefügt haben, lassen Sie die Quelle leer und speichern Sie. Gelesen werden dann die oben genannten Ordner und der Standardort, an dem die jeweilige App ihre Protokolle speichert. Haben Sie eigene Orte hinzugefügt, ersetzen Sie im Pfad den Teil des Benutzerverzeichnisses durch <code>~</code>.</li>
+    <li>Fitbit, Gemini, GoogleLocation, HealthConnect und ArchivedGit: <strong>Lassen Sie die Quelle nicht leer.</strong> Bisherige Einträge können sonst aus der Liste verschwinden. Ersetzen Sie im Pfad den Teil des Benutzerverzeichnisses durch <code>~</code> (Beispiel: <code>~/Kyou/GoogleTakeout_*</code>).</li>
+    <li>Bei allen Plugins gilt: Zeigt der Pfad in den oben genannten Ordner „Benutzer-ID“, ersetzen Sie alles bis einschließlich dieses Ordners durch <code>$GKILL_USER_DATA</code> (Beispiel: <code>$GKILL_USER_DATA/Twitter</code>).</li>
+  </ul>
 
   <h3>Daten von ChatGPT und Claude.ai importieren</h3>
   <p>Legen Sie den Gesprächsverlauf von ChatGPT bzw. Claude.ai als die vom jeweiligen Dienst heruntergeladene <strong>ZIP-Datei unverändert, ohne zu entpacken, in einen Ordner</strong>. Entpackte JSON-Dateien werden nicht gelesen.</p>

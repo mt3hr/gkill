@@ -43,9 +43,10 @@ func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats) s
 			exportsSection(lang, stats.Exports),
 			metricRegistrySection(lang),
 		},
+		Patterns: config.Patterns,
 		Form: &configview.Form{Fields: []configview.Field{
 			{Key: configKeySourceDirs, Label: tr(lang, "FORM_SOURCE_DIRS_LABEL"),
-				Value: strings.Join(config.Patterns, "\n")},
+				Value: strings.Join(config.ConfiguredSourceDirs, "\n")},
 			{Key: configKeyTimezone, Kind: configview.FieldText, Label: tr(lang, "FORM_TIMEZONE_LABEL"),
 				Value: config.Timezone},
 			{Key: configKeyMetrics, Label: tr(lang, "FORM_METRICS_LABEL"),

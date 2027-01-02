@@ -667,40 +667,47 @@ type ExpandedSource struct {
 //
 // 先頭の ~ と環境変数を展開する。空なら defaults を使う（空文字の要素は無視する）。
 func ParseSourcePatterns(value any, defaults ...string) []string {
-	var patterns []string
-	add := func(s string) {
-		s = strings.TrimSpace(strings.TrimSuffix(s, "\r"))
-		if s == "" {
-			return
-		}
-		patterns = append(patterns, expandSourceDir(s))
+	written := splitSourcePatterns(value)
+	if len(written) == 0 {
+		written = splitSourcePatterns(defaults)
 	}
+	var patterns []string
+	for _, pattern := range written {
+		patterns = append(patterns, expandSourceDir(pattern))
+	}
+	return patterns
+}
 
-	switch v := value.(type) {
-	case nil:
-	case string:
-		for line := range strings.SplitSeq(v, "\n") {
-			add(line)
+// ConfiguredSourceDirs は config.json に書かれた取り込み元を、書かれたまま返す。無い・空なら空。
+//
+// 設定画面の取り込み元の欄には、ParseSourcePatterns ではなくこちらの値を入れる。保存は欄の値をそのまま書き戻すので、
+// 展開した値を入れると $GKILL_USER_DATA/… や ~/… が絶対パスに変わり、データを別の場所へ移したあとの新しいファイルを取り込めない（ADR-0331）。
+func ConfiguredSourceDirs(cfg Config) []string {
+	return splitSourcePatterns(cfg[ConfigKeySourceDirs])
+}
+
+// splitSourcePatterns は設定値を1指定ずつに分ける。前後の空白と空行は除き、~ と環境変数は展開しない。
+func splitSourcePatterns(value any) []string {
+	var patterns []string
+	add := func(text string) {
+		for line := range strings.SplitSeq(text, "\n") {
+			if line = strings.TrimSpace(line); line != "" {
+				patterns = append(patterns, line)
+			}
 		}
+	}
+	switch v := value.(type) {
+	case string:
+		add(v)
 	case []string:
 		for _, s := range v {
-			for line := range strings.SplitSeq(s, "\n") {
-				add(line)
-			}
+			add(s)
 		}
 	case []any:
 		for _, e := range v {
 			if s, ok := e.(string); ok {
-				for line := range strings.SplitSeq(s, "\n") {
-					add(line)
-				}
+				add(s)
 			}
-		}
-	}
-
-	if len(patterns) == 0 {
-		for _, defaultPattern := range defaults {
-			add(defaultPattern)
 		}
 	}
 	return patterns

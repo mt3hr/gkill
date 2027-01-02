@@ -2,7 +2,7 @@
 
 ## 概要
 
-プラグイン作者向け Go SDK のテスト。**170テスト（25ファイル）**（サブパッケージ `chatview/` の4ファイルと `configview/` の4ファイルを含む。`i18n_testmain_test.go` の3ファイルは `TestMain` だけでテスト数に入らない）。
+プラグイン作者向け Go SDK のテスト。**171テスト（25ファイル）**（サブパッケージ `chatview/` の4ファイルと `configview/` の4ファイルを含む。`i18n_testmain_test.go` の3ファイルは `TestMain` だけでテスト数に入らない）。
 
 `sdk.Run()` の stdin/stdout ループ、`--gkill-build-cache` の単独モード、`sdk.EnsureConfig()` の `config.json` 自動生成、
 `sdk.OpenSources()` の ZIP スキャン、`sdk.CacheDBPath()` のキャッシュDBの保存先、`sdk.Query.MatchText()` のワード判定、
@@ -19,12 +19,12 @@ SDK は gkill 本体と別プロセスで動くプラグイン側のライブラ
 | `i18n_test.go` | 7 | 多言語（ADR-0323）。SDK の訳7言語のキー・空値・差し込む値の名前が揃うこと、言語コードの正規化（`ja-JP` / `ja_JP.UTF-8` / `zh-Hans-CN`）、OS の言語の判定（Windows の API → Android の getprop → 環境変数。`C` / `POSIX` は飛ばし、7言語以外は英語）、config の `language` が OS より優先されること、設定画面の入力の読み取りと `ApplyLanguage`、`lang → en → ja → キー` の順に探すこと、`CheckCatalog` が欠け・空値・差し込む値の名前の食い違いを見つけること |
 | `sdk/i18n_testmain_test.go`・`chatview/i18n_testmain_test.go`・`configview/i18n_testmain_test.go` | 0 | `TestMain` で OS の言語を日本語に固定する（CI の `LANG=C.UTF-8` でデフォルトの出力が英語に変わり、日本語の文言を見るテストが失敗しないように） |
 | `config_test.go` | 4 | `EnsureConfig()`（`TestEnsureConfig_*`） |
-| `source_test.go` | 20 | `OpenSources()` の ZIP スキャン（`TestOpenSources_*` ほか） |
+| `source_test.go` | 21 | `OpenSources()` の ZIP スキャン（`TestOpenSources_*` ほか）、設定画面に出す書かれたままの取り込み元 `ConfiguredSourceDirs()`（ADR-0331） |
 | `source_glob_test.go` | 4 | 取り込み元のワイルドカードの展開 `expandGlob`（ADR-0211）。多数の指定で go-zglob と結果が同じこと、`*` が最後の区切りだけにあれば親フォルダ1つしか読まないこと、ドライブ直下の指定で全部をたどらないこと、親フォルダが読めないときは0件ではなく「見つからない指定」になること |
 | `background_builder_test.go` | 4 | 裏の取り込み `BackgroundBuilder`（ADR-0330。下の「background_builder_test.go」節） |
 | `source_archive_test.go` | 9 | 取り込み元のログの保管 `PrepareSources()`（ADR-0324。下の「source_archive_test.go」節） |
 | `source_presence_test.go` | 10 | 見つからない取り込み元が「消えた」か「今は確かめられない」かの判定 `SplitMissing()`（ADR-0325。下の「source_presence_test.go」節） |
-| `user_data_test.go` | 6 | 取り込み元のデフォルトの場所（ADR-0327）。`$GKILL_USER_DATA` の展開（分からなければ書いたままにし、ドライブの直下を読まない）、フォルダを作るのはデフォルトの場所を使うときだけであること、`〈名前〉_*` が無いだけでは警告しないこと、`--gkill-prepare-data-folder` の出力と説明の言語、同梱プラグインが全部 `data_folder.go` を持ち `main.go` がつないでいること |
+| `user_data_test.go` | 6 | 取り込み元のデフォルトの場所（ADR-0327）。`$GKILL_USER_DATA` の展開（分からなければ書いたままにし、ドライブの直下を読まない）、フォルダを作るのはデフォルトの場所を使うときだけであること、`〈名前〉_*` が無いだけでは警告しないこと、`--gkill-prepare-data-folder` の出力と説明の言語、同梱プラグインが全部 `data_folder.go` を持ち `main.go` がつないでいること、設定画面の欄が `ConfiguredSourceDirs` から作られていること（ADR-0331） |
 | `cache_path_test.go` | 5 | `CacheDBPath()` / `IsSafePathElement()`（`TestCacheDBPath_*`） |
 | `attachment_test.go` | 4 | 写真・動画の添付（ADR-0328）。本文と一覧を一緒に返すこと、頼まれた範囲だけを返して必ず閉じること（途中から読めるものと読めないもの）、1応答の上限、一覧に無いキー・対応していないプラグイン・申告より短い中身 |
 | `plugin_log_test.go` | 8 | `Run()` が開く `$GKILL_HOME/logs/gkill_plugin_<name>*.log`（`initLogging` / `LogWarn` / `LogInfo` / `LogDebug` がファイルだけへ出ること / `closeLogging` を何度呼んでも安全なこと / `runLoop` の Access 行） |
@@ -152,6 +152,7 @@ Google Takeout の ZIP を展開せずに読むためのスキャン。fitbit / 
 | `TestExpandSourcePatterns_BracketInName` | `[ ]` を含む名前のフォルダが実在すれば、文字の範囲として展開せずにそのまま使う。無ければ展開し、どちらでも当たらなければ Missing に出す |
 | `TestHasGlobMeta` | ワイルドカード（`*` `?` `[`）を含むかの判定 |
 | `TestParseSourcePatterns` | 配列でも改行区切りでも読める。空ならデフォルト値 |
+| `TestConfiguredSourceDirs` | 書いたままの値を返す。展開せず、空でもデフォルト値を補わない |
 
 ## source_archive_test.go — 取り込み元のログの保管
 

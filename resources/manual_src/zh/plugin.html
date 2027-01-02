@@ -137,8 +137,16 @@
   </ol>
   <p>导入来源的指定决定了 gkill 能读取哪些文件夹，所以只有管理员能打开这个界面。也可以用文本编辑器打开插件文件夹中的 <code>config.json</code>，写在 <code>source_dirs</code> 中。</p>
   <div class="tip">
-    <strong>提示:</strong> 已经有 <code>config.json</code> 时，gkill 不会覆盖它。改写的设置不会消失，请放心。
+    <strong>提示:</strong> 已经有 <code>config.json</code> 时，即使更新 gkill 也不会覆盖它。改写的设置不会消失，请放心。
   </div>
+
+  <h3>导入来源变成了与所写不同的路径时</h3>
+  <p>在以前的版本中，在插件设置界面保存后，以 <code>~/</code> 或 <code>$GKILL_USER_DATA/</code> 开头的导入来源，有时会变成以 <code>C:\</code> 或 <code>/</code> 开头的路径。现在会按所写的内容保存，但已经改变的设置不会自动恢复。请按以下方法改写。</p>
+  <ul>
+    <li>ChatGPT、Claude.ai、ClaudeCode、Codex、Antigravity、VRChat：如果没有自己添加的位置，请将导入来源留空并保存。这样会读取上面的文件夹，以及各应用保存日志的标准位置。如果有自己添加的位置，请把路径中主文件夹的部分改写为 <code>~</code>。</li>
+    <li>Fitbit、Gemini、GoogleLocation、HealthConnect、ArchivedGit：<strong>请不要留空。</strong>现有的记录可能会从列表中消失。请把路径中主文件夹的部分改写为 <code>~</code>（例：<code>~/Kyou/GoogleTakeout_*</code>）。</li>
+    <li>无论哪个插件，如果路径指向上面的“用户ID”文件夹之下，请把到该文件夹为止的部分改写为 <code>$GKILL_USER_DATA</code>（例：<code>$GKILL_USER_DATA/Twitter</code>）。</li>
+  </ul>
 
   <h3>导入 ChatGPT、Claude.ai 的数据时</h3>
   <p>ChatGPT、Claude.ai 的对话历史，请把从各服务下载的<strong>ZIP 文件不解压，直接放到文件夹中</strong>。解压后取出的 JSON 文件不会被读取。</p>

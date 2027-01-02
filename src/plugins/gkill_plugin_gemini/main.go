@@ -81,6 +81,8 @@ type pluginConfig struct {
 	Language string
 	// ConfiguredLanguage は config.json に書かれた言語（"" は OS に合わせる）。設定画面の選択欄に出す。
 	ConfiguredLanguage string
+	// ConfiguredSourceDirs は config.json に書かれたままの取り込み元（展開しない。空ならデフォルトの場所を読む）。設定画面の欄に出す。
+	ConfiguredSourceDirs []string
 }
 
 // configOf は設定を読み直して解釈する。
@@ -92,8 +94,9 @@ func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 		c = latest
 	}
 	config := pluginConfig{
-		Language:           sdk.LanguageOf(c),
-		ConfiguredLanguage: sdk.ConfiguredLanguage(c),
+		Language:             sdk.LanguageOf(c),
+		ConfiguredLanguage:   sdk.ConfiguredLanguage(c),
+		ConfiguredSourceDirs: sdk.ConfiguredSourceDirs(c),
 	}
 	if c == nil {
 		config.Patterns = parseSourcePatterns(nil, pluginDir)

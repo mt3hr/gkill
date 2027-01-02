@@ -137,8 +137,16 @@
   </ol>
   <p>取り込み元の指定はgkillが読めるフォルダを決めるものなので、この画面は管理者だけが開けます。プラグインのフォルダにある <code>config.json</code> をテキストエディタで開き、<code>source_dirs</code> に書いてもかまいません。</p>
   <div class="tip">
-    <strong>ヒント:</strong> すでに <code>config.json</code> がある場合、gkillがそれを上書きすることはありません。設定を書き換えても消えないので安心してください。
+    <strong>ヒント:</strong> すでに <code>config.json</code> がある場合、gkillを更新しても、それを上書きすることはありません。設定を書き換えても消えないので安心してください。
   </div>
+
+  <h3>取り込み元が、書いたものと違うパスに変わっていたとき</h3>
+  <p>以前のバージョンでは、プラグインの設定画面で保存すると、<code>~/</code> や <code>$GKILL_USER_DATA/</code> で始まる取り込み元が、<code>C:\</code> や <code>/</code> で始まるパスに変わることがありました。今は書いたまま保存しますが、変わってしまった設定は自動では戻りません。次のように書き直してください。</p>
+  <ul>
+    <li>ChatGPT・Claude.ai・ClaudeCode・Codex・Antigravity・VRChat: 自分で足した場所が無ければ、取り込み元を空にして保存します。上のフォルダと、アプリがログを保存している標準の場所を読みます。自分で足した場所があるときは、パスのうちホームフォルダの部分を <code>~</code> に書き直します。</li>
+    <li>Fitbit・Gemini・GoogleLocation・HealthConnect・ArchivedGit: <strong>空にしないでください。</strong>今までの記録が一覧から消えることがあります。パスのうちホームフォルダの部分を <code>~</code> に書き直します（例: <code>~/Kyou/GoogleTakeout_*</code>）。</li>
+    <li>どのプラグインでも、上の「ユーザID」のフォルダの下を指しているときは、そこまでの部分を <code>$GKILL_USER_DATA</code> に書き直します（例: <code>$GKILL_USER_DATA/Twitter</code>）。</li>
+  </ul>
 
   <h3>ChatGPT・Claude.aiのデータを取り込むとき</h3>
   <p>ChatGPT・Claude.aiの会話履歴は、それぞれのサービスからダウンロードした<strong>ZIPファイルを解凍せず、そのままフォルダに置いて</strong>ください。解凍して取り出したJSONファイルは読み込みません。</p>

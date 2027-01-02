@@ -44,9 +44,10 @@ func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats) s
 			snapshotsSection(lang, stats.Snapshots),
 			seriesRegistrySection(lang),
 		},
+		Patterns: config.Patterns,
 		Form: &configview.Form{Fields: []configview.Field{
 			{Key: configKeySourceDirs, Label: tr(lang, "FORM_SOURCE_DIRS_LABEL"),
-				Value: strings.Join(config.Patterns, "\n")},
+				Value: strings.Join(config.ConfiguredSourceDirs, "\n")},
 			configview.LanguageField(lang, config.ConfiguredLanguage),
 		}},
 		ConfigFile: &configview.ConfigFile{

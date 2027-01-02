@@ -137,8 +137,16 @@
   </ol>
   <p>Indicar el origen de la importación decide qué carpetas puede leer gkill, por eso solo el administrador puede abrir esta pantalla. También puede abrir con un editor de texto el <code>config.json</code> de la carpeta del complemento y escribirlo en <code>source_dirs</code>.</p>
   <div class="tip">
-    <strong>Consejo:</strong> si ya existe un <code>config.json</code>, gkill nunca lo sobrescribe. Puede modificar la configuración con tranquilidad: no se pierde.
+    <strong>Consejo:</strong> si ya existe un <code>config.json</code>, gkill no lo sobrescribe aunque se actualice. Puede modificar la configuración con tranquilidad: no se pierde.
   </div>
+
+  <h3>Si un origen ha cambiado a una ruta distinta de la que escribió</h3>
+  <p>En versiones anteriores, al guardar en la pantalla de configuración de un complemento, los orígenes que empezaban por <code>~/</code> o <code>$GKILL_USER_DATA/</code> podían convertirse en rutas que empiezan por <code>C:\</code> o <code>/</code>. Ahora se guardan tal como los escribe, pero la configuración que ya cambió no se recupera automáticamente. Corríjala así.</p>
+  <ul>
+    <li>ChatGPT, Claude.ai, ClaudeCode, Codex, Antigravity y VRChat: si no ha añadido ninguna ubicación, deje vacío el origen y guarde. Se leen las carpetas indicadas arriba y la ubicación estándar donde cada aplicación guarda sus registros. Si ha añadido ubicaciones, sustituya la parte de la carpeta personal por <code>~</code>.</li>
+    <li>Fitbit, Gemini, GoogleLocation, HealthConnect y ArchivedGit: <strong>no lo deje vacío.</strong> Los registros existentes podrían desaparecer de la lista. Sustituya la parte de la carpeta personal por <code>~</code> (ejemplo: <code>~/Kyou/GoogleTakeout_*</code>).</li>
+    <li>En cualquier complemento, si la ruta apunta dentro de la carpeta «ID de usuario» indicada arriba, sustituya todo hasta esa carpeta por <code>$GKILL_USER_DATA</code> (ejemplo: <code>$GKILL_USER_DATA/Twitter</code>).</li>
+  </ul>
 
   <h3>Al importar datos de ChatGPT o Claude.ai</h3>
   <p>El historial de conversaciones de ChatGPT y Claude.ai: coloque en la carpeta <strong>el archivo ZIP descargado de cada servicio tal cual, sin descomprimirlo</strong>. Los archivos JSON extraídos al descomprimirlo no se leen.</p>

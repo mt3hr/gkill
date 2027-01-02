@@ -316,6 +316,8 @@ description: "gkill プラグイン（src/plugins/ の独立バイナリ・plugi
 
 **取り込み元のデフォルトは `$GKILL_USER_DATA/〈名前〉` と `$GKILL_USER_DATA/〈名前〉_*`。`~/Kyou` やプラグインのフォルダを新しいデフォルトにしない**（`~` は全利用者で同じ場所になる）。各プラグインの `data_folder.go` に `dataFolder`・`defaultSourceDirs()`（`sdk.UserDataSourceDirs`）・`dataGuide` を置き、`main.go` で `Handler.DataFolder` / `DataGuide` につなぐ。守ること: ①`$GKILL_USER_DATA` は `reps.PluginProcessEnv` が `cmd.Env` で渡す。`os.Setenv` で本体に入れない（ほかの利用者のプラグインが別の人のフォルダを読む）②`〈名前〉` のフォルダは SDK が起動時に作る。**`--gkill-init-config` では作らない**（setup がアカウントを作る前に実行するので、先にフォルダができると新しい利用者の用意がエラーで止まる）③既存の config.json は書き換えない ④データの入れ方の説明（`locales/` の `DATA_GUIDE`。7言語）はプラグインが持ち、インストーラーには書かない。`TestBundledPluginsHaveDataFolder` が全部の同梱プラグインを検査するので、足したら表にも足す。[ADR-0327](../../../documents/adr/0327-plugin-data-folder-per-user.md)
 
+**設定画面の取り込み元の欄には、`sdk.ConfiguredSourceDirs`（書かれたままの値）を出す。`sdk.ParseSourcePatterns` の結果を出さない。** 保存は全部の欄をそのまま書き戻すので、展開した値を出すと、言語を変えて保存しただけで `$GKILL_USER_DATA/…` や `~/…` が絶対パスに変わり、データを別の場所へ移したあとの新しいファイルを取り込まなくなる。空の欄も空のまま出す（空は「デフォルトの場所を読む」の意味）。実際に読む場所は `Page.Patterns` の一覧に出す。`TestBundledPluginsHaveDataFolder` と各プラグインの `source_dirs_form_test.go` が検査する。[ADR-0331](../../../documents/adr/0331-plugin-config-form-shows-source-dirs-as-written.md)
+
 **プラグインを外すと、`caches/plugin_cache/{利用者}/{プラグイン}/` は30日後に本体が丸ごと消す。** 見分けるのは `plugins/{利用者}/{プラグイン}/manifest.json` があるかだけで、起動の失敗や取り込み元が無いことは理由にしない（[ADR-0232](../../../documents/adr/0232-remove-unused-caches-after-30-days.md)）。作り直せないもの（取り込み元の保管・設定）をキャッシュのフォルダに置かないこと。
 
 **testdata・テストの固定値は合成値で書く。** 座標は `351234000`（E7）や `35.1234`、端末 ID は `1000000001`、歩数は `10000`、書き出し名は `takeout-20240101T000000Z`、時刻は秒 00。実データの書き出しから切り出した値を置かない（書く瞬間とコミットの検査が座標・端末 ID・時刻付きの名前を止める。線引きは gkill-docs「実データ由来の値の線引き」）。
@@ -354,6 +356,7 @@ description: "gkill プラグイン（src/plugins/ の独立バイナリ・plugi
 - [ADR-0328 プラグインの写真・動画は「添付」として渡す](../../../documents/adr/0328-plugin-attachments-over-stdio.md)
 - [ADR-0329 プラグインの大きな写真は IDF と同じ処理で縮小して渡す](../../../documents/adr/0329-plugin-attachments-use-idf-thumbnails.md)
 - [ADR-0330 プラグインは、検索のたびではなく、前の取り込みから間隔を空けて元データを見に行く](../../../documents/adr/0330-plugins-rescan-sources-at-intervals.md)
+- [ADR-0331 プラグインの設定画面には、取り込み元を書かれたまま出す](../../../documents/adr/0331-plugin-config-form-shows-source-dirs-as-written.md)
 - [ADR-0313 プラグインのログは gkill_log の別名ファイルへ出し、stderr には WARN / ERROR のプレフィックス行だけを残す](../../../documents/adr/0313-plugin-logs-through-gkill-log.md)
 - [ADR-0113 ワード検索の型別の対象列と ID の前方一致（プラグインは SDK の判定を使う）](../../../documents/adr/0113-word-filter-columns-and-id-prefix.md)
 - [ADR-0114 ID の前方一致は7文字以上の語だけ（プラグインは配り直すまで旧規則）](../../../documents/adr/0114-word-filter-id-prefix-needs-seven-chars.md)
