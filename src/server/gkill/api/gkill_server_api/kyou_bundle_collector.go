@@ -10,7 +10,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"slices"
 	"time"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api"
@@ -67,6 +66,8 @@ type kyouBundle struct {
 	GitCommitLogs []reps.GitCommitLog
 
 	GPSLogs []reps.GPSLog
+	// MatchedGPSRanges は、続けて検索条件に合った時刻の範囲（古い順）
+	MatchedGPSRanges []reps.GPSLogRange
 
 	AttachedTags          []reps.Tag
 	AttachedTexts         []reps.Text
@@ -91,6 +92,7 @@ func newKyouBundle() *kyouBundle {
 		MiReKyous:             []reps.MiReKyou{},
 		GitCommitLogs:         []reps.GitCommitLog{},
 		GPSLogs:               []reps.GPSLog{},
+		MatchedGPSRanges:      []reps.GPSLogRange{},
 		AttachedTags:          []reps.Tag{},
 		AttachedTexts:         []reps.Text{},
 		AttachedNotifications: []reps.Notification{},
@@ -187,13 +189,14 @@ func (g *GkillServerAPI) collectKyouBundle(ctx context.Context, opts *kyouBundle
 
 	// GPSLogs
 	if opts.IncludeLocations {
-		gpsLogs, err := findBundleGPSLogs(ctx, repositories, findQuery, kyous)
+		gpsLogs, matchedRanges, err := findBundleGPSLogs(ctx, repositories, findQuery, kyous)
 		if err != nil {
 			err = fmt.Errorf("error at find Kyous user id = %s device = %s: %w", userID, device, err)
 			return nil, bundleError(ctx, localeName, message.FindKyousShareKyouError,
 				"FAILED_GET_KYOU_MESSAGE", "error at find Kyous user id", err)
 		}
 		bundle.GPSLogs = gpsLogs
+		bundle.MatchedGPSRanges = matchedRanges
 	}
 
 	// タスクの一覧には Mi だけでなく MiReKyou の行も出る。片方だけ引くと、その行が空のまま表示される
@@ -470,23 +473,31 @@ func (g *GkillServerAPI) collectAttachedTimeIss(ctx context.Context, opts *kyouB
 	return nil
 }
 
-// findBundleGPSLogs は一緒に渡す位置情報を引く。
+// findBundleGPSLogs は一緒に渡す位置情報と、続けて条件に合った時刻の範囲を返す。
 //
-// 検索条件に期間が無いときは、渡す記録のいちばん古い日から新しい日までに絞る。
+// 渡すのは検索条件に合う位置だけで、**どの分岐でも最後に必ず PositionFilter を通す**。途中で返すと、
+// 条件の外の位置（「昼だけ」で共有したときの夜など）が相手に渡る。判定を作れないときも、絞らずに返さずエラーにする（ADR-0436）。
+func findBundleGPSLogs(ctx context.Context, repositories *reps.GkillRepositories, findQuery *find.FindQuery, kyous []reps.Kyou) ([]reps.GPSLog, []reps.GPSLogRange, error) {
+	positionFilter, err := (&api.FindFilter{}).NewPositionFilter(ctx, repositories, findQuery, false)
+	if err != nil {
+		return nil, nil, fmt.Errorf("error at make position filter: %w", err)
+	}
+	gpsLogs, err := readBundleGPSLogs(ctx, repositories, findQuery, kyous)
+	if err != nil {
+		return nil, nil, err
+	}
+	gpsLogs, matchedRanges := positionFilter.Apply(gpsLogs)
+	return gpsLogs, matchedRanges, nil
+}
+
+// readBundleGPSLogs は、一緒に渡す位置情報を読む範囲を決めて読む（条件ではまだ絞らない）。
+//
+// 検索条件の期間の開始か終了が無いときは、渡す記録のいちばん古い日から新しい日までに絞る。
 // 期間なしのまま GetGPSLogs を呼ぶと「全部」の意味になり、記録を数件だけ渡したつもりでも、
 // 持っている位置情報の全期間分が相手に渡る（ADR-0720）。
-//
-// 条件を組み合わせているときは、どの条件の期間にも入らない位置情報を除く（離れた期間を or でつないだときの、間の分）。
-func findBundleGPSLogs(ctx context.Context, repositories *reps.GkillRepositories, findQuery *find.FindQuery, kyous []reps.Kyou) ([]reps.GPSLog, error) {
-	if !findQuery.HasCombination() && (findQuery.CalendarStartTime != nil || findQuery.CalendarEndTime != nil) {
-		return repositories.GPSLogReps.GetGPSLogs(ctx, findQuery.CalendarStartTime, findQuery.CalendarEndTime)
-	}
+func readBundleGPSLogs(ctx context.Context, repositories *reps.GkillRepositories, findQuery *find.FindQuery, kyous []reps.Kyou) ([]reps.GPSLog, error) {
 	if start, end := findQuery.OverallCalendarRange(); start != nil && end != nil {
-		gpsLogs, err := repositories.GPSLogReps.GetGPSLogs(ctx, start, end)
-		if err != nil {
-			return nil, err
-		}
-		return slices.DeleteFunc(slices.Clone(gpsLogs), func(gpsLog reps.GPSLog) bool { return !findQuery.CoversTime(gpsLog.RelatedTime) }), nil
+		return repositories.GPSLogReps.GetGPSLogs(ctx, start, end)
 	}
 	if len(kyous) == 0 {
 		return []reps.GPSLog{}, nil
@@ -514,7 +525,7 @@ func findBundleGPSLogs(ctx context.Context, repositories *reps.GkillRepositories
 	}
 	kept := make([]reps.GPSLog, 0, len(gpsLogs))
 	for _, gpsLog := range gpsLogs {
-		if !gpsLog.RelatedTime.Before(start) && gpsLog.RelatedTime.Before(end) && findQuery.CoversTime(gpsLog.RelatedTime) {
+		if !gpsLog.RelatedTime.Before(start) && gpsLog.RelatedTime.Before(end) {
 			kept = append(kept, gpsLog)
 		}
 	}

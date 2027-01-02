@@ -1,20 +1,23 @@
 <template>
     <div class="gps_log_map_wrap">
         <v-sheet tile height="35" class="d-flex">
-            <v-menu v-if="is_route_mode" v-model="is_show_date_picker" :close-on-content-click="false" location="bottom start"
+            <v-menu v-model="is_show_date_picker" :close-on-content-click="false" location="bottom start"
                 :z-index="3000">
                 <template v-slot:activator="{ props: dateMenuProps }">
                     <v-btn variant="text" class="map_date map_date_button text-none" v-bind="dateMenuProps">
                         <!-- 全期間を取得している間と、位置情報が1件も無いとき。日付を選べるようにボタンは残す -->
-                        <v-icon v-if="start_date_str === ''">mdi-calendar</v-icon>
-                        <span>{{ start_date_str }}</span><span v-if="start_date_str !== end_date_str">～ {{
-                            end_date_str }}</span>
+                        <v-icon v-if="period_heading === ''">mdi-calendar</v-icon>
+                        {{ period_heading }}
                     </v-btn>
                 </template>
                 <v-date-picker v-model="date_picker_model" />
             </v-menu>
-            <!-- 集計する期間は検索条件で決まるので、ここでは選ばせない -->
-            <div v-else class="heatmap_period">{{ heatmap_period_str }}</div>
+            <v-btn v-if="is_day_picked" variant="text" size="small" density="comfortable" icon
+                class="align-self-center clear_map_date_button"
+                :aria-label="i18n.global.t('GPS_LOG_MAP_CLEAR_DATE_TITLE')" @click="emits('requested_clear_map_date')">
+                <v-icon>mdi-calendar-remove</v-icon>
+                <v-tooltip activator="parent" :text="i18n.global.t('GPS_LOG_MAP_CLEAR_DATE_TITLE')" />
+            </v-btn>
             <v-spacer />
             <GoogleMapApiKeyBlankIcon v-if="is_show_api_key_blank_icon" class="align-self-center mr-1" />
         </v-sheet>
@@ -37,7 +40,7 @@
                 :colorScheme="application_config.use_dark_theme ? 'DARK' : 'LIGHT'"
                 :language="google_map_language" :region="google_map_region"
                 gestureHandling="cooperative">
-                <Polyline v-if="is_route_mode" :options="polyline_options" :key="polyline_options.timestamp" />
+                <Polyline v-if="is_route_mode && polyline_options.path.length !== 0" :options="polyline_options" :key="polyline_options.timestamp" />
                 <Marker v-if="is_route_mode && marker_options" :options="marker_options" :key="marker_options.timestamp" />
             </GoogleMap>
         </div>
@@ -126,15 +129,13 @@ const {
     api_key_input,
 
     // Computed
-    start_date_str,
-    end_date_str,
+    period_heading,
     date_time_str,
     date_picker_model,
     is_show_api_key_blank_icon,
     is_route_mode,
     map_mode_model,
     map_mode_items,
-    heatmap_period_str,
     heatmap_legend_style,
     heatmap_status_message,
 
@@ -163,13 +164,6 @@ defineExpose({ centering })
     height: 100%;
 }
 
-.heatmap_period {
-    align-self: center;
-    padding: 0 8px;
-    font-size: 18px;
-    white-space: nowrap;
-}
-
 .heatmap_legend_area {
     min-height: 48px;
     padding: 0 8px 4px;
@@ -191,10 +185,6 @@ defineExpose({ centering })
 
 .heatmap_legend_max {
     padding-left: 6px;
-}
-
-.map_date {
-    font-size: 26px;
 }
 
 /* 出力 HTML の API キー入力の案内。地図の下に控えめに置くので高さを詰める */

@@ -21,6 +21,7 @@ import { GPS_ROUTE_MAX_POINTS, useGpsLogMap } from '@/classes/use-gps-log-map'
 import type { GetGPSLogRequest } from '@/classes/api/req_res/get-gps-log-request'
 import type { GPSLogMapProps } from '@/pages/views/gps-log-map-props'
 import type { GPSLogMapEmits } from '@/pages/views/gps-log-map-emits'
+import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 
 function setup(start_time: Date, end_time: Date) {
     const props = {
@@ -29,8 +30,7 @@ function setup(start_time: Date, end_time: Date) {
         marker_time: start_time,
         app_content_height: 600,
         map_mode: 'route',
-        heatmap_start_time: null,
-        heatmap_end_time: null,
+        is_day_picked: false,
         kyous: [],
         gkill_api: {
             get_google_map_api_key: () => '',
@@ -120,8 +120,7 @@ describe('useGpsLogMap の日付ピッカー', () => {
             marker_time: start_time,
             app_content_height: 600,
             map_mode: 'route',
-            heatmap_start_time: null,
-            heatmap_end_time: null,
+            is_day_picked: false,
             kyous: [],
             gkill_api: {
                 get_google_map_api_key: () => '',
@@ -176,8 +175,7 @@ describe('useGpsLogMap の再取得', () => {
             marker_time: start_time,
             app_content_height: 600,
             map_mode: 'route',
-            heatmap_start_time: null,
-            heatmap_end_time: null,
+            is_day_picked: false,
             kyous: [],
             gkill_api: {
                 get_google_map_api_key: () => '',
@@ -255,8 +253,7 @@ describe('useGpsLogMap の API キー入力', () => {
             marker_time: new Date(2026, 7, 3, 0, 0, 0, 0),
             app_content_height: 600,
             map_mode: 'route',
-            heatmap_start_time: null,
-            heatmap_end_time: null,
+            is_day_picked: false,
             kyous: [],
             gkill_api: {
                 get_google_map_api_key: () => '',
@@ -318,8 +315,7 @@ describe('useGpsLogMap の全期間', () => {
             marker_time: new Date(2026, 7, 3, 10, 0, 0),
             app_content_height: 600,
             map_mode: 'route',
-            heatmap_start_time: null,
-            heatmap_end_time: null,
+            is_day_picked: false,
             kyous: [],
             gkill_api: { get_google_map_api_key: () => '', get_gps_log },
         })
@@ -344,13 +340,29 @@ describe('useGpsLogMap の全期間', () => {
         const req = get_gps_log.mock.calls[0][0]
         expect(req.is_all_period).toBe(true)
         expect(req.max_points, '点の数の上限が無いと、何年分もの点で画面が止まる').toBe(GPS_ROUTE_MAX_POINTS)
-        expect(api.start_date_str.value).toBe('2024-01-10')
-        expect(api.end_date_str.value).toBe('2026-06-20')
+        expect(api.period_heading.value).toBe('2024-01-10 ～ 2026-06-20')
         expect(api.time_slider_max.value).toBe((NEWEST.getTime() - OLDEST.getTime()) / 1000)
         expect(api.date_time_str.value, '年をまたぐので年も出す').toBe('2024-01-10 09:00:00')
-        expect(api.marker_options.value?.position.lat).toBe(36)
+        expect(api.marker_options.value?.position.lat, 'つまみは最初の点の時刻にある').toBe(35)
         expect(api.polyline_options.value.path.map(point => point.lat), '古い順に線を引く').toEqual([35, 36])
         expect(api.is_loading_route.value).toBe(false)
+    })
+
+    it.each(['route', 'visit', 'record'])('日付の見出しは、表示（%s）が違っても同じ書式', async (map_mode) => {
+        const { props, api } = setup_all_period(DAY_START, DAY_END)
+        props.map_mode = map_mode
+        await flush()
+        expect(api.period_heading.value).toBe('2026-08-03')
+        props.end_time = new Date(2026, 7, 9, 23, 59, 59)
+        await flush()
+        expect(api.period_heading.value).toBe('2026-08-03 ～ 2026-08-09')
+    })
+
+    it.each(['route', 'visit', 'record'])('未来の日を選んでも、表示（%s）の見出しに選んだ日を出す', async (map_mode) => {
+        const { props, api } = setup_all_period(new Date(2099, 0, 10), new Date(2099, 0, 10, 23, 59, 59))
+        Object.assign(props, { map_mode, is_day_picked: true })
+        await flush()
+        expect(api.period_heading.value).toBe('2099-01-10')
     })
 
     it('日を選ぶとその日だけを取り、つまみをマーカーの時刻に合わせる', async () => {
@@ -364,7 +376,7 @@ describe('useGpsLogMap の全期間', () => {
         expect(req.is_all_period).toBe(false)
         expect(req.start_date.getTime()).toBe(DAY_START.getTime())
         expect(req.end_date.getTime()).toBe(DAY_END.getTime())
-        expect(api.start_date_str.value).toBe('2026-08-03')
+        expect(api.period_heading.value).toBe('2026-08-03')
         expect(api.slider_model.value).toBe(10 * 3600)
         expect(api.date_time_str.value).toBe('08-03 10:00:00')
     })
@@ -375,6 +387,24 @@ describe('useGpsLogMap の全期間', () => {
         props.end_time = new Date(2026, 6, 1, 23, 59, 59, 999)
         await flush()
         expect(api.slider_model.value).toBe(0)
+    })
+
+    // 前と同じ記録を押したときは marker_time が変わらないので、日を選んだこと自体で合わせる
+    it('検索の期間と選んだ日を行き来しても、つまみは見ていた時刻を指す', async () => {
+        const PERIOD_START = new Date(2026, 7, 1, 0, 0, 0, 0)
+        const PERIOD_END = new Date(2026, 7, 5, 23, 59, 59, 999)
+        const { props, api } = setup_all_period(PERIOD_START, PERIOD_END)
+        props.start_time = DAY_START
+        props.end_time = DAY_END
+        props.is_day_picked = true
+        await flush()
+        expect(api.date_time_str.value).toBe('08-03 10:00:00')
+
+        props.start_time = PERIOD_START
+        props.end_time = PERIOD_END
+        props.is_day_picked = false
+        await flush()
+        expect(api.date_time_str.value, '1日の中の秒数のまま、期間の初日の時刻を指している').toBe('08-03 10:00:00')
     })
 
     it('開始だけなら今日の終わりまで、終わりだけなら最初の位置情報から', async () => {
@@ -391,8 +421,7 @@ describe('useGpsLogMap の全期間', () => {
         const req = get_gps_log.mock.calls[1][0]
         expect(req.is_all_period).toBe(false)
         expect(req.start_date.getTime()).toBe(0)
-        expect(api.start_date_str.value).toBe('2024-01-10')
-        expect(api.end_date_str.value).toBe('2026-08-03')
+        expect(api.period_heading.value).toBe('2024-01-10 ～ 2026-08-03')
     })
 
     // 全期間の取得は時間がかかるので、待っている間に記録を押すことがある
@@ -436,9 +465,158 @@ describe('useGpsLogMap の全期間', () => {
         props.start_time = null
         props.end_time = null
         await flush()
-        expect(api.start_date_str.value).toBe('')
+        expect(api.period_heading.value).toBe('')
         expect(api.date_time_str.value).toBe('')
         expect(api.time_slider_max.value).toBe(DAY - 1)
         expect(api.date_picker_model.value.toDateString()).toBe(new Date().toDateString())
+    })
+})
+
+// 経路は、サイドバーの検索条件（時間帯・状況・場所）に合う分だけを出す（ADR-0436）
+describe('useGpsLogMap の検索条件', () => {
+    const at = (day: number, hour: number, minute = 0) => new Date(2026, 7, day, hour, minute, 0)
+    const gps_log = (related_time: Date, latitude: number) => ({ related_time, latitude, longitude: 139 })
+    const range = (start_time: Date, end_time: Date) => ({ start_time, end_time })
+
+    function setup_query(find_query: FindKyouQuery | null) {
+        const get_gps_log = vi.fn(async (_req: GetGPSLogRequest): Promise<object> => ({
+            errors: [], messages: [],
+            gps_logs: [gps_log(at(2, 13), 38), gps_log(at(2, 12), 37), gps_log(at(1, 13), 36), gps_log(at(1, 12), 35)],
+            matched_ranges: [range(at(1, 12), at(1, 13)), range(at(2, 12), at(2, 13))],
+        }))
+        const errors = new Array<unknown>()
+        const props = reactive({
+            start_time: at(1, 0), end_time: at(3, 23, 59), marker_time: at(1, 0),
+            app_content_height: 600, map_mode: 'route', is_day_picked: false, kyous: [], find_query,
+            gkill_api: { get_google_map_api_key: () => '', get_gps_log },
+        })
+        const emits = ((_event: string, arg: unknown) => errors.push(arg)) as unknown as GPSLogMapEmits
+        return { props, api: useGpsLogMap({ props: props as unknown as GPSLogMapProps, emits }), get_gps_log, errors }
+    }
+
+    async function flush(): Promise<void> {
+        for (let i = 0; i < 6; i++) {
+            await nextTick()
+        }
+    }
+
+    function noon_query(): FindKyouQuery {
+        const query = new FindKyouQuery()
+        query.query_id = 'q1'
+        query.calendar_start_time = at(1, 0)
+        query.calendar_end_time = at(3, 23, 59)
+        query.period_of_time_start_time_second = 12 * 3600
+        return query
+    }
+
+    it('期間が同じまま時間帯だけを変えても、条件を送って取り直し、線を範囲ごとに分ける', async () => {
+        const { props, api, get_gps_log } = setup_query(new FindKyouQuery())
+        props.find_query = noon_query()
+        await flush()
+        const req = get_gps_log.mock.calls[0][0]
+        expect(req.find_query?.period_of_time_start_time_second).toBe(12 * 3600)
+        expect(req.ignores_calendar).toBe(false)
+        expect(api.route_lines.value.map(line => line.map(point => point.lat)), '別の日の昼どうしを結んでいる').toEqual([[35, 36], [37, 38]])
+        expect(api.polyline_options.value.path).toEqual([])
+    })
+
+    it('条件で絞っていない応答なら、今までどおり1本の線', async () => {
+        const { props, api, get_gps_log } = setup_query(null)
+        get_gps_log.mockResolvedValue({ errors: [], messages: [], gps_logs: [gps_log(at(2, 12), 36), gps_log(at(1, 12), 35)] })
+        props.end_time = at(2, 23, 59)
+        await flush()
+        expect(get_gps_log.mock.calls[0][0].find_query).toBeNull()
+        expect(api.polyline_options.value.path.map(point => point.lat)).toEqual([35, 36])
+    })
+
+    it('選んだ日が条件の期間の外なら期間を見ない指定を付け、条件の期間は書き換えない', async () => {
+        const query = noon_query()
+        const { props, get_gps_log } = setup_query(query)
+        props.is_day_picked = true
+        props.start_time = at(2, 0)
+        props.end_time = at(2, 23, 59)
+        await flush()
+        expect(get_gps_log.mock.calls[0][0].ignores_calendar).toBe(false)
+        props.start_time = at(20, 0)
+        props.end_time = at(20, 23, 59)
+        await flush()
+        const req = get_gps_log.mock.calls[1][0]
+        expect(req.ignores_calendar).toBe(true)
+        expect(req.find_query?.calendar_end_time?.getTime()).toBe(at(3, 23, 59).getTime())
+    })
+
+    it('「または」でつないだ期間のすき間の日と、Not で除いた期間の日も、期間の外の日として扱う', async () => {
+        const month = (index: number, raw: object = {}) => FindKyouQuery.parse_find_kyou_query({
+            query_id: `m${index}`, tags: ['no tags', 'TagA'],
+            calendar_start_time: new Date(2026, index, 1).toISOString(), calendar_end_time: new Date(2026, index + 1, 0, 23, 59, 59).toISOString(), ...raw,
+        })
+        const group = (raw: object) => Object.assign(new FindKyouQuery(), { tags: null, reps: null, ...raw })
+        const night = { period_of_time_start_time_second: at(1, 20).getTime() / 1000 }
+        const any_time = Object.assign(new FindKyouQuery(), { tags: ['no tags', 'TagA'] })
+        const cases: Array<[string, FindKyouQuery, boolean]> = [
+            ['1月 または 3月', group({ or: [month(0), month(2)] }), true],
+            ['1月 または 2月', group({ or: [month(0), month(1)] }), false],
+            ['全期間、ただし2月を除く', group({ and: [any_time, month(1, { not: true })] }), true],
+            ['全期間、ただし3月を除く', group({ and: [any_time, month(2, { not: true })] }), false],
+            ['全期間、ただし2月の夜を除く', group({ and: [any_time, month(1, { not: true, ...night })] }), false],
+            ['2月、ただし夜を除く', group({ and: [month(1), Object.assign(new FindKyouQuery(), { not: true, ...night })] }), false],
+            ['2月、ただしタグAを除く', group({ and: [month(1), Object.assign(new FindKyouQuery(), { not: true, tags: ['TagA'] })] }), false],
+        ]
+        for (const [name, query, ignores_calendar] of cases) {
+            const { props, get_gps_log } = setup_query(query)
+            props.is_day_picked = true
+            props.start_time = new Date(2026, 1, 10)
+            props.end_time = new Date(2026, 1, 10, 23, 59)
+            await flush()
+            expect(get_gps_log.mock.calls[0][0].ignores_calendar, name).toBe(ignores_calendar)
+        }
+    })
+
+    it('状況の条件では、同じ条件で検索し直しても取り直す。状況が無ければ取り直さない', async () => {
+        const query = noon_query()
+        const { props, get_gps_log } = setup_query(query)
+        Object.assign(props, { searched_count: 1 })
+        await flush()
+        expect(get_gps_log).not.toHaveBeenCalled()
+        const friend = noon_query()
+        friend.timeis_words = ['友人A']
+        props.find_query = friend
+        await flush()
+        expect(get_gps_log).toHaveBeenCalledTimes(1)
+        Object.assign(props, { searched_count: 2 })
+        await flush()
+        expect(get_gps_log).toHaveBeenCalledTimes(2)
+    })
+
+    it('マーカーは、つまみの時刻を含む範囲の中の点から選び、範囲の中に点が無くても消えない', async () => {
+        const { props, api, get_gps_log } = setup_query(null)
+        get_gps_log.mockResolvedValue({
+            errors: [], messages: [],
+            gps_logs: [gps_log(at(1, 14), 36), gps_log(at(1, 10), 35)],
+            matched_ranges: [range(at(1, 10), at(1, 13)), range(at(1, 14), at(1, 15)), range(at(2, 12), at(2, 13))],
+        })
+        props.find_query = noon_query()
+        await flush()
+        api.slider_model.value = 13 * 3600
+        await flush()
+        expect(api.marker_options.value?.position.lat, '近いだけの、別の範囲の点を選んでいる').toBe(35)
+        api.slider_model.value = (24 + 12) * 3600
+        await flush()
+        expect(api.marker_options.value?.position.lat).toBe(36)
+    })
+
+    it('取れなかったら、前の条件の線を残さない', async () => {
+        const { props, api, get_gps_log, errors } = setup_query(new FindKyouQuery())
+        props.find_query = noon_query()
+        await flush()
+        expect(api.route_lines.value).toHaveLength(2)
+        get_gps_log.mockResolvedValue({ errors: [{}], messages: [], gps_logs: [] })
+        const changed = noon_query()
+        changed.period_of_time_start_time_second = 13 * 3600
+        props.find_query = changed
+        await flush()
+        expect(errors).toHaveLength(1)
+        expect(api.route_lines.value).toEqual([])
+        expect(api.marker_options.value).toBeNull()
     })
 })

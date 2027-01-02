@@ -64,6 +64,7 @@ Go `testing` パッケージ
 | `get_kyous_text_id_calendar_test.go` | 付随テキストに当たった記録の ID 引き直しが利用者の期間を守ること（ADR-0117。キャッシュON/OFF）。期間内の kmemo と Mi は出て期間外は出ない、期間なしなら全部出る、本文の除外語で消える |
 | `attached_timeis_overlap_test.go` | 記録に付く「その時刻に動いていた打刻」（ADR-0131。キャッシュON/OFF）。MCP の記録取得を新しい順・古い順、1件ずつ・まとめて取っても同じ打刻が付くこと、開始と終了の時刻ちょうどを含むこと、終了していない打刻、関連する記録でも件数が同じこと |
 | `get_gps_log_all_period_test.go` | `/api/get_gps_log` の `is_all_period`（日付を見ずに全部返す）と `max_points`（両端を残して減らす）。どちらも省略したら日付の範囲の点をそのまま返すこと（ADR-0433） |
+| `get_gps_log_find_query_test.go` | 位置情報を検索条件で絞ること（ADR-0436）。`/api/get_gps_log` の `find_query`（状況・時間帯・曜日・場所・組み合わせと Not。点から決められない条件では除かない）、続けて合った範囲 `matched_ranges`、`ignores_calendar`、不正な条件のエラー、省略したときは今までどおりの応答。共有ページと HTML 出力で、条件の外の点を渡さないこと、判定を作れなければエラーにすること |
 | `get_kyous_map_filter_test.go` | 地図条件（`map_latitude` / `map_longitude` / `map_radius`）の結果を実際の GPX フォルダの rep で固定する（キャッシュON/OFF）。期間あり・開始だけ・期間なし（GPX を全部読む）で同じ記録が残り、半径0は絞り込まない。GPS を本検索と並行に読む変更（ADR-0117）で結果が変わらないことの基準 |
 | `get_kyous_period_of_time_test.go` | 時間帯フィルタの狭い範囲（09:00〜10:00）。「その日の何秒目か」の指定（MCPの仕様）と epoch の指定（Webの仕様）が同じ結果になること、SQL 経路と Go 経路（`--cache_in_memory` の ON/OFF）で結果が一致すること |
 | `response_status_test.go` | エラーコード別 HTTP ステータス（`message.HTTPStatusOf`）が実応答に出ることの end-to-end 確認。401/403/400/409、成功時は 200 のまま、panic は 500+gzip、認証本文の過大は 413・読み取り失敗は 500 で、いずれも JSON 本文が返ること |

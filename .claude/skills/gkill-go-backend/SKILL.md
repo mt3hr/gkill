@@ -69,7 +69,7 @@ Key packages:
 - 組み合わせの無い検索の処理（`findOneCondition`）を直せば、組み合わせにも効く。合わせる側に、同じ絞り込みを書かない
 - `Not` の条件は、ほかの条件が済んでから、残った記録から除く（`exclude`）。先に検索すると、全部の記録を読む。除く側の意味検索は、件数の指定が範囲で変わるので ID で狭めない
 - 打刻は行（開始・終了）ごと、ほかは記録ごとに合わせる。近さは条件ごとの高いほうで、近さの無い記録（`noSemanticScore`）は必ず後ろ
-- **共有に付ける打刻は組み合わせを残したまま探し、位置情報は `CoversTime` で絞る。** 外側の期間だけを見ると「全期間」になり、共有した相手に条件の外のものまで渡る。HTML 出力に残す名前も、中の条件から集める（`exportNamesInCombination`）
+- **共有に付ける打刻は組み合わせを残したまま探し、位置情報は必ず `NewPositionFilter` を通す。** 外側の期間だけを見ると「全期間」になり、共有した相手に条件の外のものまで渡る。HTML 出力に残す名前も、中の条件から集める（`exportNamesInCombination`）。共有の条件を保存する入口は `ReleaseAllSelectedInNot` を通す（通さないと、後からタグや rep が増えたときに、Not で除いた位置が渡り始める）
 - rep とプラグインへ渡す条件には `And` / `Or` を残さない
 - 守るテスト: `get_kyous_combination_test.go`・`semantic_search/combine_test.go`・`export_config_struct_test.go`
 

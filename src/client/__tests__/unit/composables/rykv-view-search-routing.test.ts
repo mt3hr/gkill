@@ -521,6 +521,7 @@ describe('useRykvColumns 列×検索ルーティング', () => {
     with_period.calendar_start_time = start
     with_period.calendar_end_time = end
     view.onSidebarUpdatedQuery(with_period)
+    await flushAsync()
     expect(view.gps_log_map_start_time.value?.getTime()).toBe(start.getTime())
     expect(view.gps_log_map_end_time.value?.getTime()).toBe(end.getTime())
 
@@ -529,6 +530,7 @@ describe('useRykvColumns 列×検索ルーティング', () => {
     without_period.calendar_start_time = null
     without_period.calendar_end_time = null
     view.onSidebarUpdatedQuery(without_period)
+    await flushAsync()
     expect(view.gps_log_map_start_time.value).toBeNull()
     expect(view.gps_log_map_end_time.value).toBeNull()
 
@@ -537,8 +539,25 @@ describe('useRykvColumns 列×検索ルーティング', () => {
     expect(view.gps_log_map_start_time.value).not.toBeNull()
     view.query_editor_sidebar.value = { generate_query: () => without_period }
     view.onSidebarRequestedSearch(false)
+    await flushAsync()
     expect(view.gps_log_map_start_time.value).toBeNull()
     expect(view.gps_log_map_end_time.value).toBeNull()
+  })
+
+  // 状況の条件では、打刻を直して同じ条件で検索し直しても、地図を取り直す（ADR-0436）
+  test('地図には、選択中の列の検索の結果が届いた回数を渡す', async () => {
+    const { pending_get_kyous, view } = createView()
+    setupColumns(view, [makeColumnQuery('col-a'), makeColumnQuery('col-b')], [[], []])
+    expect(view.gps_log_map_searched_count.value).toBe(0)
+    view.reload_list(0)
+    await flushAsync()
+    expect(view.gps_log_map_searched_count.value, '結果が届く前に数えると、更新前の打刻で取ってしまう').toBe(0)
+    pending_get_kyous[pending_get_kyous.length - 1].resolve({ kyous: [], messages: [], errors: [] })
+    await flushAsync()
+    expect(view.gps_log_map_searched_count.value).toBe(1)
+    view.onColumnClickedListView(1)
+    await flushAsync()
+    expect(view.gps_log_map_searched_count.value).toBe(0)
   })
 
   // カレンダーも集計も開かずに地図だけを開くと一覧が空のままで、「記録」が必ず0件になっていた

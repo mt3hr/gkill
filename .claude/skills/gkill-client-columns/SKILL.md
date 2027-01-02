@@ -65,6 +65,9 @@ description: "rykv / mi / dashboard の列と検索で必ず守る条件。列�
 - 選択の切り替えでは `updated_query` を出さない。切り替える前に、各節に入力中の内容を全体へ入れる（自動で検索しない設定では、入れないと消える）
 - 中の条件の `query_id` は条件を見分けるためのもので、列の `query_id` とは別。列を探すのに使わない
 - 集計・地図・ヒートマップへ期間を渡すときは、`calendar_start_time` を直接読まず `overall_calendar_range` / `with_overall_calendar_range` を通す
+- 地図へ渡す条件（`gps_log_map_query`）は、選択中の列を最後に検索した条件のまま。日を選んでも条件の期間を書き換えない（何日も続く打刻の途中の日が0点になる）。日は `start_time` / `end_time` だけで表す
+- 地図の取り直しは `build_gps_log_condition` の `key` で決める。条件の参照や `deep_equals` で決めると、新しいタグを作って列の条件に足されただけで、全部の月を取り直す
+- 条件を送るのは「経路」「訪問」だけで、「記録」には送らない。送ると「位置が分からない記録」が増える（[ADR-0436](../../../documents/adr/0436-narrow-map-positions-by-find-query.md)）
 - 追加した記録の判定（`decide_combined_rows`）は、判定できない条件が結果を左右するときだけ再読み込みを促す。合わせ方はサーバの `find_filter_combination.go` と同じ
 - 守るテスト: `rykv-sidebar-combination.test.ts` / `find-query-tree.test.ts` / `kyou-local-insert.test.ts` / `e2e/rykv-query-combination.spec.ts`
 

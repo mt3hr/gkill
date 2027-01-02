@@ -136,6 +136,17 @@ describe('useSharedRykvView の地図の時間の範囲', () => {
     expect(view.focused_kyou.value?.id).toBe('kyou-1')
   })
 
+  test('選んだ日を外すと、全期間（null）へ戻る', async () => {
+    const { view } = build()
+    await flush()
+    view.onClickedKyou(make_kyou('kyou-1', new Date('2024-01-15T10:30:00Z')))
+    expect(view.is_gps_log_map_day_picked.value).toBe(true)
+    view.clear_gps_log_map_day()
+    expect(view.is_gps_log_map_day_picked.value).toBe(false)
+    expect(view.gps_log_map_start_time.value).toBeNull()
+    expect(view.gps_log_map_end_time.value).toBeNull()
+  })
+
   test('件数カレンダーの日付選択は一覧と地図の両方を動かす', async () => {
     const { view } = build()
     await flush()

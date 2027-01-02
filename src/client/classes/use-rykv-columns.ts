@@ -85,21 +85,33 @@ export function useRykvColumns(options: {
     const focused_kyou: Ref<Kyou | null> = ref(null)
     const focused_time: Ref<Date> = ref(moment().toDate())
     const focused_column_checked_kyous: Ref<Array<Kyou>> = ref(new Array<Kyou>())
-    // 地図の経路の期間。検索条件に日付の範囲が無いときは両方 null で、「位置情報の全期間」を表す。
-    // 記録や日付を押すと、その日になる
-    const gps_log_map_start_time: Ref<Date | null> = ref(null)
-    const gps_log_map_end_time: Ref<Date | null> = ref(null)
+    // 地図に出す条件。選択中の列を最後に検索した条件（一覧に出ている結果の条件）。足しただけで、まだ検索していない列は、列の条件。
+    // 列を閉じている途中だけ選択中の列が無くなるので、その間は前の条件のままにする（全期間を取りに行かせない）
+    const gps_log_map_query = computed<FindKyouQuery | null>((previous) =>
+        querys_backup.value[focused_column_index.value] ?? querys.value[focused_column_index.value] ?? previous ?? null)
+    // 地図で選んでいる日。記録や日付を押すと入り、検索を始めるか、別の列に移ると外れる
+    const gps_log_map_picked: Ref<{ query_id: string, time: Date } | null> = ref(null)
+    const is_gps_log_map_day_picked = computed(() => gps_log_map_picked.value !== null
+        && gps_log_map_picked.value.query_id === (gps_log_map_query.value?.query_id ?? ''))
+    // 地図の期間（経路・訪問・記録で共通）。選んだ日があればその日、無ければ検索条件の期間。
+    // 検索条件に日付の範囲が無いときは両方 null で、全期間を表す。
+    //
+    // **選んだ日の開始と終了を同じ時刻にしてはいけない。** GPSLog の取得は両端を含む
+    // 厳密な範囲比較で（GPX 実装の `!Before(start) && !After(end)`、
+    // 出力 HTML の埋め込みを読む側も同じ）、幅0の範囲ではその瞬間ちょうどの点しか
+    // 当たらず、**軌跡が1本も出ない**。例外もエラーも出ないので気づけない。
+    const gps_log_map_range = computed<{ start: Date | null, end: Date | null }>(() => {
+        if (is_gps_log_map_day_picked.value) {
+            const picked = moment(gps_log_map_picked.value!.time)
+            return { start: picked.clone().startOf('day').toDate(), end: picked.clone().endOf('day').toDate() }
+        }
+        return gps_log_map_query.value ? overall_calendar_range(gps_log_map_query.value) : { start: null, end: null }
+    })
+    const gps_log_map_start_time = computed(() => gps_log_map_range.value.start)
+    const gps_log_map_end_time = computed(() => gps_log_map_range.value.end)
     const gps_log_map_marker_time: Ref<Date> = ref(moment().toDate())
     // 地図は閉じるとアンマウントされるので、選んだモードはここで持つ（画面を開いている間だけ）
     const gps_log_map_mode: Ref<GPSLogMapMode> = ref('route')
-    // ヒートマップの集計期間。選択中の列を最後に検索した条件（一覧に出ている結果の条件）の期間で、
-    // 記録や日付を押しても動かない
-    const gps_heatmap_range = computed(() => {
-        const searched_query = querys_backup.value[focused_column_index.value]
-        return searched_query ? overall_calendar_range(searched_query) : { start: null, end: null }
-    })
-    const gps_heatmap_start_time = computed(() => gps_heatmap_range.value.start)
-    const gps_heatmap_end_time = computed(() => gps_heatmap_range.value.end)
     // 集計（Dnote）に渡す条件。集計は期間を1つだけ受け取るので、組み合わせた条件では全体の期間にする
     const dnote_query = computed(() => with_overall_calendar_range(focused_query.value))
     const is_show_kyou_detail_view: Ref<boolean> = ref(false)
@@ -133,6 +145,9 @@ export function useRykvColumns(options: {
     const semantic_locations: ShallowReactive<Map<string, Record<string, SemanticLocation>>> = shallowReactive(new Map<string, Record<string, SemanticLocation>>())
     // 意味検索の、記録の ID → 近さ。キーは列のquery_id。再検索せずに近い順へ並べ替えるために持つ
     const semantic_scores = new Map<string, SemanticScores>()
+    // 列ごとの、検索の結果が届いた回数
+    const searched_counts: ShallowReactive<Map<string, number>> = shallowReactive(new Map<string, number>())
+    const gps_log_map_searched_count = computed(() => searched_counts.get(gps_log_map_query.value?.query_id ?? '') ?? 0)
     const dnote_reload_seq = ref(0) // Dnote再集計の世代番号。列を連打したとき古い再集計が後勝ちしないようにする
 
     // ── Computed ──
@@ -191,6 +206,10 @@ export function useRykvColumns(options: {
             kyou_list_view.scroll_to_time(focused_time.value)
         }
     })
+
+    // 別の列に移ったら、選んだ日を外す。記録を押して列が変わったときは、移った後に押した日が入るので、
+    // 同期で外す（後から外すと、押した日まで消える）
+    watch(() => gps_log_map_query.value?.query_id, () => clear_gps_log_map_day(), { flush: 'sync' })
 
     // 使っていない間は更新していないので、使い始めたときに今の列の内容へそろえる
     watch([is_show_kyou_count_calendar, is_heatmap_shown], ([is_show_calendar, is_show_heatmap]) => {
@@ -595,16 +614,6 @@ export function useRykvColumns(options: {
                     focused_column_index.value = 0
                     focused_query.value = querys.value[0]
                 })
-                set_gps_log_map_period_from_query(querys.value[0])
-                // 埋め込みがある（HTML 出力したファイル）なら、埋め込んだ GPSLog の端から端を表示範囲にする。
-                // 本体の API は null を返すので本体の動作は変わらない。
-                // 1列目だけに期間があるときも、ほかの列のために埋め込んだ分まで見せる
-                const exported_gps_log_window = props.gkill_api.get_exported_gps_log_window()
-                if (exported_gps_log_window) {
-                    gps_log_map_start_time.value = exported_gps_log_window.start_time
-                    gps_log_map_end_time.value = exported_gps_log_window.end_time
-                    gps_log_map_marker_time.value = exported_gps_log_window.start_time
-                }
 
                 // ここで画面を見せる。初期検索の完了は待たない。
                 // 待つと検索が1本でも解決しないだけで画面全体が固まる。
@@ -685,6 +694,10 @@ export function useRykvColumns(options: {
             querys.value[column_index] = query
             // バックアップは複製で持つ。同じ参照だと後からの変更が両方に反映されて差分を検知できなくなる
             querys_backup.value[column_index] = query.clone()
+            // 検索し直した列の地図は、選んでいた日から検索条件の期間へ戻す
+            if (gps_log_map_picked.value?.query_id === query_id) {
+                clear_gps_log_map_day()
+            }
             // フォーカス列の検索だけがサイドバーの表示対象(focused_query)を更新する。
             // 無条件に更新すると全列リロード等でサイドバーが別列の条件に書き換わり、
             // そのquery_idを引き継いだ編集が列間のquery_id重複(結果の誤配送)を生む。
@@ -779,6 +792,7 @@ export function useRykvColumns(options: {
                 ? res.kyous
                 : to_sorted_kyous(res.kyous, sort_type, scores)
             semantic_scores.set(query_id, scores)
+            searched_counts.set(query_id, (searched_counts.get(query_id) ?? 0) + 1)
             semantic_pending_counts.value.set(query_id, res.semantic_pending_count ?? 0)
             semantic_locations.set(query_id, res.semantic_locations ?? {})
 
@@ -844,6 +858,7 @@ export function useRykvColumns(options: {
                 semantic_pending_counts.value.delete(closed_query.query_id)
                 semantic_locations.delete(closed_query.query_id)
                 semantic_scores.delete(closed_query.query_id)
+                searched_counts.delete(closed_query.query_id)
             }
 
             match_kyous_list.value.splice(column_index, 1)
@@ -911,25 +926,15 @@ export function useRykvColumns(options: {
         }
     }
 
-    /** 地図の時間の範囲を検索条件の期間にする。期間の無い条件なら null のまま渡し、全期間を出させる */
-    function set_gps_log_map_period_from_query(query: FindKyouQuery): void {
-        const range = overall_calendar_range(query)
-        gps_log_map_start_time.value = range.start
-        gps_log_map_end_time.value = range.end
+    /** 地図の期間を「その時刻の属する日」にし、マーカーをその時刻へ立てる */
+    function focus_gps_log_map_on(time: Date): void {
+        gps_log_map_picked.value = { query_id: gps_log_map_query.value?.query_id ?? '', time }
+        gps_log_map_marker_time.value = time
     }
 
-    /**
-     * 地図の時間の範囲を「その時刻の属する日」にし、マーカーをその時刻へ立てる。
-     *
-     * **開始と終了を同じ時刻にしてはいけない。** GPSLog の取得は両端を含む
-     * 厳密な範囲比較で（GPX 実装の `!Before(start) && !After(end)`、
-     * 出力 HTML の埋め込みを読む側も同じ）、幅0の範囲ではその瞬間ちょうどの点しか
-     * 当たらず、**軌跡が1本も出ない**。例外もエラーも出ないので気づけない。
-     */
-    function focus_gps_log_map_on(time: Date): void {
-        gps_log_map_start_time.value = moment(time).startOf('day').toDate()
-        gps_log_map_end_time.value = moment(time).endOf('day').toDate()
-        gps_log_map_marker_time.value = time
+    /** 選んだ日を外して、地図を検索条件の期間へ戻す */
+    function clear_gps_log_map_day(): void {
+        gps_log_map_picked.value = null
     }
 
     function onFocusedKyouFromSubView(kyou: Kyou): void {
@@ -969,7 +974,6 @@ export function useRykvColumns(options: {
         // hot reload OFFでは編集が列のクエリに保存されていないため、保存済みクエリではなく
         // サイドバーから現在値を組み立てる(query_idは列のものを引き継ぐ)
         const current_query = query_editor_sidebar.value?.generate_query(base_query.query_id) ?? base_query
-        set_gps_log_map_period_from_query(current_query)
         nextTick(() => search(column_index, current_query, true, update_cache))
     }
 
@@ -991,7 +995,6 @@ export function useRykvColumns(options: {
             return
         }
         search(column_index, new_query)
-        set_gps_log_map_period_from_query(new_query)
     }
 
     function onColumnScrollList(index: number, scroll_top: number): void {
@@ -1100,7 +1103,6 @@ export function useRykvColumns(options: {
     }
 
     // 地図の日付ピッカーで選んだ日を地図に映す。検索条件と一覧は動かさない（地図だけ別の日を見たいときのため）。
-    // 範囲はその日の丸1日（幅0にすると軌跡が1本も出ない。focus_gps_log_map_on を参照）
     function onGpsLogMapRequestedChangeDate(date: Date): void {
         focus_gps_log_map_on(date)
     }
@@ -1312,9 +1314,11 @@ export function useRykvColumns(options: {
         gps_log_map_start_time,
         gps_log_map_end_time,
         gps_log_map_marker_time,
+        gps_log_map_query,
+        gps_log_map_searched_count,
         gps_log_map_mode,
-        gps_heatmap_start_time,
-        gps_heatmap_end_time,
+        is_gps_log_map_day_picked,
+        clear_gps_log_map_day,
         dnote_query,
         is_show_kyou_detail_view,
         is_show_kyou_count_calendar,

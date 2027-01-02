@@ -65,7 +65,7 @@
     <li>Wenn Sie oben „Karte umschalten“ drücken, öffnet sich die Karte. Ohne Suchzeitraum zeigt sie den Weg aller übernommenen GPS-Aufzeichnungen.</li>
     <li>Wenn Sie einen Eintrag in der Liste drücken, zeigt die Karte den Weg des Tages dieses Eintrags und markiert die Position zu dessen Uhrzeit.</li>
   </ol>
-  <p>Wenn Sie das Datum über der Karte drücken, können Sie nur den auf der Karte angezeigten Tag neu wählen (Suchbedingungen und Liste ändern sich nicht). Mit dem Regler unter der Karte verschieben Sie die markierte Uhrzeit. Wenn Sie erneut „Suchen“ drücken, erscheint wieder der Weg des Suchzeitraums (ohne Zeitraum der aller GPS-Aufzeichnungen). Der Weg eines langen Zeitraums wird mit weniger Punkten gezeichnet und wirkt beim Vergrößern gröber. Wählen Sie einen einzelnen Tag, um ihn genau zu sehen.</p>
+  <p>Wenn Sie das Datum über der Karte drücken, können Sie nur den auf der Karte angezeigten Tag neu wählen (Suchbedingungen und Liste ändern sich nicht). Mit dem Regler unter der Karte verschieben Sie die markierte Uhrzeit. Wenn Sie die Schaltfläche neben dem Datum (Zurück zum Suchzeitraum) drücken, die nur bei gewähltem Tag erscheint, oder erneut „Suchen“ drücken, erscheint wieder der Weg des Suchzeitraums (ohne Zeitraum der aller GPS-Aufzeichnungen). Der Weg eines langen Zeitraums wird mit weniger Punkten gezeichnet und wirkt beim Vergrößern gröber. Wählen Sie einen einzelnen Tag, um ihn genau zu sehen.</p>
   <div class="tip">
     <strong>Kartenschlüssel:</strong> Erstellen Sie in der <a href="https://console.cloud.google.com/" target="_blank">Google Cloud Console</a> einen Schlüssel, für den die Maps JavaScript API aktiviert ist. Die Erklärung der Einstellung steht im <a href="application-config.html">Einstellungsbildschirm</a>. Solange kein Schlüssel eingetragen ist, erscheint über der Karte ein Warnsymbol. Drücken Sie darauf, um zu sehen, wo Sie ihn eintragen.
   </div>
@@ -77,7 +77,15 @@
     <li><strong>Besuche</strong> – die Orte, an denen Sie oft waren. Wenn Sie 5 Minuten oder länger am selben Ort sind, zählt das als ein Besuch. Kommen Sie nach 30 Minuten oder mehr zurück, zählt es noch einmal. Straßen, auf denen Sie nur vorbeigekommen sind, werden nicht gezählt.</li>
     <li><strong>Einträge</strong> – die Orte, an denen Sie viel eingetragen haben. Jeder Eintrag der Liste wird an der nächstgelegenen Position innerhalb von 15 Minuten vor oder nach seiner Uhrzeit gezählt. Die Anzahl der Einträge ohne bekannten Standort steht unter der Karte.</li>
   </ul>
-  <p>„Besuche“ und „Einträge“ zählen den Suchzeitraum der ausgewählten Spalte (er ändert sich nicht, wenn Sie einen Eintrag drücken). Ohne Zeitraum zählt „Besuche“ alle übernommenen GPS-Aufzeichnungen und „Einträge“ vom ältesten bis zum neuesten Eintrag der Liste. Bei einem langen Zeitraum dauert das Zählen etwas.</p>
+  <p>„Besuche“ und „Einträge“ zählen den Suchzeitraum der ausgewählten Spalte. Wenn Sie einen Eintrag der Liste drücken, zählen sie nur diesen Tag. Ohne Zeitraum zählt „Besuche“ alle übernommenen GPS-Aufzeichnungen und „Einträge“ vom ältesten bis zum neuesten Eintrag der Liste. Bei einem langen Zeitraum dauert das Zählen etwas.</p>
+
+  <h3>Die Zeit mit einer Person oder nur die Tagesstunden auf der Karte ansehen</h3>
+  <p>Wenn Sie mit den Bedingungen der Seitenleiste suchen, gelten sie auch für die Karte. Wählen Sie zum Beispiel unter „Status“ den Zeiteintrag, in dem Sie mit einem Freund unterwegs waren, im Abschnitt „Zeitraum“ für die Uhrzeit die Stunden am Tag, und drücken Sie „Suchen“: Die Karte zeigt nur die Wege, die besuchten Orte und die Einträge aus dieser Zeit. Drücken Sie danach einen Eintrag, zeigt sie nur den passenden Teil dieses Tages.</p>
+  <ul>
+    <li>Für „Route“ und „Besuche“ gelten die beiden Abschnitte „Zeitraum“ (Datum und Uhrzeit), „Status“ und „Standort“. „Tag“, „Stichwort“ und „Ablage“ grenzen sie nicht ein. „Einträge“ zählt die Einträge der Liste, daher gelten dort alle Bedingungen.</li>
+    <li>Wo die Zeit nicht zu den Bedingungen passt, ist die Linie der Route unterbrochen. Eine Stelle mit nur einer aufgezeichneten Position erscheint als kleiner Kreis.</li>
+    <li>Wenn Sie Standortdaten in eine freigegebene Seite oder eine exportierte HTML-Datei aufnehmen, wird nur der Teil weitergegeben, der zu den Bedingungen passt. Einträge nahe am Anfang oder Ende der gewählten Uhrzeit können als Einträge ohne bekannten Standort gezählt werden.</li>
+  </ul>
 
   <h3>Tags vergeben oder Einträge korrigieren</h3>
   <p>Das tun Sie über das Menü, das bei einem Rechtsklick auf einen Eintrag erscheint (auf dem Smartphone lange drücken). Die Punkte stehen unter <a href="records.html#menu">Aktionen für Einträge</a>; wie Sie angehängte Tags, Texte und Benachrichtigungen korrigieren und löschen, steht unter <a href="records.html#attached">Aktionen für Angehängtes</a>.</p>
@@ -371,7 +379,7 @@
   </ol>
 
   <h3>Auf der Karte erscheint nichts</h3>
-  <p>Prüfen Sie, ob in den Einstellungen der „Google Map API-Schlüssel“ eingetragen ist und ob die GPS-Aufzeichnungen dieses Zeitraums übernommen wurden. Die Karte zeigt den Weg des Suchzeitraums (ohne Zeitraum den aller GPS-Aufzeichnungen) oder den des Tages des gedrückten Eintrags. Welche Tage es sind, sehen Sie am Datum über der Karte.</p>
+  <p>Prüfen Sie, ob in den Einstellungen der „Google Map API-Schlüssel“ eingetragen ist und ob die GPS-Aufzeichnungen dieses Zeitraums übernommen wurden. Die Karte zeigt den Weg des Suchzeitraums (ohne Zeitraum den aller GPS-Aufzeichnungen) oder den des Tages des gedrückten Eintrags. Wenn Sie nach Uhrzeit, „Status“ oder „Standort“ eingegrenzt haben, erscheint nur der dazu passende Weg. Welche Tage es sind, sehen Sie am Datum über der Karte.</p>
 
   <h3>„Ablage konnte nicht geladen werden“ erscheint</h3>
   <p>Unter Umständen erscheinen alle übrigen Einträge, nur die aus dem nicht lesbaren Ort fehlen. Diese Meldung allein bedeutet nicht, dass Einträge verloren gegangen sind.</p>

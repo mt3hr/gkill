@@ -14,11 +14,11 @@ import { GkillAPIForExportedKyou } from '@/classes/api/gkill-api'
 import { hydrate, hydrate_all } from '@/classes/api/hydrate'
 import { base64_to_bytes } from '@/classes/file-base64'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
-import { does_kyou_match_query } from '@/classes/kyou-local-insert'
+import { can_position_match_query, does_kyou_match_query } from '@/classes/kyou-local-insert'
 import { effective_kyou_sort_type } from '@/classes/api/find_query/kyou-sort-type'
 import { to_sorted_kyous } from '@/classes/kyou-sort'
 import { deep_equals } from '@/classes/deep-equals'
-import { without_tag_conditions } from '@/classes/api/find_query/find-query-tree'
+import { list_conditions, without_tag_conditions } from '@/classes/api/find_query/find-query-tree'
 import { pick_typed_data_version } from '@/classes/typed-data-version'
 import { ApplicationConfig } from '@/classes/datas/config/application-config'
 import { Kyou } from '@/classes/datas/kyou'
@@ -34,6 +34,8 @@ import { ReKyou } from '@/classes/datas/re-kyou'
 import { MiReKyou } from '@/classes/datas/mi-re-kyou'
 import { GitCommitLog } from '@/classes/datas/git-commit-log'
 import { GPSLog } from '@/classes/datas/gps-log'
+import { hydrate_gps_log_ranges } from '@/classes/datas/gps-log-range'
+import { narrow_gps_logs_by_ranges } from '@/classes/gps-log-condition'
 import { Tag } from '@/classes/datas/tag'
 import { Text } from '@/classes/datas/text'
 import { Notification } from '@/classes/datas/notification'
@@ -270,6 +272,15 @@ export function build_exported_api(raw: unknown): GkillAPIForExportedKyou {
             : to_sorted_kyous(kyous, sort_type, column.semantic_scores)
     }
 
+    // 地図の位置情報。列ごとの範囲は、出力したときにサーバが条件（状況・場所も含む）で決めたもの。
+    // 閲覧者が条件を変えたときは、そこからさらに期間・時間帯・曜日で減らす
+    api.narrow_gps_logs = (column, query, gps_logs, ignores_calendar) => narrow_gps_logs_by_ranges(
+        gps_logs, column.matched_gps_ranges ?? [],
+        deep_equals(query, column.query) ? null : time => can_position_match_query(time, query, ignores_calendar),
+        list_conditions(query).some(condition => condition.period_of_time_start_time_second !== null
+            || condition.period_of_time_end_time_second !== null || condition.period_of_time_week_of_days !== null),
+    )
+
     // 列。kyou_refs から本体へ解決する。
     // **ID だけで引かない。** 終了した打刻は同じ ID の「開始」と「終了」の2行になり、
     // タスクも「作成」「期限」などの行に分かれるので、どの行も同じ種類で出てしまう
@@ -288,7 +299,10 @@ export function build_exported_api(raw: unknown): GkillAPIForExportedKyou {
                 kyous.push(kyou)
             }
         }
-        return { query, kyous, semantic_scores: as_record(column.semantic_scores) as Record<string, number> }
+        return {
+            query, kyous, semantic_scores: as_record(column.semantic_scores) as Record<string, number>,
+            matched_gps_ranges: hydrate_gps_log_ranges(column.matched_gps_ranges),
+        }
     })
 
     return api

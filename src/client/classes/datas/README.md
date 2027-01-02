@@ -26,6 +26,7 @@ datas/
 ├── idf-kyou.ts                    # ファイル
 ├── git-commit-log.ts              # Git コミットログ
 ├── gps-log.ts                     # GPS ログ
+├── gps-log-range.ts               # 位置情報が続けて検索条件に合った時刻の範囲
 ├── share-kyous-info.ts            # 共有情報
 ├── info-base.ts                   # 情報ベース型
 ├── info-identifier.ts             # 情報識別子
@@ -36,7 +37,7 @@ datas/
 └── config/                        # 設定関連モデル
 ```
 
-## ルートファイル（23ファイル）
+## ルートファイル（24ファイル）
 
 ### Kyou データ型
 
@@ -58,6 +59,7 @@ datas/
 | `idf-kyou.ts` | `reps/idf_kyou.go` | IDFKyou — ファイル |
 | `git-commit-log.ts` | `reps/git_commit_log.go` | GitCommitLog — Git コミットログ |
 | `gps-log.ts` | `reps/gps_log.go` | GPSLog — GPS ログ |
+| `gps-log-range.ts` | `reps/gps_log_period.go` | GPSLogRange — 位置情報が続けて検索条件に合った時刻の範囲 |
 
 ### 共通型
 

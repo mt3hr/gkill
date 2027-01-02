@@ -87,11 +87,12 @@
                                 :gkill_api="gkill_api" :start_time="gps_log_map_start_time"
                                 :end_time="gps_log_map_end_time" :marker_time="gps_log_map_marker_time"
                                 :app_content_height="app_content_height" :map_mode="gps_log_map_mode"
-                                :heatmap_start_time="null" :heatmap_end_time="null" :kyous="match_kyous"
+                                :is_day_picked="is_gps_log_map_day_picked" :find_query="null" :kyous="match_kyous"
                                 @requested_change_map_mode="(mode: GPSLogMapMode) => gps_log_map_mode = mode"
                                 @received_errors="(errors: GkillError[]) => emits('received_errors', errors)"
                                 @received_messages="(messages: GkillMessage[]) => emits('received_messages', messages)"
                                 @requested_focus_time="(date: Date) => onGpsLogMapRequestedFocusTime(date)"
+                                @requested_clear_map_date="() => clear_gps_log_map_day()"
                                 @requested_change_map_date="(date: Date) => focus_gps_log_map_on(date)" />
                         </td>
                         <td valign="top">
@@ -157,6 +158,8 @@ const {
     onRequestedFocusTime,
     onGpsLogMapRequestedFocusTime,
     focus_gps_log_map_on,
+    clear_gps_log_map_day,
+    is_gps_log_map_day_picked,
 
     // Event relay objects
     crudRelayHandlers,

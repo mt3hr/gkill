@@ -10,6 +10,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { GkillAPIForExportedKyou } from '@/classes/api/gkill-api'
 import { ApplicationConfig } from '@/classes/datas/config/application-config'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
+import { GetGPSLogRequest } from '@/classes/api/req_res/get-gps-log-request'
 import { KyouSortType } from '@/classes/api/find_query/kyou-sort-type'
 import {
     build_exported_api, parse_exported_payload, exported_payload_schema_version,
@@ -494,5 +495,78 @@ describe('タグを含めずに出力したときの絞り込み', () => {
         })
         const api = make_api(group(['RepA', 'RepB']))
         expect(narrow(api, group(['RepB']))).toEqual(['b'])
+    })
+})
+
+// 埋め込んだ位置情報は全部の列の分が混ざっている。地図には、選んだ列の条件に合う分だけを出す（ADR-0436）
+describe('出力した地図の位置情報', () => {
+    const at = (day: number, hour: number) => new Date(2026, 7, day, hour, 0, 0)
+    const period = { calendar_start_time: at(1, 0).toISOString(), calendar_end_time: at(2, 23).toISOString() }
+
+    function make_api(matched_gps_ranges: unknown) {
+        const gps_logs = [1, 2].flatMap(day => [10, 11, 12, 13, 14].map(hour => ({ related_time: at(day, hour).toISOString(), latitude: 35, longitude: 139 })))
+        return build_exported_api({
+            schema_version: 1,
+            gps_logs: gps_logs.reverse(),
+            columns: [{ query: { query_id: 'q1', ...period }, kyou_refs: [], matched_gps_ranges }],
+        })
+    }
+
+    async function request(api: ReturnType<typeof build_exported_api>, raw: object | null, ignores_calendar = false) {
+        const req = new GetGPSLogRequest()
+        req.ignores_calendar = ignores_calendar
+        req.start_date = at(1, 0)
+        req.end_date = at(2, 23)
+        req.find_query = raw === null ? null : FindKyouQuery.parse_find_kyou_query({ query_id: 'q1', ...period, ...raw })
+        const res = await api.get_gps_log(req)
+        return {
+            hours: res.gps_logs.map(gps_log => `${gps_log.related_time.getDate()} ${gps_log.related_time.getHours()}`),
+            ranges: res.matched_ranges?.map(range => [range.start_time.getTime(), range.end_time.getTime()]) ?? null,
+        }
+    }
+
+    const whole = [{ start_time: at(1, 10).toISOString(), end_time: at(2, 14).toISOString() }]
+
+    it('列の範囲の外の位置は出さない', async () => {
+        const api = make_api([{ start_time: at(1, 12).toISOString(), end_time: at(1, 13).toISOString() }])
+        expect(await request(api, {})).toEqual({ hours: ['1 12', '1 13'], ranges: [[at(1, 12).getTime(), at(1, 13).getTime()]] })
+    })
+
+    it('閲覧者が時間帯を狭めると、日をまたぐ線が引かれないように範囲を切り直す', async () => {
+        const noon = (hour: number) => at(1, hour).getTime() / 1000
+        const result = await request(make_api(whole), { period_of_time_start_time_second: noon(12), period_of_time_end_time_second: noon(13) })
+        expect(result.hours).toEqual(['1 12', '1 13', '2 12', '2 13'])
+        expect(result.ranges?.every(([start, end]) => new Date(start).getDate() === new Date(end).getDate())).toBe(true)
+    })
+
+    it('Not の条件は、時間帯なら効き、手元で決められない語なら位置を減らさない', async () => {
+        const noon = (hour: number) => at(1, hour).getTime() / 1000
+        const combined = (not_condition: object) => ({
+            tags: null, reps: null, calendar_start_time: null, calendar_end_time: null,
+            and: [
+                { query_id: 'c1', tags: ['TagA'], reps: ['repo-alpha'], ...period },
+                { query_id: 'c2', tags: ['TagA'], reps: ['repo-alpha'], ...period, not: true, ...not_condition },
+            ],
+        })
+        const night = { period_of_time_start_time_second: noon(12), period_of_time_end_time_second: noon(23) }
+        expect((await request(make_api(whole), combined(night))).hours).toEqual(['1 10', '1 11', '2 10', '2 11'])
+        expect((await request(make_api(whole), combined({ keywords: '会議', words: [] }))).hours).toHaveLength(10)
+    })
+
+    it('閲覧者が期間を狭めた後で期間の外の日を選んだら、期間以外の条件で絞る', async () => {
+        const noon = (hour: number) => at(1, hour).getTime() / 1000
+        const second_day = { calendar_start_time: at(2, 0).toISOString() }
+        const until_noon = { period_of_time_start_time_second: noon(0), period_of_time_end_time_second: noon(12) }
+        expect((await request(make_api(whole), { ...second_day, ...until_noon })).hours).toEqual(['2 10', '2 11', '2 12'])
+        expect((await request(make_api(whole), { ...second_day, ...until_noon }, true)).hours).toEqual(['1 10', '1 11', '1 12', '2 10', '2 11', '2 12'])
+        // 期間つきの Not は、期間を見ないと決められないので、位置を減らさない
+        const combined = { tags: null, reps: null, ...second_day, and: [{ not: true, tags: null, reps: null, calendar_end_time: at(1, 5).toISOString() }] }
+        expect((await request(make_api(whole), combined, true)).hours).toHaveLength(10)
+    })
+
+    it('埋め込みに無い列は0件。範囲を持たない古い出力と、条件を付けない「記録」は全部', async () => {
+        expect(await request(make_api(whole), { query_id: 'q2' })).toEqual({ hours: [], ranges: [] })
+        expect((await request(make_api(undefined), {})).hours).toHaveLength(10)
+        expect((await request(make_api([]), null)).hours).toHaveLength(10)
     })
 })

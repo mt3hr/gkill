@@ -5,6 +5,9 @@ import type { GPSLogMapEmits } from '@/pages/views/gps-log-map-emits'
 import type { GPSLogMapProps } from '@/pages/views/gps-log-map-props'
 import { GetGPSLogRequest } from '@/classes/api/req_res/get-gps-log-request'
 import type { GPSLog } from '@/classes/datas/gps-log'
+import type { GPSLogRange } from '@/classes/datas/gps-log-range'
+import { build_gps_log_condition, nearest_gps_log, split_by_ranges } from '@/classes/gps-log-condition'
+import { create_route_overlay, ROUTE_COLOR, ROUTE_WEIGHT } from '@/classes/google-map-route-overlay'
 import { get_google_map_language, get_google_map_region } from '@/classes/google-map-locale'
 import { create_heatmap_overlay, heatmap_legend_gradient, type HeatmapOverlay } from '@/classes/google-map-heatmap-overlay'
 import type { GPSLogMapMode } from '@/classes/gps-heatmap'
@@ -31,14 +34,8 @@ export function useGpsLogMap(options: {
     const zoom = ref(11) // mapのズーム
     // 数万点になりうるので、要素までは reactive にしない（配列ごと差し替える）
     const gps_logs: Ref<Array<GPSLog>> = shallowRef([])
-    const polyline_options = shallowRef({
-        path: new Array<{ lat: number, lng: number }>(),
-        geodesic: true,
-        strokeColor: "#ff4d4d",
-        strokeOpacity: 1.0,
-        strokeWeight: 4,
-        timestamp: moment().unix(),
-    }) // mapに表示するmarkerのposition
+    // 続けて条件に合った時刻の範囲。null なら、条件で絞っていない
+    const matched_ranges: Ref<Array<GPSLogRange> | null> = shallowRef(null)
     const slider_model = ref(0) // スライダーの値のモデル
     const marker_options: Ref<{ position: { lat: number, lng: number }, timestamp: number } | null> = ref(null)
     const google_map_api_key: Ref<string> = ref(props.gkill_api.get_google_map_api_key())
@@ -50,20 +47,43 @@ export function useGpsLogMap(options: {
     // 新しい取得を始めたら前の通信を中断する。遅れて届いた古い結果は、これが違うので捨てられる
     let route_abort_controller: AbortController | null = null
 
+    // 「経路」「訪問」で位置情報を絞る条件
+    const gps_log_condition = computed(() => build_gps_log_condition(
+        props.find_query,
+        props.is_day_picked && props.start_time && props.end_time ? { start: props.start_time, end: props.end_time } : null,
+        props.application_config?.for_export_kyou === true,
+        props.searched_count,
+    ))
+
     // 訪問・記録のヒートマップ。経路のときは取得も集計もしない
     const heatmap = useGPSHeatmap({
         get_gkill_api: () => props.gkill_api,
         get_mode: () => props.map_mode,
         is_map_ready: () => gmap.value?.ready === true,
         get_kyous: () => props.kyous,
-        get_start_time: () => props.heatmap_start_time,
-        get_end_time: () => props.heatmap_end_time,
+        get_start_time: () => props.start_time,
+        get_end_time: () => props.end_time,
+        is_day_picked: () => props.is_day_picked,
+        get_condition: () => gps_log_condition.value,
         on_received_errors: (errors) => emits('received_errors', errors),
     })
     let heatmap_overlay: HeatmapOverlay | null = null
+    let route_overlay: { remove(): void } | null = null
 
     // ── Computed ──
     const is_route_mode = computed(() => props.map_mode === 'route')
+    // 経路の線。条件で除いた所では線を切るので、範囲ごとに分かれる（別の日の昼どうしを直線で結ばない）
+    const route_lines = computed(() => split_by_ranges(gps_logs.value, matched_ranges.value)
+        .map(group => group.map(gps_log => ({ lat: gps_log.latitude.valueOf(), lng: gps_log.longitude.valueOf() }))))
+    // 1本で済むときの線。何本にも分かれるときと、1点だけのときは route_overlay で描く
+    const polyline_options = computed(() => ({
+        path: route_lines.value.length === 1 ? route_lines.value[0] : [],
+        geodesic: true,
+        strokeColor: ROUTE_COLOR,
+        strokeOpacity: 1.0,
+        strokeWeight: ROUTE_WEIGHT,
+        timestamp: moment().unix(),
+    }))
     // キーが無いときの案内。設定を開けない共有ページと出力 HTML の閲覧者には出さない。
     // 地図を読み込めなかったときは、その案内だけにする
     const is_show_api_key_blank_icon = computed(() => google_map_api_key.value === ''
@@ -106,15 +126,6 @@ export function useGpsLogMap(options: {
         { title: i18n.global.t('GPS_LOG_MAP_MODE_VISIT_TITLE'), value: 'visit' },
         { title: i18n.global.t('GPS_LOG_MAP_MODE_RECORD_TITLE'), value: 'record' },
     ])
-    const heatmap_period_str = computed(() => {
-        const period = heatmap.period.value
-        if (!period) {
-            return ''
-        }
-        const start = moment(period.start).format("YYYY-MM-DD")
-        const end = moment(period.end).format("YYYY-MM-DD")
-        return start === end ? start : `${start} ～ ${end}`
-    })
     const heatmap_legend_style = computed(() => ({
         background: heatmap_legend_gradient(props.application_config.use_dark_theme),
     }))
@@ -144,8 +155,16 @@ export function useGpsLogMap(options: {
     // 日付文字列は「表示」専用（日付ボタンと日付ピッカー）。
     // GPS の取得・スライダーの刻み・マーカーの位置は props の時刻をそのまま使う。
     // ここへ依存させると、同じ日の中で時刻だけ動かしたときに何も起きない
-    const start_date_str = computed(() => route_period.value ? moment(route_period.value.start).format("YYYY-MM-DD") : '')
-    const end_date_str = computed(() => route_period.value ? moment(route_period.value.end).format("YYYY-MM-DD") : '')
+    // 日を選んでいる間は、選んだ日を出す（集計の期間は今日までなので、未来の日では空になる）
+    const shown_period = computed(() => is_route_mode.value || props.is_day_picked ? route_period.value : heatmap.period.value)
+    const period_heading = computed(() => {
+        if (!shown_period.value) {
+            return ''
+        }
+        const start = moment(shown_period.value.start).format("YYYY-MM-DD")
+        const end = moment(shown_period.value.end).format("YYYY-MM-DD")
+        return start === end ? start : `${start} ～ ${end}`
+    })
     const date_time_str = computed(() => {
         const period = route_period.value
         if (!period) {
@@ -158,7 +177,7 @@ export function useGpsLogMap(options: {
     // 日付表示をクリックして開く日付ピッカー。映す日は親の props なので、選んだ日を親へ返すだけ
     // （rykv は地図だけを切り替えて検索条件・一覧は動かさない。ダッシュボードは表示日ごと移る）
     const date_picker_model = computed<Date>({
-        get: () => props.start_time ?? route_period.value?.end ?? new Date(),
+        get: () => props.start_time ?? (shown_period.value ? new Date(shown_period.value.end) : new Date()),
         set: (picked: Date) => {
             is_show_date_picker.value = false
             emits('requested_change_map_date', moment(picked).startOf('day').toDate())
@@ -183,9 +202,11 @@ export function useGpsLogMap(options: {
 
     // 地図の作り直し（テーマ・API キーの切り替え）でも描き直す
     watch([heatmap.result, () => gmap.value?.ready, () => gmap.value?.map], () => redraw_heatmap())
+    watch([route_lines, is_route_mode, () => gmap.value?.ready, () => gmap.value?.map], () => redraw_route_overlay())
     onScopeDispose(() => {
         cancel_route()
         remove_heatmap_overlay()
+        remove_route_overlay()
     })
 
     watch(() => props.marker_time, () => {
@@ -194,13 +215,18 @@ export function useGpsLogMap(options: {
     })
 
     // 期間そのもの（時刻込み）で取り直す。日付文字列を監視していたころは、
-    // 同じ日の中で開始・終了の時刻だけ動かしても再取得が走らなかった
-    watch(() => [props.start_time?.getTime(), props.end_time?.getTime()], async (_period, previous_period) => {
+    // 同じ日の中で開始・終了の時刻だけ動かしても再取得が走らなかった。
+    // 期間が同じまま、時間帯や状況だけを変えて検索したときも取り直す
+    watch([
+        () => props.start_time?.getTime(), () => props.end_time?.getTime(), () => props.is_day_picked,
+        () => gps_log_condition.value.key,
+    ], async (_period, [previous_start, previous_end, was_day_picked]) => {
         if (!props.start_time && !props.end_time) {
             // 全期間に戻った。1日の中の秒数のままだと、つまみが期間の先頭近くの半端な位置に残る
             slider_model.value = 0
-        } else if (previous_period.every(time => time === undefined)) {
-            // 全期間から日を選んだ。前と同じ記録を押したときは marker_time が変わらないので、ここで合わせる。
+        } else if ((previous_start === undefined && previous_end === undefined) || was_day_picked !== props.is_day_picked) {
+            // 全期間や検索の期間から日を選んだか、選んだ日から検索の期間へ戻した。
+            // 前と同じ記録を押したときは marker_time が変わらないので、ここで合わせる。
             // 検索で期間が決まっただけのときは marker_time が期間の外なので、先頭にする
             sync_slider_to_marker_time()
             if (slider_model.value > time_slider_max.value) {
@@ -242,6 +268,7 @@ export function useGpsLogMap(options: {
             await update_gps_log_lines(controller)
         } catch (err: unknown) {
             if (!is_abort_error(err)) {
+                clear_route()
                 throw err
             }
         } finally {
@@ -251,6 +278,29 @@ export function useGpsLogMap(options: {
             }
         }
         update_marker_by_time()
+    }
+
+    /** 取れなかったときに、前の条件の線を今の条件のものとして残さない */
+    function clear_route(): void {
+        gps_logs.value = []
+        matched_ranges.value = null
+    }
+
+    function remove_route_overlay(): void {
+        route_overlay?.remove()
+        route_overlay = null
+    }
+
+    function redraw_route_overlay(): void {
+        remove_route_overlay()
+        const map = gmap.value?.map
+        const api = gmap.value?.api
+        const lines = route_lines.value
+        if (!is_route_mode.value || !gmap.value?.ready || !map || !api
+            || lines.length === 0 || lines.length === 1 && lines[0].length > 1) {
+            return
+        }
+        route_overlay = create_route_overlay(api, map, lines)
     }
 
     function remove_heatmap_overlay(): void {
@@ -281,6 +331,8 @@ export function useGpsLogMap(options: {
         // 1日ぶんの GPS が返り、記録一覧は時刻で絞られているのに地図だけ丸一日になっていた。
         req.start_date = props.start_time ?? new Date(0)
         req.end_date = props.end_time ?? moment().endOf('day').toDate()
+        req.find_query = gps_log_condition.value.find_query
+        req.ignores_calendar = gps_log_condition.value.ignores_calendar
         const res = await props.gkill_api.get_gps_log(req)
         // 待っている間にヒートマップや別の期間へ切り替わっていたら、線も地図の範囲も触らない
         if (route_abort_controller !== controller) {
@@ -288,49 +340,20 @@ export function useGpsLogMap(options: {
         }
         // エラーチェック
         if (res.errors && res.errors.length !== 0) {
+            clear_route()
             emits('received_errors', res.errors)
             return
         }
         res.gps_logs.sort((gps_log1, gps_log2): number => gps_log1.related_time.getTime() - gps_log2.related_time.getTime())
-
-        const lines: Array<{ lat: number, lng: number }> = []
-        for (let i = 0; i < res.gps_logs.length; i++) {
-            const gps_log = res.gps_logs[i]
-
-            const line = {
-                lat: gps_log.latitude.valueOf(),
-                lng: gps_log.longitude.valueOf(),
-            }
-            lines.push(line)
-        }
-
+        matched_ranges.value = res.matched_ranges ?? null
         gps_logs.value = res.gps_logs
-        polyline_options.value = {
-            path: lines,
-            geodesic: true,
-            strokeColor: "#ff4d4d",
-            strokeOpacity: 1.0,
-            strokeWeight: 4,
-            timestamp: moment().unix(),
-        }
     }
 
     // timeに最も関連している地点にマーカーを立てる
     function update_marker_by_time() {
         marker_options.value = null
         const datetime = (route_period.value?.start.getTime() ?? 0) + slider_model.value * 1000
-
-        let target_gps_log: GPSLog | null = null
-        for (let i = 0; i < gps_logs.value.length; i++) {
-            const gps_log = gps_logs.value[i]
-            if (datetime < gps_log.related_time.getTime()) {
-                target_gps_log = gps_log
-                break
-            }
-        }
-        if (!target_gps_log && gps_logs.value.length !== 0) {
-            target_gps_log = gps_logs.value[gps_logs.value.length - 1]
-        }
+        const target_gps_log = nearest_gps_log(gps_logs.value, matched_ranges.value, datetime)
         if (!target_gps_log) {
             return
         }
@@ -407,6 +430,7 @@ export function useGpsLogMap(options: {
         zoom,
         time_slider_max,
         is_loading_route,
+        route_lines,
         polyline_options,
         slider_model,
         marker_options,
@@ -418,15 +442,13 @@ export function useGpsLogMap(options: {
         api_key_input,
 
         // Computed
-        start_date_str,
-        end_date_str,
+        period_heading,
         date_time_str,
         date_picker_model,
         is_show_api_key_blank_icon,
         is_route_mode,
         map_mode_model,
         map_mode_items,
-        heatmap_period_str,
         heatmap_legend_style,
         heatmap_status_message,
 

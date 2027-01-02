@@ -1279,6 +1279,7 @@
     "GPS_LOG_MAP_MODE_ROUTE_TITLE": "Route",
     "GPS_LOG_MAP_MODE_VISIT_TITLE": "Besuche",
     "GPS_LOG_MAP_MODE_RECORD_TITLE": "Einträge",
+    "GPS_LOG_MAP_CLEAR_DATE_TITLE": "Zurück zum Suchzeitraum",
     "GPS_HEATMAP_LEGEND_LESS_TITLE": "Weniger",
     "GPS_HEATMAP_LEGEND_MORE_TITLE": "Mehr",
     "GPS_HEATMAP_MAX_VISIT_MESSAGE": "Max.: {count} Besuche",

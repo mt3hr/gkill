@@ -78,6 +78,20 @@ func TestPlanTagCollection(t *testing.T) {
 	}
 }
 
+// 打刻だけを選ぶときは、付け先から引けるなら、名前の数によらず Go で比べる。
+// 名前が少ないときだけ SQL に渡すと、プラグインのタグの名前を gkill で変えたとき、記録の検索と違う打刻を選ぶ。
+func TestTagCollectionPlan_ForTimeIs(t *testing.T) {
+	lookupable := reps.TagRepositories{}
+	notLookupable := reps.TagRepositories{tagRepWithoutLookup{}}
+	query := &find.FindQuery{TimeIsWords: []string{"word"}, HideTags: []string{"TagA"}}
+	if plan := planTagCollection(query, lookupable).forTimeIs(lookupable); !plan.readsAllTags || !plan.isAfterMainSearch {
+		t.Errorf("付け先から引ける: %+v", plan)
+	}
+	if plan := planTagCollection(query, notLookupable).forTimeIs(notLookupable); plan.readsAllTags || plan.isAfterMainSearch {
+		t.Errorf("付け先から引けない: %+v", plan)
+	}
+}
+
 // 本検索で調べる記録を、名前が一致したタグの付け先だけにする。もとの条件は書き換えない。
 func TestNarrowMainQuery(t *testing.T) {
 	tagsOf := func(count int) map[string]reps.Tag {

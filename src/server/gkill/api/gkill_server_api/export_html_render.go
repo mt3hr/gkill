@@ -52,6 +52,9 @@ type exportedColumn struct {
 	KyouRefs []exportedKyouRef `json:"kyou_refs"`
 	// SemanticScores は記録の ID → 検索文との近さ（意味検索の列だけ）。出力先で近い順に並べ替えるために使う
 	SemanticScores map[string]float64 `json:"semantic_scores,omitempty"`
+	// MatchedGPSRanges は、位置情報がこの列の条件に続けて合った時刻の範囲（古い順）。GPSLogs は全列の分をまとめて持つので、
+	// 出力先はこの範囲で列の分を選び、線も範囲ごとに分ける。空でも必ず書く（この欄の無い古い出力は、絞らずに表示するため）
+	MatchedGPSRanges []reps.GPSLogRange `json:"matched_gps_ranges"`
 }
 
 // exportedMediaEntry の Kind が "dropped" のとき、Src は空で中身は入っていない。

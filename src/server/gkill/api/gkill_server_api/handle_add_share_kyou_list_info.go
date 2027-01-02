@@ -116,6 +116,18 @@ func (g *GkillServerAPI) HandleAddShareKyouListInfo(w http.ResponseWriter, r *ht
 		return
 	}
 
+	findQueryJSON, err := api.ReleaseAllSelectedInNot(r.Context(), auth.Repositories, string(request.ShareKyouListInfo.FindQueryJSON))
+	if err != nil {
+		err = fmt.Errorf("error at release all selected in not user id = %s device = %s: %w", userID, device, err)
+		slog.Log(r.Context(), gkill_log.Error, "error at release all selected in not", "error", fmt.Sprintf("%q", err))
+		response.Errors = append(response.Errors, &message.GkillError{
+			ErrorCode:    message.AddShareKyouListInfoError,
+			ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_ADD_SHARE_KYOU_LIST_INFO_MESSAGE"}),
+			Cause:        err,
+		})
+		return
+	}
+
 	// 共有の所有者はリクエスト本文ではなくセッションから決める。
 	// ここでrequest側の値を信じると、他人のuser_idを指定した共有を作って
 	// 認証不要の /api/get_shared_kyous でその人のライフログを読み出せてしまう。
@@ -125,7 +137,7 @@ func (g *GkillServerAPI) HandleAddShareKyouListInfo(w http.ResponseWriter, r *ht
 		UserID:               userID,
 		Device:               device,
 		ShareTitle:           request.ShareKyouListInfo.ShareTitle,
-		FindQueryJSON:        request.ShareKyouListInfo.FindQueryJSON,
+		FindQueryJSON:        share_kyou_info.JSONString(findQueryJSON),
 		ViewType:             request.ShareKyouListInfo.ViewType,
 		IsShareTimeOnly:      request.ShareKyouListInfo.IsShareTimeOnly,
 		IsShareWithTags:      request.ShareKyouListInfo.IsShareWithTags,

@@ -16,6 +16,7 @@ import type { ReKyou } from '@/classes/datas/re-kyou'
 import type { MiReKyou } from '@/classes/datas/mi-re-kyou'
 import type { GitCommitLog } from '@/classes/datas/git-commit-log'
 import type { GPSLog } from '@/classes/datas/gps-log'
+import type { GPSLogRange } from '@/classes/datas/gps-log-range'
 
 export class GetSharedKyousResponse extends GkillAPIResponse {
     title: string
@@ -33,6 +34,8 @@ export class GetSharedKyousResponse extends GkillAPIResponse {
     mirekyous: Array<MiReKyou>
     git_commit_logs: Array<GitCommitLog>
     gps_logs: Array<GPSLog>
+    // gps_logs が、続けて条件に合った時刻の範囲。null なら分からない（古いサーバ）
+    matched_gps_ranges: Array<GPSLogRange> | null
     attached_tags: Array<Tag>
     attached_texts: Array<Text>
     attached_timeiss: Array<TimeIs>
@@ -55,6 +58,7 @@ export class GetSharedKyousResponse extends GkillAPIResponse {
         this.mirekyous = new Array<MiReKyou>()
         this.git_commit_logs = new Array<GitCommitLog>()
         this.gps_logs = new Array<GPSLog>()
+        this.matched_gps_ranges = null
         this.attached_tags = new Array<Tag>()
         this.attached_texts = new Array<Text>()
         this.attached_timeiss = new Array<TimeIs>()

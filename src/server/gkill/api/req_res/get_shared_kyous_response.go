@@ -41,6 +41,9 @@ type GetSharedKyousResponse struct {
 
 	GPSLogs []reps.GPSLog `json:"gps_logs"`
 
+	// 続けて検索条件に合った時刻の範囲（古い順）。地図の線は、1つの範囲の中だけをつなぐ
+	MatchedGPSRanges []reps.GPSLogRange `json:"matched_gps_ranges"`
+
 	AttachedTags []reps.Tag `json:"attached_tags"`
 
 	AttachedTexts []reps.Text `json:"attached_texts"`

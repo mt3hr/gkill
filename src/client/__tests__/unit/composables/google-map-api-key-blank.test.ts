@@ -37,7 +37,7 @@ function mount_gps_log_map(api_key: string, view_kind: Record<string, boolean> =
     return shallowMount(GPSLogMap, {
         props: {
             ...make_common_props(api_key, view_kind), start_time: time, end_time: time, marker_time: time,
-            app_content_height: 600, app_content_width: 400, map_mode: 'route', heatmap_start_time: null, heatmap_end_time: null, kyous: [],
+            app_content_height: 600, app_content_width: 400, map_mode: 'route', is_day_picked: false, kyous: [],
         } as never,
         global: { stubs },
     })

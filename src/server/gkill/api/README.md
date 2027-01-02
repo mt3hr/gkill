@@ -13,6 +13,8 @@ api/
 ├── embed.go                     # //go:embed ディレクティブ（Vue SPA 配信）
 ├── find_filter.go               # 検索フィルタロジック
 ├── find_filter_helpers.go       # 検索フィルタヘルパー
+├── find_filter_position.go      # 位置情報の点を検索条件で絞る（地図・共有・HTML 出力）
+├── share_find_query.go          # 共有の条件を保存する前の書き換え（Not の中の「全部」を外す）
 ├── find_kyou_context.go         # Kyou 検索コンテキスト
 ├── tag_name_matcher.go          # タグ名の比較（名前の数によらない手間で判定する）
 ├── tag_collection_plan.go       # タグをいつ・どう読むかの判断

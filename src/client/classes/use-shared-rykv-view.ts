@@ -46,9 +46,16 @@ export function useSharedRykvView(options: {
     const is_show_kyou_detail_view: Ref<boolean> = ref(false)
     const is_show_kyou_count_calendar: Ref<boolean> = ref(false)
     const is_show_gps_log_map: Ref<boolean> = ref(false)
-    // 両方 null は「共有された位置情報の全期間」。記録か日付を押すと、その日になる
-    const gps_log_map_start_time: Ref<Date | null> = ref(null)
-    const gps_log_map_end_time: Ref<Date | null> = ref(null)
+    // 地図で選んでいる日。記録か日付を押すと入る
+    const gps_log_map_picked_time: Ref<Date | null> = ref(null)
+    const is_gps_log_map_day_picked = computed(() => gps_log_map_picked_time.value !== null)
+    // 両方 null は「共有された位置情報の全期間」。
+    // **選んだ日の開始と終了を同じ時刻にしてはいけない。** GPSLog の取得は両端を含む
+    // 厳密な範囲比較なので、幅0の範囲では軌跡が1本も出ない（use-rykv-columns と同じ規則）
+    const gps_log_map_start_time = computed(() => gps_log_map_picked_time.value
+        ? moment(gps_log_map_picked_time.value).startOf('day').toDate() : null)
+    const gps_log_map_end_time = computed(() => gps_log_map_picked_time.value
+        ? moment(gps_log_map_picked_time.value).endOf('day').toDate() : null)
     const gps_log_map_marker_time: Ref<Date> = ref(moment().toDate())
     // 地図は閉じるとアンマウントされるので、選んだモードはここで持つ（画面を開いている間だけ）
     const gps_log_map_mode: Ref<GPSLogMapMode> = ref('route')
@@ -121,16 +128,15 @@ export function useSharedRykvView(options: {
         emits('deleted_kyou', deleted_kyou)
     }
 
-    /**
-     * 地図の時間の範囲を「その時刻の属する日」にし、マーカーをその時刻へ立てる。
-     *
-     * **開始と終了を同じ時刻にしてはいけない。** GPSLog の取得は両端を含む
-     * 厳密な範囲比較なので、幅0の範囲では軌跡が1本も出ない（use-rykv-view と同じ規則）。
-     */
+    /** 地図の期間を「その時刻の属する日」にし、マーカーをその時刻へ立てる */
     function focus_gps_log_map_on(time: Date): void {
-        gps_log_map_start_time.value = moment(time).startOf('day').toDate()
-        gps_log_map_end_time.value = moment(time).endOf('day').toDate()
+        gps_log_map_picked_time.value = time
         gps_log_map_marker_time.value = time
+    }
+
+    /** 選んだ日を外して、共有された位置情報の全期間へ戻す */
+    function clear_gps_log_map_day(): void {
+        gps_log_map_picked_time.value = null
     }
 
     function onClickedKyou(kyou: Kyou): void {
@@ -219,6 +225,7 @@ export function useSharedRykvView(options: {
         gps_log_map_end_time,
         gps_log_map_marker_time,
         gps_log_map_mode,
+        is_gps_log_map_day_picked,
         opened_dialogs,
         default_query,
 
@@ -233,6 +240,7 @@ export function useSharedRykvView(options: {
         onRequestedFocusTime,
         onGpsLogMapRequestedFocusTime,
         focus_gps_log_map_on,
+        clear_gps_log_map_day,
         open_rykv_dialog,
         close_rykv_dialog,
 

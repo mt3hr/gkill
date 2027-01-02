@@ -2,6 +2,13 @@ package reps
 
 import "time"
 
+// GPSLogRange は、続けて検索条件に合った位置情報の、最初の点と最後の点の時刻です（両端を含む。点が1つなら同じ時刻）。
+// 地図の線は、1つの範囲の中の点どうしだけをつなぎます。
+type GPSLogRange struct {
+	StartTime time.Time `json:"start_time"`
+	EndTime   time.Time `json:"end_time"`
+}
+
 // NormalizeGPSLogPeriod は GPSLogRepository.GetGPSLogs の期間指定を正規化します。
 //
 // 仕様はインターフェースのdocコメントどおりで、

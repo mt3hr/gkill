@@ -5,6 +5,9 @@ import type { GkillAPI } from '@/classes/api/gkill-api'
 import type { GkillError } from '@/classes/api/gkill-error'
 import { GetGPSLogRequest } from '@/classes/api/req_res/get-gps-log-request'
 import type { GPSLog } from '@/classes/datas/gps-log'
+import type { GPSLogRange } from '@/classes/datas/gps-log-range'
+import type { GetGPSLogResponse } from '@/classes/api/req_res/get-gps-log-response'
+import type { GPSLogCondition } from '@/classes/gps-log-condition'
 import type { Kyou } from '@/classes/datas/kyou'
 import { log_unless_aborted } from '@/classes/abort-error'
 import {
@@ -58,6 +61,13 @@ export function useGPSHeatmap(options: {
     /** 集計する期間。両方 null なら、訪問は位置情報の全期間、記録は一覧のいちばん古い記録〜新しい記録 */
     get_start_time: () => Date | null,
     get_end_time: () => Date | null,
+    /** 期間が、地図で選んだ1日か。true なら、一覧の記録のうち、その日のものだけを数える */
+    is_day_picked: () => boolean,
+    /**
+     * 「訪問」の位置情報を絞る検索条件。「記録」では使わない。一覧の記録はもう条件で選ばれていて、
+     * 位置まで絞ると、時間帯の端の記録などの近くの位置が無くなり、「位置が分からない記録」が増える
+     */
+    get_condition: () => GPSLogCondition,
     on_received_errors: (errors: Array<GkillError>) => void,
 }) {
     // ── State refs ──
@@ -82,10 +92,13 @@ export function useGPSHeatmap(options: {
         const kyous = options.get_kyous()
         const length = kyous.length
         const raw_kyous = toRaw(kyous)
+        // 絞らずに選んだ日の位置だけを渡すと、ほかの日の記録が全部「位置が分からない記録」に入る
+        const from = options.is_day_picked() ? options.get_start_time()?.getTime() ?? -Infinity : -Infinity
+        const to = options.is_day_picked() ? options.get_end_time()?.getTime() ?? Infinity : Infinity
         const times = new Array<number>()
         for (let i = 0; i < length; i++) {
             const time = toRaw(raw_kyous[i])?.related_time?.getTime()
-            if (time !== undefined && Number.isFinite(time)) {
+            if (time !== undefined && Number.isFinite(time) && from <= time && time <= to) {
                 times.push(time)
             }
         }
@@ -105,7 +118,8 @@ export function useGPSHeatmap(options: {
 
         let start = start_time?.getTime() ?? null
         let end = end_time?.getTime() ?? null
-        if (start === null && end === null) {
+        // 条件で絞る「訪問」は、列の条件に合った位置の端で決める。埋め込んだ範囲は、全部の列の分
+        if (start === null && end === null && !(is_visit && options.get_condition().find_query)) {
             const exported = options.get_gkill_api().get_exported_gps_log_window()
             if (exported) {
                 return { start: exported.start_time.getTime(), end: exported.end_time.getTime() }
@@ -139,7 +153,7 @@ export function useGPSHeatmap(options: {
         }
         if (mode === 'visit') {
             // 位置情報の期間は集計の中で取るので、ここには含めない（含めると、取るたびに集計し直す）
-            return [mode, options.get_start_time()?.getTime(), options.get_end_time()?.getTime()].join('|')
+            return [mode, options.get_start_time()?.getTime(), options.get_end_time()?.getTime(), options.get_condition().key].join('|')
         }
         let hash = 0
         for (let i = 0; i < record_times.value.length; i++) {
@@ -186,10 +200,13 @@ export function useGPSHeatmap(options: {
         const is_current = () => seq === run_seq
         const controller = new AbortController()
         abort_controller = controller
-        const get_gps_logs = async (set_condition: (req: GetGPSLogRequest) => void): Promise<Array<GPSLog> | null> => {
+        const condition = mode === 'visit' ? options.get_condition() : null
+        const get_gps_logs = async (set_period: (req: GetGPSLogRequest) => void): Promise<GetGPSLogResponse | null> => {
             const req = new GetGPSLogRequest()
             req.abort_controller = controller
-            set_condition(req)
+            req.find_query = condition?.find_query ?? null
+            req.ignores_calendar = condition?.ignores_calendar ?? false
+            set_period(req)
             const res = await options.get_gkill_api().get_gps_log(req)
             if (!is_current()) {
                 return null
@@ -199,19 +216,21 @@ export function useGPSHeatmap(options: {
                 options.on_received_errors(res.errors)
                 return null
             }
-            return res.gps_logs
+            return res
         }
         try {
-            // 出力 HTML では埋め込んだ位置情報の期間が分かっているので、取らなくても period が決まる
+            // 検索条件の無い共有ページなどでは、埋め込んだ位置情報の期間が分かっているので、取らなくても period が決まる
+            let matched_ranges: Array<GPSLogRange> | null = null
             if (mode === 'visit' && !options.get_start_time() && period.value === null) {
-                const gps_logs = await get_gps_logs(req => {
+                const res = await get_gps_logs(req => {
                     req.is_all_period = true
                     req.max_points = MAX_POINTS_FOR_PERIOD
                 })
-                if (!gps_logs) {
+                if (!res) {
                     return
                 }
-                const points = to_points(gps_logs)
+                matched_ranges = res.matched_ranges ?? null
+                const points = to_points(res.gps_logs)
                 if (points.length !== 0) {
                     position_period.value = { start: points[0].time, end: points[points.length - 1].time }
                 }
@@ -226,17 +245,31 @@ export function useGPSHeatmap(options: {
                 if (mode === 'record') {
                     // 記録の無い月は取らない。古い記録が1件混ざっただけで、何百か月ぶんも取りに行かないように
                     chunks = keep_chunks_with_records(chunks, record_times.value)
+                } else if (condition?.has_timeis && chunks.length > 1) {
+                    // 状況で絞ると、1点も合わない月が多い。先に合う範囲だけを聞いて、その月だけを取る
+                    if (matched_ranges === null) {
+                        const res = await get_gps_logs(req => {
+                            req.start_date = new Date(target_period.start)
+                            req.end_date = new Date(target_period.end)
+                            req.max_points = MAX_POINTS_FOR_PERIOD
+                        })
+                        if (!res) {
+                            return
+                        }
+                        matched_ranges = res.matched_ranges ?? null
+                    }
+                    chunks = keep_chunks_with_ranges(chunks, matched_ranges)
                 }
                 progress_total.value = chunks.length
                 for (let i = 0; i < chunks.length; i++) {
-                    const gps_logs = await get_gps_logs(req => {
+                    const res = await get_gps_logs(req => {
                         req.start_date = new Date(chunks[i].start)
                         req.end_date = new Date(chunks[i].end)
                     })
-                    if (!gps_logs) {
+                    if (!res) {
                         return
                     }
-                    const points = to_points(gps_logs)
+                    const points = to_points(res.gps_logs)
                     if (mode === 'record') {
                         records.add_points(points)
                     } else {
@@ -277,6 +310,17 @@ export function useGPSHeatmap(options: {
         // Computed
         period,
     }
+}
+
+function keep_chunks_with_ranges(
+    chunks: Array<{ start: number, end: number }>,
+    ranges: ReadonlyArray<GPSLogRange> | null,
+): Array<{ start: number, end: number }> {
+    if (ranges === null) {
+        return chunks
+    }
+    return chunks.filter(chunk => ranges.some(
+        range => range.start_time.getTime() <= chunk.end && chunk.start <= range.end_time.getTime()))
 }
 
 function keep_chunks_with_records(

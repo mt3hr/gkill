@@ -15,6 +15,7 @@ import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import { ApplicationConfig } from '@/classes/datas/config/application-config'
 import { Kyou } from '@/classes/datas/kyou'
 import { GPSLog } from '@/classes/datas/gps-log'
+import { GPSLogRange } from '@/classes/datas/gps-log-range'
 import { GetGPSLogRequest } from '@/classes/api/req_res/get-gps-log-request'
 import { Notification } from '@/classes/datas/notification'
 import { GetKyouRequest } from '@/classes/api/req_res/get-kyou-request'
@@ -334,9 +335,18 @@ describe('GkillAPIForExportedKyou', () => {
         })
     })
 
-    // 地図の時間の範囲は1列目の検索条件の期間で始まる。ほかの列のために埋め込んだ分も
-    // 必ず見えるように、端から端を返す
-    describe('埋め込んだ GPSLog の範囲を返す（地図の時間の範囲の初期値）', () => {
+    // 検索条件に期間が無いとき、ヒートマップの集計の期間に使う
+    describe('埋め込んだ GPSLog の範囲を返す', () => {
+        it('渡された範囲があれば、線を切るためにそのまま伝える（共有ページ）', async () => {
+            const range = new GPSLogRange()
+            api.matched_gps_ranges = [range]
+            const req = new GetGPSLogRequest()
+            req.is_all_period = true
+            expect((await api.get_gps_log(req)).matched_ranges).toEqual([range])
+            api.matched_gps_ranges = null
+            expect((await api.get_gps_log(req)).matched_ranges, '古いサーバの応答では、線を切らない').toBeNull()
+        })
+
         it('端から端を返す', () => {
             const a = new GPSLog()
             a.related_time = new Date('2026-07-01T09:00:00.000+09:00')
@@ -352,7 +362,7 @@ describe('GkillAPIForExportedKyou', () => {
             expect(window?.end_time.getTime()).toBe(b.related_time.getTime())
         })
 
-        it('0件なら null（時間の範囲を変えさせない）', () => {
+        it('0件なら null', () => {
             api.gps_logs = []
             expect(api.get_exported_gps_log_window()).toBeNull()
         })

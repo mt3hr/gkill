@@ -65,7 +65,7 @@
     <li>Appuyez sur « Basculer la carte » en haut : la carte s'ouvre. Si vous n'avez pas défini de période de recherche, elle affiche le trajet de tous les enregistrements GPS importés.</li>
     <li>Appuyer sur un enregistrement de la liste affiche sur la carte le trajet du jour de cet enregistrement, avec une marque à la position de cette heure-là.</li>
   </ol>
-  <p>Appuyer sur la date au-dessus de la carte permet de choisir un autre jour à afficher sur la carte (les critères de recherche et la liste ne changent pas). Le curseur sous la carte déplace l'heure à laquelle la marque est placée. Appuyez de nouveau sur « Rechercher » pour revenir au trajet de la période de recherche (ou de tous les enregistrements GPS si vous n'en avez pas défini). Le trajet d'une longue période est tracé avec moins de points : il paraît moins précis quand vous agrandissez la carte. Choisissez un seul jour pour le voir en détail.</p>
+  <p>Appuyer sur la date au-dessus de la carte permet de choisir un autre jour à afficher sur la carte (les critères de recherche et la liste ne changent pas). Le curseur sous la carte déplace l'heure à laquelle la marque est placée. Appuyez sur le bouton à côté de la date (Revenir à la période de la recherche), qui n'apparaît que lorsqu'un jour est choisi, ou de nouveau sur « Rechercher », pour revenir au trajet de la période de recherche (ou de tous les enregistrements GPS si vous n'en avez pas défini). Le trajet d'une longue période est tracé avec moins de points : il paraît moins précis quand vous agrandissez la carte. Choisissez un seul jour pour le voir en détail.</p>
   <div class="tip">
     <strong>Clé de carte :</strong> créez dans <a href="https://console.cloud.google.com/" target="_blank">Google Cloud Console</a> une clé pour laquelle Maps JavaScript API est activé. L'explication de l'élément se trouve dans l'<a href="application-config.html">écran des paramètres</a>. Tant qu'aucune clé n'est saisie, une icône d'avertissement apparaît au-dessus de la carte. Appuyez dessus pour voir où la saisir.
   </div>
@@ -77,7 +77,15 @@
     <li><strong>Visites</strong> : les lieux où vous êtes allé de nombreuses fois. Rester 5 minutes ou plus au même endroit compte pour une visite. Si vous revenez après 30 minutes d'absence ou plus, cela compte une fois de plus. Les routes simplement empruntées ne sont pas comptées.</li>
     <li><strong>Enregistrements</strong> : les lieux où vous avez beaucoup enregistré. Chaque enregistrement de la liste est compté à la position la plus proche dans les 15 minutes avant ou après son heure. Le nombre d'enregistrements sans position connue s'affiche sous la carte.</li>
   </ul>
-  <p>« Visites » et « Enregistrements » portent sur la période de recherche de la colonne sélectionnée (appuyer sur un enregistrement ne la change pas). Sans période définie, « Visites » porte sur tous les enregistrements GPS importés, et « Enregistrements » va de l'enregistrement le plus ancien de la liste au plus récent. Sur une longue période, le calcul prend un peu de temps.</p>
+  <p>« Visites » et « Enregistrements » portent sur la période de recherche de la colonne sélectionnée. Si vous appuyez sur un enregistrement de la liste, ils ne portent plus que sur ce jour-là. Sans période définie, « Visites » porte sur tous les enregistrements GPS importés, et « Enregistrements » va de l'enregistrement le plus ancien de la liste au plus récent. Sur une longue période, le calcul prend un peu de temps.</p>
+
+  <h3>Je veux revoir sur la carte le temps passé avec quelqu'un, ou seulement la journée</h3>
+  <p>Quand vous recherchez avec les critères de la barre latérale, ils s'appliquent aussi à la carte. Par exemple, choisissez dans « Statut » l'entrée de temps où vous étiez avec un ami, choisissez dans la section « Période » des heures de la journée le moment voulu, puis appuyez sur « Rechercher » : la carte n'affiche que les routes empruntées, les lieux visités et les enregistrements ajoutés pendant ce temps. Si vous appuyez ensuite sur un enregistrement, elle n'affiche que la partie de ce jour-là qui correspond.</p>
+  <ul>
+    <li>« Trajet » et « Visites » suivent les deux sections « Période » (les dates et les heures de la journée), « Statut » et « Lieu ». « Tag », « Mot-clé » et « Dépôt » ne les limitent pas. « Enregistrements » compte les enregistrements de la liste : tous les critères s'appliquent donc.</li>
+    <li>La ligne du trajet est coupée là où l'heure ne correspond pas aux critères. Un endroit où une seule position a été relevée apparaît comme un petit cercle.</li>
+    <li>Quand vous incluez les données de localisation dans une page partagée ou dans un fichier HTML exporté, seule la partie qui correspond aux critères est transmise. Les enregistrements proches du début ou de la fin des heures choisies peuvent être comptés comme des enregistrements sans position connue.</li>
+  </ul>
 
   <h3>Je veux poser un tag ou corriger un enregistrement</h3>
   <p>Passez par le menu qui s'ouvre avec un clic droit sur l'enregistrement (un appui long sur smartphone). Les éléments sont décrits dans <a href="records.html#menu">Opérations sur un enregistrement</a>, et la façon de corriger ou de supprimer les tags, textes et notifications posés dans <a href="records.html#attached">Opérations sur les éléments posés</a>.</p>
@@ -371,7 +379,7 @@
   </ol>
 
   <h3>Rien ne s'affiche sur la carte</h3>
-  <p>Vérifiez que « Clé API Google Map » est renseignée dans les paramètres, et que les enregistrements GPS de cette période ont été importés. La carte affiche le trajet de la période de recherche (ou de tous les enregistrements GPS si vous n'en avez pas défini), ou celui du jour de l'enregistrement sur lequel vous avez appuyé. La date au-dessus de la carte indique les jours affichés.</p>
+  <p>Vérifiez que « Clé API Google Map » est renseignée dans les paramètres, et que les enregistrements GPS de cette période ont été importés. La carte affiche le trajet de la période de recherche (ou de tous les enregistrements GPS si vous n'en avez pas défini), ou celui du jour de l'enregistrement sur lequel vous avez appuyé. Si vous avez limité la recherche par les heures de la journée, « Statut » ou « Lieu », seul le trajet qui correspond à ces critères apparaît. La date au-dessus de la carte indique les jours affichés.</p>
 
   <h3>Le message « Impossible de charger le dépôt » s'affiche</h3>
   <p>Les autres enregistrements peuvent s'afficher, sauf ceux de l'emplacement qui ne se charge pas. Ce message seul ne signifie pas forcément que des enregistrements sont perdus.</p>

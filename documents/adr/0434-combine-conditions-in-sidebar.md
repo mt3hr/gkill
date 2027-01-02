@@ -61,6 +61,7 @@
 HTML 出力では一覧だけを見せ、中身は変えられない。
 
 集計・地図・ヒートマップへ渡す期間は、組み合わせ全体の期間にする（Or は全部を含む範囲、And は重なる範囲）。
+地図へは、期間とは別に、組み合わせた条件もそのまま渡す（[ADR-0436](0436-narrow-map-positions-by-find-query.md)）。
 
 ## Rejected alternatives
 

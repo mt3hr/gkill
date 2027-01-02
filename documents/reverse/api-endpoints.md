@@ -507,7 +507,7 @@ Append-Only DAO なので「削除」も INSERT で、`is_deleted` を立てた�
 | `/api/add_share_kyou_list_info` | 共有設定追加 |
 | `/api/update_share_kyou_list_info` | 共有設定更新 |
 | `/api/delete_share_kyou_list_infos` | 共有設定削除 |
-| `/api/get_shared_kyous` | 共有レコード取得（認証不要）。リポストタスク（`mirekyous`）の参照先は、それ自体が共有の条件に合うときだけ渡す |
+| `/api/get_shared_kyous` | 共有レコード取得（認証不要）。リポストタスク（`mirekyous`）の参照先は、それ自体が共有の条件に合うときだけ渡す。位置情報（`gps_logs`）は条件に合う点だけで、続けて合った時刻の範囲を `matched_gps_ranges` に入れる（[ADR-0436](../adr/0436-narrow-map-positions-by-find-query.md)） |
 
 ## 出力（1件）
 
@@ -526,7 +526,7 @@ Append-Only DAO なので「削除」も INSERT で、`is_deleted` を立てた�
 
 | パス | 説明 |
 |---|---|
-| `/api/get_gps_log` | GPSログ取得（日付範囲指定）。`is_all_period` を true にすると日付を見ずに全期間を返す。`max_points` を渡すと、近い点を省いてその数以下に減らす（最初と最後の点は必ず残る。どちらも省略でき、省略すると減らさない。[ADR-0433](../adr/0433-route-and-visits-cover-all-positions-without-period.md)） |
+| `/api/get_gps_log` | GPSログ取得（日付範囲指定）。`is_all_period` を true にすると日付を見ずに全期間を返す。`max_points` を渡すと、近い点を省いてその数以下に減らす（最初と最後の点は必ず残る。どちらも省略でき、省略すると減らさない。[ADR-0433](../adr/0433-route-and-visits-cover-all-positions-without-period.md)）。`find_query` に検索条件を渡すと、期間・時間帯と曜日・状況・場所に合う点だけを返し、続けて合った時刻の範囲を `matched_ranges` に入れる（`ignores_calendar` を true にすると条件の期間は見ない。[ADR-0436](../adr/0436-narrow-map-positions-by-find-query.md)） |
 
 ## 意味検索（9件）
 

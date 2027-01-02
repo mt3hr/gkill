@@ -187,12 +187,14 @@
                             <GPSLogMap v-if="is_show_gps_log_map" :application_config="application_config"
                                 :gkill_api="gkill_api" :start_time="gps_log_map_start_time" :end_time="gps_log_map_end_time"
                                 :marker_time="gps_log_map_marker_time" :app_content_height="app_content_height"
-                                :map_mode="gps_log_map_mode" :heatmap_start_time="gps_heatmap_start_time"
-                                :heatmap_end_time="gps_heatmap_end_time" :kyous="focused_kyous_list"
+                                :map_mode="gps_log_map_mode" :is_day_picked="is_gps_log_map_day_picked"
+                                :find_query="gps_log_map_query" :searched_count="gps_log_map_searched_count"
+                                :kyous="focused_kyous_list"
                                 @requested_change_map_mode="(mode: GPSLogMapMode) => gps_log_map_mode = mode"
                                 @received_errors="(errors: GkillError[]) => emits('received_errors', errors)"
                                 @received_messages="(messages: GkillMessage[]) => emits('received_messages', messages)"
                                 @requested_focus_time="(date: Date) => onGpsLogMapRequestedFocusTime(date)"
+                                @requested_clear_map_date="() => clear_gps_log_map_day()"
                                 @requested_change_map_date="(date: Date) => onGpsLogMapRequestedChangeDate(date)" />
                         </td>
                         <td valign="top" :class="(drawer_mode_is_mobile) ? 'scroll_snap_area' : ''">
@@ -274,9 +276,11 @@ const {
     gps_log_map_start_time,
     gps_log_map_end_time,
     gps_log_map_marker_time,
+    gps_log_map_query,
+    gps_log_map_searched_count,
     gps_log_map_mode,
-    gps_heatmap_start_time,
-    gps_heatmap_end_time,
+    is_gps_log_map_day_picked,
+    clear_gps_log_map_day,
     dnote_query,
     is_show_kyou_detail_view,
     is_show_kyou_count_calendar,

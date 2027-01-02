@@ -145,6 +145,53 @@ func (c *FindKyouContext) logDone(ctx context.Context) {
 		"slow_reps", c.repStat.SlowRepsSummary())
 }
 
+// newFindKyouContext は、途中の結果を入れる map を全部用意した FindKyouContext を作る（用意しないと、書き込みで panic する）。
+func newFindKyouContext(findQuery *find.FindQuery) *FindKyouContext {
+	return &FindKyouContext{
+		ParsedFindQuery:                  findQuery,
+		MatchReps:                        map[string]reps.Repository{},
+		AllHideTagsWhenUnchecked:         map[string]reps.Tag{},
+		MatchHideTagsWhenUncheckedKyou:   map[string]reps.Tag{},
+		MatchHideTagsWhenUncheckedTimeIs: map[string]reps.Tag{},
+		RelatedTagIDs:                    map[string]struct{}{},
+		MatchTags:                        map[string]reps.Tag{},
+		MatchTexts:                       map[string]reps.Text{},
+		NotWordMatchTexts:                map[string]reps.Text{},
+		MatchTimeIssAtFindTimeIs:         map[string]reps.TimeIs{},
+		MatchTimeIssAtFilterTags:         map[string]reps.TimeIs{},
+		MatchTimeIsTags:                  map[string]reps.Tag{},
+		MatchTimeIsTexts:                 map[string]reps.Text{},
+		MatchKyousCurrent:                map[string][]reps.Kyou{},
+		// メモリキャッシュ有効の場合、型につき1つのDBに全部のデータがある。
+		// だから、LatestDataRepositoryAddressを知る必要がない
+		DisableLatestDataRepositoryCache: gkill_options.IsCacheInMemory,
+	}
+}
+
+// filterTimeIssByTags は、findTimeIs で見つけた打刻のうち、タグと非表示のタグの条件に合うものを MatchTimeIssAtFilterTags に入れる。
+// タグ（findTimeIsTags・collectTagsForFilter）を先に読んでおくこと。
+func (f *FindFilter) filterTimeIssByTags(ctx context.Context, findCtx *FindKyouContext) ([]*message.GkillError, error) {
+	// 非表示タグ集合はfilterTagsTimeIsが適用する。
+	// 以前は条件が「TimeIsタグを使わないとき」と逆になっており、
+	// 適用する側と条件が合わずTimeIsの非表示タグが一度も機能していなかった。
+	// hide_tags はタグ絞り込みの有無と独立に働く（単独有効化。ADR-0109）ので、
+	// TimeIsTags が未指定でも HideTags があれば集合を作る
+	if findCtx.ParsedFindQuery.TimeIsTags != nil || len(findCtx.ParsedFindQuery.HideTags) != 0 {
+		gkillErr, err := f.getMatchHideTagsWhenUnckedTimeIs(ctx, findCtx)
+		if err != nil {
+			return gkillErr, fmt.Errorf("error at get match hide tags when unchecked timeis: %w", err)
+		}
+		slog.Log(ctx, gkill_log.Trace, "finish getMatchHideTagsWhenUnckedTimeIs", "CurrentMatchKyous", findCtx.MatchKyousCurrent)
+	}
+
+	gkillErr, err := f.filterTagsTimeIs(ctx, findCtx)
+	if err != nil {
+		return gkillErr, fmt.Errorf("error at filter tags timeis: %w", err)
+	}
+	slog.Log(ctx, gkill_log.Trace, "finish filterTagsTimeIs", "CurrentMatchKyous", findCtx.MatchKyousCurrent)
+	return nil, nil
+}
+
 // findOneCondition は、組み合わせていない1つの条件（findQuery.And / Or は見ない）に合う記録を MatchKyousCurrent に入れて返す。
 // findQuery は正規化と検査を済ませたもの。意味検索と並べ替えはまだ掛けない（呼び出し側が最後に掛ける）。
 func (f *FindFilter) findOneCondition(ctx context.Context, userID string, device string, gkillDAOManager *dao.GkillDAOManager, findQuery *find.FindQuery) (*FindKyouContext, []*message.GkillError, error) {
@@ -159,29 +206,12 @@ func (f *FindFilter) findOneCondition(ctx context.Context, userID string, device
 	ctx, repStat := reps.WithFindKyousStat(ctx)
 	phaseTimer := NewSearchPhaseTimer()
 
-	findKyouContext := &FindKyouContext{phaseTimer: phaseTimer, repStat: repStat}
-
-	// QueryをContextに入れる
+	findKyouContext := newFindKyouContext(findQuery)
+	findKyouContext.phaseTimer = phaseTimer
+	findKyouContext.repStat = repStat
 	findKyouContext.UserID = userID
 	findKyouContext.Device = device
 	findKyouContext.GkillDAOManager = gkillDAOManager
-	findKyouContext.ParsedFindQuery = findQuery
-	findKyouContext.MatchReps = map[string]reps.Repository{}
-	findKyouContext.AllHideTagsWhenUnchecked = map[string]reps.Tag{}
-	findKyouContext.MatchHideTagsWhenUncheckedKyou = map[string]reps.Tag{}
-	findKyouContext.MatchHideTagsWhenUncheckedTimeIs = map[string]reps.Tag{}
-	findKyouContext.RelatedTagIDs = map[string]struct{}{}
-	findKyouContext.MatchTags = map[string]reps.Tag{}
-	findKyouContext.MatchTexts = map[string]reps.Text{}
-	findKyouContext.NotWordMatchTexts = map[string]reps.Text{}
-	findKyouContext.MatchTimeIssAtFindTimeIs = map[string]reps.TimeIs{}
-	findKyouContext.MatchTimeIssAtFilterTags = map[string]reps.TimeIs{}
-	findKyouContext.MatchTimeIsTags = map[string]reps.Tag{}
-	findKyouContext.MatchTimeIsTexts = map[string]reps.Text{}
-	findKyouContext.MatchKyousCurrent = map[string][]reps.Kyou{}
-	// メモリキャッシュ有効の場合、型につき1つのDBに全部のデータがある。
-	// だから、LatestDataRepositoryAddressを知る必要がない
-	findKyouContext.DisableLatestDataRepositoryCache = gkill_options.IsCacheInMemory
 
 	// ユーザのRep取得
 	gkillErr, err := f.getRepositories(ctx, userID, device, gkillDAOManager, findKyouContext)
@@ -344,26 +374,10 @@ func (f *FindFilter) findOneCondition(ctx context.Context, userID string, device
 		}
 		slog.Log(ctx, gkill_log.Trace, "finish findTimeIs", "CurrentMatchKyous", findKyouContext.MatchKyousCurrent)
 
-		// 非表示タグ集合はfilterTagsTimeIsが適用する。
-		// 以前は条件が「TimeIsタグを使わないとき」と逆になっており、
-		// 適用する側と条件が合わずTimeIsの非表示タグが一度も機能していなかった。
-		// hide_tags はタグ絞り込みの有無と独立に働く（単独有効化。ADR-0109）ので、
-		// TimeIsTags が未指定でも HideTags があれば集合を作る
-		if findQuery.TimeIsTags != nil || len(findQuery.HideTags) != 0 {
-			gkillErr, err = f.getMatchHideTagsWhenUnckedTimeIs(ctx, findKyouContext)
-			if err != nil {
-				err = fmt.Errorf("error at get match hide tags when unchecked timeis: %w", err)
-				return nil, gkillErr, err
-			}
-			slog.Log(ctx, gkill_log.Trace, "finish getMatchHideTagsWhenUnckedTimeIs", "CurrentMatchKyous", findKyouContext.MatchKyousCurrent)
-		}
-
-		gkillErr, err = f.filterTagsTimeIs(ctx, findKyouContext)
+		gkillErr, err = f.filterTimeIssByTags(ctx, findKyouContext)
 		if err != nil {
-			err = fmt.Errorf("error at filter tags timeis: %w", err)
 			return nil, gkillErr, err
 		}
-		slog.Log(ctx, gkill_log.Trace, "finish filterTagsTimeIs", "CurrentMatchKyous", findKyouContext.MatchKyousCurrent)
 		phaseTimer.Mark("timeis")
 	}
 
@@ -727,7 +741,7 @@ func findAllLatestTagRefs(ctx context.Context, tagReps reps.TagRepositories) ([]
 
 // collectTagsForFilter はタグ絞り込みに要る3つ(MatchTags・RelatedTagIDs・AllHideTagsWhenUnchecked)を、plan のとおりに作ります。
 //
-// plan.isAfterMainSearch のときは、MatchKyousCurrent に残っている記録に付いたタグだけを読みます。
+// plan.isAfterMainSearch のときは、MatchKyousCurrent に残っている記録に付いたタグだけを読みます（plan.isForTimeIs なら、見つけた打刻に付いたタグ）。
 // 残りが多く、全部読むほうが速いときは readAllTags で全部読みます。
 //
 // **「タグ無し」仮想タグを使う検索では、名前の比較もGo側でやる。**
@@ -758,7 +772,11 @@ func (f *FindFilter) collectTagsForFilter(ctx context.Context, findCtx *FindKyou
 	var err error
 	isNarrowed := false
 	if plan.isAfterMainSearch {
-		tags, isNarrowed, err = findCtx.Repositories.TagReps.FindLatestTagRefsOfTargets(ctx, slices.Collect(maps.Keys(findCtx.MatchKyousCurrent)))
+		targetIDs := slices.Collect(maps.Keys(findCtx.MatchKyousCurrent))
+		if plan.isForTimeIs {
+			targetIDs = slices.Collect(maps.Keys(findCtx.MatchTimeIssAtFindTimeIs))
+		}
+		tags, isNarrowed, err = findCtx.Repositories.TagReps.FindLatestTagRefsOfTargets(ctx, targetIDs)
 		if err != nil {
 			return nil, fmt.Errorf("error at get tags of remaining kyous: %w", err)
 		}
@@ -1226,6 +1244,12 @@ func (f *FindFilter) findKyous(ctx context.Context, findCtx *FindKyouContext) ([
 // sortAndTrimKyousMap の本判定と、ForMi で RelatedTime をdata_type ごとの時刻へ上書きした後の
 // 再判定（refilterOverriddenKyousForMi）が同じ動作を共有するために切り出してある。
 func newKyouTimeFilter(query *find.FindQuery) func(kyou reps.Kyou) bool {
+	passes := newTimeFilter(query)
+	return func(kyou reps.Kyou) bool { return passes(kyou.RelatedTime) }
+}
+
+// newTimeFilter は newKyouTimeFilter の、時刻だけを見る判定。位置情報の点（find_filter_position.go）も同じ規則で絞る。
+func newTimeFilter(query *find.FindQuery) func(target time.Time) bool {
 	filterPeriodOfTime := query.HasPeriodOfTimeFilter()
 	var filterWeekdays bool
 	var allowedWeekdays [7]bool
@@ -1255,15 +1279,15 @@ func newKyouTimeFilter(query *find.FindQuery) func(kyou reps.Kyou) bool {
 		}
 	}
 
-	return func(kyou reps.Kyou) bool {
-		if (query.CalendarStartTime != nil && kyou.RelatedTime.Before(*query.CalendarStartTime)) ||
-			(query.CalendarEndTime != nil && kyou.RelatedTime.After(*query.CalendarEndTime)) {
+	return func(target time.Time) bool {
+		if (query.CalendarStartTime != nil && target.Before(*query.CalendarStartTime)) ||
+			(query.CalendarEndTime != nil && target.After(*query.CalendarEndTime)) {
 			return false
 		}
 		if !filterPeriodOfTime {
 			return true
 		}
-		localTime := kyou.RelatedTime.In(time.Local)
+		localTime := target.In(time.Local)
 
 		// 曜日フィルタ
 		if filterWeekdays && !allowedWeekdays[localTime.Weekday()] {
@@ -1785,16 +1809,21 @@ func (f *FindFilter) filterTagsTimeIs(ctx context.Context, findCtx *FindKyouCont
 	return nil, nil
 }
 
+// matchTimeIsIntervals は、条件に合った打刻（MatchTimeIssAtFilterTags）の、始まりから終わりまでの区間を返す。
+func (c *FindKyouContext) matchTimeIsIntervals() inclusiveTimeIntervalIndex {
+	intervals := make([]inclusiveTimeInterval, 0, len(c.MatchTimeIssAtFilterTags))
+	for _, timeis := range c.MatchTimeIssAtFilterTags {
+		intervals = append(intervals, inclusiveTimeInterval{start: timeis.StartTime, end: timeis.EndTime})
+	}
+	return newInclusiveTimeIntervalIndex(intervals)
+}
+
 func (f *FindFilter) filterPlayingTimeIsKyous(ctx context.Context, findCtx *FindKyouContext) ([]*message.GkillError, error) {
 	if !findCtx.ParsedFindQuery.HasTimeIsFilter() {
 		return nil, nil
 	}
 
-	intervals := make([]inclusiveTimeInterval, 0, len(findCtx.MatchTimeIssAtFilterTags))
-	for _, timeis := range findCtx.MatchTimeIssAtFilterTags {
-		intervals = append(intervals, inclusiveTimeInterval{start: timeis.StartTime, end: timeis.EndTime})
-	}
-	intervalIndex := newInclusiveTimeIntervalIndex(intervals)
+	intervalIndex := findCtx.matchTimeIsIntervals()
 
 	filteredByTimeIs := make(map[string][]reps.Kyou, len(findCtx.MatchKyousCurrent))
 	for id, kyous := range findCtx.MatchKyousCurrent {

@@ -282,6 +282,7 @@ git に入力として渡す経路への逆戻りになる。同じような注�
 | [0433](0433-route-and-visits-cover-all-positions-without-period.md) | 期間の指定が無いとき、地図の経路と訪問は位置情報の全期間を出し、経路の点はサーバで減らす | Accepted |
 | [0434](0434-combine-conditions-in-sidebar.md) | 条件の組み合わせは、サイドバーに条件を1行ずつ並べ、選んだ条件だけを今の各節で編集する | Accepted |
 | [0435](0435-restore-past-version-as-is.md) | 履歴の古い行から保存すると、内容も日時もそのバージョンに戻し、更新日時だけを今にする | Accepted |
+| [0436](0436-narrow-map-positions-by-find-query.md) | 地図の経路と訪問は、時刻と座標で決まる検索条件でサーバが絞り、条件から外れた所で線を切る | Accepted |
 | [0501](0501-save-marker-beforeinput-input-pair.md) | KFTL保存マーカーの判定は beforeinput→input の対で行う | Accepted |
 | [0502](0502-kftl-errors-are-per-line.md) | メモ帳（KFTL）の失敗は行ごとに返し、入力ミスとサーバ障害を分ける | Accepted |
 | [0503](0503-kftl-prefix-misuse-is-an-input-error.md) | 引数の無い／引数を同じ行に書いたメモ帳のプレフィックスは、ゼロ値を書かずに行別エラーにする | Accepted |

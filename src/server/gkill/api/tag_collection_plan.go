@@ -27,6 +27,8 @@ type tagCollectionPlan struct {
 	readsAllTags bool
 	// isAfterMainSearch は、本検索の後に、残った記録に付いたタグだけを読むか（ADR-0138）。
 	isAfterMainSearch bool
+	// isForTimeIs は、記録ではなく、見つけた打刻を絞るためのタグか（forTimeIs）。
+	isForTimeIs bool
 	// canNarrowMainSearch は、名前が一致したタグの付いた記録だけを本検索で調べてよいか（ADR-0138）。
 	canNarrowMainSearch bool
 }
@@ -64,6 +66,18 @@ func planTagCollection(query *find.FindQuery, tagReps reps.TagRepositories) tagC
 		!query.HasWordFilter() && !query.HasCalendarFilter() && !query.HasPeriodOfTimeFilter() &&
 		!query.ForMi && query.PlayingTime == nil
 	return plan
+}
+
+// forTimeIs は、打刻だけを選ぶとき（位置情報の絞り込み）の読み方を返す。findTimeIs の後に読む。
+// 記録を選ばないので、見つけた打刻に付いたタグだけで足りる。全部のタグを読むと、地図の表示のたびに（「訪問」では月ごとに）数秒かかる。
+//
+// 付け先から引けるなら、比べる名前が少なくても SQL に名前を渡さない。記録の検索は、画面の条件のタグの数も足して
+// 読み方を決めるので、ほとんどの場合に Go で比べる。プラグインのタグの名前を gkill で変えたとき、SQL だけは変える前の名前で当てる。
+func (p tagCollectionPlan) forTimeIs(tagReps reps.TagRepositories) tagCollectionPlan {
+	p.isForTimeIs = true
+	p.isAfterMainSearch = tagReps.CanLookUpByTarget()
+	p.readsAllTags = p.readsAllTags || p.isAfterMainSearch
+	return p
 }
 
 // narrowMainQuery は、本検索へ渡す条件を返す。狭められるときは、IDs を matchTags の付け先だけにしたコピーを返す。

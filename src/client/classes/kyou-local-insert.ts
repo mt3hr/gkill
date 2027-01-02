@@ -12,7 +12,7 @@ import type { MiReKyou } from '@/classes/datas/mi-re-kyou'
 import { MiCheckState } from '@/classes/api/find_query/mi-check-state'
 import { MiSortType } from '@/classes/api/find_query/mi-sort-type'
 import { effective_kyou_sort_type, KyouSortType } from '@/classes/api/find_query/kyou-sort-type'
-import { has_combination, hide_tags_in_any, positive_condition } from '@/classes/api/find_query/find-query-tree'
+import { has_combination, hide_tags_in_any, list_conditions_with_negation, positive_condition } from '@/classes/api/find_query/find-query-tree'
 import { compare_kyous } from '@/classes/kyou-sort'
 
 /**
@@ -526,6 +526,59 @@ export function does_kyou_match_query(kyou: Kyou, query: FindKyouQuery): boolean
         return false
     }
     return matches_period_of_time(kyou.related_time, query)
+}
+
+// ── Position ──
+
+/**
+ * その時刻の位置情報が、条件に合うことがあるか。
+ *
+ * 見るのは期間・時間帯・曜日だけ。ほかの条件は「決められない」と数え、それを理由には外さない
+ * （サーバの api/find_filter_position.go と同じ3通りの判定）。
+ * 出力した HTML で、閲覧者が条件を変えたときに、埋め込んだ位置情報を減らすのに使う。
+ * ignores_calendar は、期間の外の日を地図で選んだときに、条件の期間を見ない指定。
+ */
+export function can_position_match_query(time: Date, query: FindKyouQuery, ignores_calendar: boolean): boolean {
+    const outer = list_conditions_with_negation(query).filter(item => !item.is_negated).map(item => item.condition)
+    return match_position(time, query, outer, false, ignores_calendar) >= 0
+}
+
+/** 合う＝1、決められない＝0、合わない＝-1 */
+function match_position(time: Date, query: FindKyouQuery, outer: Array<FindKyouQuery>, is_negated: boolean, ignores_calendar: boolean): number {
+    let result = (ignores_calendar || matches_calendar(time, query)) && matches_period_of_time(time, query) ? 1 : -1
+    if (result === 1 && is_negated && (!is_determined_by_time(query, outer) || ignores_calendar && !is_calendar_implied_by_outer(query, outer))) {
+        result = 0
+    }
+    const match_child = (child: FindKyouQuery): number => {
+        const matched = match_position(time, child, outer, is_negated || child.not, ignores_calendar)
+        return child.not ? -matched : matched
+    }
+    result = Math.min(result, ...(query.and ?? []).map(match_child))
+    return query.or ? Math.min(result, Math.max(...query.or.map(match_child))) : result
+}
+
+/** Not の外の条件の期間が、query の期間にすっぽり入っているか（api/find_filter_position.go の isCalendarImpliedByOuter と同じ） */
+function is_calendar_implied_by_outer(query: FindKyouQuery, outer: Array<FindKyouQuery>): boolean {
+    const { calendar_start_time: start, calendar_end_time: end } = query
+    return start === null && end === null || outer.some(condition =>
+        (start === null || condition.calendar_start_time !== null && condition.calendar_start_time >= start)
+        && (end === null || condition.calendar_end_time !== null && condition.calendar_end_time <= end))
+}
+
+/** Not の中の条件が、時刻だけで決まるか。画面で足した条件は、もとの条件のタグと記録保管場所をコピーして持つので、外と同じなら絞っていないとみなす */
+function is_determined_by_time(query: FindKyouQuery, outer: Array<FindKyouQuery>): boolean {
+    const is_same_as_outer = (names: Array<string> | null, outer_names_of: (condition: FindKyouQuery) => Array<string> | null): boolean =>
+        names === null || (outer.length !== 0 && outer.every(condition => {
+            const outer_names = outer_names_of(condition)
+            return outer_names !== null && outer_names.length !== 0 && outer_names.every(name => names.includes(name))
+        }))
+    return !has_word_condition(query) && query.semantic_text === null && query.similar_kyou_id === null
+        && query.timeis_words === null && query.timeis_not_words === null
+        && (query.map_latitude === null || query.map_longitude === null || query.map_radius === null)
+        && query.playing_time === null && !query.is_image_only && query.rep_types === null
+        && (query.tags === null || !query.tags_and || query.tags.length < 2)
+        && is_same_as_outer(query.tags, condition => condition.tags)
+        && is_same_as_outer(query.reps, condition => condition.reps)
 }
 
 // ── Combination ──

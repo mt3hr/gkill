@@ -181,9 +181,9 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/re-kyou-view.test.ts` | ReKyou ビュー Composable（元の記録の解決、リポスト自身のメニュー表示） |
 | `src/client/__tests__/unit/composables/mi-kyou-view.test.ts` | Mi ビュー Composable のチェックの切り替え。保存に失敗したら（エラー・例外・データなし）元へ戻し、「更新がない」ときは戻さないこと、続けて押しても押したとおりに保存すること、記録の親にブラウザの動作を止めさせないこと（ADR-0431） |
 | `src/client/__tests__/unit/composables/mi-re-kyou-view.test.ts` | MiReKyou ビュー Composable（既存記録のタスク化。タイトルを持たず target_id 先の内容を表示する）。チェックの切り替えは `mi-kyou-view.test.ts` と同じことを確かめる |
-| `src/client/__tests__/unit/composables/gps-log-map.test.ts` | GPSログ地図ビュー Composable。経路・訪問・記録の切り替え、期間の指定が無いときに位置情報の全期間の経路を出すこと、遅れて届いた古い経路を出さないこと（ADR-0433） |
+| `src/client/__tests__/unit/composables/gps-log-map.test.ts` | GPSログ地図ビュー Composable。経路・訪問・記録の切り替え、期間の指定が無いときに位置情報の全期間の経路を出すこと、遅れて届いた古い経路を出さないこと（ADR-0433）、検索条件を送って線を範囲ごとに分けること、期間の外の日を選んだときの指定、マーカーを立てる点の選び方、取得に失敗したら前の線を消すこと（ADR-0436） |
 | `src/client/__tests__/unit/composables/google-map-api-key-blank.test.ts` | Google Maps の API キーが無いときの案内（地図の表示・場所の検索条件）。文章を画面に出さず、警告アイコンのツールチップと読み上げの名前に入れること。共有ページと出力 HTML では出さないこと |
-| `src/client/__tests__/unit/composables/use-gps-heatmap.test.ts` | 地図のヒートマップ（訪問・記録）の取得と集計。1か月ずつの取得、途中で切り替えたときの中断と古い結果を出さないこと、検索条件の期間と一覧からの期間の決め方、期間の指定が無い訪問は位置情報の全期間を数え、一覧が変わっても数え直さないこと、記録の無い月は取らないこと（ADR-0426・ADR-0433） |
+| `src/client/__tests__/unit/composables/use-gps-heatmap.test.ts` | 地図のヒートマップ（訪問・記録）の取得と集計。1か月ずつの取得、途中で切り替えたときの中断と古い結果を出さないこと、検索条件の期間と一覧からの期間の決め方、期間の指定が無い訪問は位置情報の全期間を数え、一覧が変わっても数え直さないこと、記録の無い月は取らないこと（ADR-0426・ADR-0433）、選んだ日の記録だけを数えること、訪問だけに検索条件が付き、合う時間の無い月は取らず、新しいタグだけでは取り直さないこと（ADR-0436） |
 | `src/client/__tests__/unit/classes/gps-heatmap.test.ts` | ヒートマップの数え方。滞在 4分59秒／5分、離脱 29分／30分、通り過ぎただけ、位置情報の途切れ、月またぎ、記録の前後15分、マスの境目、色の濃さ、全画面にしたときの描く範囲 |
 | `src/client/__tests__/unit/composables/exported-kyou-page.test.ts` | 「HTML で出力」した画面の入口。HTML 自身へ埋め込まれた JSON（`<script type="application/json">`）から読むこと、`screen` フラグ（rykv / mi）の読み分け（フラグが mi ならボードツリーも組む・フラグが無ければ rykv）、サイドバーのツリーを、埋め込んだ記録とチェック済みの項目だけで組み直すこと、埋め込みが無い・`{}` だけ・不正な JSON のいずれでも例外を投げず「記録が含まれていません」側の表示になること、ロケールの埋め込みが無い／不正でもエラーにならないこと。mi でも条件の記録保管場所にタスクの保管場所が入ること、「タグ」を含めない出力ではタグのツリーに何も足さないこと |
 | `src/client/__tests__/unit/composables/kyou-count-calendar.test.ts` | Kyou件数カレンダー Composable。日付のセルに月の名前を付けないこと |

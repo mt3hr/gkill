@@ -159,6 +159,7 @@ import { IDFKyou } from "../datas/idf-kyou"
 import type { GetIDFKyouRequest } from "./req_res/get-idf-kyou-request"
 import { GetIDFKyouResponse } from "./req_res/get-idf-kyou-response"
 import { GPSLog } from "../datas/gps-log"
+import { hydrate_gps_log_ranges, type GPSLogRange } from "../datas/gps-log-range"
 import { FindKyouQuery } from "./find_query/find-kyou-query"
 import { is_legacy_find_kyou_query_json } from "./find_query/normalize-legacy-find-kyou-query-json"
 import type { UpdateIDFKyouRequest } from "./req_res/update-idf-kyou-request"
@@ -2240,6 +2241,7 @@ export class GkillAPI {
                         hydrate(gpslog, response.gps_logs[i])
                         response.gps_logs[i] = gpslog
                 }
+                response.matched_ranges = hydrate_gps_log_ranges(json.matched_ranges)
                 this.check_auth(response)
                 return response
         }
@@ -2381,6 +2383,7 @@ export class GkillAPI {
                 response.mirekyous = await hydrate_list(json.mirekyous, () => new MiReKyou())
                 response.git_commit_logs = await hydrate_list(json.git_commit_logs, () => new GitCommitLog())
                 response.gps_logs = await hydrate_list(json.gps_logs, () => new GPSLog())
+                response.matched_gps_ranges = hydrate_gps_log_ranges(json.matched_gps_ranges)
                 response.attached_tags = await hydrate_list(json.attached_tags, () => new Tag())
                 response.attached_texts = await hydrate_list(json.attached_texts, () => new Text())
                 response.attached_timeiss = await hydrate_list(json.attached_timeiss, () => new TimeIs())
@@ -2981,12 +2984,10 @@ export class GkillAPI {
         /**
          * 埋め込んだ GPSLog が収まる時刻の範囲を返す。
          *
-         * このクラスでは null（地図の時間の範囲は従来どおり画面の操作で決める）。
-         * 「HTML で出力」したファイルだけが、埋め込んだ GPSLog の端から端を返す。
+         * このクラスでは null。「HTML で出力」したファイルだけが、埋め込んだ GPSLog の端から端を返す。
          *
-         * 地図の時間の範囲は、開いたときは1列目の検索条件の期間になる（use-rykv-columns.ts）。
-         * 複数の列を出力すると、ほかの列のために埋め込んだ位置情報がその外にあることがあるので、
-         * 埋め込んだ全部が見えるようにこの範囲を使う。
+         * 検索条件に期間が無いとき、ヒートマップの集計の期間に使う（use-gps-heatmap.ts）。
+         * 手元に全部の点があるので、期間を知るために取りに行かなくてよい。
          */
         get_exported_gps_log_window(): { start_time: Date, end_time: Date } | null {
                 return null
@@ -3432,6 +3433,8 @@ export class GkillAPIForSharedKyou extends GkillAPI {
         public mirekyous: Array<MiReKyou> = []
         public git_commit_logs: Array<GitCommitLog> = []
         public gps_logs: Array<GPSLog> = []
+        /** 渡された点が、続けて条件に合った時刻の範囲。null なら分からない（線を切らない） */
+        public matched_gps_ranges: Array<GPSLogRange> | null = null
         public attached_tags: Array<Tag> = []
         public attached_texts: Array<Text> = []
         public attached_timeiss: Array<TimeIs> = []
@@ -3907,6 +3910,8 @@ export class GkillAPIForSharedKyou extends GkillAPI {
                                 res.gps_logs.push(gps_log)
                         }
                 }
+                // 手元にある点は、すでに条件で絞られている。線をつなぐ範囲だけを伝える
+                res.matched_ranges = this.matched_gps_ranges
                 return res
         }
 
@@ -4020,6 +4025,8 @@ export interface ExportedKyouColumn {
         query: FindKyouQuery
         kyous: Array<Kyou>
         semantic_scores: Record<string, number>
+        /** この列の条件に続けて合った、位置情報の時刻の範囲。null なら、範囲を持たない古い出力（絞らない） */
+        matched_gps_ranges: Array<GPSLogRange> | null
 }
 
 /**
@@ -4095,6 +4102,9 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
          */
         public narrow_column_kyous:
                 ((column: ExportedKyouColumn, query: FindKyouQuery) => Array<Kyou>) | null = null
+        /** 出力先で、地図の位置情報を列の条件で絞る。narrow_column_kyous と同じく build_exported_api が設定する */
+        public narrow_gps_logs:
+                ((column: ExportedKyouColumn, query: FindKyouQuery, gps_logs: Array<GPSLog>, ignores_calendar: boolean) => { gps_logs: Array<GPSLog>, matched_ranges: Array<GPSLogRange> }) | null = null
 
         // 閲覧者が入れた Google Maps の API キー。**このページのメモリにだけ持ち、どこにも保存しない。**
         // 出力 HTML は file:// で開かれ、file:// の localStorage は同じブラウザで開いた
@@ -4135,6 +4145,31 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
                         ? this.narrow_column_kyous(column, req.query)
                         : column.kyous
                 res.semantic_scores = column.semantic_scores
+                return res
+        }
+
+        /**
+         * 列の条件に合う位置情報だけを返す。
+         * 埋め込んだ位置情報は全部の列の分が混ざっているので、絞らないと、ほかの列の位置が地図に出る。
+         */
+        async get_gps_log(req: GetGPSLogRequest): Promise<GetGPSLogResponse> {
+                const res = await super.get_gps_log(req)
+                const find_query = req.find_query
+                if (!find_query || !this.narrow_gps_logs) {
+                        return res
+                }
+                const column = this.columns.find(c => c.query.query_id === find_query.query_id)
+                if (!column) {
+                        // 埋め込まれていない列。一覧（get_kyous）と同じく0件にする
+                        res.gps_logs = []
+                        res.matched_ranges = []
+                        return res
+                }
+                if (column.matched_gps_ranges !== null) {
+                        const narrowed = this.narrow_gps_logs(column, find_query, res.gps_logs, req.ignores_calendar)
+                        res.gps_logs = narrowed.gps_logs
+                        res.matched_ranges = narrowed.matched_ranges
+                }
                 return res
         }
 
@@ -4362,10 +4397,7 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
         }
 
         /**
-         * 埋め込んだ GPSLog の端から端。地図の時間の範囲の初期値になる。
-         *
-         * 埋め込んだものは必ず見えるようにする。範囲を狭める操作は、埋め込んだ範囲の中なのでそのまま使える。
-         * 0件のときは null を返して範囲を変えさせない（従来どおり）。
+         * 埋め込んだ GPSLog の端から端。0件のときは null。
          */
         get_exported_gps_log_window(): { start_time: Date, end_time: Date } | null {
                 let start: number | null = null
