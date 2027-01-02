@@ -115,3 +115,10 @@ readwrite MCP の点検（実測）:
 - **`commit_tx.go` の確定後の処理で補う** — 直るが、トランザクションを使わない更新の補完が別に残り、次に書き込みの経路を足した人がまた忘れる。
   ファイルの記録をキャッシュへ書く経路は3つとも `WriteThroughIDFKyouCache` を通る
 - **一時テーブルにパスの列を足す** — 要求にパスが含まれないので、列があっても空のままになる
+
+## 追記（2027-01-02、ファイルのある rep）
+
+空の `ContentPath` は、同じ記録のほかのバージョンからではなく、ファイルのある rep（`TargetRepName`）のフォルダから組み立てるように変えた（`findIDFContentDir`）。
+ほかのバージョンから取ると、記録とファイルの rep が違う記録で、`file_url` とパスが別のファイルを指すことがある。
+`WriteThroughIDFKyouCache` が `RepName` を上書きしないことは変わらない。トランザクションを使わない更新では、`usecase/idf_kyou.go` が書き込み先 rep の名前を入れてから渡す
+（以前は要求の値のままで、編集した記録が rep の絞り込みから次の `UpdateCache` まで漏れていた）。理由は [ADR-0238](0238-separate-record-rep-from-file-rep.md)。

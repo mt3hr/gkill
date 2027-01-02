@@ -737,7 +737,7 @@ func (i *idfKyouRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) er
 			return []any{
 				idfKyou.IsDeleted,
 				idfKyou.ID,
-				idfKyou.RepName,
+				fileRepNameOf(idfKyou),
 				idfKyou.TargetFile,
 				idfKyou.CreateApp,
 				// 列は CREATE_APP, CREATE_USER, CREATE_DEVICE の順（AddIDFKyouInfo と同じ）
@@ -897,12 +897,11 @@ WHERE
 		default:
 			idf := IDFKyou{}
 			relatedTimeUnix, createTimeUnix, updateTimeUnix := int64(0), int64(0), int64(0)
-			targetRepName := ""
 
 			err = rows.Scan(
 				&idf.IsDeleted,
 				&idf.ID,
-				&targetRepName,
+				&idf.TargetRepName,
 				&idf.TargetFile,
 				&relatedTimeUnix,
 				&createTimeUnix,
@@ -922,13 +921,10 @@ WHERE
 				return nil, err
 			}
 			interner.internAuditFields(&idf.CreateApp, &idf.CreateDevice, &idf.CreateUser, &idf.UpdateApp, &idf.UpdateDevice, &idf.UpdateUser, &idf.RepName)
+			idf.TargetRepName = interner.intern(idf.TargetRepName)
 
-			// targetRepNameが空の場合はRepNameにフォールバック
-			if targetRepName == "" || targetRepName == "." {
-				targetRepName = idf.RepName
-			}
-			// 対象IDFRepsからファイルURLを取得（targetRepName解決後に構築）
-			idf.FileURL = buildIDFFileURL(targetRepName, idf.TargetFile)
+			idf.TargetRepName = fileRepNameOf(idf)
+			idf.FileURL = buildIDFFileURL(idf.TargetRepName, idf.TargetFile)
 
 			// 画像であるか判定
 			idf.IsImage = isImage(idf.TargetFile)
@@ -1048,12 +1044,11 @@ WHERE
 		default:
 			idf := IDFKyou{}
 			relatedTimeUnix, createTimeUnix, updateTimeUnix := int64(0), int64(0), int64(0)
-			targetRepName := ""
 
 			err = rows.Scan(
 				&idf.IsDeleted,
 				&idf.ID,
-				&targetRepName,
+				&idf.TargetRepName,
 				&idf.TargetFile,
 				&relatedTimeUnix,
 				&createTimeUnix,
@@ -1073,12 +1068,8 @@ WHERE
 				return nil, err
 			}
 
-			// targetRepNameが空の場合はRepNameにフォールバック
-			if targetRepName == "" || targetRepName == "." {
-				targetRepName = idf.RepName
-			}
-			// 対象IDFRepsからファイルURLを取得（targetRepName解決後に構築）
-			idf.FileURL = buildIDFFileURL(targetRepName, idf.TargetFile)
+			idf.TargetRepName = fileRepNameOf(idf)
+			idf.FileURL = buildIDFFileURL(idf.TargetRepName, idf.TargetFile)
 
 			// 画像であるか判定
 			idf.IsImage = isImage(idf.TargetFile)
@@ -1181,12 +1172,11 @@ ORDER BY UPDATE_TIME_UNIX DESC
 		default:
 			idf := IDFKyou{}
 			relatedTimeUnix, createTimeUnix, updateTimeUnix := int64(0), int64(0), int64(0)
-			targetRepName := ""
 
 			err = rows.Scan(
 				&idf.IsDeleted,
 				&idf.ID,
-				&targetRepName,
+				&idf.TargetRepName,
 				&idf.TargetFile,
 				&relatedTimeUnix,
 				&createTimeUnix,
@@ -1211,12 +1201,8 @@ ORDER BY UPDATE_TIME_UNIX DESC
 				continue
 			}
 
-			// targetRepNameが空の場合はRepNameにフォールバック
-			if targetRepName == "" || targetRepName == "." {
-				targetRepName = idf.RepName
-			}
-			// 対象IDFRepsからファイルURLを取得（targetRepName解決後に構築）
-			idf.FileURL = buildIDFFileURL(targetRepName, idf.TargetFile)
+			idf.TargetRepName = fileRepNameOf(idf)
+			idf.FileURL = buildIDFFileURL(idf.TargetRepName, idf.TargetFile)
 
 			// 画像であるか判定
 			idf.IsImage = isImage(idf.TargetFile)
@@ -1325,12 +1311,11 @@ WHERE
 		default:
 			idf := IDFKyou{}
 			relatedTimeUnix, createTimeUnix, updateTimeUnix := int64(0), int64(0), int64(0)
-			targetRepName := ""
 
 			err = rows.Scan(
 				&idf.IsDeleted,
 				&idf.ID,
-				&targetRepName,
+				&idf.TargetRepName,
 				&idf.TargetFile,
 				&relatedTimeUnix,
 				&createTimeUnix,
@@ -1350,12 +1335,8 @@ WHERE
 				return nil, err
 			}
 
-			// targetRepNameが空の場合はRepNameにフォールバック
-			if targetRepName == "" || targetRepName == "." {
-				targetRepName = idf.RepName
-			}
-			// 対象IDFRepsからファイルURLを取得（targetRepName解決後に構築）
-			idf.FileURL = buildIDFFileURL(targetRepName, idf.TargetFile)
+			idf.TargetRepName = fileRepNameOf(idf)
+			idf.FileURL = buildIDFFileURL(idf.TargetRepName, idf.TargetFile)
 
 			// 画像であるか判定
 			idf.IsImage = isImage(idf.TargetFile)
@@ -1381,13 +1362,21 @@ func (i *idfKyouRepositoryCachedSQLite3Impl) IDF(ctx context.Context) error {
 	return i.idfRep.IDF(ctx)
 }
 
+// fileRepNameOf は、ファイルのある rep の名前を返す。TargetRepName が空なら、記録と同じ rep にある。
+func fileRepNameOf(idfKyou IDFKyou) string {
+	if idfKyou.TargetRepName == "" || idfKyou.TargetRepName == "." {
+		return idfKyou.RepName
+	}
+	return idfKyou.TargetRepName
+}
+
 func (i *idfKyouRepositoryCachedSQLite3Impl) AddIDFKyouInfo(ctx context.Context, idfKyou IDFKyou) error {
 	i.m.Lock()
 	defer i.m.Unlock()
 	queryArgs := []any{
 		idfKyou.IsDeleted,
 		idfKyou.ID,
-		idfKyou.RepName,
+		fileRepNameOf(idfKyou),
 		idfKyou.TargetFile,
 		idfKyou.CreateApp,
 		// 列は CREATE_APP, CREATE_USER, CREATE_DEVICE の順。**引数もこの順に揃えること。**

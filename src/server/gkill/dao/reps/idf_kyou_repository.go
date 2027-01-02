@@ -71,7 +71,7 @@ type IDFKyouRepository interface {
 	// GetIDFKyouByTargetFile は監視対象ディレクトリからの相対パスでIDFKyouを逆引きします。
 	//
 	// 対象ファイルはOS依存の区切り文字で格納されている可能性があるため、"/" 区切りと "\" 区切りの
-	// 両方を調べます。返るのは最新バージョンで、それが削除済みの場合は対象外です。
+	// 両方を調べます。返るのは最新バージョンで、それが削除済みの場合と、別の rep にあるファイルの記録は対象外です。
 	// 見つからない場合は (nil, nil) を返します（エラーではありません）。
 	GetIDFKyouByTargetFile(ctx context.Context, targetFile string) (*IDFKyou, error)
 
@@ -90,7 +90,8 @@ type IDFKyouRepository interface {
 
 	// AddIDFKyouInfo はIDFKyouを1件追記します。
 	// 追記専用なので、更新は同一IDで新しい UpdateTime のバージョンを、削除は IsDeleted=true のバージョンを追加します。
-	// idfKyou.RepName がこのリポジトリ自身のときは対象リポジトリ名を空で格納します。
+	// TARGET_REP_NAME には idfKyou.TargetRepName（ファイルが置いてある rep の名前）を格納します。
+	// それがこのリポジトリ自身のときは空で格納します。
 	// これはフォルダ名を変えても（DVNF後も）対象ファイルを解決できるようにするためです。
 	// 集約（IDFKyouRepositories）は未実装で常にエラーを返すため、書き込みは書き込み先リポジトリに対して行ってください。
 	AddIDFKyouInfo(ctx context.Context, idfKyou IDFKyou) error

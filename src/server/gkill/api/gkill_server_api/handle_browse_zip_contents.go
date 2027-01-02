@@ -163,7 +163,7 @@ func (g *GkillServerAPI) HandleBrowseZipContents(w http.ResponseWriter, r *http.
 	// 利用者ごとに分けるのは配信側 (HandleZipCacheFileServe) の都合。
 	// 配信はセッションから引いたユーザのディレクトリを起点に固定するので、
 	// URLに他人のパスを書いても届かない。ここで同じ構成にしておく必要がある。
-	repName := idfKyou.RepName
+	repName := idfKyou.TargetRepName
 	cacheRootDir := os.ExpandEnv(filepath.Join(gkill_options.CacheDir, reps.ZipCacheDirName, userID, repName))
 	hash, extractErr := reps.ZipCacheFolderName(zipFilePath)
 	cacheDir := filepath.Join(cacheRootDir, hash)

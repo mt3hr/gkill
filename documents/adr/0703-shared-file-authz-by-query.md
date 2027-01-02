@@ -45,3 +45,9 @@
 
 - `src/server/gkill/api/gkill_server_api/shared_file_authz_test.go`
 - `src/server/gkill/api/gkill_server_api/handle_get_shared_kyous_test.go`
+
+## 追記（2027-01-02）
+
+許可パスの rep は、記録の入っている rep（`RepName`）ではなく、**ファイルのある rep（`TargetRepName`）** にした。`handle_get_shared_kyous` が返す `file_url` と同じ rep になる。
+以前は、書き込み先ではない rep にあるファイルの記録を編集すると、共有したファイルが403になり、書き込み先にある同じ名前の別のファイルが許可されていた。
+理由は [ADR-0238](0238-separate-record-rep-from-file-rep.md)、テストは `src/server/gkill/api/gkill_server_api/file_in_other_rep_test.go`。

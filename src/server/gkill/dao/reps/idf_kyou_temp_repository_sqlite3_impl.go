@@ -142,8 +142,12 @@ func (i *idfKyouRepositoryTempSQLite3Impl) LastUpdateCacheChanged() bool {
 	return true
 }
 
+// idfTempRepName は、一時テーブルの rep の仮の名前。実在する rep ではない。
+// 以前のバージョンには、これをファイルのある rep の名前として元の DB へ保存するものがあった。
+const idfTempRepName = "IDF_TEMP"
+
 func (i *idfKyouRepositoryTempSQLite3Impl) GetRepName(ctx context.Context) (string, error) {
-	return "IDF_TEMP", nil
+	return idfTempRepName, nil
 }
 
 func (i *idfKyouRepositoryTempSQLite3Impl) Close(ctx context.Context) error {
@@ -234,7 +238,7 @@ INSERT INTO IDF (
 	queryArgs := []any{
 		idfKyou.IsDeleted,
 		idfKyou.ID,
-		idfKyou.RepName,
+		idfKyou.TargetRepName,
 		idfKyou.TargetFile,
 		idfKyou.RelatedTime.Format(sqlite3impl.TimeLayout),
 		idfKyou.CreateTime.Format(sqlite3impl.TimeLayout),
@@ -365,10 +369,6 @@ AND DEVICE = ?
 			}
 
 			// **ファイルの保存先（TARGET_REP_NAME）を捨てないこと。**
-			// ここで読んだ値は commit_tx が実リポジトリへ書き戻すときに使う。
-			// 以前はローカル変数に入れたまま何にも使わず、commit_tx が
-			// idfKyou.RepName（= "IDF_TEMP"）を TARGET_REP_NAME として
-			// **実DBへ保存**していた（キャッシュではないので UpdateCache でも直らない）。
 			// 空は「レコードと同じrepにファイルがある」の意味なので、空のまま渡す
 			idf.TargetRepName = targetRepName
 			if idf.TargetRepName == "." {
@@ -523,12 +523,17 @@ AND DEVICE = ?
 				return nil, err
 			}
 
-			// targetRepNameが空または現在のRepNameと異なる場合はrepNameにフォールバック
-			if targetRepName == "" || targetRepName == "." {
-				targetRepName = repName
+			// ファイルのある rep の名前を捨てないこと。commit_tx が、これを元の DB へ保存する。
+			// 空は「記録と同じ rep にある」の意味なので、空のまま渡す
+			idf.TargetRepName = targetRepName
+			if idf.TargetRepName == "." {
+				idf.TargetRepName = ""
 			}
-			// 対象IDFRepsからファイルURLを取得（targetRepName解決後に構築）
-			idf.FileURL = buildIDFFileURL(targetRepName, idf.TargetFile)
+			fileRepName := idf.TargetRepName
+			if fileRepName == "" {
+				fileRepName = repName
+			}
+			idf.FileURL = buildIDFFileURL(fileRepName, idf.TargetFile)
 
 			// 画像であるか判定
 			idf.IsImage = isImage(idf.TargetFile)

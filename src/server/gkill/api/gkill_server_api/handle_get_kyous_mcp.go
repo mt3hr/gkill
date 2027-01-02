@@ -850,7 +850,8 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 		case "idf":
 			if idfk, ok := idfKyouMap[kyou.ID]; ok {
 				mimeType := mime.TypeByExtension(filepath.Ext(idfk.TargetFile))
-				repName := kyou.RepName
+				// file_name と組み合わせてファイルを取りに行くための名前なので、記録の rep ではなくファイルのある rep
+				repName := idfk.TargetRepName
 				// ファイル実パスは同一マシンのクライアントにしか意味がないので、この PC から直接来たときだけ返す。
 				// 中継された要求に返すと、トンネルの向こうへサーバの PC のディレクトリ構成が漏れる
 				filePath := ""

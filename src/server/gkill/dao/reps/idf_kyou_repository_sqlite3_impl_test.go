@@ -17,20 +17,19 @@ import (
 func makeIDFKyou(id, targetFile string) IDFKyou {
 	now := testTime()
 	return IDFKyou{
-		IsDeleted:     false,
-		ID:            id,
-		TargetRepName: "test_rep",
-		TargetFile:    targetFile,
-		RelatedTime:   now,
-		DataType:      "idf_kyou",
-		CreateTime:    now,
-		CreateApp:     "test_app",
-		CreateDevice:  "test_device",
-		CreateUser:    "test_user",
-		UpdateTime:    now,
-		UpdateApp:     "test_app",
-		UpdateUser:    "test_user",
-		UpdateDevice:  "test_device",
+		IsDeleted:    false,
+		ID:           id,
+		TargetFile:   targetFile,
+		RelatedTime:  now,
+		DataType:     "idf_kyou",
+		CreateTime:   now,
+		CreateApp:    "test_app",
+		CreateDevice: "test_device",
+		CreateUser:   "test_user",
+		UpdateTime:   now,
+		UpdateApp:    "test_app",
+		UpdateUser:   "test_user",
+		UpdateDevice: "test_device",
 	}
 }
 
@@ -557,15 +556,11 @@ func TestIDFKyouIndexUpdatedAt_MissingIndexDB(t *testing.T) {
 	}
 }
 
-// IDFKyou.RepName は **実DBの TARGET_REP_NAME 列へ保存される**。
+// 実DBの TARGET_REP_NAME 列には、ファイルのある rep の名前（TargetRepName）だけが入ること。
 //
-// 他の12型の RepName が「キャッシュ表に入るだけ」なのに対し、IDF だけはファイルの
-// 保存先を指す実データなので、commit_tx が一時リポジトリの合成名（"IDF_TEMP"）を
-// そのまま渡すと**ファイルの所在が誤った値になり、UpdateCache でも直らない**。
-// handle_commit_tx.go が AddIDFKyouInfo の直前で TargetRepName を戻しているのは
-// ここで保存されるからで、その前提をここで確かめる
-// （順序そのものは usecase/source_conventions_scan_test.go が検査する）。
-func TestIDFKyouAddPersistsRepNameAsTargetRepName(t *testing.T) {
+// 記録の入っている rep の名前（RepName）を入れると、編集した記録や、一時リポジトリの仮の名前（"IDF_TEMP"）のまま
+// 確定した記録で、**ファイルの場所が誤った値になり、UpdateCache でも直らない**。
+func TestIDFKyouAddPersistsTargetRepName(t *testing.T) {
 	repo, dir := newTempIDFKyouRepoWithDir(t)
 	ctx := context.Background()
 
@@ -576,14 +571,20 @@ func TestIDFKyouAddPersistsRepNameAsTargetRepName(t *testing.T) {
 
 	// 別のIDFrepにあるファイルを指す記録
 	other := makeIDFKyou("idf-other-rep", "photo.jpg")
-	other.RepName = "OTHER_IDF_REP"
+	other.RepName, other.TargetRepName = ownRepName, "OTHER_IDF_REP"
 	if err := repo.AddIDFKyouInfo(ctx, other); err != nil {
 		t.Fatalf("AddIDFKyouInfo failed: %v", err)
 	}
 	// 自分のrepにあるファイルを指す記録（DVNFでフォルダ名が変わっても解決できるよう空にされる）
 	own := makeIDFKyou("idf-own-rep", "memo.txt")
-	own.RepName = ownRepName
+	own.TargetRepName = ownRepName
 	if err := repo.AddIDFKyouInfo(ctx, own); err != nil {
+		t.Fatalf("AddIDFKyouInfo failed: %v", err)
+	}
+	// 記録の rep の名前だけが入っている記録
+	recordRepOnly := makeIDFKyou("idf-record-rep-only", "draft.txt")
+	recordRepOnly.RepName = "IDF_TEMP"
+	if err := repo.AddIDFKyouInfo(ctx, recordRepOnly); err != nil {
 		t.Fatalf("AddIDFKyouInfo failed: %v", err)
 	}
 
@@ -604,12 +605,13 @@ func TestIDFKyouAddPersistsRepNameAsTargetRepName(t *testing.T) {
 	}
 
 	if got := read("idf-other-rep"); got != "OTHER_IDF_REP" {
-		t.Errorf("TARGET_REP_NAME = %q, want %q。"+
-			"IDFKyou.RepName は実DBへ書かれる。commit_tx が一時repの合成名を渡すと"+
-			"ファイルの所在が実データごと誤った値になる", got, "OTHER_IDF_REP")
+		t.Errorf("TARGET_REP_NAME = %q, want %q", got, "OTHER_IDF_REP")
 	}
 	if got := read("idf-own-rep"); got != "" {
 		t.Errorf("自repを指すときの TARGET_REP_NAME = %q, want 空文字"+
 			"（DVNFのフォルダリネーム後も解決できるよう空にする）", got)
+	}
+	if got := read("idf-record-rep-only"); got != "" {
+		t.Errorf("記録の rep の名前が TARGET_REP_NAME に入った: %q, want 空文字", got)
 	}
 }

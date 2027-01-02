@@ -71,10 +71,12 @@ func (g *GkillServerAPI) collectSharedIDFFilePaths(ctx context.Context, sharedKy
 
 	for _, idfKyou := range idfKyous {
 		rel := cleanSharedRelPath(idfKyou.TargetFile)
-		if _, ok := allowed[idfKyou.RepName]; !ok {
-			allowed[idfKyou.RepName] = map[string]struct{}{}
+		// 許可するのは、一覧の file_url と同じ、ファイルのある rep。記録の入っている rep（RepName）にすると、
+		// そこにある同じ名前の別のファイルまで配れてしまう
+		if _, ok := allowed[idfKyou.TargetRepName]; !ok {
+			allowed[idfKyou.TargetRepName] = map[string]struct{}{}
 		}
-		allowed[idfKyou.RepName][rel] = struct{}{}
+		allowed[idfKyou.TargetRepName][rel] = struct{}{}
 	}
 	return allowed, nil
 }

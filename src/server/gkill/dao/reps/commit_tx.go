@@ -125,19 +125,14 @@ func (g *GkillRepositories) CommitTx(ctx context.Context, txID string, userID st
 		return nil, nil
 	}
 
-	// IDF は「レコードの保存先」と「ファイルの保存先」が別。
-	// insertIDFKyouRow は idfKyou.RepName を TARGET_REP_NAME（＝ファイルの保存先）として実DBへ保存するので、
-	// temp rep の合成名 "IDF_TEMP" を入れたまま渡すとファイルの所在が実データごと誤った値になる
-	// （キャッシュではないので UpdateCache でも直らない）。一時リポジトリが元の TARGET_REP_NAME を
-	// 持っているので、それを戻してから書く。後で呼ぶ afterCommit で入れ直す RepName は**キャッシュ用**で意味が違う。
+	// IDF は、記録の入る rep（RepName）とファイルのある rep（TargetRepName）が別になりえる。
+	// 一時テーブルから読んだ RepName は仮の名前（"IDF_TEMP"）なので、ファイルの場所には使わない。
+	// 後で呼ぶ afterCommitTx が RepName に書き込み rep の名前を入れる（キャッシュ用）。
 	idfOwnRepName := ""
 	if len(staged.idfKyous) != 0 {
 		idfOwnRepName, err = g.WriteIDFKyouRep.GetRepName(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("commit tx: get idf write rep name tx id = %s: %w", txID, err)
-		}
-		for i := range staged.idfKyous {
-			staged.idfKyous[i].RepName = staged.idfKyous[i].TargetRepName
 		}
 	}
 

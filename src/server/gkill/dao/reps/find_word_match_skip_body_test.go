@@ -409,9 +409,8 @@ func TestIDFCachedWordSearchKeepsHandlingOfRowsWithoutPath(t *testing.T) {
 	}
 }
 
-// 別の rep のファイルを指す記録で、どちらのフォルダの本文を読むかが今までと同じこと。
-// 元の rep の FindKyous は指した先の rep、FindIDFKyou は自分の rep のフォルダを読む。
-func TestIDFWordSearchReadsBodyFromSameFolderAsBefore(t *testing.T) {
+// 別の rep のファイルを指す記録では、FindKyous も FindIDFKyou も、指した先の rep のフォルダの本文を読むこと。
+func TestIDFWordSearchReadsBodyFromFileRep(t *testing.T) {
 	ctx := context.Background()
 	rootDir := t.TempDir()
 	repositories := &GkillRepositories{}
@@ -437,7 +436,7 @@ func TestIDFWordSearchReadsBodyFromSameFolderAsBefore(t *testing.T) {
 	repositories.IDFKyouReps = IDFKyouRepositories{ownRep, otherRep}
 
 	idfKyou := makeIDFKyou("abcdef12-note", "shared.md")
-	idfKyou.RepName = "Box_TestPC_20240201"
+	idfKyou.TargetRepName = "Box_TestPC_20240201"
 	if err := ownRep.AddIDFKyouInfo(ctx, idfKyou); err != nil {
 		t.Fatalf("AddIDFKyouInfo failed: %v", err)
 	}
@@ -448,8 +447,8 @@ func TestIDFWordSearchReadsBodyFromSameFolderAsBefore(t *testing.T) {
 		wantIDFKyous int
 		description  string
 	}{
-		{word: "other body", wantKyous: 1, wantIDFKyous: 0, description: "指した先の rep の本文に当たるのは FindKyous だけ"},
-		{word: "own body", wantKyous: 0, wantIDFKyous: 1, description: "自分の rep の本文に当たるのは FindIDFKyou だけ"},
+		{word: "other body", wantKyous: 1, wantIDFKyous: 1, description: "指した先の rep の本文に当たる"},
+		{word: "own body", wantKyous: 0, wantIDFKyous: 0, description: "自分の rep にある同じ名前のファイルの本文には当たらない"},
 	} {
 		query := &find.FindQuery{OnlyLatestData: true, Words: []string{testCase.word}}
 		kyous, err := ownRep.FindKyous(ctx, query)

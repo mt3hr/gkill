@@ -132,7 +132,7 @@ func (g *GkillServerAPI) HandleGetIDFKyouByRelativePath(w http.ResponseWriter, r
 		return
 	}
 
-	// 同一Rep内のIDFRepから対象ファイルのIDFKyouを逆引きする
+	// 基準ファイルの置いてあるRepから対象ファイルのIDFKyouを逆引きする
 	idfRepImpls, err := repositories.IDFKyouReps.UnWrapTyped()
 	if err != nil {
 		err = fmt.Errorf("error at unwrap idf kyou reps: %w", err)
@@ -158,7 +158,7 @@ func (g *GkillServerAPI) HandleGetIDFKyouByRelativePath(w http.ResponseWriter, r
 			response.Errors = append(response.Errors, gkillError)
 			return
 		}
-		if repName != idfKyou.RepName {
+		if repName != idfKyou.TargetRepName {
 			continue
 		}
 		targetIDFKyou, err := idfRep.GetIDFKyouByTargetFile(r.Context(), resolvedTargetFile)

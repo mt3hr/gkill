@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -388,32 +389,36 @@ func TestCommitTxSetsRealRepNameBeforeWriteThrough(t *testing.T) {
 	}
 }
 
-// IDF だけは「キャッシュ用の rep名」とは別に、**実DBへ保存される** TARGET_REP_NAME の
-// 復元が要る。leaf の insertIDFKyouRow が idfKyou.RepName を TARGET_REP_NAME 列として書くので、
-// temp rep の合成名 "IDF_TEMP" のまま渡すと **ファイルの場所が実データごと失われ、
-// UpdateCache でも直らない**（キャッシュではないため）。この範囲で唯一の不可逆な失敗モード。
-func TestCommitTxRestoresIDFTargetRepNameBeforeRealWrite(t *testing.T) {
-	lines := commitTxSourceLines(t)
-
-	restoreIndex, writeIndex := -1, -1
-	for i, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "staged.idfKyous[i].RepName = staged.idfKyous[i].TargetRepName" && restoreIndex < 0 {
-			restoreIndex = i
+// ファイルの記録（IDF）の TARGET_REP_NAME 列へ、記録の入っている rep の名前（RepName）を書かないこと。
+//
+// RepName と、ファイルのある rep（TargetRepName）は別の値になりえる。取り違えると **ファイルの場所が実データごと失われ、
+// UpdateCache でも直らない**。一時リポジトリの RepName は仮の名前（"IDF_TEMP"）なので、commit_tx で詰め替えるのも誤り。
+// documents/adr/0238-separate-record-rep-from-file-rep.md
+func TestIDFTargetRepNameColumnDoesNotUseRecordRepName(t *testing.T) {
+	// ID の次が TARGET_REP_NAME、その次が TARGET_FILE。保存する関数の引数の並びで見る
+	argsPattern := regexp.MustCompile(`idfKyou\.ID,\s+(.+?),\s+idfKyou\.TargetFile,`)
+	wantArgs := map[string][]string{
+		"idf_kyou_repository_sqlite3_impl.go":        {"targetRepNameForDB(idfKyou, repName)", "targetRepNameForDB(idfKyou, ownRepName)"},
+		"idf_kyou_temp_repository_sqlite3_impl.go":   {"idfKyou.TargetRepName"},
+		"idf_kyou_repository_cached_sqlite3_impl.go": {"fileRepNameOf(idfKyou)", "fileRepNameOf(idfKyou)"},
+	}
+	for fileName, want := range wantArgs {
+		content, err := os.ReadFile(filepath.Join(sourceScanGkillRoot, "dao", "reps", fileName))
+		if err != nil {
+			t.Fatalf("%s を読めない: %v", fileName, err)
 		}
-		if strings.HasPrefix(trimmed, "err = g.writeStagedTxAtomically(") && writeIndex < 0 {
-			writeIndex = i
+		got := []string{}
+		for _, match := range argsPattern.FindAllStringSubmatch(string(content), -1) {
+			got = append(got, match[1])
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: TARGET_REP_NAME に渡している値 = %q, want %q", fileName, got, want)
 		}
 	}
-	if restoreIndex < 0 {
-		t.Fatal("commit_tx.go に TargetRepName の復元（staged.idfKyous[i].RepName = staged.idfKyous[i].TargetRepName）が無い。" +
-			"temp rep の合成名のまま書くと TARGET_REP_NAME が実DBへ入り、ファイルの場所が失われる（UpdateCache でも直らない）")
-	}
-	if writeIndex < 0 {
-		t.Fatal("commit_tx.go に writeStagedTxAtomically の呼び出しが無い。実装が変わった可能性がある")
-	}
-	if restoreIndex > writeIndex {
-		t.Fatalf("commit_tx.go:%d: TargetRepName の復元が実 rep への書き込み（%d行目）より後にある", restoreIndex+1, writeIndex+1)
+	for i, line := range commitTxSourceLines(t) {
+		if strings.Contains(line, ".RepName = ") && strings.Contains(line, "TargetRepName") {
+			t.Errorf("commit_tx.go:%d: 記録の rep とファイルの rep を詰め替えている: %s", i+1, strings.TrimSpace(line))
+		}
 	}
 }
 

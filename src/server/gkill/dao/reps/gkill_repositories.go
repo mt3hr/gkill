@@ -261,48 +261,98 @@ func (g *GkillRepositories) WriteThroughMiReKyouCache(ctx context.Context, mirek
 // **他の12メソッドと違い、ここではRepNameを書き込み先repで上書きしない。**
 // handle_upload_files.goがrequest.TargetRepNameでリクエストごとに書き込み先repを選ぶので、
 // g.WriteIDFKyouRepとは別のrepになりうる。呼び出し側が既に正しい値を入れている。
-// ContentPathが空なら、ここで補う（cachedIDFContentPath）。
+//
+// ContentPathが空なら、ファイルのあるrepのフォルダから組み立てる。ContentPathはjson:"-"で、一時テーブルにも列が無いので、
+// 要求から来た記録もcommit_txで確定した記録も空になっている。空の行は検索で読み飛ばされ、FindIDFKyouは1行でもあると
+// 全体をエラーにする（意味検索・共有ページ）。documents/adr/0209-write-through-normalizes-rep-name.md
 func (g *GkillRepositories) WriteThroughIDFKyouCache(ctx context.Context, idfKyou IDFKyou) error {
 	if g.CachedReps.IDFKyou == nil {
 		return nil
 	}
 	if idfKyou.ContentPath == "" {
-		contentPath, err := g.cachedIDFContentPath(ctx, idfKyou)
-		if err != nil || contentPath == "" {
-			// 実DBへの書き込みは済んでいるので失敗にしない（次の UpdateCache で直る）
-			slog.Log(ctx, gkill_log.Warn, "content path of idf kyou is unknown at write through cache", "id", fmt.Sprintf("%q", idfKyou.ID), "error", fmt.Sprintf("%q", fmt.Sprint(err)))
+		// 読み込んでいないrepの名前なら、元のDBを読むときと同じく、記録の入っているrepにあるものとして扱う
+		for _, fileRepName := range []string{fileRepNameOf(idfKyou), idfKyou.RepName} {
+			contentDir, isLoaded, err := g.findIDFContentDir(ctx, fileRepName)
+			if err != nil {
+				// 実DBへの書き込みは済んでいるので失敗にしない（次の UpdateCache で直る）
+				slog.Log(ctx, gkill_log.Warn, "error at find idf content dir at write through cache", "id", fmt.Sprintf("%q", idfKyou.ID), "error", fmt.Sprintf("%q", err))
+				break
+			}
+			if isLoaded {
+				idfKyou.TargetRepName = fileRepName
+				idfKyou.ContentPath = filepath.Join(contentDir, idfKyou.TargetFile)
+				break
+			}
 		}
-		idfKyou.ContentPath = contentPath
+		if idfKyou.ContentPath == "" {
+			slog.Log(ctx, gkill_log.Warn, "content path of idf kyou is unknown at write through cache", "id", fmt.Sprintf("%q", idfKyou.ID))
+		}
 	}
 	return g.CachedReps.IDFKyou.AddIDFKyouInfo(ctx, idfKyou)
 }
 
-// cachedIDFContentPathは、同じ記録のほかのバージョンからファイルのパスを取ります。無ければ空文字を返します。
+// findIDFContentDirは、名前がrepNameのファイルrepの、ファイルの置いてあるフォルダを返します。
+// 読み込んでいるrepに無ければisLoadedはfalseです。
 //
-// ContentPathはjson:"-"で、一時テーブルにも列が無い。要求から来た記録も、commit_txで確定した記録も空になっている。
-// 実DBの読み取りではrepが組み立てるが、キャッシュrepには渡した値がそのまま入る。空の行は検索で読み飛ばされ、
-// FindIDFKyouは1行でもあると全体をエラーにする（意味検索・共有ページ）。documents/adr/0209-write-through-normalizes-rep-name.md
-func (g *GkillRepositories) cachedIDFContentPath(ctx context.Context, idfKyou IDFKyou) (string, error) {
-	histories, err := g.CachedReps.IDFKyou.GetIDFKyouHistories(ctx, idfKyou.ID)
-	if err != nil {
-		return "", fmt.Errorf("error at get idf kyou histories id = %s: %w", idfKyou.ID, err)
+// IDFKyouRepsは、キャッシュが有効だと集約のキャッシュrep1個に差し替わり、その名前は個々のrepの名前と一致しません。
+// 名前で探すときは、必ず元のrepまで開くこと。
+func (g *GkillRepositories) findIDFContentDir(ctx context.Context, repName string) (contentDir string, isLoaded bool, err error) {
+	if g == nil || repName == "" {
+		return "", false, nil
 	}
-	// 同じファイル名のバージョンを先に見て、その中で新しいものを選ぶ（履歴の並び順は決まっていない）
-	var best *IDFKyou
-	for i, history := range histories {
-		if history.ContentPath == "" {
+	idfReps, err := g.IDFKyouReps.UnWrapTyped()
+	if err != nil {
+		return "", false, fmt.Errorf("error at unwrap idf kyou reps: %w", err)
+	}
+	for _, idfRep := range idfReps {
+		name, err := idfRep.GetRepName(ctx)
+		if err != nil {
+			return "", false, fmt.Errorf("error at get rep name: %w", err)
+		}
+		if name != repName {
 			continue
 		}
-		isSameFile := history.TargetFile == idfKyou.TargetFile
-		if best == nil || (isSameFile && best.TargetFile != idfKyou.TargetFile) ||
-			(isSameFile == (best.TargetFile == idfKyou.TargetFile) && history.UpdateTime.After(best.UpdateTime)) {
-			best = &histories[i]
+		if rep, ok := idfRep.(interface{ derivedCacheContentDir() string }); ok {
+			return rep.derivedCacheContentDir(), true, nil
 		}
 	}
-	if best == nil {
+	return "", false, nil
+}
+
+// FindUnloadedIDFFileRepNameは、書き込み先のrepに入っているバージョンが、読み込んでいないrepのファイルを指しているときに、
+// DBに保存されているそのrepの名前を返します。指していなければ空文字です。
+//
+// 読み取りの結果（TargetRepName）は、読み込んでいないrepを「記録と同じrepにある」と読み替えます。それをそのまま保存すると、
+// 外付けドライブを外している間に編集しただけで、ファイルの場所を失います。一時テーブルの仮の名前は、場所を表さないので返しません。
+func (g *GkillRepositories) FindUnloadedIDFFileRepName(ctx context.Context, version IDFKyou) (string, error) {
+	if g.WriteIDFKyouRep == nil {
 		return "", nil
 	}
-	return best.ContentPath, nil
+	writeRepName, err := g.WriteIDFKyouRep.GetRepName(ctx)
+	if err != nil {
+		return "", fmt.Errorf("error at get rep name: %w", err)
+	}
+	if version.RepName != writeRepName || version.TargetRepName != writeRepName {
+		return "", nil
+	}
+	writeReps, err := g.WriteIDFKyouRep.UnWrapTyped()
+	if err != nil {
+		return "", fmt.Errorf("error at unwrap write idf kyou rep: %w", err)
+	}
+	for _, writeRep := range writeReps {
+		rep, ok := writeRep.(*idfKyouRepositorySQLite3Impl)
+		if !ok {
+			continue
+		}
+		name, err := rep.storedTargetRepNameOf(ctx, version.ID, version.UpdateTime)
+		if err != nil {
+			return "", err
+		}
+		if name != "" && name != "." && name != writeRepName && name != idfTempRepName {
+			return name, nil
+		}
+	}
+	return "", nil
 }
 
 // WriteThroughKCCacheは書き込み済みのKCをキャッシュrepにも反映します。

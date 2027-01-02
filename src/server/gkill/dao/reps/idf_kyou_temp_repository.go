@@ -70,7 +70,7 @@ type IDFKyouTempRepository interface {
 	IDF(ctx context.Context) error
 
 	// AddIDFKyouInfo は idfKyou を (txID, userID, device) 付きで一時DBに追記します。
-	// idfKyou.RepName は「対象ファイルを持つリポジトリ名」として TARGET_REP_NAME に格納し、
+	// idfKyou.TargetRepName（ファイルが置いてある rep の名前。空なら記録と同じ rep）を TARGET_REP_NAME に格納し、
 	// idfKyou.TargetFile はそのリポジトリ内での相対パスとして格納します。
 	// 追記専用なので、同一IDの更新は新しい UPDATE_TIME のバージョンを足すことで表します。
 	AddIDFKyouInfo(ctx context.Context, idfKyou IDFKyou, txID string, userID string, device string) error
@@ -86,6 +86,7 @@ type IDFKyouTempRepository interface {
 
 	// GetIDFKyousByTXID は (txID, userID, device) が一致する一時データをIDFKyouとして返します。
 	// GetKyousByTXID と違い FileURL と種別判定（IsImage / IsVideo / IsAudio / IsZip）を埋めます。
+	// TARGET_REP_NAME は TargetRepName に入れて返します（"." は空文字にします）。commit_tx が本リポジトリへ保存する値です。
 	// TARGET_REP_NAME が空文字または "." の行は自リポジトリ名にフォールバックしてURLを組み立てます。
 	// バージョンの絞り込みはしないので、同一IDに複数のバージョンがあればすべて含みます。
 	// 該当0件はエラーではなく空スライスです。

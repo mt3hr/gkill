@@ -343,6 +343,7 @@ WHERE
 	notWords := find_word.LowerWords(query.NotWords)
 
 	kyous := map[string][]Kyou{}
+	locateFileRep := i.newFileRepLocator(repName)
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -374,9 +375,6 @@ WHERE
 				return nil, err
 			}
 			idf.DataType = dataType
-			if targetRepName == "" || targetRepName == "." {
-				targetRepName = repName
-			}
 
 			// 画像であるか判定
 			idf.IsImage = isImage(idf.TargetFile)
@@ -400,44 +398,11 @@ WHERE
 
 			// 判定OKであれば追加する
 			// ファイルの内容を取得する
-			var filename string
-			if targetRepName == "" || targetRepName == repName {
-				filename = filepath.Join(i.contentDir, idf.TargetFile)
-			} else {
-				// TARGET_REP_NAMEが別のIDFRepを指す場合、
-				// そのRepのcontentDirとidf.TargetFileからパスを組み立てる。
-				// GetPath(ctx, idf.ID)はターゲットRepのDBにidf.IDが存在しないため使えない。
-				var targetIDFRep IDFKyouRepository
-				for _, idfRep := range i.repositoriesRef.IDFKyouReps {
-					idfRepName, err := idfRep.GetRepName(ctx)
-					if err != nil {
-						return nil, fmt.Errorf("error at get rep name: %w", err)
-					}
-					if idfRepName == targetRepName {
-						targetIDFRep = idfRep
-						break
-					}
-				}
-				if targetIDFRep == nil {
-					// 対象IDFRepが見つからない場合（ディレクトリリネーム後など）は
-					// 自身のcontentDirにフォールバックする。
-					// DBファイルはディレクトリと一緒に移動するため、
-					// ファイルは現在のcontentDir内に存在する可能性が高い。
-					// FileURLも現在のRepNameで構築し直す。
-					filename = filepath.Join(i.contentDir, idf.TargetFile)
-					targetRepName = repName
-				} else {
-					// GetPath("") はidDBFileパスを返す。
-					// idDBFile = contentDir/.gkill/gkill_id.db なので
-					// contentDir = Dir(Dir(idDBFile))
-					dbPath, err := targetIDFRep.GetPath(ctx, "")
-					if err != nil {
-						continue
-					}
-					targetContentDir := filepath.Dir(filepath.Dir(dbPath))
-					filename = filepath.Join(targetContentDir, idf.TargetFile)
-				}
+			fileRep, err := locateFileRep(ctx, targetRepName)
+			if err != nil {
+				return nil, err
 			}
+			filename := filepath.Join(fileRep.contentDir, idf.TargetFile)
 
 			if idfKyouMatchesWords(ctx, query, idf.TargetFile, filename, idf.ID, words, notWords) {
 				kyou := Kyou{}
@@ -851,139 +816,15 @@ func (i *idfKyouRepositorySQLite3Impl) GetPath(ctx context.Context, id string) (
 	if id == "" {
 		return i.idDBFile, nil
 	}
-	var err error
-	var db *sql.DB
-	if i.fullConnect {
-		db = i.db
-	} else {
-		db, err = sqlite3impl.GetSQLiteDBConnection(ctx, i.idDBFile)
-		if err != nil {
-			return "", err
-		}
-		defer func() {
-			err := db.Close()
-			if err != nil {
-				slog.Log(context.Background(), gkill_log.Warn, "error at defer close database", "error", fmt.Sprintf("%q", err))
-			}
-		}()
-	}
-	sql := `
-SELECT 
-  IS_DELETED,
-  ID,
-  TARGET_REP_NAME,
-  TARGET_FILE,
-  ? AS REP_NAME,
-  ? AS DATA_TYPE
-FROM IDF
-WHERE
-`
-	repName, err := i.GetRepName(ctx)
+	idfKyou, err := i.GetIDFKyou(ctx, id, nil)
 	if err != nil {
-		err = fmt.Errorf("error at get rep name at idf : %w", err)
-		return "", err
+		return "", fmt.Errorf("error at get idf kyou id = %s: %w", id, err)
 	}
-
-	dataType := "idf"
-
-	ids := []string{id}
-	query := &find.FindQuery{
-		IDs: ids,
-	}
-	queryArgs := []any{
-		repName,
-		dataType,
-	}
-
-	tableName := "IDF"
-	tableNameAlias := "IDF"
-	whereCounter := 0
-	var onlyLatestData bool
-	relatedTimeColumnName := "RELATED_TIME"
-	findWordTargetColumns := []string{"ID"}
-	ignoreFindWord := false
-	appendOrderBy := true
-	findWordUseLike := false
-	ignoreCase := false
-	commonWhereSQL, err := sqlite3impl.GenerateFindSQLCommon(query, tableName, tableNameAlias, &whereCounter, onlyLatestData, relatedTimeColumnName, findWordTargetColumns, findWordUseLike, ignoreFindWord, appendOrderBy, ignoreCase, &queryArgs)
-	if err != nil {
-		return "", err
-	}
-
-	sql += commonWhereSQL
-
-	gkill_log.LogSQL(ctx, sql)
-	stmt, err := db.PrepareContext(ctx, sql)
-	if err != nil {
-		err = fmt.Errorf("error at get path sql: %w", err)
-		return "", err
-	}
-	defer func() {
-		err := stmt.Close()
-		if err != nil {
-			slog.Log(context.Background(), gkill_log.Debug, "error at defer close statement", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-
-	gkill_log.LogSQLQuery(ctx, sql, queryArgs)
-	rows, err := stmt.QueryContext(ctx, queryArgs...)
-	if err != nil {
-		err = fmt.Errorf("error at select from idf: %w", err)
-		return "", err
-	}
-	defer func() {
-		err := rows.Close()
-		if err != nil {
-			slog.Log(context.Background(), gkill_log.Debug, "error at defer close rows", "error", fmt.Sprintf("%q", err))
-		}
-	}()
-
-	idfKyous := []IDFKyou{}
-	for rows.Next() {
-		select {
-		case <-ctx.Done():
-			return "", ctx.Err()
-		default:
-			idf := IDFKyou{}
-			idf.RepName = repName
-
-			err = rows.Scan(&idf.IsDeleted,
-				&idf.ID,
-				&idf.TargetRepName,
-				&idf.TargetFile,
-				&idf.RepName,
-				&idf.DataType,
-			)
-			if err != nil {
-				err = fmt.Errorf("error at scan from idf: %w", err)
-				return "", err
-			}
-
-			idf.FileURL = buildIDFFileURL(idf.TargetRepName, idf.TargetFile)
-
-			// 画像であるか判定
-			idf.IsImage = isImage(idf.TargetFile)
-			idf.IsVideo = isVideo(idf.TargetFile)
-			idf.IsAudio = isAudio(idf.TargetFile)
-			idf.IsZip = isZip(idf.TargetFile)
-			idfKyous = append(idfKyous, idf)
-		}
-	}
-	if err := rows.Err(); err != nil {
-		err = fmt.Errorf("error at iterate rows: %w", err)
-		return "", err
-	}
-
-	if len(idfKyous) == 0 {
+	if idfKyou == nil {
 		repName, _ := i.GetRepName(ctx)
-		err := fmt.Errorf("not found %s in %s", id, repName)
-		return "", err
+		return "", fmt.Errorf("not found %s in %s", id, repName)
 	}
-	slices.SortFunc(idfKyous, func(a, b IDFKyou) int {
-		return b.UpdateTime.Compare(a.UpdateTime)
-	})
-	filename := filepath.Join(i.contentDir, idfKyous[0].TargetFile)
-	return filename, nil
+	return idfKyou.ContentPath, nil
 }
 
 func (i *idfKyouRepositorySQLite3Impl) UpdateCache(ctx context.Context) error {
@@ -1030,23 +871,85 @@ func (i *idfKyouRepositorySQLite3Impl) GetRepName(ctx context.Context) (string, 
 	return filepath.Base(i.contentDir), nil
 }
 
-// resolveTargetRepName はDBから読み出したTARGET_REP_NAMEを有効なRep名に解決する。
-// 空または"."の場合は現在のrepNameを返す。
-// 現在の各IDFRepに存在しない名前（DVNFリネーム後の旧名など）の場合もrepNameにフォールバックする。
-func (i *idfKyouRepositorySQLite3Impl) resolveTargetRepName(ctx context.Context, targetRepName, repName string) (string, error) {
-	if targetRepName == "" || targetRepName == "." || targetRepName == repName {
-		return repName, nil
-	}
-	for _, idfRep := range i.repositoriesRef.IDFKyouReps {
-		idfRepName, err := idfRep.GetRepName(ctx)
-		if err != nil {
-			return "", fmt.Errorf("error at get rep name: %w", err)
+// idfFileRep は、ファイルのある rep の名前とフォルダ。
+type idfFileRep struct {
+	repName    string
+	contentDir string
+}
+
+// newFileRepLocator は、DB の TARGET_REP_NAME の値から、ファイルのある rep を決める関数を返す。
+//
+// 空・"."・自分の名前は、自分のフォルダ。読み込んでいる rep に無い名前（DVNF でフォルダの名前を変える前の旧名など）も
+// 自分のフォルダとして扱う。DB ファイルはフォルダと一緒に動くので、ファイルは今のフォルダにある可能性が高いため。
+// 同じ名前は1回しか探さないので、返した関数は1回の読み取りの中だけで使うこと（rep の構成は再読込で変わる）。
+func (i *idfKyouRepositorySQLite3Impl) newFileRepLocator(repName string) func(ctx context.Context, targetRepName string) (idfFileRep, error) {
+	ownRep := idfFileRep{repName: repName, contentDir: i.contentDir}
+	located := map[string]idfFileRep{"": ownRep, ".": ownRep, repName: ownRep}
+	return func(ctx context.Context, targetRepName string) (idfFileRep, error) {
+		if fileRep, exist := located[targetRepName]; exist {
+			return fileRep, nil
 		}
-		if idfRepName == targetRepName {
+		fileRep := ownRep
+		contentDir, isLoaded, err := i.repositoriesRef.findIDFContentDir(ctx, targetRepName)
+		if err != nil {
+			return idfFileRep{}, err
+		}
+		if isLoaded {
+			fileRep = idfFileRep{repName: targetRepName, contentDir: contentDir}
+		}
+		located[targetRepName] = fileRep
+		return fileRep, nil
+	}
+}
+
+// storedTargetRepNameOf は、バージョン（id と updateTime。秒まで比べる）の TARGET_REP_NAME 列を、読み替えずに返す。
+// 該当する行が無ければ空文字を返す。
+func (i *idfKyouRepositorySQLite3Impl) storedTargetRepNameOf(ctx context.Context, id string, updateTime time.Time) (string, error) {
+	i.m.RLock()
+	defer i.m.RUnlock()
+	db := i.db
+	if !i.fullConnect {
+		var err error
+		db, err = sqlite3impl.GetSQLiteDBConnection(ctx, i.idDBFile)
+		if err != nil {
+			return "", err
+		}
+		defer func() {
+			err := db.Close()
+			if err != nil {
+				slog.Log(context.Background(), gkill_log.Warn, "error at defer close database", "error", fmt.Sprintf("%q", err))
+			}
+		}()
+	}
+	sql := `SELECT IFNULL(TARGET_REP_NAME, ''), UPDATE_TIME FROM IDF WHERE ID = ? ORDER BY ROWID DESC`
+	gkill_log.LogSQL(ctx, sql)
+	rows, err := db.QueryContext(ctx, sql, id)
+	if err != nil {
+		return "", fmt.Errorf("error at select target rep name from idf: %w", err)
+	}
+	defer func() {
+		err := rows.Close()
+		if err != nil {
+			slog.Log(context.Background(), gkill_log.Debug, "error at defer close rows", "error", fmt.Sprintf("%q", err))
+		}
+	}()
+	for rows.Next() {
+		targetRepName, updateTimeStr := "", ""
+		if err := rows.Scan(&targetRepName, &updateTimeStr); err != nil {
+			return "", fmt.Errorf("error at scan target rep name from idf: %w", err)
+		}
+		rowUpdateTime, err := time.Parse(sqlite3impl.TimeLayout, updateTimeStr)
+		if err != nil {
+			return "", fmt.Errorf("error at parse update time %s in idf: %w", updateTimeStr, err)
+		}
+		if rowUpdateTime.Unix() == updateTime.Unix() {
 			return targetRepName, nil
 		}
 	}
-	return repName, nil
+	if err := rows.Err(); err != nil {
+		return "", fmt.Errorf("error at iterate rows: %w", err)
+	}
+	return "", nil
 }
 
 func (i *idfKyouRepositorySQLite3Impl) Close(ctx context.Context) error {
@@ -1170,6 +1073,7 @@ WHERE
 	notWords := find_word.LowerWords(query.NotWords)
 
 	idfKyous := []IDFKyou{}
+	locateFileRep := i.newFileRepLocator(repName)
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -1202,14 +1106,15 @@ WHERE
 				return nil, err
 			}
 
-			// targetRepNameを解決（DVNFリネーム後の旧名にフォールバック対応）
-			targetRepName, err = i.resolveTargetRepName(ctx, targetRepName, repName)
+			// ファイルのある rep を決める（DVNFリネーム後の旧名にフォールバック対応）
+			fileRep, err := locateFileRep(ctx, targetRepName)
 			if err != nil {
 				return nil, err
 			}
+			idf.TargetRepName = fileRep.repName
+			idf.ContentPath = filepath.Join(fileRep.contentDir, idf.TargetFile)
 
-			// 対象IDFRepsからファイルURLを取得（targetRepName解決後に構築）
-			idf.FileURL = buildIDFFileURL(targetRepName, idf.TargetFile)
+			idf.FileURL = buildIDFFileURL(idf.TargetRepName, idf.TargetFile)
 
 			// 画像であるか判定
 			idf.IsImage = isImage(idf.TargetFile)
@@ -1239,15 +1144,7 @@ WHERE
 				continue
 			}
 
-			idf.ContentPath = filepath.Join(i.contentDir, idf.TargetFile)
-			if err != nil {
-				err = fmt.Errorf("error at get path %s: %w", idf.ID, err)
-				return nil, err
-			}
-
-			filename := filepath.Join(i.contentDir, idf.TargetFile)
-
-			if idfKyouMatchesWords(ctx, query, idf.TargetFile, filename, idf.ID, words, notWords) {
+			if idfKyouMatchesWords(ctx, query, idf.TargetFile, idf.ContentPath, idf.ID, words, notWords) {
 				idfKyous = append(idfKyous, idf)
 			}
 		}
@@ -1363,6 +1260,7 @@ WHERE
 	}()
 
 	idfKyous := []IDFKyou{}
+	locateFileRep := i.newFileRepLocator(repName)
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -1395,20 +1293,15 @@ WHERE
 				return nil, err
 			}
 
-			// targetRepNameを解決（DVNFリネーム後の旧名にフォールバック対応）
-			targetRepName, err = i.resolveTargetRepName(ctx, targetRepName, repName)
+			// ファイルのある rep を決める（DVNFリネーム後の旧名にフォールバック対応）
+			fileRep, err := locateFileRep(ctx, targetRepName)
 			if err != nil {
 				return nil, err
 			}
+			idf.TargetRepName = fileRep.repName
+			idf.ContentPath = filepath.Join(fileRep.contentDir, idf.TargetFile)
 
-			idf.ContentPath = filepath.Join(i.contentDir, idf.TargetFile)
-			if err != nil {
-				err = fmt.Errorf("error at get path %s: %w", idf.ID, err)
-				return nil, err
-			}
-
-			// 対象IDFRepsからファイルURLを取得（targetRepName解決後に構築）
-			idf.FileURL = buildIDFFileURL(targetRepName, idf.TargetFile)
+			idf.FileURL = buildIDFFileURL(idf.TargetRepName, idf.TargetFile)
 
 			// 画像であるか判定
 			idf.IsImage = isImage(idf.TargetFile)
@@ -1536,6 +1429,7 @@ ORDER BY datetime(UPDATE_TIME) DESC
 		}
 	}()
 
+	locateFileRep := i.newFileRepLocator(repName)
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -1573,16 +1467,20 @@ ORDER BY datetime(UPDATE_TIME) DESC
 				continue
 			}
 
-			// targetRepNameを解決（DVNFリネーム後の旧名にフォールバック対応）
-			targetRepName, err = i.resolveTargetRepName(ctx, targetRepName, repName)
+			// ファイルのある rep を決める（DVNFリネーム後の旧名にフォールバック対応）
+			fileRep, err := locateFileRep(ctx, targetRepName)
 			if err != nil {
 				return nil, err
 			}
+			idf.TargetRepName = fileRep.repName
+			idf.ContentPath = filepath.Join(fileRep.contentDir, idf.TargetFile)
 
-			idf.ContentPath = filepath.Join(i.contentDir, idf.TargetFile)
+			// 別の rep にあるファイルの記録は、この rep の同じ名前のファイルではない
+			if fileRep.repName != repName {
+				continue
+			}
 
-			// 対象IDFRepsからファイルURLを取得（targetRepName解決後に構築）
-			idf.FileURL = buildIDFFileURL(targetRepName, idf.TargetFile)
+			idf.FileURL = buildIDFFileURL(idf.TargetRepName, idf.TargetFile)
 
 			// 画像であるか判定
 			idf.IsImage = isImage(idf.TargetFile)
@@ -1717,6 +1615,7 @@ WHERE
 	}()
 
 	idfKyous := []IDFKyou{}
+	locateFileRep := i.newFileRepLocator(repName)
 	for rows.Next() {
 		select {
 		case <-ctx.Done():
@@ -1749,20 +1648,15 @@ WHERE
 				return nil, err
 			}
 
-			// targetRepNameを解決（DVNFリネーム後の旧名にフォールバック対応）
-			targetRepName, err = i.resolveTargetRepName(ctx, targetRepName, repName)
+			// ファイルのある rep を決める（DVNFリネーム後の旧名にフォールバック対応）
+			fileRep, err := locateFileRep(ctx, targetRepName)
 			if err != nil {
 				return nil, err
 			}
+			idf.TargetRepName = fileRep.repName
+			idf.ContentPath = filepath.Join(fileRep.contentDir, idf.TargetFile)
 
-			idf.ContentPath = filepath.Join(i.contentDir, idf.TargetFile)
-			if err != nil {
-				err = fmt.Errorf("error at get path %s: %w", idf.ID, err)
-				return nil, err
-			}
-
-			// 対象IDFRepsからファイルURLを取得（targetRepName解決後に構築）
-			idf.FileURL = buildIDFFileURL(targetRepName, idf.TargetFile)
+			idf.FileURL = buildIDFFileURL(idf.TargetRepName, idf.TargetFile)
 
 			// 画像であるか判定
 			idf.IsImage = isImage(idf.TargetFile)
@@ -2045,17 +1939,10 @@ INSERT INTO IDF (
 	}()
 
 	for _, idfKyou := range idfKyous {
-		// ファイルがこのid.dbと同じフォルダにある場合はTARGET_REP_NAMEを空にする。
-		// 空にすることでDVNFによるフォルダリネーム後も正しく解決できる。
-		targetRepNameForDB := idfKyou.RepName
-		if targetRepNameForDB == repName || targetRepNameForDB == "" {
-			targetRepNameForDB = ""
-		}
-
 		queryArgs := []any{
 			idfKyou.IsDeleted,
 			idfKyou.ID,
-			targetRepNameForDB,
+			targetRepNameForDB(idfKyou, repName),
 			idfKyou.TargetFile,
 			idfKyou.RelatedTime.Format(sqlite3impl.TimeLayout),
 			idfKyou.CreateTime.Format(sqlite3impl.TimeLayout),
@@ -2112,6 +1999,17 @@ func (i *idfKyouRepositorySQLite3Impl) AddIDFKyouInfo(ctx context.Context, idfKy
 	return insertIDFKyouRow(ctx, db, idfKyou, ownRepName)
 }
 
+// targetRepNameForDB は、TARGET_REP_NAME 列に保存する値を返す。
+//
+// ファイルがこの DB と同じフォルダにあるなら空にする。空なら、DVNF でフォルダの名前を変えた後も正しく見つかる。
+// 記録の入っている rep（RepName）を使わないこと。ファイルの場所が DB に残らず、キャッシュの更新では直らない。
+func targetRepNameForDB(idfKyou IDFKyou, ownRepName string) string {
+	if idfKyou.TargetRepName == ownRepName || idfKyou.TargetRepName == "." {
+		return ""
+	}
+	return idfKyou.TargetRepName
+}
+
 // insertIDFKyouRow は IDFKyou を1行 INSERT する。仕様は AddIDFKyouInfo と同じで、書き込み先だけを引数で受ける。
 //
 // rep 自身の接続（AddIDFKyouInfo）にも、commit_tx が書き込み rep のファイルを ATTACH した1接続の
@@ -2161,18 +2059,11 @@ INSERT INTO IDF (
 		}
 	}()
 
-	// ファイルがこのid.dbと同じフォルダにある場合はTARGET_REP_NAMEを空にする。
-	// 空にすることでDVNFによるフォルダリネーム後も正しく解決できる。
 	// ownRepName は書き込み先 rep 自身の名前（AddIDFKyouInfo / commit_tx が GetRepName で取って渡す）。
-	targetRepNameForDB := idfKyou.RepName
-	if targetRepNameForDB == ownRepName || targetRepNameForDB == "" {
-		targetRepNameForDB = ""
-	}
-
 	queryArgs := []any{
 		idfKyou.IsDeleted,
 		idfKyou.ID,
-		targetRepNameForDB,
+		targetRepNameForDB(idfKyou, ownRepName),
 		idfKyou.TargetFile,
 		idfKyou.RelatedTime.Format(sqlite3impl.TimeLayout),
 		idfKyou.CreateTime.Format(sqlite3impl.TimeLayout),

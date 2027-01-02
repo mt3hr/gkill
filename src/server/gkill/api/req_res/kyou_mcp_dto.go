@@ -186,7 +186,8 @@ type IDFPayloadMCPDTO struct {
 	// omitempty を付けてはいけない: false で消えると、スキーマに載っているのに
 	// 実レスポンスに一度も現れないフィールドになり、呼び出し側は
 	// 「false なのか未実装なのか」を判別できない（指摘 C4）。
-	IsZip    bool   `json:"is_zip"`
+	IsZip bool `json:"is_zip"`
+	// RepName はファイルが置いてある rep。記録が入っている rep（KyouMCPDTO の rep_name）とは違うことがある
 	RepName  string `json:"rep_name"`
 	MimeType string `json:"mime_type,omitempty"`
 	// FileSize はファイルサイズ(バイト)。include_file_size:true のリクエストで、
