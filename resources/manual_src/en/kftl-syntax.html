@@ -104,7 +104,7 @@ Memo 1 second later</pre>
     <tr><th>Format</th><th>Example</th><th>Resulting date and time</th></tr>
     <tr><td>Date and time</td><td><code>2025-03-15 14:30</code> / <code>2025/03/15 14:30</code> / <code>2025-03-15 14:30:00</code></td><td>Exactly as written</td></tr>
     <tr><td>Date only</td><td><code>2025-03-15</code> / <code>2025/03/15</code></td><td>0:00 on that day</td></tr>
-    <tr><td>Month/day and time</td><td><code>03/15 14:30</code> / <code>3/15 14:30</code></td><td>That date and time this year</td></tr>
+    <tr><td>Month/day and time</td><td><code>03/15 14:30</code> / <code>3/15 14:30</code></td><td>That date and time this year. A date that does not exist this year (such as 2/29 in a non-leap year) is an error; for another year, write the year too</td></tr>
     <tr><td>Time only</td><td><code>14:30</code> / <code>14:30:00</code></td><td>That time today</td></tr>
   </table>
   <p>When you start with the year, write the month and day with 2 digits (March is <code>03</code>). Put a space between the date and the time (a <code>T</code> also works). A month/day alone (<code>3/15</code>) cannot be read.</p>

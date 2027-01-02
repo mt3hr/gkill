@@ -104,7 +104,7 @@ Nota 1 segundo después</pre>
     <tr><th>Forma de escribirlo</th><th>Ejemplo</th><th>Fecha y hora resultante</th></tr>
     <tr><td>Fecha completa y hora</td><td><code>2025-03-15 14:30</code> / <code>2025/03/15 14:30</code> / <code>2025-03-15 14:30:00</code></td><td>Tal como se escribe</td></tr>
     <tr><td>Solo la fecha completa</td><td><code>2025-03-15</code> / <code>2025/03/15</code></td><td>Las 0:00 de ese día</td></tr>
-    <tr><td>Mes, día y hora</td><td><code>03/15 14:30</code> / <code>3/15 14:30</code></td><td>Esa fecha y hora de este año</td></tr>
+    <tr><td>Mes, día y hora</td><td><code>03/15 14:30</code> / <code>3/15 14:30</code></td><td>Esa fecha y hora de este año. Una fecha que no existe este año (como 2/29 en un año no bisiesto) da error; para otro año, escriba también el año</td></tr>
     <tr><td>Solo la hora</td><td><code>14:30</code> / <code>14:30:00</code></td><td>Esa hora de hoy</td></tr>
   </table>
   <p>Si empieza por el año, escriba el mes y el día con 2 cifras (marzo es <code>03</code>). Entre la fecha y la hora va un espacio ASCII (también vale una <code>T</code> ASCII). Solo el mes y el día (<code>3/15</code>) no se puede leer.</p>

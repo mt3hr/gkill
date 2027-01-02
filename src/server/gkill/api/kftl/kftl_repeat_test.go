@@ -110,7 +110,7 @@ func TestParseRepeatCountOrUntil(t *testing.T) {
 		}
 	})
 	t.Run("範囲外の回数と読めない行はエラー", func(t *testing.T) {
-		for _, in := range []string{"", "0", "-1", "1001", "みっつ"} {
+		for _, in := range []string{"", "0", "-1", "1001", "みっつ", "2/29 10:00"} {
 			if _, _, err := parseRepeatCountOrUntil(in, base); err == nil {
 				t.Errorf("%q: エラーになること", in)
 			}

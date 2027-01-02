@@ -51,6 +51,17 @@ describe('parse_kftl_date_time', () => {
     expect(parse_kftl_date_time('not a time')).toBeNull()
   })
 
+  test('その年に無い日付は null（2/29 を 3/1 と読まない。年を省いた月日は今年で確かめる）', () => {
+    for (const text of ['2/29 10:00', '02/29 10:00', ' 2/29 10:00 ', '2/30 10:00', '4/31 10:00',
+      '2027/02/29 10:00', '2027/2/29 10:00', '2027-2-29 10:00', '2027/04/31']) {
+      expect(parse_kftl_date_time(text), text).toBeNull()
+    }
+    expect(parse_kftl_date_time('2/28 10:00')).toEqual(new Date(2026, 1, 28, 10, 0))
+    expect(parse_kftl_date_time('2028/02/29 10:00')).toEqual(new Date(2028, 1, 29, 10, 0))
+    vi.setSystemTime(new Date(2028, 7, 20, 21, 30, 0))
+    expect(parse_kftl_date_time('2/29 10:00')).toEqual(new Date(2028, 1, 29, 10, 0))
+  })
+
   test('年またぎ境界: 時刻のみは前日推測をせず当日に補完', () => {
     vi.setSystemTime(new Date(2026, 0, 1, 0, 10, 0)) // 2026-01-01 00:10
     const d = parse_kftl_date_time('23:50')

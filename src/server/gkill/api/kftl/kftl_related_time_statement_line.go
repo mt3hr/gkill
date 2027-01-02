@@ -61,6 +61,12 @@ func parseDateTimeWithFormat(s string, base time.Time) (time.Time, string, error
 		if t.Year() == 0 {
 			// 「01/02 15:04」等の年だけ省略 → 年のみ base から補完（月日は入力のまま使う。
 			// ここで月日まで上書きすると年を省いた入力が正しく読めなくなるので分岐を分けている）。
+			// ここでの t は0年（うるう年）の日付なので、2/29 も読めている。その月日が今年に無ければエラーにする。
+			// 確かめずに年を足すと、エラーも出ないまま 3/1 に繰り上がる。
+			// 比べるのは UTC の日付。base の時間帯で比べると、夏時間が0時に始まる日を「無い日」と間違えることがある。
+			if date := time.Date(base.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC); date.Month() != t.Month() || date.Day() != t.Day() {
+				return time.Time{}, "", fmt.Errorf("date does not exist in year %d: %q", base.Year(), s)
+			}
 			t = t.AddDate(base.Year(), 0, 0)
 		}
 		return t, format, nil

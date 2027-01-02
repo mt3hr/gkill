@@ -101,7 +101,7 @@ func TestParseScheduleFieldTime(t *testing.T) {
 	// 6行を埋めずに `、` で次の記録へ移ろうとした `、` も、日付だけ入らず後ろの本文まで欄として読まれていた。
 	// 空でないのに読めない行は入力エラー（ADR-0508）。空行だけが「未設定」。
 	t.Run("読めない行は入力エラーにする", func(t *testing.T) {
-		for _, in := range []string{"not a time", "abc", "、", "，"} {
+		for _, in := range []string{"not a time", "abc", "、", "，", "2/29 10:00"} {
 			_, ok, err := parseScheduleFieldTime(in, base, scheduleFieldStart)
 			if ok {
 				t.Errorf("%q: 設定済みになってはいけない", in)
