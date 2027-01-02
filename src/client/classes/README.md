@@ -262,7 +262,7 @@ Vue 3 の Composable パターン（`use-*.ts`）でコンポーネントのロ�
 | `kyou-change-bus.ts` | 画面をまたいで変更を伝える（追加・再読込・削除・タグ追加など） |
 | `kyou-tags.ts` | 追加・編集画面で選んだタグの保存。`add_tag` が終わってから `registered_kyou` を出す（ADR-0403） |
 | `gkill-tx.ts` | 複数の書き込みを `tx_id` でまとめて `commit_tx` で確定する（ADR-0410） |
-| `kyou-calendar-model.ts` / `calendar-day-format.ts` | 件数カレンダーの「カレンダー表示」の割り付け / 月表示の日付の書式 |
+| `kyou-calendar-model.ts` / `calendar-day-format.ts` / `date-heading.ts` | 件数カレンダーの「カレンダー表示」の割り付け / 月表示の日付の書式 / カレンダーと地図で共通の、日付の見出しの書式 |
 | `kyou-content-text.ts` | 記録の本文を文字で取り出す（ReKyou・MiReKyou は参照先をたどる） |
 | `kyou-row-height.ts` | 高さが固定の一覧の行として描かれているかの判定 |
 | `parse-kyou-id-input.ts` | 欄に入れた文字（記録のページの URL でもよい）から記録の ID を取り出す |

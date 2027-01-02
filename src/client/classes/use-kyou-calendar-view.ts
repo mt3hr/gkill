@@ -4,6 +4,7 @@ import type { ComponentRef } from '@/classes/component-ref'
 import type { KyouCalendarViewProps } from '@/pages/views/kyou-calendar-view-props'
 import type { KyouCalendarViewEmits } from '@/pages/views/kyou-calendar-view-emits'
 import type { Kyou } from '@/classes/datas/kyou'
+import { DATE_HEADING_ROW_HEIGHT, format_date_heading, format_date_range_heading, format_month_heading } from '@/classes/date-heading'
 import { kyou_kind_name } from '@/classes/kyou-kind-name'
 import {
     build_calendar_items,
@@ -24,8 +25,8 @@ import {
     type KyouCalendarViewType,
 } from '@/classes/kyou-calendar-model'
 
-/** 前後・今日・月週日の切替を並べる行の高さ（px）。カレンダー本体の高さから引く */
-export const KYOU_CALENDAR_TOOLBAR_HEIGHT = 52
+/** 前後・今日・月週日の切替を並べる行と、その下の読み込み中のバー（2px）の高さ（px）。カレンダー本体の高さから引く */
+export const KYOU_CALENDAR_TOOLBAR_HEIGHT = DATE_HEADING_ROW_HEIGHT + 2
 /** 週・日表示の1時間の高さ（px）。チップを KYOU_CALENDAR_POINT_SLOTS_PER_HOUR 個積める高さにする */
 export const KYOU_CALENDAR_INTERVAL_HEIGHT = 48
 /** 週・日表示のチップ1つの高さ（px） */
@@ -76,20 +77,17 @@ export function useKyouCalendarView(options: {
     ])
 
     const title = computed(() => {
-        const pad2 = (n: number): string => ('0' + n.toString()).slice(-2)
         const d = focus_date.value
         switch (view_type.value) {
             case 'month':
-                return `${d.getFullYear()}/${pad2(d.getMonth() + 1)}`
+                return format_month_heading(d)
             case 'week': {
-                const start = range.value.start
                 const last = new Date(range.value.end.getTime() - 1)
-                const span = `${pad2(start.getMonth() + 1)}/${pad2(start.getDate())} - ${pad2(last.getMonth() + 1)}/${pad2(last.getDate())}`
                 // スマホ幅では年を省く（入れると前後・今日・月週日の切替が1行に収まらない）
-                return props.width < KYOU_CALENDAR_SMALL_WIDTH ? span : `${start.getFullYear()}/${span}`
+                return format_date_range_heading(range.value.start, last, props.width < KYOU_CALENDAR_SMALL_WIDTH)
             }
             case 'day':
-                return `${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}`
+                return format_date_heading(d)
         }
         return ''
     })

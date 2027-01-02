@@ -6,6 +6,7 @@ import { MiSortType } from '@/classes/api/find_query/mi-sort-type'
 import type { Kyou } from '@/classes/datas/kyou'
 import moment from 'moment'
 import type { ComponentRef } from '@/classes/component-ref'
+import { format_month_heading } from '@/classes/date-heading'
 import { useKyouCalendarDisplayMode } from '@/classes/use-kyou-calendar-display-mode'
 
 export function useMiKyouCountCalendar(options: {
@@ -188,7 +189,7 @@ export function useMiKyouCountCalendar(options: {
     })
 
     const calendar_year_month = computed(() => {
-        return date.value.getFullYear().toString() + "/" + ("0" + (date.value.getMonth() + 1).toString()).slice(-2)
+        return format_month_heading(date.value)
     })
 
     // ── Lifecycle ──

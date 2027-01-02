@@ -1,10 +1,10 @@
 <template>
     <div class="gps_log_map_wrap">
-        <v-sheet tile height="35" class="d-flex">
+        <v-sheet tile class="date_heading_row d-flex align-center px-1">
             <v-menu v-model="is_show_date_picker" :close-on-content-click="false" location="bottom start"
                 :z-index="3000">
                 <template v-slot:activator="{ props: dateMenuProps }">
-                    <v-btn variant="text" class="map_date map_date_button text-none" v-bind="dateMenuProps">
+                    <v-btn variant="text" class="map_date_button date_heading_button text-none" v-bind="dateMenuProps">
                         <!-- 全期間を取得している間と、位置情報が1件も無いとき。日付を選べるようにボタンは残す -->
                         <v-icon v-if="period_heading === ''">mdi-calendar</v-icon>
                         {{ period_heading }}
@@ -196,13 +196,5 @@ defineExpose({ centering })
     font-size: 12px;
     opacity: 0.7;
     padding-top: 4px;
-}
-
-/* 日付表示は日付ピッカーを開くボタン。v-btn のデフォルトの文字サイズ・高さに負けないよう2クラスで指定する */
-.v-btn.map_date_button {
-    font-size: 26px;
-    height: 35px;
-    letter-spacing: normal;
-    padding: 0 8px;
 }
 </style>

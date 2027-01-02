@@ -8,6 +8,7 @@ import type { GPSLog } from '@/classes/datas/gps-log'
 import type { GPSLogRange } from '@/classes/datas/gps-log-range'
 import { build_gps_log_condition, nearest_gps_log, split_by_ranges } from '@/classes/gps-log-condition'
 import { create_route_overlay, ROUTE_COLOR, ROUTE_WEIGHT } from '@/classes/google-map-route-overlay'
+import { format_date_range_heading } from '@/classes/date-heading'
 import { get_google_map_language, get_google_map_region } from '@/classes/google-map-locale'
 import { create_heatmap_overlay, heatmap_legend_gradient, type HeatmapOverlay } from '@/classes/google-map-heatmap-overlay'
 import type { GPSLogMapMode } from '@/classes/gps-heatmap'
@@ -157,14 +158,8 @@ export function useGpsLogMap(options: {
     // ここへ依存させると、同じ日の中で時刻だけ動かしたときに何も起きない
     // 日を選んでいる間は、選んだ日を出す（集計の期間は今日までなので、未来の日では空になる）
     const shown_period = computed(() => is_route_mode.value || props.is_day_picked ? route_period.value : heatmap.period.value)
-    const period_heading = computed(() => {
-        if (!shown_period.value) {
-            return ''
-        }
-        const start = moment(shown_period.value.start).format("YYYY-MM-DD")
-        const end = moment(shown_period.value.end).format("YYYY-MM-DD")
-        return start === end ? start : `${start} ～ ${end}`
-    })
+    const period_heading = computed(() => shown_period.value
+        ? format_date_range_heading(new Date(shown_period.value.start), new Date(shown_period.value.end)) : '')
     const date_time_str = computed(() => {
         const period = route_period.value
         if (!period) {
@@ -172,7 +167,7 @@ export function useGpsLogMap(options: {
         }
         // 年をまたぐ期間では、月日だけだといつの位置か分からない
         const is_same_year = period.start.getFullYear() === period.end.getFullYear()
-        return moment(period.start).add(slider_model.value, 'seconds').format(is_same_year ? "MM-DD HH:mm:ss" : "YYYY-MM-DD HH:mm:ss")
+        return moment(period.start).add(slider_model.value, 'seconds').format(is_same_year ? "MM/DD HH:mm:ss" : "YYYY/MM/DD HH:mm:ss")
     })
     // 日付表示をクリックして開く日付ピッカー。映す日は親の props なので、選んだ日を親へ返すだけ
     // （rykv は地図だけを切り替えて検索条件・一覧は動かさない。ダッシュボードは表示日ごと移る）

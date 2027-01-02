@@ -1,9 +1,10 @@
 import { i18n } from '@/i18n'
 import { computed, ref, watch, type Ref } from 'vue'
+import { DATE_HEADING_ROW_HEIGHT } from '@/classes/date-heading'
 import type { KyouCalendarDisplayMode } from '@/classes/kyou-calendar-model'
 
 /** 件数表示の上に出す「件数 / カレンダー」切替の行の高さ（px）。カレンダー表示の高さから引く */
-export const KYOU_COUNT_CALENDAR_MODE_ROW_HEIGHT = 44
+export const KYOU_COUNT_CALENDAR_MODE_ROW_HEIGHT = DATE_HEADING_ROW_HEIGHT
 /** PC 幅でカレンダー表示に使う幅の上限（px） */
 export const KYOU_CALENDAR_VIEW_MAX_WIDTH = 720
 

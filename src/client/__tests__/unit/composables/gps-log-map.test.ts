@@ -340,9 +340,9 @@ describe('useGpsLogMap の全期間', () => {
         const req = get_gps_log.mock.calls[0][0]
         expect(req.is_all_period).toBe(true)
         expect(req.max_points, '点の数の上限が無いと、何年分もの点で画面が止まる').toBe(GPS_ROUTE_MAX_POINTS)
-        expect(api.period_heading.value).toBe('2024-01-10 ～ 2026-06-20')
+        expect(api.period_heading.value).toBe('2024/01/10 - 2026/06/20')
         expect(api.time_slider_max.value).toBe((NEWEST.getTime() - OLDEST.getTime()) / 1000)
-        expect(api.date_time_str.value, '年をまたぐので年も出す').toBe('2024-01-10 09:00:00')
+        expect(api.date_time_str.value, '年をまたぐので年も出す').toBe('2024/01/10 09:00:00')
         expect(api.marker_options.value?.position.lat, 'つまみは最初の点の時刻にある').toBe(35)
         expect(api.polyline_options.value.path.map(point => point.lat), '古い順に線を引く').toEqual([35, 36])
         expect(api.is_loading_route.value).toBe(false)
@@ -352,17 +352,17 @@ describe('useGpsLogMap の全期間', () => {
         const { props, api } = setup_all_period(DAY_START, DAY_END)
         props.map_mode = map_mode
         await flush()
-        expect(api.period_heading.value).toBe('2026-08-03')
+        expect(api.period_heading.value).toBe('2026/08/03')
         props.end_time = new Date(2026, 7, 9, 23, 59, 59)
         await flush()
-        expect(api.period_heading.value).toBe('2026-08-03 ～ 2026-08-09')
+        expect(api.period_heading.value).toBe('2026/08/03 - 08/09')
     })
 
     it.each(['route', 'visit', 'record'])('未来の日を選んでも、表示（%s）の見出しに選んだ日を出す', async (map_mode) => {
         const { props, api } = setup_all_period(new Date(2099, 0, 10), new Date(2099, 0, 10, 23, 59, 59))
         Object.assign(props, { map_mode, is_day_picked: true })
         await flush()
-        expect(api.period_heading.value).toBe('2099-01-10')
+        expect(api.period_heading.value).toBe('2099/01/10')
     })
 
     it('日を選ぶとその日だけを取り、つまみをマーカーの時刻に合わせる', async () => {
@@ -376,9 +376,9 @@ describe('useGpsLogMap の全期間', () => {
         expect(req.is_all_period).toBe(false)
         expect(req.start_date.getTime()).toBe(DAY_START.getTime())
         expect(req.end_date.getTime()).toBe(DAY_END.getTime())
-        expect(api.period_heading.value).toBe('2026-08-03')
+        expect(api.period_heading.value).toBe('2026/08/03')
         expect(api.slider_model.value).toBe(10 * 3600)
-        expect(api.date_time_str.value).toBe('08-03 10:00:00')
+        expect(api.date_time_str.value).toBe('08/03 10:00:00')
     })
 
     it('検索で期間が決まり、マーカーの時刻がその外なら、つまみは先頭にする', async () => {
@@ -398,13 +398,13 @@ describe('useGpsLogMap の全期間', () => {
         props.end_time = DAY_END
         props.is_day_picked = true
         await flush()
-        expect(api.date_time_str.value).toBe('08-03 10:00:00')
+        expect(api.date_time_str.value).toBe('08/03 10:00:00')
 
         props.start_time = PERIOD_START
         props.end_time = PERIOD_END
         props.is_day_picked = false
         await flush()
-        expect(api.date_time_str.value, '1日の中の秒数のまま、期間の初日の時刻を指している').toBe('08-03 10:00:00')
+        expect(api.date_time_str.value, '1日の中の秒数のまま、期間の初日の時刻を指している').toBe('08/03 10:00:00')
     })
 
     it('開始だけなら今日の終わりまで、終わりだけなら最初の位置情報から', async () => {
@@ -421,7 +421,7 @@ describe('useGpsLogMap の全期間', () => {
         const req = get_gps_log.mock.calls[1][0]
         expect(req.is_all_period).toBe(false)
         expect(req.start_date.getTime()).toBe(0)
-        expect(api.period_heading.value).toBe('2024-01-10 ～ 2026-08-03')
+        expect(api.period_heading.value).toBe('2024/01/10 - 2026/08/03')
     })
 
     // 全期間の取得は時間がかかるので、待っている間に記録を押すことがある

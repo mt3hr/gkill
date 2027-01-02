@@ -2,7 +2,7 @@
     <v-sheet class="kyou_count_calendar">
         <!-- 「件数表示 / カレンダー表示」の切替は rykv の列と記録ビューだけ（enable_calendar_view）。
              切替を出す画面のデフォルトはカレンダー表示。共有ページは件数表示のまま -->
-        <div v-if="enable_calendar_view" class="kyou_count_calendar_mode_row d-flex justify-center">
+        <div v-if="enable_calendar_view" class="kyou_count_calendar_mode_row date_heading_row d-flex align-center justify-center">
             <v-btn-toggle v-model="display_mode" mandatory density="compact" variant="outlined" divided
                 color="primary">
                 <v-btn v-for="item in display_mode_items" :key="item.value" :value="item.value" size="small"
@@ -22,20 +22,20 @@
             @received_errors="(errors: Array<GkillError>) => emits('received_errors', errors)" />
 
         <div v-show="display_mode === 'count'" class="kyou_count_calendar_counts">
-            <div class="d-flex align-center justify-space-between px-4 py-2">
-                <v-btn icon @click="date = add_months(date, -1)">
+            <div class="date_heading_row d-flex align-center px-1">
+                <v-btn icon size="small" variant="text" @click="date = add_months(date, -1)">
                     <VIcon icon="mdi-chevron-left" />
                 </v-btn>
                 <v-menu v-model="is_show_date_picker" :close-on-content-click="false" location="bottom"
                     :z-index="3000">
                     <template v-slot:activator="{ props: dateMenuProps }">
-                        <v-btn variant="text" class="calendar_date calendar_date_button text-none" v-bind="dateMenuProps">
-                            {{ date.getFullYear().toString() + "/" + ("0" + (date.getMonth() + 1).toString()).slice(-2) }}
+                        <v-btn variant="text" class="calendar_date_button date_heading_button text-none" v-bind="dateMenuProps">
+                            {{ format_month_heading(date) }}
                         </v-btn>
                     </template>
                     <v-date-picker v-model="date_picker_model" />
                 </v-menu>
-                <v-btn icon @click="date = add_months(date, 1)">
+                <v-btn icon size="small" variant="text" @click="date = add_months(date, 1)">
                     <VIcon icon="mdi-chevron-right" />
                 </v-btn>
             </div>
@@ -61,6 +61,7 @@
 <script lang="ts" setup>
 import { i18n } from '@/i18n'
 import { calendar_day_format } from '@/classes/calendar-day-format'
+import { format_month_heading } from '@/classes/date-heading'
 import { VCalendar } from 'vuetify/components';
 import KyouCalendarView from './kyou-calendar-view.vue'
 import type { GkillError } from '@/classes/api/gkill-error'
@@ -118,19 +119,4 @@ const {
     width: 300px;
 }
 
-.calendar_date {
-    font-size: 26px;
-}
-
-/* 年月表示は日付ピッカーを開くボタン。v-btn のデフォルトの文字サイズ・高さに負けないよう2クラスで指定する */
-.v-btn.calendar_date_button {
-    font-size: 26px;
-    height: auto;
-    letter-spacing: normal;
-}
-
-.kyou_count_calendar_mode_row {
-    height: 44px;
-    align-items: center;
-}
 </style>

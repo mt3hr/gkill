@@ -84,6 +84,23 @@ body {
   overflow-y: hidden;
 }
 
+/* カレンダー（件数・カレンダー）と地図（経路・訪問・記録）の、日付の見出し。
+   並べて開くので、行の高さと文字をそろえる。書式は classes/date-heading.ts */
+.date_heading_row {
+  height: 44px;
+  flex: 0 0 auto;
+}
+
+/* 日付は日付ピッカーを開くボタン。v-btn のデフォルトの文字サイズ・高さに負けないよう2クラスで指定する */
+.v-btn.date_heading_button {
+  font-size: 18px;
+  height: 36px;
+  letter-spacing: normal;
+  min-width: 0;
+  flex-shrink: 1;
+  padding: 0 6px;
+}
+
 /* テーブルの隙間埋め */
 table,
 tr,

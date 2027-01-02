@@ -2,14 +2,14 @@
     <!-- 件数カレンダーの「カレンダー表示」。列の検索結果を Google カレンダー風に月・週・日で並べる。
          描き分けの規則は classes/kyou-calendar-model.ts、取得と状態は use-kyou-calendar-view.ts -->
     <div class="kyou_calendar_view" :style="{ width: `${width}px` }">
-        <div class="kyou_calendar_toolbar d-flex align-center px-1">
+        <div class="kyou_calendar_toolbar date_heading_row d-flex align-center px-1">
             <v-btn icon size="small" variant="text" @click="prev">
                 <v-icon icon="mdi-chevron-left" />
             </v-btn>
             <v-menu v-model="is_show_date_picker" :close-on-content-click="false" location="bottom"
                 :z-index="3000">
                 <template v-slot:activator="{ props: dateMenuProps }">
-                    <v-btn variant="text" class="kyou_calendar_title text-none px-1" v-bind="dateMenuProps">
+                    <v-btn variant="text" class="kyou_calendar_title date_heading_button text-none" v-bind="dateMenuProps">
                         {{ title }}
                     </v-btn>
                 </template>
@@ -158,17 +158,8 @@ const {
 
 <style scoped>
 .kyou_calendar_toolbar {
-    height: 50px;
-    gap: 2px;
     flex-wrap: nowrap;
     overflow: hidden;
-}
-
-.kyou_calendar_title {
-    font-size: 18px;
-    letter-spacing: normal;
-    min-width: 0;
-    flex-shrink: 1;
 }
 
 .kyou_calendar_view_type_select {
