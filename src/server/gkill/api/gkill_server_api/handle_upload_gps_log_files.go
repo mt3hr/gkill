@@ -1,12 +1,10 @@
 package gkill_server_api
 
 import (
-	"bufio"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -182,34 +180,30 @@ func (g *GkillServerAPI) HandleUploadGPSLogFiles(w http.ResponseWriter, r *http.
 			// index out of range panic が子goroutine内で起きて recoverMiddleware で
 			// 回収できずプロセス全体が異常終了していた（handle_upload_files.go と同じ形に揃える）。
 			parts := strings.SplitN(base64Data, ",", 2)
-			encoded := parts[len(parts)-1]
-			base64Reader := bufio.NewReader(strings.NewReader(encoded))
-			decoder := base64.NewDecoder(base64.RawStdEncoding, base64Reader)
-			base64DataBytes, err := io.ReadAll(decoder)
+			// 画面が送る形（readAsDataURL）は、大きさが3の倍数でなければ末尾に = が付く。付けない送り手のものも読めるように、取ってから読む
+			encoded := strings.TrimRight(parts[len(parts)-1], "=\r\n")
+			base64DataBytes, err := base64.RawStdEncoding.DecodeString(encoded)
 			if err != nil {
 				err := fmt.Errorf("error at load gps log file content filename = %s: %w", filename, err)
 				slog.Log(r.Context(), gkill_log.Debug, "error at load gps log file content filename", "error", fmt.Sprintf("%q", err))
-				gkillError = &message.GkillError{
-					ErrorCode:    message.ConvertGPSLogError,
+				gkillErrorCh <- &message.GkillError{
+					ErrorCode:    message.InvalidUploadGPSLogFilesRequestDataError,
 					ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_UPLOAD_GPSLOG_FILE_MESSAGE"}),
 					Cause:        err,
 				}
-				gkillErrorCh <- gkillError
 				return
 			}
 
-			var gkillError *message.GkillError
 			// gpsLogsを作る
 			gpsLogs, err := gpslogs.GPSLogFileAsGPSLogs(repDir, filename, request.ConflictBehavior, string(base64DataBytes))
 			if err != nil {
 				err := fmt.Errorf("error at gps log file as gpx file filename = %s: %w", filename, err)
 				slog.Log(r.Context(), gkill_log.Debug, "error at gps log file as gpx file filename", "error", fmt.Sprintf("%q", err))
-				gkillError = &message.GkillError{
-					ErrorCode:    message.ConvertGPSLogError,
+				gkillErrorCh <- &message.GkillError{
+					ErrorCode:    message.InvalidUploadGPSLogFilesRequestDataError,
 					ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_UPLOAD_GPSLOG_FILE_MESSAGE"}),
 					Cause:        err,
 				}
-				gkillErrorCh <- gkillError
 				return
 			}
 			gpsLogsCh <- gpsLogs

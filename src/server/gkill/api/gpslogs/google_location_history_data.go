@@ -5,6 +5,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -50,7 +51,7 @@ func GPSLogFileAsGPSLogs(repDir string, sourceFileName string, behavior req_res.
 				Latitude:    float64(location.LatitudeE7 / 10000000),
 			}
 		}
-	} else if strings.HasSuffix(sourceFileName, ".gpx") {
+	} else if strings.EqualFold(filepath.Ext(sourceFileName), ".gpx") {
 		gpxData, err := gpx.Read(reader)
 		if err != nil {
 			err = fmt.Errorf("error in reading file %s. %w", sourceFileName, err)
