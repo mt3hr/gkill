@@ -1643,9 +1643,22 @@ func (g *GkillDAOManager) SetSkipIDF(skip bool) {
 	}
 }
 
+// CloseUserRepositories は利用者の DB を閉じる。開いていなければ何もせず false を返す。
+//
+// **閉じ終えるまで initializingMutex を持ち、同じ利用者の組み立て（GetRepositories）を待たせる。** メモリ上のキャッシュ DB は
+// 利用者の ID で名前が決まり、プロセスの中で共有されるので、閉じている途中に組み立て直すと、閉じる側が、新しく組み立てた側の表を消す。
+// ロックを取る順番は GetRepositories と同じ（initializingMutex → stateMutex）。
 func (g *GkillDAOManager) CloseUserRepositories(userID string, device string) (bool, error) {
 	ctx := context.TODO()
 
+	initializingMutex, _, exist := g.lookupRepositories(userID, device)
+	if !exist {
+		return false, nil
+	}
+	initializingMutex.Lock()
+	defer initializingMutex.Unlock()
+
+	// 待っている間に、ほかの要求が閉じていることがある
 	g.stateMutex.Lock()
 	repsInDevices, exist := g.gkillRepositories[userID]
 	var repositories *reps.GkillRepositories

@@ -44,8 +44,29 @@
 - 実機で数百件の検索が**数十秒間1件も完了しない**状態を再現・観測（`d577bba7` の調査。dlv の非対話ダンプでスタックを取り、全スロットが子待ちで埋まっていることを確認した）
 - `-race` では検出されない（データ競合ではなく資源の循環待ちなので）
 
+## 追記（2027-01-02）
+
+**rep を閉じる処理（`Close`）も、`threads.Go` を使わない。** リポストとタスク化のキャッシュ rep の `Close` は、共有のロックを取ったまま
+集約の `Close` を呼び、集約は `threads.Go` で枠を待っていた。検索は枠を持ってそのロックを待つので、互いに待ち合う。
+「再読込」かサーバ設定の「適用」を検索中に押すと、`inline` フォールバックの30秒まで、全部の利用者の検索が止まった。
+
+- 集約の `Close` は全部 `closeAllReps`（`repositories.go`）を通し、先頭から順に閉じる。1つ失敗しても、`ctx` が取り消されていても、残りを閉じる
+- 止まるのは2つの集約だけだったが、15個（コード由来）を全部そろえた。「ロックを持って呼ばれるか」を型ごとに判断すると、キャッシュの作りを変えたときに見落とす
+- 新しく足した `Close` が枠を使うと、`close_reps_test.go` がソースを調べて失敗させる
+- **却下: 共有のロックを放してから下の rep を閉じる** — 閉じた rep を、ロックを待っていた検索が読む。順に閉じれば、そもそも待ち合わない
+- **却下: 枠を使わない goroutine で並列に閉じる** — SQLite のハンドルを閉じるのは短く、並列にする効果が小さい
+
+**閉じ終えるまで、同じ利用者の組み立てを待たせる。** `CloseUserRepositories` は `initializingMutex` を `GetRepositories` と同じ順番
+（`initializingMutex` → `stateMutex`）で取る。以前は、閉じている途中に届いた要求が DB を組み立て直せた。メモリ上のキャッシュ DB は利用者ごとに
+1つを共有するので、閉じる側が、新しく組み立てた側の表を消すおそれがあった。
+
+この変更の後も、閉じる前に始まった検索は、途中で DB が閉じるとエラー（ERR000410）になる。記録は消えない。検索し直せば出る。
+
 ## Related tests
 
+- `src/server/gkill/dao/reps/close_reps_test.go`
+- `src/server/gkill/dao/gkill_dao_manager_close_user_repositories_test.go`（`TestCloseUserRepositoriesDoesNotWaitForPoolSlot`）
+- `src/server/gkill/dao/gkill_dao_manager_closed_test.go`（`TestGetRepositoriesWaitsForUserRepositoriesBeingClosed`）
 - `src/server/gkill/main/common/threads/threads_test.go`
 - `src/server/gkill/dao/reps/mi_re_kyou_cached_nested_pool_test.go`
 - `src/server/gkill/dao/reps/git_commit_log_cached_nested_pool_test.go`

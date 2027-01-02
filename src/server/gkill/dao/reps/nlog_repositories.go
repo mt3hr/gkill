@@ -310,44 +310,7 @@ func (n NlogRepositories) Close(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-
-	existErr := false
-	wg := &sync.WaitGroup{}
-	errch := make(chan error, len(reps))
-	defer close(errch)
-
-	// 並列処理
-	for _, rep := range reps {
-		err := threads.Go(ctx, wg, func() {
-			// クロージャの外の err に書くと全goroutineが同じ変数を上書きし合う (go test -race で失敗する)
-			err := rep.Close(ctx)
-			if err != nil {
-				errch <- err
-				return
-			}
-		})
-		if err != nil {
-			errch <- err
-		}
-	}
-	wg.Wait()
-
-	// エラー集約
-errloop:
-	for {
-		select {
-		case e := <-errch:
-			err = errors.Join(err, fmt.Errorf("error at close: %w", e))
-			existErr = true
-		default:
-			break errloop
-		}
-	}
-	if existErr {
-		return err
-	}
-
-	return nil
+	return closeAllReps(ctx, reps)
 }
 
 func (n NlogRepositories) FindNlog(ctx context.Context, query *find.FindQuery) ([]Nlog, error) {

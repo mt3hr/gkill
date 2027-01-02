@@ -38,6 +38,21 @@ func goForRep(ctx context.Context, wg *sync.WaitGroup, rep Repository, fn func()
 	return threads.Go(ctx, wg, fn)
 }
 
+// closeAllReps は reps を先頭から順に閉じる。1つ失敗しても残りを閉じ、エラーをまとめて返す。
+//
+// **並列処理の枠（threads.Go・goForRep）を使わないこと。** キャッシュ rep の Close は、共有のロックを取ったままここへ来る。
+// 枠を待つと、枠を持ってそのロックを待つ検索と互いに待ち合い、全部の利用者の検索が30秒ほど止まる（ADR-0206）。
+// ctx が取り消されていても全部閉じる（残すと、DB が開いたままになる）。
+func closeAllReps[R interface{ Close(context.Context) error }](ctx context.Context, reps []R) error {
+	var errs []error
+	for _, rep := range reps {
+		if err := rep.Close(ctx); err != nil {
+			errs = append(errs, fmt.Errorf("error at close: %w", err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
 func (r Repositories) FindKyous(ctx context.Context, query *find.FindQuery) (map[string][]Kyou, error) {
 	return r.findKyous(ctx, query, true)
 }
@@ -253,44 +268,7 @@ func (r Repositories) Close(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-
-	existErr := false
-	wg := &sync.WaitGroup{}
-	errch := make(chan error, len(reps))
-	defer close(errch)
-
-	// 並列処理
-	for _, rep := range reps {
-		err := goForRep(ctx, wg, rep, func() {
-			// クロージャの外の err に書くと全goroutineが同じ変数を上書きし合う (go test -race で失敗する)
-			err := rep.Close(ctx)
-			if err != nil {
-				errch <- err
-				return
-			}
-		})
-		if err != nil {
-			errch <- err
-		}
-	}
-	wg.Wait()
-
-	// エラー集約
-errloop:
-	for {
-		select {
-		case e := <-errch:
-			err = errors.Join(err, fmt.Errorf("error at close: %w", e))
-			existErr = true
-		default:
-			break errloop
-		}
-	}
-	if existErr {
-		return err
-	}
-
-	return nil
+	return closeAllReps(ctx, reps)
 }
 
 func (r Repositories) GetKyou(ctx context.Context, id string, updateTime *time.Time) (*Kyou, error) {

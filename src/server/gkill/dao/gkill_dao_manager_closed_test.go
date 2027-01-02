@@ -165,6 +165,39 @@ func TestCloseWaitsForUserRepositoriesBeingClosed(t *testing.T) {
 	}
 }
 
+// 閉じ終えるまで、同じ利用者の DB を組み立て直さない。メモリ上のキャッシュ DB は利用者ごとに1つなので、
+// 先に組み立てると、閉じる側が新しい側の表を消し、検索がエラーになる。
+func TestGetRepositoriesWaitsForUserRepositoriesBeingClosed(t *testing.T) {
+	manager, watcher, userID, device, _ := setupWatchTargetRepsTest(t, true, false)
+	first, err := manager.GetRepositories(userID, device)
+	if err != nil {
+		t.Fatalf("GetRepositories failed: %v", err)
+	}
+	initializingMutex, _, _ := manager.lookupRepositories(userID, device)
+	isChecked := false
+	manager.fileRepWatchCacheUpdater = &closingFileRepWatcher{recordingFileRepWatcher: watcher, onClose: func() {}, onRemove: sync.OnceFunc(func() {
+		isChecked = true
+		if initializingMutex.TryLock() {
+			initializingMutex.Unlock()
+			t.Error("閉じている途中に、同じ利用者の DB を組み立て直せる")
+		}
+	})}
+
+	if isClosed, err := manager.CloseUserRepositories(userID, device); !isClosed || err != nil {
+		t.Errorf("CloseUserRepositories = %v, %v, want true, nil", isClosed, err)
+	}
+	if !isChecked {
+		t.Fatal("閉じている途中を確かめていない（テストの前提が崩れている）")
+	}
+	second, err := manager.GetRepositories(userID, device)
+	if err != nil || second == first {
+		t.Fatalf("閉じた後に組み立て直せない: 同じもの = %v err = %v", second == first, err)
+	}
+	if _, err := second.ReKyouReps.GetKyou(t.Context(), "not_exist_id", nil); err != nil {
+		t.Errorf("組み立て直した DB から読めない: %v", err)
+	}
+}
+
 // Close は配信を始めた通知を待たない。配信の続きは、閉じた DAO からエラーを受け取って終わる（nil を参照しない）。
 func TestNotificationBeingDeliveredSurvivesClose(t *testing.T) {
 	manager, _, userID, device, _ := setupWatchTargetRepsTest(t, true, false)

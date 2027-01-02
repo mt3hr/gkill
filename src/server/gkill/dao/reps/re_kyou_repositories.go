@@ -365,43 +365,7 @@ func (r *ReKyouRepositories) GetRepName(ctx context.Context) (string, error) {
 }
 
 func (r *ReKyouRepositories) Close(ctx context.Context) error {
-	existErr := false
-	var err error
-	wg := &sync.WaitGroup{}
-	errch := make(chan error, len(r.ReKyouRepositories))
-	defer close(errch)
-
-	// 並列処理
-	for _, rep := range r.ReKyouRepositories {
-		err := threads.Go(ctx, wg, func() {
-			err := rep.Close(ctx)
-			if err != nil {
-				errch <- err
-				return
-			}
-		})
-		if err != nil {
-			errch <- err
-		}
-	}
-	wg.Wait()
-
-	// エラー集約
-errloop:
-	for {
-		select {
-		case e := <-errch:
-			err = errors.Join(err, fmt.Errorf("error at close: %w", e))
-			existErr = true
-		default:
-			break errloop
-		}
-	}
-	if existErr {
-		return err
-	}
-
-	return nil
+	return closeAllReps(ctx, r.ReKyouRepositories)
 }
 
 func (r *ReKyouRepositories) FindReKyou(ctx context.Context, query *find.FindQuery) ([]ReKyou, error) {

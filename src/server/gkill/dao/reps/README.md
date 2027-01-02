@@ -55,6 +55,9 @@ SQLite3 をバックエンドとし、4層のアーキテクチャで構成さ�
 新しく「rep の中から全rep横断」を足すときも同じ形にすること。
 回帰テストは `re_kyou_cached_deadlock_test.go` と `git_commit_log_cached_nested_pool_test.go`。
 
+`Close` は並列にしない。集約の `Close` はどれも `closeAllReps`（`repositories.go`）で先頭から順に閉じる
+（キャッシュ rep が共有のロックを取ったまま呼ぶため。`close_reps_test.go` が検査する）。
+
 ### doc コメントの方針
 
 `*_repository.go` のインターフェースメソッド（461件）と `gkill_server_api` の `HandleXxx`（110件）は

@@ -401,43 +401,7 @@ func (m *MiReKyouRepositories) GetRepName(ctx context.Context) (string, error) {
 }
 
 func (m *MiReKyouRepositories) Close(ctx context.Context) error {
-	existErr := false
-	var err error
-	wg := &sync.WaitGroup{}
-	errch := make(chan error, len(m.MiReKyouRepositories))
-	defer close(errch)
-
-	// 並列処理
-	for _, rep := range m.MiReKyouRepositories {
-		err := threads.Go(ctx, wg, func() {
-			err := rep.Close(ctx)
-			if err != nil {
-				errch <- err
-				return
-			}
-		})
-		if err != nil {
-			errch <- err
-		}
-	}
-	wg.Wait()
-
-	// エラー集約
-errloop:
-	for {
-		select {
-		case e := <-errch:
-			err = errors.Join(err, fmt.Errorf("error at close: %w", e))
-			existErr = true
-		default:
-			break errloop
-		}
-	}
-	if existErr {
-		return err
-	}
-
-	return nil
+	return closeAllReps(ctx, m.MiReKyouRepositories)
 }
 
 func (m *MiReKyouRepositories) FindMiReKyou(ctx context.Context, query *find.FindQuery) ([]MiReKyou, error) {

@@ -22,10 +22,12 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps/rep_cache_updater"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/user_config"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
+	"github.com/mt3hr/gkill/src/server/gkill/main/common/threads"
 )
 
 // recordingFileRepWatcher は監視の付け外しを数えるだけの FileRepCacheUpdater。
@@ -205,6 +207,63 @@ func TestCloseUserRepositoriesRemovesRegisteredWatches(t *testing.T) {
 			}
 		})
 	}
+}
+
+// 並列処理の枠が1つも空いていなくても、DB を閉じ終えること。
+//
+// キャッシュ rep の Close は共有のロックを取ったまま下の rep を閉じるので、そこで枠を待つと、枠を持ってそのロックを待つ検索と
+// 互いに待ち合う。枠の待ち時間の上限（30秒）まで、全部の利用者の検索が止まっていた（ADR-0206）。
+func TestCloseUserRepositoriesDoesNotWaitForPoolSlot(t *testing.T) {
+	for _, cacheInMemory := range []bool{false, true} {
+		t.Run(fmt.Sprintf("cacheInMemory=%v", cacheInMemory), func(t *testing.T) {
+			manager, _, userID, device, _ := setupWatchTargetRepsTest(t, cacheInMemory, false)
+			if _, err := manager.GetRepositories(userID, device); err != nil {
+				t.Fatalf("GetRepositories failed: %v", err)
+			}
+			releaseAll := fillThreadPool(t)
+			closed := make(chan error, 1)
+			go func() {
+				_, err := manager.CloseUserRepositories(userID, device)
+				closed <- err
+			}()
+			select {
+			case err := <-closed:
+				releaseAll()
+				if err != nil {
+					t.Errorf("CloseUserRepositories failed: %v", err)
+				}
+			case <-time.After(5 * time.Second):
+				t.Error("閉じるときに並列処理の枠を待っている")
+				releaseAll()
+				<-closed
+			}
+		})
+	}
+}
+
+// fillThreadPool は並列処理の枠を全部使い、全部返す関数を返す。
+func fillThreadPool(t *testing.T) func() {
+	t.Helper()
+	releases := []func(){}
+	for {
+		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+		release, err := threads.Acquire(ctx)
+		cancel()
+		if err != nil {
+			break
+		}
+		releases = append(releases, release)
+	}
+	if len(releases) == 0 {
+		t.Fatal("並列処理の枠を1つも取れない")
+	}
+	releaseAll := sync.OnceFunc(func() {
+		for _, release := range releases {
+			release()
+		}
+	})
+	t.Cleanup(releaseAll)
+	return releaseAll
 }
 
 func TestGetRepositoriesFailureRemovesRegisteredWatches(t *testing.T) {
