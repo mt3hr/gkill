@@ -52,6 +52,7 @@ SQLite3 を持たず、ローカルの git リポジトリや GPX ファイル�
 | `mi_re_kyou_absent_id_test.go` | リポストタスクではない ID の履歴を聞かれたとき、元の DB を開かずに0件を返すこと（[ADR-0218](../../../../../documents/adr/0218-get-kyou-histories-via-cached-reps.md) の追記）。元の DB が、取り込んだときから変わっているとき（保存した・同期で届いた・取り込みの途中で書かれた・更新に失敗した）と、元の DB のファイルが見えないときは、今までどおり元の DB に聞くことも確かめる。同じキャッシュ表を別の rep（端末名が違う rep）が入れ替えても、答えが変わらないことも見る |
 | `mi_re_kyou_cached_nested_pool_test.go` | MiReKyou キャッシュのネスト並列プール枯渇の回帰テスト（`git_commit_log_cached_nested_pool_test.go` と同種） |
 | `close_reps_test.go` | rep を閉じる処理が並列処理の枠を使わないこと（ADR-0206 の追記）。枠が空いていなくても MiReKyou のキャッシュ rep を閉じ終えること、1つ失敗しても・待つのをやめていても残りを順に閉じること、全部の `Close` のソースの検査 |
+| `nested_lock_scan_test.go` | ロックを持ったまま、同じロックを取る自分のメソッドを呼ばないこと（ソースの検査）、閉じる処理が待っている間もタスクの rep の名前を読めること |
 | `gkill_repositories_test.go` | 最新版アドレスキャッシュの排他制御（後述）と、`GetAllRepNames` が `RepNamesProvider` の申告名を全部並べること（1リーフが複数の名前を返しても集約が詰まらない）・プラグインの返事を待つあいだ共有の処理枠を使わないこと |
 | `repositories_get_kyou_histories_cache_test.go` | `/api/get_kyou`（update_time 指定なし）の実体 `GetKyouHistoriesByRepName` の回帰。rep 名の指定が無いときは `UnWrap()` せずキャッシュ rep の `GetKyouHistories` を呼ぶこと（取り除くと leaf 数百本に毎回問い合わせて、取り直しが十数秒になる。ADR-0218）。最新版アドレス表に載っている ID では、ほかの rep で見つからなかったときだけプラグインへ聞くこと |
 | `target_resolution_memo_test.go` | ReKyou/MiReKyou ワード委譲検索のターゲット解決。実データrepへの委譲が参照先IDに絞られること（利用者の IDs とは共通部分を取る・参照先0件なら委譲しない）、ReKyou → MiReKyou の経路は絞らずメモで1回にまとめること、メモの集合を書き換えないこと（ADR-0115） |

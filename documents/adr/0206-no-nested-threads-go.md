@@ -60,11 +60,18 @@
 （`initializingMutex` → `stateMutex`）で取る。以前は、閉じている途中に届いた要求が DB を組み立て直せた。メモリ上のキャッシュ DB は利用者ごとに
 1つを共有するので、閉じる側が、新しく組み立てた側の表を消すおそれがあった。
 
+**1つの rep の中でも、ロックを持ったまま、同じロックを取る自分のメソッドを呼ばない。** タスクの rep の読み取り7か所は、読み取りロックを持ったまま
+`GetRepName` で、リポストの rep の2か所は `GetReKyousAllLatest` で、同じロックをもう一度取っていた（どちらもコード由来の件数）。その間に再読込の `Close` が
+書き込みロックを待ち始めると、どちらも永久に進まない。`initializingMutex` を持ったまま止まるので、その利用者の API も全部返らなくなる。
+`GetRepName` は作った後に変わらない名前を返すだけなので、ロックを取らない。同じ形を足すと、`nested_lock_scan_test.go` がソースを調べて失敗させる
+（型をまたぐ呼び出しと、複数の rep で共有するロックは見ない）。
+
 この変更の後も、閉じる前に始まった検索は、途中で DB が閉じるとエラー（ERR000410）になる。記録は消えない。検索し直せば出る。
 
 ## Related tests
 
 - `src/server/gkill/dao/reps/close_reps_test.go`
+- `src/server/gkill/dao/reps/nested_lock_scan_test.go`
 - `src/server/gkill/dao/gkill_dao_manager_close_user_repositories_test.go`（`TestCloseUserRepositoriesDoesNotWaitForPoolSlot`）
 - `src/server/gkill/dao/gkill_dao_manager_closed_test.go`（`TestGetRepositoriesWaitsForUserRepositoriesBeingClosed`）
 - `src/server/gkill/main/common/threads/threads_test.go`

@@ -148,8 +148,7 @@ CREATE TABLE IF NOT EXISTS "REKYOU" (
 	}, nil
 }
 func (r *reKyouRepositorySQLite3Impl) FindKyous(ctx context.Context, query *find.FindQuery) (map[string][]Kyou, error) {
-	r.m.RLock()
-	defer r.m.RUnlock()
+	// 表を読むのは GetReKyousAllLatest だけで、ロックもその中で取る。ここでも取ると、再読込の Close と互いに待ち続ける
 	var err error
 
 	matchKyous := map[string][]Kyou{}
@@ -616,8 +615,7 @@ func (r *reKyouRepositorySQLite3Impl) Close(ctx context.Context) error {
 }
 
 func (r *reKyouRepositorySQLite3Impl) FindReKyou(ctx context.Context, query *find.FindQuery) ([]ReKyou, error) {
-	r.m.RLock()
-	defer r.m.RUnlock()
+	// 表を読むのは GetReKyousAllLatest だけで、ロックもその中で取る。ここでも取ると、再読込の Close と互いに待ち続ける
 	var err error
 	matchReKyous := []ReKyou{}
 

@@ -1236,9 +1236,10 @@ func (m *miRepositorySQLite3Impl) CommitCacheRebuild() {
 	m.cacheChange.commit()
 }
 
+// GetRepName は、ファイルの名前から決まる rep の名前を返します。
+// 読み取りロックを持ったメソッドからも呼ぶので、ロックを取りません（名前は作った後に変わりません）。
+// 取ると、再読込の Close が書き込みロックを待ち始めたときに、読み取りも Close も終わらなくなります。
 func (m *miRepositorySQLite3Impl) GetRepName(ctx context.Context) (string, error) {
-	m.m.RLock()
-	defer m.m.RUnlock()
 	path, err := m.GetPath(ctx, "")
 	if err != nil {
 		err = fmt.Errorf("error at get path mi rep: %w", err)
