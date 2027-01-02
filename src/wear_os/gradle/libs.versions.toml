@@ -1,6 +1,6 @@
 [versions]
 agp = "9.5.3"
-kotlin = "2.4.10"
+kotlin = "2.5.0"
 playServicesWearable = "20.0.1"
 wearCompose = "1.6.2"
 okhttp = "5.5.1"
