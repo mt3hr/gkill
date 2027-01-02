@@ -482,6 +482,12 @@ div.v-sheet.v-picker.v-date-picker > .v-picker__header-wrapper {
   flex-basis: auto;
 }
 
+/* 左にメニューボタンが無い画面（ログイン・共有ページなど）でも、題名の位置をほかの画面とそろえる。
+   72px = ボタンの左の余白 4px + ボタン 48px + 題名の左の余白 20px（Vuetify の値） */
+.app_bar .v-toolbar__content > .v-toolbar-title:first-child {
+  margin-inline-start: 72px;
+}
+
 .gkill-floating-dialog.is-transparent {
   opacity: 0.75;
 }

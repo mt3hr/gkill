@@ -71,6 +71,11 @@ const {
 .gkill_version {
     font-size: small;
     margin-right: 15px;
+    /* 幅が足りないときは、題名より先にこちらを折り返す。min-width は、上のバーに収まる3行までに抑えるため */
+    flex-shrink: 10000;
+    min-width: 5.5em;
+    line-height: 1.1;
+    text-align: right;
 }
 
 </style>

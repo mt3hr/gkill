@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { checkGkillServer } from './check-server'
 import { E2E_USER, E2E_PASSWORD } from './e2e-credentials'
 import { openLoginPage, submitLogin } from './helpers'
@@ -96,6 +96,29 @@ test.describe('Login page', () => {
     // セッションが無ければログイン画面へ送られる
     await expect(page, 'セッション無しでも認証必要ページに留まっている')
       .toHaveURL(/\/(\?.*)?$/, { timeout: 30000 })
+  })
+
+  test('ログイン・初回登録・パスワード設定の題名は、さいはてと同じ位置から始まる', async ({ page, browser }) => {
+    const title_left = async (target: Page) => {
+      const title = target.locator('.app_bar .v-toolbar-title')
+      await expect(title, 'アプリバーの題名が出ない').toBeVisible({ timeout: 30000 })
+      return title.evaluate((element) => element.getBoundingClientRect().left)
+    }
+
+    // さいはてはログインが要る。ログインの回数には制限があるので、auth.setup.ts が保存したセッションで開く
+    const logged_in_context = await browser.newContext({ storageState: test.info().project.use.storageState })
+    const saihate_page = await logged_in_context.newPage()
+    await saihate_page.goto('/saihate', { waitUntil: 'domcontentloaded' })
+    const saihate_left = await title_left(saihate_page)
+    await expect(saihate_page, 'さいはてを開けていない').toHaveURL(/\/saihate/)
+    await logged_in_context.close()
+
+    await openLoginPage(page)
+    expect(await title_left(page), 'ログイン画面の題名の位置が違う').toBe(saihate_left)
+    await page.goto('/register_first_account', { waitUntil: 'domcontentloaded' })
+    expect(await title_left(page), '初回登録の題名の位置が違う').toBe(saihate_left)
+    await page.goto('/set_new_password', { waitUntil: 'domcontentloaded' })
+    expect(await title_left(page), 'パスワード設定の題名の位置が違う').toBe(saihate_left)
   })
 
   test('login page user input field accepts Japanese characters', async ({ page }) => {
