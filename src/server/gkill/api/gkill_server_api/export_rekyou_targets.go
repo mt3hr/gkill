@@ -61,6 +61,9 @@ func (g *GkillServerAPI) collectExportReKyouTargets(
 		// （非 nil の空配列にすると 0 件指定になって1件も返らない）
 		targetOpts := *opts
 		targetOpts.FindQuery = &find.FindQuery{IDs: ids}
+		// 付ける打刻は探さない。ID だけの条件で見つかるのは参照先の打刻そのものだけで、付けると、タグの条件に
+		// 合わなくても、ほかの記録に「実行中」と表示される（ADR-0727）
+		targetOpts.IncludeTimeIss = false
 
 		bundle, gkillErr := g.collectKyouBundle(ctx, &targetOpts)
 		if gkillErr != nil {

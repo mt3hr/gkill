@@ -10,6 +10,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api"
@@ -387,89 +389,110 @@ func (g *GkillServerAPI) collectAttachedDatas(ctx context.Context, opts *kyouBun
 	return nil
 }
 
-// collectAttachedTimeIss は「その記録の時刻に実行中だった打刻」を集める。
+// collectAttachedTimeIss は「一覧の記録の時刻に実行中だった打刻」を集める。
 //
 // 期間に重なる打刻のほか、期間の両端で実行中だったものを PlayingTime で引く
 // （開始が期間より前の打刻は期間の検索では出てこない）。
+//
+// **渡すのは、条件のタグに合い、一覧の記録のどれかと時刻が重なる打刻だけ。** 共有の応答は共有 ID を知っていれば
+// 誰でも読めるので、画面に出ない打刻の題名が混ざるだけでも漏れになる（ADR-0727）。
 func (g *GkillServerAPI) collectAttachedTimeIss(ctx context.Context, opts *kyouBundleOptions, repositories *reps.GkillRepositories, findQuery *find.FindQuery, bundle *kyouBundle) *message.GkillError {
-	userID := opts.UserID
-	device := opts.Device
-	localeName := opts.LocaleName
+	fail := func(err error) *message.GkillError {
+		err = fmt.Errorf("error at find attached timeis user id = %s device = %s: %w", opts.UserID, opts.Device, err)
+		return bundleError(ctx, opts.LocaleName, message.FindKyousShareKyouError,
+			"FAILED_GET_TIMEIS_MESSAGE", "error at find attached timeis", err)
+	}
+	if len(bundle.Kyous) == 0 {
+		return nil
+	}
 
-	attachedTimeIsKyousMap := map[string]reps.Kyou{}
-	attachedTimeIssMap := map[string]reps.TimeIs{}
-	queries := []find.FindQuery{}
+	timeisKyous := map[string]reps.Kyou{}
+	// findTimeIsKyous は、見つけた打刻を timeisKyous に足して、その ID を返す
+	findTimeIsKyous := func(query find.FindQuery) (map[string]struct{}, error) {
+		findFilter := &api.FindFilter{}
+		kyous, _, err := findFilter.FindKyous(ctx, opts.UserID, opts.Device, g.GkillDAOManager, &query)
+		if err != nil {
+			return nil, err
+		}
+		ids := make(map[string]struct{}, len(kyous))
+		for _, kyou := range kyous {
+			ids[kyou.ID] = struct{}{}
+			if existKyou, exist := timeisKyous[kyou.ID]; !exist || kyou.UpdateTime.After(existKyou.UpdateTime) {
+				timeisKyous[kyou.ID] = kyou
+			}
+		}
+		return ids, nil
+	}
 
-	timeisQueryValue := *findQuery
-	timeisQuery := timeisQueryValue
+	timeisQuery := *findQuery
 	timeisQuery.RepTypes = []string{"timeis"}
 	timeisQuery.OnlyLatestData = true
 	// 集めるのは「記録の時刻に実行中だった打刻」で、検索文に近い打刻ではない
 	timeisQuery.ClearResultOptions()
-	queries = append(queries, timeisQuery)
+	matchedIDs, err := findTimeIsKyous(timeisQuery)
+	if err != nil {
+		return fail(err)
+	}
 
+	playingIDs := map[string]struct{}{}
 	for _, boundary := range timeisQuery.CalendarBoundaries() {
-		queries = append(queries, find.FindQuery{PlayingTime: &boundary})
-	}
-
-	for _, query := range queries {
-		findFilter := &api.FindFilter{}
-		matchPlayingKyous, _, err := findFilter.FindKyous(ctx, userID, device, g.GkillDAOManager, &query)
+		ids, err := findTimeIsKyous(find.FindQuery{PlayingTime: &boundary})
 		if err != nil {
-			err = fmt.Errorf("error at find timeis kyous user id = %s device = %s: %w", userID, device, err)
-			return bundleError(ctx, localeName, message.FindKyousShareKyouError,
-				"FAILED_GET_TIMEIS_MESSAGE", "error at find timeis kyous user id", err)
+			return fail(err)
 		}
-		for _, timeisKyou := range matchPlayingKyous {
-			if existKyou, exist := attachedTimeIsKyousMap[timeisKyou.ID]; exist {
-				if timeisKyou.UpdateTime.After(existKyou.UpdateTime) {
-					attachedTimeIsKyousMap[timeisKyou.ID] = timeisKyou
-				}
-			} else {
-				attachedTimeIsKyousMap[timeisKyou.ID] = timeisKyou
-			}
-		}
-
-		if len(attachedTimeIsKyousMap) != 0 {
-			timeisInstanceQuery := query
-			if query.HasCombination() {
-				// 組み合わせた条件を見るのは FindFilter だけ。そのまま渡すと、条件に合わない打刻まで返る
-				timeisInstanceQuery = find.FindQuery{IDs: []string{}, OnlyLatestData: true}
-				for _, timeisKyou := range matchPlayingKyous {
-					timeisInstanceQuery.IDs = append(timeisInstanceQuery.IDs, timeisKyou.ID)
-				}
-			}
-			playingTimeIss, err := repositories.TimeIsReps.FindTimeIs(ctx, &timeisInstanceQuery)
-			if err != nil {
-				err = fmt.Errorf("error at find playing timeis user id = %s device = %s: %w", userID, device, err)
-				return bundleError(ctx, localeName, message.FindKyousShareKyouError,
-					"FAILED_GET_TIMEIS_MESSAGE", "error at find playing timeis user id", err)
-			}
-			// 削除済みは Kyou 検索と同じ規則で除外する(ADR-0612)。ここは FindFilter を
-			// 通らない直接の呼び出しなので、除外しないと「終了していない削除済みの打刻」が
-			// 開始以降のすべての記録に *実行中* として永久に付き続ける。
-			for _, timeis := range livePlayingTimeIsCandidates(playingTimeIss) {
-				// 同じIDのバージョンが複数来たら新しいほうを採る。
-				// 以前は先に無条件で代入していたため、直後の比較が必ず自分自身との
-				// 比較になり(else も到達不能で)、バージョンの選択が働いていなかった。
-				existTimeIs, exist := attachedTimeIssMap[timeis.ID]
-				if !exist || timeis.UpdateTime.After(existTimeIs.UpdateTime) {
-					attachedTimeIssMap[timeis.ID] = timeis
-				}
-			}
+		maps.Copy(playingIDs, ids)
+	}
+	maps.DeleteFunc(playingIDs, func(id string, _ struct{}) bool {
+		_, isMatched := matchedIDs[id]
+		return isMatched
+	})
+	if len(timeisKyous) == 0 {
+		return nil
+	}
+	canAttach := api.PlayingTimeIsFilter(func(string, time.Time) bool { return false })
+	if len(playingIDs) != 0 {
+		canAttach, err = (&api.FindFilter{}).NewPlayingTimeIsFilter(ctx, opts.UserID, opts.Device, g.GkillDAOManager, findQuery, slices.Collect(maps.Keys(playingIDs)))
+		if err != nil {
+			return fail(err)
 		}
 	}
 
-	// **積むのはクエリのループを抜けてから。** 中で積むと、期間の両端ぶんも合わせて
-	// クエリが3本走るので、同じ打刻が最大3回返る（map には1件しか入っていないのに、
-	// ループを回るたび map 全体を積み直していた）
-	for _, kyou := range attachedTimeIsKyousMap {
-		bundle.AttachedTimeIsKyous = append(bundle.AttachedTimeIsKyous, kyou)
+	// 打刻の本体は、**見つけた打刻の ID だけ**で引く。検索条件をそのまま渡すと、FindTimeIs はタグや組み合わせを
+	// 見ないので、条件に合わない打刻まで返る
+	timeiss, err := repositories.TimeIsReps.FindTimeIs(ctx, &find.FindQuery{IDs: slices.Collect(maps.Keys(timeisKyous)), OnlyLatestData: true})
+	if err != nil {
+		return fail(err)
 	}
-	for _, timeis := range attachedTimeIssMap {
+	relatedTimes := make([]time.Time, 0, len(bundle.Kyous))
+	for _, kyou := range bundle.Kyous {
+		relatedTimes = append(relatedTimes, kyou.RelatedTime)
+	}
+	slices.SortFunc(relatedTimes, time.Time.Compare)
+
+	latest := map[string]reps.TimeIs{}
+	// 削除済みは Kyou 検索と同じ規則で除外する(ADR-0612)。ここは FindFilter を
+	// 通らない直接の呼び出しなので、除外しないと「終了していない削除済みの打刻」が
+	// 開始以降のすべての記録に *実行中* として永久に付き続ける。
+	for _, timeis := range livePlayingTimeIsCandidates(timeiss) {
+		_, isMatched := matchedIDs[timeis.ID]
+		// 始まりより後の記録を、古い順に見る
+		i, _ := slices.BinarySearchFunc(relatedTimes, timeis.StartTime, time.Time.Compare)
+		isAttached := false
+		for ; i < len(relatedTimes) && !isAttached && timeIsCoversMoment(timeis, relatedTimes[i]); i++ {
+			isAttached = isMatched || canAttach(timeis.ID, relatedTimes[i])
+		}
+		if !isAttached {
+			continue
+		}
+		if exist, ok := latest[timeis.ID]; !ok || timeis.UpdateTime.After(exist.UpdateTime) {
+			latest[timeis.ID] = timeis
+		}
+	}
+	// 画面は、打刻の記録（Kyou）と本体の両方がそろったものだけを出す
+	for id, timeis := range latest {
+		bundle.AttachedTimeIsKyous = append(bundle.AttachedTimeIsKyous, timeisKyous[id])
 		bundle.AttachedTimeIss = append(bundle.AttachedTimeIss, timeis)
 	}
-
 	return nil
 }
 

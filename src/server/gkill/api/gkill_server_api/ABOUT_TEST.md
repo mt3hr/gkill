@@ -65,6 +65,7 @@ Go `testing` パッケージ
 | `attached_timeis_overlap_test.go` | 記録に付く「その時刻に動いていた打刻」（ADR-0131。キャッシュON/OFF）。MCP の記録取得を新しい順・古い順、1件ずつ・まとめて取っても同じ打刻が付くこと、開始と終了の時刻ちょうどを含むこと、終了していない打刻、関連する記録でも件数が同じこと |
 | `get_gps_log_all_period_test.go` | `/api/get_gps_log` の `is_all_period`（日付を見ずに全部返す）と `max_points`（両端を残して減らす）。どちらも省略したら日付の範囲の点をそのまま返すこと（ADR-0433） |
 | `get_gps_log_find_query_test.go` | 位置情報を検索条件で絞ること（ADR-0436）。`/api/get_gps_log` の `find_query`（状況・時間帯・曜日・場所・組み合わせと Not。点から決められない条件では除かない）、続けて合った範囲 `matched_ranges`、`ignores_calendar`、不正な条件のエラー、省略したときは今までどおりの応答。共有ページと HTML 出力で、条件の外の点を渡さないこと、判定を作れなければエラーにすること |
+| `shared_attached_timeis_scope_test.go` | 共有ページと HTML 出力に付ける打刻の範囲（ADR-0727）。選んでいないタグ・非表示のタグの付いた打刻と、一覧のどの記録とも時刻が重ならない打刻の題名が、応答のどこにも入らないこと。組み合わせ・期間のある Not・期間ごとに違うタグでも同じこと。リポストの参照先の打刻を、ほかの記録に付けないこと |
 | `handle_upload_gps_log_files_test.go` | `/api/upload_gpslog_files`。base64 の末尾の `=` が0・1・2個のどれでも、`=` を付けない形でも、拡張子が大文字でも取り込めること、読めないファイルを 400（ERR000149）で断ること |
 | `get_kyous_map_filter_test.go` | 地図条件（`map_latitude` / `map_longitude` / `map_radius`）の結果を実際の GPX フォルダの rep で固定する（キャッシュON/OFF）。期間あり・開始だけ・期間なし（GPX を全部読む）で同じ記録が残り、半径0は絞り込まない。GPS を本検索と並行に読む変更（ADR-0117）で結果が変わらないことの基準 |
 | `get_kyous_period_of_time_test.go` | 時間帯フィルタの狭い範囲（09:00〜10:00）。「その日の何秒目か」の指定（MCPの仕様）と epoch の指定（Webの仕様）が同じ結果になること、SQL 経路と Go 経路（`--cache_in_memory` の ON/OFF）で結果が一致すること |

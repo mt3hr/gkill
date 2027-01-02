@@ -17,7 +17,7 @@ Module: `github.com/mt3hr/gkill/src/server` (Go 1.26.12)
 Key packages:
 
 - `gkill/api/` — Shared infrastructure: `embed.go` (`//go:embed` serves Vue SPA at `/`), `version.go`, `gkill_version_data.go`, `find_filter.go`, `find_filter_helpers.go`, `tag_name_matcher.go`, `tag_collection_plan.go`, `find_kyou_context.go`
-- `gkill/api/gkill_server_api/` — HTTP API handlers (144 files incl. tests, 1 handler per file). `GkillServerAPI` struct with `serve.go`, `close.go`, route definitions in `gkill_server_api_address.go`. Auth middleware (`auth.go`, `auth_context.go`, `auth_middleware.go`) extracts session→account→device→repositories via `AuthContext`, `authMiddleware`, `authWithReposMiddleware`. Handler registration uses wrapper functions: `wrapNoAuth` (no session), `wrapAuth` (session + account), `wrapAuthRepos` (session + account + device + repositories). Utility files: `filter_local_only.go`, `utils.go`, `web_push.go`. ZIP browsing: `handle_browse_zip_contents.go` (path traversal prevention, Shift_JIS→UTF-8, singleflight dedup).
+- `gkill/api/gkill_server_api/` — HTTP API handlers (145 files incl. tests, 1 handler per file). `GkillServerAPI` struct with `serve.go`, `close.go`, route definitions in `gkill_server_api_address.go`. Auth middleware (`auth.go`, `auth_context.go`, `auth_middleware.go`) extracts session→account→device→repositories via `AuthContext`, `authMiddleware`, `authWithReposMiddleware`. Handler registration uses wrapper functions: `wrapNoAuth` (no session), `wrapAuth` (session + account), `wrapAuthRepos` (session + account + device + repositories). Utility files: `filter_local_only.go`, `utils.go`, `web_push.go`. ZIP browsing: `handle_browse_zip_contents.go` (path traversal prevention, Shift_JIS→UTF-8, singleflight dedup).
 - `gkill/api/req_res/` — Request/response structs for every endpoint (230 files)
 - `gkill/usecase/` — HTTP-independent business logic (20 files). Extracted from handlers to enable reuse without HTTP context. Functions operate on DAO/repository types directly.
 - `gkill/dao/` — Data access layer with `GkillDAOManager` managing SQLite3 databases
@@ -69,7 +69,7 @@ Key packages:
 - 組み合わせの無い検索の処理（`findOneCondition`）を直せば、組み合わせにも効く。合わせる側に、同じ絞り込みを書かない
 - `Not` の条件は、ほかの条件が済んでから、残った記録から除く（`exclude`）。先に検索すると、全部の記録を読む。除く側の意味検索は、件数の指定が範囲で変わるので ID で狭めない
 - 打刻は行（開始・終了）ごと、ほかは記録ごとに合わせる。近さは条件ごとの高いほうで、近さの無い記録（`noSemanticScore`）は必ず後ろ
-- **共有に付ける打刻は組み合わせを残したまま探し、位置情報は必ず `NewPositionFilter` を通す。** 外側の期間だけを見ると「全期間」になり、共有した相手に条件の外のものまで渡る。HTML 出力に残す名前も、中の条件から集める（`exportNamesInCombination`）。共有の条件を保存する入口は `ReleaseAllSelectedInNot` を通す（通さないと、後からタグや rep が増えたときに、Not で除いた位置が渡り始める）
+- **共有に付ける打刻は組み合わせを残したまま探し、本体は見つけた ID だけで引き（`FindTimeIs` はタグを見ない）、一覧の記録と時刻が重なるものだけを渡す。期間の前から続く打刻は `NewPlayingTimeIsFilter` で選ぶ（[ADR-0727](../../../documents/adr/0727-attached-timeis-only-what-the-page-shows.md)）。位置情報は必ず `NewPositionFilter` を通す。** 外側の期間だけを見ると「全期間」になり、共有した相手に条件の外のものまで渡る。HTML 出力に残す名前も、中の条件から集める（`exportNamesInCombination`）。共有の条件を保存する入口は `ReleaseAllSelectedInNot` を通す（通さないと、後からタグや rep が増えたときに、Not で除いた位置が渡り始める）
 - rep とプラグインへ渡す条件には `And` / `Or` を残さない
 - 守るテスト: `get_kyous_combination_test.go`・`semantic_search/combine_test.go`・`export_config_struct_test.go`
 
@@ -412,5 +412,6 @@ Web クライアント側は生成せず、`gkill-api.test.ts`「endpoint addres
 - [ADR-0718 認証のセッションとアカウントの引き当ては、DB が変わるまで覚えて使い回す](../../../documents/adr/0718-remember-session-lookups-until-auth-dbs-change.md)
 - [ADR-0725 初回登録のリセットトークンが期限切れなら、同じ端末からトップを開いたときに出し直す](../../../documents/adr/0725-renew-expired-first-registration-token-on-open.md)
 - [ADR-0726 「ローカルアクセスのみ許可」の値は、サーバ設定の DB が変わるまで覚えて使い回す](../../../documents/adr/0726-remember-local-only-setting-until-server-config-changes.md)
+- [ADR-0727 共有と HTML 出力に付ける打刻は、条件のタグに合い、一覧の記録と時刻が重なるものだけにする](../../../documents/adr/0727-attached-timeis-only-what-the-page-shows.md)
 - [ADR-0710 `errors` / `messages` は成功時も `[]`、`error_kind` と `reason` を載せる](../../../documents/adr/0710-error-kind-and-reason-on-the-wire.md)
 - [ADR-0711 利用者の HTML ファイルは opaque origin のままスクリプトだけ許す](../../../documents/adr/0711-user-html-runs-scripts-in-opaque-origin.md)

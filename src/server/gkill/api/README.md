@@ -14,6 +14,7 @@ api/
 ├── find_filter.go               # 検索フィルタロジック
 ├── find_filter_helpers.go       # 検索フィルタヘルパー
 ├── find_filter_position.go      # 位置情報の点を検索条件で絞る（地図・共有・HTML 出力）
+├── find_filter_playing_timeis.go # 期間の前から続く打刻を、共有・HTML 出力で付けてよいかの判定
 ├── share_find_query.go          # 共有の条件を保存する前の書き換え（Not の中の「全部」を外す）
 ├── find_kyou_context.go         # Kyou 検索コンテキスト
 ├── tag_name_matcher.go          # タグ名の比較（名前の数によらない手間で判定する）
@@ -24,7 +25,7 @@ api/
 ├── gkill_version_data.go        # バージョンデータ構造体
 ├── version.go                   # バージョン情報
 ├── *_test.go                    # 検索フィルタ・rep名絞り込みなどのテスト（23ファイル）
-├── gkill_server_api/            # HTTP ハンドラ（261ファイル）
+├── gkill_server_api/            # HTTP ハンドラ（264ファイル）
 │   ├── gkill_server_api.go      # GkillServerAPI 構造体定義
 │   ├── gkill_server_api_address.go # エンドポイントアドレス定義
 │   ├── serve.go                 # gorilla/mux ルーター設定・ルート表 apiRoutes() の全108ルートを登録
@@ -37,7 +38,7 @@ api/
 │   ├── web_push.go              # Web Push 通知
 │   ├── gkill_server_api_access_log.go # アクセスログ
 │   ├── gkill_server_api_rate_limit.go # レートリミット
-│   └── handle_*.go              # 各エンドポイントのハンドラ（144ファイル。うちテスト32）
+│   └── handle_*.go              # 各エンドポイントのハンドラ（145ファイル。うちテスト33）
 ├── find/                        # 検索クエリ型定義
 ├── find_word/                   # ワード検索の Go 側判定（本体とプラグイン SDK が共用。標準ライブラリのみ）
 ├── gkill_plugin/                # プラグイン通信プロトコル型
@@ -51,7 +52,7 @@ api/
 └── embed/                       # ビルド生成物（.gitignore 対象）
 ```
 
-## api/ ルートレベルファイル（35ファイル）
+## api/ ルートレベルファイル（38ファイル）
 
 | ファイル | 役割 |
 |---------|------|
@@ -70,12 +71,12 @@ api/
 
 ## サブディレクトリ
 
-### `gkill_server_api/`（261ファイル）— HTTP ハンドラ
+### `gkill_server_api/`（264ファイル）— HTTP ハンドラ
 
 詳細は [gkill_server_api/README.md](gkill_server_api/README.md) を参照。
 
 `GkillServerAPI` 構造体に全ハンドラメソッドを集約。gorilla/mux で全111エンドポイントを登録する。
-handle_*.go は144ファイル（実装112 + テスト32）で、1ハンドラ1ファイルとして分割されている。
+handle_*.go は145ファイル（実装112 + テスト33）で、1ハンドラ1ファイルとして分割されている。
 ビジネスロジックは `usecase/` 層に委譲し、ハンドラは HTTP リクエスト/レスポンスの変換に専念する。
 
 ### `find/`（16ファイル）— 検索クエリ型定義
