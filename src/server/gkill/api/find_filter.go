@@ -1907,13 +1907,16 @@ func (f *FindFilter) findTimeIs(ctx context.Context, findCtx *FindKyouContext) (
 }
 
 // timeIsSearchPeriod は、打刻を探す期間（両端を含む）を返す。決めていない側は、どの打刻も外れない時刻にする。
+//
+// 記録の期間は秒の単位で比べるので、ここでも開始の秒の始めから、終了の秒の終わりまでに広げる。
+// 広げないと、開始に1秒未満の端数があるとき、同じ秒に終わった打刻が外れる（キャッシュの表の時刻は秒に切り捨ててある）。
 func timeIsSearchPeriod(query *find.FindQuery) (from time.Time, to time.Time) {
 	to = time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)
 	if query.CalendarStartTime != nil {
-		from = *query.CalendarStartTime
+		from = query.CalendarStartTime.Truncate(time.Second)
 	}
 	if query.CalendarEndTime != nil {
-		to = *query.CalendarEndTime
+		to = query.CalendarEndTime.Truncate(time.Second).Add(time.Second - time.Nanosecond)
 	}
 	return from, to
 }

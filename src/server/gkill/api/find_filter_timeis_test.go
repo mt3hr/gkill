@@ -430,6 +430,8 @@ func TestFindTimeIs_SelectsEveryTimeIsOverlappingPeriod(t *testing.T) {
 		want  []string
 	}{
 		{"語", find.FindQuery{TimeIsWords: []string{"旅行"}, CalendarStartTime: end(10), CalendarEndTime: end(12)}, trips},
+		{"始まりに1秒未満の端数がある期間", find.FindQuery{TimeIsWords: []string{"旅行"}, CalendarStartTime: new(at(10).Add(500 * time.Millisecond)), CalendarEndTime: end(12)}, trips},
+		{"始まりに1秒未満の端数がある期間（語なし）", find.FindQuery{TimeIsWords: []string{}, CalendarStartTime: new(at(10).Add(500 * time.Millisecond)), CalendarEndTime: end(12)}, slices.Concat(trips, []string{"ほかの語"})},
 		{"語なし", find.FindQuery{TimeIsWords: []string{}, CalendarStartTime: end(10), CalendarEndTime: end(12)}, slices.Concat(trips, []string{"ほかの語"})},
 		{"除外語だけ", find.FindQuery{TimeIsNotWords: []string{"旅行"}, CalendarStartTime: end(10), CalendarEndTime: end(12)}, []string{"ほかの語"}},
 		{"付いたテキストで当たった打刻", find.FindQuery{TimeIsWords: []string{"友人A"}, CalendarStartTime: end(10), CalendarEndTime: end(12)}, []string{"前から後まで"}},
@@ -458,5 +460,18 @@ func TestFindTimeIs_SelectsEveryTimeIsOverlappingPeriod(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// 期間は秒の単位で見る。終わりの秒の途中に始まった打刻も、終わりの時刻に始まったものとして含める。
+func TestTimeIsSearchPeriodCoversWholeSeconds(t *testing.T) {
+	second := time.Date(2026, 9, 10, 12, 0, 0, 0, time.Local)
+	middle := second.Add(500 * time.Millisecond)
+	from, to := timeIsSearchPeriod(&find.FindQuery{CalendarStartTime: &middle, CalendarEndTime: &second})
+	if !from.Equal(second) {
+		t.Errorf("始まり = %v, want %v", from, second)
+	}
+	if to.Before(middle) || !to.Before(second.Add(time.Second)) {
+		t.Errorf("終わり = %v, want %v の秒の終わり", to, second)
 	}
 }
