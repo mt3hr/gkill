@@ -261,11 +261,48 @@ func (g *GkillRepositories) WriteThroughMiReKyouCache(ctx context.Context, mirek
 // **他の12メソッドと違い、ここではRepNameを書き込み先repで上書きしない。**
 // handle_upload_files.goがrequest.TargetRepNameでリクエストごとに書き込み先repを選ぶので、
 // g.WriteIDFKyouRepとは別のrepになりうる。呼び出し側が既に正しい値を入れている。
+// ContentPathが空なら、ここで補う（cachedIDFContentPath）。
 func (g *GkillRepositories) WriteThroughIDFKyouCache(ctx context.Context, idfKyou IDFKyou) error {
 	if g.CachedReps.IDFKyou == nil {
 		return nil
 	}
+	if idfKyou.ContentPath == "" {
+		contentPath, err := g.cachedIDFContentPath(ctx, idfKyou)
+		if err != nil || contentPath == "" {
+			// 実DBへの書き込みは済んでいるので失敗にしない（次の UpdateCache で直る）
+			slog.Log(ctx, gkill_log.Warn, "content path of idf kyou is unknown at write through cache", "id", fmt.Sprintf("%q", idfKyou.ID), "error", fmt.Sprintf("%q", fmt.Sprint(err)))
+		}
+		idfKyou.ContentPath = contentPath
+	}
 	return g.CachedReps.IDFKyou.AddIDFKyouInfo(ctx, idfKyou)
+}
+
+// cachedIDFContentPathは、同じ記録のほかのバージョンからファイルのパスを取ります。無ければ空文字を返します。
+//
+// ContentPathはjson:"-"で、一時テーブルにも列が無い。要求から来た記録も、commit_txで確定した記録も空になっている。
+// 実DBの読み取りではrepが組み立てるが、キャッシュrepには渡した値がそのまま入る。空の行は検索で読み飛ばされ、
+// FindIDFKyouは1行でもあると全体をエラーにする（意味検索・共有ページ）。documents/adr/0209-write-through-normalizes-rep-name.md
+func (g *GkillRepositories) cachedIDFContentPath(ctx context.Context, idfKyou IDFKyou) (string, error) {
+	histories, err := g.CachedReps.IDFKyou.GetIDFKyouHistories(ctx, idfKyou.ID)
+	if err != nil {
+		return "", fmt.Errorf("error at get idf kyou histories id = %s: %w", idfKyou.ID, err)
+	}
+	// 同じファイル名のバージョンを先に見て、その中で新しいものを選ぶ（履歴の並び順は決まっていない）
+	var best *IDFKyou
+	for i, history := range histories {
+		if history.ContentPath == "" {
+			continue
+		}
+		isSameFile := history.TargetFile == idfKyou.TargetFile
+		if best == nil || (isSameFile && best.TargetFile != idfKyou.TargetFile) ||
+			(isSameFile == (best.TargetFile == idfKyou.TargetFile) && history.UpdateTime.After(best.UpdateTime)) {
+			best = &histories[i]
+		}
+	}
+	if best == nil {
+		return "", nil
+	}
+	return best.ContentPath, nil
 }
 
 // WriteThroughKCCacheは書き込み済みのKCをキャッシュrepにも反映します。

@@ -22,6 +22,8 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/share_kyou_info"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 	"github.com/mt3hr/gkill/src/server/gkill/mcp"
 )
@@ -317,6 +319,108 @@ func TestSemanticFiles(t *testing.T) {
 		if code := s.post("/api/add_semantic_files", map[string]any{"session_id": s.sessionID, "files": []any{bad}}, &added); code != http.StatusBadRequest {
 			t.Errorf("%s: status = %d, want 400", name, code)
 		}
+	}
+}
+
+// updateFileRecord は、画面と同じように、最新のバージョンを取って書き換えて送り直す。
+// inTx なら、編集の画面と同じくトランザクションで保存する（MCP の更新と復元は、トランザクションを使わない）。
+func (s semanticTestServer) updateFileRecord(id string, inTx bool, updateTime time.Time, edit func(*reps.IDFKyou)) {
+	s.t.Helper()
+	got := req_res.GetIDFKyouResponse{}
+	s.postOK("/api/get_idf_kyou", map[string]any{"id": id}, &got)
+	if len(got.IDFKyouHistories) == 0 {
+		s.t.Fatal("ファイルの記録の履歴が無い")
+	}
+	current := got.IDFKyouHistories[0]
+	edit(&current)
+	current.UpdateTime, current.UpdateApp = updateTime, "test"
+	request := map[string]any{"idf_kyou": current}
+	if inTx {
+		request["tx_id"] = "tx-" + id
+	}
+	s.postOK("/api/update_idf_kyou", request, &req_res.UpdateIDFKyouResponse{})
+	if inTx {
+		s.postOK("/api/commit_tx", map[string]any{"tx_id": request["tx_id"]}, &req_res.CommitTxResponse{})
+	}
+}
+
+// TestFileRecordStaysReadableAfterTransaction は、トランザクションで確定したファイルの記録（編集の画面・連鎖削除）が、
+// キャッシュの作り直しを待たずに、どこからも読めることを見る。一時テーブルはファイルのパスを持たないので、
+// 補わずにキャッシュへ書くと、その記録が検索から消え、全部のファイルを読む処理（意味検索・共有）はエラーになる。
+func TestFileRecordStaysReadableAfterTransaction(t *testing.T) {
+	for _, cacheInMemory := range []bool{false, true} {
+		run := func(name string, test func(t *testing.T, s semanticTestServer, id string, now time.Time)) {
+			t.Run(fmt.Sprintf("cache_in_memory=%v/%s", cacheInMemory, name), func(t *testing.T) {
+				if cacheInMemory {
+					useCacheInMemory(t)
+				}
+				s := newSemanticTestServer(t, true)
+				id := s.upload("report.txt", []byte("first"))
+				s.upload("other.txt", []byte("second"))
+				test(t, s, id, time.Now().Truncate(time.Second))
+			})
+		}
+		assertPendingFiles := func(t *testing.T, s semanticTestServer, want int) {
+			t.Helper()
+			if pending := s.pendingFiles(map[string]any{"kind": "document"}); pending.TotalCount != want {
+				t.Errorf("意味検索で調べるファイル = %d 件, want %d 件", pending.TotalCount, want)
+			}
+			s.postOK("/api/get_semantic_pending_texts", map[string]any{"model_version": tinySemanticModelVersion, "remove_unused": true}, &req_res.GetSemanticPendingTextsResponse{})
+		}
+
+		run("編集", func(t *testing.T, s semanticTestServer, id string, now time.Time) {
+			relatedTime := semanticTestNow.AddDate(0, 0, 1)
+			s.updateFileRecord(id, true, now.Add(time.Second), func(x *reps.IDFKyou) { x.RelatedTime = relatedTime })
+			for name, query := range map[string]*find.FindQuery{
+				"ID": {OnlyLatestData: true, IDs: []string{id}}, "ファイル名": {OnlyLatestData: true, Words: []string{"report"}},
+			} {
+				found := s.find(query).Kyous
+				if len(found) != 1 || found[0].ID != id || !found[0].RelatedTime.Equal(relatedTime) {
+					t.Errorf("%sで検索した記録 = %+v, want 日時を直した1件", name, found)
+				}
+			}
+			assertPendingFiles(t, s, 2)
+		})
+		run("削除", func(t *testing.T, s semanticTestServer, id string, _ time.Time) {
+			if result := postDeleteKyouCascade(t, s.tsURL, s.sessionID, id, "idf", ""); len(result.Errors) > 0 {
+				t.Fatalf("cascade delete: %+v", result.Errors)
+			}
+			if found := s.find(&find.FindQuery{OnlyLatestData: true, IDs: []string{id}}).Kyous; len(found) != 0 {
+				t.Errorf("削除した記録が検索に出る: %+v", found)
+			}
+			if found := s.find(&find.FindQuery{OnlyLatestData: true, IncludeDeletedData: true, IDs: []string{id}}).Kyous; len(found) != 1 {
+				t.Errorf("削除済みも含めた検索 = %d 件, want 1 件", len(found))
+			}
+			assertPendingFiles(t, s, 1)
+		})
+		// 途中のバージョンだけがパスを持たない状態になりうる順。共有ページは全部のバージョンを読む
+		run("編集と削除のあとの復元", func(t *testing.T, s semanticTestServer, id string, now time.Time) {
+			s.updateFileRecord(id, true, now.Add(time.Second), func(x *reps.IDFKyou) { x.RelatedTime = semanticTestNow })
+			if result := postDeleteKyouCascade(t, s.tsURL, s.sessionID, id, "idf", ""); len(result.Errors) > 0 {
+				t.Fatalf("cascade delete: %+v", result.Errors)
+			}
+			s.updateFileRecord(id, false, now.Add(10*time.Second), func(x *reps.IDFKyou) { x.IsDeleted = false })
+
+			device, err := s.gkillAPI.GetDevice()
+			if err != nil {
+				t.Fatal(err)
+			}
+			info := addSharedKyouList(t, s.tsURL, s.sessionID, device, `{"keywords":"report","words":[]}`)
+			shared := getSharedKyous(t, s.tsURL, info.ShareID)
+			if len(shared.Errors) != 0 || len(shared.Kyous) != 1 || len(shared.IDFKyous) == 0 {
+				t.Errorf("共有ページ: errors = %+v 記録 = %d 件 ファイル = %d 件", shared.Errors, len(shared.Kyous), len(shared.IDFKyous))
+			}
+			repositories, err := s.gkillAPI.GkillDAOManager.GetRepositories("admin", device)
+			if err != nil {
+				t.Fatal(err)
+			}
+			allowed, err := s.gkillAPI.collectSharedIDFFilePaths(t.Context(), &share_kyou_info.ShareKyouInfo{
+				UserID: "admin", Device: device, ViewType: "kyou", FindQueryJSON: info.FindQueryJSON,
+			}, repositories)
+			if err != nil || len(allowed) != 1 {
+				t.Errorf("共有するファイルの許可 = %v (%v), want 1 つの rep", allowed, err)
+			}
+		})
 	}
 }
 

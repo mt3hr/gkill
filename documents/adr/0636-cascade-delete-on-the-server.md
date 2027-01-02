@@ -37,6 +37,7 @@ MCP の `gkill_delete_kyou` は対象1件だけを消すので、付属データ
 - 見つかった本体の不具合を2つ直す（どちらも画面にも影響していた）:
   - `UpdateIDFKyou` が `ContentPath`（`json:"-"`）の空の記録をキャッシュへ書き戻し、キャッシュ ON では関連時刻を直した・復元したファイルの記録が
     次の UpdateCache まで検索から消えていた。`existIDFKyou.ContentPath` を引き継ぐ（アップロードで直した ADR-0635 の不具合と同じ）。
+    今は `WriteThroughIDFKyouCache` が補い、トランザクションで確定した記録でも働く（[ADR-0209](0209-write-through-normalizes-rep-name.md) の追記）。
   - 通知の履歴（`/api/get_gkill_notification_histories_by_notification_id`）だけが削除済みのバージョンを除外していて（`GkillRepositories.GetNotificationHistories`）、
     「消したのに履歴の先頭は消えていないバージョン」になり、MCP の削除・復元の判定が間違っていた。タグ・テキストと同じく集約 rep（`NotificationReps`）を通す。
 

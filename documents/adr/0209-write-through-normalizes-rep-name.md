@@ -96,5 +96,22 @@ readwrite MCP の点検（実測）:
 ## Related tests
 
 - `src/server/gkill/api/gkill_server_api/handle_get_kyous_mcp_test.go`
+- `src/server/gkill/api/gkill_server_api/semantic_files_test.go` の `TestFileRecordStaysReadableAfterTransaction`（下の追記）
 - `src/server/gkill/usecase/source_conventions_scan_test.go`
 - `src/server/gkill/usecase/write_through_cache_test.go`
+
+## 追記（2027-01-02）
+
+`WriteThroughIDFKyouCache` は rep 名を上書きしないが、空の `ContentPath` は補うことにした。`ContentPath` は `json:"-"` で、一時テーブルにも列が無い。
+そのためトランザクションで確定したファイルの記録（編集の画面・連鎖削除）は、パスが空のままキャッシュへ入っていた。
+キャッシュ ON では、次の `UpdateCache` までその記録が検索から消え、`FindIDFKyou` でファイルの記録をまとめて読む意味検索や共有ページはエラーになる。
+
+- 同じ記録のほかのバージョンをキャッシュ rep から読み、パスを取る。同じファイル名のバージョンを優先し、その中で最も新しいものを使う
+- 取れなければ Warn を残して書き込みを続ける（実 DB への確定は済んでいる）
+- `usecase/idf_kyou.go` にあった同じ目的の処理は消した。トランザクションを使わない更新でしか働いていなかった（[ADR-0636](0636-cascade-delete-on-the-server.md)）
+
+却下した案:
+
+- **`commit_tx.go` の確定後の処理で補う** — 直るが、トランザクションを使わない更新の補完が別に残り、次に書き込みの経路を足した人がまた忘れる。
+  ファイルの記録をキャッシュへ書く経路は3つとも `WriteThroughIDFKyouCache` を通る
+- **一時テーブルにパスの列を足す** — 要求にパスが含まれないので、列があっても空のままになる

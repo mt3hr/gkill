@@ -9201,8 +9201,8 @@ func TestHandleUpdateIDFKyou_StaysSearchableAfterEditAndRestore(t *testing.T) {
 				t.Fatal("the entry did not come back to search after it was restored")
 			}
 
-			// 連鎖削除（commit_tx を通る）で消したバージョンは、キャッシュ上の ContentPath が空になる。
-			// そこから戻しても検索に出ること（最新バージョンからは取れないので古いバージョンから取る）
+			// 連鎖削除は commit_tx を通るので、要求だけでなく一時テーブルでも ContentPath が失われる。
+			// そこから戻しても検索に出ること
 			if result := postDeleteKyouCascade(t, tsURL, sessionID, id, "idf", ""); len(result.Errors) > 0 {
 				t.Fatalf("cascade delete: %+v", result.Errors)
 			}
